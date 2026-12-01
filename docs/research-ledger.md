@@ -26,16 +26,16 @@ documents, similar documents, Answer, Monitors, MCP) that runs on one GCP VM for
 
 ```
 projectStatus:   IN_PROGRESS        # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextUnit:        A1
-lastCompleted:   (none)
-blockedOn:       (nothing)
+nextUnit:        C1
+lastCompleted:   B2
+blockedOn:       operator gate G1 (Q-22, Q-30 to Q-41)
 pauseRequested:  false
 brief:           docs/brief.md
 specOut:         docs/episteme-search-spec.md
 memoryRoot:      docs
 autonomy:        checkpoint
 round:           1
-updatedAt:       2026-12-01T17:25:37Z
+updatedAt:       2026-12-01T18:11:18Z
 ```
 
 ## Program shape (right-sized, K12)
@@ -75,16 +75,16 @@ updatedAt:       2026-12-01T17:25:37Z
 
 | id | item | owner | status | evidence |
 |---|---|---|---|---|
-| A1 | **CC-NEWS ground truth.** Measure from real data (a sample of recent CC-NEWS WARC files, fetched free over HTTPS): files and bytes per day, total articles per day, publication lag behind real time, the share that is US English after a first-cut outlet filter, extraction yield and quality with trafilatura, availability of publication date, author, outlet name, canonical URL and the publisher's description (og/meta), duplicate and syndication rates, and which opt-out signals appear in the HTML (meta robots, `noai`, `X-Robots-Tag` in WARC headers, TDMRep). Read Common Crawl's terms of use. Output the measured numbers the capacity worksheet (D2) needs, with the sample size and method. ⚑ K3 | R | open | |
-| A2 | **US outlet scope and rights classes.** Build the seed outlet list and the rules that decide "US news": start from Episteme-r2's vetted pilot list and feed catalog (repository-relative paths in the prompt), add domain and metadata heuristics, and measure how much of A1's sample each rule keeps. Classify each outlet's rights and opt-out posture the way Episteme does (robots groups naming AI crawlers, `ai-input` and TDMRep reservations, paywall class) into "may feed LLM input" and "metadata only". Output a seed data file (CSV, committed under `docs/research/data/`) and the rules. ⚑ K3, K4 | R | open | |
-| A3 | **Harvest from the private inputs.** From the prior exa-scale design spec (private, path in prompt), restate every idea worth keeping at micro scale (hybrid lexical-plus-dense retrieval and rank fusion; binary vector codes with rescoring; re-embedding only on material change; simhash near-duplicate detection; removal and opt-out enforced before the top-k cut; grounded answers that never fabricate; idempotent jobs; metering; the evaluation method) and every idea to drop, with the reason. From Episteme-r2, restate its URL canonicalization, dedup cascade, opt-out handling, extraction sidecar, `/v1` API conventions (versioning, problems and errors, paging, API keys and metering, watchlists and alerts, MCP) and content-display policy. Under K10, never name or link the prior spec. ⚑ K10 | R | open | |
+| A1 | **CC-NEWS ground truth.** Measure from real data (a sample of recent CC-NEWS WARC files, fetched free over HTTPS): files and bytes per day, total articles per day, publication lag behind real time, the share that is US English after a first-cut outlet filter, extraction yield and quality with trafilatura, availability of publication date, author, outlet name, canonical URL and the publisher's description (og/meta), duplicate and syndication rates, and which opt-out signals appear in the HTML (meta robots, `noai`, `X-Robots-Tag` in WARC headers, TDMRep). Read Common Crawl's terms of use. Output the measured numbers the capacity worksheet (D2) needs, with the sample size and method. ⚑ K3 | R | done | [01_A1](research/01_A1_cc-news-ground-truth.md) |
+| A2 | **US outlet scope and rights classes.** Build the seed outlet list and the rules that decide "US news": start from Episteme-r2's vetted pilot list and feed catalog (repository-relative paths in the prompt), add domain and metadata heuristics, and measure how much of A1's sample each rule keeps. Classify each outlet's rights and opt-out posture the way Episteme does (robots groups naming AI crawlers, `ai-input` and TDMRep reservations, paywall class) into "may feed LLM input" and "metadata only". Output a seed data file (CSV, committed under `docs/research/data/`) and the rules. ⚑ K3, K4 | R | done | [02_A2](research/02_A2_us-outlet-scope.md), [us-outlets.csv](research/data/us-outlets.csv) |
+| A3 | **Harvest from the private inputs.** From the prior exa-scale design spec (private, path in prompt), restate every idea worth keeping at micro scale (hybrid lexical-plus-dense retrieval and rank fusion; binary vector codes with rescoring; re-embedding only on material change; simhash near-duplicate detection; removal and opt-out enforced before the top-k cut; grounded answers that never fabricate; idempotent jobs; metering; the evaluation method) and every idea to drop, with the reason. From Episteme-r2, restate its URL canonicalization, dedup cascade, opt-out handling, extraction sidecar, `/v1` API conventions (versioning, problems and errors, paging, API keys and metering, watchlists and alerts, MCP) and content-display policy. Under K10, never name or link the prior spec. ⚑ K10 | R | done | [03_A3](research/03_A3_harvest.md) |
 
 ## B. Product contracts and policy (wave 1)
 
 | id | item | owner | status | evidence |
 |---|---|---|---|---|
-| B1 | **API product contract.** Specify the public `/v1` surface in Episteme's conventions: search (query, filters for date range, outlets, topics or sections where available; result fields under K4), documents (metadata, publisher blurb, on-demand summary; no article text), similar documents, Answer (streaming, citations), Monitors (saved searches with delivery, aligned with Episteme's watchlists and alerts), API keys and usage, errors, paging, rate-limit and quota headers, OpenAPI, and the MCP server's tools. Each field states its source and whether it may contain verbatim text. ⚑ K1, K4 | P | open | |
-| B2 | **Content, rights and legal policy.** Within K4 (match Episteme): exactly what may be displayed (titles; whether the publisher's og/meta description counts as verbatim text — Q-22; summaries; quotations inside Answer), what may feed the LLM (AI-use opt-out signals), the removal and takedown flow, the DMCA designated-agent registration, terms of service, acceptable-use policy and privacy policy for a public tier, GitHub OAuth data handling, retention of documents (90 days) and of query logs, and Common Crawl's terms. Episteme-r2's own policy documents are inputs. Engineering policy, not legal advice; counsel items are listed as such. ⚑ K4, K2 | P | open | |
+| B1 | **API product contract.** Specify the public `/v1` surface in Episteme's conventions: search (query, filters for date range, outlets, topics or sections where available; result fields under K4), documents (metadata, publisher blurb, on-demand summary; no article text), similar documents, Answer (streaming, citations), Monitors (saved searches with delivery, aligned with Episteme's watchlists and alerts), API keys and usage, errors, paging, rate-limit and quota headers, OpenAPI, and the MCP server's tools. Each field states its source and whether it may contain verbatim text. ⚑ K1, K4 | P | done | [04_B1](design/04_B1_api-contract.md) |
+| B2 | **Content, rights and legal policy.** Within K4 (match Episteme): exactly what may be displayed (titles; whether the publisher's og/meta description counts as verbatim text — Q-22; summaries; quotations inside Answer), what may feed the LLM (AI-use opt-out signals), the removal and takedown flow, the DMCA designated-agent registration, terms of service, acceptable-use policy and privacy policy for a public tier, GitHub OAuth data handling, retention of documents (90 days) and of query logs, and Common Crawl's terms. Episteme-r2's own policy documents are inputs. Engineering policy, not legal advice; counsel items are listed as such. ⚑ K4, K2 | P | done | [05_B2](design/05_B2_content-legal-policy.md) |
 
 ## C. Architecture and design (wave 2)
 
@@ -111,6 +111,40 @@ updatedAt:       2026-12-01T17:25:37Z
 |---|---|---|---|---|
 | E1 | **Build ladder, repository and tests.** Stages (for example M0 skeleton and ingest of a sample; M1 search; M2 documents and similar; M3 Answer, summaries and quotas; M4 Monitors, MCP, the public shell and deploy), the repository layout, the test strategy (unit tests, Postgres in tests, recorded CC-NEWS fixtures, fake Voyage and Claude clients, contract tests from the OpenAPI document), CI, the `decompose-spec` parameters, and the graduation map: which trigger moves which component past one VM, and how the Episteme adapter switches on. `dep: C1–C6, D1` ⚑ K11, K12 | S | open | |
 
+## Wave 1 fold: items routed to wave 2
+
+Cross-row findings from wave 1 that are not operator decisions. Each names the wave-2 row that settles it.
+
+- **Corpus size (D2, C3).** A1 puts the US share at about 5.4% of captures (about 1.0 million documents over 90
+  days, planning range 0.85–2.5 million). A2's exhaustively labelled allowlist found 13.1% in one US-evening file.
+  C3 re-runs A2's allowlist (`docs/research/data/us-outlets.csv`) over A1's four time slices and reconciles the two
+  figures, including the pilot-outlet presence count (A1: 6 of 136; A2: 10 in one file); D2 carries 0.85–3.0 million
+  documents until then.
+- **Verbatim-run guard (C4, D3).** B1 assumed 12 tokens; B2 sets 10 consecutive words (proposed). B2 governs; C4 and
+  D3 tune it on fixtures.
+- **Syndicated copies in results (C2, B1).** One result with alternates, or separate results after the
+  representative? Episteme has no precedent.
+- **Dedup and admission (C3).** With no human reviewer, near-duplicate pairs between the review floor (0.5) and the
+  link thresholds are recorded, not linked (confirm or add a second bar). New outlets: auto-admit call-sign and
+  public-media domains (99% precise in A2) or admit only by review of a weekly candidate report. Every seed outlet
+  needs an explicit rights class or it fails closed to `metadata_only`. Pin a trafilatura version (Episteme-r2 pins
+  2.0.0; A1 measured 2.4.0) behind the benchmark gate (mean F1 at least 0.928). Re-measure parse and extraction CPU
+  on the VM class (A1 measured on a laptop).
+- **Episteme adapter (C1, E1).** The adapter needs a service-to-service read of document text and an all-documents
+  change scope that Episteme's public `/v1` does not offer. C1 designs the adapter interface around it; E1 records
+  it as a graduation prerequisite owned by Episteme.
+- **Schema (C1).** The 600-byte metadata row is an assumption; measure it once the schema is fixed.
+- **Placeholders (D2, C4, C5).** Quota values, the frozen search-set lifetime (10 min), monitor match retention
+  (30 days), webhook-secret overlap (24 h) and the webhook suspension threshold (72 h) are assumed in B1.
+- **Sections filter (C2).** Keep the filter only if section metadata covers about half the documents; otherwise drop
+  it from v1 or document partial coverage.
+- **Merge alignment (C6).** How a GitHub-user account maps to an Episteme org at merge, whether `esk_` keys become
+  Episteme keys, and whether the Source list item is a subset of Episteme's public Source projection.
+- **MCP footprint (C5).** Full `/v1` JSON with provenance on every result may be heavy in model context; measure and
+  decide on a compact text rendering.
+- **Edge timeouts (D1).** Non-streaming Ask at an assumed 90 s deadline must finish inside the edge proxy's response
+  timeout; otherwise stream progress or lower the deadline.
+
 ## O. Spec synthesis, review and ratification
 
 | id | item | owner | status | evidence |
@@ -135,8 +169,21 @@ Answers are recorded verbatim with the UTC date and channel. Q-1 to Q-21 are the
 | Q-27 | Budget for LLM-judged evaluation runs during the build (working default: under $20 total) | Under $20 in total for LLM-judged eval runs during the build. **"Accept all (Recommended)"** (operator, 2026-12-01, AskUserQuestion, with the working defaults stated in the question) | D3 |
 | Q-28 | Retention of API request logs and query text (working default: 30 days, no query text in long-term analytics) | API request logs kept 30 days; no query text in long-term analytics. **"Accept all (Recommended)"** (operator, 2026-12-01, AskUserQuestion, with the working defaults stated in the question) | B2, C6 |
 | Q-29 | **Gate G0:** approve the program plan (brief, 15 rows, two waves, gates G0/G1/G2, about a day of agent time, at most ~$5 in paid API samples) and launch wave 1 | **"Approve, launch wave 1 (Recommended)"** (operator, 2026-12-01, AskUserQuestion) | Wave 1: A1, A2, A3, B1, B2 |
+| Q-30 | Corpus coverage: launch on CC-NEWS's US slice, which lacks most national papers and wires (they block Common Crawl's crawler) and leans toward local TV and radio, public radio, sports and trade, with national coverage waiting for the Episteme adapter? | | A1, A2; T2; C3 |
+| Q-31 | Exclude aggregators and automated feeds (Yahoo News, MSN, NewsBreak, Head Topics, MarketBeat) and index the originating publishers instead? (working default: yes) | | A1, A2; C3 |
+| Q-32 | English only at launch, with US Spanish- and Chinese-language outlets listed but out of scope? (working default: yes) | | A2; C3 |
+| Q-33 | Wire copy and paywalled or metered pages: store metadata, headline and teaser only, never the body, matching Episteme's rulings (the literal reading of K4 would store the body)? (working default: yes) | | A2, B2; C1, C3, C4 |
+| Q-34 | AI-use gate: do a TDMRep reservation, a page `noai` and Content-Signal `use=reference` or `use=immediate` also keep a document out of LLM input (stricter than Episteme, which maps TDMRep to training only)? | | A2, A3, B2; C3, C4 |
+| Q-35 | Does an AI-use opt-out also keep a document from Voyage embedding (keyword search only, no similar documents), or only from Claude input? | | B1, B2; C2, C3 |
+| Q-36 | MCP authentication at launch: the same API key as a bearer token, with OAuth 2.1 (Episteme's convention) as a graduation item? (working default: yes) | | A3, B1; C5 |
+| Q-37 | Answer-faithfulness evaluation with no independent model family under K5: deterministic checks plus a Claude judge calibrated on an operator-labelled slice, or a non-Claude judge for offline evaluation only, within Q-27? | | A3; D3 |
+| Q-38 | GitHub sign-in with no OAuth scope (public profile only), storing no email, with notices through the dashboard and changelog? (working default: yes) | | B2; C6 |
+| Q-39 | Which legal entity operates search.episteme.live, and who is the DMCA designated agent (the street address stays out of the repository)? | | B2; D1, E1 |
+| Q-40 | Counsel review of B2's counsel items C-1 to C-15 before public launch, or accept the working defaults by operator ruling? | | B2; E1 |
+| Q-41 | Paid samples in wave 2 (within the program's $5): a small Claude Opus 5.5 sample for C4's cost measurement; Voyage calls only after the operator switches off Voyage's training on inputs (needs a payment method on file; it does not reach content sent earlier) | | B2; C2, C4 |
 
 ## Change log
 
 - 2026-12-01T17:24:09Z — Ledger created by synthesize-spec mode=plan from the brief (decisions D1–D21, constraints K1–K13): streams A (ground truth), B (contracts and policy), C (design), D (operations, cost, quality) and E (build shaping), 15 rows; process rows O1–O4; open questions Q-22 to Q-28. Waiting on the operator's plan approval before row A1 runs.
 - 2026-12-01T17:25:37Z — Gate G0 passed: the operator approved the plan (Q-29) and accepted the working defaults Q-23, Q-24, Q-25, Q-27 and Q-28; Q-22 and Q-26 stay open. Wave 1 (A1, A2, A3, B1, B2) dispatched as a fan-out workflow.
+- 2026-12-01T18:11:18Z — Wave 1 finished: rows A1, A2, A3, B1 and B2 are done (notes 01–05 and the seed outlet list), with no paid API calls. Fold recorded (items routed to wave 2); operator questions Q-30 to Q-41 added. Waiting on the mid-design gate before row C1 runs.
