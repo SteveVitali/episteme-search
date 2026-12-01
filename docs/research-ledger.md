@@ -25,17 +25,17 @@ documents, similar documents, Answer, Monitors, MCP) that runs on one GCP VM for
 ## CURRENT STATE
 
 ```
-projectStatus:   IN_PROGRESS        # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextUnit:        E1
-lastCompleted:   D3
-blockedOn:       (nothing)
-pauseRequested:  false
+projectStatus:   PAUSED        # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
+nextUnit:        O1
+lastCompleted:   E1
+blockedOn:       operator pause; on resume, rule Q-43 to Q-60 (or carry them to the ratification gate) before O1 runs
+pauseRequested:  true
 brief:           docs/brief.md
 specOut:         docs/episteme-search-spec.md
 memoryRoot:      docs
 autonomy:        checkpoint
 round:           1
-updatedAt:       2026-12-01T21:27:40Z
+updatedAt:       2026-12-01T21:40:33Z
 ```
 
 ## Program shape (right-sized, K12)
@@ -109,7 +109,7 @@ updatedAt:       2026-12-01T21:27:40Z
 
 | id | item | owner | status | evidence |
 |---|---|---|---|---|
-| E1 | **Build ladder, repository and tests.** Stages (for example M0 skeleton and ingest of a sample; M1 search; M2 documents and similar; M3 Answer, summaries and quotas; M4 Monitors, MCP, the public shell and deploy), the repository layout, the test strategy (unit tests, Postgres in tests, recorded CC-NEWS fixtures, fake Voyage and Claude clients, contract tests from the OpenAPI document), CI, the `decompose-spec` parameters, and the graduation map: which trigger moves which component past one VM, and how the Episteme adapter switches on. `dep: C1–C6, D1` ⚑ K11, K12 | S | in-progress | |
+| E1 | **Build ladder, repository and tests.** Stages (for example M0 skeleton and ingest of a sample; M1 search; M2 documents and similar; M3 Answer, summaries and quotas; M4 Monitors, MCP, the public shell and deploy), the repository layout, the test strategy (unit tests, Postgres in tests, recorded CC-NEWS fixtures, fake Voyage and Claude clients, contract tests from the OpenAPI document), CI, the `decompose-spec` parameters, and the graduation map: which trigger moves which component past one VM, and how the Episteme adapter switches on. `dep: C1–C6, D1` ⚑ K11, K12 | S | done | [15_E1](design/15_E1_build-ladder.md) |
 
 ## Wave 1 fold: items routed to wave 2
 
@@ -144,6 +144,24 @@ Cross-row findings from wave 1 that are not operator decisions. Each names the w
   decide on a compact text rendering.
 - **Edge timeouts (D1).** Non-streaming Ask at an assumed 90 s deadline must finish inside the edge proxy's response
   timeout; otherwise stream progress or lower the deadline.
+
+## Wave 2 fold: items for the synthesis (O1)
+
+Found by the design wave; O1 settles each one in the spec, and O2 checks it.
+
+- **Schema reconciliation (blocks M0).** 06_C1's DDL and 07_C2's retrieval DDL do not apply together: both create
+  `embedding_spaces`, and they differ on the document key (uuid or bigint), on whether embeddings are partitioned, on
+  the read predicate (views or flags) and on `pg_stat_statements`. 15_E1 recommends a resolution for each; O1 writes
+  one migration 0001.
+- **Void requirements.** Under Q-35 and Q-42, REQ-B2-08 and REQ-A2-06 (robots-unread hosts denied; a robots fetcher)
+  and the requirements 15_E1 lists as void are struck; the explicit registry class governs (06_C1).
+- **Sessions.** 12_D1 (D9, RB-6) still describes a session-signing key; fold in 11_C6's server-side sessions and
+  their keys.
+- **Evaluation key on the VM.** Where the launch-check evaluation and the Ask latency bench run (14_D3 against
+  12_D1); 15_E1 recommends running them through the product path with the product key.
+- **Stage map.** Amend REQ-C1-01 for 12_D1's two blue/green API services; carry 13_D2's stage changes and 15_E1's
+  M4a/M4b/M4c split and requirement map into the requirement index.
+- **API key format.** Decide it (11_C6 open question 4) before the first key is minted in M1.
 
 ## O. Spec synthesis, review and ratification
 
@@ -196,6 +214,10 @@ Answers are recorded verbatim with the UTC date and channel. Q-1 to Q-21 are the
 | Q-54 | LLM line and committed-use timing (with Q-26): launch on demand (LLM budget $20 a month; daily quotas Ask 2, summary 4), then buy the 1-year E2 resource CUD at deploy + 60 days ($30.82 a month; LLM budget $35; quotas 4 and 8), or buy the CUD at launch? | | D1, D2; Q-26 |
 | Q-55 | Per-account fairness: an account at full quota uses at most 25% of an even LLM day (gives Ask 2 a day at launch), or keep C4's 3 / 10 and accept that about 2.4 fully active accounts use up a day? | | D2, C4 |
 | Q-56 | Hand labelling for evaluation: about 4.9 hours in two sittings (about 2.75 h at M1, about 2.2 h at M3), plus about 2 h if a judge fails calibration twice. Confirm? | | D3 |
+| Q-57 | Retention of real-text test and evaluation copies (never committed or backed up): apply the 97-day bound to each copy from the time it is fetched (working default), rather than to each document from its window date (which forces a snapshot rebuild and about 5 labelling hours every quarter)? | | E1, D3; B2 |
+| Q-58 | Approve the three build gates (after M1, after M3, at launch) and their pre-registered thresholds at ratification? | | E1 |
+| Q-59 | CI minutes: the busiest build month needs about 2,100 GitHub Actions minutes against about 2,000 included. Set a spending limit of about $10 a month for the build months, or run the heavy jobs weekly instead of nightly? | | E1 |
+| Q-60 | Episteme adapter: who at Episteme owns E-1 to E-5 (corpus change scope, service-to-service text read, entitlement, source-id mapping, published contract and fixture), and when? At switch-on, join CC-NEWS first and rule on replacing it after a shadow run (recommended), or replace it at once? | | E1, C1 |
 
 ## Change log
 
@@ -205,3 +227,4 @@ Answers are recorded verbatim with the UTC date and channel. Q-1 to Q-21 are the
 - 2026-12-01T18:19:26Z — Mid-design gate passed: the operator ruled Q-22 and Q-30 to Q-42 (blurb built but off; no feed polling, CC-NEWS only; AI-use gate matches Episteme; non-Claude offline judge for Answer faithfulness; no counsel, working defaults by ruling; six defaults accepted; a small Claude cost sample allowed). Design wave next, starting with row C1.
 - 2026-12-01T18:21:53Z — Design wave dispatched as one dependency-ordered workflow: C1 and C2 first; C3, C5, C6 and D1 after C1 (C5 also after C2); C4 after C2; D2 after C3, C4 and D1; D3 after C2 and C4; E1 last. Only C4 may make paid calls (Claude, at most $3, Q-41).
 - 2026-12-01T21:27:40Z — Design rows C1, C2, C3, C4, C5, C6, D1, D2 and D3 are done (notes 06–14 and the capacity worksheet); C4 spent $1.49 on its Claude sample, within Q-41. Their operator questions are recorded as Q-43 to Q-56 for the next gate. Row E1 is still running.
+- 2026-12-01T21:40:33Z — Row E1 is done (note 15, the build ladder); the design wave is complete, with $1.49 of paid calls in total. Fold for the synthesis recorded; E1's operator questions added as Q-57 to Q-60. Program paused at the operator's request; the synthesis (O1) is next on resume.
