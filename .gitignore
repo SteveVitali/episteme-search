@@ -1,0 +1,14 @@
+.DS_Store
+*.swp
+*~
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+.env
+.env.*
+*.key
+# local scratch and large downloads never enter the repository
+scratch/
+*.warc
+*.warc.gz
