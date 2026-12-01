@@ -28,14 +28,14 @@ documents, similar documents, Answer, Monitors, MCP) that runs on one GCP VM for
 projectStatus:   IN_PROGRESS        # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
 nextUnit:        A1
 lastCompleted:   (none)
-blockedOn:       operator plan approval (gate G0)
+blockedOn:       (nothing)
 pauseRequested:  false
 brief:           docs/brief.md
 specOut:         docs/episteme-search-spec.md
 memoryRoot:      docs
 autonomy:        checkpoint
 round:           1
-updatedAt:       2026-12-01T17:24:09Z
+updatedAt:       2026-12-01T17:25:37Z
 ```
 
 ## Program shape (right-sized, K12)
@@ -128,13 +128,15 @@ Answers are recorded verbatim with the UTC date and channel. Q-1 to Q-21 are the
 |---|---|---|---|
 | Q-1 … Q-21 | The founding decisions (users, corpus, models, hosting, content, surfaces, cap, reuse, opt-outs, stack, repository, seed corpus, summaries, window, sign-up, LLM, process, host, budget, linking, API shape) | Recorded verbatim in [brief.md](brief.md) as D1–D21 (operator, 2026-12-01, AskUserQuestion and chat) | K1–K12 |
 | Q-22 | Under "match Episteme" (zero verbatim text), may results show the publisher's own og/meta description (the "publisher blurb" of D13)? | | B1, B2 |
-| Q-23 | Monitors delivery: signed webhooks and polling only, with no email? (working default: yes) | | C5 |
-| Q-24 | Put Cloudflare's free plan in front of the VM for DDoS protection and rate limiting? (working default: yes) | | C6, D1 |
-| Q-25 | Which GCP project: a new project on the same billing account as Episteme, with its own budget (working default), or inside an Episteme project? | | D1 |
+| Q-23 | Monitors delivery: signed webhooks and polling only, with no email? (working default: yes) | Signed webhooks and polling only, no email. **"Accept all (Recommended)"** (operator, 2026-12-01, AskUserQuestion, with the working defaults stated in the question) | C5 |
+| Q-24 | Put Cloudflare's free plan in front of the VM for DDoS protection and rate limiting? (working default: yes) | Cloudflare's free plan in front of the VM. **"Accept all (Recommended)"** (operator, 2026-12-01, AskUserQuestion, with the working defaults stated in the question) | C6, D1 |
+| Q-25 | Which GCP project: a new project on the same billing account as Episteme, with its own budget (working default), or inside an Episteme project? | A new GCP project on Episteme's billing account, with its own budget. **"Accept all (Recommended)"** (operator, 2026-12-01, AskUserQuestion, with the working defaults stated in the question) | D1 |
 | Q-26 | Buy a 1-year committed-use discount on the VM to stay under the cap? (decided at deploy time) | | D1, D2 |
-| Q-27 | Budget for LLM-judged evaluation runs during the build (working default: under $20 total) | | D3 |
-| Q-28 | Retention of API request logs and query text (working default: 30 days, no query text in long-term analytics) | | B2, C6 |
+| Q-27 | Budget for LLM-judged evaluation runs during the build (working default: under $20 total) | Under $20 in total for LLM-judged eval runs during the build. **"Accept all (Recommended)"** (operator, 2026-12-01, AskUserQuestion, with the working defaults stated in the question) | D3 |
+| Q-28 | Retention of API request logs and query text (working default: 30 days, no query text in long-term analytics) | API request logs kept 30 days; no query text in long-term analytics. **"Accept all (Recommended)"** (operator, 2026-12-01, AskUserQuestion, with the working defaults stated in the question) | B2, C6 |
+| Q-29 | **Gate G0:** approve the program plan (brief, 15 rows, two waves, gates G0/G1/G2, about a day of agent time, at most ~$5 in paid API samples) and launch wave 1 | **"Approve, launch wave 1 (Recommended)"** (operator, 2026-12-01, AskUserQuestion) | Wave 1: A1, A2, A3, B1, B2 |
 
 ## Change log
 
 - 2026-12-01T17:24:09Z — Ledger created by synthesize-spec mode=plan from the brief (decisions D1–D21, constraints K1–K13): streams A (ground truth), B (contracts and policy), C (design), D (operations, cost, quality) and E (build shaping), 15 rows; process rows O1–O4; open questions Q-22 to Q-28. Waiting on the operator's plan approval before row A1 runs.
+- 2026-12-01T17:25:37Z — Gate G0 passed: the operator approved the plan (Q-29) and accepted the working defaults Q-23, Q-24, Q-25, Q-27 and Q-28; Q-22 and Q-26 stay open. Wave 1 (A1, A2, A3, B1, B2) dispatched as a fan-out workflow.
