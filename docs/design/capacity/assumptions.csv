@@ -1,0 +1,137 @@
+name,value,unit,evidence,source,low,high,note
+docs_per_day,11800,docs/day,derived,08_C3 F2,10500,22500,admitted US-English documents of 100+ words; high is the November 2025 CC-NEWS file rate
+window_days,90,days,documented,brief K3,,,searchable window (D14)
+full_text_share,0.711,ratio,measured,08_C3 F8 F10,,,28.9% of admitted documents are teaser-only (wire; paywall; metadata_only; quality-guard failures)
+files_per_day,11.5,files/day,measured,01_A1 F1,8,19.1,CC-NEWS WARC files a day (Oct 18 - Nov 30 2026); high is November 2025
+file_gb,1.073,GB/file,measured,01_A1 F1,,,median file size
+allowlisted_per_admitted,1.254,ratio,derived,08_C3 F5,,,about 14800 allowlisted pages a day for 11800 admitted
+backfill_files,1071,files,measured,08_C3 F13,,,files listed in the 90 days before 2026-12-01
+meta_heap_b,800,B/doc,measured,06_C1 F1,,,documents heap per row
+meta_idx_b,245,B/doc,measured,06_C1 F1,,,documents btree indexes including four simhash blocks
+body_text_b,3299,B/full-text doc,measured,06_C1 F2,,,document_texts row with pglz TOAST; teaser-only documents have no row
+syndication_b,10,B/doc,assumed,06_C1,,,syndication groups
+search_docs_heap_b,234,B/doc,measured,13_D2 F1,182,,07_C2 section 5 DDL; low is 07_C2 F8 narrower table
+search_docs_idx_b,80,B/doc,measured,13_D2 F1,,,primary key plus published_at; (source_id published_at); partial group index
+search_text_row_base_b,220,B/doc,derived,13_D2 F1,,,search_text tuple without vectors (header; filter columns; TOAST pointer; fillfactor 90)
+tsv_head_full_b,995,B/full-text doc,measured,13_D2 F1,,,inline head vector: title A; description B; first 120 words D
+tsv_head_teaser_b,318,B/teaser doc,measured,13_D2 F1,,,teaser-only head; the full vector is the same size and also inline
+search_text_btree_b,64,B/doc,measured,13_D2 F1,,,primary key; published_at; (source_id published_at)
+tsv_toast_full_b,4435,B/full-text doc,measured,13_D2 F1,3685,4573,full-body tsvector in TOAST with lz4 (07_C2 DDL); pglz 4573; low is 07_C2 F5 synthetic
+gin_tsv_b,1000,B/doc,derived,07_C2 section 6,615,1439,GIN budget; low measured at 1 M synthetic; high after one full-table UPDATE (07_C2 F5)
+doc_emb_b,2757,B/doc,measured,13_D2 F1,2605,,halfvec(1024) PLAIN (three rows a page) plus primary key; low is 07_C2 F8
+hnsw512_b,1300,B/doc,derived,07_C2 F8,,,graduation path only (REQ-C2-26)
+dedup_sketch_b,1070,B/doc,measured,06_C1 F6,,,kept dedup_keep_days
+dedup_keep_days,7,days,documented,06_C1 D14,,,
+bloat_factor,1.2,ratio,assumed,06_C1,,,applied to corpus tables on disk
+wal_temp_gb,4,GB,assumed,06_C1,,,WAL and temporary files on the data disk
+ops_other_gb,0.1,GB,assumed,13_D2,,,accounts; keys; quota counters; jobs; audit; journal
+usage_event_b,263,B/row,measured,06_C1 F6,,,
+usage_keep_days,35,days,documented,06_C1 D14,,,
+spend_call_b,521,B/row,measured,06_C1 F6,,,
+spend_keep_days,395,days,documented,06_C1 D14,,,13 months
+summary_row_b,659,B/row,measured,06_C1 F6,,,kept with its document
+monitor_b,3252,B/row,measured,06_C1 F6,,,
+monitor_match_b,250,B/row,derived,10_C5 section 6,,,
+matches_per_monitor_day,46,matches/day,measured,10_C5 section 6,,200,typical rate; high is the per-monitor daily cap
+match_keep_days,30,days,documented,10_C5 D10,,,
+monitors_total,1000,monitors,assumed,06_C1,,5000,high is monitors_global (10_C5 D10)
+monitor_eval_cpu_s_per_1000,30,CPU-s/day per 1000 monitors,measured,10_C5 F13,26,34,laptop; the VM factor is applied
+webhook_kb_per_match,0.85,KB/match,derived,10_C5 section 6,,,plus 0.6 KB a delivery (folded in)
+search_set_b,2138,B/set,measured,06_C1 F6,,,frozen result set of 100 ids
+search_set_lifetime_min,30,minutes,assumed,13_D2 D9,10,,decision; low is the 04_B1 placeholder
+boot_disk_gb,20,GiB,documented,12_D1 D3,,,
+data_disk_min_gb,50,GiB,documented,12_D1 D3,,,
+disk_alert_share,0.7,ratio,documented,12_D1 D3,,,grow the data disk online at 70%
+usable_cache_gb,4.0,GB,derived,06_C1 RAM budget,,,cache usable for the hot set on 8 GB (shared_buffers 2 GiB plus page cache)
+usable_cache_16gb_gb,9.5,GB,assumed,13_D2 D3,,,e2-highmem-2 with shared_buffers 4 GiB (06_C1 plan scaled)
+mem_total_mib,8192,MiB,documented,12_D1 F6,,,e2-standard-2
+mem_os_mib,500,MiB,assumed,06_C1,,,kernel; OS; Docker; Ops Agent
+mem_caddy_mib,50,MiB,assumed,06_C1,,,
+mem_api_mib,500,MiB,derived,06_C1 F7,,,2 uvicorn workers x 250 MiB
+mem_worker_mib,700,MiB,derived,06_C1 F7,,,worker plus extraction child
+mem_shared_buffers_mib,2048,MiB,documented,06_C1 D2,,,
+mem_backends_mib,800,MiB,derived,06_C1,,,backends and autovacuum
+mem_deploy_colour_mib,500,MiB,documented,12_D1 D10,,,second API colour for a few minutes during a deploy
+cpu_per_file_s,12.3,CPU-s/file,measured,08_C3 F5,,,laptop (M3 Pro; loaded)
+cpu_per_allowlisted_ms,47,CPU-ms/page,measured,08_C3 F5,,,laptop; extraction is two-thirds
+vm_cpu_factor,1.5,ratio,assumed,08_C3 F5,1.0,2.5,laptop to e2 vCPU; REQ-C3-19 replaces it
+db_cpu_ms_per_doc,6.5,CPU-ms/doc,measured,08_C3 F12,5.0,7.9,insert 2 ms plus embed and publish 3-6 ms on 06_C1 DDL with HNSW (high for 07_C2's DDL)
+db_backfill_ms_per_doc,12,CPU-ms/doc,assumed,08_C3 F12,,,at 1 M documents
+search_cpu_s,0.25,CPU-s/first page,derived,07_C2 section 7,0.2,0.3,one hybrid first page including the database legs
+read_cpu_s,0.01,CPU-s/call,assumed,13_D2,,,document read; later page; usage
+vcpus,2,vCPU,documented,12_D1 F6,,,
+usable_vcpu,1.8,vCPU,assumed,08_C3 D13,,,for the backfill
+calls_per_day,20000,calls/day,assumed,06_C1; 12_D1 D12,,,all metered /v1 and MCP calls
+search_first_pages_per_day,1000,first pages/day,assumed,07_C2 section 6,100,10000,design traffic for search first pages
+voyage_search_share,0.9,ratio,assumed,04_B1 EP-01,,,share of first pages in hybrid or semantic mode (default hybrid)
+similar_first_pages_per_day,300,first pages/day,assumed,13_D2,,,no Voyage call (REQ-C2-18)
+ask_turns_per_day,20,turns/day,assumed,13_D2,5,80,Ask demand: turns that call Claude
+summaries_per_day,40,generations/day,assumed,13_D2,10,160,summary demand: cache misses only
+query_cache_hit,0.2,ratio,assumed,07_C2 REQ-C2-24,,,process LRU of query embeddings
+resp_kb_per_call,8,KB/call,assumed,10_C5 F7,,,a 10-hit search page is about 10.5 KB of JSON
+log_bytes_per_call,1070,B/call,derived,12_D1 D12,,,0.6 GiB a month at 20000 calls a day
+rerank_doc_kb,1.2,KB/doc,derived,07_C2 D9,,,256 tokens at about 5 characters a token
+embed_doc_kb,2.0,KB/doc,derived,07_C2 D4,,,512-token lead at about 5 characters a token; teaser-only smaller
+voyage_usd_per_mtok,0.02,USD/Mtok,documented,https://docs.voyageai.com/docs/pricing,,,voyage-4-lite and rerank-3-lite; read 2026-12-01T20:36Z
+voyage_embed_free_mtok,200,Mtok,documented,https://docs.voyageai.com/docs/pricing,,,per account for the voyage-4 family; renewal not stated; assumed one-time
+voyage_rerank_free_mtok,200,Mtok,documented,https://docs.voyageai.com/docs/pricing,,,per account for rerank-3 and rerank-3-lite; assumed one-time
+claude_input_usd_mtok,4,USD/Mtok,documented,09_C4 F1,,,claude-opus-5-5
+claude_cache_write_usd_mtok,5,USD/Mtok,documented,09_C4 F1,,,5-minute cache write
+claude_cache_read_usd_mtok,0.2,USD/Mtok,documented,09_C4 F1,,,
+claude_output_usd_mtok,20,USD/Mtok,documented,09_C4 F1,,,thinking bills as output
+hours_per_month,730,h,documented,12_D1 F6,,,
+vm_e2s2_ondemand_usd_h,0.06701142,USD/h,documented,12_D1 F6,,,e2-standard-2 us-central1
+vm_e2s2_flex1y_usd_month,35.22,USD/month,documented,12_D1 F6,,,
+vm_e2s2_res1y_usd_h,0.042217196,USD/h,documented,12_D1 F6,,,1-year resource CUD
+vm_e2s2_res3y_usd_h,0.030155144,USD/h,documented,12_D1 F6,,,3-year resource CUD
+vm_e2hm2_ondemand_usd_month,65.99,USD/month,documented,12_D1 F6,,,e2-highmem-2 (16 GB)
+vm_e2hm2_res1y_usd_month,41.57,USD/month,documented,12_D1 F6,,,
+pd_balanced_usd_gib,0.10,USD/GiB-month,documented,12_D1 F8,,,
+static_ip_usd_month,3.65,USD/month,documented,12_D1 F8,,,
+snapshot_usd_gib,0.05,USD/GiB-month,documented,12_D1 F8,,,
+snapshot_base_share,0.8,ratio,assumed,12_D1 cost lines,,,compressed base as a share of used data
+snapshot_churn_gib_day,2,GiB/day,assumed,12_D1 cost lines,1,4,changed blocks a day
+snapshot_keep_days,14,days,documented,12_D1 D11,,,11 days plus the 3-day recycle bin
+buckets_usd_month,0.30,USD/month,derived,12_D1 cost lines,,,
+artifact_registry_usd_month,0.10,USD/month,derived,12_D1 cost lines,,0.15,
+secret_manager_usd_month,0,USD/month,documented,12_D1 cost lines,,0.36,
+monitoring_usd_month,0,USD/month,derived,12_D1 cost lines,,1.30,
+alerting_usd_month,1.40,USD/month,documented,12_D1 F9,,,4 charged references from 2027-09-01 (carried from launch)
+capper_usd_month,0,USD/month,assumed,12_D1 cost lines,,0.05,
+cloudflare_usd_month,0,USD/month,documented,12_D1 cost lines,,,Free plan
+egress_usd_gib,0.085,USD/GiB,documented,12_D1 F8,,,Standard tier
+egress_free_gib,200,GiB/month,documented,12_D1 F8,0,,per billing account; low if Episteme uses it up
+logging_usd_gib,0.50,USD/GiB,documented,12_D1 F9,,,
+logging_free_gib,50,GiB/month,documented,12_D1 F9,,,per project
+dmca_usd_month,0.167,USD/month,documented,05_B2 F2,,,$6 every 3 years
+restore_drill_usd_month,0.10,USD/month,derived,12_D1 D11,,,
+github_actions_usd_month,0,USD/month,documented,12_D1 F13,,,within the included $12 of Actions compute
+sys_prompt_tokens,929,tokens,measured,09_C4 F5,,,
+ask_input_tokens_6k,6007,tokens,measured,09_C4 section 8,5775,6413,uncached input at the 6000-token pack (calls 33-35)
+ask_output_tokens,715,tokens,measured,09_C4 section 8,582,982,thinking plus visible at low effort
+ask_pack_budget,6000,tokens,documented,09_C4 D2,4000,8000,
+ask_sentinel_output_tokens,10,tokens,measured,09_C4 section 8,,,NO_ANSWER or NORMATIVE reply
+ask_sentinel_share,0.1,ratio,assumed,13_D2,,,
+summary_input_tokens,1258,tokens,measured,09_C4 section 8,888,1867,uncached input (calls 19 29 30)
+summary_output_tokens,332,tokens,measured,09_C4 section 8,185,591,
+cache_hit_rate,0.3,ratio,assumed,09_C4 F5,0,1,share of calls reading the cached system prompt
+ask_medium_mult,1.2,ratio,measured,09_C4 F3,1.06,1.34,cost multiplier against low effort
+ask_high_mult,1.06,ratio,measured,09_C4 F3,,,one pair
+summary_medium_mult,1.67,ratio,measured,09_C4 F3,,,one pair
+summary_high_mult,2.21,ratio,measured,09_C4 F3,,,one pair
+ask_max_request_tokens,9000,tokens,documented,09_C4 REQ-C4-04,,,
+ask_max_tokens,3000,tokens,documented,09_C4 D8,,,
+summary_max_input_tokens,3100,tokens,documented,09_C4 section 6,,,uncached input cap
+summary_max_tokens,1500,tokens,documented,09_C4 D8,,,
+pacing_factor,1.5,ratio,documented,09_C4 D14,,,
+emb_tokens_full,471,tokens/doc,derived,07_C2 F11,454,493,512-token lead; measured words x 1.3 tokens a word (assumed); range for 1.2-2.1 tokens a word
+emb_tokens_teaser,49,tokens/doc,derived,07_C2 F11,45,79,headline plus description (37.6 words)
+re_embed_share,0.01,ratio,assumed,13_D2,,,material re-captures; CC-NEWS rarely recaptures a URL (01_A1 F3)
+query_emb_tokens,25,tokens/query,derived,07_C2 section 6,,,
+rerank_tokens_per_search,13400,tokens/search,derived,07_C2 D9,10450,13800,window of 50 at 256 tokens; low with the teaser-only mix
+cap_usd_month,100,USD/month,documented,brief K6,,,the hard cap (D7)
+headroom_min_usd,5,USD/month,assumed,13_D2 D7,,,
+vendor_backstop_share,0.10,ratio,documented,12_D1 D2,,,Anthropic workspace limit = llm_month + 10%
+llm_month_step_usd,5,USD,assumed,13_D2 D7,,,llm_month is set in $5 steps
+fairness_share,0.25,ratio,assumed,13_D2 D8,,,one account at full quota uses at most this share of an even day
+ask_dollar_share,0.6,ratio,assumed,09_C4 section 6,,,Ask share of an account's LLM allowance
