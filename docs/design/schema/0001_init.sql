@@ -52,12 +52,12 @@ CREATE TABLE pipeline_versions (
   UNIQUE (component, version));
 CREATE TABLE ingest_clock (id boolean PRIMARY KEY DEFAULT true CHECK (id), seq bigint NOT NULL DEFAULT 0);
 INSERT INTO ingest_clock DEFAULT VALUES;
--- Volatile service state: not audited, not journaled. Keys: serving_gate, ingested_through, monitor_eval_through,
--- monitor_eval_at, voyage_free_tokens_remaining, llm_vendor_block.
+-- Volatile service state: not audited, not in the user-state copy. Keys: serving_gate, ingested_through,
+-- monitor_eval_through, monitor_eval_at, voyage_free_tokens_remaining, llm_vendor_block, userstate_copy, restored.
 CREATE TABLE instance_state (
   key text PRIMARY KEY, value jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now());
 INSERT INTO instance_state (key, value) VALUES ('monitor_eval_through', '0'), ('monitor_eval_at', 'null');
--- Operator policy: every change is audited and journaled. window_days is the searchable window in days (Q-43); its
+-- Operator policy: every change is audited. window_days is the searchable window in days (Q-43); its
 -- CHECK is the permitted range, whose top plus the 7-day deletion delay is the 97-day bound.
 CREATE TABLE policy_config (
   key text PRIMARY KEY, value jsonb NOT NULL, version integer NOT NULL DEFAULT 1,

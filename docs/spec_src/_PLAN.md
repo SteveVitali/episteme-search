@@ -400,7 +400,7 @@ Runbooks RB-1 to RB-13 and RB-C6-1: 09 §9.13. HUMAN rows: 11 §11.8. Gates: 11 
 
 ## 4. Decision register
 
-The register now lives in Appendix B (`90_appendices.md`), which carries it on to S-308. This copy is the plan-time state.
+The register now lives in Appendix B (`90_appendices.md`), which carries it on to S-329. This copy is the plan-time state.
 
 "O1" marks a point no note settles, decided here by judgement inside the existing scope; O2 checks those first.
 

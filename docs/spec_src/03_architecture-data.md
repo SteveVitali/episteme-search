@@ -2,12 +2,12 @@
 
 This part states which processes run, how the one database is built and kept, and the rules that every other part's code
 follows when it reads, writes, deletes or restores rows. It holds because of rulings Q-22, Q-28, Q-33 to Q-35, Q-41 to
-Q-43, Q-50, Q-51, Q-60 to Q-62, Q-65, Q-69, Q-72 and Q-73. "O1" marks a point that no note settles and the synthesis
-decided; "O2" one that the review decided.
+Q-43, Q-50, Q-51, Q-60 to Q-62, Q-65, Q-69, Q-72, Q-73, Q-78, Q-81 and Q-86. "O1" marks a point that no note settles and
+the synthesis decided; "O2" one that the review, or the fold of its rulings, decided.
 
 **Owned here:** the Compose project, the migrations and roles, `config/policy_defaults.toml`,
 `policy_config.window_days`, the `instance_state` keys `serving_gate` and `ingested_through`, the job kinds and worker
-slots, the journal and restore gate, the document-source port, and the rules of `schema_migrations`,
+slots, the safety records and restore gate, the document-source port, and the rules of `schema_migrations`,
 `pipeline_versions`, `ingest_clock`, `instance_state`, `policy_config`, `jobs`, `schedules` and `ops_journal`.
 
 | Term | Meaning |
@@ -17,7 +17,8 @@ slots, the journal and restore gate, the document-source port, and the rules of 
 | watermark, W | the value of `ingest_clock.seq` read in a request's snapshot (§3.4) |
 | mirror row | a row of `search_docs` or `search_text`, which repeats document fields for filtering |
 | fenced transaction | one whose first statement proves that its job claim is still current (§3.8) |
-| journal | `ops_journal` and its copy in object storage (§3.11) |
+| safety record | a row of `ops_journal` and its copy in object storage, made before the change commits (§3.11) |
+| user-state copy | the hourly dump in `userstate/` (§3.11.3) |
 | gate | the restore gate: the checks and repairs of `migrate` before the API may serve (§3.11) |
 
 ## 3.1 Processes, images and network shape
@@ -28,26 +29,26 @@ One VM runs one Docker Compose project. Postgres holds all state except the file
 |---|---|---|---|---|
 | `db` | `docker/db`, built from `pgvector/pgvector:0.8.7-pg18-trixie` by digest | `postgres` with `ops/postgresql.conf` | — | none; `shm_size` 1 GiB |
 | `migrate` | app image | `python -m es.ops.migrate_and_gate`, one shot | `db` healthy | — |
-| `api_blue`, `api_green` | app image | `uvicorn es.api:app`, 2 workers (uvloop), port 8000 | `migrate` exited 0 | 1 GiB each |
+| `api` | app image | `uvicorn es.api:app`, 2 workers (uvloop), port 8000 | `migrate` exited 0 | 1 GiB |
 | `worker` | app image | `python -m es.worker` | `migrate` exited 0 | 1.5 GiB |
 | `extract` | app image | `python -m es.extract`, the extraction children of Part 04 §4.6 | — | 1 GiB (assumed) |
 | `proxy` | official Caddy image by digest | Part 09 §9.5 | — | 192 MiB |
 
 - **Base image digest:** `sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa`, on which 0001 was
   applied (17_F2 F1).
-- **One app image per release** serves `migrate`, both colors, `worker` and `extract`, so the image that passed CI is
-  the one that runs, and a rollback is the previous digest. Part 11 §11.3 says what the image excludes.
+- **One app image per release** serves `migrate`, `api`, `worker` and `extract`, so the image that passed CI is the one
+  that runs, and a rollback is the previous digest. Part 11 §11.3 says what the image excludes.
 - **`extract`** parses untrusted HTML, so it has nothing to steal and nowhere to send it (O2): `network_mode: none`, a
   read-only root file system, all capabilities dropped, its own uid, no secret and no `/run/es` mount. Its only link is
   a Unix socket on a tmpfs volume shared with `worker`. It has no state and restarts freely.
-- **Two files.** `compose.prod.yaml` has the seven services, file secrets and the `journald` log driver. `compose.yaml`
-  is the local stack, with one `api` in place of the two colors and no cloud credential (15_E1 D4).
-- **Colors.** Outside a deploy one color runs. Part 09 §9.9 owns the switch; both colors run for a few minutes.
+- **Two files.** `compose.prod.yaml` has the six services, file secrets and the `journald` log driver. `compose.yaml` is
+  the local stack, with no cloud credential (15_E1 D4).
+- **One `api`** (Q-81). A deploy restarts it and may hold or fail requests for about 10 s (Part 09 §9.9).
 - **Restarts.** Long-running services use `restart: unless-stopped`. Memory limits sit on the Python services and the
   proxy only, so the kernel kills those before Postgres.
-- **Ports and networks.** Only `proxy` publishes a port. `proxy` and the colors share one private network; `db`,
-  `migrate`, the colors and `worker` share another, so `proxy` and `db` have no common network (REQ-F1-07). Part 09 §9.4
-  owns addresses and firewalls.
+- **Ports and networks.** Only `proxy` publishes a port. `proxy` and `api` share one private network; `db`, `migrate`,
+  `api` and `worker` share another, so `proxy` and `db` have no common network (REQ-F1-07). Part 09 §9.4 owns addresses
+  and firewalls.
 - **Edge.** Part 09 §9.5 owns the Caddyfile. `flush_interval` stays unset, because −1 stops the proxy from cancelling
   the upstream request when a client disconnects (06_C1 F12).
 
@@ -65,7 +66,7 @@ PostgreSQL 18 with `vector` 0.8.x (0.8.7 at launch) and `pg_stat_statements`. `u
 | `shared_buffers`; `effective_cache_size` | 2 GB; 5 GB | §3.13 |
 | `work_mem`; `maintenance_work_mem` | 16 MB; 512 MB | the API role raises `work_mem` (below) |
 | `autovacuum_max_workers`; `autovacuum_work_mem` | 2; 256 MB | 2 vCPUs |
-| `max_connections` | 50 | 40 pooled at most during a deploy (2 colors × 2 workers × 8, plus worker 8), migrate and admin |
+| `max_connections` | 50 | 24 pooled at most (2 API workers × 8, plus worker 8); the rest for migrate, the hourly copy and operator commands |
 | `max_wal_size`; `wal_compression` | 2 GB; `zstd` | |
 | `random_page_cost` | 1.1 | SSD-class disk |
 | `idle_in_transaction_session_timeout` | 30 s | no long snapshots (§3.4) |
@@ -91,15 +92,15 @@ extension in use supports 19. Until then 18.x minor releases only (Part 09 §9.1
 | Outbound HTTP | httpx, through the pinned clients of Part 09 §9.7 |
 | Worker | one asyncio process; extraction in the `extract` service, over its socket (Part 04 §4.6) |
 
-**Where state lives outside Postgres:** the journal bucket (§3.11), the proxy's certificate state, request logs (Part 09
+**Where state lives outside Postgres:** the backup bucket (§3.11), the proxy's certificate state, request logs (Part 09
 §9.11) and the host's edge state (Part 09 §9.6). In-process state is limited to the query-embedding cache (Part 05 §5.3)
 and the coarse throttles (Part 08 §8.5, Part 09 §9.6). All of it can be lost without losing user data.
 
 ## 3.2 The schema by reference, migrations and roles
 
 **0001 is the only definition.** This part and every other part describe rules over its objects and never restate a
-column list. SHA-256 of the file as amended for Q-73:
-`4652b84328e14450ba7fe21300431abcf7a69b41471cda6ec85ec64229092241`.
+column list. SHA-256 of the file as amended for Q-73, with two comments corrected for Q-81:
+`dbb717a55244a7f22b3ff5aadc90e224986e5a8353ae52f424b91ed7745bf609`.
 
 The applied catalog (17_F2 F1, as amended) has 43 tables (40 logged, 3 UNLOGGED), 98 indexes (94 and 4), 2 views, 1
 materialized view, 31 enum types, 30 foreign keys, 4 functions, 2 triggers and 31 checks. `pg_constraint` counts 29
@@ -149,8 +150,8 @@ or a freed lease (`inflight_leases`), and nothing else.
    transaction control. 0001 refuses to run twice; skipping it is the runner's job.
 5. The lock is released and the gate follows (§3.11).
 
-- **Owner.** `es_owner` is a superuser, because `pg_stat_statements` is not a trusted extension, and because the gate
-  replays rows with triggers off (§3.11). The cluster is single-tenant; application roles are never superusers.
+- **Owner.** `es_owner` is a superuser, because `pg_stat_statements` is not a trusted extension, and because a restore
+  loads rows with triggers off (§3.11). The cluster is single-tenant; application roles are never superusers.
 - **Later migrations are additive** (REQ-E1-18). Part 09 §9.9 owns expand-then-contract and its lint; Part 11 §11.7 owns
   which ticket carries which file.
 
@@ -158,7 +159,6 @@ or a freed lease (`inflight_leases`), and nothing else.
 |---|---|---|
 | 0001 | M0 | the whole schema |
 | 0002 | M1 | roles, grants and role settings |
-| next free number | M4c | the journal triggers of §3.11 |
 
 ### 3.2.3 Roles
 
@@ -192,11 +192,12 @@ operator's value is never overwritten. Seeding before a restore loses the operat
 
 Every later change goes through the audited operator command (Part 02 §2.3, Part 08 §8.12).
 
-`instance_state` is volatile: it is neither audited nor journaled.
+`instance_state` is volatile: it is neither audited nor in the user-state copy.
 
 | Key | Value | Rule in |
 |---|---|---|
 | `serving_gate` | `{"state": "open" \| "closed", "reason": text, "at": time}` (shape O1) | §3.11 |
+| `userstate_copy`, `restored` | the number of the last user-state copy started; `{"at": time, "copy": number}` between a restore and the next open gate (O2) | §3.11 |
 | `ingested_through` | the newest `crawled_at` for which ingest is complete (Part 04 §4.3) | §3.4 |
 | `monitor_eval_through`, `monitor_eval_at` | seeded `0` and `null` | Part 07 §7.2 |
 | `voyage_free_tokens_remaining` | integer | Part 04 §4.12 |
@@ -205,7 +206,7 @@ Every later change goes through the audited operator command (Part 02 §2.3, Par
 ## 3.3 Document identity and restore-stable ids
 
 An id that a client may hold must come out the same when the same capture is ingested again, for example after a
-restore. Such ids are derived; all others are `uuidv7()` and survive through the journal (§3.11).
+restore. Such ids are derived; all others are `uuidv7()` and survive through the user-state copy (§3.11).
 
 | Id | Milliseconds field | Hashed name (UTF-8) |
 |---|---|---|
@@ -274,20 +275,33 @@ gives the guarantee every reader relies on:
 | a material re-capture that replaces text and vector (O1; REQ-C2-20 needs it) | a change of `window_days` |
 | a lift that makes a stored document live again (O1) | dedup group changes of already live documents, which travel with the publication that causes them |
 
-**Retrieval.** Search, similar documents and Ask's retrieval each use one snapshot:
+**Retrieval.** Search, similar documents and Ask's retrieval each use one snapshot. A hybrid request runs its two legs
+on it at the same time (Q-78):
 
 ```sql
+-- first connection
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
-SELECT seq, now() - search_window() AS window_start FROM ingest_clock;   -- W and the window bound, once
--- lexical leg, dense leg, rerank inputs (§3.10)
+SELECT seq, now() - search_window() AS window_start, pg_export_snapshot() FROM ingest_clock;  -- W, the bound, the snapshot
+-- lexical leg, then (after the join) rerank inputs (§3.10)
+COMMIT;
+
+-- second connection, while the first is open
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET TRANSACTION SNAPSHOT '<the exported id>';        -- before any query
+-- dense leg, with the same $lo as a parameter
 COMMIT;
 ```
 
 - `seq` is `read_model_watermark`; `window_start` is `freshness.window_start` and the lower bound of `published_at`
-  (§3.5). `freshness.ingested_through` is `instance_state.ingested_through`, read in the same snapshot.
-- **No external call runs inside the transaction.** The query embedding completes before `BEGIN`; rerank and Claude
-  calls start after `COMMIT` (Part 05 §5.1.3). A snapshot held through a vendor call would hold back vacuum for its
-  length.
+  (§3.5). Both are read once, on the first connection: `now()` differs between two transactions, so the second never
+  calls `search_window()`. `freshness.ingested_through` is `instance_state.ingested_through`, read in the same snapshot.
+- **The second connection** is taken only when one is free at once. Otherwise the dense leg runs on the first connection
+  after the lexical one, over the same snapshot and with the same result (O2, Part 05 §5.1.3). The same rule holds when
+  the import fails. Export, import and an import after the exporter ended were run on the pinned image (O2): both
+  connections read the older clock after a commit in between, and the late import is refused.
+- **No external call runs while the snapshot is open.** The query embedding completes before `BEGIN`; rerank and Claude
+  calls start after the first `COMMIT` (Part 05 §5.1.3). A snapshot held through a vendor call would hold back vacuum
+  for its length.
 - **After retrieval,** one READ COMMITTED transaction writes the frozen set and hydrates page 1 from
   `listable_documents`. A document removed since the snapshot drops out, so a result can shrink and never grow.
 - A single-document read returns the clock value of its own statement's snapshot.
@@ -338,7 +352,8 @@ freezes that set, so a later version may only deny or tighten (Part 02 §2.4).
 
 A change that tightens an outlet (`metadata_only`, `crawl_blocked`, `summary_disabled`, `blurb_off`, `in_scope = false`)
 runs in one transaction that takes the rights lock exclusively first (Part 02 §2.8): the outlet row, the re-resolved
-`ai_input` of its documents, `sync_search_rows`, deletion of their summaries, one `audit_log` row.
+`ai_input` of its documents, `sync_search_rows`, deletion of their summaries, one `audit_log` row and, from M4c, one
+`restrict_outlet` safety record (§3.11.1), whose failed upload rolls the transaction back.
 
 ### 3.5.3 The window
 
@@ -412,7 +427,7 @@ Periods are upper bounds. Part 02 §2.12 is the legal schedule; this table is it
 | `quota_counters` | 35 days | `retention` |
 | finished `jobs` | 7 days after `finished_at` | `retention` |
 | `ingest_files` | 104 days after `listed_at` (97 + 7), and only when no document references the file | `retention` |
-| `ops_journal` | 13 days after mirroring, oldest `seq` first (§3.11) | `retention` |
+| `ops_journal` | 13 days after its upload (§3.11) | `retention` |
 | `search_sets`, `idempotency_records`, expired `inflight_leases` | at `expires_at` | `expire_short`, every 5 min |
 | `console_sessions` | at `expires_at` | `purge_sessions`, every 15 min |
 | `rate_limits`; `banned_identities` | 48 h idle; at `expires_at` | `purge_limits`, hourly |
@@ -452,11 +467,11 @@ Part 02 §2.8 owns what a suppression means and which rows are active. The stora
    same scope_hash to NULL, with one audit_log row each (Q-73)
 2  resolve the scope to document ids: scope_hash to url_key_hash; host and host_prefix over documents.url_key
 3  remove: status = 'removed', removed_at = now(); ai_off: ai_input = 'deny', basis 'suppression';
-   blurb_off: blurb_allowed = false; the declared description stays stored and is never shown (Part 02 §2.8)
+   blurb_off: blurb_allowed = false; the declared description stays stored and is never shown (Q-88, Part 02 §2.8)
 4  delete the summaries in scope (remove, ai_off); sync_search_rows(ids)
 5  insert the audit_log row
-6  mirror the journal entries synchronously (§3.11, from M4c); a failed write rolls the transaction back, unless the
-   operator gave --mirror-later
+6  unless the row is a lift, save its safety record (§3.11, from M4c); a failed upload rolls the transaction back,
+   unless the operator gave --mirror-later
 ```
 
 - A lift is a new row. Every row outlives the content: `scope_hash` blocks re-ingest; the pointer, where allowed, is
@@ -471,9 +486,9 @@ Part 02 §2.8 owns what a suppression means and which rows are active. The stora
 | Structure | Storage | Cost (measured, 06_C1 F6) |
 |---|---|---|
 | Simhash | `documents.simhash64` with four expression B-trees on its 16-bit blocks, over the whole window. Any pair within Hamming distance 3 shares a block | 51 B a document |
-| MinHash | `dedup_sketches.minhash_bands`, 16 band hashes, GIN, kept 7 days | 1,070 B a document |
+| MinHash, only while rung 3 is on (off at launch, Part 04 §4.9) | `dedup_sketches.minhash_bands`, 16 band hashes, GIN, kept 7 days | 1,070 B a document |
 | Exact duplicate | `documents.body_sha256` of the normalized body | in the row |
-| Review pairs | `dedup_review_pairs`, 30 days, never linked | one row a pair |
+| Review pairs, the same | `dedup_review_pairs`, 30 days, never linked | one row a pair |
 | Groups | `syndication_groups` with a canonical document; `syndication_group_id` and `is_group_canonical` on the document | about 10 B a document (assumed) |
 
 The ladder, its thresholds and what each rung writes are Part 04 §4.9's.
@@ -558,9 +573,9 @@ natural key `<name>:<period start, RFC 3339 UTC>`, and moves `next_run_at` by `e
 in one transaction. Each period fires once; after downtime only the most recent missed period runs.
 
 **Resident loops** are not jobs, because a busy slot must not delay them (O1): the scheduler, the claim loop, the
-reaper, the delivery claim, the journal mirror and snapshot entry (§3.11), and the worker half of the ops check (Part 09
-§9.11). Only one worker process runs; the queue stays correct if a second one starts during a deploy, since every effect
-is fenced or idempotent.
+reaper, the delivery claim, the retry of safety records not yet uploaded (§3.11), and the worker half of the ops check
+(Part 09 §9.11). Only one worker process runs; the queue stays correct if a second one starts during a deploy, since
+every effect is fenced or idempotent.
 
 ### 3.8.1 Job kinds and worker slots
 
@@ -807,132 +822,145 @@ SELECT purge_documents($ids);
 | Job enqueue, claim, fence, reaper | §3.8 |
 | Quota admit, refund, rebuild; reservation; summary claim; idempotency claim and completion | §3.9 |
 
-## 3.11 Journal, restore gate and backup set
+## 3.11 Safety records, restore gate and backup set
 
-Corpus rows can be derived again from the archive. User state cannot, so it is journaled row by row and the gate replays
-it over any older copy of the database. From M0 to M4b the gate runs steps 1, 7 and 8 only.
+Corpus rows can be derived again from the archive. User state cannot, so it is copied every hour, and the changes that
+protect a person or a publisher are saved one by one before they commit (Q-81, Q-86). A restore loads the newest copy
+and applies every later safety record. From M0 to M4b the gate runs steps 1, 6 and 7 only.
 
-### 3.11.1 The journal
+### 3.11.1 Safety records
 
-Row triggers (M4c) write one `ops_journal` row per insert, update or delete, in the transaction of the change.
+One application function writes a safety record, in the transaction of the change: it inserts the `ops_journal` row,
+uploads the record, then sets `mirrored_at` and clears `row_image`. No trigger and no background mirror exists.
 
-| Table | Columns left out of the image, and of the decision to write one |
-|---|---|
-| `accounts` | `last_sign_in_at` |
-| `api_keys` | `last_used_at` |
-| `monitors` | `updated_at`, `last_evaluated_at`, `last_match_at`, `last_success_at`, `failing_since`, `outbox_through`, `consecutive_failures`, `day_match_date`, `day_match_count`, `day_matches_dropped`, `last_failure_reason` |
-| `outlets` | `updated_at`, `robots_checked_at` |
-| `suppressions`, `outlet_registry_versions`, `policy_config`, `banned_identities`, `legal_requests` | none |
+| `op` | Written for | `row_image` (cleared once uploaded) | Applied by the gate as |
+|---|---|---|---|
+| `suppress` | every new `suppressions` row that is not a lift, the automatic ones of Part 02 §2.8 included | the row | insert the row if absent, then steps 1 to 4 of §3.6.3, the erase of Q-73 included |
+| `revoke_key` | every key revocation (Part 08 §8.3, §8.4) | key id, reason, time | revoke the key if it exists and is live |
+| `delete_account` | every account deletion | account id | steps 1 to 3 of Part 08 §8.11's self-deletion, if the account exists; the ban has its own record |
+| `ban` | a new or extended row of `banned_identities`, and an account suspension (O2) | the row, or the account id and reason | upsert with the later `expires_at`, or suspend the account |
+| `restrict_outlet` | each outlet that a registry load or an operator command tightens (§3.5.2) | outlet id and the tightened columns | set those columns, then §3.5.2's tightening transaction |
 
-| Field | Content |
-|---|---|
-| `op` | `upsert`, `delete`, or `snapshot` |
-| `pk` | the primary key as a JSON object |
-| `row_image` | `to_jsonb` of the new row without the left-out columns; NULL for a delete |
-| `snapshot` entry, every minute | `table_name = 'snapshot'`, `pk = {}`, image = `ingest_clock.seq` and the `spend_budgets` rows |
-
-- An update that changes only left-out columns writes no entry. The left-out columns of a restored row take their
-  default.
-- **Mirror.** A loop uploads unmirrored rows at most every 15 s (assumed), so within the required 60 s, as
-  newline-delimited JSON named `journal/<first seq>-<last seq>-<8 hex digits of the content's SHA-256>.ndjson`, with the
-  numbers zero-padded to 12 digits. The hash lets a retry after a crash write again without an overwrite right.
-- **Synchronous rows.** A new suppression and a key revocation (an account deletion's revocations included) upload their
-  own entries before `COMMIT`, and roll back when the upload fails. An operator may then repeat a key revocation or a
-  suppression command with the audited `--mirror-later`: it commits, the 15 s loop uploads the entry, and an alert
-  stands until it is mirrored (RB-6, RB-12). If the commit then fails, the mirrored entry is
-  applied by the next replay: it removes or revokes something, so the error is on the safe side.
-- **After mirroring** the row keeps `seq`, `op`, `table_name` and `pk`, and its image is set to NULL (O1). The image
-  would otherwise sit in the live table for 13 days and in disk snapshots for 14 more, past the 14 days the privacy
-  policy states. `retention` deletes mirrored rows after 13 days, always as a prefix of `seq`.
+- **They only restrict.** A lift, a reinstatement, an unsuspension or a loosened flag writes none. A restore can lose
+  one made since the newest copy; the restriction then stands until the operator repeats it. So no record can loosen
+  anything, whoever wrote it, and a forged one does only what a container with database access can do already.
+- **The gate's applications write no safety record.**
+- **The object** is `safety/<seq, 12 digits>-<8 hex digits of the content's SHA-256>.json`, holding `op`, `table_name`,
+  `pk`, the image and the time. The hash lets a retry write again without an overwrite right, and keeps two objects with
+  one `seq` apart.
+- **A failed upload** rolls the transaction back, and the request or command reports it. An operator may repeat a key
+  revocation or a suppression with the audited `--mirror-later`: it commits, the worker retries the upload, and an alert
+  stands until it is done (RB-6, RB-12). A suspension always behaves that way (O2), because it is the way to stop an
+  account's keys while the bucket is unreachable (Part 08 §8.12). If the upload succeeds and the commit fails, the next
+  start applies the record: it removes or revokes something, so the error is on the safe side.
+- **Kept.** `retention` deletes an uploaded row after 13 days, and the gate reads no object older than 12, so a deleted
+  row is never applied again. The image leaves the live table with the upload, so it reaches no disk snapshot, except
+  under `--mirror-later`.
 - **Bucket.** Lifecycle delete at 13 days, soft delete 0, versioning off, so lifecycle lag keeps every copy inside 14
   days (Part 09 §9.10).
-- **Store port.** The mirror and the gate use an interface with `put`, `list` and `get`. Cloud Storage implements it in
-  production and a directory in tests and the local stack. Part 09 §9.1 gives containers a token that may create, list
-  and read objects and never delete or overwrite one.
+- **Store port.** The function and the gate use an interface with `put`, `list` and `get`. Cloud Storage implements it
+  in production and a directory in tests and the local stack. Part 09 §9.1 gives containers a token that may create,
+  list and read objects and never delete or overwrite one.
 
 ### 3.11.2 The gate
 
-`python -m es.ops.migrate_and_gate` runs on every start. It is idempotent. `--migrate-only` stops after step 1 and is
-the first step of the cold path (O1).
+`python -m es.ops.migrate_and_gate` runs on every start. It is idempotent. `--migrate-only` stops after step 1.
 
 | Step | Action |
 |---|---|
 | 1 | Crash recovery has run; apply the pending migrations (§3.2) |
-| 2 | Read the mirror. The database is **behind** when a mirrored `snapshot` entry is absent from `ops_journal`. If it is not behind, go to step 7. If it is, `ops_journal` has rows, and the oldest object of `journal/` starts above its `max(seq) + 1`, entries are missing in between: stay closed and name the cold path, which starts from an empty `ops_journal` |
-| 3 | Set `serving_gate` to `closed` and delete every row of `console_sessions`, so a session ended after the copy was made stays ended. Take every mirrored entry whose `seq` is absent from `ops_journal`; of each `(table_name, pk)` apply only the last one: all deletes first, then all upserts, each in `seq` order. Insert every entry, applied or not, with its own `seq`, image NULL and `mirrored_at` set; then restart the identity above the largest `seq` |
-| 4 | Clock: `seq = greatest(database, last mirrored) + 100,000` (margin assumed), so the watermark never falls and no exposed value is reused |
-| 5 | Budgets: each row's `committed` becomes the larger of the database's and the mirrored value; a row the database lacks is inserted |
-| 6 | Re-apply every active suppression and purge what it removes; run the retention cut of §3.6; rebuild today's `quota_counters` from §3.9.1 and write them |
-| 7 | Seed `policy_config` and load the registry (§3.2.4, §3.5.2); refuse to continue without `window_days` |
-| 8 | Set `serving_gate` to `open` and exit 0 |
+| 2 | Read `safety/` and the newest manifest of `userstate/` (§3.11.3). The database is **restored** when `instance_state.restored` is set. When it is not set and the manifest's copy number is above `instance_state.userstate_copy`, the data is older than its newest copy and no restore was recorded: set `serving_gate` to `closed`, exit non-zero and name RB-4 |
+| 3 | If restored: set `serving_gate` to `closed`, and delete every row of `console_sessions`, so a session ended after the copy was made stays ended |
+| 4 | On every start: in `seq` order, for each `seq` that is absent, insert a row from the first object by name (`OVERRIDING SYSTEM VALUE`, `ON CONFLICT DO NOTHING`, image NULL, `mirrored_at` set) and, when the insert took, apply every object that carries that `seq`, as §3.11.1 says. Raise the identity to the larger of its own value and the largest `seq`; never lower it |
+| 5 | If restored: raise the clock to `greatest(database, manifest) + 1,000,000` (margin assumed), so the watermark never falls and no exposed value is reused; delete rows whose parent is gone (below); re-apply every active suppression, re-resolve every outlet's documents from its stored row (§3.5.2, no record), and purge what they remove; run the retention cut of §3.6; rebuild today's `quota_counters` from §3.9.1; clear `restored` |
+| 6 | Seed `policy_config` and load the registry (§3.2.4, §3.5.2); refuse to continue without `window_days` |
+| 7 | Set `serving_gate` to `open` and exit 0 |
 
 - **Serving.** The API answers 503 `service-unavailable` on every route unless `serving_gate.state` is `open`, and
   `/healthz` reports it (Part 09 §9.9). The stack is stopped during a restore (Part 09 §9.10), so no process reads the
-  restored `open` before step 3 closes it. A normal start is never behind and closes nothing, so a deploy stays without
-  failed requests.
-- **What to read.** Step 2 opens the objects whose last `seq` is above `max(seq) − 10,000` (O1; assumed), which covers
-  transactions still open when a snapshot was taken: an entry with a lower `seq` can commit after a higher one, so
-  "above the maximum" would lose it. Mirrored rows stay in `ops_journal` for 13 days and a snapshot entry is written
-  each minute, so at least 18,720 recent rows are always there to compare with. With an empty `ops_journal` every object
-  is read.
-- **Replay mechanics** (O1). `seq` is inserted with `OVERRIDING SYSTEM VALUE`. The session sets
-  `session_replication_role = replica`: replayed rows fire no trigger and check no foreign key on the way, because
-  intermediate states in an old range can lack parents that a later entry deletes. An upsert inserts or updates the
-  image's columns by primary key and leaves the rest. Only final states are written, deletes first, because unique
-  indexes still hold: an account deleted and registered again by the same GitHub user would otherwise collide.
-- **Older schema** (O2). After RB-2 the images can be newer than the schema. Replay writes the columns that both have
-  and logs the keys it skipped; those values are lost unless read from the retained objects. A row the older schema
-  refuses fails the gate, and RB-2's next step is to fix forward.
-- **What replay does not trust** (O2). Containers can create journal objects. Replay skips and alerts on a `delete` of
-  `suppressions`, `legal_requests` or `outlet_registry_versions` (the retention job repeats a real one) and on an
-  `upsert` that changes a stored `suppressions` row, the pointer erase of Q-73 excepted. An object that starts more than
-  10,000 above the end of the one before it stops the gate with a named error. The operator clears a gate stuck on a bad
-  object by deleting that object with the operator's own credentials; no container can.
-- **After the replay,** before step 4. That setting also skips `ON DELETE CASCADE` (run while writing this part), so the
-  gate deletes the rows of `console_sessions`, `idempotency_records`, `api_keys`, `monitors`, `monitor_matches` and
-  `webhook_deliveries` whose parent is gone, and runs Part 08 §8.11's deletion for every account with a replayed delete.
-  Then every foreign key of the nine journaled tables is checked; a violation fails the gate and leaves it closed.
-- **Failure.** If the mirror cannot be read, `migrate` exits non-zero: without the mirror it cannot tell a restored
-  database from a current one. A running color keeps serving; a starting host stays closed and alerts.
-- **Guard.** An empty database (no `policy_config` row) with a non-empty `journal/` is refused unless `--migrate-only`
-  is given: the cold path has not been followed.
+  restored `open` before step 2 or 3 closes it. A normal start closes nothing.
+- **A start beside a live API** (a deploy) can meet a record whose transaction is still open. The insert of step 4 then
+  waits for it and does nothing once it commits.
+- **Parents.** A load with triggers off skips `ON DELETE CASCADE` (run while writing this part), so step 5 deletes the
+  rows of `console_sessions`, `idempotency_records`, `api_keys`, `monitors`, `monitor_matches` and `webhook_deliveries`
+  whose parent is gone, those of `quota_counters`, `search_sets` and `inflight_leases` whose account is gone (they have
+  no foreign key), and clears a monitor's `query_space_id` and `query_embedding` when its space is absent (Part 07
+  §7.1 embeds it again). Then every foreign key of the loaded tables is checked; a violation fails the gate and leaves
+  it closed.
+- **Older schema** (O2). A record that names a column the schema lacks, or that the schema refuses, fails the gate; the
+  next step is to fix forward (RB-2). The operator clears a gate stuck on a bad object by deleting that object with the
+  operator's own credentials; no container can.
+- **Failure.** If the bucket cannot be read, `migrate` exits non-zero: without it, it cannot tell a restored database
+  from a current one. A running `api` keeps serving; a starting host stays closed and alerts.
+- **Guard.** An empty database (no `policy_config` row) with a manifest in `userstate/` is refused unless
+  `--migrate-only` is given: the cold path has not been followed.
 
 ### 3.11.3 Backups
 
 | Copy | Content | Made | Kept |
 |---|---|---|---|
 | Disk snapshots | the whole data disk | every 4 h | 11 days plus the 3-day recycle bin, so at most 14 days |
-| `journal/` | the entries above | within 60 s | 13 days |
-| `userstate/` | `pg_dump -Fc --data-only` of the 16 tables below, by a host timer (Part 09 §9.10) | nightly | 13 days |
+| `safety/` | the safety records | before the change commits | 13 days |
+| `userstate/` | `pg_dump -Fc --data-only` of the 17 tables below, and a manifest, by a host timer (Part 09 §9.10) | hourly | `hourly/` 2 days; the first of each day also in `daily/`, 13 days |
 
-`userstate/` holds, with `embedding_spaces` first at restore: `embedding_spaces`, `accounts`, `api_keys`, `monitors`,
-`suppressions`, `audit_log`, `outlets`, `outlet_registry_versions`, `policy_config`, `banned_identities`,
-`legal_requests`, `spend_budgets`, `spend_calls`, `usage_daily`, `ingest_files` and `source_cursors`.
-`schema_migrations` is not dumped, because it collides with the migrated database's own row. Without `embedding_spaces`
-the restore loses every monitor (measured: 0 of 1,000; 17_F2 F8).
+`userstate/` holds `embedding_spaces`, `accounts`, `api_keys`, `monitors`, `suppressions`, `audit_log`, `outlets`,
+`outlet_registry_versions`, `policy_config`, `banned_identities`, `legal_requests`, `spend_budgets`, `spend_calls`,
+`usage_daily`, `ops_journal`, `ingest_files` and `source_cursors`. `schema_migrations` is not dumped, because it
+collides with the migrated database's own row. Without `embedding_spaces` a cold restore loses every monitor (measured:
+0 of 1,000; 17_F2 F8).
+
+**A copy** first lists `manifests/` and refuses, with an `ops.alert`, while the newest manifest's number is above
+`instance_state.userstate_copy` (absent counts as 0) or `instance_state.restored` is set: the data is then older than its
+copies. It raises `userstate_copy`, dumps, reads `ingest_clock.seq`, uploads the dump and, last, the manifest
+`manifests/<copy number, 12 digits>.json`: copy number, time, clock value, last applied migration, the dump's SHA-256 and
+its object names (two for the day's first, which is also in `daily/`). A dump without a manifest does not exist for a
+restore.
+
+**`es-restore`** (host script) runs with only `db` started, after `migrate --migrate-only`:
+
+```text
+1  choose the newest manifest whose last migration is not above the database's and whose dump is still in hourly/ or
+   daily/ with its SHA-256; none: stop
+2  snapshot path, and the chosen copy's number is above the database's userstate_copy: in one transaction with
+   session_replication_role = replica, empty and load every table of the list except embedding_spaces, ingest_files and
+   source_cursors, which must agree with the restored corpus
+   cold path: the same into an empty database, for every table, embedding_spaces first
+3  set instance_state.userstate_copy to the newest manifest's number, chosen or not, and instance_state.restored
+```
+
+Migrations expand first (Part 09 §9.9), so a copy made under an older schema loads into a newer one; the reverse fails.
+Both were run on the pinned image while the review was folded (a few rows of `ops_journal` and `policy_config`, one added
+column each). A copy that holds a column dropped since fails to load; the load rolls back and `es-restore` stops.
 
 | Path | When | Steps |
 |---|---|---|
-| Snapshot | the data disk is lost or corrupt | Part 09 §9.13 RB-4: new disk from the newest snapshot, start; the gate does steps 1 to 8 |
+| Snapshot | the data disk is lost or corrupt | Part 09 §9.13 RB-4: new disk from the newest snapshot, `es-restore`, then `migrate`, whose gate does steps 1 to 7 |
 | Cold | disk and snapshots are both lost | below |
 
 ```text
 cold path
 1  migrate --migrate-only into an empty database: no seeding, no gate
-2  pg_restore --data-only --disable-triggers of the newest userstate/ dump, embedding_spaces first
-3  migrate: the gate finds an empty ops_journal, so it replays the whole journal/ over the dump, as step 3 of the
-   gate says
+2  es-restore
+3  migrate: the gate applies the safety records made since the copy
 4  reset ingest_files inside the window to state 'listed', resume_offset 0, counters '{}' and run the backfill command of
    Part 04 §4.14 (O1: the restored 'done' rows would otherwise skip every file)
 5  the worker re-ingests the window under the ids of §3.3
 ```
 
-- Step 3 converges: for every row the last entry wins, and a row with no entry in 13 days keeps the dump's state.
+- **Run on the pinned image** (O2, a few rows a table): both loads above commit, the append-only triggers do not stop
+  the first, the tightened outlet and the deleted account survive, and a session whose account is gone stays until step
+  5 deletes it. The whole set with real volumes is the drill of REQ-D1-22.
+- **What a restore can lose** (Q-81, Q-86). Safety records: none, apart from `--mirror-later` ones not yet uploaded.
+  Other user state (accounts, keys created, monitors, policy values, legal requests, lifts and other loosening, usage):
+  at most one hour, as long as the copies run; `userstate-age` alerts at 2 hours (Part 09 §9.11). A restore that goes back
+  over a migration (RB-2) loses what followed the copy made before it. Corpus rows: at most 4 hours, and they are
+  ingested again.
+- **Spend.** The ledger can lose at most an hour of calls, so a cap can be passed by what was spent in that hour. Claude
+  stays under the vendor's workspace limit ($22, Part 09 §9.2). RB-4 compares the month with the vendor's report and
+  raises `committed` (Part 09 §9.13).
 - The embedding spend of step 5 is a planned move between budgets: Part 10 §10.4, REQ-D2-12 and REQ-D2-14.
 - RPO, RTO, the schedules and the drills are Part 09 §9.10. A drill runs with `ES_MODE=drill`, which disables the worker
   and every vendor and webhook client.
-- After any restore the month's Claude spend is compared with the vendor's report (Part 09 §9.13), since calls made
-  after the last mirrored minute are in no copy.
 - A restore can re-create matches already delivered; their derived `match_id` (§3.3) lets receivers recognize them.
 
 ## 3.12 The document-source port
@@ -1013,7 +1041,7 @@ One e2-standard-2 (2 vCPU, 8,192 MiB). The VM does not grow (Q-43); the window s
 |---|---|---|
 | Kernel, OS, Docker, Ops Agent | 500 | assumed (06_C1) |
 | `proxy` | 192 | limit (16_F1 D6) |
-| API color, 2 uvicorn workers × 250 | 500 | derived (06_C1 F7) |
+| `api`, 2 uvicorn workers × 250 | 500 | derived (06_C1 F7) |
 | `worker` and `extract` | 700 | derived (06_C1 F7) |
 | Postgres `shared_buffers` | 2,048 | design value |
 | Postgres backends and autovacuum | 800 | derived (06_C1) |
@@ -1021,7 +1049,7 @@ One e2-standard-2 (2 vCPU, 8,192 MiB). The VM does not grow (Q-43); the window s
 | **Total** | **8,192** | |
 
 - The worksheet (`docs/design/capacity/assumptions.csv`) still has 50 MiB for the proxy; page cache takes the difference
-  (S-57). A deploy borrows about 500 MiB more for a few minutes.
+  (S-57). A deploy needs no more memory than normal running (Q-81).
 - **Usable cache for the hot set: about 4.0 GB** (derived, 06_C1; the 142 MiB is inside its rounding).
 - **Hot set.** The relations, the metric and the thresholds (ticket 3.5 GB, alert 4.0 GB) are Part 10 §10.2. Two byte
   figures stand and the measured metric decides:
@@ -1043,13 +1071,13 @@ Columns: id, level, stage, requirement with every amendment merged, acceptance, 
 
 | Id | Level | Stage | Requirement | Acceptance | Source |
 |---|---|---|---|---|---|
-| REQ-C1-01 | MUST | M0 | The production Compose project has exactly the services `db`, `migrate`, `api_blue`, `api_green`, `worker`, `extract` and `proxy`. One app image serves both colors, `worker`, `extract` and `migrate`. Images are pinned by digest, and every service logs through `journald`. The colors and `worker` start only after `migrate` succeeds. | `docker compose config` on `compose.prod.yaml` shows the seven services, the digests, `extract` without a network, secret or writable root, the log driver and the `service_completed_successfully` dependencies; on `compose.yaml` the same with one `api`. | 06_C1 D1; 12_D1 D10, D12; 15_E1 D4; §3.1 |
+| REQ-C1-01 | MUST | M0 | The production Compose project has exactly the services `db`, `migrate`, `api`, `worker`, `extract` and `proxy`. One app image serves `api`, `worker`, `extract` and `migrate`. Images are pinned by digest, and every service logs through `journald`. `api` and `worker` start only after `migrate` succeeds. | `docker compose config` on `compose.prod.yaml` shows the six services, the digests, `extract` without a network, secret or writable root, the log driver and the `service_completed_successfully` dependencies; on `compose.yaml` the same. | 06_C1 D1; 12_D1 D12; 15_E1 D4; Q-81; §3.1 |
 | REQ-C1-02 | MUST | M0 | PostgreSQL 18 with pgvector 0.8.x, `pg_stat_statements` and at most one further retrieval extension, configured as in §3.1.1. | A startup test asserts `server_version_num` ≥ 180000, the extensions and the settings of §3.1.1. | 06_C1 D2; 17_F2 §4; §3.1 |
 | REQ-C1-03 | MUST | M0 | The schema is `docs/design/schema/0001_init.sql`, applied by numbered migrations under an advisory lock, with checksums. | A fresh migrate matches the snapshot; a second run is a no-op; an edited migration fails. | 06_C1; 17_F2 §4; Q-62; §3.2 |
 | REQ-C1-04 | MUST | M0 | Ids are restore-stable as in §3.3. Episteme documents keep Episteme's id. | The same WARC record ingested into two empty databases gives identical ids; the version and variant bits are correct; the vectors of §3.3 reproduce. | 06_C1 D5; §3.3 |
 | REQ-C1-05 | MUST | M0 | Identity is a unique `url_key_hash`. An adapter document matching an existing `url_key` merges into one survivor, plus a `document_aliases` row that resolves with `document-merged`. | Merge fixtures for a canonical and a non-canonical member: the group ends with exactly one canonical; the alias cascades on the survivor's deletion. | 06_C1 D5, D16; §3.3 |
 | REQ-C1-06 | MUST | M1 | Every publish or `ingest_seq` bump updates `ingest_clock` in the same transaction, first. Responses report the clock read in their retrieval snapshot. | Two publishers and a reader: no watermark W is ever observed with an invisible `ingest_seq ≤ W`; W never decreases. | 06_C1 D6; §3.4 |
-| REQ-C1-07 | MUST | M1 | Candidates are generated in one `REPEATABLE READ READ ONLY` transaction. No external call runs while it is open. Frozen sets keep W. Hydration re-reads `listable_documents`. | An instrumented Voyage client fails the test if a transaction is open. A removal injected after retrieval is absent from pages 1 and 2. | 06_C1 D6; §3.4 |
+| REQ-C1-07 | MUST | M1 | Candidates are generated on one snapshot: a `REPEATABLE READ READ ONLY` transaction, with a hybrid request's dense leg in a second one that imports its exported snapshot. No external call runs while either is open. Frozen sets keep W. Hydration re-reads `listable_documents`. | An instrumented Voyage client fails the test if a transaction is open. A document published between the two `BEGIN`s is in neither leg. With no second connection free the ids are the same. A removal injected after retrieval is absent from pages 1 and 2. | 06_C1 D6; Q-78; §3.4 |
 | REQ-C1-08 | MUST | M1 | Candidate generation reads `search_docs` and `search_text` with `listable` and the window bound on `published_at`; hydration and reads by id read only `listable_documents`, and the prompt builder reads text only through `llm_eligible_documents`. The read lint names these four relations. | The lint finds no `FROM documents` in read or prompt modules. Teaser-only, `deny`, `metadata_only` and `summary_disabled` fixtures never reach the fake Claude client. | 06_C1 D7; 17_F2 §4; 18_F3; §3.5 |
 | REQ-C1-09 | MUST | M0 | Documents carry `content_class` (Q-33; no `document_texts` row when teaser-only), `ai_input` and its basis (Q-34), raw `rights_signals`, `registry_version` and `rights_vid`. Every admitted document is embedded (Q-35). | An AP dateline gives `teaser_only`, no text row and an embedding; a page `noai` gives `deny`; `tdm-reservation` gives `allow`, with the signal recorded. | 06_C1 D7; §3.5 |
 | REQ-C1-10 | MUST | M0 | The outlet registry loads from `us-outlets.csv`, versioned, with an explicit class per row. A tightening reload re-resolves the outlet's documents, clears their summaries and audits the change. | 439 rows round-trip; a row with no class is refused; a flip to `metadata_only` denies the outlet's documents. | 06_C1; Q-51; §3.5 |
@@ -1058,8 +1086,8 @@ Columns: id, level, stage, requirement with every amendment merged, acceptance, 
 | REQ-C1-14 | MUST | M1 | `suppressions` is append-only by trigger. Effects apply in the same transaction. Ingest refuses a suppressed `url_key_hash` or host, and the rights lock of Part 02 §2.8 joins the two. `purge_documents` deletes removed documents within 24 h. | Update and delete are refused, the erase of Q-73 excepted; two sessions: a suppression committed before or after an open ingest batch commits leaves no readable document and no missed `ai_off`; remove-then-read gives 404; re-ingest is refused; after the purge, the row, text, summary and vector are gone. | 06_C1 D13; 17_F2 §4; §3.6 |
 | REQ-C1-15 | MUST | M3 | Claude spend follows §3.9.2: lock in name order, reserve all-or-nothing before dispatch, settle from usage, settle orphans at the reserved amount. | Concurrency at the cap never exceeds it; reservations against settlements show no deadlock; a call reserved at 23:59:59 UTC settles on the day it was reserved; a short count rolls back; a killed call settles as `orphaned`. | 06_C1 D12; §3.9 |
 | REQ-C1-16 | MUST | M3 | Quotas are admitted by a guarded upsert, refunded as Part 08 §8.6 states, and rebuilt nightly from `usage_events` and, for `rerank_daily`, from settled `spend_calls`, within the drift bound of Part 08 §8.6. | Counters rebuilt after a mixed workload, with Ask turns, refused Asks, reranked searches and a search that fails after its rerank settled, equal the live ones; a 4xx without a paid call leaves usage unchanged; counters survive a restart. | 06_C1 D12; 11_C6 D7; S-62, S-63; §3.9 |
-| REQ-C1-17 | MUST | M4c | Journal triggers as in §3.11.1 cover its nine tables, `legal_requests` included, and exclude volatile columns. The mirror runs within 60 s, and synchronously for suppressions and key revocations, unless the operator gave `--mirror-later`. A snapshot entry with the clock and budgets is written every minute. The bucket deletes at 13 days. | Per-table trigger tests; a `last_used_at` update alone writes no entry; mirror lag stays under 60 s in a soak; a revocation fails if the mirror write fails, and with `--mirror-later` commits, alerts and is mirrored later. | 06_C1 D15; 11_C6; 12_D1 D11; 17_F2 D3; §3.11 |
-| REQ-C1-18 | MUST | M4c | `migrate` runs the restore gate of §3.11.2 on every start, including the rebuild of the current day's counters after a restore. The API serves nothing until the gate is open. | A local drill: copy the data directory, then make a suppression, a revocation, an account deletion and new ingest; restore the copy and start. The removed document is 404, the revoked key 401, the account absent, the watermark not lower than before, and today's counters equal the ledger's. Further cases: an account deleted and registered again by the same GitHub user, over a dump that holds the new one; a session ended after the copy; a journal whose images have a column the restored schema lacks; a journal that starts after the copy (the gate stays closed); a forged `delete` of a suppression (skipped). | 06_C1 D15; 11_C6 D7; §3.11 |
+| REQ-C1-17 | MUST | M4c | Suppressions, key revocations, account deletions, bans and suspensions, and outlet tightenings are saved as the safety records of §3.11.1 before they commit; with `--mirror-later`, and for a suspension, a failed upload is retried after the commit instead. Records only restrict. The bucket deletes at 13 days. | One test per `op` and per writer (the registry load, `outlet flag`, each revocation path of Part 08 §8.4, self-deletion, terminate, suspend, an automatic suppression): with the store failing, nothing changes and the command fails; `--mirror-later` and a suspension commit, alert and are uploaded later; a lift writes no record; an uploaded row holds no image. | 06_C1 D15; 11_C6; 12_D1 D11; Q-81, Q-86; §3.11 |
+| REQ-C1-18 | MUST | M4c | `migrate` runs the restore gate of §3.11.2 on every start, including the rebuild of the current day's counters after a restore. The API serves nothing until the gate is open. | A local drill: copy the data directory, then make a user-state copy, a suppression, a revocation, an account deletion, a ban, an outlet tightening and new ingest; restore the copy, run `es-restore` and start. The removed document is 404, the revoked key 401, the account absent with its `quota_counters` rows, the outlet's documents denied (`ai_input`, with their summaries gone), the watermark not lower than before, and today's counters equal the ledger's. Further cases: the copy taken before and after each change, a `rights_class` tightening included; the copy's timer fires before `es-restore` (it writes nothing, and the load still happens); two objects with one `seq` (both are applied); a lift older than the copy is not undone by the suppression it lifts; a start without `es-restore` stays closed, with `serving_gate` closed; a session ended after the copy; a record whose column the schema lacks (the gate stays closed); a record uploaded without a commit (applied). | 06_C1 D15; 11_C6 D7; Q-81, Q-86; §3.11 |
 | REQ-C1-19 | MUST | M4c | One data disk holds the cluster, WAL included. It is snapshotted on a schedule (default 4 h) kept ≤ 14 days, and a restore is rehearsed monthly. | The Part 09 runbook entry, and a drill record with the restore time. | 06_C1 D15; 12_D1 D11; §3.11 |
 | REQ-C1-20 | MUST | M0 | Sources implement the `DocumentSource` of §3.12 and emit `Observation` or `Tombstone`. The cursor commits with its unit; `apply` is idempotent on `(adapter_id, origin_ref)`. | One contract suite runs the CC-NEWS adapter on a recorded WARC and a fake change-feed adapter: equal observations give identical rows, and redelivery changes nothing. | 06_C1 D16; 15_E1 D2; §3.12 |
 | REQ-C1-21 | MUST | M0 | E-1 to E-5 (§3.12) are Episteme-owned graduation items. Adapter 2 stays disabled until E-2 and E-5 exist. | Part 11 §11.12 lists them; a configuration test refuses to enable adapter 2 without E-2's contract version and E-5's fixture hash (REQ-E1-15). | 06_C1 D16; 15_E1 D2, D16; §3.12 |
@@ -1067,7 +1095,7 @@ Columns: id, level, stage, requirement with every amendment merged, acceptance, 
 | REQ-C1-23 | MUST | M1 | Frozen sets live in UNLOGGED `search_sets` with `expires_at` 30 minutes after creation. A cursor binds `set_id`, rank and the parameter hash. A purge runs every 5 min. | An expired or mismatched cursor gives `invalid-cursor`; page 2 re-applies a later removal. | 06_C1 D6; 13_D2 D9; 17_F2 §4; §3.4 |
 | REQ-C1-24 | MUST | M3 | The summary cache follows the validity rule of Part 06 §6.8, with single-flight generation through a leased `generating` row and the negative states `unsummarizable` and `failed`, which hold no text. | A body, model, prompt or guard change invalidates; concurrent requests make one fake-model call; an expired lease is taken over; a cached negative answers without a call. | 06_C1; 09_C4 D11; §3.9 |
 | REQ-C1-25 | MUST | M4a | Monitors match only documents published within the match retention (30 days). Matches are unique per (monitor, document) and commit with the sweep cursor `instance_state.monitor_eval_through` in one fenced transaction. Secrets are derived, never stored. | A replayed evaluation adds nothing; an old re-bumped document is not re-delivered; no secret column exists. | 06_C1 D6, D14; 10_C5 D2; 17_F2 X8; §3.9 |
-| REQ-C1-26 | SHOULD | M0 | Dedup storage as in §3.7. | EXPLAIN shows the block indexes in use; sketches are gone at 7 days. | 06_C1 D17; §3.7 |
+| REQ-C1-26 | SHOULD | M0 | Dedup storage as in §3.7. | EXPLAIN shows the block indexes in use; no sketch is written while rung 3 is off, and with it on sketches are gone at 7 days. | 06_C1 D17; Q-81, Q-86; §3.7 |
 | REQ-C1-27 | MUST | M0 | No HTML and no key secret in Postgres. Query text appears only in `monitors.q` and, for at most 24 h, in `idempotency_records.response`. A stored response holds no webhook secret. | A schema test; after a workload, a canary query string appears only in the allowed tables. | 06_C1; 17_F2 §4; Q-65; §3.7 |
 | REQ-C1-28 | SHOULD | spec | The capacity worksheet uses `worksheet.py` with the window ladder, the measured per-document constants and the rule hot set ≤ 4.0 GB on 8 GB. | `assumptions.csv` rows cite 06_C1 and 13_D2 with values and evidence classes; `worksheet.py --check` passes. | 06_C1; 18_F3; §3.13 |
 | REQ-C1-29 | MUST | M4c | Alerts fire at 70% data-disk use, and when the hot set (from `pg_relation_size`) exceeds 4.0 GB. | The alert rules of Part 09 §9.11, and a test that computes the hot set on a fixture. | 06_C1; 13_D2 D3; §3.13 |
@@ -1083,7 +1111,7 @@ Columns: id, level, stage, requirement with every amendment merged, acceptance, 
 | REQ-F2-09 | MUST | M3 | The idempotency store (Q-65): 24 h from `created_at` at most (CHECK); in-flight claim 2 min; replay of the stored status and body; 409 while in flight; 422 on another fingerprint; purge every 5 min; a stored body never holds a webhook secret. | The checks of 17_F2 F6; a canary secret is absent from `idempotency_records`. | 17_F2 §5; §3.9 |
 | REQ-F2-10 | MUST | M1 | `ingest_files` rows live 104 days and are deleted only when no document references them. | A referenced file cannot be deleted; an unreferenced old file is deleted. | 17_F2 §5; §3.6 |
 | REQ-F2-11 | MUST | M1 | API keys follow §3.9.6, with its vector in the test suite; the checksum is verified before any database read. | The vector reproduces byte for byte; a one-character change gives 401 with zero SQL statements. | 17_F2 D1; §3.9 |
-| REQ-F2-12 | MUST | M4c | The `userstate/` dump covers the 16 tables of §3.11.3, `embedding_spaces` and `legal_requests` included and `schema_migrations` excluded. The cold path restores data-only into a migrated database, `embedding_spaces` first, before policy or registry seeding. | The drill of REQ-D1-22 also counts the monitors (17_F2 F8) and checks a non-default `window_days` after the restore. | 17_F2 §5 (as amended); 12_D1 D11; §3.11 |
+| REQ-F2-12 | MUST | M4c | The hourly `userstate/` copy covers the 17 tables of §3.11.3, `embedding_spaces`, `legal_requests` and `ops_journal` included and `schema_migrations` excluded. A restore loads it data-only into a migrated database, `embedding_spaces` first on the cold path, before policy or registry seeding. | The drill of REQ-D1-22 also counts the monitors (17_F2 F8) and checks a non-default `window_days` after the restore. | 17_F2 §5 (as amended); 12_D1 D11; Q-81, Q-86; §3.11 |
 | REQ-F2-13 | MUST | M1 | The shapes of 07_C2 §4 and 10_C5 D2 and D5 use 0001's names and the query-time window bound (§3.10); each has a test that runs it. The monitor shapes join at M4a. | One integration test per shape of 17_F2 F3. | 17_F2 §5, §6 (as amended); 18_F3; §3.10 |
 | REQ-F2-14 | MUST | spec | The synthesis folds 17_F2 sections 2, 4 and 6 and adds no definition of 0001's objects elsewhere; the catalog comparison of 17_F2 F2 re-runs whenever a later change adds a column. | Review; the check's output with 0 unresolved. | 17_F2 §5; §3.2 |
 | REQ-F2-15 | SHOULD | M0 | `pg_stat_statements` is created by the superuser owner; the application roles are never superusers (REQ-C1-22). | A privilege test per role, once 0002 exists. | 17_F2 §5; §3.2 |
@@ -1101,11 +1129,11 @@ Columns: id, level, stage, requirement with every amendment merged, acceptance, 
 | Item | Resolved at |
 |---|---|
 | `plan_cache_mode = force_custom_plan` for `es_api`, unmeasured. On 50,000 documents the prepared dense leg took 17 to 19 ms, against 10 to 11 ms when planned for its values (measured, 17_F2 A3); Part 05's open items hold the rule | M1.5, confirmed at M4c.7 |
-| `hybrid` latency without the overlap of embedding and lexical leg that 07_C2 §7 assumed and REQ-C1-07 forbids (Part 05 §5.12) | M4c.7, GATE-G3 |
+| `hybrid` latency with parallel legs on two vCPUs (Part 05 §5.12) | M1.11, M4c.7, GATE-G3 |
 | Sizes and times of 0001's tables at a million documents, on amd64 and on the VM class (17_F2 A5) | M4c (REQ-C2-23, REQ-D3-25) |
 | The window under concurrent writers (17_F2 A5 used one writer and two readers) | M1.7 |
-| Migration 0002, the journal triggers, the gate and the operator command exist only as rules; their predicates ran as SQL (17_F2 A5) | M1.2, M4c.5 |
+| Migration 0002, the safety records, the gate, `es-restore` and the operator command exist only as rules; some of their predicates ran as SQL (17_F2 A5) | M1.2, M4c.5 |
 | The full user-state drill: 17_F2 dumped and restored only part of the set | M4c.5 |
 | PostgreSQL settings, the memory plan and usable cache on the VM; kernel, OS and Docker share (assumed) | M4c.10 |
-| The 6 h stall, lease and backoff constants, the 100,000 clock margin and the 10,000-entry read margin are assumed | M1 and M4c.5, then REQ-D2-07 |
+| The 6 h stall, lease and backoff constants and the 1,000,000 clock margin are assumed | M1 and M4c.5, then REQ-D2-07 |
 | Rebuild time of the search heaps after a shortened window (Part 10 §10.2) | M4c.6 |

@@ -113,14 +113,14 @@ blurb(doc, outlet, cfg) =
 - The field is always present, null while off, and separate from the AI summary. The docs label it the publisher's own
   text, next to the link. With the switch off, no page or legal text mentions a blurb.
 - `outlets.blurb_off` and `documents.blurb_allowed` are the per-outlet, per-host and per-URL off switches (§2.8). A
-  publisher's request for either needs only §2.9's proof of domain control.
+  publisher's request for either needs only §2.9's check.
 - Both switch states are tested from M1, and only the audited operator command writes the switch (Part 11 §11.5).
 - **Switch-on steps, after a recorded ruling:** a blurb-overlap report over the live corpus; the audited change; the
   canary suite's description row then allows the blurb; new privacy and terms text under §2.14's notice rule; a
   changelog entry. The API version does not change (15_E1 D17).
 
-**Policy configuration.** `policy_config` holds operator policy. It is audited and journaled. Volatile state lives in
-`instance_state` (Part 03 §3.2).
+**Policy configuration.** `policy_config` holds operator policy. It is audited and part of the hourly user-state copy.
+Volatile state lives in `instance_state` (Part 03 §3.2).
 
 | Key | Type | Seed | Rule |
 |---|---|---|---|
@@ -159,14 +159,14 @@ exactly when `ccbot_disallowed` is `yes`. Sample-statistics columns stay in the 
 2. refuses a row that loosens the current one: `metadata_only` to `llm_input_ok`, or `in_scope` from `no` to `yes`. A
    version may only deny or tighten (S-34);
 3. in one transaction, which takes the rights lock (§2.8) exclusively first, inserts the version row, upserts the
-   outlets, re-resolves every stored document of a tightened outlet (§2.5), deletes their summaries, and writes one
-   audit row per changed outlet.
+   outlets, re-resolves every stored document of a tightened outlet (§2.5), deletes their summaries, writes one audit row
+   per changed outlet, and, from M4c, saves one safety record per tightened outlet (Part 03 §3.5.2, §3.11.1).
 
 A load sets `crawl_blocked`, `blurb_off` and `summary_disabled` but never clears them, because an audited operator
 command may have set them on a publisher's request (O1). Only the audited `outlet flag` command (Part 08 §8.12) clears
-such a flag; setting or clearing one re-resolves the outlet's documents as step 3 does. Version 2 adds `marketbeat.com`
-to the denylist (Part 04 §4.5). An outlet that leaves scope stops ingest; its stored documents stay until they expire or
-a host suppression removes them (O1).
+such a flag; setting or clearing one re-resolves the outlet's documents as step 3 does, and setting one saves the same
+safety record. Version 2 adds `marketbeat.com` to the denylist (Part 04 §4.5). An outlet that leaves scope stops ingest;
+its stored documents stay until they expire or a host suppression removes them (O1).
 
 **Host match.** A host resolves by exact host, then without a leading `www.`, then by registrable domain under the
 Public Suffix List snapshot pinned in the image. No match is "unlisted", and unlisted pages are never admitted.
@@ -305,10 +305,10 @@ applies them. Either the batch sees the committed row, or the suppression sees t
 2. find the stored documents in scope and apply the effect: `remove` sets `status = 'removed'` and `removed_at`;
    `ai_off` and `blurb_off` set their columns. Then call `sync_search_rows`, so `listable` changes in the same commit;
 3. delete the summaries in scope (`remove` and `ai_off`). Under `blurb_off` the declared description stays stored as
-   an index input, and is never shown;
-4. write the `audit_log` row, and mirror the journal entry synchronously. If the mirror write fails, the transaction
-   fails and the command reports it (Part 03 §3.11); the operator may then repeat the command with the audited
-   `--mirror-later` (Part 08 §8.12, RB-12).
+   an index input, and is never shown: a stated departure from 05_B2 D7.3, which deleted it (Q-88);
+4. write the `audit_log` row and, unless the row is a lift, its safety record. If the record cannot be uploaded, the
+   transaction fails and the command reports it (Part 03 §3.11); the operator may then repeat the command with the
+   audited `--mirror-later` (Part 08 §8.12, RB-12).
 
 **Read.** Every candidate query filters on `listable` before its top-k cut. Hydration, later pages of a frozen set,
 monitor matches, queued webhooks, polls, MCP, similar documents, summary-cache reads and the citations of each Ask
@@ -343,13 +343,15 @@ direction and raises `ops.alert`. A restore re-applies every suppression before 
 
 ## 2.9 Notices, publisher requests, AI-output reports, audit, transparency
 
-**Intake.** `/legal` publishes the designated agent, the contact addresses and the forms (pages, throttles, form
-limits: Part 08 §8.10). Every demand, by form or email, becomes one `legal_requests` row.
+**Intake is email** (Q-81, Q-86). `/legal` publishes the designated agent, the addresses and what a demand must contain
+(Part 08 §8.10). There is no web form and no machine check of domain control. The operator reads each demand against the
+checklist of its kind, below, and enters it with `es-admin legal add`, as one `legal_requests` row. The checklists are a
+written page of the runbook (Part 09 §9.13, RB-12); `statements` and `verification` record the answers.
 
-| `kind` | Accepted from | Check | Effects available |
+| `kind` | Accepted from | Checklist | Effects available |
 |---|---|---|---|
 | `dmca_notice` | anyone | the six elements below | `remove`, only for the URLs the notice lists |
-| `publisher_request` | who proves control of the domain: a DNS TXT token at `_episteme-search.<domain>`, or, for single URLs only, email from the domain whose headers show a DMARC pass | `verification` records method, domain, time and, for email, the DMARC result | `remove`, `ai_off` or `blurb_off` by URL; with the DNS token also by path prefix or host, and `crawl_blocked` for the outlet |
+| `publisher_request` | an email from the outlet's domain that passes DMARC, for single URLs; for a path prefix, a host or `crawl_blocked`, also a written confirmation through a contact that the outlet itself publishes (O2) | `verification` records method, domain, time and the DMARC result | `remove`, `ai_off` or `blurb_off` by URL; with the confirmation also by path prefix or host, and `crawl_blocked` for the outlet |
 | `privacy_request` | a person named in an article, or their representative | case by case: personal contact data, minors, sealed records and similar; product policy | `remove` |
 | `ai_output_report` | anyone | the operator reads the output and its sources | purge the summary; `ai_off` on the document; `summary_disabled` on the outlet |
 | `other` | anyone (a legal order included) | operator | any |
@@ -420,6 +422,7 @@ the setting at each release.
 | Google Cloud Platform | hosts the service: disks, snapshots, backups, logs |
 | GitHub | the sign-in exchange (§2.11); source code and CI. The CI cache holds evaluation copies of article text (§2.12), never user data |
 | Let's Encrypt | the hostname only; certificates are public |
+| the provider of the intake mailboxes (`{{MAIL_PROVIDER}}`, Part 08 §8.10) | the intake mail of §2.9 and the operator's replies |
 | Common Crawl | anonymous ranged reads |
 | a monitor's webhook URL | match payloads of `DocumentCard` objects, for the account that asked; never the monitor's query or name |
 
@@ -461,7 +464,8 @@ the setting at each release.
   row there links to a person; the request log holds it with the client IP and query text for up to 30 days, and
   backups for up to 14 (§2.12). A deletion leaves a keyed hash of the GitHub id until 00:00 UTC, so that deleting and
   re-creating an account cannot reset quotas.
-- **Abuse.** A terminated account leaves only a keyed hash of its GitHub id for 12 months.
+- **Abuse.** An account that the operator terminates leaves only a keyed hash of its GitHub id for 12 months. A
+  suspended account that deletes itself gets no such ban, only the cooldown until 00:00 UTC (Q-88).
 - **Same rights for everyone,** whatever their residence. No email is collected; notices are Part 08 §8.8.
 
 ## 2.12 Retention schedule
@@ -479,6 +483,7 @@ is defined in Part 03 §3.5.
 | Suppressions | while active; a lifted row 3 years † | monthly job under the retention flag |
 | `audit_log` | 3 years † | same |
 | `legal_requests` with requester contact details | 3 years † after close | monthly |
+| Intake mail (§2.9), in the operator's mailbox | 3 years † after the request closes | the operator, monthly (RB-5) |
 | Account, keys (hashes), monitors | while they exist | user action, account deletion |
 | Console sessions; rate-limit rows | 8 h; 48 h idle | every 15 minutes; hourly |
 | `banned_identities` (keyed hash) | 12 months † for abuse; until 00:00 UTC for a deletion | hourly |
@@ -490,7 +495,7 @@ is defined in Part 03 §3.5.
 | Application logs; proxy error log (address and status, no URI) | 30 days; 30 days | log retention |
 | Blocked addresses (edge) | 30 days | Part 09 §9.14 |
 | Disk snapshots, pre-deploy ones included; a replaced data disk | 14 days | schedule lifecycle, recycle bin and the daily snapshot sweep, Part 09 §9.10 |
-| Journal and user-state dumps | 13 days | bucket lifecycle |
+| Safety records; user-state copies | 13 days; hourly copies 2 days, daily ones 13 days | bucket lifecycle |
 | Outlet registry versions; global aggregates with no key and no query text | indefinitely | — |
 | Evaluation and test copies of article text, labeling text included | 97 days from fetch, **per copy** (Q-57); never committed or backed up | cache and bucket rules, Part 10 §10.6 |
 | Evaluation assets without article text: manifests, labels, vectors, scores, reports | the golden set's life | — |
@@ -547,7 +552,7 @@ days ahead, on the dashboard and in the changelog. Window lengths render `window
 |---|
 | What is collected and why: Part 08 §8.11's store table, for operation, quotas, abuse prevention and debugging |
 | Flows: query text to Voyage and Anthropic; text of every document to Voyage, of LLM-eligible documents to Anthropic |
-| Processors: Google Cloud Platform, Anthropic, Voyage (MongoDB), GitHub (sign-in), with each one's retention (§2.10) |
+| Processors: Google Cloud Platform, Anthropic, Voyage (MongoDB), GitHub (sign-in) and the mail provider of §2.10, with each one's retention |
 | Evaluation vendors in their own section (§2.10): document text only, never user data; their retention |
 | Retention: §2.12's schedule, naming the 24-hour idempotency store of an Ask's question and answer, snapshots up to 14 days, and blocked addresses up to 30 days |
 | Cookies: only the `__Host-` cookies of Part 08 §8.1 and §8.2; no advertising, sale or cross-site tracking; a do-not-track statement |
@@ -607,22 +612,22 @@ a courtesy (05_B2 F1), and explain how a publisher blocks CCBot. This service ha
 | REQ-B2-18 | MUST | M1 | Suppressions are append-only records with §2.8's scope, effect, basis and audit fields. A lift is a new record naming the ids it lifts. The only change to a stored row is §2.7's audited pointer erase. | A schema test; an update or delete of a suppression row is refused outside the retention job and the erase; 17_F2 section 8's erase cases. | 05_B2 D7; Q-73; §2.7, §2.8 |
 | REQ-B2-19 | MUST | M1 | Suppressions are applied inside every candidate query before its top-k cut, and re-checked at hydration and on every cache read, on every path (search, documents, similar, Answer, summaries, Monitors, MCP). A suppressed document answers exactly like an unknown id, and HTTP 451 is never used. | A property test with random suppressions across all paths that exist at the stage. A response-shape diff between suppressed and unknown shows nothing. A suppression committed while an ingest batch is open leaves no listable document in its scope. | 05_B2 D7; S-20; §2.8 |
 | REQ-B2-20 | MUST | M1 | Within 24 h of a `remove` suppression taking effect, the document's body, vectors, description, summary and its row are deleted, and an idempotency record that cites it is refused on replay and lapses (§2.8). Only the hashed scope key, effect, basis and, except for `privacy_request` and `legal_order`, the WARC location remain, and they block re-ingest. | A purge drill: content is absent after the job, the remaining fields match the basis, and re-ingesting the same WARC record is refused. | 05_B2 D7; 17_F2; Q-69; §2.8 |
-| REQ-B2-21 | MUST | M4b | `/legal` publishes the designated agent and a notice form. Intake records a request, checks §512(c)(3)(A)(i)–(vi), holds incomplete notices in `needs_info`, and requires an operator decision. A decided suppression applies on every path within 60 s of the command. | A form fixture with and without each element; a timing test. | 05_B2 D7, D8; §2.9 |
-| REQ-B2-22 | MUST | M4b | A publisher who proves domain control can request `remove`, `ai_off` or `blurb_off` without DMCA formalities: by URL with email from the domain that passes DMARC or with a DNS TXT token, by host or path prefix and for `crawl_blocked` with the token only. | A verification fixture for each method and scope; a forged or unaligned email gives `needs_info`. | 05_B2 D7; §2.9 |
+| REQ-B2-21 | MUST | M4b | Notices arrive by email and are entered with `es-admin legal add` against the written checklist of §2.9: the command records the request and the six elements of §512(c)(3)(A), holds an incomplete notice in `needs_info`, and requires an operator decision. A decided suppression applies on every path within 60 s of the command. | A command test with and without each element; a timing test. | 05_B2 D7, D8; Q-81, Q-86; §2.9 |
+| REQ-B2-22 | MUST | M4b | A publisher can request `remove`, `ai_off` or `blurb_off` by email without DMCA formalities: by URL with mail from the domain that passes DMARC; by host or path prefix, and for `crawl_blocked`, with the written confirmation of §2.9's checklist. `es-admin` refuses a scope whose `verification` lacks it. | A command test per method and scope; a request without its proof stays in `needs_info`. | 05_B2 D7; Q-81, Q-86; §2.9 |
 | REQ-B2-23 | MUST | M4c | The DMCA designated agent is registered with the Copyright Office before public launch, and its registration date is recorded. An alert fires 60 days before the three-year expiry. | A launch checklist item (H13), and an alert test with a clock fixture. | 05_B2 D8; 15_E1 D2; Q-39; §2.9 |
 | REQ-B2-24 | MUST | M4b | The terms of service of §2.14 are published, and sign-up records the version and acceptance time. They include the repeat-infringer, outputs, eligibility and AI-notice clauses; the acceptable-use list is published with them. | A sign-up test asserts the acceptance row; a content checklist on the published pages. | 05_B2 D12; §2.14 |
-| REQ-B2-25 | MUST | M4b | The privacy policy of §2.14 is published, naming every processor (GCP, Anthropic, Voyage, GitHub) and the query-text flows to Voyage and Anthropic, with §2.12's retention periods. It discloses the 24-hour idempotency store, snapshots up to 14 days and the block list up to 30 days, names only the `__Host-` cookies, and states the evaluation-only vendors separately. | A content checklist; a link from sign-in and from the docs. | 05_B2 D12; 16_F1 D12; 18_F3; Q-65; Q-72; §2.14 |
+| REQ-B2-25 | MUST | M4b | The privacy policy of §2.14 is published, naming every processor (GCP, Anthropic, Voyage, GitHub, the mail provider) and the query-text flows to Voyage and Anthropic, with §2.12's retention periods. It discloses the 24-hour idempotency store, snapshots up to 14 days and the block list up to 30 days, names only the `__Host-` cookies, and states the evaluation-only vendors separately. | A content checklist; a link from sign-in and from the docs. | 05_B2 D12; 16_F1 D12; 18_F3; Q-65; Q-72; §2.14 |
 | REQ-B2-26 | MUST | M1 | No Voyage request of any kind is sent before the account's training opt-out is on with a payment method on file and the date is recorded in `policy_config.voyage_training_opt_out_at`. The deploy checklist re-confirms it each release. | Each real Voyage client refuses to send while the key is unset; a launch and release checklist item. Sample runs cite the recorded date. | 05_B2 D9; Q-41; 08_C3 D10; 15_E1 D2; §2.10 |
 | REQ-B2-27 | MUST | M3 | Only Voyage and Anthropic receive document or query text from the running service. An allow-list in the pinned outbound clients permits only the named hosts, and no logging or analytics vendor is configured. | A test lists the clients and their hosts; a body canary and a query canary never reach another client; a configuration review. | 05_B2 D9; 12_D1 D5; §2.10 |
 | REQ-B2-28 | MUST | M4b | GitHub OAuth requests no scope and uses `state` and PKCE `S256`. It stores only the GitHub id, login, timestamps, terms acceptance and eligibility time, and never persists the access token. | An OAuth fixture: after the callback, no table, log or session holds the token. A schema test on the account table. | 05_B2 D10; §2.11 |
-| REQ-B2-29 | MUST | M4b | Self-serve account deletion revokes keys and deletes Monitors and the account row at once. Logs and backups age out within 30 and 14 days. Abuse-terminated accounts leave only a keyed id hash for 12 months. | A deletion test; a TTL check. | 05_B2 D10; §2.11 |
+| REQ-B2-29 | MUST | M4b | Self-serve account deletion revokes keys and deletes Monitors and the account row at once. Logs and backups age out within 30 and 14 days. Accounts that the operator terminates for abuse leave only a keyed id hash for 12 months; a suspended account that deletes itself leaves only the cooldown hash. | A deletion test, for an active and a suspended account; a TTL check. | 05_B2 D10; Q-88; §2.11 |
 | REQ-B2-30 | MUST | M1 | The window is configuration (`window_days`). A daily job deletes every document (body, vectors, summary, row) whose window date is older than `window_days`, within 7 days of expiry; no document survives past 97 days. A document at `window_days` + 1 day is unreadable on every path. | Clock fixtures at 89, 91 and 98 days with `window_days` 90, and at 59, 61 and 89 days with 60. | 05_B2 D11; 15_E1 D2; 17_F2; 18_F3; S-109; §2.12 |
 | REQ-B2-31 | MUST | M1 | Query text is kept only in request logs, which expire at 30 days, in idempotency records, which are purged at 24 h and disclosed, and in a Monitor while it exists. Aggregates and analytics carry no query text. | A TTL test per store; a canary query string is absent from usage, spend, audit and metric stores. | 05_B2 D11; Q-28; Q-65; Q-72; §2.12 |
 | REQ-B2-32 | MUST | M4c | Backups are kept at most 14 days. A restore applies suppressions and the retention cut before serving. | A restore drill with a suppression made after the backup. | 05_B2 D11; 15_E1 D2; §2.12 |
 | REQ-B2-33 | MUST | M3 | Every summary and Answer carries a machine-readable AI-generated marker and, when Claude was called, the model id; otherwise `ai_generated` is false and `model` null. The docs, MCP tool descriptions and terms of service carry the accuracy notice. | A contract test on the fields, a turn without a call included; a docs checklist. | 05_B2 D13; S-112; §2.13 |
 | REQ-B2-34 | MUST | M3 | Answer accepts a question and filters only. It accepts no system prompt, free-form instructions or raw model parameters, and Claude is reachable only through the product's own prompts. | A contract test refuses extra fields; a prompt-injection fixture leaves the system prompt unchanged. | 05_B2 D13; §2.13 |
 | REQ-B2-35 | SHOULD | M3 | Summaries and Answers attribute statements to cited outlets, and Answer makes no claim about a named person that its cited sources do not support. | Part 10 §10.10's faithfulness, citation-precision and named-person gates. | 05_B2 D13; §2.13 |
-| REQ-B2-36 | MUST | M4b | A report path (form and email) flags an AI output. The operator can purge it and set `summary_disabled` on a document (a document-scope `ai_off` suppression) or a host (the outlet flag), which applies `ai_input = deny`. | An admin-command test for the purge and for both scopes. | 05_B2 D13; 0001; §2.9 |
+| REQ-B2-36 | MUST | M4b | A report path (email) flags an AI output. The operator can purge it and set `summary_disabled` on a document (a document-scope `ai_off` suppression) or a host (the outlet flag), which applies `ai_input = deny`. | An admin-command test for the purge and for both scopes. | 05_B2 D13; 0001; Q-81; §2.9 |
 | REQ-B2-37 | MUST | M1 | No response serializes a raw embedding vector. | A schema test: no float-array field in any response model. | 05_B2 D1; §2.1 |
 | REQ-B2-38 | MUST | M3 | Each LLM call writes a ledger row with the document ids included and their `ai_input` at call time, plus tokens and cost, and no prompt text. Prompt text is never persisted apart from the cached summary output and the bounded idempotency records. | A ledger test; a scan for the canary in the ledger. | 05_B2 D9; Q-65; §2.10 |
 | REQ-B2-39 | SHOULD | M4b | An append-only audit log records rights changes per outlet (a registry version or an operator command), suppressions, lifts, pointer erases and policy-configuration changes, kept 3 years. | An audit-row test for each event type. | 05_B2 D11; Q-42; §2.9 |

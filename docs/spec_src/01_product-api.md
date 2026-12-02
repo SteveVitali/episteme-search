@@ -229,7 +229,7 @@ have to work before sign-up, and it holds nothing specific to a caller.
 
 Errors reference one shared `Problem` schema as `application/problem+json`; the security scheme is HTTP bearer.
 
-EP-16 and EP-17 take no key and no quota; the per-IP throttles of Part 08 §8.5 apply.
+EP-16 and EP-17 take no key and no quota; the per-IP limits L1b of Part 09 §9.6 apply.
 
 ---
 

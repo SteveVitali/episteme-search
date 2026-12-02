@@ -23,11 +23,11 @@ tsv_toast_full_b,4435,B/full-text doc,measured,13_D2 F1,3685,4573,full-body tsve
 gin_tsv_b,1000,B/doc,derived,07_C2 section 6,615,1439,GIN budget; low measured at 1 M synthetic; high after one full-table UPDATE (07_C2 F5)
 doc_emb_b,2757,B/doc,measured,13_D2 F1,2605,,halfvec(1024) PLAIN (three rows a page) plus primary key; low is 07_C2 F8
 hnsw512_b,1300,B/doc,derived,07_C2 F8,,,graduation path only (REQ-C2-26)
-dedup_sketch_b,1070,B/doc,measured,06_C1 F6,,,kept dedup_keep_days
+dedup_sketch_b,1070,B/doc,measured,06_C1 F6,,,kept dedup_keep_days; counted although rung 3 is off at launch (Q-81; Q-86) so that switching it on needs no new sizing
 dedup_keep_days,7,days,documented,06_C1 D14,,,
 bloat_factor,1.2,ratio,assumed,06_C1,,,applied to corpus tables on disk
 wal_temp_gb,4,GB,assumed,06_C1,,,WAL and temporary files on the data disk
-ops_other_gb,0.1,GB,assumed,13_D2,,,accounts; keys; quota counters; jobs; audit; journal
+ops_other_gb,0.1,GB,assumed,13_D2,,,accounts; keys; quota counters; jobs; audit; safety records
 usage_event_b,263,B/row,measured,06_C1 F6,,,
 usage_keep_days,35,days,documented,06_C1 D14,,,
 spend_call_b,521,B/row,measured,06_C1 F6,,,
@@ -53,7 +53,6 @@ mem_api_mib,500,MiB,derived,06_C1 F7,,,2 uvicorn workers x 250 MiB
 mem_worker_mib,700,MiB,derived,06_C1 F7,,,worker plus extraction child
 mem_shared_buffers_mib,2048,MiB,documented,06_C1 D2,,,
 mem_backends_mib,800,MiB,derived,06_C1,,,backends and autovacuum
-mem_deploy_colour_mib,500,MiB,documented,12_D1 D10,,,second API colour for a few minutes during a deploy
 cpu_per_file_s,12.3,CPU-s/file,measured,08_C3 F5,,,laptop (M3 Pro; loaded)
 cpu_per_allowlisted_ms,47,CPU-ms/page,measured,08_C3 F5,,,laptop; extraction is two-thirds
 vm_cpu_factor,1.5,ratio,assumed,08_C3 F5,1.0,2.5,laptop to e2 vCPU; REQ-C3-19 replaces it
@@ -139,3 +138,4 @@ rerank_account_share,0.25,ratio,assumed,13_D2 D5,,,one account's soft rerank all
 ask_daily,3,turns/account-day,documented,ledger Q-55,,,
 summary_daily,10,generations/account-day,documented,ledger Q-55,,,cache misses only
 ask_dollar_share,0.6,ratio,assumed,09_C4 section 6,,,only for the example mix of section 10; quotas no longer derive from it
+stopped_vm_usd_month,16.8,USD/month,derived,12_D1 cost lines,,,"disks, address, snapshots and buckets while the capper holds the VM stopped"

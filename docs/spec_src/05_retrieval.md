@@ -67,8 +67,8 @@ set, are in Part 10 §10.2.
 | 1 | Admit | validation, authentication, limits and quota (Parts 01, 08) | — |
 | 2 | Prepare | in one short read: the active `space_id`, the Voyage budget rows and the opt-out date (§5.11) | — |
 | 3 | Embed the query | `hybrid` and `semantic` only: cache, else Voyage (§5.3.4). **No transaction is open** | 0.8 s |
-| 4 | Open the snapshot | one `REPEATABLE READ READ ONLY` transaction; read `ingest_clock.seq`, `now() - search_window()` and `ingested_through` once; set `$lo` and `$hi` (§5.4) | — |
-| 5 | Legs | lexical (§5.2), then dense (§5.3), each filtered, each at most 200 rows | — |
+| 4 | Open the snapshot | one `REPEATABLE READ READ ONLY` transaction; read `ingest_clock.seq`, `now() - search_window()` and `ingested_through` once and export the snapshot (Part 03 §3.4); set `$lo` and `$hi` (§5.4) | — |
+| 5 | Legs | lexical (§5.2) here and dense (§5.3) on a second connection that imports the snapshot, both at once (Q-78), each filtered, each at most 200 rows; the second transaction then ends | — |
 | 6 | Combine | collapse (§5.5), fuse, choose the window and the representatives (§5.6); still inside the snapshot, in Python, at most 400 rows | — |
 | 7 | Read rerank text | the window's documents, then **commit** | — |
 | 8 | Rerank | §5.6.3. No transaction is open | 1.0 s |
@@ -76,9 +76,13 @@ set, are in Part 10 §10.2.
 | 10 | Freeze and hydrate | one `READ COMMITTED` transaction: insert the set, read page 1 through `listable_documents`, compute `copy_count` | — |
 | 11 | Meter | Voyage tokens (§5.11) and the request (Part 08 §8.6); a metering failure is logged and never fails the search, but a lost Voyage row stops further Voyage calls (§5.11.2) | — |
 
-Steps 3 and 8 stay outside the transaction because REQ-C1-07 forbids an external call while the snapshot is open.
-07_C2 §4 ran the query embedding beside the lexical leg inside it; the snapshot rule's owner governs, so the embedding
-comes first. §5.12 gives the effect on latency.
+Steps 3 and 8 stay outside the snapshot because REQ-C1-07 forbids an external call while it is open. 07_C2 §4 ran the
+query embedding beside the lexical leg inside it; the snapshot rule's owner governs, so the embedding comes first. §5.12
+gives the effect on latency.
+
+A `hybrid` request takes the second connection only when one is free at once; otherwise the dense leg follows the
+lexical one on the first, with the same rows, and a counter moves (O2). A request that cannot have two connections
+therefore never waits while it holds one. `lexical`, `semantic` and similar documents use one.
 
 If the active space read in step 4 differs from the one embedded in step 3, the request is served as if the embedding
 had failed (§5.11): a query uses one space (O1).
@@ -284,8 +288,9 @@ is exact under any filter.
 
 **ρ ladder (REQ-C2-09).** ρ = recall@100 (binary top C plus rescoring) ÷ recall@100 (exact float scan), on the golden
 sets of Part 10 §10.7 with real vectors. While ρ is below 0.97, C rises through 400, 600, 800 and 1,000 (steps O1). If
-ρ is still below 0.97 at 1,000, REQ-C2-26's HNSW path ships. C = 400 measured 291 ms p50 and 951 ms p95 on the laptop
-container (07_C2 F8), over the dense budget of §5.12, so any C above 200 re-runs the latency check before it ships.
+ρ is still below 0.97 at 1,000, the launch gate cannot be passed, and the operator decides with the report in hand
+(Q-88); REQ-C2-26's HNSW path is the prepared option. C = 400 measured 291 ms p50 and 951 ms p95 on the laptop container
+(07_C2 F8), over the dense budget of §5.12, so any C above 200 re-runs the latency check before it ships.
 
 ### 5.3.6 Moving to a new space
 
@@ -572,24 +577,42 @@ to ×2 (07_C2 §7). Voyage latencies are assumed.
 | rerank, 50 documents | — | 400 ms | assumed |
 | freeze and hydrate 10 cards | — | 20 ms | assumed |
 
-| Page | Target (p95) | Sum of the step budgets |
-|---|---|---|
-| `lexical` first page | 450 ms | 435 ms |
-| `hybrid` without rerank | 0.8 s | 1,085 ms |
-| `hybrid` with rerank, first page | 1.2 s (Q-50) | 1,485 ms |
-| later pages | 100 ms | about 50 ms |
-| similar documents | 400 ms | about 385 ms |
+| Page | Target (p95) | Sum of the step budgets, legs in parallel | The same, legs in series |
+|---|---|---|---|
+| `lexical` first page | 450 ms | 435 ms | 435 ms |
+| `hybrid` without rerank | 0.8 s | 735 ms | 1,085 ms |
+| `hybrid` with rerank, first page | 1.2 s (Q-50) | 1,135 ms | 1,485 ms |
+| later pages | 100 ms | about 50 ms | — |
+| similar documents | 400 ms | about 385 ms | — |
 
-The targets are Part 10 §10.13's and the gate is Part 11 §11.9. 07_C2 reached 1.2 s by overlapping the query embedding
-with the lexical leg, which REQ-C1-07 forbids (§5.1.3). Adding the p95 of independent steps overstates the p95 of
-their sum, so the targets stand and the VM measurement decides. If `hybrid` misses 1.2 s on the VM, the order is: W =
+The targets are Part 10 §10.13's and the gate is Part 11 §11.9. The two legs run in parallel on one exported snapshot
+(Q-78, §5.1.3), so the legs take the larger of their two budgets, 400 ms, instead of 750 ms. That holds only while each
+leg has a core of its own: the VM has two, and the dense leg alone may use a parallel worker, so on a busy VM the sum
+moves toward the last column. 07_C2 reached 1.2 s by overlapping the query embedding with the lexical leg, which
+REQ-C1-07 forbids. Adding the p95 of independent steps also overstates the p95 of their sum, so the targets stand and
+the VM decides: first the early measurement of §5.12.2, then M4c.7. If `hybrid` misses 1.2 s there, the order is: W =
 30; then the operator's disposition at GATE-G3.
 
-### 5.12.2 The benchmark job
+**Disclosed risk (Q-78).** The lexical sum leaves 15 ms and rests on a 400 ms leg that is below the laptop's measured
+494 ms, so a `lexical` first page may miss 450 ms. The row stays as it is.
 
-It is the search part of Part 10 §10.13, run on the VM over the backfilled corpus (about 1.06 M documents), and reports
-p50 and p95 per leg against §5.12.1. No synthetic corpus is built (O2): the production corpus has the planned size and
-real text.
+### 5.12.2 The early measurement and the benchmark job
+
+**Early (REQ-C2-29, Q-78).** Once the search code exists (after M1.6), one throwaway VM of the production class
+(e2-standard-2, the disk type of Part 09 §9.2) is created, measured once and deleted, at build time. Cost about $2 to $4
+(Q-78). The prerequisite is H20 (Part 11 §11.8).
+
+| Item | Rule (O2) |
+|---|---|
+| Data | a synthetic corpus of the size of the design point (Part 10 §10.2): 0001, the code of M1, and a seeded generator committed by M1.11, with the body lengths of 07_C2 F11, a Zipf vocabulary tuned so that one-, two- and three-keyword queries reach about the match counts of 07_C2 F5, and vectors as in 07_C2 F8; the report prints the achieved match counts. No article text, no vendor key and no production secret goes there |
+| Measured | p50 and p95 of each leg alone, of both legs in parallel, and of both in series, against §5.12.1; the two-keyword lexical case; the dense leg at C = 200, 400 and 1,000, and with `doc_embeddings` out of cache; the free-connection fallback of §5.1.3 |
+| Vendors | Voyage is the recorded fake, so the two Voyage rows stay assumed |
+| Result | a committed report. It changes step budgets (C follows ρ, REQ-C2-09), and picks the order of fixes before M4c; it passes no gate, because text and vectors are synthetic |
+| End | the VM and its disk are deleted on the same day, and the report says so |
+
+**The benchmark job** is the search part of Part 10 §10.13, run on the VM over the backfilled corpus (about 1.06 M
+documents), and reports p50 and p95 per leg against §5.12.1. It builds no synthetic corpus (O2): the production corpus
+has the planned size and real text.
 
 It also runs the dense leg with `doc_embeddings` out of cache: at the planned corpus only about 37% of that table stays
 cached, so about 126 of 200 rescoring reads go to disk (derived, 13_D2 F6). If that misses the dense budget, the options
@@ -599,7 +622,7 @@ are fewer rescoring candidates or a 512-dimension rescoring copy.
 
 | Leg | Trigger | Move |
 |---|---|---|
-| Dense | VM p95 above 350 ms, or the corpus passes 1.5 M documents, or ρ still below 0.97 at C = 1,000 | HNSW on `(subvector(emb, 1, 512)::halfvec(512)) halfvec_cosine_ops` for requests with at least 150,000 eligible rows, relaxed iterative scan, exact cosine rescoring on `emb`. The exact scan stays for smaller requests and as the under-fill fallback. Embedding partitions return with it (Part 03 §3.5) |
+| Dense | VM p95 above 350 ms, or the corpus passes 1.5 M documents, or the operator so decides after a failed ρ ladder (Q-88) | HNSW on `(subvector(emb, 1, 512)::halfvec(512)) halfvec_cosine_ops` for requests with at least 150,000 eligible rows, relaxed iterative scan, exact cosine rescoring on `emb`. The exact scan stays for smaller requests and as the under-fill fallback. Embedding partitions return with it (Part 03 §3.5) |
 | Lexical | VM p95 above 400 ms, or lexical nDCG@10 at least 0.03 below offline BM25 with a lower bound above 0 | a one-ticket `pg_textsearch` spike behind `LexicalRetriever` |
 
 The HNSW index is hot: about 1.3 GB a million vectors (extrapolated from 250,000 synthetic rows, 07_C2 F8). At 1.5 M
@@ -619,7 +642,7 @@ both fit.
 | REQ-C2-06 | MUST | M1 | `lexeme_df` is rebuilt daily (a 10% sample is allowed). If it is missing, every lexeme is treated as equally rare. | Job test; relaxation still answers with an empty table. | 07_C2 |
 | REQ-C2-07 | MUST | M0 | Embeddings use `voyage-4-lite`, 1,024 dimensions, float, `input_type=document`. Input is headline, description and body (teaser-only: headline and teaser), cut at 512 tokens by the model tokenizer, one vector per document, with `input_tokens` stored from usage. | Input-builder unit test; a fake client sees ≤ 512 tokens; one row per document. | 07_C2 D3, D4; REQ-D2-14; K5 |
 | REQ-C2-08 | MUST | M1 | The dense leg takes the exact Hamming top 200 over `search_docs.code` under every request filter and rescores by cosine on `emb`, breaking ties by `document_id`. No candidate is returned on Hamming score alone. | Trace shows rescoring; a property test against a numpy brute-force reference on a small fixture. | 07_C2 D3; 17_F2 X1 |
-| REQ-C2-09 | MUST | M1 | Before public launch, ρ = recall@100(binary top C + rescoring) ÷ recall@100(exact float) ≥ 0.97 on the golden queries (GS-T and GS-K) with real vectors: on S1 at M1, then on the production corpus (REQ-D3-14). Otherwise C rises in steps to 1,000, then REQ-C2-26's HNSW path ships. | A committed ρ report for the shipped C. | 07_C2 D3; 14_D3 D7 |
+| REQ-C2-09 | MUST | M1 | Before public launch, ρ = recall@100(binary top C + rescoring) ÷ recall@100(exact float) ≥ 0.97 on the golden queries (GS-T and GS-K) with real vectors: on S1 at M1, then on the production corpus (REQ-D3-14). Otherwise C rises in steps to 1,000. Below 0.97 at 1,000 the gate is not passable and the operator decides. | A committed ρ report for the shipped C. | 07_C2 D3; 14_D3 D7; Q-88 |
 | REQ-C2-10 | MUST | M1 | Every hard filter (`listable`, window, date bounds, `sources`, `exclude_sources`, `space_id`) is a predicate inside both legs before any `LIMIT`. The window filter is `published_at >= $lo`, with `$lo` the later of the request's bound and `now() - search_window()`, read once per request. Every page's hydration re-checks suppressions and skips failures without re-ranking. | Property test with random filters and suppressions: no ineligible document holds a rank (REQ-B1-20). | 07_C2 D5; 17_F2 (am.); Q-43 |
 | REQ-C2-11 | MUST | M1 | `listable` on both retrieval tables is written only by `sync_search_rows`, called in the same transaction as each suppression, publication, rights, date, outlet or group change. It means live only: retention expiry and a change of `window_days` need no call. | Remove-then-search test, including page 2 of an earlier set; a check rejects any other writer; lowering `window_days` hides documents with no row rewritten. | 07_C2 D5; 17_F2 D2, X29; 18_F3 |
 | REQ-C2-12 | MUST | M1 | With collapse on (the default; always for Ask and similar), each leg's list collapses by `syndication_group_id` after filters and before fusion, with §5.5's representative and `copy_count` = listable members inside the window; `collapse_syndicated=false` returns every copy. | Fixtures: a 20-outlet story takes one slot; a filter to the syndicating outlet returns its copy; `common_source_overlap` is not collapsed; a member outside the window is not counted. | 07_C2 D6; 17_F2 (am.) |
@@ -639,6 +662,7 @@ both fit.
 | REQ-C2-26 | SHOULD | M4c | Graduation. **Dense:** when VM p95 exceeds 350 ms or the corpus passes 1.5 M, add HNSW on the `halfvec(512)` prefix for requests with ≥ 150,000 eligible rows (relaxed iterative scan), keeping the exact path below that and as the under-fill fallback. **Lexical:** when VM p95 exceeds 400 ms or the BM25 gap is ≥ 0.03 (REQ-D3-15), spike `pg_textsearch`. | The graduation map (Part 11 §11.11) lists both triggers. | 07_C2 D1, D3; 14_D3 D7; 15_E1 D15 |
 | REQ-C2-27 | MUST | M0 | Teaser-only documents (Q-33) build `tsv`, `tsv_head`, embedding input and rerank text from headline and teaser only. | Fixtures (AP dateline; `isAccessibleForFree:false`): no body tokens in any of the four. | 07_C2; Q-33 |
 | REQ-C2-28 | SHOULD | M3 | Rerank is on by default only if evaluation measures ≥ +0.03 nDCG@10 over fused order, by the corrected estimator of REQ-D3-13 and REQ-F3-12. | The evaluation report (Part 10 §10.9). | 07_C2 D9; 18_F3 D4; Q-50 |
+| REQ-C2-29 | MUST | M1 | After the search code exists, the legs are measured once on a throwaway e2-standard-2 VM per §5.12.2, alone, in parallel and in series, over a synthetic corpus of the design size. | The report is committed; it names the VM class, the corpus size and the deletion of the VM. | Q-78; §5.12.2 |
 
 ### Withdrawn
 
@@ -654,9 +678,9 @@ both fit.
 | 2 | Voyage latency for query embedding and rerank, against the two deadlines | M1.9, first calls; M4c.7 from the VM |
 | 3 | tokens a word (1.3 assumed), so cost per document and per rerank | the first 10,000 documents' `input_tokens` (Part 10 §10.4) |
 | 4 | whether the Voyage tokenizer can be shipped offline. If not, recommended: cut by words at the worst assumed ratio, 2.1 tokens a word (243 words for 512 tokens, 121 for 256), as its own template version, with an amendment to REQ-C2-07 | M0.8, before the input builder is fixed |
-| 5 | the ×2 derating; the dense leg with a cold `doc_embeddings` | M4c.7 (REQ-C2-23) |
-| 6 | whether the serial order of §5.1.3 meets 1.2 s p95 | M4c.7; GATE-G3 |
-| 7 | the two-keyword lexical tail (p95 about 1.07 s measured, budget 400 ms) | M4c.7; the lexical trigger |
+| 5 | the ×2 derating; the dense leg with a cold `doc_embeddings` | M1.11 (REQ-C2-29); M4c.7 (REQ-C2-23) |
+| 6 | whether the parallel legs of §5.1.3 meet 1.2 s p95 on two vCPUs | M1.11 on synthetic data; M4c.7; GATE-G3 |
+| 7 | the two-keyword lexical tail (p95 about 1.07 s measured, budget 400 ms) | M1.11; M4c.7; the lexical trigger |
 | 8 | `plan_cache_mode`: at 50,000 documents the prepared dense leg took 17 to 19 ms against 10 to 11 ms planned each time (17_F2, its open question 7). The server default stays; `force_custom_plan` for the API role is adopted only on a first-page gain | M1.5, confirmed at M4c.7 |
 | 9 | peak backend memory with `work_mem` 64 MB against the plan of Part 03 §3.13; GIN size on real text at 1 M | M4c.7 |
 | 10 | recency, fusion and relaxation values; the rerank default; the range of `relevance_score` | M1.9; M3.9 (REQ-C2-28) |

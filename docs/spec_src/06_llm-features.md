@@ -142,7 +142,7 @@ trimmed. Candidates without a rerank score are ignored by the floor and never tr
 
 | Setting | Initial value | Set by |
 |---|---|---|
-| `ask.min_rerank_score` | 0 (disabled) | Part 10 §10.10: the 5th percentile of the best pack score over answerable dev items, confirmed on test; needs real Voyage vectors (Q-41) |
+| `ask.min_rerank_score` | 0 (disabled) | Part 10 §10.10: the largest value with at most 2% false abstains on answerable dev items (Q-80), confirmed on test; needs real Voyage vectors (Q-41) |
 | `ask.min_dense_cosine` | 0 (disabled) | the same |
 | `ask.min_pack_score` | 0 (disabled) | the 2nd percentile of grade-2 and higher pack members |
 
@@ -316,7 +316,7 @@ Advisory locks are not used, because a pooled connection would hold them across 
 |---|---|---|---|---|
 | `ask` | the account id | `ask_concurrent` = 1 per account, REST and MCP together | `ask_deadline_s` + 10 s (100 s) | 429 `rate-limited`, `retry_after` = seconds to expiry |
 | `summary` | the account id | `summary_concurrent` = 1 generating summary per account, REST and MCP together (O2) | two call deadlines + 10 s (70 s) | 429 `rate-limited`, `retry_after` = seconds to expiry |
-| `claude_slot` | one of six fixed UUIDs (O1) | at most 6 Claude streams on the VM, across workers and colors; the number is configuration | 70 s: Ask's call deadline + 10 s; two summary call deadlines + 10 s, because the slot is held over a regeneration | 503 `service-unavailable`, `retry_after: 5` |
+| `claude_slot` | one of six fixed UUIDs (O1) | at most 6 Claude streams on the VM, across workers; the number is configuration | 70 s: Ask's call deadline + 10 s; two summary call deadlines + 10 s, because the slot is held over a regeneration | 503 `service-unavailable`, `retry_after: 5` |
 
 ```sql
 INSERT INTO inflight_leases (subject, kind, holder_turn_id, expires_at)

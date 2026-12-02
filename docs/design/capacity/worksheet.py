@@ -387,6 +387,13 @@ def quotas(p, llm_month, voyage_cap, cl, vo):
     }
 
 
+def stop_worst(var, limit, pacing, stopped_day):
+    """Largest variable spend plus stopped-VM bill when the capper stops the VM with a share u of a 30-day month left.
+    Pacing is continuous, so var * (1 - u ** pacing) is spent by then and never more than limit."""
+    u = max((30.0 * stopped_day / (pacing * var)) ** (1.0 / (pacing - 1.0)), (1.0 - limit / var) ** (1.0 / pacing))
+    return var * (1.0 - u ** pacing) + 30.0 * stopped_day * u
+
+
 def pace(p, llm_month, demand_day, days=30):
     """One month under 09_C4 D14: llm_day = floor to a cent of pacing_factor x remaining / days left."""
     left, spent, pools, first_short = llm_month, 0.0, [], None
@@ -528,8 +535,6 @@ def build(inputs):
     rows_m = [[lbl, num(m), src] for lbl, m, src in parts]
     rows_m.append(["Page cache (remainder)", num(page_cache), "derived"])
     rows_m.append(["**Total (e2-standard-2)**", "**%s**" % num(p["mem_total_mib"]), "12_D1 F6"])
-    rows_m.append(["During a deploy: second API colour", "+%s from page cache" % num(p["mem_deploy_colour_mib"]),
-                   "12_D1 D10"])
     w(table(["Component", "MiB", "Source"], rows_m))
     w("")
     w(table(["Hot-set measure", "Value"], [
@@ -667,14 +672,20 @@ def build(inputs):
     oth = A["fx"]["other_usd"]
     cap = p["cap_usd_month"]
     var_at_signal = max(0.0, cap - oth - stop_usd)
+    stopped_day = p["stopped_vm_usd_month"] / dpm
     cases = [
         ("Design-point demand", exp_spend),
         ("Every software cap reached, GCP expected", sp["all_caps"]),
         ("Same, GCP at its high", sp["high_caps"]),
         ("Anthropic backstop case (our LLM ledger fails), GCP expected", sp["backstop"]),
+        ("Same, GCP at its high", sp["high_caps"] + p["vendor_backstop_share"] * sp["llm"]),
         ("Every software cap reached, GCP runs to the capper's stop", stop_usd + oth + var),
+        ("Same, with the stopped VM's bill to the end of the month, worst day",
+         stop_usd + oth + stop_worst(var, var, p["pacing_factor"], stopped_day)),
         ("Same, with `variable_month` cut to %s when the budget feed first reads 100%%, before that much is spent"
          % usd(var_at_signal), stop_usd + oth + var_at_signal),
+        ("Same, with the stopped VM's bill to the end of the month, worst day",
+         stop_usd + oth + stop_worst(var, var_at_signal, p["pacing_factor"], stopped_day)),
         ("Same as the stop case, with the budget amount set to $%d instead" % math.floor(
             (cap - oth - var) / p["capper_stop_ratio"]),
          p["capper_stop_ratio"] * math.floor((cap - oth - var) / p["capper_stop_ratio"]) + oth + var),

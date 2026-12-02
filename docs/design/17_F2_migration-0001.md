@@ -15,8 +15,8 @@ Q-69 and Q-72 are applied. Rows marked **(am.)** changed. Amended again the same
 
 Rulings applied: Q-43, Q-48, Q-49, Q-51, Q-62, Q-65 to Q-69 and Q-72, with Q-53 respected. **This note supersedes every
 earlier definition of a schema object** (section 6). The executable file is `docs/design/schema/0001_init.sql`
-(sha256 `4652b84328e14450ba7fe21300431abcf7a69b41471cda6ec85ec64229092241`; earlier versions were `3433ffbf…` and
-`4ae4333e…`).
+(sha256 `dbb717a55244a7f22b3ff5aadc90e224986e5a8353ae52f424b91ed7745bf609`; earlier versions were `3433ffbf…`,
+`4ae4333e…` and `4652b843…`).
 
 ---
 
@@ -568,6 +568,11 @@ hold).
 The other removal, retention, shape and window checks (F2, F3, A4) were not run again: the schema dump shows that nothing
 they read changed.
 **Retrieved:** 2026-12-02T19:56Z–19:57Z
+
+**Comments only (2026-12-02, review of the fold).** Two comments now follow Q-81: the keys of `instance_state`, and what
+copies `policy_config`. On the pinned image the file and its predecessor apply to fresh databases without output, their
+`pg_dump -s` outputs are identical, and the catalog still has 43 tables and 98 indexes.
+**Retrieved:** 2026-12-02T21:27Z
 
 ## Open questions
 

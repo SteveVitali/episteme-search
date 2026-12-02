@@ -154,7 +154,7 @@ FROM fresh WHERE copy_rank = 1;                       -- insert day_rank <= 200,
 - **The seen-set** is `monitor_matches` itself, unique on (document, monitor).
 - **After a restore** (Part 03 §3.11) the sweep resumes from the restored cursor. Re-ingested documents take new
   `ingest_seq` values and may match again; receivers recognize the same `match_id`. The clock jump the restore makes
-  stays above every journaled `watch_from`.
+  stays above every restored `watch_from`.
 
 **API fields.** `Monitor.evaluated_through` and `last_evaluated_at` (Part 01 §1.9) are derived, not stored per sweep:
 
@@ -246,7 +246,8 @@ limits are exact: they are counted under a lock on the account row in the creati
   monitor's `succeeded` deliveries, or null: the receiver backfills from it through EP-13. Its `delivery_id` is fresh;
   the ping is not an outbox row, is never retried and does not change failure state. Anything but a 2xx is 400
   `invalid-request` with `invalid_params[{name: "webhook_url", reason: <failure code of §7.5>}]`.
-- **Journal.** Which columns a restore brings back, and which take their default: Part 03 §3.11.1.
+- **After a restore** a monitor is as the newest hourly copy held it: a change of the lost hour is gone, so a monitor
+  deleted in it is back and a secret rotated in it must be rotated again (Part 03 §3.11.3).
 
 *Revisit:* users ask for a backfill on resume.
 

@@ -268,7 +268,13 @@ The ladder is `dedup@1`: the rules of `pipeline/dedup/DedupStage.scala` and `Nea
 | 0 `url_key` | the `url_key_hash` is stored | a recapture (below) |
 | 1 exact | `body_sha256` equal | link |
 | 2 Simhash | Hamming distance ≤ 3 between two documents with at least 20 prose shingles each | link |
-| 3 MinHash | documents of **different outlets**, sharing a band, crawled within 7 days of each other, at most 500 candidates; then the exact decision below | link, review, or nothing |
+| 3 MinHash, **off at launch** | documents of **different outlets**, sharing a band, crawled within 7 days of each other, at most 500 candidates; then the exact decision below | link, review, or nothing |
+
+**Rung 3 is off at launch** (Q-81, Q-86): `dedup.rung3_enabled` is `false` in the versioned configuration. While it is
+off, no MinHash value is computed, `dedup_sketches` and `dedup_review_pairs` stay empty and only rungs 0 to 2 run; both
+tables, their retention and the rules below stay. Switching it on is a reviewed configuration change with a new `dedup`
+version; documents admitted before it have no sketch, so it finds pairs only among later ones. What launch gives up is
+small: 12 of 771 links in the measurement below, each between two outlets.
 
 **Fingerprints.** All of them are pure functions of the normalized text (NFC, whitespace collapsed, lower-cased).
 
@@ -283,12 +289,12 @@ The ladder is `dedup@1`: the rules of `pipeline/dedup/DedupStage.scala` and `Nea
 - **Short texts.** A document with fewer than 20 prose shingles stores the first 8 bytes of `body_sha256` as
   `simhash64`. Rung 1 then still finds it and rung 2 cannot link it, so neither side needs a stored shingle count.
 - **Candidates.** Rungs 1 and 2 probe the four 16-bit block indexes of `simhash64` (03 §3.7). Equal bodies have equal
-  Simhashes, so rung 1 needs no index on `body_sha256`. Both rungs search the whole window; rung 3 searches
-  `dedup_sketches`, kept 7 days.
-- **The exact decision** compares the prose sets of two stored bodies: resemblance ≥ 0.70, or containment ≥ 0.80 when
-  each side has at least 20 prose shingles. Both thresholds are multiplied by 0.85 when one side's `rel=canonical`
-  names the other's `url_key`. If they fail and the larger measure is at least 0.50, the pair is written to
-  `dedup_review_pairs` and is not linked. If the raw shingle sets meet the thresholds and the prose sets do not, the
+  Simhashes, so rung 1 needs no index on `body_sha256`. Both rungs search the whole window; rung 3, when on,
+  searches `dedup_sketches`, kept 7 days.
+- **The exact decision** (rung 3 only) compares the prose sets of two stored bodies: resemblance ≥ 0.70, or containment
+  ≥ 0.80 when each side has at least 20 prose shingles. Both thresholds are multiplied by 0.85 when one side's
+  `rel=canonical` names the other's `url_key`. If they fail and the larger measure is at least 0.50, the pair is written
+  to `dedup_review_pairs` and is not linked. If the raw shingle sets meet the thresholds and the prose sets do not, the
   pair shares a quote (`common_source_overlap`), is counted and is not linked.
 - **Which text is sketched.** Wire and paywalled documents are sketched from the transient body (hashes only, then
   discarded), so copies link by rungs 1 and 2. Rung 3 needs both stored bodies, so teaser-only documents skip it.
@@ -416,8 +422,8 @@ switch rules are 05 §5.3.
 
 **The batch transaction (P5)** is one transaction: fence the job (03 §3.8); take the rights lock shared and then re-read
 the active suppressions and the outlets' flags, dropping or restricting documents by what they now say (02 §2.8); insert
-`documents`, `document_texts`, `search_text`, `search_docs` (`listable` false) and `dedup_sketches`; write review pairs
-and group changes; add the counters; set `resume_offset`; commit. A batch is one segment of 4.4.
+`documents`, `document_texts`, `search_text`, `search_docs` (`listable` false) and, while rung 3 is on, `dedup_sketches`
+and review pairs; write group changes; add the counters; set `resume_offset`; commit. A batch is one segment of 4.4.
 
 | Failure | Behavior |
 |---|---|
@@ -525,7 +531,7 @@ says; the final text is the row in 4.16.
 | REQ-A1-09 | SHOULD | M4b | Public documentation states that CC-NEWS coverage is roughly 3 hours behind publication at the median, up to a day at p95, and excludes publishers who block Common Crawl's crawler. | The docs page contains both statements. | 01_A1; 08 §8.9 |
 | REQ-A1-10 | SHOULD | M0 | Ingest logs per-file counts (captures, admitted, English, extracted, duplicates, opt-outs, stale) so the shares of 4.1 can be measured again. | A metrics test asserts the counters after a fixture. | 01_A1; 4.13 |
 | REQ-A3-01 | MUST | M0 | URL canonicalization ports `url_canon/1` rule for rule (4.8), and every document stores the canonicalizer version. | The ported `UrlCanonicalizerSpec` cases give identical outputs. | 03_A3; 08_C3 D7 |
-| REQ-A3-02 | MUST | M0 | Dedup runs the `dedup@1` ladder of 4.9 with its seeds as versioned configuration. Rung 3 compares only cross-outlet pairs, guard-failed documents use title and description, and review pairs are recorded and never linked. | Fixtures: mirror (exact), reprint with comments (containment), two originals sharing a long quote (`common_source_overlap`), trimmed wire copy (near duplicate); the same inputs give the same fingerprints across runs. | 03_A3; 08_C3 D8 |
+| REQ-A3-02 | MUST | M0 | Dedup runs the `dedup@1` ladder of 4.9 with its seeds as versioned configuration. Rung 3 is off by `dedup.rung3_enabled`; when on it compares only cross-outlet pairs and records review pairs, never linking them. Guard-failed documents use title and description. | Fixtures: mirror (exact); with rung 3 on, reprint with comments (containment), trimmed wire copy (near duplicate) and two originals sharing a long quote (`common_source_overlap`); with it off, no pair is compared and no sketch or review pair is written; the same inputs give the same fingerprints across runs. | 03_A3; 08_C3 D8; Q-81, Q-86 |
 | REQ-A3-03 | MUST | M1 | Near-duplicate copies are clustered as stars around an elected canonical and collapsed after filters and before ranks; copies are kept, never dropped. | A query filtered to a syndicating outlet returns that outlet's copy; a story on 20 outlets takes one rerank slot. | 03_A3; 05 §5.5 |
 | REQ-A3-04 | MUST | M1 | Removals, LLM-ineligibility where it applies, the `window_days` window and every request filter are applied inside each candidate query before its top-k cut, and re-checked at hydration and on every cache read. Ask's under-fill re-run filters `ai_input` and `NOT teaser_only` inside the candidate query. | A property test on random candidate lists finds no ineligible item holding a rank; remove-then-read turns a cached hit into a miss. | 03_A3; 09_C4 D2; 17_F2 X28; 18_F3 |
 | REQ-A3-05 | SHOULD | M1 | Lexical and dense lists are fused by reciprocal rank (k = 60) with a deterministic tie-break and a reserved quota per list in the rerank window. | A rare identifier that only lexical search finds, at rank 3, reaches the rerank window. | 03_A3; 05 §5.6 |
@@ -564,7 +570,7 @@ says; the final text is the row in 4.16.
 | REQ-C3-09 | MUST | M0 | The extraction child runs as 4.6 says: spawned with an empty environment, under the audit hook, with memory and CPU limits and recycling, in the `extract` service of 03 §3.1; a poison record is skipped with its offset. | `socket.connect` in the child is refused; with the hook disabled, opening any secret path and connecting out both fail; a looping fixture is killed and counted; the environment holds no secret. | 08_C3 D5; 4.6 |
 | REQ-C3-10 | MUST | M0 | Metadata and named clocks follow 4.7, including the named-meta date rungs and `first_seen_at` from the first capture. | Fixtures for each date source, naive, date-only, future-dated, URL and crawl cases; a backfilled fixture keeps its WARC-Date. | 08_C3 D6 |
 | REQ-C3-11 | MUST | M0 | `url_canon/1` per 4.8, as one function for ingest and EP-03. | The ported `UrlCanonicalizerSpec` cases match; EP-03 resolves a tracking-parameter URL. | 08_C3 D7 |
-| REQ-C3-12 | MUST | M0 | The dedup ladder per 4.9: `dedup@1` seeds as configuration, rung 3 cross-outlet only, stars and the election key, the teaser and guard rules, review pairs recorded and never linked. | An AP story on three stations forms one group; menu pages and one outlet's template pages do not link; a quote-sharing pair does not link; a review pair writes a row. | 08_C3 D8 |
+| REQ-C3-12 | MUST | M0 | The dedup ladder per 4.9: `dedup@1` seeds as configuration, rung 3 off at launch and cross-outlet only, stars and the election key, the teaser and guard rules, review pairs recorded and never linked. | An AP story on three stations forms one group; menu pages and one outlet's template pages do not link; with rung 3 on, a quote-sharing pair does not link and a review pair writes a row. | 08_C3 D8; Q-81, Q-86 |
 | REQ-C3-13 | MUST | M0 | Rights follow the table of 4.10, with raw signals stored with channel and time and no publisher fetch. | Table-driven fixtures (TDMRep → allow and recorded; `noai` → deny; `search=no` → not ingested); an egress test allows only Common Crawl and the services of 03 §3.1. | 08_C3 D9 |
 | REQ-C3-14 | MUST | M0 | Teaser-only documents have no text row and are embedded on title plus description. | An AP-dateline fixture's body canary never reaches the fake Voyage client. | 08_C3 D9 |
 | REQ-C3-15 | MUST | M1 | Embedding per 4.12: blocked until the opt-out is recorded, the 512-token input of 05 §5.3, batch limits, pacing, retries, 400 bisection, idempotent writes to `doc_embeddings` (`ON CONFLICT (document_id)`), spend rows, the free-token counter, and the budget stop. | Fake-client tests for each behavior; a second run over the same documents writes no second row. | 08_C3 D10; 07_C2 D4; 17_F2 X2 |
@@ -592,7 +598,7 @@ says; the final text is the row in 4.16.
 | tokens a document (349) and the free-token balance left after evaluation | derived | `doc_embeddings.input_tokens`, M1 and M4c |
 | whether the 200 M allowance renews | UNVERIFIED | Voyage usage page, after the first month |
 | the 6-hour sweep delay | assumed | first month of operation |
-| `dedup@1` thresholds and the MinHash band | unvalidated | REQ-D3-27, M4c |
+| `dedup@1` thresholds and the MinHash band | unvalidated; rung 3 is off | REQ-D3-27, before rung 3 is switched on |
 | trafilatura 2.4.0 on the gate | unmeasured | only if an upgrade is wanted |
 | corpus share across seasons and other outlets' recall | unmeasured outside the sample week | REQ-D2-07, M4c |
 | metered false positives on Future plc pages (2.2% of documents) | measured, cause unproven | a later `rights_vid`, not before launch |

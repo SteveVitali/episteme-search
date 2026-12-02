@@ -2,7 +2,7 @@
 
 - **Status:** Draft for operator review · 2026-12-02
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
-- **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-76
+- **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-88
   of [research-ledger.md](research-ledger.md), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
@@ -37,8 +37,8 @@ The files of `docs/spec_src/` are the sources of this document; `docs/spec_src/B
   and `INACCESSIBLE` findings stay marked.
 - **Reference marks.** `Q-n` is an operator ruling and `S-n` a synthesis ruling (both in Appendix B); `16_F1` and its
   like are notes (Appendix C); `K1` to `K13` and `D1` to `D21` are the brief's; `D4` beside a note id is that note's own
-  decision. "O1" marks a point no note settles that the synthesis decided, "O2" one that the review decided.
-  Reviewers check those first.
+  decision. "O1" marks a point no note settles that the synthesis decided, "O2" one that the review
+  (rows O2 and O3) decided. Reviewers check those first.
 - **The window** is written `window_days` (default 90, range 30 to 90); one function reads it (§3.5).
 - **Labels made by models** are reported as "model-labelled, not human-validated" (Q-56).
 - Dates are UTC. Section numbers are unique across the document: §6.9 is in Part 06. Flows are tables or plain text.
@@ -61,7 +61,7 @@ req_id_pattern: REQ-(A[1-3]|B[12]|C[1-6]|D[1-3]|E1|F[1-3])-[0-9]{2}
 | B1 | 04_B1 API contract | 45 | — | 01 |
 | B2 | 05_B2 content and legal policy | 44 | 2 | 02 |
 | C1 | 06_C1 architecture and data model | 30 | 1 | 03 |
-| C2 | 07_C2 retrieval and ranking | 28 | — | 05 |
+| C2 | 07_C2 retrieval and ranking | 29 | — | 05 |
 | C3 | 08_C3 ingest | 24 | 1 | 04 |
 | C4 | 09_C4 LLM features | 32 | — | 06 |
 | C5 | 10_C5 monitors and MCP | 31 | — | 07 |
@@ -70,14 +70,14 @@ req_id_pattern: REQ-(A[1-3]|B[12]|C[1-6]|D[1-3]|E1|F[1-3])-[0-9]{2}
 | D2 | 13_D2 capacity and cost | 14 | 1 | 10 |
 | D3 | 14_D3 quality and evaluation | 30 | — | 10 |
 | E1 | 15_E1 build ladder | 22 | — | 11 |
-| F1 | 16_F1 public edge | 26 | — | 09 |
+| F1 | 16_F1 public edge | 26 | 3 | 09 |
 | F2 | 17_F2 migration 0001 | 17 | — | 03 |
 | F3 | 18_F3 cost and evaluation delta | 21 | — | 10 |
-| **All** | | **482** | **11** | |
+| **All** | | **483** | **14** | |
 
-Levels: 421 MUST, 59 SHOULD, 2 MAY; a void id keeps its emitted level. Of the 482, 254 stand without an amending note or
-ruling (wording adapted; O1 points marked in the source column), 217 are amended by a ruling, a later note or the
-review, and 11 are void. The stage counts are §11.1's. The index is Appendix A; its
+Levels: 422 MUST, 58 SHOULD, 3 MAY; a void id keeps its emitted level. Of the 483, 232 stand without an amending note or
+ruling (wording adapted; O1 points marked in the source column), 237 are amended by a ruling, a later note or the
+review, and 14 are void. The stage counts are §11.1's. The index is Appendix A; its
 machine-readable form is `docs/spec_src/requirements.csv`.
 
 ### 0.3 Decision register summary
@@ -91,18 +91,24 @@ Appendix B holds every ruling. These shape the whole document:
 | Q-34, Q-35, Q-63 | What does an AI-use opt-out stop? | Claude and evaluation vendors. Every admitted document is embedded and may be reranked |
 | Q-26, Q-43, Q-54 | What grows when the corpus outgrows the VM? | Nothing: no larger VM and no committed use; `window_days` shortens, to no less than 30 without a ruling |
 | Q-44, Q-61, Q-68 | What stands in front of the VM? | Nothing: Caddy, Let's Encrypt, host limits and the app's own limits; port 80 is refused |
-| Q-46, Q-66, Q-67, Q-75 | How is the $100 kept? | Software budgets first, a cut of `variable_month` at 100% of the GCP budget, a VM stop at 120%, a closed port at 60 GiB; the residual of §10.5 is accepted |
-| Q-50 | Search latency | 1.2 s at p95 for a reranked first page, rerank on by default if its gate passes |
+| Q-46, Q-66, Q-67, Q-79 | How is the $100 kept? | Software budgets first, a cut of `variable_month` at 100% of the GCP budget, a VM stop at 120%, a closed port at 60 GiB; the residual of §10.5 is accepted |
+| Q-50, Q-78 | Search latency | 1.2 s at p95 for a reranked first page, rerank on by default if its gate passes; the two legs run in parallel and are measured early on a throwaway VM; keyword-only search may miss 450 ms |
 | Q-54, Q-55 | LLM money and quotas | `llm_month` $20; 3 Asks and 10 summaries an account a day |
 | Q-56, Q-70, Q-71 | Who labels evaluation data? | Opus 5.5 sessions for relevance, two non-Claude vendors for answers; the operator settles disagreements only |
 | Q-60, Q-76 | What happens at the Episteme switch-on? | Episteme replaces CC-NEWS at once, with no shadow run; stored CC-NEWS documents are removed |
 | Q-69, Q-73 | May a suppression keep the archive location? | Yes, for put-back; never for a privacy request or legal order, which also erases it from earlier rows |
 | Q-74 | How many monitors may an account store? | 20 in every state together |
+| Q-77 | Who deploys? | The operator starts every deploy and rollback; credentials are bound to that workflow on `main` |
+| Q-80, Q-87, Q-88 | What do the finest gates count? | Confirmed sentences that the operator reads; a failed last funded run, or ρ under 0.97 after tuning, goes to the operator |
+| Q-81, Q-86 | What does the launch leave out? | Zero-downtime deploys, web forms for legal notices, dedup step 3, and the real-time copy of user state with the extra edge tools. What protects a person or a publisher is still saved at once |
+| Q-82, Q-83 | Ticket size; evaluation programme | Balanced tickets with the full tail; the programme is not shrunk |
+| Q-84, Q-85 | Further cuts offered | Unanswered: nothing is applied |
 | Q-62, S-36 to S-54 | Schema conflicts | 0001 as 17_F2 wrote and amended it |
 | S-43 | Stored expiry or a query-time window | No stored expiry; `search_window()` reads `window_days` |
 | S-75, S-76 | Refusal fallback; Ask deadline | Off (Q-52); 90 s |
 | S-111 to S-274 | Conflicts met while the parts were written | Appendix B, B.9 to B.17 |
 | S-275 to S-308 | Decided in review | Appendix B, B.18 |
+| S-309 to S-329 | Decided while folding Q-77 to Q-88 | Appendix B, B.19 |
 
 ### 0.4 The product in short
 
@@ -126,7 +132,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 - **Users.** A free tier with GitHub sign-in, API keys and per-account quotas (Part 08).
 - **Machine and money.** One e2-standard-2 VM with Postgres 18 and pgvector, Voyage AI for embeddings and rerank, Claude
   Opus 5.5 for generation, under a cap of $100 a month. Every software cap reached costs $94.77 (§10.5).
-- **Build.** Seven stages from M0 to M4c, 49 ticket seams, three gates and fifteen steps only the operator can take
+- **Build.** Seven stages from M0 to M4c, 50 ticket seams, three gates and sixteen steps only the operator can take
   (Part 11). §11.10 lists what is not built.
 
 ### 0.5 Map of parts and table of contents
@@ -135,7 +141,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 |---|---|---|---|
 | 01 | Product and API contract | §1.1–1.16 | endpoints, objects, problems, idempotency, usage, MCP on the wire |
 | 02 | Content, rights and legal policy | §2.1–2.16 | the projection, the verbatim guard, the AI-use gate, removal, retention, legal texts |
-| 03 | Architecture and data model | §3.1–3.14 | processes, 0001 by reference, ids, snapshots, the window, jobs, journal, restore, the source port |
+| 03 | Architecture and data model | §3.1–3.14 | processes, 0001 by reference, ids, snapshots, the window, jobs, safety records, restore, the source port |
 | 04 | Ingest | §4.1–4.16 | CC-NEWS poller to publication: extraction, clocks, URL identity, dedup, rights, embedding, backfill |
 | 05 | Retrieval and ranking | §5.1–5.13 | the legs, fusion, rerank, recency, frozen sets, similar, degradation, latency |
 | 06 | LLM features | §6.1–6.16 | the context pack, citations, the gate, refusals, summaries, reserve and settle, the prompt |
@@ -148,9 +154,9 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-76, the synthesis rulings and the review decisions |
+| Appendix B | decision register: Q-1 to Q-88, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
-| Appendix E | review dispositions: 80 findings |
+| Appendix E | review dispositions: 108 findings (80 of O2, 28 of O3) |
 | Appendix F | superset proof against the outline trace |
 | Appendix G | open measurements, and assumptions the build verifies |
