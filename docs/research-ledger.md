@@ -35,7 +35,7 @@ specOut:         docs/episteme-search-spec.md
 memoryRoot:      docs
 autonomy:        checkpoint
 round:           1
-updatedAt:       2026-12-02T19:32:05Z
+updatedAt:       2026-12-02T20:37:17Z
 ```
 
 ## Program shape (right-sized, K12)
@@ -248,6 +248,18 @@ Answers are recorded verbatim with the UTC date and channel. Q-1 to Q-21 are the
 | Q-74 | Cap an account's total monitors? | 20 in every state together; one more is refused with 403 `resource-limit-reached`. **"20 in total per account (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | C5, C6, B1 |
 | Q-75 | The residual on the $100 cap after Q-66 (worst modelled month $108.07) | Accepted. **"Accept the residual (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | F3; K6 |
 | Q-76 | Stored CC-NEWS documents at the Episteme switch (Q-60) | Removed at the switch. **"Remove them at the switch"** (operator, 2026-12-02, AskUserQuestion) | E1; a later round |
+| Q-77 | Approving production deploys (required reviewers are unavailable on a private repository on Free, Pro or Team) | Deploy and rollback run only when the operator starts the workflow; credentials are bound to that workflow on main; no plan upgrade. **"You start every deploy by hand (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | D1; §9.9 |
+| Q-78 | The 1.2 s target against the step sums (about 1.5 s) | Keyword and vector legs run in parallel on one exported snapshot, and one throwaway VM is measured once after the search code exists (about $2-4, at build time). **"Parallel search, measure early (Recommended)"** (operator, 2026-12-02, AskUserQuestion). Keyword-only search may still miss 450 ms; disclosed in the question | C1, C2; §5.12, §11.8 |
+| Q-79 | The $100 residual, corrected (replaces the figures of Q-75) | About $106.80 with the Q-66 cut and $108.80 without it, plus feed lag; GCP high with the workspace limit $100.61. No new control. **"Accept the corrected figures (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | F3; §10.5 |
+| Q-80 | Gate thresholds finer than their samples | At most 1 confirmed contradicted sentence, and at most 1 confirmed unsupported sentence naming a person, each read by the operator; any contradiction about a named person fails; miss rate reported, not gating; abstain floor = the largest value with at most 2% development false abstains; a failed last funded run goes to the operator. **"Counts you read (Recommended)"** (operator, 2026-12-02, AskUserQuestion), kept after the correction in Q-87 | D3; §11.9 |
+| Q-81 | Launch cuts | All four offered cuts taken: zero-downtime deploys, web forms for legal notices, duplicate-detection step 3, and the real-time user-data backup with the extra edge tools (operator, 2026-12-02, AskUserQuestion). The operator also asked for other candidates (Q-84, Q-85). Safeguards: Q-86 | C1, C3, C6, D1, F1, B2 |
+| Q-82 | Ticket size | Balanced granularity, full closing steps. **"Balanced, full closing steps (Recommended)"** (operator, 2026-12-02, AskUserQuestion). T7 (20-35 tickets) holds in part | E1; O4 |
+| Q-83 | Shrink the evaluation programme? | No; Q-37, Q-56, Q-58, Q-64, Q-70 and Q-71 stand. **"Keep your rulings (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | D3 |
+| Q-84 | Other feature cuts offered (webhooks, Ask streaming, similar documents, AI summaries) | Left unanswered by the operator in the question set (operator, 2026-12-02, AskUserQuestion); no cut is applied, and the features stay | O4 |
+| Q-85 | Smaller cuts offered (optional extras, semantic monitors, idempotent Ask and summary retries) | Left unanswered by the operator in the question set (operator, 2026-12-02, AskUserQuestion); no cut is applied | O4 |
+| Q-86 | Corrections and safeguards on the Q-81 cuts | Keep all four, with: a 10 s drain (a deploy may fail or hold requests for about 10 s and cuts streams); suppressions, key revocations, account deletions, rights changes and bans still saved at once, other user state about hourly; email legal intake with a written checklist; step 3 off by a setting with its tables kept. **"Keep all four cuts (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | C1, C3, C6, D1, B2 |
+| Q-87 | Correction to the Q-80 question (the 56% figure holds only at exactly 1%) | **"Keep counts you read (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | D3 |
+| Q-88 | Three smaller fixes | A ρ under 0.97 after tuning makes the gate not passable and the operator decides; the switched-off blurb stays stored, as a stated departure from 05_B2 D7.3; no 12-month ban when a suspended account deletes itself. **"Accept all three (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | C2, B2, C6 |
 
 ## Change log
 
@@ -261,3 +273,4 @@ Answers are recorded verbatim with the UTC date and channel. Q-1 to Q-21 are the
 - 2026-12-02T17:37:53Z — Pause lifted. The operator ruled Q-26 and Q-43 to Q-65 (no Cloudflare, no committed use, 3 and 10 quotas, frozen outlet list, model labelling, replace at once at switch-on). Ruling-delta rows F1 to F3 added before the synthesis and dispatched.
 - 2026-12-02T18:14:57Z — Ruling-delta rows F1, F2 and F3 are done (notes 16–18, migration 0001, regenerated worksheet; no paid calls). The operator ruled Q-66 to Q-72. Two migration follow-ups and the synthesis dispatched.
 - 2026-12-02T19:32:05Z — Synthesis done (row O1): a draft spec of 482 requirement ids (11 withdrawn), its sources, build script and checker; migration 0001 follow-ups re-tested. The operator ruled Q-73 to Q-76. Adversarial review dispatched.
+- 2026-12-02T20:37:17Z — Review (row O2) returned 80 findings, all dispositioned in Appendix E. The operator ruled Q-77 to Q-83 and Q-86 to Q-88; Q-84 and Q-85 were left unanswered, so nothing is cut from them. The rulings fold into the spec next, then the delta review.
