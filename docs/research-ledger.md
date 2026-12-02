@@ -26,8 +26,8 @@ documents, similar documents, Answer, Monitors, MCP) that runs on one GCP VM for
 
 ```
 projectStatus:   IN_PROGRESS        # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextUnit:        O1
-lastCompleted:   F3
+nextUnit:        O2
+lastCompleted:   O1
 blockedOn:       (nothing)
 pauseRequested:  false
 brief:           docs/brief.md
@@ -35,7 +35,7 @@ specOut:         docs/episteme-search-spec.md
 memoryRoot:      docs
 autonomy:        checkpoint
 round:           1
-updatedAt:       2026-12-02T18:14:57Z
+updatedAt:       2026-12-02T19:32:05Z
 ```
 
 ## Program shape (right-sized, K12)
@@ -181,8 +181,8 @@ Found by the design wave; O1 settles each one in the spec, and O2 checks it.
 
 | id | item | owner | status | evidence |
 |---|---|---|---|---|
-| O1 | Synthesize `docs/episteme-search-spec.md` from the notes: front matter, how to read it and the requirement-id convention, the decision register, the Parts, and appendices (requirement index, decisions, research index, review dispositions, capacity worksheet); discharge `OUTLINE_TRACE.md` | S | in-progress | |
-| O2 | Fresh-context adversarial review (consistency, coverage of every row, cost realism against the cap, security and abuse, decomposability); findings dispositioned in an appendix | S | open | |
+| O1 | Synthesize `docs/episteme-search-spec.md` from the notes: front matter, how to read it and the requirement-id convention, the decision register, the Parts, and appendices (requirement index, decisions, research index, review dispositions, capacity worksheet); discharge `OUTLINE_TRACE.md` | S | done | [episteme-search-spec.md](episteme-search-spec.md), [spec_src/](spec_src/_PLAN.md) |
+| O2 | Fresh-context adversarial review (consistency, coverage of every row, cost realism against the cap, security and abuse, decomposability); findings dispositioned in an appendix | S | in-progress | |
 | O3 | Delta round on what O2 changed (delta-only review) | S | open | |
 | O4 | **G2 ratification:** present the open §Q rows, record answers, flip the spec to canonical, freeze this ledger, write `docs/decomposition-prompt.md` | S | open | |
 
@@ -244,6 +244,10 @@ Answers are recorded verbatim with the UTC date and channel. Q-1 to Q-21 are the
 | Q-70 | Answer labellers | Gemini 4 Carbon and gpt-6.2-sol; the cut order C, B, smaller perturbation check, reserve is accepted. **"Gemini 4 Carbon + GPT-6.2 Sol (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | F3 |
 | Q-71 | Where Opus labels search relevance | Claude Code sessions started by the operator in small batches, with the account's model-improvement setting off before labelling and the date recorded (human prerequisite). **"Sessions, training setting off (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | F3, E1 |
 | Q-72 | Idempotency answers inside whole-disk snapshots (up to 14 days) | Accepted and disclosed in the privacy policy. **"Accept and disclose it (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | B2, F2 |
+| Q-73 | May a later privacy request or legal order clear an earlier suppression's archive pointer? | Yes, by one audited command that nulls only the pointer columns of earlier rows with the same `scope_hash`, the sole exception to the append-only rule. **"Allow one audited erase (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | F2, B2; migration 0001 |
+| Q-74 | Cap an account's total monitors? | 20 in every state together; one more is refused with 403 `resource-limit-reached`. **"20 in total per account (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | C5, C6, B1 |
+| Q-75 | The residual on the $100 cap after Q-66 (worst modelled month $108.07) | Accepted. **"Accept the residual (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | F3; K6 |
+| Q-76 | Stored CC-NEWS documents at the Episteme switch (Q-60) | Removed at the switch. **"Remove them at the switch"** (operator, 2026-12-02, AskUserQuestion) | E1; a later round |
 
 ## Change log
 
@@ -256,3 +260,4 @@ Answers are recorded verbatim with the UTC date and channel. Q-1 to Q-21 are the
 - 2026-12-01T21:40:33Z — Row E1 is done (note 15, the build ladder); the design wave is complete, with $1.49 of paid calls in total. Fold for the synthesis recorded; E1's operator questions added as Q-57 to Q-60. Program paused at the operator's request; the synthesis (O1) is next on resume.
 - 2026-12-02T17:37:53Z — Pause lifted. The operator ruled Q-26 and Q-43 to Q-65 (no Cloudflare, no committed use, 3 and 10 quotas, frozen outlet list, model labelling, replace at once at switch-on). Ruling-delta rows F1 to F3 added before the synthesis and dispatched.
 - 2026-12-02T18:14:57Z — Ruling-delta rows F1, F2 and F3 are done (notes 16–18, migration 0001, regenerated worksheet; no paid calls). The operator ruled Q-66 to Q-72. Two migration follow-ups and the synthesis dispatched.
+- 2026-12-02T19:32:05Z — Synthesis done (row O1): a draft spec of 482 requirement ids (11 withdrawn), its sources, build script and checker; migration 0001 follow-ups re-tested. The operator ruled Q-73 to Q-76. Adversarial review dispatched.
