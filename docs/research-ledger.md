@@ -26,8 +26,8 @@ documents, similar documents, Answer, Monitors, MCP) that runs on one GCP VM for
 
 ```
 projectStatus:   IN_PROGRESS        # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextUnit:        F1
-lastCompleted:   E1
+nextUnit:        O1
+lastCompleted:   F3
 blockedOn:       (nothing)
 pauseRequested:  false
 brief:           docs/brief.md
@@ -35,7 +35,7 @@ specOut:         docs/episteme-search-spec.md
 memoryRoot:      docs
 autonomy:        checkpoint
 round:           1
-updatedAt:       2026-12-02T17:37:53Z
+updatedAt:       2026-12-02T18:14:57Z
 ```
 
 ## Program shape (right-sized, K12)
@@ -152,9 +152,9 @@ replaces or voids; on any conflict it supersedes the earlier note.
 
 | id | item | owner | status | evidence |
 |---|---|---|---|---|
-| F1 | **Edge without Cloudflare.** Redesign what 06_C1 D4, 11_C6 D6 and 12_D1 D5 to D8 rested on Cloudflare: DNS record, Caddy with Let's Encrypt, firewall, client IP, host connection limits, rate-limit layers, timeouts, deploy probe, runbooks, privacy processors, and every affected requirement. `dep: D1, C1, C6` ⚑ Q-44, Q-61 | A | in-progress | |
-| F2 | **Migration 0001.** One reconciled, executable schema from 06_C1 and 07_C2 plus the deltas in 08_C3, 09_C4, 10_C5, 11_C6 and 13_D2, under Q-51 and Q-62, applied to a clean Postgres; also the API key format. `dep: C1 to C6, D2` ⚑ Q-62 | A | in-progress | |
-| F3 | **Cost and evaluation.** Re-run the worksheet for Q-43, Q-54, Q-55 and Q-61, and re-derive the evaluation design and its cost for Q-56, Q-63 and Q-64; update the gates' and human prerequisites' affected items. `dep: D2, D3, E1` ⚑ Q-27 | D | in-progress | |
+| F1 | **Edge without Cloudflare.** Redesign what 06_C1 D4, 11_C6 D6 and 12_D1 D5 to D8 rested on Cloudflare: DNS record, Caddy with Let's Encrypt, firewall, client IP, host connection limits, rate-limit layers, timeouts, deploy probe, runbooks, privacy processors, and every affected requirement. `dep: D1, C1, C6` ⚑ Q-44, Q-61 | A | done | [16_F1](design/16_F1_edge-without-cloudflare.md) |
+| F2 | **Migration 0001.** One reconciled, executable schema from 06_C1 and 07_C2 plus the deltas in 08_C3, 09_C4, 10_C5, 11_C6 and 13_D2, under Q-51 and Q-62, applied to a clean Postgres; also the API key format. `dep: C1 to C6, D2` ⚑ Q-62 | A | done | [17_F2](design/17_F2_migration-0001.md), [0001_init.sql](design/schema/0001_init.sql) |
+| F3 | **Cost and evaluation.** Re-run the worksheet for Q-43, Q-54, Q-55 and Q-61, and re-derive the evaluation design and its cost for Q-56, Q-63 and Q-64; update the gates' and human prerequisites' affected items. `dep: D2, D3, E1` ⚑ Q-27 | D | done | [18_F3](design/18_F3_cost-and-evaluation.md), [capacity/](design/capacity/output.md) |
 
 ## Wave 2 fold: items for the synthesis (O1)
 
@@ -174,11 +174,14 @@ Found by the design wave; O1 settles each one in the spec, and O2 checks it.
   M4a/M4b/M4c split and requirement map into the requirement index.
 - **API key format.** Decide it (11_C6 open question 4) before the first key is minted in M1.
 
+- **Migration follow-ups (before synthesis).** 0001 gains `leak_http` (F1) and takes the window from `window_days` at
+  read time, with no stored fixed expiry (F3, Q-43); 17_F2 records the change and the re-test.
+
 ## O. Spec synthesis, review and ratification
 
 | id | item | owner | status | evidence |
 |---|---|---|---|---|
-| O1 | Synthesize `docs/episteme-search-spec.md` from the notes: front matter, how to read it and the requirement-id convention, the decision register, the Parts, and appendices (requirement index, decisions, research index, review dispositions, capacity worksheet); discharge `OUTLINE_TRACE.md` | S | open | |
+| O1 | Synthesize `docs/episteme-search-spec.md` from the notes: front matter, how to read it and the requirement-id convention, the decision register, the Parts, and appendices (requirement index, decisions, research index, review dispositions, capacity worksheet); discharge `OUTLINE_TRACE.md` | S | in-progress | |
 | O2 | Fresh-context adversarial review (consistency, coverage of every row, cost realism against the cap, security and abuse, decomposability); findings dispositioned in an appendix | S | open | |
 | O3 | Delta round on what O2 changed (delta-only review) | S | open | |
 | O4 | **G2 ratification:** present the open §Q rows, record answers, flip the spec to canonical, freeze this ledger, write `docs/decomposition-prompt.md` | S | open | |
@@ -234,6 +237,13 @@ Answers are recorded verbatim with the UTC date and channel. Q-1 to Q-21 are the
 | Q-63 | Does Q-35 cover reranking documents that deny AI input? | Yes: every document may be reranked by Voyage. **"Yes, rerank every document"** (operator, 2026-12-02, AskUserQuestion) | C2; REQ-B2-11 void |
 | Q-64 | May evaluation send article text to the non-Claude judge and labelling vendors? | Yes, only AI-eligible documents and never user data, and only vendors whose recorded terms do not train on API data. **"Allow, only where API data isn't used for training (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | D3, B2 |
 | Q-65 | May Ask idempotency records keep the question and answer for 24 hours? | Yes, purged at 24 hours and disclosed in the privacy policy. **"Yes, 24 hours, disclosed (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | B1, B2, C6 |
+| Q-66 | The 120% VM stop plus every software cap totals $108.07: how is the $100 cap kept? | When the GCP budget feed reads 100%, `variable_month` is cut to $22.93 for the rest of the month; a residual remains only if more is already spent. **"Cut AI spending when GCP runs hot (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | F3; D1, C1 |
+| Q-67 | Flood egress: close the public port at 60 GiB a month, or alert only? | Close it, with a manual reopen, beside 20 Mbit/s shaping. **"Close the port at 60 GiB (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | F1 |
+| Q-68 | Port 80 | Refused. **"Refuse port 80 (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | F1; B1 |
+| Q-69 | May a suppression keep the public-archive location for put-back? | Yes, never for privacy requests or legal orders, enforced by a CHECK. **"Keep the pointer, never for privacy or legal orders (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | F2; B2 |
+| Q-70 | Answer labellers | Gemini 4 Carbon and gpt-6.2-sol; the cut order C, B, smaller perturbation check, reserve is accepted. **"Gemini 4 Carbon + GPT-6.2 Sol (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | F3 |
+| Q-71 | Where Opus labels search relevance | Claude Code sessions started by the operator in small batches, with the account's model-improvement setting off before labelling and the date recorded (human prerequisite). **"Sessions, training setting off (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | F3, E1 |
+| Q-72 | Idempotency answers inside whole-disk snapshots (up to 14 days) | Accepted and disclosed in the privacy policy. **"Accept and disclose it (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | B2, F2 |
 
 ## Change log
 
@@ -245,3 +255,4 @@ Answers are recorded verbatim with the UTC date and channel. Q-1 to Q-21 are the
 - 2026-12-01T21:27:40Z — Design rows C1, C2, C3, C4, C5, C6, D1, D2 and D3 are done (notes 06–14 and the capacity worksheet); C4 spent $1.49 on its Claude sample, within Q-41. Their operator questions are recorded as Q-43 to Q-56 for the next gate. Row E1 is still running.
 - 2026-12-01T21:40:33Z — Row E1 is done (note 15, the build ladder); the design wave is complete, with $1.49 of paid calls in total. Fold for the synthesis recorded; E1's operator questions added as Q-57 to Q-60. Program paused at the operator's request; the synthesis (O1) is next on resume.
 - 2026-12-02T17:37:53Z — Pause lifted. The operator ruled Q-26 and Q-43 to Q-65 (no Cloudflare, no committed use, 3 and 10 quotas, frozen outlet list, model labelling, replace at once at switch-on). Ruling-delta rows F1 to F3 added before the synthesis and dispatched.
+- 2026-12-02T18:14:57Z — Ruling-delta rows F1, F2 and F3 are done (notes 16–18, migration 0001, regenerated worksheet; no paid calls). The operator ruled Q-66 to Q-72. Two migration follow-ups and the synthesis dispatched.
