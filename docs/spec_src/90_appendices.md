@@ -20,7 +20,7 @@ Rule text and acceptance: §1.16.
 | REQ-B1-03 | MUST | M1 | §1.3 | 04_B1 | — |
 | REQ-B1-04 | MUST | M1 | §1.4 | 04_B1 | — |
 | REQ-B1-05 | MUST | M1 | §1.7 | 04_B1 | 16_F1 |
-| REQ-B1-06 | MUST | M1 | §1.4 | 04_B1 | — |
+| REQ-B1-06 | MUST | M1 | §1.4 | 04_B1 | O2 |
 | REQ-B1-07 | MUST | M1 | §1.4 | 04_B1 | — |
 | REQ-B1-08 | MUST | M1 | §1.6 | 04_B1 | — |
 | REQ-B1-09 | MUST | M1 | §1.6 | 04_B1 | — |
@@ -39,26 +39,26 @@ Rule text and acceptance: §1.16.
 | REQ-B1-22 | MUST | M1 | §1.10 | 04_B1 | — |
 | REQ-B1-23 | MUST | M2 | §1.10 | 04_B1 | — |
 | REQ-B1-24 | MUST | M2 | §1.10 | 04_B1 | — |
-| REQ-B1-25 | MUST | M3 | §1.11 | 04_B1 | 09_C4 OQ3 |
+| REQ-B1-25 | MUST | M3 | §1.11 | 04_B1 | 09_C4 OQ3; O2 |
 | REQ-B1-26 | MUST | M3 | §1.11 | 04_B1 | 09_C4 OQ3 |
 | REQ-B1-27 | MUST | M3 | §1.11 | 04_B1 | 09_C4 OQ3; 16_F1 D6 |
 | REQ-B1-28 | MUST | M3 | §1.11 | 04_B1 | — |
 | REQ-B1-29 | MUST | M1 | §1.10 | 04_B1 | 11_C6 D14 |
-| REQ-B1-30 | MUST | M4a | §1.12 | 04_B1 | 10_C5 section 5 |
+| REQ-B1-30 | MUST | M4a | §1.12 | 04_B1 | 10_C5 section 5; Q-74 |
 | REQ-B1-31 | MUST | M4a | §1.12 | 04_B1 | 10_C5 D9, section 5 |
 | REQ-B1-32 | MUST | M4a | §1.12 | 04_B1 | 10_C5 D5 to D7, section 5 |
 | REQ-B1-33 | MUST | M3 | §1.13 | 04_B1 | 11_C6 D8; 13_D2 D5 |
-| REQ-B1-34 | MUST | M3 | §1.13 | 04_B1 | 18_F3; Q-55; 09_C4 D13 |
+| REQ-B1-34 | MUST | M3 | §1.13 | 04_B1 | 18_F3; Q-55; 09_C4 D13; O2 |
 | REQ-B1-35 | MUST | M3 | §1.13 | 04_B1 | 13_D2 D5; 11_C6 D6 |
-| REQ-B1-36 | MUST | M3 | §1.8 | 04_B1 | 17_F2; Q-65 |
-| REQ-B1-37 | MUST | M3 | §1.13 | 04_B1 | 11_C6 D7; O1 |
+| REQ-B1-36 | MUST | M3 | §1.8 | 04_B1 | 17_F2; Q-65; O2 |
+| REQ-B1-37 | MUST | M3 | §1.13 | 04_B1 | 11_C6 D7; O1; O2 |
 | REQ-B1-38 | MUST | M4a | §1.14 | 04_B1 | — |
 | REQ-B1-39 | MUST | M4a | §1.14 | 04_B1 | 10_C5 D14 |
 | REQ-B1-40 | SHOULD | M4a | §1.14 | 04_B1 | — |
 | REQ-B1-41 | SHOULD | M4a | §1.14 | 04_B1 | — |
 | REQ-B1-42 | MUST | M4a | §1.14 | 04_B1 | — |
 | REQ-B1-43 | MUST | M1 | §1.2 | 04_B1 | 15_E1 D2 |
-| REQ-B1-44 | MUST | M1 | §1.3 | 04_B1 | — |
+| REQ-B1-44 | MUST | M1 | §1.3 | 04_B1 | O2 |
 | REQ-B1-45 | MUST | M4c | §1.13 | 04_B1 | — |
 
 ### A.2 Part 02 (54 ids)
@@ -69,7 +69,7 @@ Rule text and acceptance: §2.16.
 |---|---|---|---|---|---|
 | REQ-A2-01 | MUST | M0 | §2.4 | 02_A2 | — |
 | REQ-A2-02 | MUST | M0 | §2.4 | 02_A2 | — |
-| REQ-A2-03 | MUST | M0 | §2.5 | 02_A2 | — |
+| REQ-A2-03 | MUST | M0 | §2.5 | 02_A2 | 17_F2; Q-34 |
 | REQ-A2-04 | MUST | M3 | §2.5 | 02_A2 | — |
 | REQ-A2-05 | MUST | M0 | §2.5 | 02_A2 | Q-42; 08_C3 D9 |
 | REQ-A2-06 | SHOULD | void | §2.4 | withdrawn | Q-42; 08_C3; 15_E1 D2 |
@@ -80,10 +80,10 @@ Rule text and acceptance: §2.16.
 | REQ-B2-01 | MUST | M1 | §2.1 | 05_B2 | — |
 | REQ-B2-02 | MUST | M1 | §2.1 | 05_B2 | — |
 | REQ-B2-03 | MUST | M1 | §2.1 | 05_B2 | — |
-| REQ-B2-04 | MUST | M3 | §2.2 | 05_B2 | 09_C4 D6 |
+| REQ-B2-04 | MUST | M3 | §2.2 | 05_B2 | 09_C4 D6; O2 |
 | REQ-B2-05 | MUST | M3 | §2.3 | 05_B2 | — |
 | REQ-B2-06 | MUST | M1 | §2.3 | 05_B2 | Q-22; Q-40 |
-| REQ-B2-07 | MUST | M0 | §2.5 | 05_B2 | — |
+| REQ-B2-07 | MUST | M0 | §2.5 | 05_B2 | S-125 |
 | REQ-B2-08 | MUST | void | §2.5 | withdrawn | Q-42; 08_C3; 15_E1 D2 |
 | REQ-B2-09 | MUST | M0 | §2.5 | 05_B2 | Q-34; 08_C3 D9 |
 | REQ-B2-10 | MUST | M3 | §2.5 | 05_B2 | — |
@@ -93,12 +93,12 @@ Rule text and acceptance: §2.16.
 | REQ-B2-14 | MUST | M0 | §2.5 | 05_B2 | — |
 | REQ-B2-15 | MUST | M0 | §2.6 | 05_B2 | — |
 | REQ-B2-16 | MUST | M0 | §2.7 | 05_B2 | — |
-| REQ-B2-17 | SHOULD | M0 | §2.7 | 05_B2 | 17_F2 X23; Q-69 |
-| REQ-B2-18 | MUST | M1 | §2.8 | 05_B2 | — |
-| REQ-B2-19 | MUST | M1 | §2.8 | 05_B2 | — |
-| REQ-B2-20 | MUST | M1 | §2.8 | 05_B2 | 17_F2; Q-69 |
+| REQ-B2-17 | SHOULD | M0 | §2.7 | 05_B2 | 17_F2 X23; Q-69; Q-73 |
+| REQ-B2-18 | MUST | M1 | §2.8 | 05_B2 | Q-73 |
+| REQ-B2-19 | MUST | M1 | §2.8 | 05_B2 | O2 |
+| REQ-B2-20 | MUST | M1 | §2.8 | 05_B2 | 17_F2; Q-69; Q-73; O2 |
 | REQ-B2-21 | MUST | M4b | §2.9 | 05_B2 | — |
-| REQ-B2-22 | MUST | M4b | §2.9 | 05_B2 | — |
+| REQ-B2-22 | MUST | M4b | §2.9 | 05_B2 | O2 |
 | REQ-B2-23 | MUST | M4c | §2.9 | 05_B2 | 15_E1 D2 |
 | REQ-B2-24 | MUST | M4b | §2.14 | 05_B2 | — |
 | REQ-B2-25 | MUST | M4b | §2.14 | 05_B2 | 16_F1 D12; 18_F3 (REQ-F3-20); Q-65; Q-72 |
@@ -109,13 +109,13 @@ Rule text and acceptance: §2.16.
 | REQ-B2-30 | MUST | M1 | §2.12 | 05_B2 | 15_E1 D2; 18_F3 |
 | REQ-B2-31 | MUST | M1 | §2.12 | 05_B2 | Q-65; Q-72 |
 | REQ-B2-32 | MUST | M4c | §2.12 | 05_B2 | 15_E1 D2 |
-| REQ-B2-33 | MUST | M3 | §2.13 | 05_B2 | — |
+| REQ-B2-33 | MUST | M3 | §2.13 | 05_B2 | S-112 |
 | REQ-B2-34 | MUST | M3 | §2.13 | 05_B2 | — |
 | REQ-B2-35 | SHOULD | M3 | §2.13 | 05_B2 | — |
 | REQ-B2-36 | MUST | M4b | §2.9 | 05_B2 | — |
 | REQ-B2-37 | MUST | M1 | §2.1 | 05_B2 | — |
-| REQ-B2-38 | MUST | M3 | §2.10 | 05_B2 | — |
-| REQ-B2-39 | SHOULD | M4b | §2.9 | 05_B2 | — |
+| REQ-B2-38 | MUST | M3 | §2.10 | 05_B2 | Q-65 |
+| REQ-B2-39 | SHOULD | M4b | §2.9 | 05_B2 | S-133; Q-73 |
 | REQ-B2-40 | MAY | M4b | §2.9 | 05_B2 | — |
 | REQ-B2-41 | MUST | M0 | §2.5 | 05_B2 | 15_E1 D2 |
 | REQ-B2-42 | MUST | M1 | §2.1 | 05_B2 | — |
@@ -128,28 +128,28 @@ Rule text and acceptance: §3.14.
 
 | Id | Level | Stage | Section | Base note | Amended by |
 |---|---|---|---|---|---|
-| REQ-C1-01 | MUST | M0 | §3.1 | 06_C1 | 12_D1 D10, D12 |
+| REQ-C1-01 | MUST | M0 | §3.1 | 06_C1 | 12_D1 D10, D12; O2 |
 | REQ-C1-02 | MUST | M0 | §3.1 | 06_C1 | — |
 | REQ-C1-03 | MUST | M0 | §3.2 | 17_F2 | 17_F2; Q-62 |
 | REQ-C1-04 | MUST | M0 | §3.3 | 06_C1 | — |
-| REQ-C1-05 | MUST | M0 | §3.3 | 06_C1 | — |
+| REQ-C1-05 | MUST | M0 | §3.3 | 06_C1 | O2 |
 | REQ-C1-06 | MUST | M1 | §3.4 | 06_C1 | — |
 | REQ-C1-07 | MUST | M1 | §3.4 | 06_C1 | — |
 | REQ-C1-08 | MUST | M1 | §3.5 | 17_F2 | 17_F2; 18_F3 |
 | REQ-C1-09 | MUST | M0 | §3.5 | 06_C1 | — |
 | REQ-C1-10 | MUST | M0 | §3.5 | 06_C1 | — |
-| REQ-C1-11 | MUST | M0 | §3.8 | 06_C1 | — |
+| REQ-C1-11 | MUST | M0 | §3.8 | 06_C1 | O2 |
 | REQ-C1-12 | MUST | void | §3.6 | withdrawn | 17_F2 |
 | REQ-C1-13 | MUST | M1 | §3.5 | 17_F2 | 17_F2 X7; 18_F3 |
-| REQ-C1-14 | MUST | M1 | §3.6 | 06_C1 | 17_F2 |
-| REQ-C1-15 | MUST | M3 | §3.9 | 06_C1 | — |
-| REQ-C1-16 | MUST | M3 | §3.9 | 06_C1 | 11_C6 D7; O1 |
-| REQ-C1-17 | MUST | M4c | §3.11 | 06_C1 | 11_C6; 12_D1 D11; 17_F2 |
-| REQ-C1-18 | MUST | M4c | §3.11 | 06_C1 | 11_C6 D7 |
+| REQ-C1-14 | MUST | M1 | §3.6 | 06_C1 | 17_F2; O2 |
+| REQ-C1-15 | MUST | M3 | §3.9 | 06_C1 | O2 |
+| REQ-C1-16 | MUST | M3 | §3.9 | 06_C1 | 11_C6 D7; O1; O2 |
+| REQ-C1-17 | MUST | M4c | §3.11 | 06_C1 | 11_C6; 12_D1 D11; 17_F2; O2 |
+| REQ-C1-18 | MUST | M4c | §3.11 | 06_C1 | 11_C6 D7; O2 |
 | REQ-C1-19 | MUST | M4c | §3.11 | 06_C1 | — |
 | REQ-C1-20 | MUST | M0 | §3.12 | 06_C1 | 15_E1 D2 |
 | REQ-C1-21 | MUST | M0 | §3.12 | 06_C1 | 15_E1 D2, D16 |
-| REQ-C1-22 | MUST | M1 | §3.2 | 06_C1 | 17_F2 D3 |
+| REQ-C1-22 | MUST | M1 | §3.2 | 06_C1 | 17_F2 D3; O2; Q-73 |
 | REQ-C1-23 | MUST | M1 | §3.4 | 06_C1 | 13_D2 D9; 17_F2 |
 | REQ-C1-24 | MUST | M3 | §3.9 | 06_C1 | 09_C4 D11 |
 | REQ-C1-25 | MUST | M4a | §3.9 | 06_C1 | 10_C5 D2; 17_F2 X8 |
@@ -164,8 +164,8 @@ Rule text and acceptance: §3.14.
 | REQ-F2-04 | MUST | M1 | §3.6 | 17_F2 | 17_F2 (as amended); 18_F3 (REQ-F3-03) |
 | REQ-F2-05 | MUST | M1 | §3.6 | 17_F2 | 17_F2 (as amended); 18_F3 (REQ-F3-03) |
 | REQ-F2-06 | MUST | M1 | §3.2 | 17_F2 | — |
-| REQ-F2-07 | MUST | M1 | §3.6 | 17_F2 | — |
-| REQ-F2-08 | MUST | M1 | §3.6 | 17_F2 | — |
+| REQ-F2-07 | MUST | M1 | §3.6 | 17_F2 | Q-73 |
+| REQ-F2-08 | MUST | M1 | §3.6 | 17_F2 | Q-73 |
 | REQ-F2-09 | MUST | M3 | §3.9 | 17_F2 | — |
 | REQ-F2-10 | MUST | M1 | §3.6 | 17_F2 | — |
 | REQ-F2-11 | MUST | M1 | §3.9 | 17_F2 | — |
@@ -202,12 +202,12 @@ Rule text and acceptance: §4.16.
 | REQ-A3-08 | SHOULD | M0 | §4.9 | 03_A3 | — |
 | REQ-A3-09 | MUST | M0 | §4.10 | 03_A3 | Q-34; Q-42; 08_C3 D9 |
 | REQ-A3-10 | MUST | M3 | §4.15 | 03_A3 | — |
-| REQ-A3-11 | MUST | M1 | §4.15 | 03_A3 | 15_E1 D2; Q-40 |
+| REQ-A3-11 | MUST | M1 | §4.15 | 03_A3 | 15_E1 D2; Q-40; O2 |
 | REQ-A3-12 | MUST | M3 | §4.15 | 03_A3 | — |
 | REQ-A3-13 | MUST | M3 | §4.15 | 03_A3 | — |
-| REQ-A3-14 | MUST | M3 | §4.15 | 03_A3 | — |
-| REQ-A3-15 | MUST | M3 | §4.15 | 03_A3 | — |
-| REQ-A3-16 | MUST | M3 | §4.15 | 03_A3 | 15_E1 D2; Q-65; 17_F2 |
+| REQ-A3-14 | MUST | M3 | §4.15 | 03_A3 | O2 |
+| REQ-A3-15 | MUST | M3 | §4.15 | 03_A3 | O2 |
+| REQ-A3-16 | MUST | M3 | §4.15 | 03_A3 | 15_E1 D2; Q-65; 17_F2; O2 |
 | REQ-A3-17 | MUST | M0 | §4.2 | 03_A3 | — |
 | REQ-A3-18 | MUST | M4a | §4.15 | 03_A3 | — |
 | REQ-A3-19 | MUST | M4a | §4.15 | 03_A3 | — |
@@ -215,7 +215,7 @@ Rule text and acceptance: §4.16.
 | REQ-A3-21 | SHOULD | M1 | §4.15 | 03_A3 | — |
 | REQ-A3-22 | MUST | M4a | §4.15 | 03_A3 | 10_C5 D14 |
 | REQ-A3-23 | MUST | M4b | §4.15 | 03_A3 | — |
-| REQ-A3-24 | SHOULD | M1 | §4.15 | 03_A3 | — |
+| REQ-A3-24 | SHOULD | M1 | §4.15 | 03_A3 | S-155 |
 | REQ-A3-25 | MUST | M0 | §4.7 | 03_A3 | 08_C3 D6; 17_F2 X7 |
 | REQ-A3-26 | SHOULD | M1 | §4.15 | 03_A3 | 15_E1 D2; 18_F3 |
 | REQ-A3-27 | MUST | M4c | §4.15 | 03_A3 | — |
@@ -230,7 +230,7 @@ Rule text and acceptance: §4.16.
 | REQ-C3-06 | SHOULD | void | §4.5 | withdrawn | Q-51; 17_F2; 18_F3 |
 | REQ-C3-07 | MUST | M0 | §4.6 | 08_C3 | — |
 | REQ-C3-08 | MUST | M0 | §4.6 | 08_C3 | — |
-| REQ-C3-09 | MUST | M0 | §4.6 | 08_C3 | — |
+| REQ-C3-09 | MUST | M0 | §4.6 | 08_C3 | O2 |
 | REQ-C3-10 | MUST | M0 | §4.7 | 08_C3 | — |
 | REQ-C3-11 | MUST | M0 | §4.8 | 08_C3 | — |
 | REQ-C3-12 | MUST | M0 | §4.9 | 08_C3 | — |
@@ -239,7 +239,7 @@ Rule text and acceptance: §4.16.
 | REQ-C3-15 | MUST | M1 | §4.12 | 08_C3 | 13_D2 (REQ-D2-14); 17_F2 X2 |
 | REQ-C3-16 | MUST | M0 | §4.13 | 08_C3 | — |
 | REQ-C3-17 | MUST | M0 | §4.13 | 08_C3 | Q-51 |
-| REQ-C3-18 | MUST | M4c | §4.14 | 08_C3 | — |
+| REQ-C3-18 | MUST | M4c | §4.14 | 08_C3 | S-158 |
 | REQ-C3-19 | MUST | M4c | §4.14 | 08_C3 | — |
 | REQ-C3-20 | SHOULD | M1 | §4.3 | 08_C3 | — |
 | REQ-C3-21 | SHOULD | M0 | §4.5 | 08_C3 | 15_E1 D2 |
@@ -257,28 +257,28 @@ Rule text and acceptance: §5.13.
 | REQ-C2-02 | MUST | M1 | §5.1 | 17_F2 | 17_F2 X1 to X6 |
 | REQ-C2-03 | MUST | M1 | §5.2 | 07_C2 | 17_F2 X1 |
 | REQ-C2-04 | MUST | M1 | §5.2 | 07_C2 | — |
-| REQ-C2-05 | MUST | M1 | §5.2 | 07_C2 | — |
+| REQ-C2-05 | MUST | M1 | §5.2 | 07_C2 | O2 |
 | REQ-C2-06 | MUST | M1 | §5.2 | 07_C2 | — |
 | REQ-C2-07 | MUST | M0 | §5.3 | 07_C2 | — |
 | REQ-C2-08 | MUST | M1 | §5.3 | 07_C2 | 17_F2 X1 |
 | REQ-C2-09 | MUST | M1 | §5.3 | 07_C2 | — |
-| REQ-C2-10 | MUST | M1 | §5.4 | 07_C2 | — |
+| REQ-C2-10 | MUST | M1 | §5.4 | 07_C2 | 17_F2 X43 |
 | REQ-C2-11 | MUST | M1 | §5.1 | 07_C2 | 17_F2 (as amended); 18_F3 |
 | REQ-C2-12 | MUST | M1 | §5.5 | 07_C2 | 17_F2 X1 |
 | REQ-C2-13 | MUST | M1 | §5.6 | 07_C2 | — |
 | REQ-C2-14 | SHOULD | M1 | §5.6 | 07_C2 | — |
 | REQ-C2-15 | MUST | M1 | §5.6 | 07_C2 | — |
-| REQ-C2-16 | MUST | M1 | §5.11 | 07_C2 | 13_D2 D5; 18_F3 D3 |
-| REQ-C2-17 | MUST | M1 | §5.7 | 07_C2 | — |
+| REQ-C2-16 | MUST | M1 | §5.11 | 07_C2 | 13_D2 D5; 18_F3 D3; O2 |
+| REQ-C2-17 | MUST | M1 | §5.7 | 07_C2 | 13_D2; S-03 |
 | REQ-C2-18 | MUST | M2 | §5.8 | 07_C2 | 17_F2 X1 |
 | REQ-C2-19 | MUST | M1 | §5.2 | 07_C2 | — |
 | REQ-C2-20 | MUST | M1 | §5.7 | 07_C2 | — |
 | REQ-C2-21 | MUST | M1 | §5.10 | 07_C2 | 15_E1 D2 |
 | REQ-C2-22 | MUST | M3 | §5.9 | 07_C2 | 09_C4 D2; 17_F2 X28 |
-| REQ-C2-23 | SHOULD | M4c | §5.12 | 07_C2 | — |
+| REQ-C2-23 | SHOULD | M4c | §5.12 | 07_C2 | O2 |
 | REQ-C2-24 | SHOULD | M1 | §5.3 | 07_C2 | — |
 | REQ-C2-25 | MUST | M1 | §5.7 | 07_C2 | — |
-| REQ-C2-26 | SHOULD | M4c | §5.12 | 07_C2 | — |
+| REQ-C2-26 | SHOULD | M4c | §5.12 | 07_C2 | O2 |
 | REQ-C2-27 | MUST | M0 | §5.3 | 07_C2 | — |
 | REQ-C2-28 | SHOULD | M3 | §5.6 | 07_C2 | — |
 
@@ -295,31 +295,31 @@ Rule text and acceptance: §6.16.
 | REQ-C4-05 | MUST | M3 | §6.3 | 09_C4 | — |
 | REQ-C4-06 | MUST | M3 | §6.1 | 09_C4 | — |
 | REQ-C4-07 | MUST | M3 | §6.4 | 09_C4 | — |
-| REQ-C4-08 | MUST | M3 | §6.5 | 09_C4 | — |
+| REQ-C4-08 | MUST | M3 | §6.5 | 09_C4 | O2 |
 | REQ-C4-09 | MUST | M3 | §6.5 | 09_C4 | — |
 | REQ-C4-10 | MUST | M3 | §6.6 | 09_C4 | — |
 | REQ-C4-11 | MUST | M3 | §6.6 | 09_C4 | — |
 | REQ-C4-12 | MUST | M3 | §6.7 | 09_C4 | — |
-| REQ-C4-13 | MUST | M3 | §6.7 | 09_C4 | — |
-| REQ-C4-14 | MUST | M3 | §6.8 | 09_C4 | — |
+| REQ-C4-13 | MUST | M3 | §6.7 | 09_C4 | O2 |
+| REQ-C4-14 | MUST | M3 | §6.8 | 09_C4 | O2 |
 | REQ-C4-15 | MUST | M3 | §6.8 | 09_C4 | — |
 | REQ-C4-16 | MUST | M3 | §6.9 | 09_C4 | — |
 | REQ-C4-17 | MUST | M3 | §6.9 | 09_C4 | 17_F2 X15 |
-| REQ-C4-18 | MUST | M3 | §6.1 | 09_C4 | — |
-| REQ-C4-19 | MUST | M3 | §6.10 | 09_C4 | 18_F3; Q-55 |
-| REQ-C4-20 | MUST | M3 | §6.10 | 09_C4 | — |
-| REQ-C4-21 | MUST | M3 | §6.10 | 09_C4 | — |
+| REQ-C4-18 | MUST | M3 | §6.1 | 09_C4 | Q-52 |
+| REQ-C4-19 | MUST | M3 | §6.10 | 09_C4 | 18_F3; Q-55; O2 |
+| REQ-C4-20 | MUST | M3 | §6.10 | 09_C4 | S-176 |
+| REQ-C4-21 | MUST | M3 | §6.10 | 09_C4 | S-176 |
 | REQ-C4-22 | MUST | M4c | §6.10 | 09_C4 | — |
 | REQ-C4-23 | MUST | M3 | §6.11 | 09_C4 | — |
-| REQ-C4-24 | MUST | M3 | §6.11 | 09_C4 | — |
+| REQ-C4-24 | MUST | M3 | §6.11 | 09_C4 | Q-28; S-174 |
 | REQ-C4-25 | SHOULD | M4c | §6.13 | 09_C4 | — |
-| REQ-C4-26 | MUST | M3 | §6.6 | 09_C4 | — |
+| REQ-C4-26 | MAY | M3 | §6.6 | 09_C4 | Q-52; O2 |
 | REQ-C4-27 | MUST | M3 | §6.13 | 09_C4 | — |
 | REQ-C4-28 | MUST | M3 | §6.13 | 09_C4 | — |
 | REQ-C4-29 | SHOULD | M4c | §6.13 | 09_C4 | — |
 | REQ-C4-30 | MUST | spec | §6.14 | 09_C4 | — |
 | REQ-C4-31 | MUST | M3 | §6.2 | 09_C4 | 15_E1 D2 |
-| REQ-C4-32 | MUST | M3 | §6.12 | 09_C4 | — |
+| REQ-C4-32 | MUST | M3 | §6.12 | 09_C4 | S-112; O2 |
 
 ### A.7 Part 07 (31 ids)
 
@@ -331,10 +331,10 @@ Rule text and acceptance: §7.15.
 | REQ-C5-02 | MUST | M4a | §7.2 | 10_C5 | 17_F2 X8 |
 | REQ-C5-03 | MUST | M4a | §7.2 | 10_C5 | — |
 | REQ-C5-04 | MUST | M4a | §7.3 | 10_C5 | — |
-| REQ-C5-05 | MUST | M4a | §7.3 | 10_C5 | — |
-| REQ-C5-06 | MUST | M4a | §7.1 | 10_C5 | 18_F3 |
+| REQ-C5-05 | MUST | M4a | §7.3 | 10_C5 | O2 |
+| REQ-C5-06 | MUST | M4a | §7.1 | 10_C5 | 18_F3; O2 |
 | REQ-C5-07 | MUST | M4a | §7.1 | 10_C5 | — |
-| REQ-C5-08 | MUST | M4a | §7.4 | 10_C5 | — |
+| REQ-C5-08 | MUST | M4a | §7.4 | 10_C5 | O2 |
 | REQ-C5-09 | MUST | M4a | §7.5 | 10_C5 | — |
 | REQ-C5-10 | MUST | M4a | §7.5 | 10_C5 | — |
 | REQ-C5-11 | MUST | M4a | §7.5 | 10_C5 | — |
@@ -342,7 +342,7 @@ Rule text and acceptance: §7.15.
 | REQ-C5-13 | MUST | M4a | §7.6 | 10_C5 | — |
 | REQ-C5-14 | MUST | M4a | §7.6 | 10_C5 | — |
 | REQ-C5-15 | MUST | M4a | §7.7 | 10_C5 | — |
-| REQ-C5-16 | MUST | M4a | §7.3 | 10_C5 | — |
+| REQ-C5-16 | MUST | M4a | §7.3 | 10_C5 | Q-74 |
 | REQ-C5-17 | SHOULD | M4a | §7.8 | 10_C5 | — |
 | REQ-C5-18 | MUST | spec | §7.14 | 10_C5 | — |
 | REQ-C5-19 | MUST | M4a | §7.9 | 10_C5 | — |
@@ -355,7 +355,7 @@ Rule text and acceptance: §7.15.
 | REQ-C5-26 | MUST | M4a | §7.11 | 10_C5 | — |
 | REQ-C5-27 | MUST | M4a | §7.10 | 10_C5 | — |
 | REQ-C5-28 | MUST | M4a | §7.12 | 10_C5 | — |
-| REQ-C5-29 | MUST | M4a | §7.13 | 10_C5 | — |
+| REQ-C5-29 | MUST | M4a | §7.13 | 10_C5 | O2 |
 | REQ-C5-30 | SHOULD | M4c | §7.13 | 10_C5 | 16_F1 |
 | REQ-C5-31 | SHOULD | M4a | §7.10 | 10_C5 | — |
 
@@ -368,7 +368,7 @@ Rule text and acceptance: §8.14.
 | REQ-C6-01 | MUST | M4b | §8.1 | 11_C6 | — |
 | REQ-C6-02 | MUST | M4b | §8.1 | 11_C6 | — |
 | REQ-C6-03 | MUST | M4b | §8.1 | 11_C6 | — |
-| REQ-C6-04 | MUST | M4b | §8.1 | 11_C6 | — |
+| REQ-C6-04 | MUST | M4b | §8.1 | 11_C6 | S-193 |
 | REQ-C6-05 | MUST | M4b | §8.1 | 11_C6 | — |
 | REQ-C6-06 | MUST | M4b | §8.2 | 11_C6 | — |
 | REQ-C6-07 | MUST | M4b | §8.2 | 11_C6 | — |
@@ -383,19 +383,19 @@ Rule text and acceptance: §8.14.
 | REQ-C6-16 | MUST | M1 | §8.5 | 16_F1 | 16_F1 D5 |
 | REQ-C6-17 | MUST | M1 | §8.5 | 11_C6 | 16_F1 D7 |
 | REQ-C6-18 | MUST | M1 | §8.5 | 11_C6 | — |
-| REQ-C6-19 | MUST | M3 | §8.6 | 11_C6 | 16_F1 |
+| REQ-C6-19 | MUST | M3 | §8.6 | 11_C6 | 16_F1; O2 |
 | REQ-C6-20 | MUST | M3 | §8.6 | 11_C6 | — |
-| REQ-C6-21 | MUST | M3 | §8.6 | 11_C6 | — |
-| REQ-C6-22 | MUST | M1 | §8.6 | 11_C6 | — |
+| REQ-C6-21 | MUST | M3 | §8.6 | 11_C6 | O2 |
+| REQ-C6-22 | MUST | M1 | §8.6 | 11_C6 | O2 |
 | REQ-C6-23 | MUST | M3 | §8.7 | 11_C6 | — |
-| REQ-C6-24 | MUST | M4b | §8.11 | 11_C6 | 16_F1 D12; Q-65; Q-72 |
+| REQ-C6-24 | MUST | M4b | §8.11 | 11_C6 | 16_F1 D12; Q-65; Q-72; O2 |
 | REQ-C6-25 | MUST | M4b | §8.9 | 11_C6 | — |
 | REQ-C6-26 | MUST | M4b | §8.9 | 11_C6 | — |
 | REQ-C6-27 | MUST | M4b | §8.10 | 11_C6 | 16_F1 D12 |
 | REQ-C6-28 | MUST | M4b | §8.10 | 11_C6 | — |
 | REQ-C6-29 | MUST | M4b | §8.8 | 11_C6 | — |
 | REQ-C6-30 | SHOULD | M4b | §8.8 | 11_C6 | — |
-| REQ-C6-31 | MUST | M4b | §8.12 | 11_C6 | 16_F1 D7 |
+| REQ-C6-31 | MUST | M4b | §8.12 | 11_C6 | 16_F1 D7; O2 |
 | REQ-C6-32 | MUST | M4c | §8.12 | 11_C6 | 16_F1 D10 |
 | REQ-C6-33 | MUST | M4b | §8.13 | 11_C6 | 15_E1 D2 |
 | REQ-C6-34 | MUST | void | §8.13 | withdrawn | 16_F1 |
@@ -408,7 +408,7 @@ Rule text and acceptance: §9.15.
 |---|---|---|---|---|---|
 | REQ-D1-01 | MUST | M4c | §9.1 | 12_D1 | 15_E1 D2; 16_F1 |
 | REQ-D1-02 | MUST | M4c | §9.2 | 12_D1 | — |
-| REQ-D1-03 | MUST | M4c | §9.2 | 12_D1 | 18_F3 (REQ-F3-06); Q-66 |
+| REQ-D1-03 | MUST | M4c | §9.2 | 12_D1 | 18_F3 (REQ-F3-06); Q-66; O2 |
 | REQ-D1-04 | MUST | M3 | §9.2 | 12_D1 | — |
 | REQ-D1-05 | MUST | M4c | §9.1 | 12_D1 | — |
 | REQ-D1-06 | MUST | M4c | §9.4 | 16_F1 | 16_F1 D4 |
@@ -420,33 +420,33 @@ Rule text and acceptance: §9.15.
 | REQ-D1-12 | MUST | void | §9.4 | withdrawn | 16_F1 |
 | REQ-D1-13 | MUST | M3 | §9.5 | 12_D1 | 16_F1 D6 |
 | REQ-D1-14 | MUST | M4c | §9.5 | 16_F1 | 16_F1 D6 |
-| REQ-D1-15 | MUST | M4c | §9.8 | 12_D1 | 16_F1; 11_C6; O1 |
+| REQ-D1-15 | MUST | M4c | §9.8 | 12_D1 | 16_F1; 11_C6; O1; O2 |
 | REQ-D1-16 | MUST | M4c | §9.9 | 12_D1 | 16_F1 D10 |
 | REQ-D1-17 | MUST | M4c | §9.9 | 12_D1 | — |
-| REQ-D1-18 | MUST | M4c | §9.9 | 12_D1 | — |
+| REQ-D1-18 | MUST | M4c | §9.9 | 12_D1 | REQ-F1-02; O2 |
 | REQ-D1-19 | MUST | M4c | §9.9 | 12_D1 | — |
 | REQ-D1-20 | MUST | M0 | §9.9 | 12_D1 | 15_E1 D2 |
-| REQ-D1-21 | MUST | M4c | §9.10 | 12_D1 | — |
+| REQ-D1-21 | MUST | M4c | §9.10 | 12_D1 | S-201; O2 |
 | REQ-D1-22 | MUST | M4c | §9.10 | 12_D1 | 17_F2 X25 |
-| REQ-D1-23 | MUST | M4c | §9.10 | 12_D1 | 16_F1 |
+| REQ-D1-23 | MUST | M4c | §9.10 | 12_D1 | 16_F1; O2 |
 | REQ-D1-24 | MUST | M4c | §9.11 | 12_D1 | 16_F1 |
 | REQ-D1-25 | MUST | M4c | §9.11 | 12_D1 | — |
 | REQ-D1-26 | MUST | M4c | §9.11 | 12_D1 | 16_F1 D10 |
 | REQ-D1-27 | MUST | M4c | §9.11 | 12_D1 | 16_F1 D10 |
 | REQ-D1-28 | MUST | M4c | §9.12 | 12_D1 | 16_F1 |
 | REQ-D1-29 | SHOULD | M4c | §9.12 | 12_D1 | 16_F1 |
-| REQ-D1-30 | MUST | M4c | §9.12 | 12_D1 | 15_E1 D2 |
+| REQ-D1-30 | MUST | M4c | §9.12 | 12_D1 | 15_E1 D2; O2 |
 | REQ-D1-31 | MUST | M4c | §9.13 | 12_D1 | 15_E1 D2; 16_F1 D11; 18_F3 D2 |
 | REQ-D1-32 | MUST | M4c | §9.13 | 12_D1 | 15_E1 D2; 16_F1 D12; 18_F3 |
-| REQ-D1-33 | SHOULD | M4c | §9.2 | 12_D1 | — |
+| REQ-D1-33 | SHOULD | M4c | §9.2 | 12_D1 | O2 |
 | REQ-D1-34 | MUST | spec | §9.2 | 12_D1 | — |
 | REQ-F1-01 | MUST | M4c | §9.3 | 16_F1 | — |
 | REQ-F1-02 | MUST | M4c | §9.5 | 16_F1 | — |
 | REQ-F1-03 | MUST | M4c | §9.3 | 16_F1 | — |
 | REQ-F1-04 | MUST | M4c | §9.3 | 16_F1 | — |
 | REQ-F1-05 | MUST | M4c | §9.4 | 16_F1 | — |
-| REQ-F1-06 | MUST | M4c | §9.4 | 16_F1 | — |
-| REQ-F1-07 | MUST | M4c | §9.4 | 16_F1 | — |
+| REQ-F1-06 | MUST | M4c | §9.4 | 16_F1 | O2 |
+| REQ-F1-07 | MUST | M4c | §9.4 | 16_F1 | O2 |
 | REQ-F1-08 | MUST | M1 | §9.6 | 16_F1 | — |
 | REQ-F1-09 | MUST | M1 | §9.6 | 16_F1 | — |
 | REQ-F1-10 | SHOULD | M1 | §9.6 | 16_F1 | — |
@@ -456,7 +456,7 @@ Rule text and acceptance: §9.15.
 | REQ-F1-14 | MUST | M4c | §9.5 | 16_F1 | — |
 | REQ-F1-15 | MUST | M4c | §9.5 | 16_F1 | — |
 | REQ-F1-16 | SHOULD | M4c | §9.5 | 16_F1 | — |
-| REQ-F1-17 | MUST | M4c | §9.7 | 16_F1 | — |
+| REQ-F1-17 | MUST | M4c | §9.7 | 16_F1 | O2 |
 | REQ-F1-18 | SHOULD | M4c | §9.6 | 16_F1 | — |
 | REQ-F1-19 | MUST | M4c | §9.6 | 16_F1 | — |
 | REQ-F1-20 | MUST | M4c | §9.9 | 16_F1 | — |
@@ -475,14 +475,14 @@ Rule text and acceptance: §10.17.
 |---|---|---|---|---|---|
 | REQ-D2-01 | MUST | M0 | §10.1 | 13_D2 | 15_E1 D2 |
 | REQ-D2-02 | MUST | M3 | §10.5 | 18_F3 | 18_F3; Q-54 |
-| REQ-D2-03 | MUST | M1 | §10.4 | 13_D2 | — |
+| REQ-D2-03 | MUST | M1 | §10.4 | 13_D2 | S-162; O2 |
 | REQ-D2-04 | SHOULD | M3 | §10.4 | 13_D2 | 15_E1 D2; 18_F3 |
-| REQ-D2-05 | MUST | M3 | §10.5 | 18_F3 | 18_F3; Q-55 |
+| REQ-D2-05 | MUST | M3 | §10.5 | 18_F3 | 18_F3; Q-55; O2 |
 | REQ-D2-06 | MUST | M4c | §10.5 | 18_F3 | 18_F3; Q-46; Q-54 |
 | REQ-D2-07 | MUST | M4c | §10.1 | 13_D2 | — |
 | REQ-D2-08 | MUST | M4c | §10.2 | 13_D2 | — |
 | REQ-D2-09 | MUST | M4c | §10.2 | 18_F3 | 15_E1 D2; 18_F3 D2; Q-43 |
-| REQ-D2-10 | MUST | M1 | §10.5 | 13_D2 | — |
+| REQ-D2-10 | MUST | M1 | §10.5 | 13_D2 | S-03 |
 | REQ-D2-11 | SHOULD | M4c | §10.5 | 13_D2 | 16_F1 |
 | REQ-D2-12 | MUST | M4c | §10.4 | 13_D2 | — |
 | REQ-D2-13 | SHOULD | void | §10.5 | withdrawn | 18_F3; Q-54 |
@@ -495,7 +495,7 @@ Rule text and acceptance: §10.17.
 | REQ-D3-06 | MUST | M1 | §10.8 | 18_F3 | 18_F3 |
 | REQ-D3-07 | MUST | M1 | §10.8 | 18_F3 | 18_F3; Q-70 |
 | REQ-D3-08 | MUST | M0 | §10.15 | 14_D3 | 18_F3 (REQ-F3-17) |
-| REQ-D3-09 | MUST | M1 | §10.8 | 18_F3 | 18_F3; Q-64 |
+| REQ-D3-09 | MUST | M1 | §10.8 | 18_F3 | 18_F3; Q-64; S-132 |
 | REQ-D3-10 | MUST | M1 | §10.8 | 18_F3 | 18_F3 D4 |
 | REQ-D3-11 | MUST | M3 | §10.10 | 18_F3 | 18_F3 D5 |
 | REQ-D3-12 | MUST | M1 | §10.8 | 18_F3 | 18_F3 |
@@ -506,8 +506,8 @@ Rule text and acceptance: §10.17.
 | REQ-D3-17 | MUST | M4c | §10.10 | 14_D3 | — |
 | REQ-D3-18 | MUST | M3 | §10.10 | 14_D3 | — |
 | REQ-D3-19 | SHOULD | M3 | §10.10 | 14_D3 | — |
-| REQ-D3-20 | MUST | M0 | §10.11 | 14_D3 | — |
-| REQ-D3-21 | MUST | M1 | §10.12 | 14_D3 | — |
+| REQ-D3-20 | MUST | M0 | §10.11 | 14_D3 | O2 |
+| REQ-D3-21 | MUST | M1 | §10.12 | 14_D3 | O2 |
 | REQ-D3-22 | MUST | M1 | §10.12 | 14_D3 | — |
 | REQ-D3-23 | MUST | M3 | §10.12 | 14_D3 | — |
 | REQ-D3-24 | SHOULD | M1 | §10.12 | 14_D3 | — |
@@ -515,14 +515,14 @@ Rule text and acceptance: §10.17.
 | REQ-D3-26 | MUST | M0 | §10.14 | 14_D3 | 18_F3 D6; Q-70; 15_E1 section 5 item 7 |
 | REQ-D3-27 | SHOULD | M4c | §10.7 | 14_D3 | 18_F3 |
 | REQ-D3-28 | MUST | spec | §10.16 | 14_D3 | 18_F3 (REQ-F3-20) |
-| REQ-D3-29 | SHOULD | M4c | §10.14 | 14_D3 | — |
+| REQ-D3-29 | SHOULD | M4c | §10.14 | 14_D3 | O2 |
 | REQ-D3-30 | MUST | M3 | §10.14 | 14_D3 | 18_F3 |
 | REQ-F3-01 | MUST | M3 | §10.5 | 18_F3 | — |
 | REQ-F3-02 | MUST | M3 | §10.5 | 18_F3 | — |
 | REQ-F3-03 | MUST | M1 | §10.2 | 18_F3 | — |
-| REQ-F3-04 | SHOULD | M4c | §10.2 | 18_F3 | — |
+| REQ-F3-04 | SHOULD | M4c | §10.2 | 18_F3 | O1 |
 | REQ-F3-05 | MUST | M3 | §10.4 | 18_F3 | — |
-| REQ-F3-06 | MUST | M4c | §10.5 | 18_F3 | Q-66 |
+| REQ-F3-06 | MUST | M4c | §10.5 | 18_F3 | Q-66; Q-75 |
 | REQ-F3-07 | MUST | M4c | §10.5 | 18_F3 | — |
 | REQ-F3-08 | MUST | M0 | §10.6 | 18_F3 | — |
 | REQ-F3-09 | MUST | M1 | §10.8 | 18_F3 | — |
@@ -555,12 +555,12 @@ Rule text and acceptance: §11.14.
 | REQ-E1-08 | MUST | M1 | §11.5 | 15_E1 | — |
 | REQ-E1-09 | MUST | M0 | §11.6 | 15_E1 | 16_F1; Q-59 |
 | REQ-E1-10 | SHOULD | M0 | §11.6 | 15_E1 | — |
-| REQ-E1-11 | MUST | spec | §11.8 | 15_E1 | 16_F1 D12; 18_F3 D7; Q-71 |
+| REQ-E1-11 | MUST | spec | §11.8 | 15_E1 | 16_F1 D12; 18_F3 D7; Q-71; O2 |
 | REQ-E1-12 | MUST | spec | §11.9 | 15_E1 | 18_F3 D7; Q-58 |
 | REQ-E1-13 | MUST | spec | §11.10 | 15_E1 | O1 |
 | REQ-E1-14 | MUST | M4c | §11.11 | 15_E1 | 16_F1; 18_F3 |
 | REQ-E1-15 | MUST | M0 | §11.12 | 15_E1 | — |
-| REQ-E1-16 | MUST | spec | §11.12 | 15_E1 | Q-60 |
+| REQ-E1-16 | MUST | spec | §11.12 | 15_E1 | Q-60; Q-76 |
 | REQ-E1-17 | MUST | M1 | §11.5 | 15_E1 | — |
 | REQ-E1-18 | MUST | M0 | §11.7 | 15_E1 | 17_F2 |
 | REQ-E1-19 | MUST | M4c | §11.13 | 15_E1 | 16_F1 |
@@ -574,7 +574,8 @@ Rule text and acceptance: §11.14.
 
 The operator's rulings are binding; a later one beats an earlier one. Full wording, dates and channels are in
 `docs/research-ledger.md`. The synthesis rulings resolve conflicts between notes, by the authority order: operator
-rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note settles.
+rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note
+settles that the synthesis decided; "O2" one that the review decided.
 
 ### B.1 Operator decisions
 
@@ -654,6 +655,10 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-70 | Answer labelers | Gemini 4 Carbon and gpt-6.2-sol; the cut order is accepted |
 | Q-71 | Where Opus labels relevance | operator-started Claude Code sessions, training setting off, date recorded |
 | Q-72 | Idempotency answers inside disk snapshots (up to 14 days) | accepted and disclosed |
+| Q-73 | A later privacy request or legal order and an earlier suppression's archive pointer | one audited command nulls only the pointer columns of earlier rows with the same `scope_hash`; the sole exception to append-only |
+| Q-74 | Cap on an account's monitors in total | 20 in every state together; one more is 403 `resource-limit-reached` |
+| Q-75 | The residual on the $100 cap after Q-66 (worst modeled month $108.07) | accepted |
+| Q-76 | Stored CC-NEWS documents at the Episteme switch | removed at the switch |
 
 ### B.2 Contract
 
@@ -678,7 +683,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | S-17 | `X-Accel-Buffering: no` was justified by the old edge | Header kept on SSE as a generic no-buffer hint; the reason changes. |
 | S-18 | Idempotency retention and Q-28 | 24 h, purged, disclosed (Q-65); snapshots up to 14 days disclosed (Q-72); secrets re-derived on replay. |
 | S-19 | REQ-B1-18 at M2, its acceptance needs the LLM client | Moved to M3, seam M3.5 (O1). |
-| S-20 | Cross-surface tests staged before their last surface (REQ-B1-03, -19, -44, REQ-B2-02, -19, REQ-F2-13) | They keep their stage and gain cases as surfaces land (the REQ-E1-08 rule). |
+| S-20 | Cross-surface tests staged before their last surface (REQ-B1-03, -19, -44, REQ-B2-02, -19, REQ-F2-13) | They keep their stage and gain cases as surfaces land (the REQ-E1-08 rule). The closing seams are §11.1's. |
 | S-21 | Endpoint registry path: 11_C6 `es/metering/endpoints.py`; 15_E1 `es/api/registry.py` | 15_E1. |
 
 ### B.3 Content, rights and legal
@@ -794,9 +799,9 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | S-103 | Opt-out date key: `voyage_optout_recorded_at` (12_D1, 15_E1 I-4) or `voyage_training_opt_out_at` (08_C3, 17_F2) | `voyage_training_opt_out_at`. |
 | S-104 | Id pattern lacks F1 to F3 | `REQ-(A[1-3]\|B[12]\|C[1-6]\|D[1-3]\|E1\|F[1-3])-[0-9]{2}`. |
 | S-105 | Gates quote 14_D3 thresholds | 15_E1 D12 as amended by 18_F3 D7; the operator approves the thresholds at ratification (Q-58). "Rulings taken here" keeps only Q-53's condition. |
-| S-106 | HUMAN rows | H1 closed; H9, H10 removed; H16 void; H4, H5, H7 replaced (18_F3 D7); H15 at M4c.4; H2 without a spending increase; H17 optional. HP-C6-1 → H11, HP-C6-2 → H13, HP-C6-3 → H17, HP-F1-1 → H15 (O1 on the mapping). |
+| S-106 | HUMAN rows | H1 closed; H9, H10 removed; H16 void; H4, H5, H7 replaced (18_F3 D7); H15 before the first deploy; H2 without a spending increase; H17 optional. HP-C6-1 → H11, HP-C6-2 → H13, HP-C6-3 → H17, HP-F1-1 → H15 (O1 on the mapping). |
 | S-107 | Episteme switch-on: shadow run and join (15_E1 D16) or replace | Replace at once, no shadow run (Q-60). Steps 3 and 6 leave D16. Owner and date of E-1 to E-5 stay open and block nothing. |
-| S-108 | Seams C5-06 and D1-21 appear twice | C5-06 belongs to M4a.2, D1-21 to M4c.1; M4c.7 and M4c.5 exercise them. |
+| S-108 | Seams C5-06 and D1-21 appear twice | C5-06 belongs to M4a.2, D1-21 to M4c.1; M4c.7 and M4c.10 exercise them. |
 | S-109 | Window fixtures at 89, 91 and 98 days | Run at `window_days` 90 and again at 60 (REQ-F3-03). |
 | S-110 | Runbook paths RB-01 to RB-12 | RB-01 to RB-13. |
 
@@ -807,8 +812,8 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | S-111 | EP-04 `collapse_syndicated`: a parameter in 04_B1; always on in 07_C2 D6 | Dropped. EP-04 always collapses (REQ-C2-12). |
 | S-112 | AI labels: 04_B1 F9 has no member for them; REQ-B2-33 and REQ-C4-32 need them | `ai_generated` and `model` stand beside the unchanged seven-member provenance. `ai_generated` is true exactly when Claude was called; otherwise `model` is null. |
 | S-113 | `low_confidence_partial` branch: `disclosure` (04_B1) or `epistemic` (09_C4) | `epistemic`. |
-| S-114 | A 409 from a cached negative summary: charged `read_daily` (09_C4) or refunded | Refunded, also after a paid call: no non-2xx is charged (REQ-B1-34, 11_C6). |
-| S-115 | An Ask that ends in a problem or an SSE `error` event | `search_daily` and `ask_daily` are refunded and no usage event is written. |
+| S-114 | A 409 from a cached negative summary: charged `read_daily` (09_C4) or refunded | Refunded, because it makes no call. A 409 after the request's own paid call keeps its unit (B.18). |
+| S-115 | An Ask that ends in a problem or an SSE `error` event | `search_daily` and `ask_daily` are refunded and no usage event is written; `rerank_daily` by B.18's rule. |
 | S-116 | 403 without a slug of its own | `invalid-request` with status 403, for plain HTTP and a disallowed MCP `Origin` only. JSON-RPC errors keep their own body (an exception to REQ-B1-05). |
 | S-117 | Webhook attempts: six retries after the first (REQ-B1-32) or six in all (10_C5) | Six attempts in all. |
 | S-118 | Two silent error cases | A URL over 4 KiB is 400. `rate-limited.quota` is absent for per-IP throttles. |
@@ -866,7 +871,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | S-155 | REQ-A3-24's retry limit | Holds for calls that serve a request; batch calls follow §4.12. |
 | S-156 | `ingested_through` and the backfill | Ignores backfill files; `done`, `skipped` and `failed` all count as finished. |
 | S-157 | Backfill seeding order | The files are written first; out-of-window files are `skipped` with `before_window`; then the poller is enabled. |
-| S-158 | "Order independent" dedup | Qualified for a `url_key` captured more than once (2 of 4,787 documents, measured) and for a document that matches two groups. |
+| S-158 | "Order independent" dedup | Qualified for a `url_key` captured more than once (2 of 4,787 documents, measured) and for a document that matches two groups (O1). |
 | S-159 | A re-capture | Rights (P3) always run. A material change moves the origin pointer and `crawled_at` and clears the vector; the vector write is an upsert. |
 | S-160 | Per-document `input_tokens`, short-text fingerprints | Tokens are shared out over a batch by length. A short text's simhash comes from `body_sha256`. |
 | S-161 | Free Voyage tokens | `voyage_free_tokens_remaining` is seeded at deploy from the vendor dashboard, because S1 draws on the same allowance (O1). |
@@ -898,7 +903,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | S-182 | `count_tokens` unavailable | The byte bound decides (O1). |
 | S-183 | Sentinel, number and date rules; a citation to a removed document | §6.4 and §6.5 (O1); such a unit is dropped as `unresolvable`. |
 | S-184 | Guard version | Covers the URL rule, the number rule and the summary cap as well as k (O1). |
-| S-185 | Which monitors are evaluated | `active` and `webhook_failing`. Account suspension suspends those two states and leaves the rest (10_C5 D4, REQ-B1-44). |
+| S-185 | Which monitors are evaluated | `active` and `webhook_failing`, of accounts that are not suspended. Account suspension changes `active` monitors only (B.18). |
 | S-186 | A semantic leg without a vector | Filled hourly by `monitor_embed` (O1). A space migration writes the monitors' vectors in its swap (O1). |
 | S-187 | Dry run | Counts on `published_at`, the indexed clock (O1). |
 | S-188 | Sweep conflicts and reaped leases | A conflicting window retries at most 3 times. A reaped delivery lease is not a receiver failure (O1). |
@@ -921,7 +926,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | S-200 | Storage access from containers, which cannot reach the metadata server | `es-gcp-token` mints a one-hour token for `es-app@` into tmpfs (O1). |
 | S-201 | Grants of `es-vm@` on the backup bucket: create only (12_D1), or also read | Create, list and read; never delete or overwrite (O1). |
 | S-202 | Identities that replace one object | `es-deployer@` and `es-capper@` hold create and delete on that object name only (O1). |
-| S-203 | Metadata rule and name resolution | Port 53 to the metadata address stays open for lookups (O1, assumed; M4c.3 checks). |
+| S-203 | Metadata rule and name resolution | Port 53 to the metadata address stays open for lookups (O1, assumed; M4c.10 checks). |
 | S-204 | Modes of the host firewall | A `gate` chain and an `allow4` set, rewritten by `es-edge` (O1). |
 | S-205 | Deadline relations | `drain_grace_s` and `proxy_write_s` are settings, compared with the Compose file and the proxy configuration in CI (O1). |
 | S-206 | Probe check 8: a 17 KiB header (16_F1) | 24 KiB, because the proxy adds about 4 KiB of slack (measured, O1). |
@@ -936,7 +941,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 
 | Id | Conflict | Resolution |
 |---|---|---|
-| S-213 | Voyage free tokens counted for the backfill alone | S1 uses about 113 M of the same 200 M, so the product backfill costs about $5.67 (derived, O1). |
+| S-213 | Voyage free tokens counted for the backfill alone | S1 uses about 84 M of the same 200 M, so the product backfill costs about $5.10 (derived, O1; corrected in review). |
 | S-214 | Reading the hot-set metric after the window shortens | RB-8 rebuilds the indexes and search heaps after the retention run, then reads it (O1). |
 | S-215 | Shares of dev, test and reserve | 60, 20 and 20% (O1, from 14_D3's 30 dev answerable items). CI slices use dev and test only. |
 | S-216 | Evaluation line 9 ($2.05 in 18_F3) | $2.63: the 30 deployed Asks are no longer outputs that R6 judges. Mandatory lines $15.76, with the held reserve $19.01, under the $19.50 stop. |
@@ -954,14 +959,99 @@ Q-1 to Q-21 are the brief's D1 to D21.
 |---|---|---|
 | S-224 | Audited policy writes: REQ-B2-05 at M3.7, but H3's date and the blurb switch need them in M1 | M1.3 builds `es-admin policy set`; M3.7 completes the command (O1). |
 | S-225 | REQ-E1-04 tests on the production `db` image, which CI cannot pull before M4c | `test` runs on the base digest; `images` migrates and tests the built image (O1). |
-| S-226 | `images` runs and the CI minutes (15_E1 about 2,100) | Path-filtered until M4c.4; about 2,250 minutes in the busiest month (derived, assumed run counts), so weekly jobs start (Q-59). |
+| S-226 | `images` runs and the CI minutes (15_E1 about 2,100) | Path-filtered until M4c.4, on pull requests (B.18); about 2,260 minutes in the busiest month (derived, assumed run counts), so weekly jobs start (Q-59). |
 | S-227 | Socket guard | Patches the Python socket calls; database fixtures refuse a host that is not loopback (O1). |
 | S-228 | Docs-only pushes | Skip `test`, except for files that are build inputs (O1). |
 | S-229 | Step 2 past one VM: "largest VM the cap affords" (15_E1) | The window ladder would go below 30 days, or an availability target is set (O1; Q-43). |
-| S-230 | CC-NEWS documents stored at the Episteme switch-on | Working default (O1): they stay until the window or a removal takes them; an Episteme document with the same `url_key` takes the id over as an alias. The later round asks the operator. |
+| S-230 | CC-NEWS documents stored at the Episteme switch-on | Removed at the switch (Q-76), after an Episteme document with the same `url_key` has taken the id over as an alias. |
 | S-231 | M4c.8 and the tail | The tail does not wait for the first-month skeleton; its three ids are reported open (O1). |
 | S-232 | Turn p99 from 30 samples | It is their maximum and is reported as such (O1). |
 | S-233 | Mapping of HP-C6-1 to HP-C6-3 and HP-F1-1 | S-106's (O1). |
+
+### B.17 Recorded by the parts, added to the register in review (O2)
+
+| Id | Conflict | Resolution |
+|---|---|---|
+| S-234 | Precedence of `summary_status` | `ai_input_denied`, then `text_unavailable`, `available` and `not_generated`; a cached negative reads `not_generated` (S-08). |
+| S-235 | What REQ-B2-39 audits once per-host observations are gone (S-133) | Rights changes per outlet. |
+| S-236 | Names and forms Part 02 needed | `blurb_cap_chars`, `verbatim_guard_k`, the guard-version encoding, the set form of the guard, the order of the stored `ai_input` basis, host and prefix matching, `legal_requests` transitions and audit action names are Part 02's; suppression fields hold no URL and no text (O1). |
+| S-237 | Order of the cold path | Migrate only, data-only restore, journal replay before seeding, `ingest_files` reset to `listed`, then the backfill command (O1; §3.11.3). |
+| S-238 | Where query shapes are published | Parts 05 to 08 publish their own; §3.10 publishes the rest and indexes them. |
+| S-239 | Rung 1 of the dedup ladder without a body-hash index; a text of under 20 prose shingles | The Simhash block index; such a text stores the first 8 bytes of `body_sha256` as `simhash64` (O1). |
+| S-240 | `common_source_overlap` undefined in 08_C3 | Raw shingle sets meet the thresholds while prose sets do not (O1; §4.9). |
+| S-241 | A missing `voyage_free_tokens_remaining` | Reads as 0, so cost is never counted too low. |
+| S-242 | Notices of an Ask whose legs run twice | They keep the first walk's counts (§6.2). |
+| S-243 | A `message_start` timeout | Counts as a connection error, so the one retry applies (O1). |
+| S-244 | `count_tokens` above the cap after two recounts; its timeout; the summary input cap | The byte bound decides and tail documents keep dropping; 2 s (assumed); `S` + 3,100 tokens (O1). |
+| S-245 | Body cut and marker drops | At the last whole word when no paragraph or sentence end fits; `uncited` and `unresolvable` are the two reasons (O1; §6.2, §6.4). |
+| S-246 | Exclusion notices and EP-05 reasons | One classifier: rights and outlet causes first, then teaser-only (O1). |
+| S-247 | Monitors in `secret_reset_required` | Not evaluated. EP-14 re-activates them without a ping, with `watch_from` = clock and `outbox_through` = newest `match_seq` (O1). |
+| S-248 | Frozen API fields of a monitor that leaves the evaluated set | `watch_from` and `last_evaluated_at` are written then; 0001 has no column for them (O1; §7.2). |
+| S-249 | Match bound and future dates | A date up to 24 h ahead can stay that much longer in the seen-set, under the same `match_id`. |
+| S-250 | A sweep with no evaluated monitor | The cursor moves to the clock (O1). |
+| S-251 | REQ-C5-22's step numbers | Part 08 §8.6's: steps up to the account check in middleware, scope per tool. |
+| S-252 | Tool descriptions and text lines 10_C5 left open | Part 07's wordings (O1). |
+| S-253 | Deletion of an account: what may still hold its id (REQ-C6-24) | `usage_daily`, `quota_counters`, frozen sets and leases are deleted and `spend_calls` loses the ids; checks and rebuilds skip deleted accounts (O1; §8.11). |
+| S-254 | `rate_limits`: purge rule, subject and class numbers | Hourly, `tat` older than 23 h; a 16-byte HMAC; classes 1 to 4 (O1; §8.5). |
+| S-255 | "A global sign-up refusal pauses sign-ups" (11_C6 D2) | The refusal is the pause, with an alert; only the operator changes `signup_open` (O1). |
+| S-256 | Shape of the terms versions | `current`, `required`, `next`, `next_effective_at`; acceptance is compared with `required` (O1; §8.8). |
+| S-257 | Suspended accounts at the console | Sessions are deleted; a new sign-in gives a read-only console (O1; §8.12). |
+| S-258 | Scope of the public-form throttle | `/legal/*` forms and `/keys/report-leak` only (O1). |
+| S-259 | State of a key after its rotation grace | `expired` with reason `rotation_end` (O1). |
+| S-260 | A stale capper file | It carries its month; another month is ignored. |
+| S-261 | REQ-D1-18's registry rule against the public proxy image | The rule governs `app` and `db`; the proxy digest is pinned in the approved release. |
+| S-262 | Proxy health-check log | Excluded, because the idle color would log a failure every 2 s (measured). |
+| S-263 | Reload of the shaper | The HTB root is deleted and added again; replacing it fails (measured). |
+| S-264 | Deploy failures before the probe | Roll back at steps 3, 4, 6 and 7 too; a failed pointer is never retried (§9.9). |
+| S-265 | Launch blockers of REQ-D1-32 | HP-14 also blocks, through GATE-G3. |
+| S-266 | `schema_migrations` in the user-state dump | Out of it (17_F2 as amended). |
+| S-267 | Voyage project TPM | 8 M, derived as twice §4.12's 4 M. |
+| S-268 | REQ-F3-04's tabletop at 4.1 GB, where the levers would suffice | The reading is taken after the levers and gives 75 days by the rule (O1). |
+| S-269 | Bound of the rerank gate: bootstrap (14_D3) or variance formula (18_F3) | REQ-F3-12's formula with a normal approximation, for this gate only. |
+| S-270 | REQ-D2-02, -05, -06 and REQ-F3-01 | One configuration; the re-run test of `llm_month` falls with REQ-D2-13 (Q-54). |
+| S-271 | CI recordings refreshed at R6 | From Batch results, replayed as fixed-size deltas (O1). |
+| S-272 | Roles in M0.2 (15_E1 D14) or M1 (REQ-C1-22) | 0002 belongs to M1.2; the journal triggers to M4c.5. |
+| S-273 | Setting names for E-2 and E-5 | `sources.episteme.contract_version` and `sources.episteme.fixture_sha256` (O1). |
+| S-274 | Canary table beyond 15_E1 D9 | Completed in §11.5.2 from the other parts (O1 where no note says). |
+
+### B.18 Decided in review (O2)
+
+| Id | Finding | Resolution |
+|---|---|---|
+| S-275 | Parsing untrusted HTML beside the secrets | A seventh service, `extract`, without network or secrets (§3.1, §4.6, §9.8). Amends REQ-C1-01 and REQ-C3-09. |
+| S-276 | Role of `es-admin` | `es_api`, with MAINTAIN on `outlet_window_stats` and UPDATE of the three pointer columns; no command uses `es_owner` (§3.2.3, §8.12). |
+| S-277 | Commands other parts named and §8.12 lacked | `outlet flag`, `backfill seed`, `ingest-file skip`, `job cancel` (§8.12). |
+| S-278 | A removal and an ingest batch at the same moment | The rights lock; the batch re-checks under it (§2.8). |
+| S-279 | Q-73's erase at the edges | A later row for that `scope_hash` stores no pointer while a demand is active; a demand with host scope has no hash and erases nothing (§2.7). |
+| S-280 | A mirror outage against a takedown or a revocation | The synchronous rule stays; `--mirror-later` is audited, and `account suspend` needs no mirror (§3.11, §8.12). Amends S-199's consequence. |
+| S-281 | What the restore gate trusts and how it meets an older schema | §3.11.2: skips deletes of three tables, refuses jumps and a journal that starts after the copy, writes the columns both schemas have, and deletes all sessions. |
+| S-282 | Age of snapshots | `predeploy-*` by a daily sweep on the host; no snapshot or old disk older than 13 days; RB-4 never restores one older than 11 (§9.10, §9.13). |
+| S-283 | Registry retention | `applied-<sha>` tags on the last five applied releases; cleanup deletes untagged images only (§9.9). |
+| S-284 | A silent budget feed | The capper rewrites its file on every notification; a 24 h alert; one live test before launch (§9.2, §9.11). |
+| S-285 | A failed Voyage ledger write | `room` is 0 until it succeeds; project limits fall after the backfill (§5.11.2, §9.2). |
+| S-286 | Summaries that fail after a paid call | They keep the `summary_daily` unit and write an event; one generation at a time per account, `summary_concurrent` (§6.7, §6.8). Replaces S-114's "also after a paid call". |
+| S-287 | Verbatim guard on short lines | On served text: the last k − 1 words plus the unit, or the joined summary (§2.2, §6.5; G12). |
+| S-288 | Host-wide rate of new connections (16_F1 D4) | Dropped; R-F1-6 and R-F1-8 stand as accepted residuals; anonymous pages get an L2 throttle (§9.3, §9.4, §8.5). |
+| S-289 | Publisher e-mail as proof of control | Only for single URLs and only with a DMARC pass; a host, a prefix or `crawl_blocked` needs DNS TXT (§2.9, §8.10). |
+| S-290 | Refund of `rerank_daily` | Only when no rerank settled, so the rebuild agrees (§5.11.1, §8.6). Narrows S-115. |
+| S-291 | Idempotent creates across a crash | EP-08 and EP-14 complete their record in the creating transaction (§1.8, §3.9.5). |
+| S-292 | Publication races | A locking read, and a refusal of null `rights_signals` (§3.10). |
+| S-293 | Merge of a document that is not its group's canonical, or not yet published | §3.3 steps 0, 3 and 6. |
+| S-294 | Repeated embed jobs; a retryable error at the last attempt | `n` is one more than the largest suffix among terminal jobs; the job ends in `dead`, as by the reaper (§3.8, §4.2). |
+| S-295 | Budget periods and lock order | UTC expressions from `created_at`; `ORDER BY budget FOR UPDATE` everywhere (§3.9.2). |
+| S-296 | An open backfill and the Voyage budgets | Batches commit to `voyage_month` and `variable_month` only; rows 1 and 2 of §5.11.1 still read `voyage_day` (§4.14, §10.4). Completes S-162. |
+| S-297 | Admission length of a document without a body | The test is skipped when `body_text` is null, which only a later adapter sends (§4.5). |
+| S-298 | Account suspension and its end | Only `active` monitors become `account_suspended` and return, so the cap holds; none is evaluated meanwhile (§7.4). Replaces S-185's second sentence. |
+| S-299 | Acceptance clauses that name a later surface | The closing list of §11.1. Completes S-20. |
+| S-300 | Seams and human steps of M4c | M4c.9 and M4c.10 join; H18 is the first deploy, H19 the production opt-out date and the backfill; H8 is the project alone. M1.9 and M3.9 run in two passes, and M1.4 builds the read lints. REQ-D3-10, -11, -16 and REQ-F3-10 move to the run seams (§11.2, §11.8). Amends S-106. |
+| S-301 | When the chain reaches `main`; `images` on pull requests | §11.1, §11.6. |
+| S-302 | `eval-replay` on a cold cache | A smaller slice; a cold pull request skips tier 2 visibly; about 465 minutes (§10.12, §11.6). Amends S-226. |
+| S-303 | θ and the launch | Opening does not wait for it (§7.1). |
+| S-304 | Work without a subject at launch | No synthetic million-row fixtures (§5.12.2); REQ-D1-30 and REQ-D3-29 rest on 12_D1 F15 until their trigger; the refusal fallback is not built and REQ-C4-26 is a MAY (§6.6). |
+| S-305 | Purge cadence of sessions, spend and usage rows | §2.12: sessions every 15 minutes, the rest daily. |
+| S-306 | Order of Q-76's removal | Aliases first, then `purge_documents` (§11.12). |
+| S-307 | Teaser text of a denied document at an evaluation vendor | Refused, relevance packets included; the canary `DENY_TEASER` tests it (§10.15, §11.5.2). |
+| S-308 | Dry run of a monitor, timed at M4a without a corpus | Its plan is checked in CI and its time is read at M4c.7 (§7.15, REQ-C5-05). |
 
 ## Appendix C — research index
 
@@ -1003,7 +1093,7 @@ A term that one part alone uses is defined there (the term tables that open Part
 | canary | a unique invented word planted in a text or a secret to prove where it may and may not go | §11.5 |
 | capper | the function that acts on GCP budget notifications | §9.2 |
 | color | one of the two API services, of which one serves | §9.1 |
-| content class | `full_text` or `teaser_only`, stored on a document | §2.5 |
+| content class | `fulltext` or `teaser_only`, stored on a document | §2.5 |
 | deny | `ai_input = deny`: a document that never reaches Claude or an evaluation vendor | §2.5 |
 | frozen set | the stored, ordered result of a first page, from which later pages are read | §5.7 |
 | frozen registry | the 439-row outlet registry, 426 in scope, which may only be tightened | §2.4 |
@@ -1039,8 +1129,8 @@ meaning and, where it exists, the closed list.
 | Endpoint ids | `EP-01` to `EP-18`; `WH-1` | §1.2 |
 | Scopes | `read:documents`, `summarize:documents`, `ask:query`, `read:monitors`, `write:monitors`, `read:usage` | §1.3 |
 | Id prefixes | `doc_`, `src_`, `mon_`, `mtc_`, `dlv_`, `turn_`, `acc_`, `key_`, `syn_` | §1.5 |
-| Credential prefix | `esk_` | §1.3, §8.3 |
-| Headers | `Episteme-Api-Version`, `Episteme-Request-Id`, `Episteme-Quota`, `Idempotency-Key`, `Idempotent-Replayed` | §1.4, §1.13 |
+| Credential prefix | `esk_`; `whs_` for webhook secrets | §1.3, §8.3, §7.5 |
+| Headers | `Episteme-Api-Version`, `Episteme-Request-Id`, `Episteme-Quota`, `Idempotency-Key`, `Idempotent-Replayed`; on webhooks `Episteme-Signature`, `Episteme-Event`, `Episteme-Delivery-Id` | §1.4, §1.12, §1.13 |
 | Problem slugs (24) | `invalid-request`, `invalid-cursor`, `unsupported-api-version`, `unauthenticated`, `invalid-credential`, `insufficient-scope`, `account-suspended`, `resource-limit-reached`, `not-found`, `method-not-allowed`, `not-acceptable`, `idempotency-in-flight`, `summary-not-available`, `similar-not-available`, `api-version-retired`, `payload-too-large`, `unsupported-media-type`, `idempotency-key-reuse`, `rate-limited`, `quota-exceeded`, `internal`, `contract-violation`, `llm-budget-exhausted`, `service-unavailable` | §1.7 |
 | Notice codes (14) | `retrieval-degraded`, `rerank-skipped`, `unknown-source`, `window-clamped`, `ids-not-found`, `document-merged`, `ai-input-excluded`, `teaser-only-excluded`, `monitor-preview`, `monitor-match-cap-reached`, `credential-rotating`, `credential-expiring`, `terms-update`, `service-notice` | §1.6 |
 | Ask refusal reasons | `ungrounded_no_context`, `citation_gate_failed`, `out_of_scope_normative_arbitration`, `low_confidence_partial`, `model_declined` | §6.6 |
@@ -1048,25 +1138,108 @@ meaning and, where it exists, the closed list.
 | SSE events | `turn`, `documents`, `sentence`, `refusal`, `done`, `error` | §1.11 |
 | MCP tools (9) | `search_news`, `get_document`, `find_similar_documents`, `summarize_document`, `ask_news`, `list_sources`, `get_usage`, `list_monitors`, `list_monitor_matches` | §7.10 |
 | Webhook events | `monitor.matches`, `monitor.ping` | §1.12 |
-| Quotas | `rate_minute`, `search_daily`, `read_daily`, `summary_daily`, `ask_daily`, `ask_concurrent`, `rerank_daily`, `monitors_active`, `monitors_global`, `keys_active`, `key_mint_daily` | §1.13, §10.5 |
+| Quotas | `rate_minute`, `search_daily`, `read_daily`, `summary_daily`, `ask_daily`, `ask_concurrent`, `summary_concurrent`, `rerank_daily`, `monitors_active`, `monitors_per_account`, `monitors_global`, `keys_active`, `key_mint_daily` | §1.13, §10.5 |
 | Budget rows | `llm_day`, `llm_month`, `voyage_day`, `voyage_month`, `variable_month` | §6.9, §10.5 |
 | Policy keys | `window_days`, `display_publisher_description`, `blurb_cap_chars`, `verbatim_guard_k`, `voyage_training_opt_out_at`, `signup_open`, `signup_min_github_age_days`, `console_banner`, `terms_version`, `aup_version`, `privacy_version`, `secret_scanning_enabled` | §3.2, and the part each names |
 | Instance state | `serving_gate`, `ingested_through`, `monitor_eval_through`, `monitor_eval_at`, `voyage_free_tokens_remaining`, `llm_vendor_block` | §3.2 |
 | Settings | `ask_deadline_s`, `drain_grace_s`, `proxy_write_s`, `ip_rate`, `ip_inflight`, `shared_egress_cidrs`, `ES_ACME_DIR`, `ES_MODE`, `ask.min_rerank_score`, `ask.min_dense_cosine`, `ask.min_pack_score`, `sources.episteme.enabled` | §6.3, §9.3, §9.5, §9.6, §9.10, §11.12 |
 | Secrets | `es-anthropic`, `es-voyage`, `es-github-oauth`, `es-app-keys`, `es-db` | §9.8 |
 | Database objects | the 43 tables of 0001; `listable_documents`, `llm_eligible_documents`, `outlet_window_stats`; the functions `search_window`, `sync_search_rows`, `purge_documents`, `forbid_mutation` | §3.2 |
+| Services | `db`, `migrate`, `api_blue`, `api_green`, `worker`, `extract`, `proxy` | §3.1 |
 | Commands | `es-admin`, `es-edge`, `es-eval` | §8.12, §9.6, §10.6 |
 | Log events | `ops.alert`, `deploy.applied`, `deploy.rolled_back`, `capper.stopped`, `probe.ok`, `usage-write-failed` | §9.11, §8.6 |
 | Alerts | `cert-days-left`, `egress-half`, `egress-shut`, `edge-flood`, `edge-autoblock`, `edge-mode`, `client-ip-lost`, `ccnews_stalled`; policies A1 to A6 | §9.11 |
-| Operations ids | `RB-1` to `RB-13`, `RB-C6-1`; `H2` to `H8`, `H11` to `H15`, `H17`; `GATE-G1` to `GATE-G3`; `I-1` to `I-16` | §9.13, §11.8 to §11.10 |
+| Operations ids | `RB-1` to `RB-13`, `RB-C6-1`; `H2` to `H8`, `H11` to `H15`, `H17` to `H19`; `GATE-G1` to `GATE-G3`; `I-1` to `I-16` | §9.13, §11.8 to §11.10 |
 | Report banner | "model-labelled, not human-validated" | §10.6, Q-56 |
 
 ## Appendix E — review dispositions
 
-Empty. The review (row O2) and its delta round (row O3) record each finding here with its disposition.
+The review of row O2 raised 80 findings under five lenses, each checked by a second reader; every one stands here. An
+accepted finding is fixed as proposed, an adapted one by the smaller fix that the check supported. "To the operator"
+means not applied: the question is put to the operator. The delta round (row O3) adds its rows below these.
 
 | Finding | Severity | Section | Disposition | Changed in |
 |---|---|---|---|---|
+| consistency-01 | major | §11.1 | Accepted: a rule and a list of closing seams, read by the checker; three clauses moved to the id that owns them | §11.1; REQ-C2-05, REQ-C6-21, REQ-C6-31 |
+| consistency-02 | major | §5.3, §11.9 | To the operator: the outcome of an exhausted ρ ladder is a gate threshold (Q-58) | — |
+| consistency-03 | major | §7.4 | Accepted: only `active` monitors change on a suspension, so the cap holds at its end | §7.4, §1.3; REQ-C5-08, REQ-B1-44 |
+| consistency-04 | major | §8.12 | Accepted: the missing commands stand in the table, with their seam | §8.12, §11.2 |
+| consistency-05 | major | §3.9, §6.9 | Accepted: the row says what the ledger and the 409 rule do | REQ-A3-14 |
+| consistency-06 | major | §11.1 | Accepted: the row reads as the projection it tests | REQ-A3-11 |
+| consistency-07 | minor | §6.7 | Accepted: the slot's lease outlives a regeneration (70 s) | §6.7; REQ-C4-13 |
+| consistency-08 | minor | §4.5 | Accepted: the length check is skipped without a body | §4.5 |
+| consistency-09 | minor | §10.6, §10.14 | Accepted: 84 M tokens for S1, $5.10 for the backfill, in every place | §4.14, §10.4, §10.14; S-213 |
+| consistency-10 | minor | §10.4, §5.11 | Adapted: one definition of `room`, cited elsewhere | §5.11.1, §10.4; REQ-C2-16, REQ-D2-03 |
+| consistency-11 | minor | §1.13 | Accepted: Part 01 cites Part 07 for what counts | §1.2, §1.13; REQ-C5-29 |
+| consistency-12 | minor | §1.6, §8.8 | Accepted: `service-notice` has no details | §1.6, §8.8 |
+| consistency-13 | minor | §2.12 | Accepted: one purge cadence in all three places | §2.12, §3.6, §8.2 |
+| consistency-14 | minor | §10.5 | Accepted: REQ-D2-10 and REQ-C2-17 agree on 30 minutes | REQ-D2-10, REQ-C2-17 |
+| consistency-15 | minor | §6.10, §6.12 | Adapted: (a) and (b) applied; (c) reworded, since no Answer cache exists | REQ-C4-21, REQ-C4-32, REQ-B2-20, REQ-B2-33, §2.13 |
+| consistency-16 | minor | §10.13 | Accepted: the benchmark counts agree | §10.13 |
+| consistency-17 | minor | App. D | Accepted | D.1, D.2 |
+| consistency-18 | minor | §5.12, §7.3 | Adapted: a plan check in CI and the time at M4c.7; the budget is labeled a target; the 0.8 s row is unchanged because its remedy exists | REQ-C5-05, §5.12.1 |
+| coverage-01 | major | §0.2 | Adapted: thirteen rows marked amended and REQ-C2-12 corrected; rows that only clarify stay | `requirements.csv`, App. A, §0.2 |
+| coverage-02 | major | §2.8 | To the operator: `blurb_off` keeps the description, a departure from 05_B2 D7.3 | — |
+| coverage-03 | major | §8.11 | To the operator: the 12-month ban on self-deletion of a suspended account | — |
+| coverage-04 | major | §10.15 | Accepted: both limits stand in the row, and a denied-teaser canary is added | REQ-D3-09, §11.5 |
+| coverage-05 | minor | §10.4 | Adapted: the row is amended by S-162 and states the backfill | REQ-D2-03 |
+| coverage-06 | minor | §9.1 | Adapted: the row is amended by S-201; the grant is needed and stays | REQ-D1-21 |
+| coverage-07 | minor | §4.14 | Adapted: S-158 is marked O1 and the row is amended by it | REQ-C3-18 |
+| coverage-08 | minor | §9.9 | Accepted | §9.13, GATE-G3 row 9 |
+| data-01 | major | §3.5 | Accepted: `es_api` gets MAINTAIN, tested | §3.2.3; REQ-C1-22 |
+| data-02 | major | §2.8 | Accepted: the rights lock and a re-check under it | §2.8, §3.6.3, §4.5, §4.13; REQ-B2-19 |
+| data-03 | major | §3.11 | Accepted: orphan and deletion steps follow the replay, and the cold path states its order | §3.11.2, §3.11.3; REQ-C1-18 |
+| data-04 | minor | §3.9 | Adapted: one lock order for every writer | §3.9.2, §5.11.2, §6.9 |
+| data-05 | minor | §3.9 | Accepted: periods are UTC expressions of `created_at` | §3.9.2 |
+| data-06 | minor | §4.2 | Accepted: `n` follows the largest suffix among terminal jobs, not their number | §3.8, §4.2 |
+| data-07 | minor | §3.8 | Accepted: a retryable error follows the reaper's rule, so an exhausted job ends in `dead` | §3.8; REQ-C1-11 |
+| data-08 | minor | §3.10 | Accepted: a locking read before publication | §3.10, §4.12; REQ-C1-05 |
+| data-09 | minor | §3.3 | Adapted: a pending stored document is merged without exposing a clock value | §3.3 |
+| data-10 | minor | §3.3 | Accepted: the survivor is inserted as no canonical when it takes a group | §3.3 |
+| data-11 | minor | §4.14 | Accepted: an open backfill commits to two budget rows | §4.14, §5.11.2, §10.4 |
+| data-12 | minor | §10.4 | Accepted: the day's own spend is added back | §10.4; REQ-D2-03 |
+| data-13 | minor | §8.6 | Accepted: a settled rerank keeps its unit; the column list is complete | §5.11, §6.6, §8.6 |
+| data-14 | minor | §1.8 | Accepted: creates complete their record in their own transaction | §1.8, §3.9.5; REQ-A3-16, REQ-B1-36 |
+| data-15 | minor | §3.11 | Adapted: the gate refuses a gap and RB-4 refuses snapshots over 11 days; lifetimes stay | §3.11.2, RB-4 |
+| data-16 | minor | §3.10 | Accepted | §3.10, §4.12; REQ-B2-07 |
+| security-01 | major | §9.9 | To the operator: required reviewers need a paid plan on a private repository | — |
+| security-02 | major | §4.6, §9.8 | Accepted: the `extract` service, and secrets per consumer | §3.1, §4.6, §9.4, §9.8; REQ-C1-01, REQ-C3-09, REQ-D1-15, REQ-F1-07 |
+| security-03 | major | §8.12 | Accepted: every command runs as `es_api`, with a privilege test | §3.2.3, §8.12; REQ-C1-22, REQ-C6-31 |
+| security-04 | major | §9.9 | Accepted: a daily sweep and an age alert | §9.1, §9.9 to §9.11; REQ-D1-21 |
+| security-05 | major | §3.11 | Adapted: the synchronous rule stays; `--mirror-later` is the audited exception | §2.8, §3.11, §8.12, RB-6, RB-12; REQ-C1-17 |
+| security-06 | major | §10.5 | To the operator: the residual accepted by Q-75 reads $1 to $7 higher, plus feed lag | — |
+| security-07 | major | §9.2 | Adapted: a file on every notification, an age alert, one live test; the cut stays in the worker | §9.2, §9.11, §9.13; REQ-D1-03 |
+| security-08 | major | §5.11 | Adapted: `room` is 0 after a failed write; limits fall after the backfill | §5.11.2, §9.2; REQ-C2-16, REQ-D1-33 |
+| security-09 | major | §6.8 | Accepted | §1.11, §1.13, §6.7, §6.8, §8.6; REQ-C4-14, REQ-B1-25, REQ-B1-37 |
+| security-10 | major | §2.2, §6.5 | Accepted | §2.2, §6.5, §10.11 (G12); REQ-B2-04, REQ-C4-08 |
+| security-11 | major | §3.11 | Accepted: columns both schemas have, fix-forward named, a two-schema drill | §3.11.2, RB-2; REQ-C1-18 |
+| security-12 | major | §9.7 | Adapted: a throttle for anonymous pages, sources named at 30 GiB, R-F1-6 carried; byte quotas go beyond Q-67 | §8.5, §9.3, §9.7 |
+| security-13 | major | §9.4 | Adapted: the total rate rule is dropped, R-F1-8 carried; reserved shares are over-built for Q-61 | §9.3, §9.4, RB-3, RB-13 |
+| security-14 | minor | §8.11 | Adapted: wording; the stores were already listed | §2.11, §8.11; REQ-C6-24 |
+| security-15 | minor | §3.11 | Accepted | §3.11.2 |
+| security-16 | minor | §2.9 | Accepted | §2.9, §8.10; REQ-B2-22 |
+| security-17 | minor | §9.9 | Accepted | §9.9; REQ-D1-18 |
+| security-18 | minor | §3.11 | Adapted: replay refuses what it should not trust; a marker or a MAC would not help | §3.11.2, RB-4; REQ-C1-18 |
+| realism-01 | major | §11.1 | Adapted: the closing list; rows that state their own condition are left out | §11.1 |
+| realism-02 | major | §5.12 | To the operator: latency targets against the serial order | — |
+| realism-03 | major | §11.2 | Adapted: two passes for M1.9 and M3.9; only M4c.7 is cut | §11.2, §11.8, §10.8 |
+| realism-04 | major | §11.2 | Accepted: the calibration ids move to the run seams | §11.2 |
+| realism-05 | major | §11.8 | Accepted: H18, H19 and the live seam M4c.10 | §11.1, §11.2, §11.8, §9.13 |
+| realism-06 | major | §11.6 | Adapted: the landing rule, and `images` on path-filtered pull requests | §11.1, §11.6, §11.10 |
+| realism-07 | major | §11.2 | Adapted: acceptance retargeted, the lints at M1.4, two merge marks dropped; no seam split | §11.1, §11.2 |
+| realism-08 | major | §10.12 | Accepted: a smaller slice, and a visible skip on a cold cache | §10.12, §11.6; REQ-D3-21 |
+| realism-09 | major | §11.9 | To the operator: thresholds against sample sizes (Q-58) | — |
+| realism-10 | major | §11.2 | To the operator: ticket count against thesis T7 | — |
+| realism-11 | major | Part 10 | To the operator: a smaller evaluation set would reverse Q-37, Q-56, Q-58, Q-64, Q-70 and Q-71 | — |
+| realism-12 | major | §9.9 | Deferred to ratification (gate G2, row O4): one color is an optional cut, not a defect | — |
+| realism-13 | major | §3.11 | Deferred to ratification (gate G2, row O4): a one-hour RPO is an operator choice, not a defect | — |
+| realism-14 | minor | §9.6 | Deferred to ratification (gate G2, row O4): an optional cut; most of it is already SHOULD | — |
+| realism-15 | minor | §8.10 | Deferred to ratification (gate G2, row O4): an optional cut that changes two MUST rows | — |
+| realism-16 | minor | §7.1 | Adapted: θ no longer blocks opening; `hybrid` stays in the contract | §7.1; REQ-C5-06, GATE-G3 row 6 |
+| realism-17 | minor | §5.12 | Adapted: REQ-C2-26, REQ-D1-30 and REQ-D3-29 fixed, synthetic fixtures dropped; REQ-E1-10 stays | §5.12.2; REQ-C2-23, REQ-C2-26, REQ-D1-30, REQ-D3-29 |
+| realism-18 | minor | §4.9 | Deferred to ratification (gate G2, row O4): an optional cut of rung 3 | — |
+| realism-19 | minor | §6.6 | Adapted: fallback a MAY and unbuilt, one fixture-only N-1 test; REQ-E1-15 stays | §6.6, §6.12; REQ-C4-26, REQ-C4-32, REQ-B1-06 |
+| realism-20 | minor | §1.8 | To the operator: each cut reverses a ruling (Q-22, Q-40, Q-65, Q-66); the recommendation is to keep them | — |
 
 ## Appendix F — superset proof
 
@@ -1077,7 +1250,7 @@ Every obligation of [OUTLINE_TRACE.md](OUTLINE_TRACE.md) is discharged; none is 
 | OL-1 | a much simpler, maximally cheap, micro-scale live production service | §3.1, §3.13 (one VM, one Postgres); §9.1; §10.2, §10.5; §11.10 (out of scope) | one VM and one Postgres; every software cap reached is $94.77 a month; nothing is sharded or replicated |
 | OL-2 | search, contents, similar documents, Answer, Monitors, MCP | §1.2, §1.10 to §1.14; Part 05; Part 06; Part 07 | EP-01 to EP-06, EP-08 to EP-14, EP-18 and WH-1 |
 | OL-3 | about $100 a month, enforced, with tight LLM quotas | §10.4, §10.5; §6.9, §6.10; §5.11; §9.2, §9.7 | budgets reserved before a call, 3 Asks and 10 summaries a day, the cut at 100% and the stop at 120%; the residual is stated in §10.5 |
-| OL-4 | without boiling the ocean | §11.1, §11.2, §11.10, §11.11 | 47 seams, an out-of-scope list, and triggers for everything deferred |
+| OL-4 | without boiling the ocean | §11.1, §11.2, §11.10, §11.11 | 49 seams, an out-of-scope list, and triggers for everything deferred |
 | OL-5 | decomposable and buildable by the named skills | §0.2; §11.2, §11.8 to §11.10; Appendix A | one stage and one seam per build id, checked by script; the hand-off inputs of §11.10 |
 | OL-6 | a public free tier with GitHub sign-up | §8.1 to §8.3, §8.6; §10.5 | scope-free GitHub sign-in, sign-up gates, keys, per-account quotas |
 | OL-7 | US news, a 90-day window, CC-NEWS seed, Episteme later | §2.4; Part 04; §3.5 (`window_days`, default 90), §3.12; §10.2 (Q-43); §11.12 | the window is one value, 90 by default; the source port and the five switch-on steps |
@@ -1094,7 +1267,7 @@ Every obligation of [OUTLINE_TRACE.md](OUTLINE_TRACE.md) is discharged; none is 
 | D14 a 90-day window | the default; shortens, to no less than 30 without a ruling, if the corpus outgrows the VM | Q-43 |
 | K3 Episteme "replaces or joins" CC-NEWS | replaces, at once | Q-60 |
 | thesis T1, 500 ms | 1.2 s for a reranked first page | Q-50 |
-| D7 a hard ceiling | held in every modeled case, except when more than $22.93 of variable money is already spent when the GCP feed reads 100%; the worst total is then $108.07 | Q-46, Q-66; §10.5 |
+| D7 a hard ceiling | held in every modeled case, except when more than $22.93 of variable money is already spent when the GCP feed reads 100%; the worst total is then $108.07, which the operator accepted | Q-46, Q-66, Q-75; §10.5 |
 
 ## Appendix G — open measurements, and assumptions the build verifies
 
@@ -1104,7 +1277,6 @@ stage that resolves them. Where a result breaks a rule, the named section says w
 | Resolved at | Item | Section |
 |---|---|---|
 | ratification | the thresholds of GATE-G1 to GATE-G3 (Q-58) | §11.9 |
-| before M1.7 | a privacy request or legal order for a document that an earlier suppression already covers (operator) | §2.16, §3.14 |
 | M0.1 | a CPython 3.14 wheel for `google-genai` | §11.14 |
 | M0.2 | clone and drop times with the final 0001 on a CI runner | §11.14 |
 | M0.8 | whether the Voyage tokenizer ships offline; otherwise cut by words, which amends REQ-C2-07 | §5.13 |
@@ -1116,13 +1288,13 @@ stage that resolves them. Where a result breaks a rule, the named section says w
 | M1.2, M4c.5 | migration 0002, journal triggers and the gate as running code | §3.14 |
 | M3.5 | the normative cue list, from Episteme-r2 | §6.16 |
 | M3.9 | abstain floors; verbatim drops of the shipped prompt; σ of GA; sd of the Opus–Luna difference; labeler disagreement; the rerank default; whether wire and paywalled pages weaken Answer | §6.16, §10.17, §2.16 |
-| M4c.3 | Postgres memory plan and usable cache on the VM; `es-gcp-token`; the port-53 exception | §3.14, §9.15 |
-| M4c.4 | the proxy's ACME path, the nftables table, shaper and sysctls on the VM; whether the container sees the client address; uptime SSL validation; which host serves the zone (H15) | §9.15 |
-| M4c.5 | restore times; the full user-state drill; the replay margins | §3.14, §9.15 |
+| M4c.5 | the full user-state drill; the replay margins | §3.14 |
+| before H18 | which host serves the zone (H15) | §9.15 |
+| M4c.10 | Postgres memory plan and usable cache on the VM; `es-gcp-token`; the port-53 exception; the name condition on snapshot deletion; the proxy's ACME path, the nftables table, shaper and sysctls on the VM; whether the container sees the client address; uptime SSL validation; restore times | §3.14, §9.15 |
 | M4c.6 | the rebuild time after a shortened window | §3.14, §10.2 |
 | M4c.7 | VM CPU factor and backfill time; latency per mode, with REQ-C1-07's serial order; the dense leg with a cold `doc_embeddings`; ρ on the production corpus; θ and its precision; time to first served sentence; sweep cost; table sizes at a million documents; whether hosted MCP clients show structured output to the model (UNVERIFIED); Anthropic rate limits | §5.13, §6.16, §7.15, §8.14, §10.17, §3.14 |
 | first monthly review | GCP lines, snapshot churn, capper cost; whether Voyage's free tokens renew (UNVERIFIED) | §9.15, §10.17 |
 | 30 days after opening | every assumed quota, throttle and lease constant; GIN bytes, cache hit rates, Claude per-call means, traffic; match volume per monitor; the corpus share over seasons | §11.11, §10.1 |
 | H3 | Voyage's default training toggle (UNVERIFIED) | §2.16 |
 | not scheduled | overlap of declared descriptions with article openings; metered-page false positives on one publisher's pages; an upgrade of the extraction library | §2.16, §4.16 |
-| the Episteme round | owner and date of E-1 to E-5 (Q-60); stored CC-NEWS documents at the switch | §11.12 |
+| the Episteme round | owner and date of E-1 to E-5 (Q-60) | §11.12 |

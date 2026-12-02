@@ -10,7 +10,7 @@ the read predicates (Part 03 §3.5), ingest writes (Part 04), the context pack (
 (Part 07 §7.1), admission and quotas (Part 08 §8.6), budgets and evaluation gates (Part 10).
 
 Governing notes: 07_C2, as amended by 17_F2, 18_F3, 15_E1, 13_D2 and 09_C4. "O1" marks a point no note settles, decided
-here inside the existing scope.
+here inside the existing scope; "O2" one that the review decided.
 
 ## 5.1 Engine, tables, the one flag writer
 
@@ -74,7 +74,7 @@ set, are in Part 10 §10.2.
 | 8 | Rerank | §5.6.3. No transaction is open | 1.0 s |
 | 9 | Order | recency, at most 100 items, scores (§5.6.4, §5.7) | — |
 | 10 | Freeze and hydrate | one `READ COMMITTED` transaction: insert the set, read page 1 through `listable_documents`, compute `copy_count` | — |
-| 11 | Meter | Voyage tokens (§5.11) and the request (Part 08 §8.6); a metering failure is logged and never fails the search | — |
+| 11 | Meter | Voyage tokens (§5.11) and the request (Part 08 §8.6); a metering failure is logged and never fails the search, but a lost Voyage row stops further Voyage calls (§5.11.2) | — |
 
 Steps 3 and 8 stay outside the transaction because REQ-C1-07 forbids an external call while the snapshot is open.
 07_C2 §4 ran the query embedding beside the lexical leg inside it; the snapshot rule's owner governs, so the embedding
@@ -374,7 +374,7 @@ Fused order is f descending, then the representative's `document_id` ascending. 
 | Query | `q` as typed (Ask: the question) |
 | Order of checks | `rerank_enabled`; a non-empty window; the opt-out date; the Voyage budget; one `rerank_daily` unit (from M3); then the call (§5.11) |
 | Deadline | 1.0 s from the start of the call, no retry |
-| Failure | a timeout, an error, or a response that does not score every document sent leaves the fused order standing, with `rerank-skipped` |
+| Failure | a timeout, an error, or a response that does not score every document sent leaves the fused order standing, with `rerank-skipped`. An incomplete response was billed, so it is settled and keeps its `rerank_daily` unit |
 | Cost | about 13,400 tokens, $0.00027 a first page (derived, 07_C2 D9); later pages cost nothing |
 | `sort=newest` | reranks as usual, since `score` is part of the result |
 
@@ -514,25 +514,33 @@ is created as Part 06 §6.10 creates the LLM rows (O1). Caps, pacing and the emb
 |---|---|---|---|
 | 1 | rerank | `room` is below the embedding reserve | fused order, `rerank-skipped`, reason `budget` |
 | 2 | query embedding | `room` is below $0.002, one full document batch (derived: 100,000 tokens, Part 04 §4.12; O1) | served `lexical`, `retrieval-degraded` |
-| 3 | document embedding | `room` is below the next batch's estimated cost after free tokens; while a backfill is open, `room` leaves out `voyage_day` (Part 04 §4.14) | the queue pauses with an alert; documents stay lexically searchable (Part 04 §4.12) |
+| 3 | document embedding | `room` is below the next batch's estimated cost after free tokens; while a backfill is open, `room` leaves out `voyage_day` for this row only (Part 04 §4.14) | the queue pauses with an alert; documents stay lexically searchable (Part 04 §4.12) |
 
 The order protects the corpus first: query embeddings cost about $0.01 a month, rerank about three quarters of Voyage
 demand (13_D2 F7). Volume never lowers `llm_month` (18_F3 D3). Voyage checks and then commits, with no reservation, so
 the overshoot is at most the calls in flight (06_C1 D12); Voyage documents no spend cap of its own (12_D1 F12).
 
 **`rerank_daily`** (from M3; value in Part 10 §10.5) is a soft per-account allowance taken just before the rerank call,
-Ask's included, and given back when the call fails. Beyond it the page is served in fused order with `rerank-skipped`,
-reason `quota`, and status 200. Until M3 only `voyage_day` bounds rerank.
+Ask's included. It is given back only when the call leaves no `settled` row (an error, or a timeout recorded as
+`orphaned`); the non-2xx refund of Part 08 §8.6 does not apply to it, so the rebuild and the counter agree. Beyond it
+the page is served in fused order with `rerank-skipped`, reason `quota`, and status 200. Until M3 only `voyage_day`
+bounds rerank.
 
 ### 5.11.2 After a call
 
 Each call writes one `spend_calls` row (`provider` `voyage`; `feature` `embed_query`, `embed_documents` or `rerank`;
-`state` `settled`; `reserved_micro_usd` 0; `input_tokens` from `usage.total_tokens`; `document_ids` for rerank and
-documents; no text), and one statement adds the cost to the three budget rows under Part 03 §3.9's lock order. The
-cost is tokens × the price in `config/prices.toml`, rounded up to a micro-dollar. Query embeddings and reranks are
-charged from the first token; only document batches draw down `voyage_free_tokens_remaining` (Part 04 §4.12), so the
+`model`; `state` `settled`; `reserved_micro_usd` 0; `settled_micro_usd`; `budgets`; `account_id` and `key_id` of the
+caller, NULL for document embedding; `input_tokens` from `usage.total_tokens`; `document_ids` for rerank and documents;
+no text), and one statement adds the cost to the budget rows under Part 03 §3.9's lock order: `voyage_day`,
+`voyage_month` and `variable_month`, or the last two only for a batch of an open backfill, which `budgets` then names
+(O2). The cost is tokens × the price in `config/prices.toml`, rounded up to a micro-dollar. Query embeddings and reranks
+are charged from the first token; only document batches draw down `voyage_free_tokens_remaining` (Part 04 §4.12), so the
 ledger errs high. A call that times out after sending is recorded as `orphaned` at its estimated tokens, because the
 vendor may bill it (O1). Reranks that settle rebuild `rerank_daily` (Part 08 §8.6).
+
+**A lost write closes the line (O2).** The ledger is the only bound on Voyage spend (Part 10 §10.4). When the write
+fails, the process keeps the row, retries it every 10 s and alerts; until it succeeds, `room` is 0 in that process, so
+rerank, query embedding and the queue stop as §5.11.1 orders them.
 
 ### 5.11.3 What the caller sees
 
@@ -558,7 +566,7 @@ to ×2 (07_C2 §7). Voyage latencies are assumed.
 |---|---|---|---|
 | validation, authentication, quota, snapshot | — | 10 ms | assumed |
 | query embedding | — | 300 ms | assumed |
-| lexical leg at 1 M documents | 64 / 494 ms (two keywords: 72 / 1,070 ms) | 400 ms | measured, derated |
+| lexical leg at 1 M documents | 64 / 494 ms (two keywords: 72 / 1,070 ms) | 400 ms | target, assumed; below the laptop p95 of 494 ms |
 | dense leg at 1 M documents | 112–123 / 152–186 ms | 350 ms | measured, derated |
 | collapse, fusion, recency | — | 5 ms | derived |
 | rerank, 50 documents | — | 400 ms | assumed |
@@ -579,13 +587,9 @@ their sum, so the targets stand and the VM measurement decides. If `hybrid` miss
 
 ### 5.12.2 The benchmark job
 
-It builds two synthetic fixtures of 1,000,000 documents in a scratch database on the VM, reports p50 and p95 per leg
-against §5.12.1 and drops the database. The generators are seeded and committed; the data is not.
-
-| Fixture | Generator |
-|---|---|
-| lexical | articles materialized from the locator fixture (Part 11 §11.4), sentences shuffled, 30% swapped with other articles' sentences; dates uniform over the window; 150 outlets, Zipf; 123 queries: 39 headlines, 39 three-keyword, 39 two-keyword, 6 broad |
-| vectors | 1,024 dimensions; 5,000 Zipf-sized stories, each alive for a few days; document = normalized (mean + story center + noise) with decaying per-dimension variance; same-story cosine 0.75, other 0.30; 200 queries |
+It is the search part of Part 10 §10.13, run on the VM over the backfilled corpus (about 1.06 M documents), and reports
+p50 and p95 per leg against §5.12.1. No synthetic corpus is built (O2): the production corpus has the planned size and
+real text.
 
 It also runs the dense leg with `doc_embeddings` out of cache: at the planned corpus only about 37% of that table stays
 cached, so about 126 of 200 rescoring reads go to disk (derived, 13_D2 F6). If that misses the dense budget, the options
@@ -611,7 +615,7 @@ both fit.
 | REQ-C2-02 | MUST | M1 | The retrieval tables are 0001's `search_docs` (narrow, binary code), `search_text` (`tsv` with GIN, inline `tsv_head`), `doc_embeddings` (`halfvec(1024)`, PLAIN), `embedding_spaces` and `lexeme_df`. | Migration test; a schema snapshot pins types, storage and fillfactor. | 07_C2; 17_F2 X1–X6 |
 | REQ-C2-03 | MUST | M1 | The lexical leg parses with `websearch_to_tsquery('english', q)`, matches on `tsv`, ranks with `ts_rank(tsv_head, q, 1)` (never `ts_rank_cd`, never on `tsv`), breaks ties by `published_at` descending then `document_id`, and returns ≤ 200. | Fixtures for phrases, `-term` and `or`; a code check finds no `ts_rank_cd` and no ranking on `tsv`. | 07_C2 D2; 17_F2 X1 |
 | REQ-C2-04 | MUST | M1 | If AND yields fewer than 20 eligible matches and there are ≥ 3 positive free lexemes, one relaxed level adds ⌈0.6·n′⌉-of-n′ over the ≤ 8 rarest lexemes, keeping phrases and negations hard and AND hits first. | Fixture: a 12-word headline with no AND match finds its article. Known-item MRR@10 ≥ 0.80 for headlines on a committed locator fixture drawn from 01_A1's sample (text never committed). | 07_C2 D2, F4; 15_E1 D5, D6 |
-| REQ-C2-05 | MUST | M1 | Each lexical level ranks at most the 5,000 newest eligible matches; reaching the cap is counted. | A broad query on the 1 M benchmark meets the lexical budget; the counter moves. | 07_C2 D2, F5 |
+| REQ-C2-05 | MUST | M1 | Each lexical level ranks at most the 5,000 newest eligible matches; reaching the cap is counted. | A fixture with more than 5,000 matches ranks the newest 5,000, and the counter moves. | 07_C2 D2, F5 |
 | REQ-C2-06 | MUST | M1 | `lexeme_df` is rebuilt daily (a 10% sample is allowed). If it is missing, every lexeme is treated as equally rare. | Job test; relaxation still answers with an empty table. | 07_C2 |
 | REQ-C2-07 | MUST | M0 | Embeddings use `voyage-4-lite`, 1,024 dimensions, float, `input_type=document`. Input is headline, description and body (teaser-only: headline and teaser), cut at 512 tokens by the model tokenizer, one vector per document, with `input_tokens` stored from usage. | Input-builder unit test; a fake client sees ≤ 512 tokens; one row per document. | 07_C2 D3, D4; REQ-D2-14; K5 |
 | REQ-C2-08 | MUST | M1 | The dense leg takes the exact Hamming top 200 over `search_docs.code` under every request filter and rescores by cosine on `emb`, breaking ties by `document_id`. No candidate is returned on Hamming score alone. | Trace shows rescoring; a property test against a numpy brute-force reference on a small fixture. | 07_C2 D3; 17_F2 X1 |
@@ -622,17 +626,17 @@ both fit.
 | REQ-C2-13 | MUST | M1 | Fusion is integer RRF (k = 60) over lists of ≤ 200, with the top 10 of each list reserved in a window of 50, then fused order to 100, and ties broken on `document_id`. | Rare-identifier fixture (lexical rank 3 only) enters the window (REQ-A3-05). | 07_C2 D7 |
 | REQ-C2-14 | SHOULD | M1 | The recency multiplier `0.75 + 0.25·2^(−age/72 h)`, with age from `freshness.ingested_through`, applies after rerank (or to fused scores); it is off with date bounds, for similar and for `sort=newest`. Its parameters are configuration. | Unit tests; the evaluation report records the tuned values (Part 10 §10.9). | 07_C2 D8; 14_D3 D7 |
 | REQ-C2-15 | MUST | M1 | `hybrid` and `semantic` rerank the window with `rerank-3-lite` (documents ≤ 256 tokens; teaser-only: headline and teaser; every document, `ai_input = deny` included), deadline 1.0 s, no retry; on failure, deadline or budget the fused order stands with `rerank-skipped`. | Fault injection for timeout, 5xx and budget; the fake client sees ≤ 50 documents of ≤ 256 tokens. | 07_C2 D9; Q-50; Q-63 |
-| REQ-C2-16 | MUST | M1 | Every Voyage call meters `usage.total_tokens` by purpose against the global `voyage_month` budget and its paced `voyage_day` row (REQ-D2-03), inside `variable_month`. Near exhaustion: rerank off first, while the remainder is below the embedding reserve, then query embedding (lexical with `retrieval-degraded`), then the document-embedding queue pauses (documents stay lexically searchable). | A budget-boundary test walks the three stages; ledger sums equal the fake's tokens. | 07_C2; 13_D2 D5; 18_F3 D3 |
-| REQ-C2-17 | MUST | M1 | Search and similar write one frozen set (≤ 100 ids, scores, served mode, notices, parameter hash, watermark, expiry 30 min after creation, REQ-D2-10). Later pages slice it and never re-rank or call Voyage. | REQ-B1-19's test; zero Voyage calls on page 2. | 07_C2 D10; 13_D2 D9 |
+| REQ-C2-16 | MUST | M1 | Every Voyage call meters `usage.total_tokens` by purpose against the global `voyage_month` budget and its paced `voyage_day` row (REQ-D2-03), inside `variable_month`. Near exhaustion: rerank off first, while the remainder is below the embedding reserve, then query embedding (lexical with `retrieval-degraded`), then the document-embedding queue pauses (documents stay lexically searchable). A failed ledger write stops further Voyage calls until it succeeds. | A budget-boundary test walks the three stages; ledger sums equal the fake's tokens; with the ledger write failing, the next search makes no Voyage call and carries its notices. | 07_C2; 13_D2 D5; 18_F3 D3 |
+| REQ-C2-17 | MUST | M1 | Search and similar write one frozen set (≤ 100 ids, scores, served mode, notices, parameter hash, watermark, expiry 30 min after creation, REQ-D2-10). Later pages slice it and never re-rank or call Voyage. | The page-2 removal case of REQ-C2-11 and REQ-C1-23; zero Voyage calls on page 2. REQ-B1-19's remaining cases join at M2. | 07_C2 D10; 13_D2 D9 |
 | REQ-C2-18 | MUST | M2 | Similar uses the stored vector through REQ-C2-08, excludes the document and its group, has no lexical leg, rerank or recency, scores by cosine to 4 decimal places, and answers 409 `similar-not-available` while the embedding is pending. | Zero Voyage calls (REQ-B1-24); a fixture where group copies never appear; an ungrouped anchor still finds ungrouped documents. | 07_C2 D11; 17_F2 X1 |
 | REQ-C2-19 | MUST | M1 | `retrieval=lexical` makes no Voyage call. | Fake client records zero calls. | 07_C2; 04_B1 |
 | REQ-C2-20 | MUST | M1 | The same request at the same `read_model_watermark` returns the same ordered ids. | REQ-B1-21's 200-query replay with deterministic fakes. | 07_C2 D14 |
 | REQ-C2-21 | MUST | M1 | v1 has no `sections` parameter on EP-01, EP-04, Ask or Monitors; `section` stays a nullable metadata field. | OpenAPI and contract test. | 07_C2 D12; 15_E1 D2 |
 | REQ-C2-22 | MUST | M3 | Ask walks the hybrid frozen order, skipping documents that are not LLM-eligible: `ai_input = deny` counts into `ai-input-excluded`, teaser-only into `teaser-only-excluded`. It re-runs the legs with `ai_input AND NOT teaser_only` as a hard predicate if the 100 hold fewer than `max_documents` eligible. | Fixtures: denied and teaser-only documents ranked first are skipped and counted; an all-denied top 100 triggers the fallback; no teaser-only document is hydrated. | 07_C2 D13; 09_C4 D2; 17_F2 X28; Q-33 |
-| REQ-C2-23 | SHOULD | M4c | A benchmark job builds the 1 M synthetic lexical and vector fixtures (generators committed, data not) and reports p50 and p95 per leg on the VM class against §5.12.1, with a cold `doc_embeddings` pass. | The report is committed at deploy; a breach opens a graduation ticket. | 07_C2 §7; 13_D2 F6 |
+| REQ-C2-23 | SHOULD | M4c | The benchmark job of §5.12.2 reports p50 and p95 per leg on the VM, over the production corpus, against §5.12.1, with a cold `doc_embeddings` pass. | The report is committed at deploy and includes the broad two-word queries of Part 10 §10.13 against the lexical budget; a breach opens a graduation ticket. | 07_C2 §7; 13_D2 F6; §5.12.2 |
 | REQ-C2-24 | SHOULD | M1 | Query embeddings are cached in process (LRU 10,000, 24 h) by a hash of the normalized query and `space_id`; query text is never persisted. | A hit makes no Voyage call; no query-text column exists. | 07_C2 §4; Q-28 |
 | REQ-C2-25 | MUST | M1 | `score` is monotone in rank within a set in relevance order, in (0, 1], and documented as not comparable across sets; similar documents carry cosine. | Contract test over 200 fixture queries. | 07_C2 D14 |
-| REQ-C2-26 | SHOULD | M4c | Graduation. **Dense:** when VM p95 exceeds 350 ms or the corpus passes 1.5 M, add HNSW on the `halfvec(512)` prefix for requests with ≥ 150,000 eligible rows (relaxed iterative scan), keeping the exact path below that and as the under-fill fallback. **Lexical:** when VM p95 exceeds 400 ms or the BM25 gap is ≥ 0.03 (REQ-D3-15), spike `pg_textsearch`. | The graduation map (Part 11 §11.11) lists both; an under-fill test for the HNSW path. | 07_C2 D1, D3; 14_D3 D7; 15_E1 D15 |
+| REQ-C2-26 | SHOULD | M4c | Graduation. **Dense:** when VM p95 exceeds 350 ms or the corpus passes 1.5 M, add HNSW on the `halfvec(512)` prefix for requests with ≥ 150,000 eligible rows (relaxed iterative scan), keeping the exact path below that and as the under-fill fallback. **Lexical:** when VM p95 exceeds 400 ms or the BM25 gap is ≥ 0.03 (REQ-D3-15), spike `pg_textsearch`. | The graduation map (Part 11 §11.11) lists both triggers. | 07_C2 D1, D3; 14_D3 D7; 15_E1 D15 |
 | REQ-C2-27 | MUST | M0 | Teaser-only documents (Q-33) build `tsv`, `tsv_head`, embedding input and rerank text from headline and teaser only. | Fixtures (AP dateline; `isAccessibleForFree:false`): no body tokens in any of the four. | 07_C2; Q-33 |
 | REQ-C2-28 | SHOULD | M3 | Rerank is on by default only if evaluation measures ≥ +0.03 nDCG@10 over fused order, by the corrected estimator of REQ-D3-13 and REQ-F3-12. | The evaluation report (Part 10 §10.9). | 07_C2 D9; 18_F3 D4; Q-50 |
 

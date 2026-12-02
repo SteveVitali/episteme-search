@@ -49,7 +49,7 @@ Everything after an `Observation` is shared (`es/ingest/`). No module of `es/ing
 | Adapter | S1 discover | listings → `ingest_files` rows and `ingest_file` jobs | 4.3 | worker scheduler |
 | | S2 stream | one WARC file in byte-range segments → response records | 4.4 | worker reader thread |
 | | S3 pre-filter | host → registry row | 4.5 | worker reader thread |
-| | S4 extract | HTML → `Observation` (fields, transient body, signals, origin) | 4.6, 4.7 | offline extraction child |
+| | S4 extract | HTML → `Observation` (fields, transient body, signals, origin) | 4.6, 4.7 | `extract` service |
 | Pipeline | P1 identity | `canonicalize()` → `url_key`, `url_key_hash`, `document_id` (03 §3.3) | 4.8 | worker |
 | | P2 admit | outlet, language, length, window, suppression, index axis | 4.5 | worker |
 | | P3 rights | `content_class`, `teaser_reason`, `ai_input` and basis, blurb fields | 4.10 | worker |
@@ -64,7 +64,7 @@ Each step is idempotent on a natural key:
 |---|---|---|
 | `ccnews_list` | `ccnews_list:<UTC hour>` | 10 |
 | `ingest_file` | the WARC path | 10 live; 100 backfill |
-| `embed` | `embed:<first document_id>:<n>`, where n counts the finished or dead embed jobs of that first document | as the file that queued it |
+| `embed` | `embed:<first document_id>:<n>`, where n is 1 + the largest suffix among that document's terminal embed jobs (succeeded, failed, dead, cancelled), or 0 with none | as the file that queued it |
 | a document | `url_key_hash` (unique) | — |
 | a vector | `doc_embeddings.document_id` | — |
 
@@ -80,7 +80,7 @@ CC-NEWS except `origin_*`, so a sequenced feed can replace or join it.
 | Stage | Difference |
 |---|---|
 | P1 | re-canonicalized unless `urlCanonVersion = url_canon/1`; Episteme's id is kept, and a matching CC-NEWS id becomes a `document_aliases` row |
-| P2 | the outlet is found by `episteme_source_id`; the language and length checks are unchanged |
+| P2 | the outlet is found by `episteme_source_id`; the language and length checks are those of 4.5, which an observation without a body meets on its title and description |
 | P3 | Episteme's rights block is combined with the page signals, most restrictive (02 §2.5); no `bodyRef` or a non-free `access` → `teaser_only`, reason `adapter` |
 | P4 | a supplied Simhash is recorded, not trusted; sketches are recomputed from the delivered body; the guard of 4.6 still runs |
 | Tombstones | a `remove` suppression with Episteme's stated basis (02 §2.8) |
@@ -146,10 +146,10 @@ in scope (measured). Registry version 2 adds the `marketbeat.com` denylist row (
 | # | Check | Rule | Counter | Measured |
 |---|---|---|---|---|
 | 1 | outlet | the outcome above, re-checked against the current registry version | `denylisted`, `crawl_blocked` | — |
-| 2 | language | `py3langid` on the first 2,000 characters of the body returns `en`; title plus body when the body has fewer than 200 characters | `not_english` | agrees with the declared language on 99.5% |
-| 3 | length | at least 100 words of extracted body, for every content class | `too_short` | removes 22% of allowlisted English pages, mostly repeated audio teasers |
+| 2 | language | `py3langid` on the first 2,000 characters of the body returns `en`; title plus body when the body has fewer than 200 characters; title plus description when `body_text` is null | `not_english` | agrees with the declared language on 99.5% |
+| 3 | length | at least 100 words of extracted body, for every content class; not applied when `body_text` is null, which CC-NEWS never sends (O2) | `too_short` | removes 22% of allowlisted English pages, mostly repeated audio teasers |
 | 4 | window | `published_at + search_window() > now() + interval '1 hour'` (03 §3.5) | `stale` | 0.25% of documents |
-| 5 | suppression | no active `remove` suppression covers the `url_key_hash`, the host or the id (02 §2.8) | `suppressed` | — |
+| 5 | suppression | no active `remove` suppression covers the `url_key_hash`, the host or the id (02 §2.8); repeated under the rights lock (4.13) | `suppressed` | — |
 | 6 | index axis | no `Content-Signal` `search=no` or `index=no` on the outlet row or the page | `index_no` | 0 outlets |
 
 `search_window()` is the only reader of `window_days`. The window check is taken with the value current when the batch
@@ -186,19 +186,21 @@ stored, and it is embedded and sketched on title plus description. On the sample
 video pages whose body is the site menu (measured). Without the guard, navigation menus enter the index and the
 duplicate groups.
 
-**Sandbox.** The reader passes `(uri, headers, payload)` to a spawned child and receives an `Observation`.
+**Sandbox.** The reader passes `(uri, headers, payload)` over a Unix socket to the `extract` service (03 §3.1), whose
+spawned child returns an `Observation`. A native bug in `lxml` or `libxml2` is therefore met in a container that holds
+no secret and has no network; the audit hook is a second line.
 
 | Property | Value |
 |---|---|
+| Container | `network_mode: none`, read-only, all capabilities dropped, its own uid, no `/run/es` mount; the socket is its only link |
 | Environment | empty: no database address, no keys |
 | Audit hook | refuses `socket.connect`, `subprocess`, `os.system`, `os.exec*`, `os.posix_spawn` and `ctypes.dlopen` |
 | Limits | `RLIMIT_AS` 1 GiB; 10 CPU-seconds a record |
 | Recycling | every 5,000 records |
-| Crash or hang | the batch is re-run record by record; the fatal record is skipped and counted with its offset (`extract_error`) |
+| Crash or hang | the batch is re-run record by record; the fatal record is skipped and counted with its offset (`extract_error`). An unreachable socket fails the batch, which the queue retries |
 
-The child is an ordinary process of the worker image. It becomes a container without a network if an `lxml` or
-`libxml2` advisory affects HTML parsing, and the guard's thresholds are reviewed if one outlet's failure rate passes
-50% on non-video pages.
+The worker trusts nothing in an `Observation` beyond its types and bounds. The guard's thresholds are reviewed if one
+outlet's failure rate passes 50% on non-video pages.
 
 ## 4.7 Metadata and named clocks
 
@@ -395,16 +397,16 @@ Runs in the worker's embed slot (03 §3.8). The input text, its 512-token cut, t
 |---|---|
 | Opt-out gate | the slot runs no Voyage call until `policy_config.voyage_training_opt_out_at` is set (02 §2.10); documents stay `pending`. The fake client has no gate |
 | Queue | embed jobs of 128 documents at most, over the documents that need a vector, in `first_seen_at` order |
-| Needs a vector | `pending`, or `live` with `search_docs.space_id` NULL (index `search_docs_unembedded`: published lexical-only, or changed materially); `embed_failed_at` not set |
+| Needs a vector | `pending`, or `live` with `search_docs.space_id` NULL (index `search_docs_unembedded`: published lexical-only, or changed materially); `embed_failed_at` not set; `rights_signals` not NULL (03 §3.5) |
 | Request size | at most 128 documents and 100,000 estimated tokens (characters ÷ 5); the provider's limits are 1,000 texts and 1 M tokens |
 | Pacing | at most 4 M tokens and 200 requests a minute (Tier 1 documents 16 M and 2,000) |
 | Retries | 429, 5xx and 30 s timeouts: full jitter, base 1 s, cap 60 s, 6 tries; then the queue retries the job |
 | 400 | bisect the batch; the document that still fails gets `embed_failed_at` |
 | Lexical-only | a 6-hour sweep (assumed) publishes `pending` documents without a vector; a later vector bumps `ingest_seq` (03 §3.5) |
-| Writes | `doc_embeddings` `ON CONFLICT (document_id) DO UPDATE` with `input_tokens`, `source_sha256`, `source_simhash64`; `search_docs.space_id` and `code`; then publish, taking the clock first (03 §3.4). One transaction; a document whose `body_sha256` changed since the request is left unembedded |
+| Writes | `doc_embeddings` `ON CONFLICT (document_id) DO UPDATE` with `input_tokens`, `source_sha256`, `source_simhash64`; `search_docs.space_id` and `code`; then publish, taking the clock first (03 §3.4). One transaction, in which 03 §3.10's locking read drops two kinds of document: one deleted since the request, and one whose `body_sha256` changed, which stays unembedded and is taken again. The rest of the batch is written |
 | `input_tokens` | the document's share of the batch's reported usage, in proportion to local token counts |
 | Spend row | one `spend_calls` row a batch, feature `embed_documents` |
-| Budget | before each batch, check `voyage_month`, `variable_month` and, except while a backfill is open (4.14), `voyage_day`; a refusal stops embedding and alerts, and the documents go lexical-only. The order when money runs short is rerank, then query embedding, then this queue (05 §5.11) |
+| Budget | before each batch, check `voyage_month`, `variable_month` and, except while a backfill is open (4.14), `voyage_day`, and commit the cost to the budgets so checked; a refusal stops embedding and alerts, and the documents go lexical-only. The order when money runs short is rerank, then query embedding, then this queue (05 §5.11) |
 | Free tokens | `instance_state.voyage_free_tokens_remaining` is seeded at deploy with what is left of the account's 200,000,000 (10 §10.4; evaluation spends from the same allowance) and falls by each batch's reported usage; a missing key reads as 0, so cost is never under-counted. Cost accrues at $0.02 per million only after it reaches 0. The allowance is assumed to be one-time |
 
 A crash pays again for at most one batch. A full re-embed of the corpus costs 371 M tokens, $7.41 (derived, 13_D2); the
@@ -412,9 +414,10 @@ switch rules are 05 §5.3.
 
 ## 4.13 Batches, restart and counters
 
-**The batch transaction (P5)** is one transaction: fence the job (03 §3.8); insert `documents`, `document_texts`,
-`search_text`, `search_docs` (`listable` false) and `dedup_sketches`; write review pairs and group changes; add the
-counters; set `resume_offset`; commit. A batch is one segment of 4.4.
+**The batch transaction (P5)** is one transaction: fence the job (03 §3.8); take the rights lock shared and then re-read
+the active suppressions and the outlets' flags, dropping or restricting documents by what they now say (02 §2.8); insert
+`documents`, `document_texts`, `search_text`, `search_docs` (`listable` false) and `dedup_sketches`; write review pairs
+and group changes; add the counters; set `resume_offset`; commit. A batch is one segment of 4.4.
 
 | Failure | Behavior |
 |---|---|
@@ -450,14 +453,14 @@ record once.
 |---|---|
 | Scope | every listed file whose name time lies within `window_days` of the start (1,071 files, about 1.15 TB at the default `window_days`: files counted, bytes derived) |
 | Skipped before extraction | a document whose head's date shows it is already out of the window |
-| Seeding | an `es-admin` command writes the files and their jobs at priority 100, records the two polled months' files outside the window as `skipped` (`before_window`), and then enables the `ccnews_list` schedule; the first poll therefore adds no old file at priority 10 |
+| Seeding | `es-admin backfill seed` (08 §8.12) writes the files and their jobs at priority 100, records the two polled months' files outside the window as `skipped` (`before_window`), and then enables the `ccnews_list` schedule; the first poll therefore adds no old file at priority 10 |
 | Order | newest file first, so recent weeks become searchable first |
 | Concurrency | two streams and two extraction children before launch; one and one afterwards |
-| Embedding | about 371 M tokens: $3.41 after a full free allowance, about $5.67 after the evaluation snapshot's share of it, at most $7.41 (derived, 10 §10.4) |
-| Money | an open backfill is exempt from `voyage_day`, not from `voyage_month` or `variable_month` (10 §10.4) |
+| Embedding | about 371 M tokens: $3.41 after a full free allowance, about $5.10 after the evaluation snapshot's share of it, at most $7.41 (derived, 10 §10.4) |
+| Money | while a backfill is open, batches are neither checked against nor committed to `voyage_day`; `voyage_month` and `variable_month` bind as always (10 §10.4) |
 | Duration | about 20.5 h (derived; figures in 10 §10.3), which needs 15.6 MB/s sustained (assumed) |
 | Open | from the seed until every backfill file is `done`, `skipped` or `failed`, nothing is `pending`, and no document of those files awaits a first vector (`embed_failed_at` excepted) |
-| Done | open ends with no `failed` file. A `failed` file is re-run or recorded as skipped by the operator. The launch gate waits for it (11 §11.9) |
+| Done | open ends with no `failed` file. A `failed` file is re-run (`backfill seed --file <path>`) or recorded as skipped (`ingest-file skip <path>`) by the operator. The launch gate waits for it (11 §11.9) |
 | Recovery | re-run from the restored cursors; results are identical |
 | Over 72 h | the launch gate waits; the VM is not resized without an operator ruling (Q-43) |
 
@@ -490,7 +493,7 @@ says; the final text is the row in 4.16.
 | A3-06 | no result on a compressed score alone | 05 §5.3; 10 §10.9 |
 | A3-07 | every vector names its space | 05 §5.3 |
 | A3-10 | `prompt_rights` on the one Claude function | 06 §6.1; 02 §2.5 |
-| A3-11 | the display ceiling ships at 0 | 02 §2.1 |
+| A3-11 | no response carries article text | 02 §2.1 |
 | A3-12 | citations are server pack ids; abstain without evidence | 06 §6.3, §6.4 |
 | A3-13 | article text is untrusted data | 06 §6.11 |
 | A3-14 | reserve the worst case, then settle | 06 §6.9 |
@@ -531,12 +534,12 @@ says; the final text is the row in 4.16.
 | REQ-A3-08 | SHOULD | M0 | A new capture of a known `url_key` is classified identical, cosmetic (Simhash distance ≤ 3) or material against the capture last embedded; only material change re-embeds and invalidates the summary cache. | Fixtures for each class; the Voyage call count stays flat on a cosmetic recapture. | 03_A3; 4.9 |
 | REQ-A3-09 | MUST | M0 | Rights signals (`Content-Signal`, TDMRep with meta over header, RSL) are parsed per page and per registry row and composed most-restrictive per axis, each axis from its own signals. Named AI-crawler groups, TDMRep and `use=` are recorded only. The effective permission resolves document → outlet → rights-class default, fail-closed. | The ported parser cases; an unclassified outlet resolves `ai_input` to deny. | 03_A3; Q-34; Q-42; 08_C3 D9 |
 | REQ-A3-10 | MUST | M3 | The one function that calls Claude requires a `prompt_rights` argument (per-block attributions or an explicit no-document declaration) and refuses before any budget reservation if it is missing, empty or contains a deny. | A CI check fails on a call path without it; a fixture with one opted-out document is refused with no provider call. | 03_A3; 06 §6.1 |
-| REQ-A3-11 | MUST | M1 | The display boundary emits verbatim article text only up to an effective ceiling that ships at 0 and can be raised only by a versioned record of an operator ruling (Q-40). | No response field carries article text; a placeholder sign-off fails the deploy check. | 03_A3; 02 §2.1 |
+| REQ-A3-11 | MUST | M1 | No response field carries article text, and no configuration raises this (K4). | The schema test of REQ-B2-01 and the canary of REQ-B2-02. | 03_A3; Q-40; 02 §2.1 |
 | REQ-A3-12 | MUST | M3 | Answer citations resolve to server-issued context-pack ids; unresolvable markers and links are removed; with no usable evidence the server answers "insufficient evidence" without calling Claude. | A fabricated marker is stripped; an empty retrieval makes no Claude call. | 03_A3; 06 §6.3, §6.4 |
 | REQ-A3-13 | MUST | M3 | Article text in prompts is delimited untrusted data under a policy prompt that precedes any caller text. | A prompt-injection fixture does not change the system behavior or the cited set. | 03_A3; 06 §6.11 |
-| REQ-A3-14 | MUST | M3 | Before each Claude call the worst-case cost (thinking counted as output) is reserved against the key's quota, the monthly LLM budget and the overall cap in one transaction; the call is refused if any would be exceeded; the reservation settles from reported usage. | A concurrency test at the cap boundary never exceeds it; settled ≤ reserved on every call. | 03_A3; 06 §6.9 |
-| REQ-A3-15 | MUST | M3 | Usage is an append-only ledger with a deterministic dedup id and no request content; counters are derived and rebuildable; quota checks read the durable counter; unserved (non-2xx) calls never count. | Rebuilding counters from the ledger reproduces them; a 4xx leaves usage unchanged. | 03_A3; 03 §3.9 |
-| REQ-A3-16 | MUST | M3 | Every mutating POST accepts `Idempotency-Key` with Episteme's semantics (replay; 422 on a different body; 409 while in flight; 24 h retention), stored per REQ-F2-09. | A chaos test that retries creates through injected timeouts yields one resource. | 03_A3; 15_E1 D2; Q-65; 17_F2 |
+| REQ-A3-14 | MUST | M3 | Before each Claude call the worst-case cost (thinking counted as output) is reserved against `llm_day`, `llm_month` and `variable_month` in one transaction (06 §6.9); the call is refused if any would be exceeded; the reservation settles from reported usage. The account's unit quota is taken separately before it and refunded when the reservation fails (06 §6.10). | A concurrency test at the cap boundary never exceeds it; settled ≤ reserved on every call; a refused reservation leaves the unit quota unchanged. | 03_A3; 09_C4; 17_F2; 06 §6.9, §6.10 |
+| REQ-A3-15 | MUST | M3 | Usage is an append-only ledger with a deterministic dedup id and no request content; counters are derived and rebuildable; quota checks read the durable counter; unserved (non-2xx) calls never count, except a summary 409 after its own paid call (01 §1.11). | Rebuilding counters from the ledger reproduces them; a 4xx without a paid call leaves usage unchanged. | 03_A3; 03 §3.9; 06 §6.8 |
+| REQ-A3-16 | MUST | M3 | Every mutating POST accepts `Idempotency-Key` with Episteme's semantics (replay; 422 on a different body; 409 while in flight; 24 h retention), stored per REQ-F2-09. | A chaos test that retries creates through injected timeouts, and through a kill between the resource's commit and its record's completion, yields one resource. | 03_A3; 15_E1 D2; Q-65; 17_F2 |
 | REQ-A3-17 | MUST | M0 | Background work runs from a Postgres-backed queue with leases and generation fencing; every step is idempotent on a natural key; a cancel or disable is read by the next step. | Kill a worker mid-batch and restart: each document is ingested and embedded once. | 03_A3; 4.2; 03 §3.8 |
 | REQ-A3-18 | MUST | M4a | Monitors evaluate on the ingest sequence, not wall-clock windows, and keep a per-monitor seen-set so no document is delivered twice. | A late-ingested match is delivered once; a replayed evaluation delivers nothing new. | 03_A3; 07 §7.2 |
 | REQ-A3-19 | MUST | M4a | Webhooks are HMAC-SHA256 signed with a per-monitor secret shown once; URLs must be https without user info; the SSRF guard runs at creation and after DNS resolution at send time. | Private, loopback, link-local and metadata addresses, and a DNS name that resolves to one, are refused. | 03_A3; 07 §7.5, §7.6 |
@@ -558,7 +561,7 @@ says; the final text is the row in 4.16.
 | REQ-C3-05 | MUST | M0 | Admission follows 4.5, with `published_at + search_window() > now() + 1 h` as the window rule; each rejection is counted under its first failing reason. | One fixture per reason, at `window_days` 90 and 60. | 08_C3 D4; 18_F3 |
 | REQ-C3-07 | MUST | M0 | `trafilatura==2.0.0` with `default-v1`, hash-locked; `extraction_vid` on every document; the benchmark gate in CI for every vid in use. | A committed gate result per vid; a version change without a new vid fails. | 08_C3 D5 |
 | REQ-C3-08 | MUST | M0 | The content-quality guard of 4.6 runs on every body; a failure gives `teaser_only` with reason `extraction`. | A recorded menu-only video page fails and stores no body; an article passes. | 08_C3 D5 |
-| REQ-C3-09 | MUST | M0 | The extraction child runs as 4.6 says: spawned with an empty environment, under the audit hook, with memory and CPU limits and recycling; a poison record is skipped with its offset. | `socket.connect` in the child is refused; a looping fixture is killed and counted; the environment holds no secret. | 08_C3 D5 |
+| REQ-C3-09 | MUST | M0 | The extraction child runs as 4.6 says: spawned with an empty environment, under the audit hook, with memory and CPU limits and recycling, in the `extract` service of 03 §3.1; a poison record is skipped with its offset. | `socket.connect` in the child is refused; with the hook disabled, opening any secret path and connecting out both fail; a looping fixture is killed and counted; the environment holds no secret. | 08_C3 D5; 4.6 |
 | REQ-C3-10 | MUST | M0 | Metadata and named clocks follow 4.7, including the named-meta date rungs and `first_seen_at` from the first capture. | Fixtures for each date source, naive, date-only, future-dated, URL and crawl cases; a backfilled fixture keeps its WARC-Date. | 08_C3 D6 |
 | REQ-C3-11 | MUST | M0 | `url_canon/1` per 4.8, as one function for ingest and EP-03. | The ported `UrlCanonicalizerSpec` cases match; EP-03 resolves a tracking-parameter URL. | 08_C3 D7 |
 | REQ-C3-12 | MUST | M0 | The dedup ladder per 4.9: `dedup@1` seeds as configuration, rung 3 cross-outlet only, stars and the election key, the teaser and guard rules, review pairs recorded and never linked. | An AP story on three stations forms one group; menu pages and one outlet's template pages do not link; a quote-sharing pair does not link; a review pair writes a row. | 08_C3 D8 |
@@ -567,7 +570,7 @@ says; the final text is the row in 4.16.
 | REQ-C3-15 | MUST | M1 | Embedding per 4.12: blocked until the opt-out is recorded, the 512-token input of 05 §5.3, batch limits, pacing, retries, 400 bisection, idempotent writes to `doc_embeddings` (`ON CONFLICT (document_id)`), spend rows, the free-token counter, and the budget stop. | Fake-client tests for each behavior; a second run over the same documents writes no second row. | 08_C3 D10; 07_C2 D4; 17_F2 X2 |
 | REQ-C3-16 | MUST | M0 | Each batch commits in one fenced transaction with rows, counters and resume offset (4.13). | A killed-and-resumed run equals an uninterrupted one in rows, ids and counters. | 08_C3 D12 |
 | REQ-C3-17 | MUST | M0 | The per-file counters of 4.13 are stored and exported as metrics; there is no candidate counter. | A metrics test after a fixture run. | 08_C3 D12; Q-51 |
-| REQ-C3-18 | MUST | M4c | The backfill per 4.14, over `window_days` of files, with progress reporting; the launch gate waits for it. | A three-file recorded backfill gives the same rows forwards and backwards, the fixture holding neither exception of 4.9. | 08_C3 D11; 18_F3 |
+| REQ-C3-18 | MUST | M4c | The backfill per 4.14, over `window_days` of files, with progress reporting; the launch gate waits for it. | A three-file recorded backfill gives the same rows forwards and backwards, outside the two exceptions of 4.9. For those: a recaptured `url_key` ends with the later capture's text and the earliest `first_seen_at` in both orders (its id may differ), and a document that matches two groups joins one and never merges them. | 08_C3 D11; 18_F3; S-158 |
 | REQ-C3-19 | MUST | M4c | A fixture benchmark prints CPU per file and per page on the deployed VM; the worksheet takes its output. | The runbook records the VM's numbers. | 08_C3 D13 |
 | REQ-C3-20 | SHOULD | M1 | `freshness.ingested_through` and the 6-hour `ccnews_stalled` alert (4.3). | Clock fixtures. | 08_C3 D2 |
 | REQ-C3-21 | SHOULD | M0 | Registry version 2 adds `marketbeat.com` to the denylist (Q-31) and changes nothing else. | The row exists; the in-scope count stays 426. | 08_C3 D4; 15_E1 D2 |

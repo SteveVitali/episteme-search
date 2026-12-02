@@ -238,9 +238,18 @@ CREATE TABLE audit_log (
   at timestamptz NOT NULL DEFAULT now(), audit_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   actor text NOT NULL, action text NOT NULL, object_kind text NOT NULL, object_id text NOT NULL,
   old_value jsonb, new_value jsonb);
+-- Append-only, with two exceptions: the retention purge deletes; and (Q-73) the pointer columns of a suppression may
+-- turn NULL, and nothing else may change, while a privacy request or a legal order holds the same scope_hash.
 CREATE FUNCTION forbid_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF current_setting('app.retention_purge', true) = 'on' AND TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  IF TG_TABLE_NAME = 'suppressions' AND TG_OP = 'UPDATE' THEN
+    IF to_jsonb(NEW) = to_jsonb(OLD) || '{"origin_path":null,"origin_offset":null,"origin_length":null}'
+       AND EXISTS (SELECT FROM suppressions s WHERE s.scope_hash = OLD.scope_hash AND NOT s.is_lift
+                     AND s.basis IN ('privacy_request','legal_order')) THEN
+      RETURN NEW;
+    END IF;
+  END IF;
   RAISE EXCEPTION '% is append-only', TG_TABLE_NAME;
 END $$;
 CREATE TRIGGER suppressions_append_only BEFORE UPDATE OR DELETE ON suppressions

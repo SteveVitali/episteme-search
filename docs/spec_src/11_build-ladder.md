@@ -2,8 +2,8 @@
 
 This part fixes the order of the build, how each step is proved, what only the operator can do, the three gates, and
 what happens after launch when a limit is reached. Base note: 15_E1, amended by 16_F1 (D1, D9 to D12), 17_F2 (F1) and
-18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70 and Q-71. "O1" marks a point
-that no note settles and the synthesis decided.
+18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70, Q-71 and Q-76. "O1" marks a
+point that no note settles and the synthesis decided; "O2" one the review decided.
 
 **Owned here:** the stages, the seams, the repository layout with its import and clock rules, the test layers, fixture
 classes and fakes, the contract-test and canary rules, the CI jobs, migration ownership, the HUMAN rows, GATE-G1 to
@@ -36,7 +36,7 @@ applied`.
 | **M3** generation | M2. For the evaluation tickets: H6 and H7 |
 | **M4a** monitors, MCP | GATE-G2 |
 | **M4b** accounts, console, legal | M4a, because the console lists monitors and MCP shares the admission order |
-| **M4c** deploy, operations, launch | M4b and H2's `production` environment; H8 before M4c.1, H11 and H12 before M4c.3, H15 before the first proxy start in M4c.4; H13 and H14 before GATE-G3 |
+| **M4c** deploy, operations, launch | M4b and H2's `production` environment; H8 before M4c.1; H11, H12 and H15 before H18, the first deploy; H18 before M4c.10; H19 before M4c.7; H13 and H14 before GATE-G3 |
 
 | Stage | Exit: all hold |
 |---|---|
@@ -69,8 +69,63 @@ These placements are the ones a naive reading gets wrong; the index script of RE
 | M4b | REQ-C6-33 | the merge-key lint |
 | M4c | REQ-B2-23, B2-32, C1-30, D1-01, D1-30 to D1-32, D2-09 | need the deployed VM, its backups or its proxy |
 
-Tests that cross surfaces (REQ-B1-03, -19, -44, REQ-B2-02, -19, REQ-F2-13) keep their first stage and gain a case when
-each later surface lands, by the rule of REQ-E1-08 (§11.5).
+**Clauses that close later (O2).** An acceptance clause that names a surface, a vendor run or a live host that a later
+seam builds is discharged by that seam. The id keeps its stage and its seam, and the open clause is not a deferral: a
+gate waits for the closing seam only when that seam precedes it. The clauses known now follow; `check_spec.py` reads the
+table. A clause found later joins it under `## Spec amendments applied`.
+
+| Id | Clause | Closes at |
+|---|---|---|
+| REQ-B1-03 | the matrix row of each later endpoint; MCP tools | M2.1, M2.2, M3.2, M3.5, M3.7, M4a.1, M4a.5 |
+| REQ-B1-44 | each later endpoint; MCP; monitors | M2.1, M2.2, M3.2, M3.5, M3.7, M4a.1, M4a.5 |
+| REQ-B1-19 | the Ask, EP-13 and pending-webhook cases | M3.5, M4a.2, M4a.4 |
+| REQ-B2-02 | each later endpoint, MCP tool and webhook | M2.1, M2.2, M3.5, M3.7, M4a.2, M4a.4, M4a.6 |
+| REQ-B2-19 | each later path | M2.1, M2.2, M3.5, M3.7, M4a.2, M4a.4, M4a.5 |
+| REQ-F2-13 | the monitor shapes | M4a.2 |
+| REQ-C1-04 | one WARC record ingested into two databases | M0.8 |
+| REQ-A2-10 | every stored document resolves | M0.8 |
+| REQ-C3-11 | EP-03 | M2.1 |
+| REQ-B2-07 | the answer for a pending document | M2.1 |
+| REQ-B2-12 | the purge lag | M1.7 |
+| REQ-B2-13 | the operator command; the next read shows no summary | M1.3, M3.7 |
+| REQ-C1-26 | sketches gone at 7 days | M1.7 |
+| REQ-C1-27 | the workload over idempotency records and monitors | M3.2, M4a.1 |
+| REQ-A3-04 | the cached hit that becomes a miss | M1.6 |
+| REQ-C2-11 | page 2 of an earlier set | M1.6 |
+| REQ-C2-16 | the rerank stage | M1.6 |
+| REQ-A3-24 | rerank and EP-01 notices | M1.6 |
+| REQ-B1-22 | EP-01; the Ask cases | M1.6, M3.5 |
+| REQ-D2-03 | rerank stops first | M1.6 |
+| REQ-C1-08 | the fake Claude cases | M3.5 |
+| REQ-B2-20 | the idempotent replay that cites a removed document | M3.2 |
+| REQ-C6-22 | the ledger's id; the MCP twin | M3.1, M4a.5 |
+| REQ-F3-03 | EP-02 to EP-06; monitors | M2.1, M2.2, M3.5, M3.7, M4a.2 |
+| REQ-D3-03 | σ of GS-T; σ of GA | M1.9, M3.9 |
+| REQ-C4-05 | the calibration report | M3.9 |
+| REQ-B2-33 | tool descriptions, docs, terms | M4a.6, M4b.3, M4b.4 |
+| REQ-C5-17 | the alert policy | M4c.3 |
+| REQ-C2-09 | ρ on the production corpus | M4c.7 |
+| REQ-D3-14 | ρ on the production corpus | M4c.7 |
+| REQ-D1-03 | the live capper test | M4c.10 |
+| REQ-D1-05 | the post-provision check | M4c.10 |
+| REQ-D1-16 | the probe through the public name | M4c.10 |
+| REQ-D1-21 | the age of the oldest snapshot | M4c.10 |
+| REQ-D1-23 | the first drill's record | M4c.10 |
+| REQ-D1-28 | the drill reboot | M4c.10 |
+| REQ-F1-03 | the serial after a deploy, a reload and a reboot | M4c.10 |
+| REQ-F1-04 | both probes recorded | M4c.10 |
+| REQ-F1-05 | the outside scan | M4c.10 |
+| REQ-F1-06 | the clauses on the VM | M4c.10 |
+| REQ-F1-17 | the clauses on the VM | M4c.10 |
+| REQ-F1-21 | a daily `probe.ok` line | M4c.10 |
+| REQ-D1-33 | the Voyage limits after the backfill | M4c.7 |
+| REQ-E1-14 | the readout of GATE-G3 | M4c.7 |
+| REQ-C4-29 | the first month's record | M4c.8 |
+| REQ-D2-11 | the first month's record | M4c.8 |
+
+**Landing on `main` (O2).** Pull requests of the chain land oldest first, when green, while the build runs; the operator
+or the operator's merge tool does it, never a ticket. The chain is on `main` at every stage exit, before M1.10 and
+before M4c.4, because `images`, `nightly`, the replay cache and the deploy run there (§11.6).
 
 **Why:** M4 is cut in three so that a checkpoint precedes the deploy, and no deploy happens before M4c because an early
 VM would cost about $15 a week (derived, 15_E1 D1) and need operations before there is a product.
@@ -82,7 +137,8 @@ sits in exactly one seam of its stage. Where two seams share a decision, the ear
 without the `REQ-` prefix.
 
 **Kinds:** d, deterministic acceptance; ag, runs with real vendors and operator time; sk, skeleton whose body is written
-after its gate; ⊕, merge target at `coarse`.
+after its gate; ⊕, merge target at `coarse`. The order of the rows is the order of work; a seam number only names it
+(O2).
 
 | Seam | Scope | Ids | Kind |
 |---|---|---|---|
@@ -91,19 +147,19 @@ after its gate; ⊕, merge target at `coarse`.
 | M0.3 | Queue and worker | A3 17 · C1 11 | d ⊕ M0.2 |
 | M0.4 | Registry and rights resolution | A1 07 · A2 01–03, 05, 07, 09 · A3 09 · B2 07, 09, 12–17 · C1 09, 10 · C3 13, 21 | d |
 | M0.5 | Discovery, ranged reader, pre-filter, fixture generator, fixture server, locator tool | A1 01, 02 · C3 02–05 · E1 05 | d |
-| M0.6 | Extraction child, guard, metadata and clocks, `extraction-gate` | A1 03 · A3 25, 28 · C3 07–10 | d |
+| M0.6 | `extract` service, guard, metadata and clocks, `extraction-gate` | A1 03 · A3 25, 28 · C3 07–10 | d |
 | M0.7 | `url_canon/1` and the dedup ladder | A1 04, 06 · A3 01, 02, 08 · C3 11, 12 | d |
 | M0.8 | P1–P6, source port, embedding stage on FakeVoyage, counters, fakes | A1 05, 10 · A3 29 · B2 41 · C1 05, 20, 21 · C2 07, 27 · C3 01, 14, 16, 17 · E1 06, 15 | d |
 | M0.9 | Evaluation skeleton, shared guard normalizer | D3 02, 04, 05, 08, 20, 26 · F3 08, 17 | d |
 | M1.1 | API framework, endpoint registry, EP-16, EP-17, contract tests | A3 20, 21 · B1 01, 04–07, 09–14, 43 · C2 21 · C6 22 · E1 07 | d |
 | M1.2 | Keys, scopes, roles (0002), throttles, GCRA, client IP, redaction | B1 02, 03, 44 · C1 22 · C6 09, 10, 12, 15–18 · F1 08–10, 12 · F2 11 | d |
-| M1.3 | Projection, blurb switch (off), audited `policy set`, canary harness | A3 11 · B1 15, 16 · B2 01–03, 06, 37, 42 · E1 08, 17 | d ⊕ M1.7 |
+| M1.3 | Projection, blurb switch (off), audited `policy set`, canary harness | A3 11 · B1 15, 16 · B2 01–03, 06, 37, 42 · E1 08, 17 | d |
 | M1.4 | Retrieval tables, the `listable` writer, lexical leg | A3 04 · C2 02–06, 11 · F2 03, 13 | d |
 | M1.5 | Voyage client, embedding worker, dense leg, Voyage budget | A3 06, 07, 24 · B1 22 · B2 26 · C2 08, 16, 19, 24 · C3 15 · D2 03 | d |
 | M1.6 | Collapse, fusion, rerank, recency, frozen sets, EP-01, EP-07 | A3 03, 05 · B1 08, 20, 21, 29 · C1 06, 07, 23 · C2 10, 12–15, 17, 20, 25 · C3 20 · D2 10 | d |
 | M1.7 | Read predicates and window, suppressions, purge, retention | B2 18–20, 30, 31 · C1 08, 13, 14 · C3 24 · F2 04–08, 10, 16, 17 · F3 03 | d |
-| M1.8 | Search evaluation tooling | A3 26 · D3 03, 06, 07, 09, 10, 12 · E1 20 · F3 10, 16 | d |
-| M1.9 | Search evaluation run: S1, Opus reference sessions (H5), ρ, baseline, recordings | C2 09 · D3 01, 14, 15 · F3 09, 11, 19 | ag (H3–H5) ⊕ M1.10 |
+| M1.8 | Search evaluation tooling | A3 26 · D3 03, 06, 07, 09, 12 · E1 20 · F3 16 | d |
+| M1.9 | Search evaluation run: S1, Opus reference sessions (H5), ρ, baseline, recordings | C2 09 · D3 01, 10, 14, 15 · F3 09–11, 19 | ag (H3–H5), two passes ⊕ M1.10 |
 | M1.10 | `eval-replay` CI gate | D3 21, 22, 24 | d |
 | M2.1 | EP-02, EP-03, aliases, provenance | A3 30 · B1 19, 23 | d ⊕ M2.2 |
 | M2.2 | EP-04 similar documents; GS-M | B1 24 · C2 18 | d |
@@ -114,8 +170,8 @@ after its gate; ⊕, merge target at `coarse`.
 | M3.5 | Ask (JSON): pack, abstain, protocol, citations, gate, refusals, injection | A3 12, 13 · B1 17, 18, 26 · B2 04, 33, 34 · C2 22 · C4 03, 05, 07, 08, 10, 11, 23, 24, 31, 32 | d |
 | M3.6 | Ask streaming, deadlines, leases, disconnect | B1 27 · C4 09, 12, 13, 28 · D1 13 · F1 13 | d |
 | M3.7 | Summaries and the versioned policy configuration | B1 25 · B2 05, 35 · C1 24 · C4 14, 15 | d |
-| M3.8 | Answer evaluation tooling | D3 11, 16, 18, 19, 23, 30 · F3 13–15, 18 | d |
-| M3.9 | Answer evaluation run: pilot, answer labels (H7), R1–R3, prompt v2, recordings | C2 28 · C4 27 · D3 13 · F3 12 | ag (H6, H7) ⊕ M3.8 |
+| M3.8 | Answer evaluation tooling | D3 18, 19, 23, 30 · F3 13–15, 18 | d |
+| M3.9 | Answer evaluation run: pilot, answer labels (H7), R1–R3, prompt v2, recordings | C2 28 · C4 27 · D3 11, 13, 16 · F3 12 | ag (H6, H7), two passes ⊕ M3.8 |
 | M4a.1 | Monitors API, lifecycle, dry run, limits | B1 30 · C5 04, 05, 07, 08, 16 | d |
 | M4a.2 | Sweep, match rule, polling; the monitor query shapes | A3 18 · B1 31 · C1 25 · C5 01–03, 06, 15, 17 | d |
 | M4a.3 | SSRF-guarded client | C5 13, 14 | d ⊕ M4a.4 |
@@ -126,13 +182,15 @@ after its gate; ⊕, merge target at `coarse`.
 | M4b.2 | Sessions, CSRF, key and account pages, deletion, export | A3 23 · B2 29 · C6 06–08, 11, 24, 33 | d |
 | M4b.3 | Docs, coverage page, changelog, notices | A1 09 · B2 43 · C6 25, 26, 29, 30 | d ⊕ M4b.4 |
 | M4b.4 | Legal pages, intake, verification, leak report, operator commands | B2 21, 22, 24, 25, 36, 39, 40 · C6 13, 14, 27, 28, 31 | d |
-| M4c.1 | Infrastructure as code; evaluation bucket | D1 01, 02, 05, 06, 17, 18, 21, 25 · D2 06 · F3 07 | d |
+| M4c.1 | Infrastructure as code (mock tests); evaluation bucket | D1 01, 02, 05, 06, 17, 18, 21, 25 · D2 06 · F3 07 | d |
 | M4c.2 | Budget capper | D1 03 · F3 06 | d ⊕ M4c.1 |
-| M4c.3 | VM bootstrap, secrets, health, logs, alerts | B1 45 · C1 29 · C4 25 · C6 32 · D1 08, 15, 24, 26–29 · D2 08 · E1 14 | d |
-| M4c.4 | Release path and workflows; proxy, certificates, host firewall, `es-edge`, probe | C1 30 · D1 10, 14, 16, 19 · F1 01–07, 11, 14–22, 25 | d |
-| M4c.5 | Journal, restore gate, user-state dump, drill mode; exercises the snapshots of M4c.1 | A3 27 · B2 32 · C1 17–19 · D1 22, 23 · F2 12 | d |
-| M4c.6 | Runbooks, launch checklist, reconciliations | B2 23 · C4 22, 29 · D1 30–33 · D2 09, 11, 12 · E1 19 · F1 23, 24 · F3 04 | d ⊕ M4c.4 |
-| M4c.7 | Launch readiness run on the VM: backfill, benchmarks, R6, θ (REQ-C5-06), hosted-client check | C2 23, 26 · C3 18, 19 · C5 30 · D3 17, 25, 29 | ag (H6, H8, H11–H15) |
+| M4c.3 | VM bootstrap, secrets, health, logs, alerts | B1 45 · C1 29 · C4 25 · C6 32 · D1 15, 24, 26–29 · D2 08 · E1 14 | d |
+| M4c.4 | Release path and workflows; proxy, certificates, host firewall, `es-edge`, probe | C1 30 · D1 14, 16, 19 · F1 02–07, 14–22 | d |
+| M4c.5 | Journal, restore gate, user-state dump, drill mode; local drills | A3 27 · B2 32 · C1 17, 18 · D1 22, 23 · F2 12 | d |
+| M4c.6 | Runbooks, launch checklist, reconciliations | B2 23 · C4 22, 29 · D1 30–33 · D2 09, 11, 12 · E1 19 · F1 23, 24 · F3 04 | d |
+| M4c.9 | Launch-readiness code on fixtures: the benchmark job and report (REQ-C2-23, D3-25), the fixture benchmark of REQ-C3-19, the recorded three-file backfill | C2 26 · C3 18 · D3 29 | d |
+| M4c.10 | Live acceptance after the first deploy: every "on the VM" clause of M4c.1 to M4c.6, the first restore drill, the live capper test | C1 19 · D1 08, 10 · F1 01, 11 | ag (H8, H11, H12, H15, H18) |
+| M4c.7 | Launch readiness run on the VM: readout of the backfill, benchmarks, R6, θ if ready (REQ-C5-06), hosted-client check | C2 23 · C3 19 · C5 30 · D3 17, 25 · F1 25 | ag (H6, H18, H19) |
 | M4c.8 | First-month fold (§11.11.3) | D2 07 · D3 27 · E1 22 | sk (GATE-G3) |
 
 **Decisions that sit in an earlier seam (O1):**
@@ -142,6 +200,15 @@ after its gate; ⊕, merge target at `coarse`.
   Part 08 §8.12: the blurb switch has no other writer (REQ-E1-17), and H3's date must reach
   `voyage_training_opt_out_at` before the first Voyage call in M1.9 (REQ-B2-26).
 - **M1.2 owns migration 0002** (roles and grants, Part 03 §3.2); M4c.5 owns the journal triggers (§11.7).
+- **Other operator commands (O2):** M0.8 builds `backfill seed`, `ingest-file skip` and `job cancel`, and M1.3 builds
+  `outlet flag`, because Parts 02 and 04 use them before M4b.4 completes Part 08 §8.12's table.
+- **M1.4 builds the read lints** of REQ-C1-08 and REQ-F2-16 with the first search query, so M1.4 to M1.6 are written
+  under them; M1.7 keeps the ids and the rest of their acceptance (O2).
+- **Two passes (O2).** H5 and H7 are gate-status items inside M1.9 and M3.9, not cuts between tickets. Pass 1 runs to
+  the exported packets or the pilot, records the deferral and opens its pull request; the ticket is listed under RETURN
+  PASS. After the operator's work the same ticket is re-run, which is idempotent, and finishes.
+- **M4c.1 to M4c.6 and M4c.9 are offline** (mocks, Compose, containers). H18 is the first deploy, M4c.10 reads the live
+  host, H19 starts the backfill, and M4c.7 reads its result (O2).
 - **M1.7 carries REQ-F2-16 and REQ-F2-17.** M0.2's `migrate` already seeds `window_days`, because admission in M0.8
   reads `search_window()`.
 
@@ -149,14 +216,14 @@ after its gate; ⊕, merge target at `coarse`.
 
 | Item | `balanced` | `coarse` |
 |---|---|---|
-| Runnable seams | 47 (9, 10, 2, 9, 6, 4, 7) | 35, after the 12 ⊕ merges |
+| Runnable seams | 49 (9, 10, 2, 9, 6, 4, 9) | 39, after the 10 ⊕ merges |
 | Skeleton | 1 (M4c.8) | 1 |
 | Build gates | 3 | 3 |
-| HUMAN markers | 13 (H2 to H8, H11 to H15, H17) | 13 |
+| HUMAN markers | 15 (H2 to H8, H11 to H15, H17 to H19) | 15 |
 | Tail rows | 9 | 9 |
-| **Chain rows** | **73** | **61** |
+| **Chain rows** | **77** | **67** |
 
-M4c.4 carries 23 ids; `decompose-spec` may split it into release path and edge. About 12 ids a ticket would be needed to
+M4c.4 carries 19 ids; `decompose-spec` may split it into release path and edge. About 12 ids a ticket would be needed to
 reach 35 tickets at `balanced`, which overflows the Ask, MCP and pipeline seams. Only M4c needs cloud credentials. M1.9
 and M3.9 need the operator's vendor keys and time.
 
@@ -167,7 +234,7 @@ and M3.9 need the operator's vendor keys and time.
 ```text
 pyproject.toml, uv.lock    Python 3.14; extras dev, eval, ops; hash-locked
 Makefile                   up, test, lint, fixtures, openapi, canary, eval-replay, s1
-Dockerfile                 the app image (api, worker, migrate); excludes eval/, tests/, ops/infra/
+Dockerfile                 the app image (api, worker, extract, migrate); excludes eval/, tests/, ops/infra/
 compose.yaml               local stack, one api; compose.prod.yaml: Part 03 §3.1
 docker/db/                 FROM the base digest of Part 03 §3.1
 es/clock.py                the only wall-clock reader
@@ -187,6 +254,7 @@ es/shell/                  keys, oauth, sessions, csrf, limits, admission, meter
 es/api/                    app, registry.py (the endpoint registry), envelope, problems, versioning, openapi, routes/
 es/console/                pages and one CSS file
 es/worker/                 queue and jobs
+es/extract/                the extract service (Part 04 §4.6)
 es/ops/  es/obs/           migrate_and_gate, journal, healthz, es-admin; logging and metrics
 config/                    quotas.toml, prices.toml, policy_defaults.toml, edge.toml
 data/registry/             us-outlets v1 (from docs/research/data/us-outlets.csv); v2 (the Q-31 row)
@@ -347,6 +415,7 @@ stemmer or normalizer splits it (O1).
 | `BODY` | full-text bodies | FakeClaude, for documents eligible by Part 02 §2.5; FakeVoyage (Q-35); `document_texts` and `search_text` | REST, SSE, MCP, webhooks, console, problems, logs, metrics, `usage_events`, `spend_calls`, journal; a scripted copy is dropped by the gate |
 | `TEASER_BODY` | bodies seen at extraction of wire or paywalled pages | nothing | everything above, the two fakes and every table (REQ-C3-14, C4-31) |
 | `DENY_BODY` | bodies with `ai_input = deny` | FakeVoyage (Q-63); the two tables of `BODY` | FakeClaude; every surface; any payload for an evaluation vendor (REQ-F3-16) |
+| `DENY_TEASER` | headline and description of a teaser-only document with `ai_input = deny` (O2) | where `DESC` may be, without FakeClaude; the headline also every surface | FakeClaude; any payload for an evaluation vendor, judges included (REQ-D3-09) |
 | `DESC` | publisher descriptions | `documents`, `search_text`, FakeVoyage, and FakeClaude for eligible documents; `publisher_blurb`, truncated, only with the switch on | every surface while the switch is off |
 | `QUERY` | `q`, `question`, `query.q` | the request log, `monitors.q` with its derived `query_tsq`, `idempotency_records`; FakeVoyage, and FakeClaude for Ask | usage tables, metrics, webhooks, `spend_calls`, the proxy's log (REQ-F1-14) |
 | `KEY`, `TOKEN`, `SECRET` | an `esk_` key, a GitHub token, a secret file, a webhook secret | the one response that reveals a new key or webhook secret | tables (`idempotency_records` included, REQ-F2-09), logs, response headers, URLs, `docker inspect` |
@@ -371,15 +440,15 @@ merges without a green `test` (H2's branch protection).
 | `test` | every push and pull request | `uv sync --locked`, `uv lock --check`, ruff, mypy, the lints of §11.3, the migration lint (REQ-D1-20), the 0001 hash test, `worksheet.py --check`, unit, Postgres, pipeline, contract, canary, evaluation tier 1; MCP conformance from M4a.5; the docs build from M4b.3 | package cache only | ≤ 8 min |
 | `extraction-gate` | pull requests touching extraction or `uv.lock`; weekly | Part 04 §4.6: the benchmark is fetched by commit and hash at setup, then tested offline | GitHub at setup | ≤ 4 min |
 | `eval-replay` | pull requests touching `es/search`, `es/llm`, `es/ingest`, migrations or `eval/`; nightly when `main` changed | Part 10 §10.12 | Common Crawl, in the materialize step | ≤ 6 min |
-| `images` | `main` | build `app` and `db`; image content test (REQ-E1-02, F3-17); migrate and schema tests on the built `db`; `caddy validate`; `nft -c`; from M4c.4, push by digest through Workload Identity Federation | registries | ≤ 5 min |
+| `images` | pull requests touching `Dockerfile`, `docker/`, `uv.lock`, a Compose file or `ops/`; from M4c.4 also every merge to `main` | build `app` and `db`; image content test (REQ-E1-02, F3-17); migrate and schema tests on the built `db`; `caddy validate`; `nft -c`; from M4c.4, on `main` only, push by digest through Workload Identity Federation | registries | ≤ 5 min |
 | `deploy`, `rollback` | dispatch, environment `production` | write the release pointer (Part 09 §9.9). `deploy` then repeats probe checks 1 to 5 and 7 from its runner; a failure there only alerts (REQ-F1-21) | Cloud Storage; the public name | about 1 min |
 | `nightly` | when `main` changed | locator tests; the blue/green Compose test (REQ-D1-19); once a week the `tls internal` Compose test (REQ-F1-15); the Compose canary scans; the minutes report | Common Crawl | ≤ 15 min |
 
 - **Docs-only changes skip `test`.** "Docs" is `docs/` without `docs/api/`, `docs/site/`, `docs/design/schema/`,
   `docs/design/capacity/` and `docs/research/data/`, whose files are inputs of the build (the last three O1). A skipped
   `test` reports success, so that branch protection does not block ledger and ticket commits.
-- **`images` runs on `main` only.** Until M4c.4 it runs when `Dockerfile`, `docker/`, `uv.lock`, a Compose file or
-  `ops/` changed, then on every merge (O1), because the note's minutes do not count it.
+- **`images` is path-filtered** on pull requests, so that the image content test of M0.1 and M0.9 runs before a merge
+  (O2), and runs on every merge from M4c.4 (O1). The note's minutes do not count it.
 - **No cloud credential** exists in CI before M4c (REQ-E1-20), and none ever in `test`.
 
 **Minutes** for a busiest month that holds the whole build:
@@ -387,16 +456,16 @@ merges without a green `test` (H2's branch protection).
 | Item | Runs | Minutes | Evidence |
 |---|---|---|---|
 | `test` | about 45 tickets × 4 pushes × 8 min | 1,440 | derived, 15_E1 D10 |
-| `eval-replay` | | 450 | assumed, Part 10 §10.12 |
+| `eval-replay` | | 465 | assumed, Part 10 §10.12 |
 | `extraction-gate` | about 10 × 4 | 40 | derived |
 | `nightly` | about 20 × 12 | 240 | derived |
 | `images` | about 15 × 5, path-filtered | 75 | derived, assumed run count (O1) |
-| **Busiest month** | | **about 2,250** | against about 2,000 included (documented, 14_D3 F7) |
+| **Busiest month** | | **about 2,260** | against about 2,000 included (documented, 14_D3 F7) |
 | Typical build month; after launch | | about 1,600; under 600 | derived, 15_E1 D10, before the rows for `eval-replay` and `images` changed |
 
 - **The report** (`nightly`) logs the month's minutes. Above **1,800**, `nightly` and the scheduled `eval-replay` run
   weekly until the month ends (Q-59). That saves about 190 and 100 minutes (derived), so the busiest month lands near
-  1,950.
+  1,970.
 - **No spending increase** (Q-59). If the included minutes still run out, nothing merges until the month turns; work and
   `make test` go on locally, and no ticket claims a CI result (O1).
 
@@ -427,18 +496,20 @@ the claim: never a failure, never an invented pass. M1.9 without H3, for example
 | Row | Action | HP item; ruling | Blocks | When |
 |---|---|---|---|---|
 | H2 | the repository under the operator's own account; branch protection requiring `test`; no Actions spending increase. Later the `production` environment with the operator as reviewer | HP-10; Q-47, Q-59 | M0.1; M4c.4 | M0 entry; M4c |
-| H3 | Voyage: payment method; training on API data switched off, its date written to `voyage_training_opt_out_at` of every database whose service calls Voyage; a dedicated project with the limits of Part 09 §9.2; key in the local environment file | HP-8; Q-41 | M1.9 (first Voyage call); GATE-G1; GATE-G3 | before M1.9 |
+| H3 | Voyage: payment method; training on API data switched off, its date written to `voyage_training_opt_out_at` of the evaluation database; a dedicated project with the limits of Part 09 §9.2; key in the local environment file | HP-8; Q-41 | M1.9 (first Voyage call); GATE-G1; GATE-G3 | before M1.9 |
 | H4 | evaluation keys in the local environment file only: OpenAI (judge and Sol) and Gemini (Carbon, on a billed project, no Contributor tier). Each vendor's terms re-read and the pass recorded (Part 10 §10.15); `store: false` and batch deletion confirmed | Q-64, Q-70 | M1.9; GATE-G1 | before M1.9 |
-| H5 | Opus reference labeling: the account's model-improvement setting is off (or the account is Team or Enterprise), with the date in the marker, and no Anthropic API key is in the environment; the operator starts the sessions. About 10 min, $0 API (assumed) | Q-56, Q-71 | M1.9; GATE-G1 | during M1.9 |
+| H5 | Opus reference labeling: the account's model-improvement setting is off (or the account is Team or Enterprise), with the date in the marker, and no Anthropic API key is in the environment; the operator starts the sessions with one loop command (Part 10 §10.8). About 10 min of attention and some hours unattended, and a second sitting at least a day later for the retest; $0 API (assumed) | Q-56, Q-71 | M1.9's second pass; GATE-G1 | during M1.9 |
 | H6 | an evaluation Anthropic key in a workspace separate from the product's, local environment file only | Q-27 | M3.9; GATE-G2; M4c.7 (R6) | before M3.9 |
-| H7 | settle about 40 answer-label disagreements (17 to 83), about 40 min (assumed, Part 10 §10.10) | Q-56 | M3.9; GATE-G2 | during M3.9 |
-| H8 | the GCP project on Episteme's billing account with budget rights; `pulumi up` | HP-4; Q-25 | M4c.1; M4c.7 | before M4c.1; creating the project early costs nothing |
-| H11 | secret versions: the product Anthropic key (workspace limit $22), the Voyage production key, the GitHub OAuth apps (Part 08 §8.1), `es-app-keys`, `es-db` | HP-7, HP-C6-1 | M4c.3; M4c.4 | M4c |
-| H12 | the alert role address and the Cloud Monitoring app | HP-11; Q-47 | M4c.3 | M4c |
+| H7 | settle about 40 answer-label disagreements (17 to 83), about 40 min (assumed, Part 10 §10.10) | Q-56 | M3.9's second pass; GATE-G2 | during M3.9 |
+| H8 | the GCP project on Episteme's billing account with budget rights | HP-4; Q-25 | M4c.1 | before M4c.1; creating the project early costs nothing |
+| H11 | secret versions: the product Anthropic key (workspace limit $22), the Voyage production key, the GitHub OAuth apps (Part 08 §8.1), `es-app-keys`, `es-db` | HP-7, HP-C6-1 | H18 | M4c |
+| H12 | the alert role address and the Cloud Monitoring app | HP-11; Q-47 | H18 | M4c |
 | H13 | Episteme's entity and DMCA agent registered with alternate names, the registration date in configuration; legal, privacy and abuse addresses; governing law. Values stay outside the repository (Part 08 §8.10) | HP-9, HP-C6-2; Q-39 | GATE-G3 (REQ-C6-27, B2-23) | during M4b |
 | H14 | approve the rendered Terms, Acceptable Use and Privacy texts and set their effective dates | HP-14; Q-40 | GATE-G3 | after M4b.4 |
-| H15 | find the zone's host, add the three records of Part 09 §9.3, note them in Episteme's DNS plan, accept the certificate authority's subscriber agreement | HP-3, HP-F1-1 | M4c.4 (first proxy start); GATE-G3 | before M4c.4 |
+| H15 | find the zone's host, add the three records of Part 09 §9.3, note them in Episteme's DNS plan, accept the certificate authority's subscriber agreement | HP-3, HP-F1-1 | H18 (first proxy start); GATE-G3 | before H18 |
 | H17 | GitHub secret-scanning enrolment; the feature stays behind its flag until then | HP-C6-3 | nothing | after launch, optional |
+| H18 | first deploy (O2): `pulumi up` with the program of M4c.1, host files installed (RB-10), `main` deployed by the first approval, the staging and then the production certificate probe | HP-4 | M4c.10; GATE-G3 | after M4c.9 |
+| H19 | production Voyage (O2): the opt-out date written to `voyage_training_opt_out_at` of the production database, then `es-admin backfill seed`, about 20.5 h unattended | HP-8; Q-41 | M4c.7; GATE-G3 | after M4c.10 |
 
 | Not scheduled | Reason |
 |---|---|
@@ -496,12 +567,12 @@ or raise it to 12.
 | 3 | VM p95, other reads | later pages ≤ 100 ms; similar ≤ 400 ms | Part 10 §10.13 |
 | 4 | 30 deployed Asks, latency only | first served sentence p95 ≤ 10 s; turn p99 ≤ 80 s | Part 10 §10.13 |
 | 5 | ρ on the production corpus | ≥ 0.97, or the ladder applied and recorded | Part 10 §10.9 |
-| 6 | θ precision | ≥ 0.7, or `semantic` monitors stay refused | Part 07 §7.1 |
+| 6 | θ precision | ≥ 0.7, or θ is unset and `semantic` monitors stay refused (opening does not wait for it) | Part 07 §7.1 |
 | 7 | Backfill | complete (REQ-C3-18) | Part 04 §4.14 |
 | 8 | Restore drill | passed and timed (REQ-C1-18, -19) | Part 09 §9.10 |
-| 9 | Deploy probe, probe from outside GCP, capper tests | pass (REQ-D1-16, F1-20, F1-21, D1-03) | Part 09 §9.2, §9.9 |
+| 9 | Deploy probe, probe from outside GCP, capper tests with the live one | pass (REQ-D1-16, F1-20, F1-21, D1-03); probe check 9 answered 200 under `probe_api_key` | Part 09 §9.2, §9.9, §9.13 |
 | 10 | Budgets equal `output.md` §9 | `llm_month` $20; `voyage_month` $11; `variable_month` $31; workspace limit $22; GCP budget $64, stop $76.80 | Part 10 §10.5 |
-| 11 | HUMAN rows ticked | H3, H13, H14, H15 | §11.8 |
+| 11 | HUMAN rows ticked | H3, H13, H14, H15, H18, H19 | §11.8 |
 | 12 | Rendered pages | no `{{` left | Part 08 §8.10 |
 | 13 | Graduation triggers | the readout lists each one's current value (REQ-E1-14) | §11.11 |
 | 14 | Canary suite at M4c exit, journald included | green, full coverage | §11.5 |
@@ -527,7 +598,8 @@ req_id_pattern: REQ-(A[1-3]|B[12]|C[1-6]|D[1-3]|E1|F[1-3])-[0-9]{2}
 |---|---|
 | `balanced` | about 8 ids a ticket |
 | Line required by `tail=full` | "REC.1 reads live state (the deployed service's alerts, uptime check, last restore drill and budget configuration), because the chain ends in a public deploy. REC.2 reads committed state only. REC.3 reads Episteme-r2 at a pinned commit for E-1 to E-7." |
-| Markers | the 13 HUMAN rows of §11.8; GATE-G1 to GATE-G3 |
+| Markers | the 15 HUMAN rows of §11.8; GATE-G1 to GATE-G3 |
+| Landing | chain pull requests land on `main` oldest first, as §11.1 states; tickets never merge |
 | Skeleton | M4c.8, after GATE-G3. The tail does not wait for it; until it runs, its three ids are reported open (O1) |
 | Seams | §11.2, as an input to the partition |
 | Revision | the plan is revisable at run time |
@@ -560,7 +632,7 @@ req_id_pattern: REQ-(A[1-3]|B[12]|C[1-6]|D[1-3]|E1|F[1-3])-[0-9]{2}
 | Sources | feed polling, publisher fetching, robots and `tdmrep.json` readers (Q-42); the outlet candidate ledger and report (Q-51); non-English outlets and aggregators (Q-31, Q-32); enabling the Episteme adapter (§11.12); a shadow run (Q-60) |
 | API | a corpus listing endpoint; monitor writes over MCP; the `sections` filter; OAuth for MCP (Q-36); verbatim display and image URLs (K4); paid tiers |
 | Retrieval | BM25 extensions and ANN indexes (graduation, §11.11) |
-| Generation | enabling the refusal fallback (Q-52) |
+| Generation | the refusal fallback (Q-52; REQ-C4-26 is a MAY) |
 | Accounts | email (Q-23, Q-38); storing GitHub email or tokens |
 | Edge | a third-party edge network, IPv6, HTTP/3, bot challenges (Q-44, Q-61); a port-80 redirect (Q-68) |
 | Hosting | a staging environment; a second VM; Kubernetes or Cloud Run for the app (the capper is the one function); Terraform; a larger VM or a committed-use discount (Q-26, Q-43, Q-54) |
@@ -602,7 +674,7 @@ Step 2's trigger replaces the note's "largest VM the cap affords", because Q-43 
 |---|---|---|---|
 | **OAuth 2.1 for MCP** (Q-36) | `esk_` Bearer keys; no OAuth metadata is published (Part 07 §7.9) | a target host that can use only OAuth, seen in REQ-C5-30's record or reported; or the merge | **Alone:** a resource server by Episteme's convention (RFC 9728 metadata, RFC 8707 audience, PKCE S256; 03_A3 F25). Its authorization server rests on the GitHub identity of Part 08 §8.1, with a consent page and tokens mapped to `account_id` under the same admission order. About 2 to 3 tickets (estimate). **At the merge:** Episteme's authorization server |
 | **Publisher blurb** (Q-22, Q-40) | built, guarded, off | only a later operator ruling, recorded in the ledger or an ADR | the steps of Part 02 §2.3; the canary's `DESC` row then allows the blurb; no API version change |
-| Refusal fallback | built, off | the declines row above | configuration (REQ-C4-26) |
+| Refusal fallback | not built (O2) | the declines row above | a ruling, then REQ-C4-26 |
 | Verbatim display | ceiling 0 | none under K4 | — |
 
 **At the merge with Episteme:** E-6 (GitHub sign-in in Episteme, accounts to organizations) and E-7 (`esk_` keys
@@ -641,13 +713,12 @@ this build adapter 2 exists only as the contract and its fake feed (REQ-C1-20), 
 | 2 | Build adapter 2 against the fixture: entry at P1, Episteme's document id kept, the most restrictive rights of both sources applied (Part 04 §4.2, Part 02 §2.5) | the adapter contract suite passes on it |
 | 3 | Re-run the worksheet with Episteme's volume; the hot-set row of §11.11.1 comes first | `output.md` regenerated, the window decision recorded |
 | 4 | Build snapshot S2 and re-draw the golden set. This needs a new evaluation budget: the ledger of Part 10 §10.14 refuses the spend otherwise | a ruling; S2's report |
-| 5 | Switch: Episteme replaces CC-NEWS **at once**. No shadow run and no trial period (Q-60). Same release: coverage page, docs, changelog notice | CC-NEWS schedules are off; Episteme documents are listable |
+| 5 | Switch: Episteme replaces CC-NEWS **at once**. No shadow run and no trial period (Q-60). Same release: stored CC-NEWS documents are removed (below), coverage page, docs, changelog notice | CC-NEWS schedules are off; Episteme documents are listable; no CC-NEWS document remains |
 
 - Q-42 still holds after the switch: Episteme fetches, this service does not.
-- **Stored CC-NEWS documents at the switch.** Q-60 does not say what becomes of them. Working default (O1): the CC-NEWS
-  schedules stop in the release of step 5; stored documents stay searchable until the window or a removal takes them;
-  an Episteme document with the same `url_key` takes the CC-NEWS id over as an alias (Part 04 §4.2). The later round
-  asks the operator.
+- **Stored CC-NEWS documents are removed at the switch (Q-76).** In the release of step 5 the CC-NEWS schedules stop; an
+  Episteme document with the same `url_key` first takes the CC-NEWS id over as an alias (Part 04 §4.2); every other
+  CC-NEWS document is then deleted through `purge_documents` (Part 03 §3.6; O2 on the order).
 - **Before the merge is planned,** the name catalogs of Part 01 §1.15 are diffed in full against Episteme-r2.
 
 ## 11.13 Runbook and checklist placement
@@ -661,7 +732,7 @@ this build adapter 2 exists only as the contract and its fake feed (REQ-C1-20), 
 | `ops/launch-checklist.md` | HP-1 to HP-14, HP-C6-1 to HP-C6-3 and HP-F1-1, each mapped to its HUMAN row of §11.8 or marked closed, removed or void |
 | `docs/build/readouts/` | gate, HUMAN-row and exit reports |
 
-M4c.6 writes them and M4c.7 uses them first.
+M4c.6 writes them and M4c.10 uses them first.
 
 ## 11.14 Requirements
 
@@ -677,12 +748,12 @@ M4c.6 writes them and M4c.7 uses them first.
 | REQ-E1-08 | MUST | M1 | One canary suite (§11.5.2) covers every registry entry, MCP tool, webhook event, console route and log sink that exists at the stage, and gains a case with each new one. It runs at each stage exit. | The exit report shows full coverage, and every canary only in its allowed stores. | 15_E1 D9; S-20 |
 | REQ-E1-09 | MUST | M0 | CI per §11.6. No edge-range job exists; `images` also runs `caddy validate` and `nft -c`; heavy jobs become weekly when minutes run short. | The workflow files; a median `test` run ≤ 8 min over 10 runs; docs-only changes skip `test`. | 15_E1 D10; 16_F1 D10; Q-59 |
 | REQ-E1-10 | SHOULD | M0 | A monthly minutes report. Above 1,800 minutes in a month, nightly jobs become weekly (§11.6); no spending increase. | The report job and a threshold test. | 15_E1 D10; Q-59 |
-| REQ-E1-11 | MUST | spec | The HUMAN rows of §11.8 (H2 to H8, H11 to H15, H17) are marker files naming the tickets they block. H1 is closed, H9 and H10 are removed, H16 is void. H4, H5 and H7 are the model-labeling rows; H15 falls at M4c.4; H2 sets no spending increase. | The validator exits 0; the manifest lists them. | 15_E1 D11; 16_F1 D12; 18_F3 D7; Q-45, Q-47, Q-59, Q-71 |
+| REQ-E1-11 | MUST | spec | The HUMAN rows of §11.8 (H2 to H8, H11 to H15, H17 to H19) are marker files naming the tickets they block. H1 is closed, H9 and H10 are removed, H16 is void. H4, H5 and H7 are the model-labeling rows; H15 falls before H18, the first deploy; H2 sets no spending increase. | The validator exits 0; the manifest lists them. | 15_E1 D11; 16_F1 D12; 18_F3 D7; Q-45, Q-47, Q-59, Q-71 |
 | REQ-E1-12 | MUST | spec | GATE-G1 to GATE-G3 carry §11.9's thresholds verbatim. The operator approves them at ratification, and they are fixed before the gated work. | The gate files quote §11.9. | 15_E1 D12; 18_F3 D7; Q-58 |
 | REQ-E1-13 | MUST | spec | `docs/decomposition-prompt.md` carries §11.10's invocation, the id pattern with F1 to F3, the required tail line, I-1 to I-16 (I-4 with `voyage_training_opt_out_at`) and the out-of-scope list. | The ratification row O4 reviews the file. | 15_E1 D13; S-103, S-104 |
 | REQ-E1-14 | MUST | M4c | Every trigger of §11.11.1 has its metric emitted, and an alert or report configured, before GATE-G3; the flood trigger and the egress ceiling are among them, and the window ladder stands where a larger VM stood. | GATE-G3's readout lists each trigger's current value. | 15_E1 D15; 16_F1 D1, D9; 18_F3 D2 |
 | REQ-E1-15 | MUST | M0 | `sources.episteme.enabled` is refused without E-2's contract version and E-5's fixture hash (§11.12; extends REQ-C1-21). | A configuration test. | 15_E1 D16 |
-| REQ-E1-16 | MUST | spec | The Episteme switch-on follows §11.12's five steps: no shadow run, and Episteme replaces CC-NEWS at once. | The later round's tickets follow them. | 15_E1 D16; Q-60 |
+| REQ-E1-16 | MUST | spec | The Episteme switch-on follows §11.12's five steps: no shadow run, Episteme replaces CC-NEWS at once, and stored CC-NEWS documents are removed at the switch. | The later round's tickets follow them. | 15_E1 D16; Q-60, Q-76 |
 | REQ-E1-17 | MUST | M1 | The blurb switch is tested in both states from M1. Only the audited command writes it, and only after a recorded operator ruling. | A lint finds no other writer; tests run with the switch on and off. | 15_E1 D17; Q-22, Q-40 |
 | REQ-E1-18 | MUST | M0 | One M0 ticket owns migration 0001, which is `docs/design/schema/0001_init.sql`. Later migrations are additive. | 0001 applies on the pinned image as 17_F2 F1 records; later migrations pass the lint. | 15_E1; 17_F2 F1 |
 | REQ-E1-19 | MUST | M4c | Runbooks are at `ops/runbook/RB-01.md` to `RB-13.md`, with `RB-C6-1.md` as a further file. The launch checklist at `ops/launch-checklist.md` maps HP-1 to HP-14, HP-C6-1 to HP-C6-3 and HP-F1-1 to the HUMAN rows, or marks them closed, removed or void. | REQ-D1-31's documentation test; a checklist test. | 15_E1 D4; 16_F1 D11, D12; S-97, S-106 |
@@ -704,5 +775,5 @@ None: no id of this part is void.
 | Ticket count at `balanced` and `coarse` | estimate | decomposition |
 | The gate thresholds of §11.9 | proposed; the operator approves them (Q-58) | ratification |
 | Median `test` run of at most 8 min | target, not measured | M0 exit, over 10 runs |
-| First run of the Caddyfile and the nftables table outside a container | Part 09 §9.15's open items | M4c.4 |
-| Owner and date of E-1 to E-5; stored CC-NEWS documents at the switch | open (Q-60); block nothing here | the later round of §11.12 |
+| First run of the Caddyfile and the nftables table outside a container | Part 09 §9.15's open items | M4c.10 |
+| Owner and date of E-1 to E-5 | open (Q-60); block nothing here | the later round of §11.12 |

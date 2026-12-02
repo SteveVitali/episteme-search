@@ -4,7 +4,8 @@ This part defines who may use the service and how use is counted: GitHub sign-in
 the console, the legal pages, and the operator's account commands.
 
 **Sources:** 11_C6 (base); 16_F1 D5, D7, D8, D10, D12 and 17_F2 D1 (amendments); 15_E1 D2 (stages); Q-34, Q-35, Q-38 to
-Q-40, Q-42, Q-47 to Q-49, Q-55, Q-65, Q-72. "O1" marks a point no note settles, decided by the synthesis.
+Q-40, Q-42, Q-47 to Q-49, Q-55, Q-65, Q-72 to Q-74. "O1" marks a point no note settles, decided by the synthesis; "O2"
+one decided by the review.
 
 **Code homes** (layout: Part 11 §11.3): `es/shell/` (oauth, sessions, csrf, keys, limits, admission, metering, usage,
 accounts, legal), `es/api/registry.py` (the endpoint registry), `es/vendors/` (the GitHub client), `es/console/`
@@ -211,7 +212,7 @@ Authentication does not wait for the daily job: it refuses `expires_at ≤ now()
 | Reveal | The secret appears once, in the POST response itself under `no-store`. There is no redirect, so it is never in a URL. |
 | Rotate | `active`, unexpired keys of a non-suspended account. One transaction: insert the successor (same name, scopes, `expires_at`), then `UPDATE … SET status = 'rotating' … WHERE key_id = $k AND status = 'active'`; 0 rows rolls back. Charges `key_mint`. The successor counts toward `keys_active`; the rotating key does not. |
 | Grace | Both keys work for 7 days. Responses to the old key carry `credential-rotating` (§8.8). The keys page shows each key's last use and calls a day. |
-| Revoke | Mirrored synchronously to the journal (Part 03 §3.11): if the mirror write fails, the console action fails and says so. Effective on the next request. |
+| Revoke | Mirrored synchronously to the journal (Part 03 §3.11): if the mirror write fails, the console action fails and says so, and the operator has `--mirror-later` (§8.12). Effective on the next request. |
 | Expire | Within 7 days of `expires_at`, responses carry `credential-expiring`. |
 | Last use | `last_used_at`, at most once a minute, inside settlement (§8.6). |
 | Scopes | Immutable; a change is a new key. |
@@ -265,7 +266,8 @@ and before the 400 is sent, so a flood still reaches no SQL (O1).
 
 **Mirror failure.** A revocation whose synchronous mirror write fails rolls back (Part 03 §3.11) and alerts. The GitHub
 endpoint then answers 503, so GitHub retries. A URL key still gets its 400, whose `detail` claims a revocation only when
-one happened. The report form answers as always, and the operator revokes by hand (RB-6, Part 09 §9.13) (O1).
+one happened. The report form answers as always. The operator revokes with `es-admin key revoke --mirror-later`, or
+suspends the account first, which needs no mirror write and stops every key at once (RB-6, Part 09 §9.13) (O1, O2).
 
 **Log redaction.** Before any log line or error report is written:
 
@@ -305,6 +307,7 @@ only inside a `rate_limits` subject, as an HMAC.
 |---|---|---|
 | Failed authentication | 30 a minute, then 429 for 60 s | every 401 with a credential |
 | Unauthenticated `/v1` | 60 a minute | requests with no credential, EP-16 and EP-17 included |
+| Anonymous pages (O2) | 60 a minute | requests without a session for HTML, feeds and static files |
 | `/auth/*` | 20 per 10 minutes | all requests |
 | Public form POSTs | 5 an hour | `/legal/*` forms and `/keys/report-leak` only; session forms are bounded by `key_mint` (O1) |
 | 4xx responses | 120 a minute | every 4xx except a 429 made by L1b or L2, which would extend itself (O1) |
@@ -400,7 +403,9 @@ WHERE key_id = (SELECT key_id FROM u)
 |---|---|
 | JSON response | settle after the handler, before the body is sent |
 | SSE response | settle at stream close; a client disconnect still settles and counts |
-| Non-2xx outcome | refund every daily unit taken, write no event. No endpoint is excepted: a cached negative summary (409) passes step 11 on `read_daily` and is refunded |
+| Non-2xx outcome | refund every daily unit taken, write no event; a cached negative summary (409) is refunded too. The next two rows are the exceptions |
+| 409 after the request's own paid summary call (Part 06 §6.8; O2) | keep the `summary_daily` unit; an event with status 409 and quota `summary_daily`, which the rebuild counts |
+| `rerank_daily`, on any outcome (O2) | given back only when the rerank left no `settled` `spend_calls` row (Part 05 §5.11.1), because the rebuild counts settled rows |
 | SSE stream that ends in an `error` event | settled as that problem's status, so it is refunded (O1) |
 | Ask refusal (2xx) | counts as Part 06 §6.10 states |
 | Idempotent replay | an event of class `unmetered` under the endpoint's own id, `units = 0`, `quota = NULL`; no daily charge (O1) |
@@ -576,7 +581,7 @@ there is no crawler (Q-42). `/legal` and `/coverage` explain CC-NEWS and how a p
 | Form | `kind` | Notes |
 |---|---|---|
 | `/legal/notice` | `dmca_notice` | the §512(c)(3)(A) elements go to `statements`; the completeness check is Part 02 §2.9's |
-| `/legal/publisher-request` | `publisher_request` | domain control by DNS TXT at `_episteme-search.<domain>`, or by email from the domain, recorded in `verification` |
+| `/legal/publisher-request` | `publisher_request` | domain control by DNS TXT at `_episteme-search.<domain>`, recorded in `verification`. Email from the domain suffices for single URLs only, when its headers show a DMARC pass; a host, a path prefix or `crawl_blocked` needs the token (Part 02 §2.9; O2) |
 | `/legal/report-ai-output` | `ai_output_report` | the request id or URL goes to `target_urls` or `notes` |
 | by email, entered by the operator | `privacy_request`, `other` | `es-admin legal add` |
 
@@ -596,7 +601,7 @@ column is missing from it.
 |---|---|---|
 | `accounts` | account id, GitHub id, GitHub login, created, last sign-in, terms version and time, eligibility time, status, suspension time and reason, plan | while the account exists |
 | `api_keys` | key id, SHA-256 of the key, prefix, name, scopes, status, created, last used (minute precision), expiry, grace end, revoked time and reason, successor | while the account exists |
-| `console_sessions` | SHA-256 of the token, account id, created, last seen, expiry | at most 8 hours |
+| `console_sessions` | SHA-256 of the token, account id, created, last seen, expiry | at most 8 hours, then until the next 15-minute purge |
 | `usage_events` | call id, account and key ids, time, endpoint id and class, units, status, latency, API version, surface, quota class; no query text, no IP | 35 days |
 | `usage_daily` | per day, account, key and endpoint class: calls, units | 13 months |
 | `quota_counters` | per account, quota and day: units used | 35 days |
@@ -627,31 +632,38 @@ The retention values are Part 02 §2.12's; the table repeats them because the po
 3. Delete the `accounts` row. Keys, sessions, monitors with their matches, and idempotency records go with it.
 4. Upsert the `deletion_cooldown` ban. A suspended account gets a 12-month `abuse` ban instead (O1).
 
-Afterwards only `usage_events` (35 days) and `audit_log` (3 years) hold the account id, which no row links to a person.
-The nightly check, the roll-up and the rebuild skip it. A request in flight at deletion may still write one event.
-Journal, snapshots and logs age out as tabled, and a restore replays the deletion (Part 03 §3.11). The delete order was
-run against migration 0001 for this part.
+Afterwards, in the live database, only `usage_events` (35 days) and `audit_log` (3 years) hold the account id, and no
+row there links it to a person. The request log holds it beside the client IP and query text for up to 30 days, and
+backups hold it for up to 14 days. The nightly check, the roll-up and the rebuild skip it. A request in flight at
+deletion may still write one event. Journal, snapshots and logs age out as tabled, and a restore replays the deletion
+(Part 03 §3.11). The delete order was run against migration 0001 for this part.
 
 **Export** (`/account/export`) returns one JSON file: the account row, key metadata without hashes, monitors, and 13
-months of `usage_daily`. Nothing else is linked to the account in a form that identifies a person.
+months of `usage_daily`. Request logs are not exported; they age out in 30 days.
 
 **Dormant accounts** are not deleted at launch.
 
 ## 8.12 Operator commands and abuse alerts
 
-(C6 31, 32.) `es-admin` runs inside the API container, over the operator's SSH path (Part 09 §9.13). Each change takes
-`--reason` where shown and writes `audit_log` in the same transaction.
+(C6 31, 32.) `es-admin` runs inside the API container, over the operator's SSH path (Part 09 §9.13), and connects as
+`es_api`, whose rights (Part 03 §3.2.3) cover every command below; no command uses `es_owner` (O2). Each change takes
+`--reason` where shown and writes `audit_log` in the same transaction. A command that mirrors synchronously (key
+revocation, suppression) fails when the mirror write fails. Repeated with `--mirror-later` and a reason, it commits; the
+15 s loop uploads the entry, and an alert stands until it has (Part 03 §3.11; O2).
 
 | Command | Effect |
 |---|---|
 | `account show <login or acc_id>` | prints the account, key prefixes, today's quotas, 7 days of usage |
 | `account create` | §8.3; M1 |
-| `account suspend --reason`, `account unsuspend --reason` | sets `status` and the suspension fields, deletes the sessions. The API and MCP answer 403 `account-suspended`; monitors follow Part 07 §7.4 |
+| `account suspend --reason`, `account unsuspend --reason` | sets `status` and the suspension fields, deletes the sessions. The API and MCP answer 403 `account-suspended`; monitors follow Part 07 §7.4. Neither needs a mirror write |
 | `account terminate --reason` | revokes the keys, deletes the account (§8.11) and bans its identity for 12 months as `abuse` |
-| `key create`, `key revoke <prefix or key_id>` | §8.3; `revoke` refuses an ambiguous prefix and lists the matches |
+| `key create`, `key revoke <prefix or key_id> [--mirror-later]` | §8.3; `revoke` refuses an ambiguous prefix and lists the matches |
 | `signup pause`, `signup resume` | `signup_open` |
 | `policy set <key> <value> --reason`, `policy show` | the audited command of Part 02 §2.3 |
-| `ai-output purge`, suppression commands | Part 02 §2.8, §2.9 |
+| `ai-output purge`, suppression commands `[--mirror-later]` | Part 02 §2.8, §2.9; the pointer erase of Q-73 is part of the command (§2.7) |
+| `outlet flag <domain> <crawl_blocked, blurb_off or summary_disabled> <on or off> --reason` | Part 02 §2.4: sets or clears one flag under the rights lock and re-resolves the outlet's documents; M1.3 |
+| `backfill seed [--file <path>]`, `ingest-file skip <path> --reason` | Part 04 §4.14; M0.8 |
+| `job cancel <id> --reason` | sets a job `cancelled` (Part 03 §3.8); M0.8 |
 | `llm clear-vendor-block` | Part 06 §6.10 |
 | `banner set <text>`, `banner clear` | `console_banner` |
 | `terms publish <doc> <version> --effective <date> [--editorial]` | §8.8 |
@@ -714,19 +726,19 @@ Levels and stages are those of the requirement index (Appendix A).
 | REQ-C6-16 | MUST | M1 | Client IP is the TCP peer seen by Caddy, delivered as the `X-Forwarded-For` value Caddy writes and trusted only from Caddy's address; IPv6 by /64; IPs reach Postgres only as an HMAC. | v4, v6 and same-/64 tests; client-sent forwarding headers change nothing; a schema scan finds no IP column. | 16_F1 D5 |
 | REQ-C6-17 | MUST | M1 | The L2 throttles of §8.5 run in process and write nothing to Postgres for refused traffic. `ip_rate`, `ip_inflight` and flood escalation (Part 09 §9.6) run before them and before any SQL. A key valid from that IP in the last 10 minutes skips the failed-auth throttle. | 1,000 bad-key requests from one IP, by keys not seen before: 429 after 30, and no SQL after the first 30. After 31 bad keys, a key known from that IP gets 200, an unknown key 429, a revoked known key 401. | 11_C6 D6; 16_F1 D7 |
 | REQ-C6-18 | MUST | M1 | `api_rate` is a GCRA on the UNLOGGED `rate_limits`, keyed by account and shared by its keys, run as an autocommit statement before any quota statement. | 60 requests in under 1 s admit 10; two keys share one bucket; no transaction spans steps 9 to 11. | 11_C6 D6 |
-| REQ-C6-19 | MUST | M3 | The admission order of §8.6: step 1 is the L1a host firewall (dropped, no response) and step 3 is L1b and L2 per-IP (429). Nothing is charged after a refusing step; validation precedes quotas; a non-2xx refunds and writes no event. | Per-step refusal tests with zero counter and ledger deltas; a handler 500 leaves `used` unchanged; a refund after midnight changes the charged day. | 11_C6 D7; 16_F1 D7 |
+| REQ-C6-19 | MUST | M3 | The admission order of §8.6: step 1 is the L1a host firewall (dropped, no response) and step 3 is L1b and L2 per-IP (429). Nothing is charged after a refusing step; validation precedes quotas; a non-2xx refunds and writes no event, with the two exceptions of §8.6's table. | Per-step refusal tests with zero counter and ledger deltas; a handler 500 leaves `used` unchanged; a refund after midnight changes the charged day; a paid summary 409 and a settled rerank keep their unit, and the rebuild agrees. | 11_C6 D7; 16_F1 D7 |
 | REQ-C6-20 | MUST | M3 | Settlement is one statement (event plus throttled `last_used_at`). A failure alerts and does not fail the response. | Fault injection: the response is unchanged and `usage-write-failed` is logged; 100 calls within a minute update `last_used_at` at most twice. | 11_C6 D7 |
-| REQ-C6-21 | MUST | M3 | The nightly counter-versus-ledger check of the closed day alerts on negative or excess drift; the restore gate rebuilds today's counters. | The drift fixture of 11_C6 F11 is reported; after a restore drill, counters equal the ledger. | 11_C6 D7; S-62, S-63 |
-| REQ-C6-22 | MUST | M1 | One endpoint registry feeds routes, OpenAPI `x-episteme-*` and the ledger's id, class and units, MCP included. | A three-way consistency test; an MCP call and its REST twin write the same `endpoint_id` with different `surface`. | 11_C6 D7; S-21 |
+| REQ-C6-21 | MUST | M3 | The nightly counter-versus-ledger check of the closed day alerts on negative or excess drift; the restore gate rebuilds today's counters. | The drift fixture of 11_C6 F11 is reported; the restore half is tested by REQ-C1-18. | 11_C6 D7; S-62, S-63 |
+| REQ-C6-22 | MUST | M1 | One endpoint registry feeds routes, OpenAPI `x-episteme-*` and the ledger's id, class and units, MCP included. | A three-way consistency test of routes, OpenAPI and registry; from M3 the ledger and from M4a MCP: an MCP call and its REST twin write the same `endpoint_id` with different `surface` (§11.1). | 11_C6 D7; S-21 |
 | REQ-C6-23 | MUST | M3 | `Episteme-Quota`'s `rate_minute` comes from the GCRA state (§8.7); EP-15 reads the counters behind the headers. | A header parser across a burst; EP-15 equals the last header. | 11_C6 D6, D8; S-13 |
-| REQ-C6-24 | MUST | M4b | The privacy policy's "what we store" section matches the table of §8.11 and the schema, including the processors, the block-list, the 24-hour idempotency store and the snapshot disclosure. Deletion and export behave as §8.11 states. | The test fails on an unlisted user-linked column; after deletion only `usage_events` and `audit_log` hold the id; the export has every listed field. | 11_C6 D12; 16_F1 D12; Q-65; Q-72; O1 (the wider delete set) |
+| REQ-C6-24 | MUST | M4b | The privacy policy's "what we store" section matches the table of §8.11 and the schema, including the processors, the block-list, the 24-hour idempotency store and the snapshot disclosure. Deletion and export behave as §8.11 states. | The test fails on an unlisted user-linked column; after deletion, in the live database only `usage_events` and `audit_log` hold the id; the export has every listed field. | 11_C6 D12; 16_F1 D12; Q-65; Q-72; O1 (the wider delete set) |
 | REQ-C6-25 | MUST | M4b | `/coverage` follows §8.9 and reads the same query as EP-07. | A fixture render; page totals equal EP-07's sums; the window shown equals `window_days`. | 11_C6 D10; Q-30 |
 | REQ-C6-26 | MUST | M4b | Docs and the endpoint reference are built from repository Markdown and the OpenAPI document; the changelog has an Atom feed. | The build fails on a broken link or an operation missing from the reference; the Atom feed validates. | 11_C6 D10 |
 | REQ-C6-27 | MUST | M4b | The legal pages are versioned files with the contents of §8.10 and Part 02 §2.14; launch fails while any `{{…}}` placeholder is unset. | A search for `{{` in rendered pages finds nothing; per-page content checklists, the privacy rows of §8.10 included; a window in the text equals `window_days`. | 11_C6 D11; 16_F1 D12; Q-39, Q-40 |
 | REQ-C6-28 | MUST | M4b | The intake of §8.10: forms into `legal_requests`, throttled, with a honeypot and a 16 KiB cap; DNS TXT verification; 3-year retention; journaled. | A fixture per kind; a TXT fixture; a retention clock test. | 11_C6 D11 |
 | REQ-C6-29 | MUST | M4b | Terms changes follow §8.8: at least 30 days' notice for a material version, the notice and banner during it, acceptance at the next sign-in. | 29 days is refused; the notice reaches only non-accepting accounts; acceptance updates `tos_version`. | 11_C6 D9 |
 | REQ-C6-30 | SHOULD | M4b | The four API notice codes of §8.8, each at most once in a response. | Envelope contract tests; MCP passes them through. | 11_C6 D9 |
-| REQ-C6-31 | MUST | M4b | The operator commands of §8.12, each audited, and the `es-edge` commands, each logged with a reason; suspension gives 403 `account-suspended` on REST and MCP. | A test per command; a suspension test on both surfaces. | 11_C6 D13; 16_F1 D7 |
+| REQ-C6-31 | MUST | M4b | The operator commands of §8.12, each audited and run as `es_api`, and the `es-edge` commands, each logged with a reason; suspension gives 403 `account-suspended` on REST and MCP. | A test per `es-admin` command, run with `es_api`'s grants; a `--mirror-later` test with a failing mirror; a suspension test on both surfaces. The `es-edge` commands are tested by REQ-F1-19 at M4c.4. | 11_C6 D13; 16_F1 D7; 06_C1 D15 |
 | REQ-C6-32 | MUST | M4c | The alerts of §8.12, the edge alerts of Part 09 §9.11 included, are wired to the alert channel. | An alert-rule test per condition. | 11_C6 D13; 16_F1 D10 |
 | REQ-C6-33 | MUST | M4b | Merge alignment per §8.13: user-linked state keyed by `account_id`; the key hash of §8.3 frozen; E-6 and E-7 in the graduation map of Part 11 §11.11. | No foreign key or index on `github_login` outside `accounts`; the map lists E-6 and E-7. | 11_C6 D14; 15_E1 D2 |
 

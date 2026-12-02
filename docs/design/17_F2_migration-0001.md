@@ -11,11 +11,12 @@ production text lengths, because the load was synthetic (F7).
 
 **Amended:** 2026-12-02, before the synthesis (section 7). The search window is read from `policy_config.window_days`
 at read time and no expiry is stored (REQ-F3-03, Q-43); `leak_http` joins the key revocation reasons (16_F1); Q-66 to
-Q-69 and Q-72 are applied. Rows marked **(am.)** changed.
+Q-69 and Q-72 are applied. Rows marked **(am.)** changed. Amended again the same day, in the review: Q-73 (section 8).
 
 Rulings applied: Q-43, Q-48, Q-49, Q-51, Q-62, Q-65 to Q-69 and Q-72, with Q-53 respected. **This note supersedes every
 earlier definition of a schema object** (section 6). The executable file is `docs/design/schema/0001_init.sql`
-(sha256 `4ae4333ea945ac1408534c7071236aead63cea4a8f5fdb0a83852ef1af77f403`; the first version was `3433ffbf…`).
+(sha256 `4652b84328e14450ba7fe21300431abcf7a69b41471cda6ec85ec64229092241`; earlier versions were `3433ffbf…` and
+`4ae4333e…`).
 
 ---
 
@@ -325,7 +326,7 @@ Ids not listed are **kept**. "Text" is the new wording where the change is to th
 | REQ-F2-05 | MUST | M1 | `purge_documents` re-elects the canonical of a group whose canonical is deleted (the earliest member, one inside the window first **(am.)**) and deletes a group with no member. | The three group fixtures of F4, and one whose earliest member is outside the window; no row violates the deferred FK. |
 | REQ-F2-06 | MUST | M1 | Every foreign key to `documents` cascades or is a restrict, and each referencing column is index-leading; the deletion of a document leaves no row in its nine dependent tables. | The F4 fixture; a catalog test that lists the referencing columns. |
 | REQ-F2-07 | MUST | M1 | A `remove` runs in one transaction: the suppression, `status = 'removed'`, the flags through `sync_search_rows`, the summary deletion; the purge runs within 24 h; suppressions and `audit_log` refuse UPDATE and DELETE except under the retention flag. | F5's checks, in CI. |
-| REQ-F2-08 **(am.)** | MUST | M1 | `suppressions.origin_path`, `_offset` and `_length` may be set only for document and URL scope and never for `privacy_request` or `legal_order` (CHECKs, Q-69); put-back reads them. | The CHECK fixtures of F5 and REQ-C3-24's fixture. |
+| REQ-F2-08 **(am.)** | MUST | M1 | `suppressions.origin_path`, `_offset` and `_length` may be set only for document and URL scope and never for `privacy_request` or `legal_order` (CHECKs, Q-69); put-back reads them. A later suppression of those two bases with the same `scope_hash` sets earlier rows' pointers to NULL, and nothing else on those rows ever changes (Q-73, section 8). | The CHECK fixtures of F5, REQ-C3-24's fixture and section 8's checks. |
 | REQ-F2-09 | MUST | M3 | The idempotency store (Q-65): 24 h from `created_at` at most (CHECK); in-flight claim 2 min; replay of the stored status and body; 409 while in flight; 422 on another fingerprint; purge every 5 min; a stored body never holds a webhook secret. | F6's checks; a canary secret is absent from `idempotency_records`. |
 | REQ-F2-10 | MUST | M1 | `ingest_files` rows live 104 days and are deleted only when no document references them. | A referenced file cannot be deleted; an unreferenced old file is deleted. |
 | REQ-F2-11 | MUST | M1 | API keys follow D1, with the vector of D1 in the test suite; the checksum is verified before any database read. | The vector reproduces byte for byte; a one-character change gives 401 with zero SQL statements. |
@@ -542,6 +543,32 @@ the transaction that changes the policy), so the command that changes `window_da
 | 12_D1's dump list and 17_F2 D3's seeding order | restore, then seed; `schema_migrations` out |
 | 18_F3's "30–90" against a free `policy_config` value | CHECK, with 90 as a ceiling, not an expiry |
 
+## 8. Addendum (2026-12-02, review) — Q-73, the one audited erase
+
+**Decision:** `forbid_mutation()` allows one UPDATE: on `suppressions`, when the new row equals the old one except that
+`origin_path`, `origin_offset` and `origin_length` are NULL, and a row with the same `scope_hash`, basis
+`privacy_request` or `legal_order` and `is_lift = false` exists. No setting opens it: the condition is in the data. The
+command that records such a suppression runs the erase in its own transaction, for every row of that `scope_hash` that
+holds a pointer, and writes one `audit_log` row for each. Migration 0002 grants `es_api`
+`UPDATE (origin_path, origin_offset, origin_length)` on `suppressions` and no other update. A host-scope order has no
+`scope_hash` and erases nothing. Copies in the journal and the dumps age out on their own lifecycles.
+**Alternatives rejected:** *a setting like `app.retention_purge`* (any session that sets it could edit any pointer);
+*a SECURITY DEFINER function* (a fifth function, owned by a superuser, for a rule that the trigger and a column grant
+hold).
+**Why:** Q-73. REQ-F2-08 and REQ-B2-17 carry it.
+
+| Set | Result |
+|---|---|
+| Apply: 3 fresh databases, pinned image, PostgreSQL 18.7 | exit 0, no output, 154 to 229 ms; a second apply fails (`type "doc_status" already exists`) |
+| Catalog | unchanged: 43 tables (3 UNLOGGED), 98 indexes (4), 2 views, 1 materialized view, 31 enums, 30 foreign keys, 31 checks (29 in `public`), 4 functions, 2 triggers |
+| `pg_dump -s` against the previous file | only the body of `forbid_mutation()` differs |
+| Q-73, 23 checks | all pass: refused before a qualifying row exists, on a host-scope legal order alone, and on a privacy **lift** alone; the insert, the erase and its audit rows commit together as `es_api`; nothing but the pointer columns changes; another `scope_hash`, a new pointer value, any other column and a mixed update are refused; without the column grant, and for any other column, `es_api` is denied; DELETE and the audit log stay closed; the purge setting still deletes and still refuses an update; Q-69's CHECKs hold |
+| Dump and restore | `pg_dump -Fc` and restore of the whole database, and a data-only restore of `suppressions` after the erase, exit 0 |
+
+The other removal, retention, shape and window checks (F2, F3, A4) were not run again: the schema dump shows that nothing
+they read changed.
+**Retrieved:** 2026-12-02T19:56Z–19:57Z
+
 ## Open questions
 
 1. **Closed (Q-69):** the pointer is kept, never for privacy requests or legal orders (X23).
@@ -550,13 +577,12 @@ the transaction that changes the policy), so the command that changes `window_da
 4. For D1: the dump list changes as REQ-F2-12 says; D1's note is frozen, so the change arrives by O1's fold.
 5. `pg_stat_statements` needs a superuser owner (F1). If 0002 gives migrations a non-superuser role, the extension must
    be created before it. Recommendation: keep `es_owner` superuser on a single-tenant cluster.
-6. **(operator)** Q-69 across rows. The CHECK is per row and the log is append-only: when a privacy request or a legal
-   order arrives for a document that an earlier suppression (for example a publisher request) already covers, the
+6. **Closed (Q-73, section 8).** Q-69 across rows. The CHECK is per row and the log is append-only: when a privacy
+   request or a legal order arrives for a document that an earlier suppression (for example a publisher request) already covers, the
    earlier row keeps its pointer (verified: the later row holds none, and clearing the earlier one is refused).
    Recommendation: let that one command clear the three pointer columns of earlier rows with the same `scope_hash`, as
    the only exception in `forbid_mutation`, audited; copies in the journal and the dumps age out on their own
-   lifecycles. The alternative keeps the log strictly append-only and accepts the old pointer. 0001 implements the
-   alternative until ruled.
+   lifecycles. The alternative keeps the log strictly append-only and accepts the old pointer.
 7. For O1 and M1 (not caused by the window): on 50,000 documents the prepared dense leg ran through `search_docs_pub`
    and took 17 to 19 ms, against 10 to 11 ms when planned each time (sequential scan), before and after this change.
    07_C2's session settings may want `plan_cache_mode = force_custom_plan` for `es_api`; that setting itself was not

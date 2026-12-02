@@ -8,7 +8,7 @@ beside each value.
 - **Evidence classes.** Every number is measured, documented, derived or assumed. Assumed numbers are named as such
   here or carry that class in `assumptions.csv`.
 - **Sources.** 13_D2, 14_D3 and 18_F3, as amended by 15_E1, 16_F1, 17_F2 and the operator rulings. "O1" marks a point no
-  note settles, decided in the synthesis.
+  note settles, decided in the synthesis; "O2" one that the review decided.
 - **Model labels.** Every label in this part comes from a model. Each report prints "model-labelled, not
   human-validated" (Q-56).
 
@@ -134,8 +134,8 @@ CPU is not a capacity limit at any swept traffic. If sustained CPU ever asks for
 
 - Prices: $0.02 per million tokens for `voyage-4-lite` and `rerank-3-lite`. The free 200 M tokens of each family are
   treated as one-time, because the vendor page does not say whether they renew (13_D2 F2, UNVERIFIED).
-- **S1 uses the same free tokens (O1).** Embedding S1 takes about 113 M (§10.6), so the product backfill then costs
-  about $5.67 (derived). The product's `voyage_free_tokens_remaining` is therefore seeded at deploy from the vendor
+- **S1 uses the same free tokens (O1).** Embedding S1 takes about 84 M (§10.6), so the product backfill then costs
+  about $5.10 (derived). The product's `voyage_free_tokens_remaining` is therefore seeded at deploy from the vendor
   dashboard, not from a constant.
 - Voyage has no spend cap, only rate limits, so the software ledger is the only bound on this line (12_D1 F12).
 
@@ -146,18 +146,21 @@ at 00:00Z and on any change of the month cap:
 voyage_day.cap = floor(1.5 × (voyage_month.cap − voyage_month.committed) / days_left_in_month)   # micro-USD
 ```
 
+- On a change during the day, `voyage_day.committed` is added back before the division, as Part 06 §6.10 does for
+  `llm_day`.
 - Voyage calls check `voyage_day`, `voyage_month` and `variable_month` before the call and commit the actual cost after
   it (Part 05 §5.11).
 - **Order when money is short** (Part 05 §5.11 enforces it against every row): rerank stops first (`rerank-skipped`),
   then query embedding (`retrieval-degraded`), then the document queue pauses and documents stay lexically searchable.
-- **Embedding reserve.** Rerank is refused while `voyage_day`'s remaining amount is below $0.08, the day's expected
-  embedding spend, so rerank traffic never starves the queue.
+- **Embedding reserve.** Rerank is refused while `room` (Part 05 §5.11.1) is below $0.08, the day's expected embedding
+  spend, so rerank traffic never starves the queue.
 - **`rerank_daily` 250** is a soft allowance per account: 25% (`rerank_account_share`, assumed) of the 1,038 reranked
   pages a day that the cap affords, floored to 50. Beyond it that account's `hybrid` and `semantic` first pages are
   served in fused order with `rerank-skipped`, reason `quota`. It is never a 429.
 - **The backfill is exempt from `voyage_day` (O1).** While a backfill is open (Part 04 §4.14) the document queue checks
-  `voyage_month` and `variable_month` only, as 08_C3 D10 wrote it. Paced at $0.55 a day, $3.41 to $5.67 would take 7 to
-  11 days and hold the launch gate.
+  and commits to `voyage_month` and `variable_month` only, as 08_C3 D10 wrote it. Paced at $0.55 a day, $3.41 to $5.10
+  would take about 7 to 10 days and hold the launch gate. The exemption also covers the live batches of those days
+  (about $0.08 a day) and lapses when the backfill closes.
 - **Volume never moves the split.** If Voyage demand passes `voyage_month`, rerank degrades and `llm_month` stays $20
   (Q-54). At 22,500 documents a day the $11 still reranks 756 of 920 pages a day.
 - **One exception (REQ-D2-12).** A cold-path rebuild or an embedding-space migration moves its re-embed cost from
@@ -208,8 +211,8 @@ Q-54 rules the $20 that the rule gives. The month, against the cap:
   that month; the next month's row starts at $31. A refusal on this row acts as a refusal on the month row: 503
   `llm-budget-exhausted` for generation and Part 05 §5.11's order for Voyage.
 - **Residual, stated plainly.** $100 holds in every case above except when more than $22.93 of variable money was spent
-  before the GCP feed, which lags by hours, reads 100%. The worst case in the table is then $108.07. Q-46 and Q-66
-  accept it.
+  before the GCP feed, which lags by hours, reads 100%. The worst case in the table is then $108.07. Q-46, Q-66 and
+  Q-75 accept it.
 - One-time items sit outside the run rate: the backfill embedding (inside the launch month's `voyage_month`) and the
   evaluation budget (§10.14).
 
@@ -243,12 +246,14 @@ anthropic_workspace_limit = 22
 ask_daily = 3                  # Part 06 §6.10
 summary_daily = 10
 ask_concurrent = 1             # Part 06 §6.7
+summary_concurrent = 1         # Part 06 §6.8 (O2, assumed)
 search_daily = 500             # Part 08 §8.6
 read_daily = 5000
 rerank_daily = 250             # soft; Part 05 §5.11
 rate_minute = 60               # GCRA class api_rate; Part 08 §8.5
 rate_burst = 10
 monitors_active = 3            # Part 07 §7.3
+monitors_per_account = 20      # Q-74: every state together; Part 07 §7.3
 monitor_matches_daily = 200    # per monitor
 keys_active = 3                # Part 08 §8.3
 key_mint_daily = 10
@@ -276,9 +281,9 @@ signup_global_burst = 60
 | `voyage_day` | §10.4's formula | 18_F3 | 05 §5.11 |
 | `variable_month` after the cut | $22.93 | Q-66 | 06 §6.9, 05 §5.11; the cut by 09 §9.2 |
 | GCP budget; capper stop; workspace limit | $64; $76.80; $22 | derived; Q-46 | 09 §9.2 |
-| L1a connections | per IP 64 open, 20 new a second; total 2,000 and 200 a second | assumed (16_F1) | 09 §9.4 |
+| L1a connections | per IP 64 open, 20 new a second; total 2,000 open | assumed (16_F1; the total rate was removed, O2) | 09 §9.4 |
 | L1b `ip_rate`; `ip_inflight` | 100 per 10 s; 32, per process | assumed (16_F1) | 09 §9.6 |
-| L2 throttles, per process | failed auth 30 a minute then 429 for 60 s; unauthenticated `/v1` 60 a minute; `/auth/*` 20 per 10 min; form posts 5 an hour; 4xx 120 a minute | assumed (11_C6 D6) | 08 §8.5 |
+| L2 throttles, per process | failed auth 30 a minute then 429 for 60 s; unauthenticated `/v1` 60 a minute; anonymous pages and static files 60 a minute (O2); `/auth/*` 20 per 10 min; form posts 5 an hour; 4xx 120 a minute | assumed (11_C6 D6) | 08 §8.5 |
 | egress ceiling; shaper | alert 30 GiB, shut 60 GiB a month (Q-67); 20 Mbit/s | 16_F1 D9 | 09 §9.7 |
 
 **Monthly cost review.** The operator compares each billed line (GCP billing export, Anthropic Console, Voyage
@@ -293,7 +298,7 @@ Evaluation is offline, on a frozen snapshot, because the live window moves the b
 |---|---|
 | Content | Everything the product pipeline admits from **21 consecutive UTC days** of CC-NEWS files: the latest complete days at least 3 days old when M1 starts. Teaser-only and denied documents included. |
 | Build | `es-eval s1 build` runs the product's own ingest (Part 04) at a pinned commit, `extraction_vid`, `registry_version` and `space_id`, into an evaluation database with the production schema, **on the build machine** (15_E1 D3). A spot VM is optional if bandwidth is short. |
-| Size (derived) | About 0.24 M documents (0.20 to 0.35 M); 258 GB streamed, nothing stored; 7.6 CPU-h; a database of about 4.5 GB; 113 M Voyage tokens ($2.26, or $0 inside the free allowance) |
+| Size (derived) | About 0.24 M documents (0.20 to 0.35 M); 258 GB streamed, nothing stored; 7.6 CPU-h; a database of about 4.5 GB; 84 M Voyage tokens at 349 a document ($1.68, or $0 inside the free allowance) |
 | Watermark | Runs use S1's `read_model_watermark`; recency ages are measured from it. |
 | Clock (O1) | The read predicates use the database clock, so S1 would age out of the window. In evaluation and CI-slice databases only, after migration, `search_window()` is replaced by one that adds `now() − W`, where W is the end of S1's last day. "Inside the window" then means inside it as of W, for reads and for admission. Retention never runs there. Production keeps Part 03 §3.5's function. |
 | Keys | Golden files name documents by `url_key` (Part 04 §4.8), never by `doc_` id. |
@@ -389,7 +394,8 @@ call records the requested and returned model strings, prompt version (`rel-1`, 
 | Unjudged | Removed from each ranked list before scoring. A run counts only at `judged@10` ≥ 0.95; new runs top up the pool. |
 
 **Reference labeling.** `es-eval export` writes packets of 10 documents in the judge view, in random order, with no run,
-rank, score or judge label. The operator starts a fresh Claude Code session per packet, in small batches: `--model` Opus
+rank, score or judge label. The operator starts a fresh Claude Code session per packet with `es-eval label`, a
+loop that runs the packets one after another, skips finished ones and can be stopped at any packet (O2): `--model` Opus
 5.5, `--effort xhigh`, `-p`, JSON output with the packet's `--json-schema`. `es-eval import` reads only schema-valid
 JSON and records the model string, the effort and the packet hash. The run refuses to start unless the marker file
 records that the account's model-improvement setting is off (or the account is Team or Enterprise) with its date, and
@@ -570,6 +576,7 @@ paraphrased indirect speech does not match, by design.
 | G9 | reported speech with "said" inserted, so the longest run is 9 | serve |
 | G10 | a 10-word official name or list | drop (known cost; no name exemption) |
 | G11 | apostrophe variants in an otherwise 10-word copy | drop |
+| G12 | an 18-word copy split over two units of 9 words | the second unit drops (02 §2.2) |
 
 Measured rates at k = 10: 2.06% of independent human news sentences against a 6-document pack (0.88% outside quotes),
 6.6% of Opus 5.5's answer units at prompt v1 (4 of 61), 0% of its summaries. The 2% gate therefore equals the human base
@@ -579,16 +586,16 @@ words: 1.44% human, 0% in the sample; Q-53).
 ## 10.12 `eval-replay` in CI
 
 **Tier 1, every push, no network:** the golden-file validator; metric tests against hand-computed nDCG, MRR and
-condensed-list cases; the seeded bootstrap; G1 to G11; name and number fixtures; injection fixtures against the fake
+condensed-list cases; the seeded bootstrap; G1 to G12; name and number fixtures; injection fixtures against the fake
 Claude; ledger and estimator tests; the import lint.
 
 **Tier 2, `eval-replay`:** pull requests touching `es/search`, `es/llm`, `es/ingest`, migrations or `eval/`, and nightly
-on `main`. At most 6 minutes on a 2-core runner. No paid call.
+on `main`. At most 6 minutes on a 2-core runner, materialization excluded. No paid call.
 
 | Step | Detail |
 |---|---|
-| Slice | Judged pools of 40 GS-T queries (stratified across tags), 200 GS-K queries, 20 GA items (14 answerable, 2 unanswerable that pass the floor, 2 normative, 2 adversarial), 10 GSum documents, 2,000 random distractors; about 4,500 documents. Dev and test items only, so the reserve stays unread (O1). |
-| Materialize | HTTP range reads of the manifest's records, only to `data.commoncrawl.org`; the only network step. Cached under (manifest hash, `extraction_vid`, UTC month). Only the job on `main` writes the cache, because a pull request's cache is readable only by its own re-runs; a cold pull request materializes without writing. |
+| Slice | Judged pools of 20 GS-T queries (stratified across tags), 100 GS-K queries, 20 GA items (14 answerable, 2 unanswerable that pass the floor, 2 normative, 2 adversarial), 10 GSum documents, 500 random distractors; at most 1,800 documents, 10 minutes at 3 requests a second (O2; derived). Dev and test items only, so the reserve stays unread (O1). |
+| Materialize | HTTP range reads of the manifest's records, only to `data.commoncrawl.org`, at Part 04 §4.3's rate; the only network step, with its own 15-minute limit. Cached under (manifest hash, `extraction_vid`, UTC month). Only the job on `main` writes the cache, because a pull request's cache is readable only by its own re-runs. A pull request with a cold cache skips tier 2 with the visible result "not run, cold cache"; on `main` the cache must be warm, and the operator can dispatch the job there (O2). |
 | Ingest | The real pipeline with the fake Voyage in strict replay: vectors keyed by `sha256(model, dims, input_type, input text)`. A miss fails `unrecorded-call`. |
 | Search | Two passes over the CI queries; rerank scores replayed from a superset recorded over the top 200 of both legs. Both passes give identical ranked ids. |
 | Compare | Against the committed `baseline.json`. Fails if mean nDCG@10 drops by more than 0.01, any query loses 0.2 or more, or GS-K MRR@10 drops by more than 0.01. An improvement passes with an annotation. A deliberate ranking change updates `baseline.json` in the same pull request, with a reason line citing a snapshot report. |
@@ -596,16 +603,16 @@ on `main`. At most 6 minutes on a 2-core runner. No paid call.
 | Ask replay | Recorded Claude outputs, keyed by model, `prompt_version`, effort, pack document hashes and question, pass through the current gate. Verdicts equal the committed verdict file; checks 1, 2 and 4 pass; check 3 is reported. |
 | Latency proxy | For 10 representative queries, plan node types match and shared-buffer counts stay within 25% of `plans.json`. |
 
-- **Recordings** live in `eval/fixtures/ci/`: vectors as float16 (about 9 MB), rerank scores, and up to 30 Claude
+- **Recordings** live in `eval/fixtures/ci/`: vectors as float16 (about 4 MB), rerank scores, and up to 30 Claude
   outputs. They come from R1 and, when the prompt changes, from R6's Batch results. A Batch recording stores the content
   blocks, stop reason and usage, and is replayed as a fixed-size delta sequence (O1); chunk-boundary behavior is Part 06
   §6.13's scripted streams.
 - They are refreshed only when the snapshot, the embedding input builder or `prompt_version` changes (Voyage part
-  $0.13).
+  at most $0.13).
 - The slice saturates known-item recall and hides scale-dependent regressions (measured, 14_D3 F3), so it catches
   mechanical faults only. Quality decisions come from the snapshot evaluation.
-- Minutes: about 450 a month (assumed). Past 1,800 minutes in a month the nightly run becomes weekly (Q-59, Part 11
-  §11.6).
+- Minutes: about 465 a month (assumed: 90 runs of 5 minutes, one cold materialization of 15). Past 1,800 minutes in a
+  month the nightly run becomes weekly (Q-59, Part 11 §11.6).
 
 ## 10.13 Benchmarks on the VM
 
@@ -614,14 +621,14 @@ or a pgvector upgrade; quarterly.
 
 | Bench | Load | Target (p95 unless stated) | On breach |
 |---|---|---|---|
-| Search | GS-T 120, GS-K 400 and 100 broad two-word queries; `lexical`, `hybrid` with and without rerank, `semantic`; page 2; similar for 100 seeds; document reads. Concurrency 1 and 4; one cold pass (after restart, OS cache dropped) and two warm. Server time from loopback, and one pass through the public name. | `lexical` first page 450 ms; `hybrid` without rerank 0.8 s, with rerank 1.2 s (Q-50); later pages 100 ms; similar 400 ms; document 100 ms (assumed) | a graduation ticket (Part 11 §11.11) |
+| Search | GS-T 120 and GS-K 400 in `lexical`, `hybrid` with and without rerank, and `semantic`; 100 broad two-word queries in `lexical` and `hybrid` without rerank; page 2; similar for 100 seeds; document reads. Concurrency 1 and 4; one cold pass (after restart, OS cache dropped) and two warm. Server time from loopback, and one pass through the public name. | `lexical` first page 450 ms; `hybrid` without rerank 0.8 s, with rerank 1.2 s (Q-50); later pages 100 ms; similar 400 ms; document 100 ms (assumed) | a graduation ticket (Part 11 §11.11) |
 | Dense leg with a cold `doc_embeddings` | part of the cold pass | Part 05 §5.12's dense budget | Part 05 §5.12 |
-| Voyage | 520 query embeddings and 520 reranks | first measurement; deadlines of Part 05 §5.6 | rerank window to 30 |
+| Voyage | 620 query embeddings and 520 reranks | first measurement; deadlines of Part 05 §5.6 | rerank window to 30 |
 | Ask | 30 answerable GA questions, streamed, one at a time | first served sentence ≤ 10 s (from 30 samples); turn p99 ≤ 80 s | Part 06 §6.7's deadline |
 | CI proxy | every `eval-replay` run | §10.12 | fails CI |
 
-- **The reranked mode runs one warm pass at concurrency 1 (O1).** That is the 520 calls, about $0.14; the other passes
-  make no rerank call.
+- **The reranked mode runs one warm pass at concurrency 1 (O1).** That is the 520 rerank calls, about $0.14; the other
+  passes make no rerank call, and the broad queries are outside it.
 - **The harness is an API client (S-101).** It calls the deployed service with a key of the operator's account on
   plan `bench`, and holds no product key. Afterwards the plan returns to `free`.
 - **The 30 Asks are a latency sample only (O1).** The deployed corpus is not S1: it has newer documents, S1's may have
@@ -670,8 +677,8 @@ before each release): Luna 0.10 / 0.50, Terra 1 / 5, Sol 2 / 10, Carbon 4 / 20, 
 - **Cut order** when estimates run high (Q-70): C, B, a smaller perturbation check (line 12), the held reserve.
 - At twice the assumed output tokens the mandatory lines reach $18.81, leaving $0.69 of reserve; the R6 re-run is then
   unfunded. Labeling volumes and output tokens are assumed; a pilot 50% above them stops the plan for a re-estimate.
-- **Outside Q-27** (the Voyage line): S1 embedding ≤ $2.26, rerank of about six configurations $0.84, CI recordings
-  $0.13, each benchmark about $0.15.
+- **Outside Q-27** (the Voyage line): S1 embedding about $1.68 (at most $2.26, at the full-text mean), rerank of about
+  six configurations $0.84, CI recordings at most $0.13, each benchmark about $0.15.
 
 **After launch** a full re-run costs about $3 (assumed; not re-derived for two labelers), at most quarterly. It is not a
 worksheet line: it comes out of §10.5's headroom, and none starts in a month whose projected total with it passes $100
@@ -720,14 +727,14 @@ model-label banner. They carry no article text.
 |---|---|---|---|---|---|
 | REQ-D2-01 | MUST | M0 | `docs/design/capacity/` holds `assumptions.csv` (name, value, unit, evidence, source, low, high, note), `worksheet.py` (standard library only) and the generated `output.md`. CI runs `worksheet.py --check`. | A CI step fails when the CSV changes without a regenerated output; the script imports only the standard library. | 13_D2; 15_E1 |
 | REQ-D2-02 | MUST | M3 | Budget rows are configured from `output.md` §9 in one configuration: `llm_month` $20, `voyage_month` $11, `variable_month` $31; `llm_day` and `voyage_day` are paced at 1.5 × remaining ÷ days left. | A configuration test compares `config/` with `output.md` §9. | 18_F3; Q-54 |
-| REQ-D2-03 | MUST | M1 | `voyage_day` is a budget row with §10.4's pacing. Rerank is refused while the day's remaining amount is below the configured embedding reserve, and REQ-C2-16's order applies to `voyage_day` and `voyage_month`. The backfill's exemption from `voyage_day` is §10.4's. | A clock-fixture test: rerank stops first, the embedding queue keeps running, and a month boundary resets both rows. | 13_D2; O1 |
+| REQ-D2-03 | MUST | M1 | `voyage_day` is a budget row with §10.4's pacing. Rerank is refused while `room` (Part 05 §5.11.1) is below the configured embedding reserve, and REQ-C2-16's order applies to `voyage_day` and `voyage_month`. The backfill's exemption from `voyage_day` is §10.4's. | A clock-fixture test: rerank stops first, the embedding queue keeps running, a month boundary resets both rows, a cap change during the day adds back the day's committed amount, and an open backfill leaves `voyage_day.committed` unchanged. | 13_D2; 08_C3 D10; S-162; O1 |
 | REQ-D2-04 | SHOULD | M3 | `rerank_daily` (250, sized by `rerank_account_share`) is a soft per-account allowance. Beyond it, `hybrid` and `semantic` first pages are served in fused order with `rerank-skipped`, reason `quota`. It is never a 429. | The 251st first page of an account makes no rerank call, carries the notice and returns 200. | 13_D2; 15_E1; 18_F3 |
-| REQ-D2-05 | MUST | M3 | `config/quotas.toml` holds §10.5's values: Ask 3 and summaries 10 a day; `ask_concurrent` 1; `search_daily` 500; `read_daily` 5,000; `rate_minute` 60, burst 10; `monitors_active` 3 and `monitors_global` 5,000; `keys_active` 3. | A configuration test against `output.md` §11. | 18_F3; Q-55 |
+| REQ-D2-05 | MUST | M3 | `config/quotas.toml` holds §10.5's values: Ask 3 and summaries 10 a day; `ask_concurrent` 1; `search_daily` 500; `read_daily` 5,000; `rate_minute` 60, burst 10; `monitors_active` 3, `monitors_per_account` 20 and `monitors_global` 5,000; `keys_active` 3. | A configuration test against `output.md` §11, where it lists the value. | 18_F3; Q-55; Q-74 |
 | REQ-D2-06 | MUST | M4c | The GCP budget amount is $64 (the GCP expected total, rounded up). The capper stops the VM at 120%, $76.80. The Anthropic workspace limit is `llm_month` × 1.1, $22. | IaC test of the budget amount. The deploy checklist records the workspace limit, and REQ-D1-33's check passes. | 18_F3; Q-46, Q-54 |
 | REQ-D2-07 | MUST | M4c | Within 30 days of launch, §10.1's assumed inputs are replaced by measured ones in dated CSV edits: `vm_cpu_factor` (REQ-C3-19); embedding tokens (mean of `doc_embeddings.input_tokens`); rerank tokens a search, Claude per-call means and the cache hit rate (`spend_calls`); traffic (`usage_daily`); GIN bytes on the real corpus; snapshot churn (billing). | The CSV shows each row as `measured` with a source and date, and the output is regenerated. | 13_D2 |
 | REQ-D2-08 | MUST | M4c | The hot-set metric is the sum of `pg_relation_size` over §10.2's hot tier. It alerts at 4.0 GB (REQ-C1-29) and opens a capacity ticket at 3.5 GB. | A fixture test computes the metric. The alert policy exists in the monitoring code. | 13_D2 |
 | REQ-D2-09 | MUST | M4c | The hot-set ladder is §10.2's: confirm on the VM, then the three levers, then shorten the window (REQ-F3-04); never a larger VM or a committed-use discount. | Runbook RB-8 carries the ladder; the graduation map (Part 11 §11.11) lists the trigger. | 18_F3; Q-43 |
-| REQ-D2-10 | MUST | M1 | The frozen-set lifetime is 30 minutes (configuration). | REQ-B1-19's test pages at 29 min (200) and 31 min (`invalid-cursor`). | 13_D2 |
+| REQ-D2-10 | MUST | M1 | The frozen-set lifetime is 30 minutes (configuration). | REQ-B1-20's cursor test pages at 29 min (200) and 31 min (`invalid-cursor`). | 13_D2 |
 | REQ-D2-11 | SHOULD | M4c | A monthly cost review compares each billed line (GCP billing export, Anthropic Console, Voyage dashboard) with `output.md` §8 and §9, and billed egress with the `web_tx` counter. A line off by more than 20% or $2 gets a CSV update. | A runbook entry, and the first month's record in the operations log. | 13_D2; 16_F1 |
 | REQ-D2-12 | MUST | M4c | A cold-path rebuild or an embedding-space migration raises `voyage_month` for that month by the re-embed cost (corpus × tokens a document × price, $7.41 at 1.06 M) and lowers `llm_month` by the same amount. `variable_month` and the cap never rise. | Runbook RB-5's cold-path step. A configuration test rejects a `voyage_month` raise without an equal `llm_month` cut. | 13_D2 |
 | REQ-D2-14 | MUST | spec | Embedding input follows REQ-C2-07 (a 512-token lead); no other input template exists. REQ-C3-22 reads 349 tokens a document, and the cold-path estimate reads 371 M tokens, $7.41. | Parts 04 and 05 show the values. | 13_D2 |
@@ -739,7 +746,7 @@ model-label banner. They carry no article text.
 | REQ-D3-06 | MUST | M1 | Relevance labels follow §10.8: depth-20 pools from five runs, grades 0 to 3, copies inherit, no denied text sent, denied documents unjudged and removed by condensed lists, `judged@10` ≥ 0.95 for reported runs. | Pool-builder test; a deny canary absent from judge payloads; condensed-list metric test. | 14_D3; 18_F3 |
 | REQ-D3-07 | MUST | M1 | Luna labels relevance and drafts; Terra judges faithfulness; Carbon and Sol give the Answer reference labels. OpenAI calls use `store: false`; Gemini runs on a billed project; schemas are strict; judge effort is `low`; Batch files are deleted; returned model strings are recorded. | Request snapshot on fake clients; deletion test; reports show model strings. | 14_D3; 18_F3; Q-70 |
 | REQ-D3-08 | MUST | M0 | The `openai` and `google-genai` SDKs are importable only under `eval/`; the product image has neither `eval/` nor either SDK; no judge or labeler key is in CI, Secret Manager or the VM. | Import lint; image content test; IaC and workflow grep. | 14_D3; 18_F3 |
-| REQ-D3-09 | MUST | M1 | Judges, labelers and Opus sessions receive only authored items, Claude outputs, `llm_eligible_documents` text at the watermark, and the headline plus teaser of teaser-only documents; never user data. | Payload audit with deny, teaser-only and user-data canaries. | 14_D3; 18_F3; Q-64 |
+| REQ-D3-09 | MUST | M1 | Judges, labelers and Opus sessions receive only authored items, Claude outputs, `llm_eligible_documents` text at the watermark, and, for relevance only, the headline plus teaser of teaser-only documents with `ai_input = allow`; never text of a denied document and never user data. | Payload audit with deny, teaser-only and user-data canaries: the deny canary also sits in the headline and description of a denied teaser-only document, and faithfulness and Answer-label payloads carry no teaser-only text. | 14_D3; 18_F3; Q-64; S-132 |
 | REQ-D3-10 | MUST | M1 | Luna passes §10.8's calibration against the Opus reference before its labels count; a failure switches to REQ-F3-11. | Committed calibration report. | 14_D3; 18_F3; Q-56 |
 | REQ-D3-11 | MUST | M3 | The faithfulness judge passes §10.10's thresholds on consensus labels (about 175 sentences, two vendors) plus about 200 perturbations before any Ask gate is read; the operator settles only disagreements. | Committed calibration report; perturbation-generator unit tests. | 14_D3; 18_F3; Q-70 |
 | REQ-D3-12 | MUST | M1 | A judge prompt or returned-model change re-runs calibration against the stored reference labels before further use. | The harness refuses a run whose judge fingerprint lacks a passing calibration. | 14_D3; 18_F3 |
@@ -750,8 +757,8 @@ model-label banner. They carry no article text.
 | REQ-D3-17 | MUST | M4c | R6 (the shipped configuration, all items including the reserve) meets §10.10's gates. | Launch gate report. | 14_D3 |
 | REQ-D3-18 | MUST | M3 | Every run asserts §10.10's checks 1, 2, 4 and 6 on every unit; the harness's own guard and number implementations agree with the product's verdicts. | A deliberately broken product normalizer fails the cross-check. | 14_D3 |
 | REQ-D3-19 | SHOULD | M3 | The name check flags units in evaluation and CI with judge adjudication; it enters the product gate only under §10.10's rule. | An invented surname is flagged; "U.S." and possessives are not. | 14_D3 |
-| REQ-D3-20 | MUST | M0 | One shared guard normalizer follows §10.11, with G1 to G11 in tier-1 CI. | Fixtures pass; a normalizer change fails at least one. | 14_D3 |
-| REQ-D3-21 | MUST | M1 | `eval-replay` (§10.12) runs on path-filtered pull requests and nightly within 6 minutes, makes no paid call, fails on any unrecorded call, and requires identical ids across two passes and no regression beyond §10.12's tolerances. | A changed RRF tie-break or a dropped filter fails; a no-op pull request passes. | 14_D3 |
+| REQ-D3-20 | MUST | M0 | One shared guard normalizer follows §10.11, with G1 to G12 in tier-1 CI; the product guard and evaluation's second implementation agree on each. | Fixtures pass; a normalizer change fails at least one. | 14_D3 |
+| REQ-D3-21 | MUST | M1 | `eval-replay` (§10.12) runs on path-filtered pull requests with a warm cache and nightly on `main`, within 6 minutes after materialization, makes no paid call, fails on any unrecorded call, and requires identical ids across two passes and no regression beyond §10.12's tolerances. | A changed RRF tie-break or a dropped filter fails; a no-op pull request passes; a cold pull request reports "not run, cold cache". | 14_D3 |
 | REQ-D3-22 | MUST | M1 | The CI slice is materialized from Common Crawl by manifest range reads into a month-keyed cache written only on `main`; that step is the job's only network step. | Workflow file; egress-blocked measure steps. | 14_D3 |
 | REQ-D3-23 | MUST | M3 | Ask replay passes recorded streams through the current gate; verdicts equal the committed verdict file. | Changing k or the cue list without the verdict file fails. | 14_D3 |
 | REQ-D3-24 | SHOULD | M1 | Plan node types and shared-buffer counts for 10 queries stay within 25% of `plans.json`. | Dropping the GIN index fails. | 14_D3 |
@@ -759,14 +766,14 @@ model-label banner. They carry no article text.
 | REQ-D3-26 | MUST | M0 | Evaluation spend is ledgered per call, with §10.14's lines and cut order; a run is refused when ledger + estimate + held reserve > $19.50 during the build. Evaluation uses OpenAI, Gemini and Anthropic keys separate from the product's; the 30 streamed launch Asks call the deployed service as an API client and are ledgered too. | Boundary test; config test that `eval/` never uses the product key. | 14_D3; 15_E1; 18_F3; Q-27, Q-70 |
 | REQ-D3-27 | SHOULD | M4c | A near-duplicate golden set: 200 pairs from `dedup_review_pairs` plus band samples, Terra-graded, with an Opus session spot check of 30; it feeds Part 04 §4.9. | Post-launch report. | 14_D3; 18_F3 |
 | REQ-D3-28 | MUST | spec | The specification carries the evaluation recipients, including Google and the Anthropic session path, the retention of evaluation assets, and the reading of Q-27 (§10.16). | Part 02 and §10.14 show them. | 14_D3; 18_F3; Q-27 |
-| REQ-D3-29 | SHOULD | M4c | Re-runs follow §10.14's triggers; a Postgres-major rehearsal includes the search replay (≥ 99% identical ids, nDCG@10 within 0.005). | RB-9's checklist cites the replay report. | 14_D3 |
+| REQ-D3-29 | SHOULD | M4c | Re-runs follow §10.14's triggers; a Postgres-major rehearsal includes the search replay (≥ 99% identical ids, nDCG@10 within 0.005). | RB-9's checklist cites the replay report. Until RB-9's trigger fires, the rehearsal of 12_D1 F15 is the record. | 14_D3; 12_D1 F15 |
 | REQ-D3-30 | MUST | M3 | Run reports carry the pinned configuration, per-item numbers, slices with n, the worst slice, the paired bootstrap, `judged@10`, costs, the banner, labeler agreement figures, the uncorrected next to the corrected Δ, and no article text. | Report schema test; text-canary scan. | 14_D3; 18_F3 |
 | REQ-F3-01 | MUST | M3 | Budgets use one configuration: `llm_month` $20, `voyage_month` $11, `variable_month` $31, `llm_day` and `voyage_day` paced at 1.5 × remaining ÷ days left. No key selects between budget sets. | Config test equals `output.md` §9; a grep of `config/` finds no set-selecting key. | 18_F3; Q-54 |
 | REQ-F3-02 | MUST | M3 | `config/quotas.toml` holds Ask 3 and summaries 10 a day per account, and the other `output.md` §11 quotas unchanged. | Config test equals `output.md` §11; the API examples show 3 and 10. | 18_F3; Q-55 |
 | REQ-F3-03 | MUST | M1 | The window is one configuration value `window_days` (default 90, range 30 to 90), read once per request by a single function. Every read path, the similar list, monitors and the summaries cache use it; deletion runs within 7 days after expiry; 0001 stores no fixed expiry. | Fixture at `window_days` 60: documents at 59 days readable, at 61 unreadable on EP-01 to EP-06 and monitors, deleted by day 67; a grep of migrations for a literal expiry interval is empty. | 18_F3; Q-43 |
 | REQ-F3-04 | SHOULD | M4c | Runbook RB-8 carries §10.2's ladder (confirm, levers, 5-day steps to at most 3.5 GB, ask below 30 days) with the REQ-D2-08 metric as the trigger. | A tabletop run on a synthetic post-lever hot-set reading of 4.1 GB lowers `window_days` from its default to 75. | 18_F3; Q-43; O1 |
 | REQ-F3-05 | MUST | M3 | When Voyage demand exceeds `voyage_month`, rerank degrades first and `llm_month` is never lowered by volume. | Budget-clock fixture at 2× rerank traffic: `rerank-skipped`, LLM budget unchanged. | 18_F3; Q-54 |
-| REQ-F3-06 | MUST | M4c | When the control file reads ≥ 1.0 of the GCP budget, `variable_month` becomes min($31, $100 − $0.27 − 1.2 × budget) for the rest of the month ($22.93 at $64), never below what is already committed or reserved. | Unit test with a fake control file at 0.9, 1.0 and 1.2; a spent value above the cut is not clawed back; a second run changes nothing. | 18_F3; Q-66; 17_F2 |
+| REQ-F3-06 | MUST | M4c | When the control file reads ≥ 1.0 of the GCP budget, `variable_month` becomes min($31, $100 − $0.27 − 1.2 × budget) for the rest of the month ($22.93 at $64), never below what is already committed or reserved. | Unit test with a fake control file at 0.9, 1.0 and 1.2; a spent value above the cut is not clawed back; a second run changes nothing; the live test of REQ-D1-03 shows the cut. | 18_F3; Q-66; 17_F2 |
 | REQ-F3-07 | MUST | M4c | GCP budget amount $64, capper stop $76.80, Anthropic workspace limit $22. | IaC test; deploy checklist row. | 18_F3; Q-46, Q-54 |
 | REQ-F3-08 | MUST | M0 | The labeler vocabulary is REQ-D3-04's. Every report using model labels prints "model-labelled, not human-validated" and names labelers and versions. | Schema test; banner test. | 18_F3; Q-56 |
 | REQ-F3-09 | MUST | M1 | Opus 5.5 reference labeling follows §10.8: packets without rank, run or judge data; one fresh session per packet; `--effort xhigh`; the model string and effort recorded; transcripts deleted; results imported by schema. | A packet-leak test (no run or rank fields); a run record holds model, effort and packet hash for every packet. | 18_F3; Q-56, Q-71 |
@@ -795,5 +802,6 @@ model-label banner. They carry no article text.
 |---|---|
 | M1 | Voyage tokens a word, so tokens a document (1.3 assumed); ρ on S1; σ of GS-T; pool size and Luna token counts |
 | M3 | σ of GA (pilot); sd(Δ_Opus − Δ_Luna), before Δ̂; labeler disagreement (12% assumed) and output tokens; verbatim drops of the shipped prompt (GATE-G2); abstain floors |
-| M4c | VM CPU factor and backfill time; Voyage query and rerank latency; the dense leg with a cold `doc_embeddings` (REQ-C2-23); ρ on the production corpus; Ask time to first served sentence; θ (Part 07 §7.1); hot-set bytes a document |
+| M4c | VM CPU factor and backfill time; Voyage query and rerank latency; the dense leg with a cold `doc_embeddings` (REQ-C2-23); ρ on the production corpus; Ask time to first served sentence; hot-set bytes a document |
+| after opening, or M4c if the operator has time (O2) | θ (Part 07 §7.1), until when `semantic` monitors stay refused |
 | 30 days after opening (REQ-D2-07) | GIN bytes, snapshot churn, cache hit rate, Claude per-call means, traffic; whether Voyage's free tokens renew (UNVERIFIED); RB-8's rebuild time, at its first run; the post-launch re-run cost (about $3 assumed), at the first re-run |

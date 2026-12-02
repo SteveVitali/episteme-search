@@ -2,7 +2,7 @@
 
 This part states what the service may store, show, send to a vendor and keep, and how content is removed. It is an
 engineering policy, not legal advice; it rests on operator rulings, Q-40 first (§2.15). "O1" marks a point no note
-settles.
+settles; "O2" one that the review decided.
 
 **Rules owned here:** the tables `outlets`, `outlet_registry_versions`, `suppressions`, `audit_log` and
 `legal_requests` (columns in 0001 only, Part 03 §3.2), and the `policy_config` keys of §2.3 and §2.10.
@@ -54,15 +54,19 @@ There are two quantities (05_B2 D2):
   normalized words with the body or the declared description of **any** document in that call's pack, cited or not. A
   run that lies wholly inside the same document's headline does not count.
 
-The normalizer is one shared function, defined with its fixtures G1 to G11 in Part 10 §10.11.
+The normalizer is one shared function, defined with the fixtures G1 to G12 in Part 10 §10.11.
 
 ```text
 grams(t, k) = the set of k-word windows of words(normalize(t))      # one word sequence; sentence ends do not split it
 
-violates(unit, pack, k) =
+violates(text, pack, k) =
     exists d in pack, source in (d.body, d.publisher_description):
-        (grams(unit, k) ∩ grams(source, k)) − grams(d.title, k)  is not empty
+        (grams(text, k) ∩ grams(source, k)) − grams(d.title, k)  is not empty
 ```
+
+- **What is tested** is the served text, so a run that crosses two units counts: for an Ask unit, the last k − 1 words
+  already served in that turn followed by the unit (the earlier words passed, so a hit involves the new unit); for a
+  summary, its lines joined with one space. Fixture G12 is a copied run split over two short units.
 
 - The set form is normative, so the product and the independent second implementation in evaluation give one verdict
   (O1). A body and a description are tested separately; no window spans the two.
@@ -154,13 +158,15 @@ exactly when `ccbot_disallowed` is `yes`. Sample-statistics columns stay in the 
    in-scope domain that version 1 does not have in scope (Q-51: the 426 rows never grow);
 2. refuses a row that loosens the current one: `metadata_only` to `llm_input_ok`, or `in_scope` from `no` to `yes`. A
    version may only deny or tighten (S-34);
-3. in one transaction inserts the version row, upserts the outlets, re-resolves every stored document of a tightened
-   outlet (§2.5), deletes their summaries, and writes one audit row per changed outlet.
+3. in one transaction, which takes the rights lock (§2.8) exclusively first, inserts the version row, upserts the
+   outlets, re-resolves every stored document of a tightened outlet (§2.5), deletes their summaries, and writes one
+   audit row per changed outlet.
 
 A load sets `crawl_blocked`, `blurb_off` and `summary_disabled` but never clears them, because an audited operator
-command may have set them on a publisher's request (O1). Only an audited operator command clears such a flag. Version
-2 adds `marketbeat.com` to the denylist (Part 04 §4.5). An outlet that leaves scope stops ingest; its stored documents
-stay until they expire or a host suppression removes them (O1).
+command may have set them on a publisher's request (O1). Only the audited `outlet flag` command (Part 08 §8.12) clears
+such a flag; setting or clearing one re-resolves the outlet's documents as step 3 does. Version 2 adds `marketbeat.com`
+to the denylist (Part 04 §4.5). An outlet that leaves scope stops ingest; its stored documents stay until they expire or
+a host suppression removes them (O1).
 
 **Host match.** A host resolves by exact host, then without a leading `www.`, then by registrable domain under the
 Public Suffix List snapshot pinned in the image. No match is "unlisted", and unlisted pages are never admitted.
@@ -262,6 +268,11 @@ several apply, the stored reason is the first in the order listed. For every tea
 - **Put-back pointer.** A `remove` of one document or URL copies the WARC path, offset and length into the suppression
   row, so a lift can re-read that single public-archive record (Part 04 §4.11). It is never stored for a
   `privacy_request` or a `legal_order`; a CHECK enforces that (Q-69).
+- **The one erase (Q-73).** The command that records a `privacy_request` or `legal_order` suppression sets the three
+  pointer columns of every other row with the same `scope_hash` to NULL, in the same transaction, with one
+  `suppression.erase_pointer` audit row each. A trigger lets nothing else on those rows change and refuses the erase
+  when no such suppression holds that `scope_hash`. While one is active, a later row for the same `scope_hash` stores
+  no pointer. A demand with host scope has no `scope_hash` and erases nothing.
 
 ## 2.8 Suppression, removal, purge
 
@@ -280,17 +291,24 @@ Part 03 §3.6.
 | `is_lift`, `lifts` | a lift is a new row that names the rows it lifts |
 
 A row is **active** when it is not a lift, its `effective_at` has passed, and no lift row names it. UPDATE and DELETE
-are refused by trigger, except DELETE by the retention job of §2.12.
+are refused by trigger, except DELETE by the retention job of §2.12 and the erase of §2.7.
 
-**Apply**, in one transaction:
+**The rights lock.** One transaction-level advisory lock joins removal to ingest. A transaction that applies or lifts a
+suppression, sets an outlet flag or loads a registry version takes it exclusively, first. A transaction that inserts
+documents or rewrites their rights columns (the ingest batch, the single-record re-ingest, the merge) takes it shared,
+right after its job fence, and then, in a new statement, re-reads the active suppressions and the outlets' flags and
+applies them. Either the batch sees the committed row, or the suppression sees the committed document.
 
-1. insert the row, with the put-back pointer where §2.7 allows it;
+**Apply**, in one transaction that holds the rights lock:
+
+1. insert the row, with the put-back pointer where §2.7 allows it, and run §2.7's erase where it applies;
 2. find the stored documents in scope and apply the effect: `remove` sets `status = 'removed'` and `removed_at`;
    `ai_off` and `blurb_off` set their columns. Then call `sync_search_rows`, so `listable` changes in the same commit;
 3. delete the summaries in scope (`remove` and `ai_off`). Under `blurb_off` the declared description stays stored as
    an index input, and is never shown;
 4. write the `audit_log` row, and mirror the journal entry synchronously. If the mirror write fails, the transaction
-   fails and the command reports it (Part 03 §3.11).
+   fails and the command reports it (Part 03 §3.11); the operator may then repeat the command with the audited
+   `--mirror-later` (Part 08 §8.12, RB-12).
 
 **Read.** Every candidate query filters on `listable` before its top-k cut. Hydration, later pages of a frozen set,
 monitor matches, queued webhooks, polls, MCP, similar documents, summary-cache reads and the citations of each Ask
@@ -304,8 +322,8 @@ unit at the moment it is served re-check `listable_documents`. Three consequence
 - a suppressed document answers exactly like an unknown id: 404, or an id in `ids-not-found`. HTTP 451 is never used,
   and no per-item notice reaches API users.
 
-**Ingest** refuses a suppressed `url_key_hash` or host before storing anything, and counts the refusal. An active
-`ai_off` or `blurb_off` applies to each newly admitted document in its scope.
+**Ingest** refuses a suppressed `url_key_hash` or host before storing anything, and counts the refusal; the check
+repeats under the rights lock. An active `ai_off` or `blurb_off` applies to each newly admitted document in its scope.
 
 **Purge.** Every 15 minutes `purge_documents` deletes removed documents: row, body, vectors, search rows, declared
 description, summary and monitor matches, always within 24 h of `effective_at`. What remains is the suppression row:
@@ -331,7 +349,7 @@ limits: Part 08 §8.10). Every demand, by form or email, becomes one `legal_requ
 | `kind` | Accepted from | Check | Effects available |
 |---|---|---|---|
 | `dmca_notice` | anyone | the six elements below | `remove`, only for the URLs the notice lists |
-| `publisher_request` | who proves control of the domain: a DNS TXT token at `_episteme-search.<domain>`, or email from the domain | `verification` records method, domain and time | `remove`, `ai_off` or `blurb_off`, by URL, path prefix or host; `crawl_blocked` for the outlet |
+| `publisher_request` | who proves control of the domain: a DNS TXT token at `_episteme-search.<domain>`, or, for single URLs only, email from the domain whose headers show a DMARC pass | `verification` records method, domain, time and, for email, the DMARC result | `remove`, `ai_off` or `blurb_off` by URL; with the DNS token also by path prefix or host, and `crawl_blocked` for the outlet |
 | `privacy_request` | a person named in an article, or their representative | case by case: personal contact data, minors, sealed records and similar; product policy | `remove` |
 | `ai_output_report` | anyone | the operator reads the output and its sources | purge the summary; `ai_off` on the document; `summary_disabled` on the outlet |
 | `other` | anyone (a legal order included) | operator | any |
@@ -372,7 +390,7 @@ never URLs of suppressed documents or article text.
 |---|---|
 | `policy.set` | a `policy_config` key |
 | `registry.load`; `outlet.rights` | a registry version; an outlet whose `in_scope`, `rights_class` or a flag changed |
-| `suppression.apply`; `suppression.lift` | a suppression id |
+| `suppression.apply`; `suppression.lift`; `suppression.erase_pointer` | a suppression id |
 | `legal.decide` | a `legal_requests` id with the old and new state |
 | `ai_output.purge` | a document id |
 | account, key and edge operations | Part 08 §8.12, Part 09 §9.6 |
@@ -439,9 +457,10 @@ the setting at each release.
   (C-10), and acceptance of the terms and acceptable-use policy with the privacy policy read. The row stores both
   times and the terms version.
 - **Deletion** is self-serve and immediate: keys revoked, then monitors, sessions, idempotency records and the account
-  row deleted in one transaction. Usage events keep the now unlinkable account id until they age out (§2.12). A
-  deletion leaves a keyed hash of the GitHub id until 00:00 UTC, so that deleting and re-creating an account cannot
-  reset quotas.
+  row deleted in one transaction. In the live database only usage events and audit rows keep the account id, which no
+  row there links to a person; the request log holds it with the client IP and query text for up to 30 days, and
+  backups for up to 14 (§2.12). A deletion leaves a keyed hash of the GitHub id until 00:00 UTC, so that deleting and
+  re-creating an account cannot reset quotas.
 - **Abuse.** A terminated account leaves only a keyed hash of its GitHub id for 12 months.
 - **Same rights for everyone,** whatever their residence. No email is collected; notices are Part 08 §8.8.
 
@@ -461,16 +480,16 @@ is defined in Part 03 §3.5.
 | `audit_log` | 3 years † | same |
 | `legal_requests` with requester contact details | 3 years † after close | monthly |
 | Account, keys (hashes), monitors | while they exist | user action, account deletion |
-| Console sessions; rate-limit rows | 8 h; 48 h idle | hourly |
+| Console sessions; rate-limit rows | 8 h; 48 h idle | every 15 minutes; hourly |
 | `banned_identities` (keyed hash) | 12 months † for abuse; until 00:00 UTC for a deletion | hourly |
 | `usage_events`; `quota_counters`; `usage_daily` (no query text) | 35 days; 35 days; 13 months † | daily |
-| `spend_calls`, `spend_budgets` (no prompt text) | 13 months † | monthly |
+| `spend_calls`, `spend_budgets` (no prompt text) | 13 months † | daily |
 | `idempotency_records` (a summary or an Ask question and answer) | 24 h (Q-65) | 5-minute purge |
 | `monitor_matches`; `webhook_deliveries`; finished jobs | 30 days; 30 days; 7 days | daily |
 | Request log, with client IP and, on search and Ask, query text | 30 days (Q-28) | log retention |
 | Application logs; proxy error log (address and status, no URI) | 30 days; 30 days | log retention |
 | Blocked addresses (edge) | 30 days | Part 09 §9.14 |
-| Disk snapshots | 14 days | schedule lifecycle and recycle bin, Part 09 §9.10 |
+| Disk snapshots, pre-deploy ones included; a replaced data disk | 14 days | schedule lifecycle, recycle bin and the daily snapshot sweep, Part 09 §9.10 |
 | Journal and user-state dumps | 13 days | bucket lifecycle |
 | Outlet registry versions; global aggregates with no key and no query text | indefinitely | — |
 | Evaluation and test copies of article text, labeling text included | 97 days from fetch, **per copy** (Q-57); never committed or backed up | cache and bucket rules, Part 10 §10.6 |
@@ -488,8 +507,9 @@ is defined in Part 03 §3.5.
 
 ## 2.13 AI output: labels, limits on input, attribution
 
-- **Label.** Every summary and Ask response carries a machine-readable AI-generated marker and the id of the model
-  that served it (Part 06 §6.12, Part 01 §1.9). The docs, the MCP tool descriptions and the terms say that statements
+- **Label.** Every summary and Ask response carries a machine-readable AI-generated marker and, when Claude was called,
+  the id of the model that served it; with no call the marker is false and the model null (Part 06 §6.12, Part 01 §1.9,
+  S-112). The docs, the MCP tool descriptions and the terms say that statements
   in AI output should not be relied on without checking their accuracy. Anthropic's commercial terms require that
   notice (05_B2 F8).
 - **Input.** Ask accepts a question and the filters of Part 01 §1.11. There is no system prompt, free-form instruction
@@ -572,7 +592,7 @@ a courtesy (05_B2 F1), and explain how a publisher blocks CCBot. This service ha
 | REQ-B2-01 | MUST | M1 | Every outward path (REST, SSE, MCP, webhook payloads, web pages, error bodies) serializes document content through one display projection whose response models have no field able to carry body text. | A schema test enumerates every response model and fails on any field fed from the body, lede, passages or raw HTML. | 05_B2 D1; §2.1 |
 | REQ-B2-02 | MUST | M1 | No output or log ever contains body text. | A fixture document's body holds a unique canary token. An integration test calls every endpoint, MCP tool and webhook delivery that exists at the stage, and scans the application and request logs; the canary never appears. | 05_B2 D1; S-20; §2.1 |
 | REQ-B2-03 | MUST | M1 | The projection emits only the content of §2.1's table. | A contract test against the OpenAPI document: no field outside that table. | 05_B2 D1; §2.1 |
-| REQ-B2-04 | MUST | M3 | No summary or Answer unit shares a run of at least k normalized words with the body or the declared description of any document in its pack, except runs wholly inside that document's headline. A summary regenerates once, then fails closed; a streamed Answer drops the failing unit and counts it. | Part 10 §10.11's fixtures. An adversarial fake model that copies a 12-word span, once from a body and once from a description: the summary is refused, and the Answer drops the unit and increments the counter. | 05_B2 D2; 09_C4 D6; Q-53; §2.2 |
+| REQ-B2-04 | MUST | M3 | No summary or Answer unit shares a run of at least k normalized words with the body or the declared description of any document in its pack, except runs wholly inside that document's headline. A summary regenerates once, then fails closed; a streamed Answer drops the failing unit and counts it. | Part 10 §10.11's fixtures. An adversarial fake model that copies a 12-word span, once from a body and once from a description, and once split over two units: the summary is refused, and the Answer drops the unit and increments the counter. | 05_B2 D2; 09_C4 D6; Q-53; §2.2 |
 | REQ-B2-05 | MUST | M3 | k (default 10), the blurb switch, the blurb cap (300) and the retention days (`window_days`) are versioned configuration. Every change is logged with who, when, and the old and new values. | A configuration change without the audit row fails the test. | 05_B2 D2; §2.3 |
 | REQ-B2-06 | MUST | M1 | The publisher description is emitted only when `display_publisher_description` is true. It is built, guarded and off by default, and is turned on only by a later operator ruling. It is taken only from JSON-LD `description`, `og:description` or `meta[name=description]`, never from the body. It is truncated to the cap. It is omitted under `nosnippet`, `max-snippet:0` or a blurb-off switch (outlet or suppression), and truncated to N under `max-snippet:N`. | Fixture pages covering each directive and source, with the switch on and off; the shipped default is off. | 05_B2 D3; Q-22; Q-40; §2.3 |
 | REQ-B2-07 | MUST | M0 | Every ingested document has a resolved rights record (listable state, `ai_input` and basis, blurb display, the raw signals with observation times, the rules and registry versions). A document without one is not readable on any path. | The rights columns refuse null where 0001 says so; an insert that omits one fails. Publication refuses a document with null `rights_signals`. A pending document answers like an unknown id. | 05_B2 D4; 0001; §2.5 |
@@ -583,12 +603,12 @@ a courtesy (05_B2 F1), and explain how a publisher blocks CCBot. This service ha
 | REQ-B2-14 | MUST | M0 | `ai-train=no` and AI-crawler robots groups are recorded with timestamps and change no axis, except as §2.5 states. | Parser fixtures. | 05_B2 D4; Q-34; §2.5 |
 | REQ-B2-15 | MUST | M0 | Wire copy and paywalled, metered or registration pages store metadata and the declared teaser only: no body, no summary, embedding over headline plus teaser. | Fixtures with an AP dateline and with `isAccessibleForFree: false`: no `document_texts` row exists. | 05_B2 D6; Q-33; §2.6 |
 | REQ-B2-16 | MUST | M0 | No personal email, phone or address is extracted from article text into any field, and no person profile is built. Bylines are stored as document metadata only. | A schema review, and a regex scan of the stored metadata fixture. | 05_B2 F1; §2.7 |
-| REQ-B2-17 | SHOULD | M0 | Every document records its WARC filename, record offset and record id, no code rewrites a document's origin URL, and a suppression of a document records its WARC location, except for privacy requests and legal orders. | An ingest test asserts the fields; from M1, suppression fixtures per basis assert the pointer present or absent. | 05_B2 F1, D7; 17_F2 X23; Q-69; §2.7 |
-| REQ-B2-18 | MUST | M1 | Suppressions are append-only records with §2.8's scope, effect, basis and audit fields. A lift is a new record naming the ids it lifts. | A schema test; an update or delete of a suppression row is refused outside the retention job. | 05_B2 D7; §2.8 |
-| REQ-B2-19 | MUST | M1 | Suppressions are applied inside every candidate query before its top-k cut, and re-checked at hydration and on every cache read, on every path (search, documents, similar, Answer, summaries, Monitors, MCP). A suppressed document answers exactly like an unknown id, and HTTP 451 is never used. | A property test with random suppressions across all paths that exist at the stage. A response-shape diff between suppressed and unknown shows nothing. | 05_B2 D7; S-20; §2.8 |
-| REQ-B2-20 | MUST | M1 | Within 24 h of a `remove` suppression taking effect, the document's body, vectors, description, summary, cached Answers citing it, and its row are deleted. Only the hashed scope key, effect, basis and, except for `privacy_request` and `legal_order`, the WARC location remain, and they block re-ingest. | A purge drill: content is absent after the job, the remaining fields match the basis, and re-ingesting the same WARC record is refused. | 05_B2 D7; 17_F2; Q-69; §2.8 |
+| REQ-B2-17 | SHOULD | M0 | Every document records its WARC filename, record offset and record id, no code rewrites a document's origin URL, and a suppression of a document records its WARC location, except for privacy requests and legal orders, which also erase the location from earlier rows with the same `scope_hash` (§2.7). | An ingest test asserts the fields; from M1, suppression fixtures per basis assert the pointer present, absent or erased. | 05_B2 F1, D7; 17_F2 X23; Q-69; Q-73; §2.7 |
+| REQ-B2-18 | MUST | M1 | Suppressions are append-only records with §2.8's scope, effect, basis and audit fields. A lift is a new record naming the ids it lifts. The only change to a stored row is §2.7's audited pointer erase. | A schema test; an update or delete of a suppression row is refused outside the retention job and the erase; 17_F2 section 8's erase cases. | 05_B2 D7; Q-73; §2.7, §2.8 |
+| REQ-B2-19 | MUST | M1 | Suppressions are applied inside every candidate query before its top-k cut, and re-checked at hydration and on every cache read, on every path (search, documents, similar, Answer, summaries, Monitors, MCP). A suppressed document answers exactly like an unknown id, and HTTP 451 is never used. | A property test with random suppressions across all paths that exist at the stage. A response-shape diff between suppressed and unknown shows nothing. A suppression committed while an ingest batch is open leaves no listable document in its scope. | 05_B2 D7; S-20; §2.8 |
+| REQ-B2-20 | MUST | M1 | Within 24 h of a `remove` suppression taking effect, the document's body, vectors, description, summary and its row are deleted, and an idempotency record that cites it is refused on replay and lapses (§2.8). Only the hashed scope key, effect, basis and, except for `privacy_request` and `legal_order`, the WARC location remain, and they block re-ingest. | A purge drill: content is absent after the job, the remaining fields match the basis, and re-ingesting the same WARC record is refused. | 05_B2 D7; 17_F2; Q-69; §2.8 |
 | REQ-B2-21 | MUST | M4b | `/legal` publishes the designated agent and a notice form. Intake records a request, checks §512(c)(3)(A)(i)–(vi), holds incomplete notices in `needs_info`, and requires an operator decision. A decided suppression applies on every path within 60 s of the command. | A form fixture with and without each element; a timing test. | 05_B2 D7, D8; §2.9 |
-| REQ-B2-22 | MUST | M4b | A publisher who proves domain control (email from the domain or a DNS TXT token) can request `remove`, `ai_off` or `blurb_off` by host or URL, without DMCA formalities. | A verification fixture for each method. | 05_B2 D7; §2.9 |
+| REQ-B2-22 | MUST | M4b | A publisher who proves domain control can request `remove`, `ai_off` or `blurb_off` without DMCA formalities: by URL with email from the domain that passes DMARC or with a DNS TXT token, by host or path prefix and for `crawl_blocked` with the token only. | A verification fixture for each method and scope; a forged or unaligned email gives `needs_info`. | 05_B2 D7; §2.9 |
 | REQ-B2-23 | MUST | M4c | The DMCA designated agent is registered with the Copyright Office before public launch, and its registration date is recorded. An alert fires 60 days before the three-year expiry. | A launch checklist item (H13), and an alert test with a clock fixture. | 05_B2 D8; 15_E1 D2; Q-39; §2.9 |
 | REQ-B2-24 | MUST | M4b | The terms of service of §2.14 are published, and sign-up records the version and acceptance time. They include the repeat-infringer, outputs, eligibility and AI-notice clauses; the acceptable-use list is published with them. | A sign-up test asserts the acceptance row; a content checklist on the published pages. | 05_B2 D12; §2.14 |
 | REQ-B2-25 | MUST | M4b | The privacy policy of §2.14 is published, naming every processor (GCP, Anthropic, Voyage, GitHub) and the query-text flows to Voyage and Anthropic, with §2.12's retention periods. It discloses the 24-hour idempotency store, snapshots up to 14 days and the block list up to 30 days, names only the `__Host-` cookies, and states the evaluation-only vendors separately. | A content checklist; a link from sign-in and from the docs. | 05_B2 D12; 16_F1 D12; 18_F3; Q-65; Q-72; §2.14 |
@@ -599,13 +619,13 @@ a courtesy (05_B2 F1), and explain how a publisher blocks CCBot. This service ha
 | REQ-B2-30 | MUST | M1 | The window is configuration (`window_days`). A daily job deletes every document (body, vectors, summary, row) whose window date is older than `window_days`, within 7 days of expiry; no document survives past 97 days. A document at `window_days` + 1 day is unreadable on every path. | Clock fixtures at 89, 91 and 98 days with `window_days` 90, and at 59, 61 and 89 days with 60. | 05_B2 D11; 15_E1 D2; 17_F2; 18_F3; S-109; §2.12 |
 | REQ-B2-31 | MUST | M1 | Query text is kept only in request logs, which expire at 30 days, in idempotency records, which are purged at 24 h and disclosed, and in a Monitor while it exists. Aggregates and analytics carry no query text. | A TTL test per store; a canary query string is absent from usage, spend, audit and metric stores. | 05_B2 D11; Q-28; Q-65; Q-72; §2.12 |
 | REQ-B2-32 | MUST | M4c | Backups are kept at most 14 days. A restore applies suppressions and the retention cut before serving. | A restore drill with a suppression made after the backup. | 05_B2 D11; 15_E1 D2; §2.12 |
-| REQ-B2-33 | MUST | M3 | Every summary and Answer carries a machine-readable AI-generated marker and the model id. The docs, MCP tool descriptions and terms of service carry the accuracy notice. | A contract test on the fields; a docs checklist. | 05_B2 D13; §2.13 |
+| REQ-B2-33 | MUST | M3 | Every summary and Answer carries a machine-readable AI-generated marker and, when Claude was called, the model id; otherwise `ai_generated` is false and `model` null. The docs, MCP tool descriptions and terms of service carry the accuracy notice. | A contract test on the fields, a turn without a call included; a docs checklist. | 05_B2 D13; S-112; §2.13 |
 | REQ-B2-34 | MUST | M3 | Answer accepts a question and filters only. It accepts no system prompt, free-form instructions or raw model parameters, and Claude is reachable only through the product's own prompts. | A contract test refuses extra fields; a prompt-injection fixture leaves the system prompt unchanged. | 05_B2 D13; §2.13 |
 | REQ-B2-35 | SHOULD | M3 | Summaries and Answers attribute statements to cited outlets, and Answer makes no claim about a named person that its cited sources do not support. | Part 10 §10.10's faithfulness, citation-precision and named-person gates. | 05_B2 D13; §2.13 |
 | REQ-B2-36 | MUST | M4b | A report path (form and email) flags an AI output. The operator can purge it and set `summary_disabled` on a document (a document-scope `ai_off` suppression) or a host (the outlet flag), which applies `ai_input = deny`. | An admin-command test for the purge and for both scopes. | 05_B2 D13; 0001; §2.9 |
 | REQ-B2-37 | MUST | M1 | No response serializes a raw embedding vector. | A schema test: no float-array field in any response model. | 05_B2 D1; §2.1 |
 | REQ-B2-38 | MUST | M3 | Each LLM call writes a ledger row with the document ids included and their `ai_input` at call time, plus tokens and cost, and no prompt text. Prompt text is never persisted apart from the cached summary output and the bounded idempotency records. | A ledger test; a scan for the canary in the ledger. | 05_B2 D9; Q-65; §2.10 |
-| REQ-B2-39 | SHOULD | M4b | An append-only audit log records rights changes per outlet (a registry version or an operator command), suppressions, lifts and policy-configuration changes, kept 3 years. | An audit-row test for each event type. | 05_B2 D11; Q-42; §2.9 |
+| REQ-B2-39 | SHOULD | M4b | An append-only audit log records rights changes per outlet (a registry version or an operator command), suppressions, lifts, pointer erases and policy-configuration changes, kept 3 years. | An audit-row test for each event type. | 05_B2 D11; Q-42; §2.9 |
 | REQ-B2-40 | MAY | M4b | A transparency page publishes aggregate suppression counts per basis per quarter, merging cells below 10. | A rendering test with small cells. | 05_B2 F11; §2.9 |
 | REQ-B2-41 | MUST | M0 | The Episteme document-source adapter carries Episteme's per-document rights block. The effective rights are the most restrictive of that block and this service's own reads. | An adapter contract test with the fake adapter: an Episteme `aiInput: deny` is never loosened. | 05_B2 D5; 15_E1 D2; §2.5 |
 | REQ-B2-42 | MUST | M1 | No publisher image, thumbnail or `og:image` URL is emitted. | A schema test. | 05_B2 D1; §2.1 |
@@ -625,7 +645,6 @@ a courtesy (05_B2 F1), and explain how a publisher blocks CCBot. This service ha
 
 | Item | Resolved at |
 |---|---|
-| A privacy request or legal order for a document that an earlier suppression already covers: the earlier row keeps its put-back pointer, because the log is append-only (17_F2 open question 6). 0001 keeps it; the operator is asked | before M1.7 |
 | Voyage's default training toggle is UNVERIFIED; H3 records the observed state and the opt-out time | H3, before the first Voyage call at M1 |
 | Metered-page false positives (2.2% of documents measured, cause unproven). An exception list would be a new `rights_vid` (08_C3 open question 4) | not before launch |
 | Verbatim drops of Ask units against the 2% threshold; the operator is asked only if tuning fails (Q-53) | M3, GATE-G2 |

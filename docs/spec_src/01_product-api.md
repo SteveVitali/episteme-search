@@ -57,17 +57,17 @@ Base URL: `https://search.episteme.live/v1`.
 | EP-05 | `POST /v1/documents/{document_id}/summary` | `summarize:documents` | generated `summary_daily`; cache hit `read_daily` | `synthesis` (100); hit `live_read` (2) | M3 |
 | EP-06 | `POST /v1/ask` | `ask:query` | `search_daily`, then `ask_daily`; `ask_concurrent` | `synthesis` (100) | M3 |
 | EP-07 | `GET /v1/sources` | `read:documents` | `read_daily` | `list_page` (2) | M1 |
-| EP-08 | `POST /v1/monitors` | `write:monitors` | `read_daily`; `monitors_active`, `monitors_global` | `live_read` (2) | M4a |
+| EP-08 | `POST /v1/monitors` | `write:monitors` | `read_daily`; `monitors_active`, `monitors_per_account`, `monitors_global` | `live_read` (2) | M4a |
 | EP-09 | `GET /v1/monitors` | `read:monitors` | `read_daily` | `list_page` (2) | M4a |
 | EP-10 | `GET /v1/monitors/{monitor_id}` | `read:monitors` | `read_daily` | `live_read` (2) | M4a |
-| EP-11 | `PATCH /v1/monitors/{monitor_id}` | `write:monitors` | `read_daily`; the two caps on activation | `live_read` (2) | M4a |
+| EP-11 | `PATCH /v1/monitors/{monitor_id}` | `write:monitors` | `read_daily`; the two caps on active monitors, on activation | `live_read` (2) | M4a |
 | EP-12 | `DELETE /v1/monitors/{monitor_id}` | `write:monitors` | `read_daily` | `live_read` (2) | M4a |
 | EP-13 | `GET /v1/monitors/{monitor_id}/matches` | `read:monitors` | `read_daily` | `list_page` (2) | M4a |
 | EP-14 | `POST /v1/monitors/{monitor_id}/rotate-secret` | `write:monitors` | `read_daily` | `live_read` (2) | M4a |
 | EP-15 | `GET /v1/usage` | `read:usage` | none | `unmetered` (0) | M3 |
 | EP-16 | `GET /v1/versions` | public | none | `unmetered` (0), no event | M1 |
 | EP-17 | `GET /v1/openapi.json` | public | none | `unmetered` (0), no event | M1 |
-| EP-18 | `POST /v1/mcp` | per tool | per tool | per tool; `initialize`, `server/discover`, `tools/list` `unmetered` (0) | M4a |
+| EP-18 | `POST /v1/mcp` | per tool | per tool | per tool; the methods of Part 07 §7.13 `unmetered` (0) | M4a |
 | WH-1 | outbound `POST <webhook_url>` | — | — | — | M4a |
 
 Units are Episteme's weights, recorded for the merge and never billed. Every authenticated request also counts against
@@ -145,8 +145,8 @@ Every 401 carries `WWW-Authenticate: Bearer realm="episteme-search"`.
 ### 1.3.4 Account states
 
 - **`suspended`:** 403 `account-suspended` on every authenticated endpoint and every MCP request. EP-16 and EP-17 stay
-  public. Its `active` and `webhook_failing` monitors become `suspended` (`account_suspended`): no evaluation, no
-  delivery. Its other monitors keep their state (Part 07 §7.4).
+  public. Its `active` monitors become `suspended` (`account_suspended`). Its other monitors keep their state, and none
+  is evaluated or delivered while the suspension lasts (Part 07 §7.4).
 - **Deleted:** its keys no longer exist (401 `invalid-credential`), and its monitors go with it (Part 08 §8.11).
 
 ---
@@ -331,7 +331,7 @@ open.
 | `credential-rotating` | The calling key is in its rotation grace | `grace_until`, `successor_prefix` | Part 08 §8.8 |
 | `credential-expiring` | The calling key expires soon | `expires_at` | Part 08 §8.8 |
 | `terms-update` | A new terms version is announced and not yet accepted | `version`, `effective_at`, `url` | Part 08 §8.8 |
-| `service-notice` | An operator broadcast | `url`, when set | Part 08 §8.8 |
+| `service-notice` | An operator broadcast | — | Part 08 §8.8 |
 
 ### 1.6.4 Pagination
 
@@ -379,7 +379,7 @@ text.
 | `payload-too-large` | 413 | body over 16 KiB | — |
 | `unsupported-media-type` | 415 | body is not JSON | — |
 | `idempotency-key-reuse` | 422 | the same key with a different request | — |
-| `rate-limited` | 429 | `rate_minute`, `ask_concurrent`, or a per-IP throttle (Part 08 §8.5) | `retry_after`; `quota` (absent for a per-IP throttle) |
+| `rate-limited` | 429 | `rate_minute`, `ask_concurrent`, `summary_concurrent`, or a per-IP throttle (Part 08 §8.5) | `retry_after`; `quota` (absent for a per-IP throttle) |
 | `quota-exceeded` | 429 | a daily quota | `retry_after`, `quota`, `quota_reset` |
 | `internal` | 500 | unexpected | — |
 | `contract-violation` | 500 | a response failed its own schema, verbatim-class or rights check and was withheld, never trimmed and sent | — |
@@ -425,7 +425,9 @@ lost response would spend LLM money twice or create a second monitor. MCP has no
 
 - **Claim** writes `created_at`, `expires_at = created_at + 2 min` and no status. **Completion** writes the status, the
   response and `expires_at = created_at + 24 h`, and only while the row still carries the claim's own `created_at`: the
-  completion of a holder whose claim was taken over is discarded.
+  completion of a holder whose claim was taken over is discarded. For EP-08 and EP-14 the completion is the last
+  statement of the transaction that creates or rotates, which rolls back when the claim is gone (Part 03 §3.9.5), so a
+  retry never makes a second monitor.
 - **Position.** The check runs after authentication, scope, validation and `rate_minute`, and before any daily quota
   (Part 08 §8.6).
 - **Removal.** Before a replay the document ids in the stored response are re-checked. If one is no longer listable, the
@@ -694,15 +696,17 @@ Response 200:
 | A valid cached summary | 200 `cache: "hit"`, also while LLM features are suspended | `read_daily` |
 | No cached summary, the call generates it | 200 `cache: "generated"` | `summary_daily` |
 | Another caller is generating it | waits (single-flight, Part 06 §6.8), then 200 `cache: "hit"` or a problem | as a cache hit; a problem charges nothing |
+| The account already has a generation in flight | 429 `rate-limited` with `quota: "summary_concurrent"` | nothing |
 | `rights.ai_input` is `deny` | 409 `summary-not-available`, `ai_input_denied`; no call | nothing |
 | Teaser-only document (Q-33) | 409, `text_unavailable`; no call | nothing |
-| Claude declines to summarize the text, or a cached negative says so | 409, `not_summarizable` | nothing |
-| The guard fails twice, or a cached negative says so | 409, `quality_gate_failed` | nothing |
+| Claude declines to summarize the text, or a cached negative says so | 409, `not_summarizable` | `summary_daily` when this request called Claude; nothing for a cached negative |
+| The guard fails twice, or a cached negative says so | 409, `quality_gate_failed` | the same |
 | LLM budget spent; model provider failing | 503 `llm-budget-exhausted`; 503 `service-unavailable` | nothing |
 
 A negative result is cached without text, so a document that always fails does not cost two calls per request (Part 06
-§6.8). A non-2xx answer refunds any unit already taken, even when a paid call preceded it;
-the dollar budgets and the negative cache bound that cost.
+§6.8). A non-2xx answer refunds any unit already taken, except a 409 that this request's
+own paid call produced: it keeps its `summary_daily` unit and its usage event, so no account can spend the day's budget
+outside its quota.
 
 Errors: 404 `not-found`; 409 `summary-not-available`; 409 `idempotency-in-flight`; 422 `idempotency-key-reuse`; 503
 `llm-budget-exhausted`.
@@ -814,7 +818,7 @@ Response 201 with `Location`:
 | The URL guard (Part 07 §7.6), run here, at EP-11 and before every delivery | 400 `invalid-request`, `invalid_params[{name: "webhook_url", reason: <code>}]` |
 | Too broad in the dry run (Part 07 §7.3) | 400, `invalid_params[{name: "query.q", reason}]` |
 | `semantic` while the threshold is unset, or a lexical query that parses to nothing (Part 07 §7.1) | 400, `invalid_params` on `query.retrieval` or `query.q` |
-| `monitors_active` or `monitors_global` | 403 `resource-limit-reached` with `limit` and `max` |
+| `monitors_active`, `monitors_per_account` or `monitors_global` | 403 `resource-limit-reached` with `limit` and `max` |
 
 A dry run that passes adds `monitor-preview`. A `hybrid` monitor whose semantic leg is off or pending adds
 `retrieval-degraded`.
@@ -901,18 +905,20 @@ Values are in Part 10 §10.5 and live in `config/quotas.toml`. Daily windows are
 
 | Quota | Counts | On exhaustion |
 |---|---|---|
-| `rate_minute` | every authenticated `/v1` request, EP-15 and idempotent replays included; MCP `tools/call`, `tools/list` and `server/discover` | 429 `rate-limited` |
+| `rate_minute` | every authenticated `/v1` request, EP-15 and idempotent replays included; the MCP methods of Part 07 §7.9 | 429 `rate-limited` |
 | `search_daily` | first pages of EP-01 and EP-04; every admitted Ask turn | 429 `quota-exceeded` |
 | `read_daily` | EP-02, EP-03, EP-07 to EP-14; later pages of EP-01 and EP-04; summary cache hits | 429 `quota-exceeded` |
-| `summary_daily` | summaries generated | 429 `quota-exceeded` |
+| `summary_daily` | summaries generated, and 409s after a paid call (§1.11.1) | 429 `quota-exceeded` |
 | `ask_daily` | Ask turns that call Claude | 429 `quota-exceeded` |
-| `ask_concurrent` | Ask turns in flight, REST and MCP together | 429 `rate-limited` |
+| `ask_concurrent`; `summary_concurrent` | Ask turns in flight; summary generations in flight; REST and MCP together | 429 `rate-limited` |
 | `rerank_daily` | reranked first pages of EP-01 and reranks of Ask turns (soft) | 200 in fused order with `rerank-skipped`; never a 429 |
 | `monitors_active`, `monitors_global` | active monitors | 403 `resource-limit-reached` |
+| `monitors_per_account` | stored monitors in every state (20, Q-74) | 403 `resource-limit-reached` |
 | the LLM budget | dollars spent on Claude by the whole service | 503 `llm-budget-exhausted` |
 
 - A refused or shed request, and any request answered non-2xx, charges no daily quota: a unit already taken is refunded.
-  It still counts against `rate_minute` once past that check.
+  Two exceptions: the paid 409 of §1.11.1, and a `rerank_daily` unit whose rerank settled (Part 05 §5.11.1). Such a
+  request still counts against `rate_minute` once past that check.
 - Admission, refunds and settlement are Part 08 §8.6.
 
 ### 1.13.2 EP-15 `GET /v1/usage`
@@ -953,8 +959,8 @@ An RFC 9651 List. Each member is a quota name with integer parameters `limit`, `
 
 - Every served authenticated call writes one append-only `usage_events` row: `call_id` (the request id), `account_id`,
   `key_id`, `endpoint_id`, `endpoint_class`, `units`, `quota`, `api_version`, `surface` (`rest` or `mcp`), `status`,
-  `latency_ms`, `called_at`. EP-16, EP-17, a non-2xx answer and an SSE turn ending in `error` write none. An idempotent
-  replay writes an `unmetered` one (0 units, no quota).
+  `latency_ms`, `called_at`. EP-16, EP-17, a non-2xx answer other than §1.11.1's paid 409, and an SSE turn ending in
+  `error` write none. An idempotent replay writes an `unmetered` one (0 units, no quota).
 - **Rebuild.** Daily counters are the sums of events by `quota`, with two rules, because an event holds one quota class:
 
 | Counter | Rebuilt as |
@@ -1047,7 +1053,7 @@ keep their stage and gain cases as surfaces land (Part 11 §11.5).
 | REQ-B1-03 | MUST | M1 | Keys are scoped-only, from the closed six-scope list of §1.3.2, with no wildcard. An endpoint called without its scope is 403 `insufficient-scope` with `required_scope`. | A scope-by-endpoint matrix over every registry entry and MCP tool. | 04_B1; S-20 |
 | REQ-B1-04 | MUST | M1 | Every application response, problems and SSE included, carries `Episteme-Request-Id`: 32 hex characters minted by the server, never copied from the client. It equals the problem's `request_id` and the ledger's `call_id`. | A request with a `traceparent` gets an underived id; one request is joined across response, log and ledger (the ledger case from M3). | 04_B1 |
 | REQ-B1-05 | MUST | M1 | Every non-2xx response made by the application is an RFC 9457 problem with §1.7's members and extensions. `type` comes from §1.7's registry; a slug is never renamed. JSON-RPC errors inside EP-18 keep their own body. | Every error response in the conformance suite validates against the Problem schema; a registry snapshot test fails on a rename or removal. | 04_B1; 16_F1 D6 |
-| REQ-B1-06 | MUST | M1 | Dated versioning works as §1.4.4 (absent, current, N-1, deprecated, retired, unknown). At least 180 days separate deprecation and sunset, and EP-16 lists every version. | A policy-violation unit test, and header tests for each state on a fixture with two versions. | 04_B1 |
+| REQ-B1-06 | MUST | M1 | Dated versioning works as §1.4.4 (absent, current, N-1, deprecated, retired, unknown). At least 180 days separate deprecation and sunset, and EP-16 lists every version. | A policy-violation unit test, and header tests: absent, current and unknown on the one real version; N-1, deprecated and retired on one fixture-only older version. | 04_B1 |
 | REQ-B1-07 | MUST | M1 | Each dated version commits a wire-shape snapshot of every response. CI fails a removed, renamed, retyped or nullability-changed field unless a new dated version and snapshot exist. | CI fails on an injected breaking change and passes on an injected additive field. | 04_B1 |
 | REQ-B1-08 | MUST | M1 | Lists and cursors follow §1.6.4: bounds and defaults of `first`, opaque cursors bound to the request parameters, 400 `invalid-cursor` for a malformed, mismatched or expired one. Traversal of a mutable list never repeats an item or skips a survivor. | Cursor-misuse tests on EP-01 and EP-07; from M4a, traversal of monitors and matches under concurrent inserts and deletes. | 04_B1 |
 | REQ-B1-09 | MUST | M1 | Every data response with a body carries `read_model_watermark` (an integer that never decreases) and `notices[]`; every response that carries documents also carries `freshness`. Notices never change the status code, and each code appears at most once. | A schema test per endpoint; two causes of one notice yield one entry carrying both. | 04_B1 |
@@ -1066,26 +1072,26 @@ keep their stage and gain cases as surfaces land (Part 11 §11.5).
 | REQ-B1-22 | MUST | M1 | When the embedding or rerank provider is unavailable or over its budget, EP-01 and Ask serve the degraded mode with `retrieval-degraded` or `rerank-skipped`, never silently. When no mode is possible the answer is 503 `service-unavailable`. | Fault injection per provider; the Ask cases join at M3. | 04_B1 |
 | REQ-B1-23 | MUST | M2 | EP-02 and EP-03 implement §1.10.2 and §1.10.3. Summaries come only from the cache and `summary_status` is set. EP-03 accepts exactly one of `url` (canonicalized with the ingest function) or `ids` (at most 25) and reports missing ids with `ids-not-found`. | Contract tests; a URL with tracking parameters resolves to the canonical document. | 04_B1 |
 | REQ-B1-24 | MUST | M2 | EP-04 uses stored vectors only, makes no embedding or LLM call, excludes the document and its syndication group, always collapses, and answers 409 `similar-not-available` when no vector exists. | Zero calls on the fake Voyage client; a contract test. | 04_B1 |
-| REQ-B1-25 | MUST | M3 | EP-05 implements §1.11.1: a cache hit makes no LLM call, counts only against `read_daily`, and is served while LLM features are suspended; a generation counts against `summary_daily`; concurrent requests for one document generate once and charge the caller that triggered it; 409 reasons include `not_summarizable`; a negative result is cached without text. | 10 parallel callers see one fake-LLM call and one `summary_daily` unit; a quota test; a spent-budget test; a second request after a negative makes no call. | 04_B1; 09_C4 D9, D11, OQ3 |
+| REQ-B1-25 | MUST | M3 | EP-05 implements §1.11.1: a cache hit makes no LLM call, counts only against `read_daily`, and is served while LLM features are suspended; a generation counts against `summary_daily`; concurrent requests for one document generate once and charge the caller that triggered it; an account has one generation in flight; a 409 after the request's own paid call keeps the unit; 409 reasons include `not_summarizable`; a negative result is cached without text. | 10 parallel callers see one fake-LLM call and one `summary_daily` unit; a quota test; a spent-budget test; a second request after a negative makes no call and is not charged, while the first was; a second concurrent generation of one account is 429 `summary_concurrent`. | 04_B1; 09_C4 D9, D11, OQ3 |
 | REQ-B1-26 | MUST | M3 | EP-06 JSON implements §1.11.2: the turn shape; `max_documents` default 6, maximum 8; refusal reasons from Part 06 §6.6, `model_declined` included; every citation (`ref_type` `document`) resolves to a member of `data.documents`, all with `ai_input` `allow` and full text; excluded documents are counted in notices; `provenance.derived_from` equals the set of cited documents. | Contract tests with a fake LLM covering an answer, a partial answer and each refusal. | 04_B1; 09_C4 D2, D9, OQ3; Q-33 |
 | REQ-B1-27 | MUST | M3 | EP-06 SSE implements §1.11.3: the event order; whole sentences only; `done` equals the JSON body; `model_declined` retracts sentences; a keep-alive at least every 15 s; a close at the 90 s deadline; `Episteme-Request-Id` before the first event; a disconnect cancels the Claude stream within 2 s. | With a fake streaming LLM: no event carries a partial sentence; a mid-stream decline retracts; a silent stream shows a keep-alive; a client that never reads frees its resources by the deadline; a disconnect cancels the fake stream. | 04_B1; 09_C4 D6, D9, OQ3; 16_F1 D6 |
 | REQ-B1-28 | MUST | M3 | When the LLM budget or its daily pacing is spent, EP-05 generations and EP-06 answer 503 `llm-budget-exhausted` with `retry_after` and `quota_reset`, EP-15 shows `suspended`, and every other endpoint is unaffected. | With the budget at zero the full endpoint suite runs. | 04_B1 |
 | REQ-B1-29 | MUST | M1 | EP-07 implements §1.10.5 with the `Source` object of §1.9.1, `home_jurisdiction` as an object included. There is no `/v1/sources/{source_id}` route. | Contract tests, including one outlet per level; a route-absence test. | 04_B1; 11_C6 D14 |
-| REQ-B1-30 | MUST | M4a | EP-08 to EP-12 and EP-14 implement §1.12: both monitor caps; the dry run; `Idempotency-Key` on create and rotate; no `sections`; the secret shown only where §1.12.1 says; a 24 h overlap signed with both secrets; re-activation by a signed ping; another account's monitor is 404. | Contract tests, a cross-account test, a cap test per cap, a too-broad dry run, a failed ping, and a signature test during the overlap. | 04_B1; 10_C5 D3, D4, D6, D10 |
+| REQ-B1-30 | MUST | M4a | EP-08 to EP-12 and EP-14 implement §1.12: the three monitor caps; the dry run; `Idempotency-Key` on create and rotate; no `sections`; the secret shown only where §1.12.1 says; a 24 h overlap signed with both secrets; re-activation by a signed ping; another account's monitor is 404. | Contract tests, a cross-account test, a cap test per cap, a too-broad dry run, a failed ping, and a signature test during the overlap. | 04_B1; 10_C5 D3, D4, D6, D10; Q-74 |
 | REQ-B1-31 | MUST | M4a | EP-13 can be tailed: `match_seq` order with a signed cursor; `resume_after` always present; polling from it returns exactly the matches made since, with no repeats and no gaps; `score` may be null and `match_basis` is set; matches are kept 30 days; documents ingested before the monitor never match. | An ingest-and-poll fixture across three sweeps, with an empty page; a cursor over 30 days old is `invalid-cursor`. | 04_B1; 10_C5 D2, D9 |
 | REQ-B1-32 | MUST | M4a | WH-1 delivers `monitor.matches` and `monitor.ping` as §1.12.5 (headers, signature, payloads; never `q` or `name`); at least once, with at most 6 attempts on Part 07 §7.5's ladder; no redirect followed; the URL guard at creation and after DNS resolution at every attempt; suspension after sustained failure. | The signature test vector; a guard table (loopback, RFC 1918, link-local, metadata, IPv4-mapped IPv6, decimal and hex IPv4, a trailing dot, a rebinding name); a redirect not followed; the ladder on a fake clock. | 04_B1; 10_C5 D5 to D8 |
 | REQ-B1-33 | MUST | M3 | EP-15 implements §1.13.2: `used` and `remaining` are consistent with enforcement; it never reports dollars or GitHub identity. | A test spends quotas and compares EP-15 with the 429 thresholds and the headers. | 04_B1; 11_C6 D8; 13_D2 D5 |
-| REQ-B1-34 | MUST | M3 | The quotas of §1.13.1 are enforced per account, at the values of Part 10 §10.5 (`ask_daily` 3 and `summary_daily` 10, Q-55). Daily windows are UTC days; counters are durable in Postgres. A 429 carries §1.7's extensions. Non-2xx outcomes are not counted. Every admitted Ask turn takes one `search_daily` unit, and `ask_daily` counts only when Claude is about to be called. Extra keys do not multiply quotas. | Quota tests per class; a restart test; a two-keys-one-account test; an Ask that refuses before a call leaves `ask_daily` unchanged. | 04_B1; 09_C4 D13; 18_F3; Q-55 |
+| REQ-B1-34 | MUST | M3 | The quotas of §1.13.1 are enforced per account, at the values of Part 10 §10.5 (`ask_daily` 3 and `summary_daily` 10, Q-55). Daily windows are UTC days; counters are durable in Postgres. A 429 carries §1.7's extensions. Non-2xx outcomes are not counted, apart from §1.13.1's two exceptions. Every admitted Ask turn takes one `search_daily` unit, and `ask_daily` counts only when Claude is about to be called. Extra keys do not multiply quotas. | Quota tests per class; a restart test; a two-keys-one-account test; an Ask that refuses before a call leaves `ask_daily` unchanged; a 409 after a paid summary call uses one unit, a cached negative none. | 04_B1; 09_C4 D13; 18_F3; Q-55 |
 | REQ-B1-35 | MUST | M3 | Every metered response carries `Episteme-Quota` as a valid RFC 9651 List per §1.13.3. | A Structured Field parser test; a consistency test against EP-15. | 04_B1; 11_C6 D6; 13_D2 D5 |
-| REQ-B1-36 | MUST | M3 | Every POST except EP-18 honours `Idempotency-Key` per §1.8: stored outcomes replay with `Idempotent-Replayed: true`, no quota charge and no LLM call, unless a document in them was removed; a different request is 422, an in-flight duplicate 409; a claim lapses after 2 minutes; the stored response lives 24 h, is then purged, and is disclosed in the privacy policy (Q-65, Q-72); a streamed Ask replays its events; a webhook secret is never stored and is re-derived. | A chaos test retries EP-05, EP-06 (JSON, and SSE lost after `done`) and EP-08 through injected timeouts: one LLM call or one monitor, and one charge. A canary secret is absent from the store. A stored Ask whose document was removed is not replayed. EP-08 and EP-14 join at M4a. | 04_B1; 17_F2; Q-65; Q-72 |
-| REQ-B1-37 | MUST | M3 | Every served authenticated call writes one append-only usage event with the fields of §1.13.4 and no query text. The daily counters can be rebuilt by §1.13.4's rules, within the drift bound of Part 08 §8.6. | Counters rebuilt after a mixed workload, Ask with and without a Claude call and rerank included, equal the live ones; a search of ledger rows for fixture query strings finds none. | 04_B1; 11_C6 D7; S-62; S-63; S-84 |
+| REQ-B1-36 | MUST | M3 | Every POST except EP-18 honours `Idempotency-Key` per §1.8: stored outcomes replay with `Idempotent-Replayed: true`, no quota charge and no LLM call, unless a document in them was removed; a different request is 422, an in-flight duplicate 409; a claim lapses after 2 minutes; the stored response lives 24 h, is then purged, and is disclosed in the privacy policy (Q-65, Q-72); a streamed Ask replays its events; a webhook secret is never stored and is re-derived. | A chaos test retries EP-05, EP-06 (JSON, and SSE lost after `done`) and EP-08 through injected timeouts: one LLM call or one monitor, and one charge. A canary secret is absent from the store. A stored Ask whose document was removed is not replayed. EP-08 and EP-14 join at M4a, with a kill between the resource's commit and the record's completion. | 04_B1; 17_F2; Q-65; Q-72 |
+| REQ-B1-37 | MUST | M3 | Every served authenticated call writes one append-only usage event with the fields of §1.13.4 and no query text. The daily counters can be rebuilt by §1.13.4's rules, within the drift bound of Part 08 §8.6. | Counters rebuilt after a mixed workload, Ask with and without a Claude call, rerank and a paid summary 409 included, equal the live ones; a search of ledger rows for fixture query strings finds none. | 04_B1; 11_C6 D7; S-62; S-63; S-84 |
 | REQ-B1-38 | MUST | M4a | EP-18 implements §1.14 over MCP 2026-07-28 Streamable HTTP, statelessly: 405 on GET and DELETE; 400 `-32020` on header and body mismatch; 403 on a disallowed `Origin`; `tools/list` filtered by scope and stable in order; each `tools/call` is one `/v1` call through the shared engine, with the same scope, quota, ledger row, notices and verbatim classes. | Conformance tests with an MCP client; a parity test of each tool's `structuredContent` against the REST response; a ledger parity test. | 04_B1 |
 | REQ-B1-39 | MUST | M4a | MCP results: `structuredContent` conforms to an `outputSchema` derived from the OpenAPI response schema; one text block carries Part 07 §7.11's rendering with every notice; no `resource_link` in list results; `/v1` problems and invalid arguments are `isError: true`; an unknown tool is `-32602`. | Schema validation of every tool result in the suite; golden files; error-path tests. | 04_B1; 10_C5 D13 to D15 |
 | REQ-B1-40 | SHOULD | M4a | The MCP server also serves clients on handshake revisions (2025-11-25 and earlier), statelessly, through the pinned SDK without custom transport code. | A legacy-client smoke test. | 04_B1; 10_C5 D11 |
 | REQ-B1-41 | SHOULD | M4a | MCP exposes the resource template `episteme://v1/documents/{document_id}` and reads it through EP-02. | `resources/templates/list` and `resources/read` tests. | 04_B1 |
 | REQ-B1-42 | MUST | M4a | MCP authenticates with the same `esk_` keys in `Authorization: Bearer` and never accepts a token in the URL. OAuth 2.1 is a graduation item (Q-36). | REQ-B1-02's tests on `/v1/mcp`. | 04_B1; Q-36 |
 | REQ-B1-43 | MUST | M1 | No path, scope, problem slug, header, id prefix or MCP tool name in the registry reuses an Episteme-r2 `/v1` name with a different meaning (§1.15). | A unit test checks the registry against §1.15's name lists and fails on an overlap outside the "shared" column; tool names join at M4a. | 04_B1; 15_E1 D2 |
-| REQ-B1-44 | MUST | M1 | A suspended account gets 403 `account-suspended` on every authenticated endpoint and MCP request. Its monitors stop delivering and become `suspended`. | A suspension fixture across all endpoints; the MCP and monitor cases join at M4a. | 04_B1; S-20 |
+| REQ-B1-44 | MUST | M1 | A suspended account gets 403 `account-suspended` on every authenticated endpoint and MCP request. Its monitors are neither evaluated nor delivered, and its `active` ones become `suspended`. | A suspension fixture across all endpoints; the MCP and monitor cases join at M4a. | 04_B1; S-20 |
 | REQ-B1-45 | MUST | M4c | Query text (`q`, `question`, `query.q`) never enters long-term analytics or the usage ledger. Logs that hold request URLs or bodies are kept at most 30 days (Q-28). | A sentinel query string is absent from analytics outputs; a retention-configuration lint. | 04_B1; Q-28 |
 
 ### Open measurements and assumed values
@@ -1094,6 +1100,6 @@ keep their stage and gain cases as surfaces land (Part 11 §11.5).
 |---|---|---|
 | First-page latency of 1.2 s p95 with rerank | derived, not measured on the VM (07_C2 §7; Q-50) | M4c, Part 05 §5.12 |
 | Verbatim-guard drop rate at k = 10 | 6.6% of sentences on a small sample (measured, 09_C4); target at most 2% | M3, Part 06 §6.13; Q-53 if it fails |
-| The semantic-match threshold that `retrieval: "semantic"` monitors need | unset until calibrated on real vectors | before public launch, M4c, Part 07 §7.1 |
+| The semantic-match threshold that `retrieval: "semantic"` monitors need | unset until calibrated on real vectors | M4c or after opening, Part 07 §7.1 |
 | Whether hosted MCP clients show `outputSchema` or `structuredContent` to the model | UNVERIFIED (10_C5 OQ2) | M4c, Part 07 §7.13 |
 | `rate_minute`, `search_daily`, `read_daily`, `monitors_active` values | assumed (Part 10 §10.5) | 30 days after launch, Part 10 §10.1 |

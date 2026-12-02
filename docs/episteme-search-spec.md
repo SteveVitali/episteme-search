@@ -4,7 +4,7 @@
 
 - **Status:** Draft for operator review · 2026-12-02
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
-- **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-72
+- **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-76
   of [research-ledger.md](research-ledger.md), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
@@ -39,7 +39,8 @@ The files of `docs/spec_src/` are the sources of this document; `docs/spec_src/B
   and `INACCESSIBLE` findings stay marked.
 - **Reference marks.** `Q-n` is an operator ruling and `S-n` a synthesis ruling (both in Appendix B); `16_F1` and its
   like are notes (Appendix C); `K1` to `K13` and `D1` to `D21` are the brief's; `D4` beside a note id is that note's own
-  decision. "O1" marks a point no note settles that the synthesis decided. Reviewers check those first.
+  decision. "O1" marks a point no note settles that the synthesis decided, "O2" one that the review decided.
+  Reviewers check those first.
 - **The window** is written `window_days` (default 90, range 30 to 90); one function reads it (§3.5).
 - **Labels made by models** are reported as "model-labelled, not human-validated" (Q-56).
 - Dates are UTC. Section numbers are unique across the document: §6.9 is in Part 06. Flows are tables or plain text.
@@ -76,8 +77,9 @@ req_id_pattern: REQ-(A[1-3]|B[12]|C[1-6]|D[1-3]|E1|F[1-3])-[0-9]{2}
 | F3 | 18_F3 cost and evaluation delta | 21 | — | 10 |
 | **All** | | **482** | **11** | |
 
-Levels: 422 MUST, 59 SHOULD, 1 MAY; a void id keeps its emitted level. Of the 482, 307 stand as emitted, 164 are amended
-by a ruling or a later note, and 11 are void. The stage counts are §11.1's. The index is Appendix A; its
+Levels: 421 MUST, 59 SHOULD, 2 MAY; a void id keeps its emitted level. Of the 482, 254 stand without an amending note or
+ruling (wording adapted; O1 points marked in the source column), 217 are amended by a ruling, a later note or the
+review, and 11 are void. The stage counts are §11.1's. The index is Appendix A; its
 machine-readable form is `docs/spec_src/requirements.csv`.
 
 ### 0.3 Decision register summary
@@ -91,15 +93,18 @@ Appendix B holds every ruling. These shape the whole document:
 | Q-34, Q-35, Q-63 | What does an AI-use opt-out stop? | Claude and evaluation vendors. Every admitted document is embedded and may be reranked |
 | Q-26, Q-43, Q-54 | What grows when the corpus outgrows the VM? | Nothing: no larger VM and no committed use; `window_days` shortens, to no less than 30 without a ruling |
 | Q-44, Q-61, Q-68 | What stands in front of the VM? | Nothing: Caddy, Let's Encrypt, host limits and the app's own limits; port 80 is refused |
-| Q-46, Q-66, Q-67 | How is the $100 kept? | Software budgets first, a cut of `variable_month` at 100% of the GCP budget, a VM stop at 120%, a closed port at 60 GiB |
+| Q-46, Q-66, Q-67, Q-75 | How is the $100 kept? | Software budgets first, a cut of `variable_month` at 100% of the GCP budget, a VM stop at 120%, a closed port at 60 GiB; the residual of §10.5 is accepted |
 | Q-50 | Search latency | 1.2 s at p95 for a reranked first page, rerank on by default if its gate passes |
 | Q-54, Q-55 | LLM money and quotas | `llm_month` $20; 3 Asks and 10 summaries an account a day |
 | Q-56, Q-70, Q-71 | Who labels evaluation data? | Opus 5.5 sessions for relevance, two non-Claude vendors for answers; the operator settles disagreements only |
-| Q-60 | What happens at the Episteme switch-on? | Episteme replaces CC-NEWS at once, with no shadow run |
+| Q-60, Q-76 | What happens at the Episteme switch-on? | Episteme replaces CC-NEWS at once, with no shadow run; stored CC-NEWS documents are removed |
+| Q-69, Q-73 | May a suppression keep the archive location? | Yes, for put-back; never for a privacy request or legal order, which also erases it from earlier rows |
+| Q-74 | How many monitors may an account store? | 20 in every state together |
 | Q-62, S-36 to S-54 | Schema conflicts | 0001 as 17_F2 wrote and amended it |
 | S-43 | Stored expiry or a query-time window | No stored expiry; `search_window()` reads `window_days` |
 | S-75, S-76 | Refusal fallback; Ask deadline | Off (Q-52); 90 s |
-| S-111 to S-233 | Conflicts met while the parts were written | Appendix B, B.9 to B.16 |
+| S-111 to S-274 | Conflicts met while the parts were written | Appendix B, B.9 to B.17 |
+| S-275 to S-308 | Decided in review | Appendix B, B.18 |
 
 ### 0.4 The product in short
 
@@ -123,7 +128,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 - **Users.** A free tier with GitHub sign-in, API keys and per-account quotas (Part 08).
 - **Machine and money.** One e2-standard-2 VM with Postgres 18 and pgvector, Voyage AI for embeddings and rerank, Claude
   Opus 5.5 for generation, under a cap of $100 a month. Every software cap reached costs $94.77 (§10.5).
-- **Build.** Seven stages from M0 to M4c, 47 ticket seams, three gates and thirteen steps only the operator can take
+- **Build.** Seven stages from M0 to M4c, 49 ticket seams, three gates and fifteen steps only the operator can take
   (Part 11). §11.10 lists what is not built.
 
 ### 0.5 Map of parts and table of contents
@@ -145,10 +150,10 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-72 and the synthesis rulings |
+| Appendix B | decision register: Q-1 to Q-76, the synthesis rulings and the review decisions |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
-| Appendix E | review dispositions (empty until the review) |
+| Appendix E | review dispositions: 80 findings |
 | Appendix F | superset proof against the outline trace |
 | Appendix G | open measurements, and assumptions the build verifies |
 
@@ -213,17 +218,17 @@ Base URL: `https://search.episteme.live/v1`.
 | EP-05 | `POST /v1/documents/{document_id}/summary` | `summarize:documents` | generated `summary_daily`; cache hit `read_daily` | `synthesis` (100); hit `live_read` (2) | M3 |
 | EP-06 | `POST /v1/ask` | `ask:query` | `search_daily`, then `ask_daily`; `ask_concurrent` | `synthesis` (100) | M3 |
 | EP-07 | `GET /v1/sources` | `read:documents` | `read_daily` | `list_page` (2) | M1 |
-| EP-08 | `POST /v1/monitors` | `write:monitors` | `read_daily`; `monitors_active`, `monitors_global` | `live_read` (2) | M4a |
+| EP-08 | `POST /v1/monitors` | `write:monitors` | `read_daily`; `monitors_active`, `monitors_per_account`, `monitors_global` | `live_read` (2) | M4a |
 | EP-09 | `GET /v1/monitors` | `read:monitors` | `read_daily` | `list_page` (2) | M4a |
 | EP-10 | `GET /v1/monitors/{monitor_id}` | `read:monitors` | `read_daily` | `live_read` (2) | M4a |
-| EP-11 | `PATCH /v1/monitors/{monitor_id}` | `write:monitors` | `read_daily`; the two caps on activation | `live_read` (2) | M4a |
+| EP-11 | `PATCH /v1/monitors/{monitor_id}` | `write:monitors` | `read_daily`; the two caps on active monitors, on activation | `live_read` (2) | M4a |
 | EP-12 | `DELETE /v1/monitors/{monitor_id}` | `write:monitors` | `read_daily` | `live_read` (2) | M4a |
 | EP-13 | `GET /v1/monitors/{monitor_id}/matches` | `read:monitors` | `read_daily` | `list_page` (2) | M4a |
 | EP-14 | `POST /v1/monitors/{monitor_id}/rotate-secret` | `write:monitors` | `read_daily` | `live_read` (2) | M4a |
 | EP-15 | `GET /v1/usage` | `read:usage` | none | `unmetered` (0) | M3 |
 | EP-16 | `GET /v1/versions` | public | none | `unmetered` (0), no event | M1 |
 | EP-17 | `GET /v1/openapi.json` | public | none | `unmetered` (0), no event | M1 |
-| EP-18 | `POST /v1/mcp` | per tool | per tool | per tool; `initialize`, `server/discover`, `tools/list` `unmetered` (0) | M4a |
+| EP-18 | `POST /v1/mcp` | per tool | per tool | per tool; the methods of Part 07 §7.13 `unmetered` (0) | M4a |
 | WH-1 | outbound `POST <webhook_url>` | — | — | — | M4a |
 
 Units are Episteme's weights, recorded for the merge and never billed. Every authenticated request also counts against
@@ -301,8 +306,8 @@ Every 401 carries `WWW-Authenticate: Bearer realm="episteme-search"`.
 ### 1.3.4 Account states
 
 - **`suspended`:** 403 `account-suspended` on every authenticated endpoint and every MCP request. EP-16 and EP-17 stay
-  public. Its `active` and `webhook_failing` monitors become `suspended` (`account_suspended`): no evaluation, no
-  delivery. Its other monitors keep their state (Part 07 §7.4).
+  public. Its `active` monitors become `suspended` (`account_suspended`). Its other monitors keep their state, and none
+  is evaluated or delivered while the suspension lasts (Part 07 §7.4).
 - **Deleted:** its keys no longer exist (401 `invalid-credential`), and its monitors go with it (Part 08 §8.11).
 
 ---
@@ -487,7 +492,7 @@ open.
 | `credential-rotating` | The calling key is in its rotation grace | `grace_until`, `successor_prefix` | Part 08 §8.8 |
 | `credential-expiring` | The calling key expires soon | `expires_at` | Part 08 §8.8 |
 | `terms-update` | A new terms version is announced and not yet accepted | `version`, `effective_at`, `url` | Part 08 §8.8 |
-| `service-notice` | An operator broadcast | `url`, when set | Part 08 §8.8 |
+| `service-notice` | An operator broadcast | — | Part 08 §8.8 |
 
 ### 1.6.4 Pagination
 
@@ -535,7 +540,7 @@ text.
 | `payload-too-large` | 413 | body over 16 KiB | — |
 | `unsupported-media-type` | 415 | body is not JSON | — |
 | `idempotency-key-reuse` | 422 | the same key with a different request | — |
-| `rate-limited` | 429 | `rate_minute`, `ask_concurrent`, or a per-IP throttle (Part 08 §8.5) | `retry_after`; `quota` (absent for a per-IP throttle) |
+| `rate-limited` | 429 | `rate_minute`, `ask_concurrent`, `summary_concurrent`, or a per-IP throttle (Part 08 §8.5) | `retry_after`; `quota` (absent for a per-IP throttle) |
 | `quota-exceeded` | 429 | a daily quota | `retry_after`, `quota`, `quota_reset` |
 | `internal` | 500 | unexpected | — |
 | `contract-violation` | 500 | a response failed its own schema, verbatim-class or rights check and was withheld, never trimmed and sent | — |
@@ -581,7 +586,9 @@ lost response would spend LLM money twice or create a second monitor. MCP has no
 
 - **Claim** writes `created_at`, `expires_at = created_at + 2 min` and no status. **Completion** writes the status, the
   response and `expires_at = created_at + 24 h`, and only while the row still carries the claim's own `created_at`: the
-  completion of a holder whose claim was taken over is discarded.
+  completion of a holder whose claim was taken over is discarded. For EP-08 and EP-14 the completion is the last
+  statement of the transaction that creates or rotates, which rolls back when the claim is gone (Part 03 §3.9.5), so a
+  retry never makes a second monitor.
 - **Position.** The check runs after authentication, scope, validation and `rate_minute`, and before any daily quota
   (Part 08 §8.6).
 - **Removal.** Before a replay the document ids in the stored response are re-checked. If one is no longer listable, the
@@ -850,15 +857,17 @@ Response 200:
 | A valid cached summary | 200 `cache: "hit"`, also while LLM features are suspended | `read_daily` |
 | No cached summary, the call generates it | 200 `cache: "generated"` | `summary_daily` |
 | Another caller is generating it | waits (single-flight, Part 06 §6.8), then 200 `cache: "hit"` or a problem | as a cache hit; a problem charges nothing |
+| The account already has a generation in flight | 429 `rate-limited` with `quota: "summary_concurrent"` | nothing |
 | `rights.ai_input` is `deny` | 409 `summary-not-available`, `ai_input_denied`; no call | nothing |
 | Teaser-only document (Q-33) | 409, `text_unavailable`; no call | nothing |
-| Claude declines to summarize the text, or a cached negative says so | 409, `not_summarizable` | nothing |
-| The guard fails twice, or a cached negative says so | 409, `quality_gate_failed` | nothing |
+| Claude declines to summarize the text, or a cached negative says so | 409, `not_summarizable` | `summary_daily` when this request called Claude; nothing for a cached negative |
+| The guard fails twice, or a cached negative says so | 409, `quality_gate_failed` | the same |
 | LLM budget spent; model provider failing | 503 `llm-budget-exhausted`; 503 `service-unavailable` | nothing |
 
 A negative result is cached without text, so a document that always fails does not cost two calls per request (Part 06
-§6.8). A non-2xx answer refunds any unit already taken, even when a paid call preceded it;
-the dollar budgets and the negative cache bound that cost.
+§6.8). A non-2xx answer refunds any unit already taken, except a 409 that this request's
+own paid call produced: it keeps its `summary_daily` unit and its usage event, so no account can spend the day's budget
+outside its quota.
 
 Errors: 404 `not-found`; 409 `summary-not-available`; 409 `idempotency-in-flight`; 422 `idempotency-key-reuse`; 503
 `llm-budget-exhausted`.
@@ -970,7 +979,7 @@ Response 201 with `Location`:
 | The URL guard (Part 07 §7.6), run here, at EP-11 and before every delivery | 400 `invalid-request`, `invalid_params[{name: "webhook_url", reason: <code>}]` |
 | Too broad in the dry run (Part 07 §7.3) | 400, `invalid_params[{name: "query.q", reason}]` |
 | `semantic` while the threshold is unset, or a lexical query that parses to nothing (Part 07 §7.1) | 400, `invalid_params` on `query.retrieval` or `query.q` |
-| `monitors_active` or `monitors_global` | 403 `resource-limit-reached` with `limit` and `max` |
+| `monitors_active`, `monitors_per_account` or `monitors_global` | 403 `resource-limit-reached` with `limit` and `max` |
 
 A dry run that passes adds `monitor-preview`. A `hybrid` monitor whose semantic leg is off or pending adds
 `retrieval-degraded`.
@@ -1057,18 +1066,20 @@ Values are in Part 10 §10.5 and live in `config/quotas.toml`. Daily windows are
 
 | Quota | Counts | On exhaustion |
 |---|---|---|
-| `rate_minute` | every authenticated `/v1` request, EP-15 and idempotent replays included; MCP `tools/call`, `tools/list` and `server/discover` | 429 `rate-limited` |
+| `rate_minute` | every authenticated `/v1` request, EP-15 and idempotent replays included; the MCP methods of Part 07 §7.9 | 429 `rate-limited` |
 | `search_daily` | first pages of EP-01 and EP-04; every admitted Ask turn | 429 `quota-exceeded` |
 | `read_daily` | EP-02, EP-03, EP-07 to EP-14; later pages of EP-01 and EP-04; summary cache hits | 429 `quota-exceeded` |
-| `summary_daily` | summaries generated | 429 `quota-exceeded` |
+| `summary_daily` | summaries generated, and 409s after a paid call (§1.11.1) | 429 `quota-exceeded` |
 | `ask_daily` | Ask turns that call Claude | 429 `quota-exceeded` |
-| `ask_concurrent` | Ask turns in flight, REST and MCP together | 429 `rate-limited` |
+| `ask_concurrent`; `summary_concurrent` | Ask turns in flight; summary generations in flight; REST and MCP together | 429 `rate-limited` |
 | `rerank_daily` | reranked first pages of EP-01 and reranks of Ask turns (soft) | 200 in fused order with `rerank-skipped`; never a 429 |
 | `monitors_active`, `monitors_global` | active monitors | 403 `resource-limit-reached` |
+| `monitors_per_account` | stored monitors in every state (20, Q-74) | 403 `resource-limit-reached` |
 | the LLM budget | dollars spent on Claude by the whole service | 503 `llm-budget-exhausted` |
 
 - A refused or shed request, and any request answered non-2xx, charges no daily quota: a unit already taken is refunded.
-  It still counts against `rate_minute` once past that check.
+  Two exceptions: the paid 409 of §1.11.1, and a `rerank_daily` unit whose rerank settled (Part 05 §5.11.1). Such a
+  request still counts against `rate_minute` once past that check.
 - Admission, refunds and settlement are Part 08 §8.6.
 
 ### 1.13.2 EP-15 `GET /v1/usage`
@@ -1109,8 +1120,8 @@ An RFC 9651 List. Each member is a quota name with integer parameters `limit`, `
 
 - Every served authenticated call writes one append-only `usage_events` row: `call_id` (the request id), `account_id`,
   `key_id`, `endpoint_id`, `endpoint_class`, `units`, `quota`, `api_version`, `surface` (`rest` or `mcp`), `status`,
-  `latency_ms`, `called_at`. EP-16, EP-17, a non-2xx answer and an SSE turn ending in `error` write none. An idempotent
-  replay writes an `unmetered` one (0 units, no quota).
+  `latency_ms`, `called_at`. EP-16, EP-17, a non-2xx answer other than §1.11.1's paid 409, and an SSE turn ending in
+  `error` write none. An idempotent replay writes an `unmetered` one (0 units, no quota).
 - **Rebuild.** Daily counters are the sums of events by `quota`, with two rules, because an event holds one quota class:
 
 | Counter | Rebuilt as |
@@ -1203,7 +1214,7 @@ keep their stage and gain cases as surfaces land (Part 11 §11.5).
 | REQ-B1-03 | MUST | M1 | Keys are scoped-only, from the closed six-scope list of §1.3.2, with no wildcard. An endpoint called without its scope is 403 `insufficient-scope` with `required_scope`. | A scope-by-endpoint matrix over every registry entry and MCP tool. | 04_B1; S-20 |
 | REQ-B1-04 | MUST | M1 | Every application response, problems and SSE included, carries `Episteme-Request-Id`: 32 hex characters minted by the server, never copied from the client. It equals the problem's `request_id` and the ledger's `call_id`. | A request with a `traceparent` gets an underived id; one request is joined across response, log and ledger (the ledger case from M3). | 04_B1 |
 | REQ-B1-05 | MUST | M1 | Every non-2xx response made by the application is an RFC 9457 problem with §1.7's members and extensions. `type` comes from §1.7's registry; a slug is never renamed. JSON-RPC errors inside EP-18 keep their own body. | Every error response in the conformance suite validates against the Problem schema; a registry snapshot test fails on a rename or removal. | 04_B1; 16_F1 D6 |
-| REQ-B1-06 | MUST | M1 | Dated versioning works as §1.4.4 (absent, current, N-1, deprecated, retired, unknown). At least 180 days separate deprecation and sunset, and EP-16 lists every version. | A policy-violation unit test, and header tests for each state on a fixture with two versions. | 04_B1 |
+| REQ-B1-06 | MUST | M1 | Dated versioning works as §1.4.4 (absent, current, N-1, deprecated, retired, unknown). At least 180 days separate deprecation and sunset, and EP-16 lists every version. | A policy-violation unit test, and header tests: absent, current and unknown on the one real version; N-1, deprecated and retired on one fixture-only older version. | 04_B1 |
 | REQ-B1-07 | MUST | M1 | Each dated version commits a wire-shape snapshot of every response. CI fails a removed, renamed, retyped or nullability-changed field unless a new dated version and snapshot exist. | CI fails on an injected breaking change and passes on an injected additive field. | 04_B1 |
 | REQ-B1-08 | MUST | M1 | Lists and cursors follow §1.6.4: bounds and defaults of `first`, opaque cursors bound to the request parameters, 400 `invalid-cursor` for a malformed, mismatched or expired one. Traversal of a mutable list never repeats an item or skips a survivor. | Cursor-misuse tests on EP-01 and EP-07; from M4a, traversal of monitors and matches under concurrent inserts and deletes. | 04_B1 |
 | REQ-B1-09 | MUST | M1 | Every data response with a body carries `read_model_watermark` (an integer that never decreases) and `notices[]`; every response that carries documents also carries `freshness`. Notices never change the status code, and each code appears at most once. | A schema test per endpoint; two causes of one notice yield one entry carrying both. | 04_B1 |
@@ -1222,26 +1233,26 @@ keep their stage and gain cases as surfaces land (Part 11 §11.5).
 | REQ-B1-22 | MUST | M1 | When the embedding or rerank provider is unavailable or over its budget, EP-01 and Ask serve the degraded mode with `retrieval-degraded` or `rerank-skipped`, never silently. When no mode is possible the answer is 503 `service-unavailable`. | Fault injection per provider; the Ask cases join at M3. | 04_B1 |
 | REQ-B1-23 | MUST | M2 | EP-02 and EP-03 implement §1.10.2 and §1.10.3. Summaries come only from the cache and `summary_status` is set. EP-03 accepts exactly one of `url` (canonicalized with the ingest function) or `ids` (at most 25) and reports missing ids with `ids-not-found`. | Contract tests; a URL with tracking parameters resolves to the canonical document. | 04_B1 |
 | REQ-B1-24 | MUST | M2 | EP-04 uses stored vectors only, makes no embedding or LLM call, excludes the document and its syndication group, always collapses, and answers 409 `similar-not-available` when no vector exists. | Zero calls on the fake Voyage client; a contract test. | 04_B1 |
-| REQ-B1-25 | MUST | M3 | EP-05 implements §1.11.1: a cache hit makes no LLM call, counts only against `read_daily`, and is served while LLM features are suspended; a generation counts against `summary_daily`; concurrent requests for one document generate once and charge the caller that triggered it; 409 reasons include `not_summarizable`; a negative result is cached without text. | 10 parallel callers see one fake-LLM call and one `summary_daily` unit; a quota test; a spent-budget test; a second request after a negative makes no call. | 04_B1; 09_C4 D9, D11, OQ3 |
+| REQ-B1-25 | MUST | M3 | EP-05 implements §1.11.1: a cache hit makes no LLM call, counts only against `read_daily`, and is served while LLM features are suspended; a generation counts against `summary_daily`; concurrent requests for one document generate once and charge the caller that triggered it; an account has one generation in flight; a 409 after the request's own paid call keeps the unit; 409 reasons include `not_summarizable`; a negative result is cached without text. | 10 parallel callers see one fake-LLM call and one `summary_daily` unit; a quota test; a spent-budget test; a second request after a negative makes no call and is not charged, while the first was; a second concurrent generation of one account is 429 `summary_concurrent`. | 04_B1; 09_C4 D9, D11, OQ3 |
 | REQ-B1-26 | MUST | M3 | EP-06 JSON implements §1.11.2: the turn shape; `max_documents` default 6, maximum 8; refusal reasons from Part 06 §6.6, `model_declined` included; every citation (`ref_type` `document`) resolves to a member of `data.documents`, all with `ai_input` `allow` and full text; excluded documents are counted in notices; `provenance.derived_from` equals the set of cited documents. | Contract tests with a fake LLM covering an answer, a partial answer and each refusal. | 04_B1; 09_C4 D2, D9, OQ3; Q-33 |
 | REQ-B1-27 | MUST | M3 | EP-06 SSE implements §1.11.3: the event order; whole sentences only; `done` equals the JSON body; `model_declined` retracts sentences; a keep-alive at least every 15 s; a close at the 90 s deadline; `Episteme-Request-Id` before the first event; a disconnect cancels the Claude stream within 2 s. | With a fake streaming LLM: no event carries a partial sentence; a mid-stream decline retracts; a silent stream shows a keep-alive; a client that never reads frees its resources by the deadline; a disconnect cancels the fake stream. | 04_B1; 09_C4 D6, D9, OQ3; 16_F1 D6 |
 | REQ-B1-28 | MUST | M3 | When the LLM budget or its daily pacing is spent, EP-05 generations and EP-06 answer 503 `llm-budget-exhausted` with `retry_after` and `quota_reset`, EP-15 shows `suspended`, and every other endpoint is unaffected. | With the budget at zero the full endpoint suite runs. | 04_B1 |
 | REQ-B1-29 | MUST | M1 | EP-07 implements §1.10.5 with the `Source` object of §1.9.1, `home_jurisdiction` as an object included. There is no `/v1/sources/{source_id}` route. | Contract tests, including one outlet per level; a route-absence test. | 04_B1; 11_C6 D14 |
-| REQ-B1-30 | MUST | M4a | EP-08 to EP-12 and EP-14 implement §1.12: both monitor caps; the dry run; `Idempotency-Key` on create and rotate; no `sections`; the secret shown only where §1.12.1 says; a 24 h overlap signed with both secrets; re-activation by a signed ping; another account's monitor is 404. | Contract tests, a cross-account test, a cap test per cap, a too-broad dry run, a failed ping, and a signature test during the overlap. | 04_B1; 10_C5 D3, D4, D6, D10 |
+| REQ-B1-30 | MUST | M4a | EP-08 to EP-12 and EP-14 implement §1.12: the three monitor caps; the dry run; `Idempotency-Key` on create and rotate; no `sections`; the secret shown only where §1.12.1 says; a 24 h overlap signed with both secrets; re-activation by a signed ping; another account's monitor is 404. | Contract tests, a cross-account test, a cap test per cap, a too-broad dry run, a failed ping, and a signature test during the overlap. | 04_B1; 10_C5 D3, D4, D6, D10; Q-74 |
 | REQ-B1-31 | MUST | M4a | EP-13 can be tailed: `match_seq` order with a signed cursor; `resume_after` always present; polling from it returns exactly the matches made since, with no repeats and no gaps; `score` may be null and `match_basis` is set; matches are kept 30 days; documents ingested before the monitor never match. | An ingest-and-poll fixture across three sweeps, with an empty page; a cursor over 30 days old is `invalid-cursor`. | 04_B1; 10_C5 D2, D9 |
 | REQ-B1-32 | MUST | M4a | WH-1 delivers `monitor.matches` and `monitor.ping` as §1.12.5 (headers, signature, payloads; never `q` or `name`); at least once, with at most 6 attempts on Part 07 §7.5's ladder; no redirect followed; the URL guard at creation and after DNS resolution at every attempt; suspension after sustained failure. | The signature test vector; a guard table (loopback, RFC 1918, link-local, metadata, IPv4-mapped IPv6, decimal and hex IPv4, a trailing dot, a rebinding name); a redirect not followed; the ladder on a fake clock. | 04_B1; 10_C5 D5 to D8 |
 | REQ-B1-33 | MUST | M3 | EP-15 implements §1.13.2: `used` and `remaining` are consistent with enforcement; it never reports dollars or GitHub identity. | A test spends quotas and compares EP-15 with the 429 thresholds and the headers. | 04_B1; 11_C6 D8; 13_D2 D5 |
-| REQ-B1-34 | MUST | M3 | The quotas of §1.13.1 are enforced per account, at the values of Part 10 §10.5 (`ask_daily` 3 and `summary_daily` 10, Q-55). Daily windows are UTC days; counters are durable in Postgres. A 429 carries §1.7's extensions. Non-2xx outcomes are not counted. Every admitted Ask turn takes one `search_daily` unit, and `ask_daily` counts only when Claude is about to be called. Extra keys do not multiply quotas. | Quota tests per class; a restart test; a two-keys-one-account test; an Ask that refuses before a call leaves `ask_daily` unchanged. | 04_B1; 09_C4 D13; 18_F3; Q-55 |
+| REQ-B1-34 | MUST | M3 | The quotas of §1.13.1 are enforced per account, at the values of Part 10 §10.5 (`ask_daily` 3 and `summary_daily` 10, Q-55). Daily windows are UTC days; counters are durable in Postgres. A 429 carries §1.7's extensions. Non-2xx outcomes are not counted, apart from §1.13.1's two exceptions. Every admitted Ask turn takes one `search_daily` unit, and `ask_daily` counts only when Claude is about to be called. Extra keys do not multiply quotas. | Quota tests per class; a restart test; a two-keys-one-account test; an Ask that refuses before a call leaves `ask_daily` unchanged; a 409 after a paid summary call uses one unit, a cached negative none. | 04_B1; 09_C4 D13; 18_F3; Q-55 |
 | REQ-B1-35 | MUST | M3 | Every metered response carries `Episteme-Quota` as a valid RFC 9651 List per §1.13.3. | A Structured Field parser test; a consistency test against EP-15. | 04_B1; 11_C6 D6; 13_D2 D5 |
-| REQ-B1-36 | MUST | M3 | Every POST except EP-18 honours `Idempotency-Key` per §1.8: stored outcomes replay with `Idempotent-Replayed: true`, no quota charge and no LLM call, unless a document in them was removed; a different request is 422, an in-flight duplicate 409; a claim lapses after 2 minutes; the stored response lives 24 h, is then purged, and is disclosed in the privacy policy (Q-65, Q-72); a streamed Ask replays its events; a webhook secret is never stored and is re-derived. | A chaos test retries EP-05, EP-06 (JSON, and SSE lost after `done`) and EP-08 through injected timeouts: one LLM call or one monitor, and one charge. A canary secret is absent from the store. A stored Ask whose document was removed is not replayed. EP-08 and EP-14 join at M4a. | 04_B1; 17_F2; Q-65; Q-72 |
-| REQ-B1-37 | MUST | M3 | Every served authenticated call writes one append-only usage event with the fields of §1.13.4 and no query text. The daily counters can be rebuilt by §1.13.4's rules, within the drift bound of Part 08 §8.6. | Counters rebuilt after a mixed workload, Ask with and without a Claude call and rerank included, equal the live ones; a search of ledger rows for fixture query strings finds none. | 04_B1; 11_C6 D7; S-62; S-63; S-84 |
+| REQ-B1-36 | MUST | M3 | Every POST except EP-18 honours `Idempotency-Key` per §1.8: stored outcomes replay with `Idempotent-Replayed: true`, no quota charge and no LLM call, unless a document in them was removed; a different request is 422, an in-flight duplicate 409; a claim lapses after 2 minutes; the stored response lives 24 h, is then purged, and is disclosed in the privacy policy (Q-65, Q-72); a streamed Ask replays its events; a webhook secret is never stored and is re-derived. | A chaos test retries EP-05, EP-06 (JSON, and SSE lost after `done`) and EP-08 through injected timeouts: one LLM call or one monitor, and one charge. A canary secret is absent from the store. A stored Ask whose document was removed is not replayed. EP-08 and EP-14 join at M4a, with a kill between the resource's commit and the record's completion. | 04_B1; 17_F2; Q-65; Q-72 |
+| REQ-B1-37 | MUST | M3 | Every served authenticated call writes one append-only usage event with the fields of §1.13.4 and no query text. The daily counters can be rebuilt by §1.13.4's rules, within the drift bound of Part 08 §8.6. | Counters rebuilt after a mixed workload, Ask with and without a Claude call, rerank and a paid summary 409 included, equal the live ones; a search of ledger rows for fixture query strings finds none. | 04_B1; 11_C6 D7; S-62; S-63; S-84 |
 | REQ-B1-38 | MUST | M4a | EP-18 implements §1.14 over MCP 2026-07-28 Streamable HTTP, statelessly: 405 on GET and DELETE; 400 `-32020` on header and body mismatch; 403 on a disallowed `Origin`; `tools/list` filtered by scope and stable in order; each `tools/call` is one `/v1` call through the shared engine, with the same scope, quota, ledger row, notices and verbatim classes. | Conformance tests with an MCP client; a parity test of each tool's `structuredContent` against the REST response; a ledger parity test. | 04_B1 |
 | REQ-B1-39 | MUST | M4a | MCP results: `structuredContent` conforms to an `outputSchema` derived from the OpenAPI response schema; one text block carries Part 07 §7.11's rendering with every notice; no `resource_link` in list results; `/v1` problems and invalid arguments are `isError: true`; an unknown tool is `-32602`. | Schema validation of every tool result in the suite; golden files; error-path tests. | 04_B1; 10_C5 D13 to D15 |
 | REQ-B1-40 | SHOULD | M4a | The MCP server also serves clients on handshake revisions (2025-11-25 and earlier), statelessly, through the pinned SDK without custom transport code. | A legacy-client smoke test. | 04_B1; 10_C5 D11 |
 | REQ-B1-41 | SHOULD | M4a | MCP exposes the resource template `episteme://v1/documents/{document_id}` and reads it through EP-02. | `resources/templates/list` and `resources/read` tests. | 04_B1 |
 | REQ-B1-42 | MUST | M4a | MCP authenticates with the same `esk_` keys in `Authorization: Bearer` and never accepts a token in the URL. OAuth 2.1 is a graduation item (Q-36). | REQ-B1-02's tests on `/v1/mcp`. | 04_B1; Q-36 |
 | REQ-B1-43 | MUST | M1 | No path, scope, problem slug, header, id prefix or MCP tool name in the registry reuses an Episteme-r2 `/v1` name with a different meaning (§1.15). | A unit test checks the registry against §1.15's name lists and fails on an overlap outside the "shared" column; tool names join at M4a. | 04_B1; 15_E1 D2 |
-| REQ-B1-44 | MUST | M1 | A suspended account gets 403 `account-suspended` on every authenticated endpoint and MCP request. Its monitors stop delivering and become `suspended`. | A suspension fixture across all endpoints; the MCP and monitor cases join at M4a. | 04_B1; S-20 |
+| REQ-B1-44 | MUST | M1 | A suspended account gets 403 `account-suspended` on every authenticated endpoint and MCP request. Its monitors are neither evaluated nor delivered, and its `active` ones become `suspended`. | A suspension fixture across all endpoints; the MCP and monitor cases join at M4a. | 04_B1; S-20 |
 | REQ-B1-45 | MUST | M4c | Query text (`q`, `question`, `query.q`) never enters long-term analytics or the usage ledger. Logs that hold request URLs or bodies are kept at most 30 days (Q-28). | A sentinel query string is absent from analytics outputs; a retention-configuration lint. | 04_B1; Q-28 |
 
 ### Open measurements and assumed values
@@ -1250,7 +1261,7 @@ keep their stage and gain cases as surfaces land (Part 11 §11.5).
 |---|---|---|
 | First-page latency of 1.2 s p95 with rerank | derived, not measured on the VM (07_C2 §7; Q-50) | M4c, Part 05 §5.12 |
 | Verbatim-guard drop rate at k = 10 | 6.6% of sentences on a small sample (measured, 09_C4); target at most 2% | M3, Part 06 §6.13; Q-53 if it fails |
-| The semantic-match threshold that `retrieval: "semantic"` monitors need | unset until calibrated on real vectors | before public launch, M4c, Part 07 §7.1 |
+| The semantic-match threshold that `retrieval: "semantic"` monitors need | unset until calibrated on real vectors | M4c or after opening, Part 07 §7.1 |
 | Whether hosted MCP clients show `outputSchema` or `structuredContent` to the model | UNVERIFIED (10_C5 OQ2) | M4c, Part 07 §7.13 |
 | `rate_minute`, `search_daily`, `read_daily`, `monitors_active` values | assumed (Part 10 §10.5) | 30 days after launch, Part 10 §10.1 |
 
@@ -1260,7 +1271,7 @@ keep their stage and gain cases as surfaces land (Part 11 §11.5).
 
 This part states what the service may store, show, send to a vendor and keep, and how content is removed. It is an
 engineering policy, not legal advice; it rests on operator rulings, Q-40 first (§2.15). "O1" marks a point no note
-settles.
+settles; "O2" one that the review decided.
 
 **Rules owned here:** the tables `outlets`, `outlet_registry_versions`, `suppressions`, `audit_log` and
 `legal_requests` (columns in 0001 only, Part 03 §3.2), and the `policy_config` keys of §2.3 and §2.10.
@@ -1312,15 +1323,19 @@ There are two quantities (05_B2 D2):
   normalized words with the body or the declared description of **any** document in that call's pack, cited or not. A
   run that lies wholly inside the same document's headline does not count.
 
-The normalizer is one shared function, defined with its fixtures G1 to G11 in Part 10 §10.11.
+The normalizer is one shared function, defined with the fixtures G1 to G12 in Part 10 §10.11.
 
 ```text
 grams(t, k) = the set of k-word windows of words(normalize(t))      # one word sequence; sentence ends do not split it
 
-violates(unit, pack, k) =
+violates(text, pack, k) =
     exists d in pack, source in (d.body, d.publisher_description):
-        (grams(unit, k) ∩ grams(source, k)) − grams(d.title, k)  is not empty
+        (grams(text, k) ∩ grams(source, k)) − grams(d.title, k)  is not empty
 ```
+
+- **What is tested** is the served text, so a run that crosses two units counts: for an Ask unit, the last k − 1 words
+  already served in that turn followed by the unit (the earlier words passed, so a hit involves the new unit); for a
+  summary, its lines joined with one space. Fixture G12 is a copied run split over two short units.
 
 - The set form is normative, so the product and the independent second implementation in evaluation give one verdict
   (O1). A body and a description are tested separately; no window spans the two.
@@ -1412,13 +1427,15 @@ exactly when `ccbot_disallowed` is `yes`. Sample-statistics columns stay in the 
    in-scope domain that version 1 does not have in scope (Q-51: the 426 rows never grow);
 2. refuses a row that loosens the current one: `metadata_only` to `llm_input_ok`, or `in_scope` from `no` to `yes`. A
    version may only deny or tighten (S-34);
-3. in one transaction inserts the version row, upserts the outlets, re-resolves every stored document of a tightened
-   outlet (§2.5), deletes their summaries, and writes one audit row per changed outlet.
+3. in one transaction, which takes the rights lock (§2.8) exclusively first, inserts the version row, upserts the
+   outlets, re-resolves every stored document of a tightened outlet (§2.5), deletes their summaries, and writes one
+   audit row per changed outlet.
 
 A load sets `crawl_blocked`, `blurb_off` and `summary_disabled` but never clears them, because an audited operator
-command may have set them on a publisher's request (O1). Only an audited operator command clears such a flag. Version
-2 adds `marketbeat.com` to the denylist (Part 04 §4.5). An outlet that leaves scope stops ingest; its stored documents
-stay until they expire or a host suppression removes them (O1).
+command may have set them on a publisher's request (O1). Only the audited `outlet flag` command (Part 08 §8.12) clears
+such a flag; setting or clearing one re-resolves the outlet's documents as step 3 does. Version 2 adds `marketbeat.com`
+to the denylist (Part 04 §4.5). An outlet that leaves scope stops ingest; its stored documents stay until they expire or
+a host suppression removes them (O1).
 
 **Host match.** A host resolves by exact host, then without a leading `www.`, then by registrable domain under the
 Public Suffix List snapshot pinned in the image. No match is "unlisted", and unlisted pages are never admitted.
@@ -1520,6 +1537,11 @@ several apply, the stored reason is the first in the order listed. For every tea
 - **Put-back pointer.** A `remove` of one document or URL copies the WARC path, offset and length into the suppression
   row, so a lift can re-read that single public-archive record (Part 04 §4.11). It is never stored for a
   `privacy_request` or a `legal_order`; a CHECK enforces that (Q-69).
+- **The one erase (Q-73).** The command that records a `privacy_request` or `legal_order` suppression sets the three
+  pointer columns of every other row with the same `scope_hash` to NULL, in the same transaction, with one
+  `suppression.erase_pointer` audit row each. A trigger lets nothing else on those rows change and refuses the erase
+  when no such suppression holds that `scope_hash`. While one is active, a later row for the same `scope_hash` stores
+  no pointer. A demand with host scope has no `scope_hash` and erases nothing.
 
 ## 2.8 Suppression, removal, purge
 
@@ -1538,17 +1560,24 @@ Part 03 §3.6.
 | `is_lift`, `lifts` | a lift is a new row that names the rows it lifts |
 
 A row is **active** when it is not a lift, its `effective_at` has passed, and no lift row names it. UPDATE and DELETE
-are refused by trigger, except DELETE by the retention job of §2.12.
+are refused by trigger, except DELETE by the retention job of §2.12 and the erase of §2.7.
 
-**Apply**, in one transaction:
+**The rights lock.** One transaction-level advisory lock joins removal to ingest. A transaction that applies or lifts a
+suppression, sets an outlet flag or loads a registry version takes it exclusively, first. A transaction that inserts
+documents or rewrites their rights columns (the ingest batch, the single-record re-ingest, the merge) takes it shared,
+right after its job fence, and then, in a new statement, re-reads the active suppressions and the outlets' flags and
+applies them. Either the batch sees the committed row, or the suppression sees the committed document.
 
-1. insert the row, with the put-back pointer where §2.7 allows it;
+**Apply**, in one transaction that holds the rights lock:
+
+1. insert the row, with the put-back pointer where §2.7 allows it, and run §2.7's erase where it applies;
 2. find the stored documents in scope and apply the effect: `remove` sets `status = 'removed'` and `removed_at`;
    `ai_off` and `blurb_off` set their columns. Then call `sync_search_rows`, so `listable` changes in the same commit;
 3. delete the summaries in scope (`remove` and `ai_off`). Under `blurb_off` the declared description stays stored as
    an index input, and is never shown;
 4. write the `audit_log` row, and mirror the journal entry synchronously. If the mirror write fails, the transaction
-   fails and the command reports it (Part 03 §3.11).
+   fails and the command reports it (Part 03 §3.11); the operator may then repeat the command with the audited
+   `--mirror-later` (Part 08 §8.12, RB-12).
 
 **Read.** Every candidate query filters on `listable` before its top-k cut. Hydration, later pages of a frozen set,
 monitor matches, queued webhooks, polls, MCP, similar documents, summary-cache reads and the citations of each Ask
@@ -1562,8 +1591,8 @@ unit at the moment it is served re-check `listable_documents`. Three consequence
 - a suppressed document answers exactly like an unknown id: 404, or an id in `ids-not-found`. HTTP 451 is never used,
   and no per-item notice reaches API users.
 
-**Ingest** refuses a suppressed `url_key_hash` or host before storing anything, and counts the refusal. An active
-`ai_off` or `blurb_off` applies to each newly admitted document in its scope.
+**Ingest** refuses a suppressed `url_key_hash` or host before storing anything, and counts the refusal; the check
+repeats under the rights lock. An active `ai_off` or `blurb_off` applies to each newly admitted document in its scope.
 
 **Purge.** Every 15 minutes `purge_documents` deletes removed documents: row, body, vectors, search rows, declared
 description, summary and monitor matches, always within 24 h of `effective_at`. What remains is the suppression row:
@@ -1589,7 +1618,7 @@ limits: Part 08 §8.10). Every demand, by form or email, becomes one `legal_requ
 | `kind` | Accepted from | Check | Effects available |
 |---|---|---|---|
 | `dmca_notice` | anyone | the six elements below | `remove`, only for the URLs the notice lists |
-| `publisher_request` | who proves control of the domain: a DNS TXT token at `_episteme-search.<domain>`, or email from the domain | `verification` records method, domain and time | `remove`, `ai_off` or `blurb_off`, by URL, path prefix or host; `crawl_blocked` for the outlet |
+| `publisher_request` | who proves control of the domain: a DNS TXT token at `_episteme-search.<domain>`, or, for single URLs only, email from the domain whose headers show a DMARC pass | `verification` records method, domain, time and, for email, the DMARC result | `remove`, `ai_off` or `blurb_off` by URL; with the DNS token also by path prefix or host, and `crawl_blocked` for the outlet |
 | `privacy_request` | a person named in an article, or their representative | case by case: personal contact data, minors, sealed records and similar; product policy | `remove` |
 | `ai_output_report` | anyone | the operator reads the output and its sources | purge the summary; `ai_off` on the document; `summary_disabled` on the outlet |
 | `other` | anyone (a legal order included) | operator | any |
@@ -1630,7 +1659,7 @@ never URLs of suppressed documents or article text.
 |---|---|
 | `policy.set` | a `policy_config` key |
 | `registry.load`; `outlet.rights` | a registry version; an outlet whose `in_scope`, `rights_class` or a flag changed |
-| `suppression.apply`; `suppression.lift` | a suppression id |
+| `suppression.apply`; `suppression.lift`; `suppression.erase_pointer` | a suppression id |
 | `legal.decide` | a `legal_requests` id with the old and new state |
 | `ai_output.purge` | a document id |
 | account, key and edge operations | Part 08 §8.12, Part 09 §9.6 |
@@ -1697,9 +1726,10 @@ the setting at each release.
   (C-10), and acceptance of the terms and acceptable-use policy with the privacy policy read. The row stores both
   times and the terms version.
 - **Deletion** is self-serve and immediate: keys revoked, then monitors, sessions, idempotency records and the account
-  row deleted in one transaction. Usage events keep the now unlinkable account id until they age out (§2.12). A
-  deletion leaves a keyed hash of the GitHub id until 00:00 UTC, so that deleting and re-creating an account cannot
-  reset quotas.
+  row deleted in one transaction. In the live database only usage events and audit rows keep the account id, which no
+  row there links to a person; the request log holds it with the client IP and query text for up to 30 days, and
+  backups for up to 14 (§2.12). A deletion leaves a keyed hash of the GitHub id until 00:00 UTC, so that deleting and
+  re-creating an account cannot reset quotas.
 - **Abuse.** A terminated account leaves only a keyed hash of its GitHub id for 12 months.
 - **Same rights for everyone,** whatever their residence. No email is collected; notices are Part 08 §8.8.
 
@@ -1719,16 +1749,16 @@ is defined in Part 03 §3.5.
 | `audit_log` | 3 years † | same |
 | `legal_requests` with requester contact details | 3 years † after close | monthly |
 | Account, keys (hashes), monitors | while they exist | user action, account deletion |
-| Console sessions; rate-limit rows | 8 h; 48 h idle | hourly |
+| Console sessions; rate-limit rows | 8 h; 48 h idle | every 15 minutes; hourly |
 | `banned_identities` (keyed hash) | 12 months † for abuse; until 00:00 UTC for a deletion | hourly |
 | `usage_events`; `quota_counters`; `usage_daily` (no query text) | 35 days; 35 days; 13 months † | daily |
-| `spend_calls`, `spend_budgets` (no prompt text) | 13 months † | monthly |
+| `spend_calls`, `spend_budgets` (no prompt text) | 13 months † | daily |
 | `idempotency_records` (a summary or an Ask question and answer) | 24 h (Q-65) | 5-minute purge |
 | `monitor_matches`; `webhook_deliveries`; finished jobs | 30 days; 30 days; 7 days | daily |
 | Request log, with client IP and, on search and Ask, query text | 30 days (Q-28) | log retention |
 | Application logs; proxy error log (address and status, no URI) | 30 days; 30 days | log retention |
 | Blocked addresses (edge) | 30 days | Part 09 §9.14 |
-| Disk snapshots | 14 days | schedule lifecycle and recycle bin, Part 09 §9.10 |
+| Disk snapshots, pre-deploy ones included; a replaced data disk | 14 days | schedule lifecycle, recycle bin and the daily snapshot sweep, Part 09 §9.10 |
 | Journal and user-state dumps | 13 days | bucket lifecycle |
 | Outlet registry versions; global aggregates with no key and no query text | indefinitely | — |
 | Evaluation and test copies of article text, labeling text included | 97 days from fetch, **per copy** (Q-57); never committed or backed up | cache and bucket rules, Part 10 §10.6 |
@@ -1746,8 +1776,9 @@ is defined in Part 03 §3.5.
 
 ## 2.13 AI output: labels, limits on input, attribution
 
-- **Label.** Every summary and Ask response carries a machine-readable AI-generated marker and the id of the model
-  that served it (Part 06 §6.12, Part 01 §1.9). The docs, the MCP tool descriptions and the terms say that statements
+- **Label.** Every summary and Ask response carries a machine-readable AI-generated marker and, when Claude was called,
+  the id of the model that served it; with no call the marker is false and the model null (Part 06 §6.12, Part 01 §1.9,
+  S-112). The docs, the MCP tool descriptions and the terms say that statements
   in AI output should not be relied on without checking their accuracy. Anthropic's commercial terms require that
   notice (05_B2 F8).
 - **Input.** Ask accepts a question and the filters of Part 01 §1.11. There is no system prompt, free-form instruction
@@ -1830,7 +1861,7 @@ a courtesy (05_B2 F1), and explain how a publisher blocks CCBot. This service ha
 | REQ-B2-01 | MUST | M1 | Every outward path (REST, SSE, MCP, webhook payloads, web pages, error bodies) serializes document content through one display projection whose response models have no field able to carry body text. | A schema test enumerates every response model and fails on any field fed from the body, lede, passages or raw HTML. | 05_B2 D1; §2.1 |
 | REQ-B2-02 | MUST | M1 | No output or log ever contains body text. | A fixture document's body holds a unique canary token. An integration test calls every endpoint, MCP tool and webhook delivery that exists at the stage, and scans the application and request logs; the canary never appears. | 05_B2 D1; S-20; §2.1 |
 | REQ-B2-03 | MUST | M1 | The projection emits only the content of §2.1's table. | A contract test against the OpenAPI document: no field outside that table. | 05_B2 D1; §2.1 |
-| REQ-B2-04 | MUST | M3 | No summary or Answer unit shares a run of at least k normalized words with the body or the declared description of any document in its pack, except runs wholly inside that document's headline. A summary regenerates once, then fails closed; a streamed Answer drops the failing unit and counts it. | Part 10 §10.11's fixtures. An adversarial fake model that copies a 12-word span, once from a body and once from a description: the summary is refused, and the Answer drops the unit and increments the counter. | 05_B2 D2; 09_C4 D6; Q-53; §2.2 |
+| REQ-B2-04 | MUST | M3 | No summary or Answer unit shares a run of at least k normalized words with the body or the declared description of any document in its pack, except runs wholly inside that document's headline. A summary regenerates once, then fails closed; a streamed Answer drops the failing unit and counts it. | Part 10 §10.11's fixtures. An adversarial fake model that copies a 12-word span, once from a body and once from a description, and once split over two units: the summary is refused, and the Answer drops the unit and increments the counter. | 05_B2 D2; 09_C4 D6; Q-53; §2.2 |
 | REQ-B2-05 | MUST | M3 | k (default 10), the blurb switch, the blurb cap (300) and the retention days (`window_days`) are versioned configuration. Every change is logged with who, when, and the old and new values. | A configuration change without the audit row fails the test. | 05_B2 D2; §2.3 |
 | REQ-B2-06 | MUST | M1 | The publisher description is emitted only when `display_publisher_description` is true. It is built, guarded and off by default, and is turned on only by a later operator ruling. It is taken only from JSON-LD `description`, `og:description` or `meta[name=description]`, never from the body. It is truncated to the cap. It is omitted under `nosnippet`, `max-snippet:0` or a blurb-off switch (outlet or suppression), and truncated to N under `max-snippet:N`. | Fixture pages covering each directive and source, with the switch on and off; the shipped default is off. | 05_B2 D3; Q-22; Q-40; §2.3 |
 | REQ-B2-07 | MUST | M0 | Every ingested document has a resolved rights record (listable state, `ai_input` and basis, blurb display, the raw signals with observation times, the rules and registry versions). A document without one is not readable on any path. | The rights columns refuse null where 0001 says so; an insert that omits one fails. Publication refuses a document with null `rights_signals`. A pending document answers like an unknown id. | 05_B2 D4; 0001; §2.5 |
@@ -1841,12 +1872,12 @@ a courtesy (05_B2 F1), and explain how a publisher blocks CCBot. This service ha
 | REQ-B2-14 | MUST | M0 | `ai-train=no` and AI-crawler robots groups are recorded with timestamps and change no axis, except as §2.5 states. | Parser fixtures. | 05_B2 D4; Q-34; §2.5 |
 | REQ-B2-15 | MUST | M0 | Wire copy and paywalled, metered or registration pages store metadata and the declared teaser only: no body, no summary, embedding over headline plus teaser. | Fixtures with an AP dateline and with `isAccessibleForFree: false`: no `document_texts` row exists. | 05_B2 D6; Q-33; §2.6 |
 | REQ-B2-16 | MUST | M0 | No personal email, phone or address is extracted from article text into any field, and no person profile is built. Bylines are stored as document metadata only. | A schema review, and a regex scan of the stored metadata fixture. | 05_B2 F1; §2.7 |
-| REQ-B2-17 | SHOULD | M0 | Every document records its WARC filename, record offset and record id, no code rewrites a document's origin URL, and a suppression of a document records its WARC location, except for privacy requests and legal orders. | An ingest test asserts the fields; from M1, suppression fixtures per basis assert the pointer present or absent. | 05_B2 F1, D7; 17_F2 X23; Q-69; §2.7 |
-| REQ-B2-18 | MUST | M1 | Suppressions are append-only records with §2.8's scope, effect, basis and audit fields. A lift is a new record naming the ids it lifts. | A schema test; an update or delete of a suppression row is refused outside the retention job. | 05_B2 D7; §2.8 |
-| REQ-B2-19 | MUST | M1 | Suppressions are applied inside every candidate query before its top-k cut, and re-checked at hydration and on every cache read, on every path (search, documents, similar, Answer, summaries, Monitors, MCP). A suppressed document answers exactly like an unknown id, and HTTP 451 is never used. | A property test with random suppressions across all paths that exist at the stage. A response-shape diff between suppressed and unknown shows nothing. | 05_B2 D7; S-20; §2.8 |
-| REQ-B2-20 | MUST | M1 | Within 24 h of a `remove` suppression taking effect, the document's body, vectors, description, summary, cached Answers citing it, and its row are deleted. Only the hashed scope key, effect, basis and, except for `privacy_request` and `legal_order`, the WARC location remain, and they block re-ingest. | A purge drill: content is absent after the job, the remaining fields match the basis, and re-ingesting the same WARC record is refused. | 05_B2 D7; 17_F2; Q-69; §2.8 |
+| REQ-B2-17 | SHOULD | M0 | Every document records its WARC filename, record offset and record id, no code rewrites a document's origin URL, and a suppression of a document records its WARC location, except for privacy requests and legal orders, which also erase the location from earlier rows with the same `scope_hash` (§2.7). | An ingest test asserts the fields; from M1, suppression fixtures per basis assert the pointer present, absent or erased. | 05_B2 F1, D7; 17_F2 X23; Q-69; Q-73; §2.7 |
+| REQ-B2-18 | MUST | M1 | Suppressions are append-only records with §2.8's scope, effect, basis and audit fields. A lift is a new record naming the ids it lifts. The only change to a stored row is §2.7's audited pointer erase. | A schema test; an update or delete of a suppression row is refused outside the retention job and the erase; 17_F2 section 8's erase cases. | 05_B2 D7; Q-73; §2.7, §2.8 |
+| REQ-B2-19 | MUST | M1 | Suppressions are applied inside every candidate query before its top-k cut, and re-checked at hydration and on every cache read, on every path (search, documents, similar, Answer, summaries, Monitors, MCP). A suppressed document answers exactly like an unknown id, and HTTP 451 is never used. | A property test with random suppressions across all paths that exist at the stage. A response-shape diff between suppressed and unknown shows nothing. A suppression committed while an ingest batch is open leaves no listable document in its scope. | 05_B2 D7; S-20; §2.8 |
+| REQ-B2-20 | MUST | M1 | Within 24 h of a `remove` suppression taking effect, the document's body, vectors, description, summary and its row are deleted, and an idempotency record that cites it is refused on replay and lapses (§2.8). Only the hashed scope key, effect, basis and, except for `privacy_request` and `legal_order`, the WARC location remain, and they block re-ingest. | A purge drill: content is absent after the job, the remaining fields match the basis, and re-ingesting the same WARC record is refused. | 05_B2 D7; 17_F2; Q-69; §2.8 |
 | REQ-B2-21 | MUST | M4b | `/legal` publishes the designated agent and a notice form. Intake records a request, checks §512(c)(3)(A)(i)–(vi), holds incomplete notices in `needs_info`, and requires an operator decision. A decided suppression applies on every path within 60 s of the command. | A form fixture with and without each element; a timing test. | 05_B2 D7, D8; §2.9 |
-| REQ-B2-22 | MUST | M4b | A publisher who proves domain control (email from the domain or a DNS TXT token) can request `remove`, `ai_off` or `blurb_off` by host or URL, without DMCA formalities. | A verification fixture for each method. | 05_B2 D7; §2.9 |
+| REQ-B2-22 | MUST | M4b | A publisher who proves domain control can request `remove`, `ai_off` or `blurb_off` without DMCA formalities: by URL with email from the domain that passes DMARC or with a DNS TXT token, by host or path prefix and for `crawl_blocked` with the token only. | A verification fixture for each method and scope; a forged or unaligned email gives `needs_info`. | 05_B2 D7; §2.9 |
 | REQ-B2-23 | MUST | M4c | The DMCA designated agent is registered with the Copyright Office before public launch, and its registration date is recorded. An alert fires 60 days before the three-year expiry. | A launch checklist item (H13), and an alert test with a clock fixture. | 05_B2 D8; 15_E1 D2; Q-39; §2.9 |
 | REQ-B2-24 | MUST | M4b | The terms of service of §2.14 are published, and sign-up records the version and acceptance time. They include the repeat-infringer, outputs, eligibility and AI-notice clauses; the acceptable-use list is published with them. | A sign-up test asserts the acceptance row; a content checklist on the published pages. | 05_B2 D12; §2.14 |
 | REQ-B2-25 | MUST | M4b | The privacy policy of §2.14 is published, naming every processor (GCP, Anthropic, Voyage, GitHub) and the query-text flows to Voyage and Anthropic, with §2.12's retention periods. It discloses the 24-hour idempotency store, snapshots up to 14 days and the block list up to 30 days, names only the `__Host-` cookies, and states the evaluation-only vendors separately. | A content checklist; a link from sign-in and from the docs. | 05_B2 D12; 16_F1 D12; 18_F3; Q-65; Q-72; §2.14 |
@@ -1857,13 +1888,13 @@ a courtesy (05_B2 F1), and explain how a publisher blocks CCBot. This service ha
 | REQ-B2-30 | MUST | M1 | The window is configuration (`window_days`). A daily job deletes every document (body, vectors, summary, row) whose window date is older than `window_days`, within 7 days of expiry; no document survives past 97 days. A document at `window_days` + 1 day is unreadable on every path. | Clock fixtures at 89, 91 and 98 days with `window_days` 90, and at 59, 61 and 89 days with 60. | 05_B2 D11; 15_E1 D2; 17_F2; 18_F3; S-109; §2.12 |
 | REQ-B2-31 | MUST | M1 | Query text is kept only in request logs, which expire at 30 days, in idempotency records, which are purged at 24 h and disclosed, and in a Monitor while it exists. Aggregates and analytics carry no query text. | A TTL test per store; a canary query string is absent from usage, spend, audit and metric stores. | 05_B2 D11; Q-28; Q-65; Q-72; §2.12 |
 | REQ-B2-32 | MUST | M4c | Backups are kept at most 14 days. A restore applies suppressions and the retention cut before serving. | A restore drill with a suppression made after the backup. | 05_B2 D11; 15_E1 D2; §2.12 |
-| REQ-B2-33 | MUST | M3 | Every summary and Answer carries a machine-readable AI-generated marker and the model id. The docs, MCP tool descriptions and terms of service carry the accuracy notice. | A contract test on the fields; a docs checklist. | 05_B2 D13; §2.13 |
+| REQ-B2-33 | MUST | M3 | Every summary and Answer carries a machine-readable AI-generated marker and, when Claude was called, the model id; otherwise `ai_generated` is false and `model` null. The docs, MCP tool descriptions and terms of service carry the accuracy notice. | A contract test on the fields, a turn without a call included; a docs checklist. | 05_B2 D13; S-112; §2.13 |
 | REQ-B2-34 | MUST | M3 | Answer accepts a question and filters only. It accepts no system prompt, free-form instructions or raw model parameters, and Claude is reachable only through the product's own prompts. | A contract test refuses extra fields; a prompt-injection fixture leaves the system prompt unchanged. | 05_B2 D13; §2.13 |
 | REQ-B2-35 | SHOULD | M3 | Summaries and Answers attribute statements to cited outlets, and Answer makes no claim about a named person that its cited sources do not support. | Part 10 §10.10's faithfulness, citation-precision and named-person gates. | 05_B2 D13; §2.13 |
 | REQ-B2-36 | MUST | M4b | A report path (form and email) flags an AI output. The operator can purge it and set `summary_disabled` on a document (a document-scope `ai_off` suppression) or a host (the outlet flag), which applies `ai_input = deny`. | An admin-command test for the purge and for both scopes. | 05_B2 D13; 0001; §2.9 |
 | REQ-B2-37 | MUST | M1 | No response serializes a raw embedding vector. | A schema test: no float-array field in any response model. | 05_B2 D1; §2.1 |
 | REQ-B2-38 | MUST | M3 | Each LLM call writes a ledger row with the document ids included and their `ai_input` at call time, plus tokens and cost, and no prompt text. Prompt text is never persisted apart from the cached summary output and the bounded idempotency records. | A ledger test; a scan for the canary in the ledger. | 05_B2 D9; Q-65; §2.10 |
-| REQ-B2-39 | SHOULD | M4b | An append-only audit log records rights changes per outlet (a registry version or an operator command), suppressions, lifts and policy-configuration changes, kept 3 years. | An audit-row test for each event type. | 05_B2 D11; Q-42; §2.9 |
+| REQ-B2-39 | SHOULD | M4b | An append-only audit log records rights changes per outlet (a registry version or an operator command), suppressions, lifts, pointer erases and policy-configuration changes, kept 3 years. | An audit-row test for each event type. | 05_B2 D11; Q-42; §2.9 |
 | REQ-B2-40 | MAY | M4b | A transparency page publishes aggregate suppression counts per basis per quarter, merging cells below 10. | A rendering test with small cells. | 05_B2 F11; §2.9 |
 | REQ-B2-41 | MUST | M0 | The Episteme document-source adapter carries Episteme's per-document rights block. The effective rights are the most restrictive of that block and this service's own reads. | An adapter contract test with the fake adapter: an Episteme `aiInput: deny` is never loosened. | 05_B2 D5; 15_E1 D2; §2.5 |
 | REQ-B2-42 | MUST | M1 | No publisher image, thumbnail or `og:image` URL is emitted. | A schema test. | 05_B2 D1; §2.1 |
@@ -1883,7 +1914,6 @@ a courtesy (05_B2 F1), and explain how a publisher blocks CCBot. This service ha
 
 | Item | Resolved at |
 |---|---|
-| A privacy request or legal order for a document that an earlier suppression already covers: the earlier row keeps its put-back pointer, because the log is append-only (17_F2 open question 6). 0001 keeps it; the operator is asked | before M1.7 |
 | Voyage's default training toggle is UNVERIFIED; H3 records the observed state and the opt-out time | H3, before the first Voyage call at M1 |
 | Metered-page false positives (2.2% of documents measured, cause unproven). An exception list would be a new `rights_vid` (08_C3 open question 4) | not before launch |
 | Verbatim drops of Ask units against the 2% threshold; the operator is asked only if tuning fails (Q-53) | M3, GATE-G2 |
@@ -1897,7 +1927,8 @@ a courtesy (05_B2 F1), and explain how a publisher blocks CCBot. This service ha
 
 This part states which processes run, how the one database is built and kept, and the rules that every other part's code
 follows when it reads, writes, deletes or restores rows. It holds because of rulings Q-22, Q-28, Q-33 to Q-35, Q-41 to
-Q-43, Q-50, Q-51, Q-60 to Q-62, Q-65, Q-69 and Q-72. "O1" marks a point that no note settles and the synthesis decided.
+Q-43, Q-50, Q-51, Q-60 to Q-62, Q-65, Q-69, Q-72 and Q-73. "O1" marks a point that no note settles and the synthesis
+decided; "O2" one that the review decided.
 
 **Owned here:** the Compose project, the migrations and roles, `config/policy_defaults.toml`,
 `policy_config.window_days`, the `instance_state` keys `serving_gate` and `ingested_through`, the job kinds and worker
@@ -1924,14 +1955,18 @@ One VM runs one Docker Compose project. Postgres holds all state except the file
 | `migrate` | app image | `python -m es.ops.migrate_and_gate`, one shot | `db` healthy | — |
 | `api_blue`, `api_green` | app image | `uvicorn es.api:app`, 2 workers (uvloop), port 8000 | `migrate` exited 0 | 1 GiB each |
 | `worker` | app image | `python -m es.worker` | `migrate` exited 0 | 1.5 GiB |
+| `extract` | app image | `python -m es.extract`, the extraction children of Part 04 §4.6 | — | 1 GiB (assumed) |
 | `proxy` | official Caddy image by digest | Part 09 §9.5 | — | 192 MiB |
 
 - **Base image digest:** `sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa`, on which 0001 was
   applied (17_F2 F1).
-- **One app image per release** serves `migrate`, both colors and `worker`, so the image that passed CI is the one that
-  runs, and a rollback is the previous digest. Part 11 §11.3 says what the image excludes.
-- **Two files.** `compose.prod.yaml` has the six services, file secrets and the `journald` log driver. `compose.yaml` is
-  the local stack, with one `api` in place of the two colors and no cloud credential (15_E1 D4).
+- **One app image per release** serves `migrate`, both colors, `worker` and `extract`, so the image that passed CI is
+  the one that runs, and a rollback is the previous digest. Part 11 §11.3 says what the image excludes.
+- **`extract`** parses untrusted HTML, so it has nothing to steal and nowhere to send it (O2): `network_mode: none`, a
+  read-only root file system, all capabilities dropped, its own uid, no secret and no `/run/es` mount. Its only link is
+  a Unix socket on a tmpfs volume shared with `worker`. It has no state and restarts freely.
+- **Two files.** `compose.prod.yaml` has the seven services, file secrets and the `journald` log driver. `compose.yaml`
+  is the local stack, with one `api` in place of the two colors and no cloud credential (15_E1 D4).
 - **Colors.** Outside a deploy one color runs. Part 09 §9.9 owns the switch; both colors run for a few minutes.
 - **Restarts.** Long-running services use `restart: unless-stopped`. Memory limits sit on the Python services and the
   proxy only, so the kernel kills those before Postgres.
@@ -1979,7 +2014,7 @@ extension in use supports 19. Until then 18.x minor releases only (Part 09 §9.1
 | API | FastAPI on uvicorn with uvloop; Pydantic v2 models, strict, `extra='forbid'` |
 | Database | psycopg 3 (async) with `psycopg_pool`; raw SQL in repository modules; numbered SQL migrations; no ORM, so `SKIP LOCKED`, snapshot transactions and pgvector expressions stay visible |
 | Outbound HTTP | httpx, through the pinned clients of Part 09 §9.7 |
-| Worker | one asyncio process; extraction in a one-process `ProcessPoolExecutor` (Part 04 §4.6) |
+| Worker | one asyncio process; extraction in the `extract` service, over its socket (Part 04 §4.6) |
 
 **Where state lives outside Postgres:** the journal bucket (§3.11), the proxy's certificate state, request logs (Part 09
 §9.11) and the host's edge state (Part 09 §9.6). In-process state is limited to the query-embedding cache (Part 05 §5.3)
@@ -1988,16 +2023,17 @@ and the coarse throttles (Part 08 §8.5, Part 09 §9.6). All of it can be lost w
 ## 3.2 The schema by reference, migrations and roles
 
 **0001 is the only definition.** This part and every other part describe rules over its objects and never restate a
-column list. SHA-256 of the file as read: `4ae4333ea945ac1408534c7071236aead63cea4a8f5fdb0a83852ef1af77f403`.
+column list. SHA-256 of the file as amended for Q-73:
+`4652b84328e14450ba7fe21300431abcf7a69b41471cda6ec85ec64229092241`.
 
 The applied catalog (17_F2 F1, as amended) has 43 tables (40 logged, 3 UNLOGGED), 98 indexes (94 and 4), 2 views, 1
 materialized view, 31 enum types, 30 foreign keys, 4 functions, 2 triggers and 31 checks. `pg_constraint` counts 29
 checks on these tables and 2 that `information_schema` brings (recounted while writing this part), so a test scoped to
 the schema `public` pins 29.
 
-0001 applied three times on the pinned image in 155 to 271 ms, with no output (measured, 17_F2 F1). The consistency
-check of 17_F2 F2 compared 625 objects with the notes and left 0 unresolved. It re-runs whenever a later change adds a
-column.
+0001 applied three times on the pinned image in 154 to 229 ms, with no output (measured, 17_F2 section 8). The
+consistency check of 17_F2 F2 compared 625 objects with the notes and left 0 unresolved. It re-runs whenever a later
+change adds a column.
 
 ### 3.2.1 Tables and where their rules live
 
@@ -2023,7 +2059,7 @@ or a freed lease (`inflight_leases`), and nothing else.
 | `outlet_window_stats` | materialized: per outlet, the count and newest `published_at` of `listable_documents` |
 | `sync_search_rows(uuid[])` | the only writer of the mirror rows' document columns after insert |
 | `purge_documents(uuid[])` | the only deleter of `documents` (§3.6) |
-| `forbid_mutation()` | trigger function: refuses UPDATE and DELETE on `suppressions` and `audit_log`, except DELETE under `app.retention_purge = 'on'` |
+| `forbid_mutation()` | trigger function: refuses UPDATE and DELETE on `suppressions` and `audit_log`, with two exceptions: DELETE under `app.retention_purge = 'on'`, and on `suppressions` an UPDATE that only sets the three pointer columns to NULL while a `privacy_request` or `legal_order` row that is not a lift holds the same `scope_hash` (Q-73) |
 
 **Versions.** `pipeline_versions` holds one row per `(component, version)`; documents and dedup rows carry the
 `smallint` ids. Code inserts a missing pair on start and never edits one.
@@ -2055,12 +2091,14 @@ Until 0002 the M0 stack connects as `es_owner`. From M1:
 
 | Role | Rights |
 |---|---|
-| `es_owner` | owns every object; runs migrations, the gate and the audited operator commands that need it |
-| `es_api` | SELECT, INSERT, UPDATE, DELETE on tables, no DDL; on `suppressions` and `audit_log` SELECT and INSERT only |
+| `es_owner` | owns every object; runs migrations and the gate, and nothing else |
+| `es_api` | SELECT, INSERT, UPDATE, DELETE on tables, no DDL; on `suppressions` and `audit_log` SELECT and INSERT only, plus UPDATE of the columns `origin_path`, `origin_offset` and `origin_length` of `suppressions` (Q-73); MAINTAIN on `outlet_window_stats`, which the `window_days` command refreshes (§3.5.3) |
 | `es_worker` | SELECT, INSERT, UPDATE, DELETE on tables, no DDL; MAINTAIN on `outlet_window_stats`, which a refresh needs (run while writing this part) |
 
 - Every role that reads the views needs SELECT on `policy_config`, because a function inside a view runs with the
   caller's rights (17_F2 A4).
+- `es-admin` runs in the API container as `es_api` (Part 08 §8.12), so no container that serves requests holds
+  `es_owner`'s password.
 - Neither application role is a superuser or owns an object. `es_worker` deletes append-only rows only with `SET LOCAL
   app.retention_purge = 'on'` (§3.6).
 
@@ -2120,18 +2158,22 @@ are the first 74 bits of SHA-256 of the name, most significant first: 12 into th
   the notice `document-merged` (Part 01 §1.6). Aliases cascade when the survivor is deleted; ids are never reassigned.
 
 **Merge.** An Episteme observation whose `url_key` matches a stored CC-NEWS document produces one survivor with
-Episteme's id, in one fenced transaction (steps O1):
+Episteme's id, in one fenced transaction (steps O1, locks and step 3's flag O2):
 
 ```text
-1  lock the stored row by url_key_hash FOR UPDATE; read its first_seen_at, its aliases and its matches
+0  take the rights lock shared (Part 02 §2.8), then one clock value (§3.4)
+1  lock the stored row by url_key_hash FOR UPDATE; read its first_seen_at, its aliases and its matches; re-read the
+   active suppressions and the outlet's flags
 2  free the key: set the stored row's url_key_hash to the first 16 bytes of SHA-256("merged:" ‖ document_id)
-3  insert the Episteme document (first_seen_at = the earlier of the two; the stored row's group), its text, search rows
+3  insert the Episteme document (first_seen_at = the earlier of the two; the stored row's group, is_group_canonical
+   false with a group and true without), its text, search rows
 4  move monitor_matches and document_aliases from the stored id to the survivor
 5  purge_documents([stored id]); insert document_aliases(stored id → survivor, reason 'merged')
-6  publish the survivor (§3.4); the embed stage writes its vector (Part 04 §4.12)
+6  publish the survivor with the clock value of step 0; the embed stage writes its vector (Part 04 §4.12)
 ```
 
-Step 4 keeps the monitor seen-set, so a merge re-delivers nothing.
+Step 4 keeps the monitor seen-set, so a merge re-delivers nothing. With step 3's flag, step 5 leaves exactly one
+canonical: it elects an heir when the stored row was canonical, and touches nothing when it was not.
 
 ## 3.4 The ingest clock, snapshots and frozen sets
 
@@ -2142,8 +2184,10 @@ return for them, first takes `n` values:
 UPDATE ingest_clock SET seq = seq + $n RETURNING seq;
 ```
 
-The documents get the values `(seq − n, seq]` as `ingest_seq`. The row lock is held to commit, so the order of values is
-the order of commits and no value is skipped (measured, 06_C1 F11). That gives the guarantee every reader relies on:
+The documents get the values `(seq − n, seq]` as `ingest_seq`; a document dropped from its batch (§3.10) leaves its
+value unused. The row lock is held to commit, so the order of values is the order of commits (measured, 06_C1 F11). One
+lock order holds everywhere (O2): the job fence, the rights lock (Part 02 §2.8), the clock, then document rows. That
+gives the guarantee every reader relies on:
 
 > A reader that reads W in its snapshot sees every document with `ingest_seq ≤ W`, and no later commit can take a
 > value at or below W.
@@ -2192,13 +2236,15 @@ notices, the parameter hash and, for similar documents, the anchor. Part 05 §5.
 |---|---|---|---|
 | none | admitted observation (Part 04 §4.13) | `pending` | `documents`, `document_texts` (full text only), `search_text` and `search_docs` with `listable = false`, dedup rows, counters, resume point |
 | `pending` | the embed stage writes the vector (Part 04 §4.12) | `live` | the clock (§3.4), `ingest_seq`, `indexed_at`, `doc_embeddings`, `search_docs.space_id` and `code`, `sync_search_rows` |
-| `pending` | no vector 6 h (assumed) after its embed job was enqueued, or `embed_failed_at` set | `live`, lexical only | the clock, `ingest_seq`, `indexed_at`, `sync_search_rows` |
+| `pending` | no vector 6 h (assumed) after its embed job was enqueued, or `embed_failed_at` set; `rights_signals` not NULL | `live`, lexical only | the clock, `ingest_seq`, `indexed_at`, `sync_search_rows` |
 | `live` without a vector | the vector arrives late | `live` | the clock, a new `ingest_seq`, the vector columns |
 | `pending`, `live` | `remove` suppression (§3.6) | `removed` | `removed_at`, `sync_search_rows`, summary deletion |
 | `removed`, not purged | lift | `live`, or `pending` if it never had an `ingest_seq` | the clock if live, `sync_search_rows` |
 | any | outside the window (§3.6), or removed and purged | row deleted | `purge_documents` |
 
 - A `live` row always has an `ingest_seq` (CHECK); the column is unique.
+- A row whose `rights_signals` is NULL is never chosen by the embed stage or the sweep and never published (Part 02
+  §2.5); it is counted and alerts.
 - **The 6-hour sweep** lets search work through an embedding outage. Its age is the `created_at` of the `embed` job that
   holds the document (O1): 0001 stores no ingest time, and `first_seen_at` is the capture time, which a backfill would
   exceed at once. `search_docs_unembedded` finds the backlog. A late vector bumps `ingest_seq`, so monitors evaluate the
@@ -2216,8 +2262,8 @@ the whole file, because the columns have no default. The seed file round-trips 4
 freezes that set, so a later version may only deny or tighten (Part 02 §2.4).
 
 A change that tightens an outlet (`metadata_only`, `crawl_blocked`, `summary_disabled`, `blurb_off`, `in_scope = false`)
-runs in one transaction: the outlet row, the re-resolved `ai_input` of its documents, `sync_search_rows`, deletion of
-their summaries, one `audit_log` row.
+runs in one transaction that takes the rights lock exclusively first (Part 02 §2.8): the outlet row, the re-resolved
+`ai_input` of its documents, `sync_search_rows`, deletion of their summaries, one `audit_log` row.
 
 ### 3.5.3 The window
 
@@ -2295,7 +2341,7 @@ Periods are upper bounds. Part 02 §2.12 is the legal schedule; this table is it
 | `search_sets`, `idempotency_records`, expired `inflight_leases` | at `expires_at` | `expire_short`, every 5 min |
 | `console_sessions` | at `expires_at` | `purge_sessions`, every 15 min |
 | `rate_limits`; `banned_identities` | 48 h idle; at `expires_at` | `purge_limits`, hourly |
-| `spend_calls`, `spend_budgets`, `usage_daily` | 13 months | `retention_monthly` |
+| `spend_calls`, `spend_budgets`, `usage_daily` | 13 months | `retention` |
 | lifted `suppressions` with their lifts, `audit_log`; closed `legal_requests` | 3 years | `retention_monthly`, under the retention flag |
 
 - **The order in `retention`:** documents first, then `ingest_files`, then the rest. Each step and each batch commits on
@@ -2324,14 +2370,18 @@ with the same ids does nothing.
 Part 02 §2.8 owns what a suppression means and which rows are active. The storage transaction is:
 
 ```text
+0  take the rights lock exclusively (Part 02 §2.8)
 1  insert the suppressions row; copy origin_path, origin_offset and origin_length from documents and ingest_files
-   only for scope document or url_key and never for basis privacy_request or legal_order (CHECKs; Q-69)
+   only for scope document or url_key and never for basis privacy_request or legal_order (CHECKs; Q-69), nor while an
+   active row of those bases holds the same scope_hash. For those bases, set the pointer of every other row with the
+   same scope_hash to NULL, with one audit_log row each (Q-73)
 2  resolve the scope to document ids: scope_hash to url_key_hash; host and host_prefix over documents.url_key
 3  remove: status = 'removed', removed_at = now(); ai_off: ai_input = 'deny', basis 'suppression';
    blurb_off: blurb_allowed = false; the declared description stays stored and is never shown (Part 02 §2.8)
 4  delete the summaries in scope (remove, ai_off); sync_search_rows(ids)
 5  insert the audit_log row
-6  mirror the journal entries synchronously (§3.11, from M4c); a failed write rolls the transaction back
+6  mirror the journal entries synchronously (§3.11, from M4c); a failed write rolls the transaction back, unless the
+   operator gave --mirror-later
 ```
 
 - A lift is a new row. Every row outlives the content: `scope_hash` blocks re-ingest; the pointer, where allowed, is
@@ -2378,7 +2428,7 @@ its effects only while its claim is current.
 | `running` | claimed: `generation` is the claim's number, `lease_expires_at` its end |
 | `succeeded` | finished; the last effects and this state commit together |
 | `failed` | a permanent error (for example a changed WARC object); not retried (O1) |
-| `dead` | `max_attempts` (8) claims used; alerts |
+| `dead` | `max_attempts` (8) claims used, by lost leases or retryable errors; alerts. An operator requeue resets `attempts` to 0 |
 | `cancelled` | set by an operator; the running holder's next fence fails |
 
 **Enqueue** is a no-op when the key exists. The enqueuing transaction also runs `NOTIFY jobs`.
@@ -2408,7 +2458,8 @@ WHERE job_id = $job AND generation = $generation AND state = 'running';
 ```
 
 **Finish** sets `succeeded` and `finished_at` with the same predicate, in the transaction of the last effects. A
-retryable error sets `queued` with a backoff and `last_error` (an error class and code, never article or query text).
+retryable error runs the reaper's SET list below with the fence's predicate, so it ends in `queued` with a backoff or,
+at `max_attempts`, in `dead`; it also sets `last_error` (an error class and code, never article or query text).
 
 **Reaper**, every 15 s (assumed):
 
@@ -2460,7 +2511,8 @@ is fenced or idempotent.
 | | `key_expiry` | daily | Part 08 §8.3 | M1 |
 
 - **The `embed` key carries a counter** (O1), because a finished row is kept for 7 days and the bare key would refuse a
-  second attempt at the same first document until then.
+  second attempt at the same first document until then. It is one more than the largest suffix among that document's
+  terminal embed jobs, or 0 with none (O2): a count would fall when the purge deletes rows and repeat a live key.
 - A new kind needs a row here. A slot is a concurrency limit, not a priority.
 
 ## 3.9 Storage rules for quotas, spend, caches, monitors, idempotency and keys
@@ -2475,12 +2527,13 @@ INSERT INTO quota_counters (account_id, quota, window_start, used) VALUES ($acco
 ON CONFLICT (account_id, quota, window_start) DO UPDATE SET used = quota_counters.used + 1
 WHERE quota_counters.used < $limit RETURNING used;                      -- no row: refused
 UPDATE quota_counters SET used = used - 1
-WHERE account_id = $account AND quota = $quota AND window_start = $day AND used > 0;   -- refund on a non-2xx
+WHERE account_id = $account AND quota = $quota AND window_start = $day AND used > 0;   -- refund (Part 08 §8.6)
 ```
 
 - Each statement runs in autocommit, before and after the handler; `$day` is 00:00 UTC. A limit of 0 is refused before
   the insert. `rate_minute` never reaches the table (CHECK); it lives in `rate_limits`.
-- **The ledger.** Every served authenticated call appends one `usage_events` row with no query text. `called_at` is the
+- **The ledger.** Every served authenticated call, and every summary 409 after its own paid call (Part 06 §6.8), appends
+  one `usage_events` row with no query text. `called_at` is the
   admission time, so the event and the counter fall on the same UTC day (O1).
 - **The rebuild** (`quota_check`, and the gate after a restore) recomputes a day's counters:
 
@@ -2509,12 +2562,13 @@ others. `budget_pacing` creates the rows; the first reservation that finds its r
 **Claude: reserve, then call, then settle.**
 
 ```sql
--- one transaction; the application requires one row per named budget and committed + reserved + worst <= cap on each
+-- one transaction; the application requires one row per named budget and committed + reserved + worst <= cap on each.
+-- DAY is (now() AT TIME ZONE 'UTC')::date, MONTH is date_trunc('month', now() AT TIME ZONE 'UTC')::date, in this SQL
 SELECT budget, period_start, cap_micro_usd, committed_micro_usd, reserved_micro_usd FROM spend_budgets
-WHERE (budget, period_start) IN (('llm_day', $day::date), ('llm_month', $month::date), ('variable_month', $month::date))
+WHERE (budget, period_start) IN (('llm_day', DAY), ('llm_month', MONTH), ('variable_month', MONTH))
 ORDER BY budget, period_start FOR UPDATE;
 UPDATE spend_budgets SET reserved_micro_usd = reserved_micro_usd + $worst
-WHERE (budget, period_start) IN (('llm_day', $day::date), ('llm_month', $month::date), ('variable_month', $month::date));
+WHERE (budget, period_start) IN (('llm_day', DAY), ('llm_month', MONTH), ('variable_month', MONTH));
 INSERT INTO spend_calls (call_id, provider, feature, state, reserved_micro_usd, budgets, model)
 VALUES ($call, 'anthropic', $feature, 'reserved', $worst, ARRAY['llm_day','llm_month','variable_month'], $model);
 ```
@@ -2522,14 +2576,20 @@ VALUES ($call, 'anthropic', $feature, 'reserved', $worst, ARRAY['llm_day','llm_m
 A short count or a cap overrun rolls the whole transaction back: a multi-row update can otherwise succeed in part
 (measured, 06_C1 F11). Locks are taken in name order, so reservations cannot deadlock.
 
-Settlement updates the `spend_calls` row `WHERE state = 'reserved'` and touches the budgets only when one row changed,
-so it applies once: `reserved −= reserved amount`, `committed += settled amount`, on the rows named in `budgets` for the
-periods of `created_at`. A call that was not billed is `released` at 0; one whose outcome is unknown, or a reservation
-older than its deadline + 60 s, is `orphaned` at the reserved amount (O1 for `released`). Part 06 §6.9 owns the amounts.
+Settlement, release and the sweep first run the same ordered `SELECT … FOR UPDATE` over the call's budgets and periods,
+so they cannot deadlock with a reservation either. Settlement then updates the `spend_calls` row
+`WHERE state = 'reserved'` and touches the budgets only when one row changed, so it applies once:
+`reserved −= reserved amount`, `committed += settled amount`, on the rows named in `budgets` for the periods of
+`created_at`, computed with the expressions above over `created_at`. Reservation and settlement therefore name the same
+rows around 00:00 UTC. The sweep settles one call per transaction, so one bad row cannot block the rest. A call that was
+not billed is `released` at 0; one whose outcome is unknown, or a reservation older than its deadline + 60 s, is
+`orphaned` at the reserved amount (O1 for `released`). Part 06 §6.9 owns the amounts.
 
 **Voyage: check, then commit.** Before a call a read checks `voyage_day`, `voyage_month` and `variable_month`. After it
 one transaction locks those rows in name order, adds the actual cost to `committed`, and inserts a `settled`
-`spend_calls` row with the tokens (`orphaned` after a timeout, Part 05 §5.11). Every Voyage call writes its row, because
+`spend_calls` row with the tokens (`orphaned` after a timeout, Part 05 §5.11). A batch of documents from an open
+backfill is committed to `voyage_month` and `variable_month` only, and its `budgets` column names those two (Part 04
+§4.14), so a backfill never uses up the day's allowance for live traffic. Every Voyage call writes its row, because
 `rerank_daily` is rebuilt from them (S-63) and REQ-C2-16 compares the ledger with reported tokens. A reservation would
 cost two writes for a fraction of a cent.
 
@@ -2577,6 +2637,10 @@ RETURNING created_at;                                                   -- no ro
 UPDATE idempotency_records SET status_code = $status, response = $response, expires_at = created_at + interval '24 hours'
 WHERE account_id = $account AND scope_hash = $scope AND created_at = $claimed AND status_code IS NULL;
 ```
+
+For EP-08 and EP-14 the second statement is the last one of the transaction that creates or rotates, which rolls back
+when it changes 0 rows; a crash or a lost claim therefore leaves either both or neither (O2). EP-05 and EP-06 complete
+after their vendor call, in their own transaction.
 
 A record never lives past `created_at` + 24 h (CHECK). A status without a response, or the reverse, is refused. A
 replayed response that returned a webhook secret re-derives it. `expire_short` deletes rows at `expires_at`.
@@ -2631,12 +2695,14 @@ SELECT d.document_id FROM document_aliases a JOIN listable_documents d ON d.docu
 WHERE a.alias_id = $id;
 ```
 
-**Publication of a batch** (§3.5), after the fence and the clock:
+**Publication of a batch** (§3.5), after the fence and the clock. The first statement keeps only the ids that still
+exist with the `body_sha256` that was embedded; the others are dropped (Part 04 §4.12):
 
 ```sql
+SELECT document_id, body_sha256 FROM documents WHERE document_id = ANY ($ids) ORDER BY document_id FOR NO KEY UPDATE;
 UPDATE documents d SET status = 'live', ingest_seq = v.seq, indexed_at = now()
 FROM unnest($ids::uuid[], $seqs::bigint[]) AS v (document_id, seq)
-WHERE d.document_id = v.document_id AND d.status = 'pending';
+WHERE d.document_id = v.document_id AND d.status = 'pending' AND d.rights_signals IS NOT NULL;
 SELECT sync_search_rows($ids);
 INSERT INTO doc_embeddings (document_id, space_id, emb, input_tokens, source_sha256, source_simhash64)
 VALUES ($doc, $space, $qv::halfvec(1024), $tokens, $sha, $simhash) ON CONFLICT (document_id) DO UPDATE SET
@@ -2696,7 +2762,9 @@ Row triggers (M4c) write one `ops_journal` row per insert, update or delete, in 
   newline-delimited JSON named `journal/<first seq>-<last seq>-<8 hex digits of the content's SHA-256>.ndjson`, with the
   numbers zero-padded to 12 digits. The hash lets a retry after a crash write again without an overwrite right.
 - **Synchronous rows.** A new suppression and a key revocation (an account deletion's revocations included) upload their
-  own entries before `COMMIT`, and roll back when the upload fails. If the commit then fails, the mirrored entry is
+  own entries before `COMMIT`, and roll back when the upload fails. An operator may then repeat a key revocation or a
+  suppression command with the audited `--mirror-later`: it commits, the 15 s loop uploads the entry, and an alert
+  stands until it is mirrored (RB-6, RB-12). If the commit then fails, the mirrored entry is
   applied by the next replay: it removes or revokes something, so the error is on the safe side.
 - **After mirroring** the row keeps `seq`, `op`, `table_name` and `pk`, and its image is set to NULL (O1). The image
   would otherwise sit in the live table for 13 days and in disk snapshots for 14 more, past the 14 days the privacy
@@ -2715,8 +2783,8 @@ the first step of the cold path (O1).
 | Step | Action |
 |---|---|
 | 1 | Crash recovery has run; apply the pending migrations (§3.2) |
-| 2 | Read the mirror. The database is **behind** when a mirrored `snapshot` entry is absent from `ops_journal`. If it is not behind, go to step 7 |
-| 3 | Set `serving_gate` to `closed`. Replay, in `seq` order, every mirrored entry whose `seq` is absent from `ops_journal`; insert each with its own `seq`, image NULL and `mirrored_at` set; then restart the identity above the largest `seq` |
+| 2 | Read the mirror. The database is **behind** when a mirrored `snapshot` entry is absent from `ops_journal`. If it is not behind, go to step 7. If it is, `ops_journal` has rows, and the oldest object of `journal/` starts above its `max(seq) + 1`, entries are missing in between: stay closed and name the cold path, which starts from an empty `ops_journal` |
+| 3 | Set `serving_gate` to `closed` and delete every row of `console_sessions`, so a session ended after the copy was made stays ended. Take every mirrored entry whose `seq` is absent from `ops_journal`; of each `(table_name, pk)` apply only the last one: all deletes first, then all upserts, each in `seq` order. Insert every entry, applied or not, with its own `seq`, image NULL and `mirrored_at` set; then restart the identity above the largest `seq` |
 | 4 | Clock: `seq = greatest(database, last mirrored) + 100,000` (margin assumed), so the watermark never falls and no exposed value is reused |
 | 5 | Budgets: each row's `committed` becomes the larger of the database's and the mirrored value; a row the database lacks is inserted |
 | 6 | Re-apply every active suppression and purge what it removes; run the retention cut of §3.6; rebuild today's `quota_counters` from §3.9.1 and write them |
@@ -2735,7 +2803,16 @@ the first step of the cold path (O1).
 - **Replay mechanics** (O1). `seq` is inserted with `OVERRIDING SYSTEM VALUE`. The session sets
   `session_replication_role = replica`: replayed rows fire no trigger and check no foreign key on the way, because
   intermediate states in an old range can lack parents that a later entry deletes. An upsert inserts or updates the
-  image's columns by primary key and leaves the rest.
+  image's columns by primary key and leaves the rest. Only final states are written, deletes first, because unique
+  indexes still hold: an account deleted and registered again by the same GitHub user would otherwise collide.
+- **Older schema** (O2). After RB-2 the images can be newer than the schema. Replay writes the columns that both have
+  and logs the keys it skipped; those values are lost unless read from the retained objects. A row the older schema
+  refuses fails the gate, and RB-2's next step is to fix forward.
+- **What replay does not trust** (O2). Containers can create journal objects. Replay skips and alerts on a `delete` of
+  `suppressions`, `legal_requests` or `outlet_registry_versions` (the retention job repeats a real one) and on an
+  `upsert` that changes a stored `suppressions` row, the pointer erase of Q-73 excepted. An object that starts more than
+  10,000 above the end of the one before it stops the gate with a named error. The operator clears a gate stuck on a bad
+  object by deleting that object with the operator's own credentials; no container can.
 - **After the replay,** before step 4. That setting also skips `ON DELETE CASCADE` (run while writing this part), so the
   gate deletes the rows of `console_sessions`, `idempotency_records`, `api_keys`, `monitors`, `monitor_matches` and
   `webhook_deliveries` whose parent is gone, and runs Part 08 §8.11's deletion for every account with a replayed delete.
@@ -2768,7 +2845,8 @@ the restore loses every monitor (measured: 0 of 1,000; 17_F2 F8).
 cold path
 1  migrate --migrate-only into an empty database: no seeding, no gate
 2  pg_restore --data-only --disable-triggers of the newest userstate/ dump, embedding_spaces first
-3  migrate: the gate finds an empty ops_journal, so it replays the whole journal/ over the dump, in seq order
+3  migrate: the gate finds an empty ops_journal, so it replays the whole journal/ over the dump, as step 3 of the
+   gate says
 4  reset ingest_files inside the window to state 'listed', resume_offset 0, counters '{}' and run the backfill command of
    Part 04 §4.14 (O1: the restored 'done' rows would otherwise skip every file)
 5  the worker re-ingests the window under the ids of §3.3
@@ -2861,7 +2939,7 @@ One e2-standard-2 (2 vCPU, 8,192 MiB). The VM does not grow (Q-43); the window s
 | Kernel, OS, Docker, Ops Agent | 500 | assumed (06_C1) |
 | `proxy` | 192 | limit (16_F1 D6) |
 | API color, 2 uvicorn workers × 250 | 500 | derived (06_C1 F7) |
-| `worker` and extraction child | 700 | derived (06_C1 F7) |
+| `worker` and `extract` | 700 | derived (06_C1 F7) |
 | Postgres `shared_buffers` | 2,048 | design value |
 | Postgres backends and autovacuum | 800 | derived (06_C1) |
 | Page cache | 3,452 | remainder |
@@ -2890,27 +2968,27 @@ Columns: id, level, stage, requirement with every amendment merged, acceptance, 
 
 | Id | Level | Stage | Requirement | Acceptance | Source |
 |---|---|---|---|---|---|
-| REQ-C1-01 | MUST | M0 | The production Compose project has exactly the services `db`, `migrate`, `api_blue`, `api_green`, `worker` and `proxy`. One app image serves both colors, `worker` and `migrate`. Images are pinned by digest, and every service logs through `journald`. The colors and `worker` start only after `migrate` succeeds. | `docker compose config` on `compose.prod.yaml` shows the six services, the digests, the log driver and the `service_completed_successfully` dependencies; on `compose.yaml` the same with one `api`. | 06_C1 D1; 12_D1 D10, D12; 15_E1 D4; §3.1 |
+| REQ-C1-01 | MUST | M0 | The production Compose project has exactly the services `db`, `migrate`, `api_blue`, `api_green`, `worker`, `extract` and `proxy`. One app image serves both colors, `worker`, `extract` and `migrate`. Images are pinned by digest, and every service logs through `journald`. The colors and `worker` start only after `migrate` succeeds. | `docker compose config` on `compose.prod.yaml` shows the seven services, the digests, `extract` without a network, secret or writable root, the log driver and the `service_completed_successfully` dependencies; on `compose.yaml` the same with one `api`. | 06_C1 D1; 12_D1 D10, D12; 15_E1 D4; §3.1 |
 | REQ-C1-02 | MUST | M0 | PostgreSQL 18 with pgvector 0.8.x, `pg_stat_statements` and at most one further retrieval extension, configured as in §3.1.1. | A startup test asserts `server_version_num` ≥ 180000, the extensions and the settings of §3.1.1. | 06_C1 D2; 17_F2 §4; §3.1 |
 | REQ-C1-03 | MUST | M0 | The schema is `docs/design/schema/0001_init.sql`, applied by numbered migrations under an advisory lock, with checksums. | A fresh migrate matches the snapshot; a second run is a no-op; an edited migration fails. | 06_C1; 17_F2 §4; Q-62; §3.2 |
 | REQ-C1-04 | MUST | M0 | Ids are restore-stable as in §3.3. Episteme documents keep Episteme's id. | The same WARC record ingested into two empty databases gives identical ids; the version and variant bits are correct; the vectors of §3.3 reproduce. | 06_C1 D5; §3.3 |
-| REQ-C1-05 | MUST | M0 | Identity is a unique `url_key_hash`. An adapter document matching an existing `url_key` merges into one survivor, plus a `document_aliases` row that resolves with `document-merged`. | A merge fixture; the alias cascades on the survivor's deletion. | 06_C1 D5, D16; §3.3 |
+| REQ-C1-05 | MUST | M0 | Identity is a unique `url_key_hash`. An adapter document matching an existing `url_key` merges into one survivor, plus a `document_aliases` row that resolves with `document-merged`. | Merge fixtures for a canonical and a non-canonical member: the group ends with exactly one canonical; the alias cascades on the survivor's deletion. | 06_C1 D5, D16; §3.3 |
 | REQ-C1-06 | MUST | M1 | Every publish or `ingest_seq` bump updates `ingest_clock` in the same transaction, first. Responses report the clock read in their retrieval snapshot. | Two publishers and a reader: no watermark W is ever observed with an invisible `ingest_seq ≤ W`; W never decreases. | 06_C1 D6; §3.4 |
 | REQ-C1-07 | MUST | M1 | Candidates are generated in one `REPEATABLE READ READ ONLY` transaction. No external call runs while it is open. Frozen sets keep W. Hydration re-reads `listable_documents`. | An instrumented Voyage client fails the test if a transaction is open. A removal injected after retrieval is absent from pages 1 and 2. | 06_C1 D6; §3.4 |
 | REQ-C1-08 | MUST | M1 | Candidate generation reads `search_docs` and `search_text` with `listable` and the window bound on `published_at`; hydration and reads by id read only `listable_documents`, and the prompt builder reads text only through `llm_eligible_documents`. The read lint names these four relations. | The lint finds no `FROM documents` in read or prompt modules. Teaser-only, `deny`, `metadata_only` and `summary_disabled` fixtures never reach the fake Claude client. | 06_C1 D7; 17_F2 §4; 18_F3; §3.5 |
 | REQ-C1-09 | MUST | M0 | Documents carry `content_class` (Q-33; no `document_texts` row when teaser-only), `ai_input` and its basis (Q-34), raw `rights_signals`, `registry_version` and `rights_vid`. Every admitted document is embedded (Q-35). | An AP dateline gives `teaser_only`, no text row and an embedding; a page `noai` gives `deny`; `tdm-reservation` gives `allow`, with the signal recorded. | 06_C1 D7; §3.5 |
 | REQ-C1-10 | MUST | M0 | The outlet registry loads from `us-outlets.csv`, versioned, with an explicit class per row. A tightening reload re-resolves the outlet's documents, clears their summaries and audits the change. | 439 rows round-trip; a row with no class is refused; a flip to `metadata_only` denies the outlet's documents. | 06_C1; Q-51; §3.5 |
-| REQ-C1-11 | MUST | M0 | The queue of §3.8: a `SKIP LOCKED` claim, `generation + 1`, a fenced commit with rollback on 0 rows, a unique `(kind, natural_key)`, and schedules that fire once per period. | Killing a worker mid-job gets the job reclaimed and committed once; a stale commit is rejected; a duplicate enqueue is a no-op. | 06_C1 D11; §3.8 |
+| REQ-C1-11 | MUST | M0 | The queue of §3.8: a `SKIP LOCKED` claim, `generation + 1`, a fenced commit with rollback on 0 rows, a unique `(kind, natural_key)`, and schedules that fire once per period. | Killing a worker mid-job gets the job reclaimed and committed once; a stale commit is rejected; a duplicate enqueue is a no-op; a job whose every claim ends in a retryable error is `dead` after 8; an `embed` key is not refused after older rows were purged. | 06_C1 D11; §3.8 |
 | REQ-C1-13 | MUST | M1 | The window is configuration (`window_days`, default 90, 30 to 90). Reads exclude a document at exactly `window_days` × 24 h after `published_at`; a shorter value hides documents at once on every read path; physical deletion follows within 7 days, so within 97 days; a document outside the window is rejected at admission. | Read and delete fixtures at 89, 91 and 98 days with `window_days` 90, and at 59, 61 and 89 days with `window_days` 60. | 06_C1 D14; 17_F2 §4, X7; 18_F3; §3.5 |
-| REQ-C1-14 | MUST | M1 | `suppressions` is append-only by trigger. Effects apply in the same transaction. Ingest refuses a suppressed `url_key_hash` or host. `purge_documents` deletes removed documents within 24 h. | Update and delete are refused; remove-then-read gives 404; re-ingest is refused; after the purge, the row, text, summary and vector are gone. | 06_C1 D13; 17_F2 §4; §3.6 |
-| REQ-C1-15 | MUST | M3 | Claude spend follows §3.9.2: lock in name order, reserve all-or-nothing before dispatch, settle from usage, settle orphans at the reserved amount. | Concurrency at the cap never exceeds it; a short count rolls back; a killed call settles as `orphaned`. | 06_C1 D12; §3.9 |
-| REQ-C1-16 | MUST | M3 | Quotas are admitted by a guarded upsert, refunded on non-2xx, and rebuilt nightly from `usage_events` and, for `rerank_daily`, from settled `spend_calls`, within the drift bound of Part 08 §8.6. | Counters rebuilt after a mixed workload, with Ask turns, refused Asks and reranked searches, equal the live ones; a 4xx leaves usage unchanged; counters survive a restart. | 06_C1 D12; 11_C6 D7; S-62, S-63; §3.9 |
-| REQ-C1-17 | MUST | M4c | Journal triggers as in §3.11.1 cover its nine tables, `legal_requests` included, and exclude volatile columns. The mirror runs within 60 s, and synchronously for suppressions and key revocations. A snapshot entry with the clock and budgets is written every minute. The bucket deletes at 13 days. | Per-table trigger tests; a `last_used_at` update alone writes no entry; mirror lag stays under 60 s in a soak; a revocation fails if the mirror write fails. | 06_C1 D15; 11_C6; 12_D1 D11; 17_F2 D3; §3.11 |
-| REQ-C1-18 | MUST | M4c | `migrate` runs the restore gate of §3.11.2 on every start, including the rebuild of the current day's counters after a restore. The API serves nothing until the gate is open. | A local drill: copy the data directory, then make a suppression, a revocation, an account deletion and new ingest; restore the copy and start. The removed document is 404, the revoked key 401, the account absent, the watermark not lower than before, and today's counters equal the ledger's. | 06_C1 D15; 11_C6 D7; §3.11 |
+| REQ-C1-14 | MUST | M1 | `suppressions` is append-only by trigger. Effects apply in the same transaction. Ingest refuses a suppressed `url_key_hash` or host, and the rights lock of Part 02 §2.8 joins the two. `purge_documents` deletes removed documents within 24 h. | Update and delete are refused, the erase of Q-73 excepted; two sessions: a suppression committed before or after an open ingest batch commits leaves no readable document and no missed `ai_off`; remove-then-read gives 404; re-ingest is refused; after the purge, the row, text, summary and vector are gone. | 06_C1 D13; 17_F2 §4; §3.6 |
+| REQ-C1-15 | MUST | M3 | Claude spend follows §3.9.2: lock in name order, reserve all-or-nothing before dispatch, settle from usage, settle orphans at the reserved amount. | Concurrency at the cap never exceeds it; reservations against settlements show no deadlock; a call reserved at 23:59:59 UTC settles on the day it was reserved; a short count rolls back; a killed call settles as `orphaned`. | 06_C1 D12; §3.9 |
+| REQ-C1-16 | MUST | M3 | Quotas are admitted by a guarded upsert, refunded as Part 08 §8.6 states, and rebuilt nightly from `usage_events` and, for `rerank_daily`, from settled `spend_calls`, within the drift bound of Part 08 §8.6. | Counters rebuilt after a mixed workload, with Ask turns, refused Asks, reranked searches and a search that fails after its rerank settled, equal the live ones; a 4xx without a paid call leaves usage unchanged; counters survive a restart. | 06_C1 D12; 11_C6 D7; S-62, S-63; §3.9 |
+| REQ-C1-17 | MUST | M4c | Journal triggers as in §3.11.1 cover its nine tables, `legal_requests` included, and exclude volatile columns. The mirror runs within 60 s, and synchronously for suppressions and key revocations, unless the operator gave `--mirror-later`. A snapshot entry with the clock and budgets is written every minute. The bucket deletes at 13 days. | Per-table trigger tests; a `last_used_at` update alone writes no entry; mirror lag stays under 60 s in a soak; a revocation fails if the mirror write fails, and with `--mirror-later` commits, alerts and is mirrored later. | 06_C1 D15; 11_C6; 12_D1 D11; 17_F2 D3; §3.11 |
+| REQ-C1-18 | MUST | M4c | `migrate` runs the restore gate of §3.11.2 on every start, including the rebuild of the current day's counters after a restore. The API serves nothing until the gate is open. | A local drill: copy the data directory, then make a suppression, a revocation, an account deletion and new ingest; restore the copy and start. The removed document is 404, the revoked key 401, the account absent, the watermark not lower than before, and today's counters equal the ledger's. Further cases: an account deleted and registered again by the same GitHub user, over a dump that holds the new one; a session ended after the copy; a journal whose images have a column the restored schema lacks; a journal that starts after the copy (the gate stays closed); a forged `delete` of a suppression (skipped). | 06_C1 D15; 11_C6 D7; §3.11 |
 | REQ-C1-19 | MUST | M4c | One data disk holds the cluster, WAL included. It is snapshotted on a schedule (default 4 h) kept ≤ 14 days, and a restore is rehearsed monthly. | The Part 09 runbook entry, and a drill record with the restore time. | 06_C1 D15; 12_D1 D11; §3.11 |
 | REQ-C1-20 | MUST | M0 | Sources implement the `DocumentSource` of §3.12 and emit `Observation` or `Tombstone`. The cursor commits with its unit; `apply` is idempotent on `(adapter_id, origin_ref)`. | One contract suite runs the CC-NEWS adapter on a recorded WARC and a fake change-feed adapter: equal observations give identical rows, and redelivery changes nothing. | 06_C1 D16; 15_E1 D2; §3.12 |
 | REQ-C1-21 | MUST | M0 | E-1 to E-5 (§3.12) are Episteme-owned graduation items. Adapter 2 stays disabled until E-2 and E-5 exist. | Part 11 §11.12 lists them; a configuration test refuses to enable adapter 2 without E-2's contract version and E-5's fixture hash (REQ-E1-15). | 06_C1 D16; 15_E1 D2, D16; §3.12 |
-| REQ-C1-22 | MUST | M1 | Database roles as in §3.2.3, granted in migration 0002. | A privilege test per role. | 06_C1; 17_F2 D3; §3.2 |
+| REQ-C1-22 | MUST | M1 | Database roles as in §3.2.3, granted in migration 0002. | A privilege test per role: as `es_api` the `window_days` change with its refresh commits, the pointer erase of Q-73 commits, and any other UPDATE of `suppressions` is refused. | 06_C1; 17_F2 D3; §3.2 |
 | REQ-C1-23 | MUST | M1 | Frozen sets live in UNLOGGED `search_sets` with `expires_at` 30 minutes after creation. A cursor binds `set_id`, rank and the parameter hash. A purge runs every 5 min. | An expired or mismatched cursor gives `invalid-cursor`; page 2 re-applies a later removal. | 06_C1 D6; 13_D2 D9; 17_F2 §4; §3.4 |
 | REQ-C1-24 | MUST | M3 | The summary cache follows the validity rule of Part 06 §6.8, with single-flight generation through a leased `generating` row and the negative states `unsummarizable` and `failed`, which hold no text. | A body, model, prompt or guard change invalidates; concurrent requests make one fake-model call; an expired lease is taken over; a cached negative answers without a call. | 06_C1; 09_C4 D11; §3.9 |
 | REQ-C1-25 | MUST | M4a | Monitors match only documents published within the match retention (30 days). Matches are unique per (monitor, document) and commit with the sweep cursor `instance_state.monitor_eval_through` in one fenced transaction. Secrets are derived, never stored. | A replayed evaluation adds nothing; an old re-bumped document is not re-delivered; no secret column exists. | 06_C1 D6, D14; 10_C5 D2; 17_F2 X8; §3.9 |
@@ -2925,8 +3003,8 @@ Columns: id, level, stage, requirement with every amendment merged, acceptance, 
 | REQ-F2-04 | MUST | M1 | The daily retention job deletes documents with `published_at <= now() - search_window()` through `purge_documents`, in batches of at most 5,000 until none is left. It fails with an alert when `search_window()` is NULL or a document older than 97 days remains. It replaces REQ-C1-12. | Clock fixtures at 89, 91 and 98 days with `window_days` 90: 89 stays, the others are unreadable at once and gone after the run; the same at 59 and 61 days with `window_days` 60; a second run deletes nothing. | 17_F2 §5 (as amended); 18_F3; §3.6 |
 | REQ-F2-05 | MUST | M1 | `purge_documents` re-elects the canonical of a group whose canonical is deleted (the earliest member, one inside the window first) and deletes a group with no member. | The three group fixtures of 17_F2 F4, and one whose earliest member is outside the window; no row violates the deferred foreign key. | 17_F2 §5 (as amended); 18_F3; §3.6 |
 | REQ-F2-06 | MUST | M1 | Every foreign key to `documents` cascades or is a restrict, and each referencing column is index-leading; the deletion of a document leaves no row in its nine dependent tables. | The fixture of 17_F2 F4; a catalog test that lists the referencing columns. | 17_F2 §5; §3.6 |
-| REQ-F2-07 | MUST | M1 | A `remove` runs in one transaction: the suppression, `status = 'removed'`, the flags through `sync_search_rows`, the summary deletion. The purge runs within 24 h. `suppressions` and `audit_log` refuse UPDATE and DELETE except under the retention flag. | The checks of 17_F2 F5, in CI. | 17_F2 §5; §3.6 |
-| REQ-F2-08 | MUST | M1 | `suppressions.origin_path`, `_offset` and `_length` may be set only for document and URL scope and never for `privacy_request` or `legal_order` (CHECKs, Q-69). Put-back reads them. | The CHECK fixtures of 17_F2 F5, and the fixture of REQ-C3-24. | 17_F2 §5 (as amended); §3.6 |
+| REQ-F2-07 | MUST | M1 | A `remove` runs in one transaction: the suppression, `status = 'removed'`, the flags through `sync_search_rows`, the summary deletion. The purge runs within 24 h. `suppressions` and `audit_log` refuse UPDATE and DELETE except under the retention flag and, on `suppressions`, the erase of Q-73. | The checks of 17_F2 F5 and section 8, in CI. | 17_F2 §5, §8; Q-73; §3.6 |
+| REQ-F2-08 | MUST | M1 | `suppressions.origin_path`, `_offset` and `_length` may be set only for document and URL scope and never for `privacy_request` or `legal_order` (CHECKs, Q-69), which also erase them from every other row with the same `scope_hash` (Q-73). Put-back reads them. | The CHECK fixtures of 17_F2 F5, the erase cases of 17_F2 section 8, and the fixture of REQ-C3-24. | 17_F2 §5 (as amended), §8; Q-73; §3.6 |
 | REQ-F2-09 | MUST | M3 | The idempotency store (Q-65): 24 h from `created_at` at most (CHECK); in-flight claim 2 min; replay of the stored status and body; 409 while in flight; 422 on another fingerprint; purge every 5 min; a stored body never holds a webhook secret. | The checks of 17_F2 F6; a canary secret is absent from `idempotency_records`. | 17_F2 §5; §3.9 |
 | REQ-F2-10 | MUST | M1 | `ingest_files` rows live 104 days and are deleted only when no document references them. | A referenced file cannot be deleted; an unreferenced old file is deleted. | 17_F2 §5; §3.6 |
 | REQ-F2-11 | MUST | M1 | API keys follow §3.9.6, with its vector in the test suite; the checksum is verified before any database read. | The vector reproduces byte for byte; a one-character change gives 401 with zero SQL statements. | 17_F2 D1; §3.9 |
@@ -2947,14 +3025,13 @@ Columns: id, level, stage, requirement with every amendment merged, acceptance, 
 
 | Item | Resolved at |
 |---|---|
-| A privacy request or legal order for a document that an earlier suppression already covers: the earlier row keeps its pointer, because the log is append-only (17_F2 open question 6). 0001 keeps it; the operator is asked | before M1.7 |
 | `plan_cache_mode = force_custom_plan` for `es_api`, unmeasured. On 50,000 documents the prepared dense leg took 17 to 19 ms, against 10 to 11 ms when planned for its values (measured, 17_F2 A3); Part 05's open items hold the rule | M1.5, confirmed at M4c.7 |
 | `hybrid` latency without the overlap of embedding and lexical leg that 07_C2 §7 assumed and REQ-C1-07 forbids (Part 05 §5.12) | M4c.7, GATE-G3 |
 | Sizes and times of 0001's tables at a million documents, on amd64 and on the VM class (17_F2 A5) | M4c (REQ-C2-23, REQ-D3-25) |
 | The window under concurrent writers (17_F2 A5 used one writer and two readers) | M1.7 |
 | Migration 0002, the journal triggers, the gate and the operator command exist only as rules; their predicates ran as SQL (17_F2 A5) | M1.2, M4c.5 |
 | The full user-state drill: 17_F2 dumped and restored only part of the set | M4c.5 |
-| PostgreSQL settings, the memory plan and usable cache on the VM; kernel, OS and Docker share (assumed) | M4c.3 |
+| PostgreSQL settings, the memory plan and usable cache on the VM; kernel, OS and Docker share (assumed) | M4c.10 |
 | The 6 h stall, lease and backoff constants, the 100,000 clock margin and the 10,000-entry read margin are assumed | M1 and M4c.5, then REQ-D2-07 |
 | Rebuild time of the search heaps after a shortened window (Part 10 §10.2) | M4c.6 |
 
@@ -3011,7 +3088,7 @@ Everything after an `Observation` is shared (`es/ingest/`). No module of `es/ing
 | Adapter | S1 discover | listings → `ingest_files` rows and `ingest_file` jobs | 4.3 | worker scheduler |
 | | S2 stream | one WARC file in byte-range segments → response records | 4.4 | worker reader thread |
 | | S3 pre-filter | host → registry row | 4.5 | worker reader thread |
-| | S4 extract | HTML → `Observation` (fields, transient body, signals, origin) | 4.6, 4.7 | offline extraction child |
+| | S4 extract | HTML → `Observation` (fields, transient body, signals, origin) | 4.6, 4.7 | `extract` service |
 | Pipeline | P1 identity | `canonicalize()` → `url_key`, `url_key_hash`, `document_id` (03 §3.3) | 4.8 | worker |
 | | P2 admit | outlet, language, length, window, suppression, index axis | 4.5 | worker |
 | | P3 rights | `content_class`, `teaser_reason`, `ai_input` and basis, blurb fields | 4.10 | worker |
@@ -3026,7 +3103,7 @@ Each step is idempotent on a natural key:
 |---|---|---|
 | `ccnews_list` | `ccnews_list:<UTC hour>` | 10 |
 | `ingest_file` | the WARC path | 10 live; 100 backfill |
-| `embed` | `embed:<first document_id>:<n>`, where n counts the finished or dead embed jobs of that first document | as the file that queued it |
+| `embed` | `embed:<first document_id>:<n>`, where n is 1 + the largest suffix among that document's terminal embed jobs (succeeded, failed, dead, cancelled), or 0 with none | as the file that queued it |
 | a document | `url_key_hash` (unique) | — |
 | a vector | `doc_embeddings.document_id` | — |
 
@@ -3042,7 +3119,7 @@ CC-NEWS except `origin_*`, so a sequenced feed can replace or join it.
 | Stage | Difference |
 |---|---|
 | P1 | re-canonicalized unless `urlCanonVersion = url_canon/1`; Episteme's id is kept, and a matching CC-NEWS id becomes a `document_aliases` row |
-| P2 | the outlet is found by `episteme_source_id`; the language and length checks are unchanged |
+| P2 | the outlet is found by `episteme_source_id`; the language and length checks are those of 4.5, which an observation without a body meets on its title and description |
 | P3 | Episteme's rights block is combined with the page signals, most restrictive (02 §2.5); no `bodyRef` or a non-free `access` → `teaser_only`, reason `adapter` |
 | P4 | a supplied Simhash is recorded, not trusted; sketches are recomputed from the delivered body; the guard of 4.6 still runs |
 | Tombstones | a `remove` suppression with Episteme's stated basis (02 §2.8) |
@@ -3108,10 +3185,10 @@ in scope (measured). Registry version 2 adds the `marketbeat.com` denylist row (
 | # | Check | Rule | Counter | Measured |
 |---|---|---|---|---|
 | 1 | outlet | the outcome above, re-checked against the current registry version | `denylisted`, `crawl_blocked` | — |
-| 2 | language | `py3langid` on the first 2,000 characters of the body returns `en`; title plus body when the body has fewer than 200 characters | `not_english` | agrees with the declared language on 99.5% |
-| 3 | length | at least 100 words of extracted body, for every content class | `too_short` | removes 22% of allowlisted English pages, mostly repeated audio teasers |
+| 2 | language | `py3langid` on the first 2,000 characters of the body returns `en`; title plus body when the body has fewer than 200 characters; title plus description when `body_text` is null | `not_english` | agrees with the declared language on 99.5% |
+| 3 | length | at least 100 words of extracted body, for every content class; not applied when `body_text` is null, which CC-NEWS never sends (O2) | `too_short` | removes 22% of allowlisted English pages, mostly repeated audio teasers |
 | 4 | window | `published_at + search_window() > now() + interval '1 hour'` (03 §3.5) | `stale` | 0.25% of documents |
-| 5 | suppression | no active `remove` suppression covers the `url_key_hash`, the host or the id (02 §2.8) | `suppressed` | — |
+| 5 | suppression | no active `remove` suppression covers the `url_key_hash`, the host or the id (02 §2.8); repeated under the rights lock (4.13) | `suppressed` | — |
 | 6 | index axis | no `Content-Signal` `search=no` or `index=no` on the outlet row or the page | `index_no` | 0 outlets |
 
 `search_window()` is the only reader of `window_days`. The window check is taken with the value current when the batch
@@ -3148,19 +3225,21 @@ stored, and it is embedded and sketched on title plus description. On the sample
 video pages whose body is the site menu (measured). Without the guard, navigation menus enter the index and the
 duplicate groups.
 
-**Sandbox.** The reader passes `(uri, headers, payload)` to a spawned child and receives an `Observation`.
+**Sandbox.** The reader passes `(uri, headers, payload)` over a Unix socket to the `extract` service (03 §3.1), whose
+spawned child returns an `Observation`. A native bug in `lxml` or `libxml2` is therefore met in a container that holds
+no secret and has no network; the audit hook is a second line.
 
 | Property | Value |
 |---|---|
+| Container | `network_mode: none`, read-only, all capabilities dropped, its own uid, no `/run/es` mount; the socket is its only link |
 | Environment | empty: no database address, no keys |
 | Audit hook | refuses `socket.connect`, `subprocess`, `os.system`, `os.exec*`, `os.posix_spawn` and `ctypes.dlopen` |
 | Limits | `RLIMIT_AS` 1 GiB; 10 CPU-seconds a record |
 | Recycling | every 5,000 records |
-| Crash or hang | the batch is re-run record by record; the fatal record is skipped and counted with its offset (`extract_error`) |
+| Crash or hang | the batch is re-run record by record; the fatal record is skipped and counted with its offset (`extract_error`). An unreachable socket fails the batch, which the queue retries |
 
-The child is an ordinary process of the worker image. It becomes a container without a network if an `lxml` or
-`libxml2` advisory affects HTML parsing, and the guard's thresholds are reviewed if one outlet's failure rate passes
-50% on non-video pages.
+The worker trusts nothing in an `Observation` beyond its types and bounds. The guard's thresholds are reviewed if one
+outlet's failure rate passes 50% on non-video pages.
 
 ## 4.7 Metadata and named clocks
 
@@ -3357,16 +3436,16 @@ Runs in the worker's embed slot (03 §3.8). The input text, its 512-token cut, t
 |---|---|
 | Opt-out gate | the slot runs no Voyage call until `policy_config.voyage_training_opt_out_at` is set (02 §2.10); documents stay `pending`. The fake client has no gate |
 | Queue | embed jobs of 128 documents at most, over the documents that need a vector, in `first_seen_at` order |
-| Needs a vector | `pending`, or `live` with `search_docs.space_id` NULL (index `search_docs_unembedded`: published lexical-only, or changed materially); `embed_failed_at` not set |
+| Needs a vector | `pending`, or `live` with `search_docs.space_id` NULL (index `search_docs_unembedded`: published lexical-only, or changed materially); `embed_failed_at` not set; `rights_signals` not NULL (03 §3.5) |
 | Request size | at most 128 documents and 100,000 estimated tokens (characters ÷ 5); the provider's limits are 1,000 texts and 1 M tokens |
 | Pacing | at most 4 M tokens and 200 requests a minute (Tier 1 documents 16 M and 2,000) |
 | Retries | 429, 5xx and 30 s timeouts: full jitter, base 1 s, cap 60 s, 6 tries; then the queue retries the job |
 | 400 | bisect the batch; the document that still fails gets `embed_failed_at` |
 | Lexical-only | a 6-hour sweep (assumed) publishes `pending` documents without a vector; a later vector bumps `ingest_seq` (03 §3.5) |
-| Writes | `doc_embeddings` `ON CONFLICT (document_id) DO UPDATE` with `input_tokens`, `source_sha256`, `source_simhash64`; `search_docs.space_id` and `code`; then publish, taking the clock first (03 §3.4). One transaction; a document whose `body_sha256` changed since the request is left unembedded |
+| Writes | `doc_embeddings` `ON CONFLICT (document_id) DO UPDATE` with `input_tokens`, `source_sha256`, `source_simhash64`; `search_docs.space_id` and `code`; then publish, taking the clock first (03 §3.4). One transaction, in which 03 §3.10's locking read drops two kinds of document: one deleted since the request, and one whose `body_sha256` changed, which stays unembedded and is taken again. The rest of the batch is written |
 | `input_tokens` | the document's share of the batch's reported usage, in proportion to local token counts |
 | Spend row | one `spend_calls` row a batch, feature `embed_documents` |
-| Budget | before each batch, check `voyage_month`, `variable_month` and, except while a backfill is open (4.14), `voyage_day`; a refusal stops embedding and alerts, and the documents go lexical-only. The order when money runs short is rerank, then query embedding, then this queue (05 §5.11) |
+| Budget | before each batch, check `voyage_month`, `variable_month` and, except while a backfill is open (4.14), `voyage_day`, and commit the cost to the budgets so checked; a refusal stops embedding and alerts, and the documents go lexical-only. The order when money runs short is rerank, then query embedding, then this queue (05 §5.11) |
 | Free tokens | `instance_state.voyage_free_tokens_remaining` is seeded at deploy with what is left of the account's 200,000,000 (10 §10.4; evaluation spends from the same allowance) and falls by each batch's reported usage; a missing key reads as 0, so cost is never under-counted. Cost accrues at $0.02 per million only after it reaches 0. The allowance is assumed to be one-time |
 
 A crash pays again for at most one batch. A full re-embed of the corpus costs 371 M tokens, $7.41 (derived, 13_D2); the
@@ -3374,9 +3453,10 @@ switch rules are 05 §5.3.
 
 ## 4.13 Batches, restart and counters
 
-**The batch transaction (P5)** is one transaction: fence the job (03 §3.8); insert `documents`, `document_texts`,
-`search_text`, `search_docs` (`listable` false) and `dedup_sketches`; write review pairs and group changes; add the
-counters; set `resume_offset`; commit. A batch is one segment of 4.4.
+**The batch transaction (P5)** is one transaction: fence the job (03 §3.8); take the rights lock shared and then re-read
+the active suppressions and the outlets' flags, dropping or restricting documents by what they now say (02 §2.8); insert
+`documents`, `document_texts`, `search_text`, `search_docs` (`listable` false) and `dedup_sketches`; write review pairs
+and group changes; add the counters; set `resume_offset`; commit. A batch is one segment of 4.4.
 
 | Failure | Behavior |
 |---|---|
@@ -3412,14 +3492,14 @@ record once.
 |---|---|
 | Scope | every listed file whose name time lies within `window_days` of the start (1,071 files, about 1.15 TB at the default `window_days`: files counted, bytes derived) |
 | Skipped before extraction | a document whose head's date shows it is already out of the window |
-| Seeding | an `es-admin` command writes the files and their jobs at priority 100, records the two polled months' files outside the window as `skipped` (`before_window`), and then enables the `ccnews_list` schedule; the first poll therefore adds no old file at priority 10 |
+| Seeding | `es-admin backfill seed` (08 §8.12) writes the files and their jobs at priority 100, records the two polled months' files outside the window as `skipped` (`before_window`), and then enables the `ccnews_list` schedule; the first poll therefore adds no old file at priority 10 |
 | Order | newest file first, so recent weeks become searchable first |
 | Concurrency | two streams and two extraction children before launch; one and one afterwards |
-| Embedding | about 371 M tokens: $3.41 after a full free allowance, about $5.67 after the evaluation snapshot's share of it, at most $7.41 (derived, 10 §10.4) |
-| Money | an open backfill is exempt from `voyage_day`, not from `voyage_month` or `variable_month` (10 §10.4) |
+| Embedding | about 371 M tokens: $3.41 after a full free allowance, about $5.10 after the evaluation snapshot's share of it, at most $7.41 (derived, 10 §10.4) |
+| Money | while a backfill is open, batches are neither checked against nor committed to `voyage_day`; `voyage_month` and `variable_month` bind as always (10 §10.4) |
 | Duration | about 20.5 h (derived; figures in 10 §10.3), which needs 15.6 MB/s sustained (assumed) |
 | Open | from the seed until every backfill file is `done`, `skipped` or `failed`, nothing is `pending`, and no document of those files awaits a first vector (`embed_failed_at` excepted) |
-| Done | open ends with no `failed` file. A `failed` file is re-run or recorded as skipped by the operator. The launch gate waits for it (11 §11.9) |
+| Done | open ends with no `failed` file. A `failed` file is re-run (`backfill seed --file <path>`) or recorded as skipped (`ingest-file skip <path>`) by the operator. The launch gate waits for it (11 §11.9) |
 | Recovery | re-run from the restored cursors; results are identical |
 | Over 72 h | the launch gate waits; the VM is not resized without an operator ruling (Q-43) |
 
@@ -3452,7 +3532,7 @@ says; the final text is the row in 4.16.
 | A3-06 | no result on a compressed score alone | 05 §5.3; 10 §10.9 |
 | A3-07 | every vector names its space | 05 §5.3 |
 | A3-10 | `prompt_rights` on the one Claude function | 06 §6.1; 02 §2.5 |
-| A3-11 | the display ceiling ships at 0 | 02 §2.1 |
+| A3-11 | no response carries article text | 02 §2.1 |
 | A3-12 | citations are server pack ids; abstain without evidence | 06 §6.3, §6.4 |
 | A3-13 | article text is untrusted data | 06 §6.11 |
 | A3-14 | reserve the worst case, then settle | 06 §6.9 |
@@ -3493,12 +3573,12 @@ says; the final text is the row in 4.16.
 | REQ-A3-08 | SHOULD | M0 | A new capture of a known `url_key` is classified identical, cosmetic (Simhash distance ≤ 3) or material against the capture last embedded; only material change re-embeds and invalidates the summary cache. | Fixtures for each class; the Voyage call count stays flat on a cosmetic recapture. | 03_A3; 4.9 |
 | REQ-A3-09 | MUST | M0 | Rights signals (`Content-Signal`, TDMRep with meta over header, RSL) are parsed per page and per registry row and composed most-restrictive per axis, each axis from its own signals. Named AI-crawler groups, TDMRep and `use=` are recorded only. The effective permission resolves document → outlet → rights-class default, fail-closed. | The ported parser cases; an unclassified outlet resolves `ai_input` to deny. | 03_A3; Q-34; Q-42; 08_C3 D9 |
 | REQ-A3-10 | MUST | M3 | The one function that calls Claude requires a `prompt_rights` argument (per-block attributions or an explicit no-document declaration) and refuses before any budget reservation if it is missing, empty or contains a deny. | A CI check fails on a call path without it; a fixture with one opted-out document is refused with no provider call. | 03_A3; 06 §6.1 |
-| REQ-A3-11 | MUST | M1 | The display boundary emits verbatim article text only up to an effective ceiling that ships at 0 and can be raised only by a versioned record of an operator ruling (Q-40). | No response field carries article text; a placeholder sign-off fails the deploy check. | 03_A3; 02 §2.1 |
+| REQ-A3-11 | MUST | M1 | No response field carries article text, and no configuration raises this (K4). | The schema test of REQ-B2-01 and the canary of REQ-B2-02. | 03_A3; Q-40; 02 §2.1 |
 | REQ-A3-12 | MUST | M3 | Answer citations resolve to server-issued context-pack ids; unresolvable markers and links are removed; with no usable evidence the server answers "insufficient evidence" without calling Claude. | A fabricated marker is stripped; an empty retrieval makes no Claude call. | 03_A3; 06 §6.3, §6.4 |
 | REQ-A3-13 | MUST | M3 | Article text in prompts is delimited untrusted data under a policy prompt that precedes any caller text. | A prompt-injection fixture does not change the system behavior or the cited set. | 03_A3; 06 §6.11 |
-| REQ-A3-14 | MUST | M3 | Before each Claude call the worst-case cost (thinking counted as output) is reserved against the key's quota, the monthly LLM budget and the overall cap in one transaction; the call is refused if any would be exceeded; the reservation settles from reported usage. | A concurrency test at the cap boundary never exceeds it; settled ≤ reserved on every call. | 03_A3; 06 §6.9 |
-| REQ-A3-15 | MUST | M3 | Usage is an append-only ledger with a deterministic dedup id and no request content; counters are derived and rebuildable; quota checks read the durable counter; unserved (non-2xx) calls never count. | Rebuilding counters from the ledger reproduces them; a 4xx leaves usage unchanged. | 03_A3; 03 §3.9 |
-| REQ-A3-16 | MUST | M3 | Every mutating POST accepts `Idempotency-Key` with Episteme's semantics (replay; 422 on a different body; 409 while in flight; 24 h retention), stored per REQ-F2-09. | A chaos test that retries creates through injected timeouts yields one resource. | 03_A3; 15_E1 D2; Q-65; 17_F2 |
+| REQ-A3-14 | MUST | M3 | Before each Claude call the worst-case cost (thinking counted as output) is reserved against `llm_day`, `llm_month` and `variable_month` in one transaction (06 §6.9); the call is refused if any would be exceeded; the reservation settles from reported usage. The account's unit quota is taken separately before it and refunded when the reservation fails (06 §6.10). | A concurrency test at the cap boundary never exceeds it; settled ≤ reserved on every call; a refused reservation leaves the unit quota unchanged. | 03_A3; 09_C4; 17_F2; 06 §6.9, §6.10 |
+| REQ-A3-15 | MUST | M3 | Usage is an append-only ledger with a deterministic dedup id and no request content; counters are derived and rebuildable; quota checks read the durable counter; unserved (non-2xx) calls never count, except a summary 409 after its own paid call (01 §1.11). | Rebuilding counters from the ledger reproduces them; a 4xx without a paid call leaves usage unchanged. | 03_A3; 03 §3.9; 06 §6.8 |
+| REQ-A3-16 | MUST | M3 | Every mutating POST accepts `Idempotency-Key` with Episteme's semantics (replay; 422 on a different body; 409 while in flight; 24 h retention), stored per REQ-F2-09. | A chaos test that retries creates through injected timeouts, and through a kill between the resource's commit and its record's completion, yields one resource. | 03_A3; 15_E1 D2; Q-65; 17_F2 |
 | REQ-A3-17 | MUST | M0 | Background work runs from a Postgres-backed queue with leases and generation fencing; every step is idempotent on a natural key; a cancel or disable is read by the next step. | Kill a worker mid-batch and restart: each document is ingested and embedded once. | 03_A3; 4.2; 03 §3.8 |
 | REQ-A3-18 | MUST | M4a | Monitors evaluate on the ingest sequence, not wall-clock windows, and keep a per-monitor seen-set so no document is delivered twice. | A late-ingested match is delivered once; a replayed evaluation delivers nothing new. | 03_A3; 07 §7.2 |
 | REQ-A3-19 | MUST | M4a | Webhooks are HMAC-SHA256 signed with a per-monitor secret shown once; URLs must be https without user info; the SSRF guard runs at creation and after DNS resolution at send time. | Private, loopback, link-local and metadata addresses, and a DNS name that resolves to one, are refused. | 03_A3; 07 §7.5, §7.6 |
@@ -3520,7 +3600,7 @@ says; the final text is the row in 4.16.
 | REQ-C3-05 | MUST | M0 | Admission follows 4.5, with `published_at + search_window() > now() + 1 h` as the window rule; each rejection is counted under its first failing reason. | One fixture per reason, at `window_days` 90 and 60. | 08_C3 D4; 18_F3 |
 | REQ-C3-07 | MUST | M0 | `trafilatura==2.0.0` with `default-v1`, hash-locked; `extraction_vid` on every document; the benchmark gate in CI for every vid in use. | A committed gate result per vid; a version change without a new vid fails. | 08_C3 D5 |
 | REQ-C3-08 | MUST | M0 | The content-quality guard of 4.6 runs on every body; a failure gives `teaser_only` with reason `extraction`. | A recorded menu-only video page fails and stores no body; an article passes. | 08_C3 D5 |
-| REQ-C3-09 | MUST | M0 | The extraction child runs as 4.6 says: spawned with an empty environment, under the audit hook, with memory and CPU limits and recycling; a poison record is skipped with its offset. | `socket.connect` in the child is refused; a looping fixture is killed and counted; the environment holds no secret. | 08_C3 D5 |
+| REQ-C3-09 | MUST | M0 | The extraction child runs as 4.6 says: spawned with an empty environment, under the audit hook, with memory and CPU limits and recycling, in the `extract` service of 03 §3.1; a poison record is skipped with its offset. | `socket.connect` in the child is refused; with the hook disabled, opening any secret path and connecting out both fail; a looping fixture is killed and counted; the environment holds no secret. | 08_C3 D5; 4.6 |
 | REQ-C3-10 | MUST | M0 | Metadata and named clocks follow 4.7, including the named-meta date rungs and `first_seen_at` from the first capture. | Fixtures for each date source, naive, date-only, future-dated, URL and crawl cases; a backfilled fixture keeps its WARC-Date. | 08_C3 D6 |
 | REQ-C3-11 | MUST | M0 | `url_canon/1` per 4.8, as one function for ingest and EP-03. | The ported `UrlCanonicalizerSpec` cases match; EP-03 resolves a tracking-parameter URL. | 08_C3 D7 |
 | REQ-C3-12 | MUST | M0 | The dedup ladder per 4.9: `dedup@1` seeds as configuration, rung 3 cross-outlet only, stars and the election key, the teaser and guard rules, review pairs recorded and never linked. | An AP story on three stations forms one group; menu pages and one outlet's template pages do not link; a quote-sharing pair does not link; a review pair writes a row. | 08_C3 D8 |
@@ -3529,7 +3609,7 @@ says; the final text is the row in 4.16.
 | REQ-C3-15 | MUST | M1 | Embedding per 4.12: blocked until the opt-out is recorded, the 512-token input of 05 §5.3, batch limits, pacing, retries, 400 bisection, idempotent writes to `doc_embeddings` (`ON CONFLICT (document_id)`), spend rows, the free-token counter, and the budget stop. | Fake-client tests for each behavior; a second run over the same documents writes no second row. | 08_C3 D10; 07_C2 D4; 17_F2 X2 |
 | REQ-C3-16 | MUST | M0 | Each batch commits in one fenced transaction with rows, counters and resume offset (4.13). | A killed-and-resumed run equals an uninterrupted one in rows, ids and counters. | 08_C3 D12 |
 | REQ-C3-17 | MUST | M0 | The per-file counters of 4.13 are stored and exported as metrics; there is no candidate counter. | A metrics test after a fixture run. | 08_C3 D12; Q-51 |
-| REQ-C3-18 | MUST | M4c | The backfill per 4.14, over `window_days` of files, with progress reporting; the launch gate waits for it. | A three-file recorded backfill gives the same rows forwards and backwards, the fixture holding neither exception of 4.9. | 08_C3 D11; 18_F3 |
+| REQ-C3-18 | MUST | M4c | The backfill per 4.14, over `window_days` of files, with progress reporting; the launch gate waits for it. | A three-file recorded backfill gives the same rows forwards and backwards, outside the two exceptions of 4.9. For those: a recaptured `url_key` ends with the later capture's text and the earliest `first_seen_at` in both orders (its id may differ), and a document that matches two groups joins one and never merges them. | 08_C3 D11; 18_F3; S-158 |
 | REQ-C3-19 | MUST | M4c | A fixture benchmark prints CPU per file and per page on the deployed VM; the worksheet takes its output. | The runbook records the VM's numbers. | 08_C3 D13 |
 | REQ-C3-20 | SHOULD | M1 | `freshness.ingested_through` and the 6-hour `ccnews_stalled` alert (4.3). | Clock fixtures. | 08_C3 D2 |
 | REQ-C3-21 | SHOULD | M0 | Registry version 2 adds `marketbeat.com` to the denylist (Q-31) and changes nothing else. | The row exists; the in-scope count stays 426. | 08_C3 D4; 15_E1 D2 |
@@ -3571,7 +3651,7 @@ the read predicates (Part 03 §3.5), ingest writes (Part 04), the context pack (
 (Part 07 §7.1), admission and quotas (Part 08 §8.6), budgets and evaluation gates (Part 10).
 
 Governing notes: 07_C2, as amended by 17_F2, 18_F3, 15_E1, 13_D2 and 09_C4. "O1" marks a point no note settles, decided
-here inside the existing scope.
+here inside the existing scope; "O2" one that the review decided.
 
 ## 5.1 Engine, tables, the one flag writer
 
@@ -3635,7 +3715,7 @@ set, are in Part 10 §10.2.
 | 8 | Rerank | §5.6.3. No transaction is open | 1.0 s |
 | 9 | Order | recency, at most 100 items, scores (§5.6.4, §5.7) | — |
 | 10 | Freeze and hydrate | one `READ COMMITTED` transaction: insert the set, read page 1 through `listable_documents`, compute `copy_count` | — |
-| 11 | Meter | Voyage tokens (§5.11) and the request (Part 08 §8.6); a metering failure is logged and never fails the search | — |
+| 11 | Meter | Voyage tokens (§5.11) and the request (Part 08 §8.6); a metering failure is logged and never fails the search, but a lost Voyage row stops further Voyage calls (§5.11.2) | — |
 
 Steps 3 and 8 stay outside the transaction because REQ-C1-07 forbids an external call while the snapshot is open.
 07_C2 §4 ran the query embedding beside the lexical leg inside it; the snapshot rule's owner governs, so the embedding
@@ -3935,7 +4015,7 @@ Fused order is f descending, then the representative's `document_id` ascending. 
 | Query | `q` as typed (Ask: the question) |
 | Order of checks | `rerank_enabled`; a non-empty window; the opt-out date; the Voyage budget; one `rerank_daily` unit (from M3); then the call (§5.11) |
 | Deadline | 1.0 s from the start of the call, no retry |
-| Failure | a timeout, an error, or a response that does not score every document sent leaves the fused order standing, with `rerank-skipped` |
+| Failure | a timeout, an error, or a response that does not score every document sent leaves the fused order standing, with `rerank-skipped`. An incomplete response was billed, so it is settled and keeps its `rerank_daily` unit |
 | Cost | about 13,400 tokens, $0.00027 a first page (derived, 07_C2 D9); later pages cost nothing |
 | `sort=newest` | reranks as usual, since `score` is part of the result |
 
@@ -4075,25 +4155,33 @@ is created as Part 06 §6.10 creates the LLM rows (O1). Caps, pacing and the emb
 |---|---|---|---|
 | 1 | rerank | `room` is below the embedding reserve | fused order, `rerank-skipped`, reason `budget` |
 | 2 | query embedding | `room` is below $0.002, one full document batch (derived: 100,000 tokens, Part 04 §4.12; O1) | served `lexical`, `retrieval-degraded` |
-| 3 | document embedding | `room` is below the next batch's estimated cost after free tokens; while a backfill is open, `room` leaves out `voyage_day` (Part 04 §4.14) | the queue pauses with an alert; documents stay lexically searchable (Part 04 §4.12) |
+| 3 | document embedding | `room` is below the next batch's estimated cost after free tokens; while a backfill is open, `room` leaves out `voyage_day` for this row only (Part 04 §4.14) | the queue pauses with an alert; documents stay lexically searchable (Part 04 §4.12) |
 
 The order protects the corpus first: query embeddings cost about $0.01 a month, rerank about three quarters of Voyage
 demand (13_D2 F7). Volume never lowers `llm_month` (18_F3 D3). Voyage checks and then commits, with no reservation, so
 the overshoot is at most the calls in flight (06_C1 D12); Voyage documents no spend cap of its own (12_D1 F12).
 
 **`rerank_daily`** (from M3; value in Part 10 §10.5) is a soft per-account allowance taken just before the rerank call,
-Ask's included, and given back when the call fails. Beyond it the page is served in fused order with `rerank-skipped`,
-reason `quota`, and status 200. Until M3 only `voyage_day` bounds rerank.
+Ask's included. It is given back only when the call leaves no `settled` row (an error, or a timeout recorded as
+`orphaned`); the non-2xx refund of Part 08 §8.6 does not apply to it, so the rebuild and the counter agree. Beyond it
+the page is served in fused order with `rerank-skipped`, reason `quota`, and status 200. Until M3 only `voyage_day`
+bounds rerank.
 
 ### 5.11.2 After a call
 
 Each call writes one `spend_calls` row (`provider` `voyage`; `feature` `embed_query`, `embed_documents` or `rerank`;
-`state` `settled`; `reserved_micro_usd` 0; `input_tokens` from `usage.total_tokens`; `document_ids` for rerank and
-documents; no text), and one statement adds the cost to the three budget rows under Part 03 §3.9's lock order. The
-cost is tokens × the price in `config/prices.toml`, rounded up to a micro-dollar. Query embeddings and reranks are
-charged from the first token; only document batches draw down `voyage_free_tokens_remaining` (Part 04 §4.12), so the
+`model`; `state` `settled`; `reserved_micro_usd` 0; `settled_micro_usd`; `budgets`; `account_id` and `key_id` of the
+caller, NULL for document embedding; `input_tokens` from `usage.total_tokens`; `document_ids` for rerank and documents;
+no text), and one statement adds the cost to the budget rows under Part 03 §3.9's lock order: `voyage_day`,
+`voyage_month` and `variable_month`, or the last two only for a batch of an open backfill, which `budgets` then names
+(O2). The cost is tokens × the price in `config/prices.toml`, rounded up to a micro-dollar. Query embeddings and reranks
+are charged from the first token; only document batches draw down `voyage_free_tokens_remaining` (Part 04 §4.12), so the
 ledger errs high. A call that times out after sending is recorded as `orphaned` at its estimated tokens, because the
 vendor may bill it (O1). Reranks that settle rebuild `rerank_daily` (Part 08 §8.6).
+
+**A lost write closes the line (O2).** The ledger is the only bound on Voyage spend (Part 10 §10.4). When the write
+fails, the process keeps the row, retries it every 10 s and alerts; until it succeeds, `room` is 0 in that process, so
+rerank, query embedding and the queue stop as §5.11.1 orders them.
 
 ### 5.11.3 What the caller sees
 
@@ -4119,7 +4207,7 @@ to ×2 (07_C2 §7). Voyage latencies are assumed.
 |---|---|---|---|
 | validation, authentication, quota, snapshot | — | 10 ms | assumed |
 | query embedding | — | 300 ms | assumed |
-| lexical leg at 1 M documents | 64 / 494 ms (two keywords: 72 / 1,070 ms) | 400 ms | measured, derated |
+| lexical leg at 1 M documents | 64 / 494 ms (two keywords: 72 / 1,070 ms) | 400 ms | target, assumed; below the laptop p95 of 494 ms |
 | dense leg at 1 M documents | 112–123 / 152–186 ms | 350 ms | measured, derated |
 | collapse, fusion, recency | — | 5 ms | derived |
 | rerank, 50 documents | — | 400 ms | assumed |
@@ -4140,13 +4228,9 @@ their sum, so the targets stand and the VM measurement decides. If `hybrid` miss
 
 ### 5.12.2 The benchmark job
 
-It builds two synthetic fixtures of 1,000,000 documents in a scratch database on the VM, reports p50 and p95 per leg
-against §5.12.1 and drops the database. The generators are seeded and committed; the data is not.
-
-| Fixture | Generator |
-|---|---|
-| lexical | articles materialized from the locator fixture (Part 11 §11.4), sentences shuffled, 30% swapped with other articles' sentences; dates uniform over the window; 150 outlets, Zipf; 123 queries: 39 headlines, 39 three-keyword, 39 two-keyword, 6 broad |
-| vectors | 1,024 dimensions; 5,000 Zipf-sized stories, each alive for a few days; document = normalized (mean + story center + noise) with decaying per-dimension variance; same-story cosine 0.75, other 0.30; 200 queries |
+It is the search part of Part 10 §10.13, run on the VM over the backfilled corpus (about 1.06 M documents), and reports
+p50 and p95 per leg against §5.12.1. No synthetic corpus is built (O2): the production corpus has the planned size and
+real text.
 
 It also runs the dense leg with `doc_embeddings` out of cache: at the planned corpus only about 37% of that table stays
 cached, so about 126 of 200 rescoring reads go to disk (derived, 13_D2 F6). If that misses the dense budget, the options
@@ -4172,7 +4256,7 @@ both fit.
 | REQ-C2-02 | MUST | M1 | The retrieval tables are 0001's `search_docs` (narrow, binary code), `search_text` (`tsv` with GIN, inline `tsv_head`), `doc_embeddings` (`halfvec(1024)`, PLAIN), `embedding_spaces` and `lexeme_df`. | Migration test; a schema snapshot pins types, storage and fillfactor. | 07_C2; 17_F2 X1–X6 |
 | REQ-C2-03 | MUST | M1 | The lexical leg parses with `websearch_to_tsquery('english', q)`, matches on `tsv`, ranks with `ts_rank(tsv_head, q, 1)` (never `ts_rank_cd`, never on `tsv`), breaks ties by `published_at` descending then `document_id`, and returns ≤ 200. | Fixtures for phrases, `-term` and `or`; a code check finds no `ts_rank_cd` and no ranking on `tsv`. | 07_C2 D2; 17_F2 X1 |
 | REQ-C2-04 | MUST | M1 | If AND yields fewer than 20 eligible matches and there are ≥ 3 positive free lexemes, one relaxed level adds ⌈0.6·n′⌉-of-n′ over the ≤ 8 rarest lexemes, keeping phrases and negations hard and AND hits first. | Fixture: a 12-word headline with no AND match finds its article. Known-item MRR@10 ≥ 0.80 for headlines on a committed locator fixture drawn from 01_A1's sample (text never committed). | 07_C2 D2, F4; 15_E1 D5, D6 |
-| REQ-C2-05 | MUST | M1 | Each lexical level ranks at most the 5,000 newest eligible matches; reaching the cap is counted. | A broad query on the 1 M benchmark meets the lexical budget; the counter moves. | 07_C2 D2, F5 |
+| REQ-C2-05 | MUST | M1 | Each lexical level ranks at most the 5,000 newest eligible matches; reaching the cap is counted. | A fixture with more than 5,000 matches ranks the newest 5,000, and the counter moves. | 07_C2 D2, F5 |
 | REQ-C2-06 | MUST | M1 | `lexeme_df` is rebuilt daily (a 10% sample is allowed). If it is missing, every lexeme is treated as equally rare. | Job test; relaxation still answers with an empty table. | 07_C2 |
 | REQ-C2-07 | MUST | M0 | Embeddings use `voyage-4-lite`, 1,024 dimensions, float, `input_type=document`. Input is headline, description and body (teaser-only: headline and teaser), cut at 512 tokens by the model tokenizer, one vector per document, with `input_tokens` stored from usage. | Input-builder unit test; a fake client sees ≤ 512 tokens; one row per document. | 07_C2 D3, D4; REQ-D2-14; K5 |
 | REQ-C2-08 | MUST | M1 | The dense leg takes the exact Hamming top 200 over `search_docs.code` under every request filter and rescores by cosine on `emb`, breaking ties by `document_id`. No candidate is returned on Hamming score alone. | Trace shows rescoring; a property test against a numpy brute-force reference on a small fixture. | 07_C2 D3; 17_F2 X1 |
@@ -4183,17 +4267,17 @@ both fit.
 | REQ-C2-13 | MUST | M1 | Fusion is integer RRF (k = 60) over lists of ≤ 200, with the top 10 of each list reserved in a window of 50, then fused order to 100, and ties broken on `document_id`. | Rare-identifier fixture (lexical rank 3 only) enters the window (REQ-A3-05). | 07_C2 D7 |
 | REQ-C2-14 | SHOULD | M1 | The recency multiplier `0.75 + 0.25·2^(−age/72 h)`, with age from `freshness.ingested_through`, applies after rerank (or to fused scores); it is off with date bounds, for similar and for `sort=newest`. Its parameters are configuration. | Unit tests; the evaluation report records the tuned values (Part 10 §10.9). | 07_C2 D8; 14_D3 D7 |
 | REQ-C2-15 | MUST | M1 | `hybrid` and `semantic` rerank the window with `rerank-3-lite` (documents ≤ 256 tokens; teaser-only: headline and teaser; every document, `ai_input = deny` included), deadline 1.0 s, no retry; on failure, deadline or budget the fused order stands with `rerank-skipped`. | Fault injection for timeout, 5xx and budget; the fake client sees ≤ 50 documents of ≤ 256 tokens. | 07_C2 D9; Q-50; Q-63 |
-| REQ-C2-16 | MUST | M1 | Every Voyage call meters `usage.total_tokens` by purpose against the global `voyage_month` budget and its paced `voyage_day` row (REQ-D2-03), inside `variable_month`. Near exhaustion: rerank off first, while the remainder is below the embedding reserve, then query embedding (lexical with `retrieval-degraded`), then the document-embedding queue pauses (documents stay lexically searchable). | A budget-boundary test walks the three stages; ledger sums equal the fake's tokens. | 07_C2; 13_D2 D5; 18_F3 D3 |
-| REQ-C2-17 | MUST | M1 | Search and similar write one frozen set (≤ 100 ids, scores, served mode, notices, parameter hash, watermark, expiry 30 min after creation, REQ-D2-10). Later pages slice it and never re-rank or call Voyage. | REQ-B1-19's test; zero Voyage calls on page 2. | 07_C2 D10; 13_D2 D9 |
+| REQ-C2-16 | MUST | M1 | Every Voyage call meters `usage.total_tokens` by purpose against the global `voyage_month` budget and its paced `voyage_day` row (REQ-D2-03), inside `variable_month`. Near exhaustion: rerank off first, while the remainder is below the embedding reserve, then query embedding (lexical with `retrieval-degraded`), then the document-embedding queue pauses (documents stay lexically searchable). A failed ledger write stops further Voyage calls until it succeeds. | A budget-boundary test walks the three stages; ledger sums equal the fake's tokens; with the ledger write failing, the next search makes no Voyage call and carries its notices. | 07_C2; 13_D2 D5; 18_F3 D3 |
+| REQ-C2-17 | MUST | M1 | Search and similar write one frozen set (≤ 100 ids, scores, served mode, notices, parameter hash, watermark, expiry 30 min after creation, REQ-D2-10). Later pages slice it and never re-rank or call Voyage. | The page-2 removal case of REQ-C2-11 and REQ-C1-23; zero Voyage calls on page 2. REQ-B1-19's remaining cases join at M2. | 07_C2 D10; 13_D2 D9 |
 | REQ-C2-18 | MUST | M2 | Similar uses the stored vector through REQ-C2-08, excludes the document and its group, has no lexical leg, rerank or recency, scores by cosine to 4 decimal places, and answers 409 `similar-not-available` while the embedding is pending. | Zero Voyage calls (REQ-B1-24); a fixture where group copies never appear; an ungrouped anchor still finds ungrouped documents. | 07_C2 D11; 17_F2 X1 |
 | REQ-C2-19 | MUST | M1 | `retrieval=lexical` makes no Voyage call. | Fake client records zero calls. | 07_C2; 04_B1 |
 | REQ-C2-20 | MUST | M1 | The same request at the same `read_model_watermark` returns the same ordered ids. | REQ-B1-21's 200-query replay with deterministic fakes. | 07_C2 D14 |
 | REQ-C2-21 | MUST | M1 | v1 has no `sections` parameter on EP-01, EP-04, Ask or Monitors; `section` stays a nullable metadata field. | OpenAPI and contract test. | 07_C2 D12; 15_E1 D2 |
 | REQ-C2-22 | MUST | M3 | Ask walks the hybrid frozen order, skipping documents that are not LLM-eligible: `ai_input = deny` counts into `ai-input-excluded`, teaser-only into `teaser-only-excluded`. It re-runs the legs with `ai_input AND NOT teaser_only` as a hard predicate if the 100 hold fewer than `max_documents` eligible. | Fixtures: denied and teaser-only documents ranked first are skipped and counted; an all-denied top 100 triggers the fallback; no teaser-only document is hydrated. | 07_C2 D13; 09_C4 D2; 17_F2 X28; Q-33 |
-| REQ-C2-23 | SHOULD | M4c | A benchmark job builds the 1 M synthetic lexical and vector fixtures (generators committed, data not) and reports p50 and p95 per leg on the VM class against §5.12.1, with a cold `doc_embeddings` pass. | The report is committed at deploy; a breach opens a graduation ticket. | 07_C2 §7; 13_D2 F6 |
+| REQ-C2-23 | SHOULD | M4c | The benchmark job of §5.12.2 reports p50 and p95 per leg on the VM, over the production corpus, against §5.12.1, with a cold `doc_embeddings` pass. | The report is committed at deploy and includes the broad two-word queries of Part 10 §10.13 against the lexical budget; a breach opens a graduation ticket. | 07_C2 §7; 13_D2 F6; §5.12.2 |
 | REQ-C2-24 | SHOULD | M1 | Query embeddings are cached in process (LRU 10,000, 24 h) by a hash of the normalized query and `space_id`; query text is never persisted. | A hit makes no Voyage call; no query-text column exists. | 07_C2 §4; Q-28 |
 | REQ-C2-25 | MUST | M1 | `score` is monotone in rank within a set in relevance order, in (0, 1], and documented as not comparable across sets; similar documents carry cosine. | Contract test over 200 fixture queries. | 07_C2 D14 |
-| REQ-C2-26 | SHOULD | M4c | Graduation. **Dense:** when VM p95 exceeds 350 ms or the corpus passes 1.5 M, add HNSW on the `halfvec(512)` prefix for requests with ≥ 150,000 eligible rows (relaxed iterative scan), keeping the exact path below that and as the under-fill fallback. **Lexical:** when VM p95 exceeds 400 ms or the BM25 gap is ≥ 0.03 (REQ-D3-15), spike `pg_textsearch`. | The graduation map (Part 11 §11.11) lists both; an under-fill test for the HNSW path. | 07_C2 D1, D3; 14_D3 D7; 15_E1 D15 |
+| REQ-C2-26 | SHOULD | M4c | Graduation. **Dense:** when VM p95 exceeds 350 ms or the corpus passes 1.5 M, add HNSW on the `halfvec(512)` prefix for requests with ≥ 150,000 eligible rows (relaxed iterative scan), keeping the exact path below that and as the under-fill fallback. **Lexical:** when VM p95 exceeds 400 ms or the BM25 gap is ≥ 0.03 (REQ-D3-15), spike `pg_textsearch`. | The graduation map (Part 11 §11.11) lists both triggers. | 07_C2 D1, D3; 14_D3 D7; 15_E1 D15 |
 | REQ-C2-27 | MUST | M0 | Teaser-only documents (Q-33) build `tsv`, `tsv_head`, embedding input and rerank text from headline and teaser only. | Fixtures (AP dateline; `isAccessibleForFree:false`): no body tokens in any of the four. | 07_C2; Q-33 |
 | REQ-C2-28 | SHOULD | M3 | Rerank is on by default only if evaluation measures ≥ +0.03 nDCG@10 over fused order, by the corrected estimator of REQ-D3-13 and REQ-F3-12. | The evaluation report (Part 10 §10.9). | 07_C2 D9; 18_F3 D4; Q-50 |
 
@@ -4230,7 +4314,8 @@ Q-33, Q-34, Q-52 to Q-55 and Q-66.
 
 **Reading the evidence labels.** *Measured* means 09_C4 section 8: 35 paid calls on 2026-12-01, of which 19 are
 itemized, from a laptop network path. *Derived* means arithmetic over measured or documented values. *Assumed* means a
-working value nobody has measured. "O1" marks a judgement of this synthesis that no note settles.
+working value nobody has measured. "O1" marks a judgement of this synthesis that no note settles; "O2" one of the
+review.
 
 **Terms.** *Context pack*: the eligible documents and leads sent to Claude for one Ask turn. *Pack id*: `D1` to `Dn`,
 the only document identifier Claude sees. *Document budget*: 6,000 estimated tokens. *Unit*: one line of output, which
@@ -4295,9 +4380,9 @@ equals micro-USD per token.
 |---|---|---|---|---|---|---|
 | `claude-opus-5-5` | 4 | 5 | 8 | 0.20 | 20 | documented, read 2026-12-01 (09_C4 F1) |
 
-Startup refuses a configured model, or a configured fallback model, without a complete row. At startup the process
-compares the table with the last one recorded in `audit_log` and writes one audit row when it differs (O1; REQ-B2-05 in
-Part 02 §2.3). Voyage rows sit in the same file and are used by Part 05 §5.11.
+Startup refuses a configured model without a complete row, and any configured fallback model (§6.6). At startup the
+process compares the table with the last one recorded in `audit_log` and writes one audit row when it differs (O1;
+REQ-B2-05 in Part 02 §2.3). Voyage rows sit in the same file and are used by Part 05 §5.11.
 
 ## 6.2 The context pack
 
@@ -4414,7 +4499,7 @@ about a millisecond a unit (09_C4 D6).
 | 1 | The whole reply is one sentinel line of the route | yes | yes | the outcome of §6.6 (Ask) or §6.8 (summary) |
 | 2 | Markers resolve and at least one remains | yes | — | drop `uncited` or `unresolvable` |
 | 3 | `http…`, `www.…` and `[text](target)` are stripped; a link keeps its text | yes | yes | strip, count, continue. Nothing left: drop `uncited` |
-| 4 | Verbatim guard, k = 10 | yes | yes | drop `verbatim` |
+| 4 | Verbatim guard, k = 10, on the served text | yes | yes, on the joined text | drop `verbatim` |
 | 5 | Normative cues | yes | yes | drop `normative` |
 | 6 | Number check | yes | yes | drop `number` |
 | 7 | Caps | 8 served units; 200 served words | 90 words, cut at a sentence end | drop `cap` |
@@ -4424,8 +4509,10 @@ about a millisecond a unit (09_C4 D6).
 - **Sentinel.** The first unit is held while it equals a sentinel of its route: `NO_ANSWER` or `NORMATIVE` for Ask,
   `NO_SUMMARY` for a summary. If more content follows, it was not a sentinel reply: the line is dropped as `uncited`
   (Ask) or fails the gate (summary) (O1).
-- **Verbatim guard.** Part 02 §2.2's `violates(unit, pack, k)`, over every pack document, cited or not, against the
-  whole stored body and not only the lead sent. The normalizer and fixtures are Part 10 §10.11. k stays 10 (Q-53).
+- **Verbatim guard.** Part 02 §2.2's `violates(text, pack, k)`, over every pack document, cited or not, against the
+  whole stored body and not only the lead sent. For an Ask unit, `text` is the last k − 1 words served in this turn
+  followed by the unit, so a copy split over short lines is caught. For a summary it runs once, on the joined text that
+  would be stored, and a hit is a gate failure (O2). The normalizer and fixtures are Part 10 §10.11. k stays 10 (Q-53).
 - **Normative cues.** The unit, normalized as above, contains a cue phrase as whole words. The list is package data of
   `es/llm`. Its content is ported at M3.5 from the `adjudicationCues` of Episteme-r2
   `src/main/scala/com/episteme/ask/PolicyCheck.scala`, adapted to declarative sentences. No note holds that list's text,
@@ -4498,18 +4585,19 @@ This section defines the Ask refusal reasons, an open set on the wire (Part 01 �
 
 - `both` means one `search_daily` and one `ask_daily` unit.
 - **Refunds.** A turn that ends in a 5xx problem or an `error` event refunds every daily unit it took and writes no
-  usage event, as any non-2xx outcome does (Part 08 §8.6). A refusal is a served 200 and counts (O1 on the
+  usage event, as any non-2xx outcome does (Part 08 §8.6). A `rerank_daily` unit stays when its rerank settled (Part 05
+  §5.11.1). A refusal is a served 200 and counts (O1 on the
   `search_daily` refund).
 - `stop_reason` is checked before content is read. `stop_details.category` is stored in `refusal_category` and never
   returned. Settling a decline from `usage` over-counts the categories the provider does not bill; that is accepted.
 - The branch and redirect of each reason are the same on REST and MCP.
 
-**Fallback model: off (Q-52).** `llm.fallback_models` is `[]`. The code path is built and tested, and a change needs an
-operator ruling. When it is set, requests use the beta header `server-side-fallback-2026-07-01` with the array form and
-named models only, never `"default"`; the reservation adds the fallback at its own prices ($5 and $25 per million for
-`claude-opus-5`, documented); settlement sums `usage.iterations`, each at its model's price; thinking stays hidden; the
-model that served is logged and labeled (§6.12). `model_declined` above 0.5% of Ask turns in a week puts Q-52 back to
-the operator. No classifier decline occurred in the 19 itemized calls.
+**Fallback model: off (Q-52).** `llm.fallback_models` is `[]`, startup refuses any other value, and no fallback code is
+built (O2). A later ruling would add it under REQ-C4-26: the beta header `server-side-fallback-2026-07-01` with the
+array form and named models only, never `"default"`; a reservation that adds the fallback at its own prices ($5 and $25
+per million for `claude-opus-5`, documented); settlement that sums `usage.iterations`, each at its model's price.
+`model_declined` above 0.5% of Ask turns in a week puts Q-52 back to the operator. No classifier decline occurred in the
+19 itemized calls.
 
 ## 6.7 Deadlines, retries, concurrency
 
@@ -4533,7 +4621,8 @@ Advisory locks are not used, because a pooled connection would hold them across 
 | `kind` | `subject` | Holds | Expires after | Refusal |
 |---|---|---|---|---|
 | `ask` | the account id | `ask_concurrent` = 1 per account, REST and MCP together | `ask_deadline_s` + 10 s (100 s) | 429 `rate-limited`, `retry_after` = seconds to expiry |
-| `claude_slot` | one of six fixed UUIDs (O1) | at most 6 Claude streams on the VM, across workers and colors; the number is configuration | the route's call deadline + 10 s | 503 `service-unavailable`, `retry_after: 5` |
+| `summary` | the account id | `summary_concurrent` = 1 generating summary per account, REST and MCP together (O2) | two call deadlines + 10 s (70 s) | 429 `rate-limited`, `retry_after` = seconds to expiry |
+| `claude_slot` | one of six fixed UUIDs (O1) | at most 6 Claude streams on the VM, across workers and colors; the number is configuration | 70 s: Ask's call deadline + 10 s; two summary call deadlines + 10 s, because the slot is held over a regeneration | 503 `service-unavailable`, `retry_after: 5` |
 
 ```sql
 INSERT INTO inflight_leases (subject, kind, holder_turn_id, expires_at)
@@ -4587,8 +4676,8 @@ the reason (S-08).
 2. Read the cache row. Valid `ready`: 200, `cache: "hit"`, one `read_daily` unit. Valid negative: 409 with its reason,
    the unit refunded. Neither makes a budget check, so both are served while the feature is suspended.
 3. Not eligible: 409 `ai_input_denied` or `text_unavailable`, without a call.
-4. Take one `summary_daily` unit, then claim the row. A caller that finds it claimed gets the unit back and waits
-   (below).
+4. Take the `summary` lease, then one `summary_daily` unit, then claim the row. A caller that finds it claimed gives
+   lease and unit back and waits (below).
 5. Claude slot, then reserve. Refused: delete the row, refund, 503.
 6. Call `Task: SUMMARY`; gate. On a failure, one regeneration with its own reservation and settlement. The line
    "Rephrase every sentence completely; reuse no phrase longer than five words from the document." is appended to the
@@ -4597,12 +4686,15 @@ the reason (S-08).
    discarded: 404 or 409 if the document is no longer listable or eligible, else 503 `service-unavailable` (O1).
 
 **Waiting callers** poll the row every 0.5 s for at most 40 s (assumed, O1). `ready`: a hit, charged `read_daily`.
-Negative: 409. Row gone or time up: 503, `llm-budget-exhausted` if the feature is now suspended and
+Negative: 409, nothing charged. Row gone or time up: 503, `llm-budget-exhausted` if the feature is now suspended and
 `service-unavailable` otherwise, so one failure does not start a second generation at once. Lease expired: the first
-waiter to claim the row becomes the generating caller and is charged.
+waiter to take step 4's lease, unit and row becomes the generating caller.
 
-**What counts.** A 409 refunds its unit and writes no usage event, also after a paid generation (Part 01 §1.11, Part 08
-§8.6). The negative cache bounds that cost: two calls per document and validity key, and for `failed` per 7 days.
+**What counts (O2).** A 409 that this request's own call produced (`not_summarizable`, `quality_gate_failed`) keeps the
+`summary_daily` unit when a `spend_calls` row settled above 0, and writes a usage event with status 409. Otherwise one
+account could spend the day's Claude budget on pages that never summarize, without using a unit. A 409 without a call, a
+404 and a 503 refund the unit and write no event (Part 01 §1.11, Part 08 §8.6). The negative cache bounds the cost per
+document: two calls per validity key, and for `failed` per 7 days.
 
 **Reasons of 409 `summary-not-available`.**
 
@@ -4661,8 +4753,9 @@ settle = ceil( 4 × input_tokens + 5 × cache_creation.ephemeral_5m_input_tokens
 ```
 
 Settlement moves `reserve` out of `reserved_micro_usd` and `settle` into `committed_micro_usd` on the same three rows,
-guarded by `state = 'reserved'`, so a second settlement changes nothing. The periods are those of
-`spend_calls.created_at`, also when a call crosses midnight (O1). A settlement failure never fails the response.
+guarded by `state = 'reserved'`, so a second settlement changes nothing. It locks those rows first, in the reservation's
+order. The periods are those of `spend_calls.created_at`, computed in SQL in UTC (Part 03 §3.9.2), also when a call
+crosses midnight (O1). A settlement failure never fails the response.
 
 | Outcome | Settled at | `spend_calls.state` |
 |---|---|---|
@@ -4673,7 +4766,8 @@ guarded by `state = 'reserved'`, so a second settlement changes nothing. The per
 | Reservation left open | the full reservation, by the sweep | `orphaned` |
 
 The sweep runs each minute (assumed, O1) in the worker and takes reservations older than the deadline + 60 s: 150 s for
-Ask, 90 s for a summary. Failure settlements err high, never low. `count_tokens` is free and has no row.
+Ask, 90 s for a summary. It settles each in its own transaction. Failure settlements err high, never low. `count_tokens`
+is free and has no row.
 
 **`spend_calls` columns filled** (names as in 0001): `feature` (the route), `model`, `effort`, `stop_reason`,
 `refusal_category`, `prompt_version`, `input_tokens`, `output_tokens`, `thinking_tokens` (from `output_tokens_details`),
@@ -4696,8 +4790,8 @@ what the budget buys: Part 10 §10.5.
 ## 6.10 Quotas, pacing, shut-off, vendor limit
 
 **Quotas** are per account, so extra keys do not multiply them; usage events still name the key. Values: Part 10 §10.5
-(`ask_daily` 3, `summary_daily` 10, `ask_concurrent` 1; Q-55). `ask_daily` counts turns that call Claude.
-`summary_daily` counts generations; a cache hit counts `read_daily`.
+(`ask_daily` 3, `summary_daily` 10, `ask_concurrent` 1; Q-55; `summary_concurrent` 1, O2). `ask_daily` counts turns that
+call Claude. `summary_daily` counts generations; a cache hit counts `read_daily`.
 
 | Ask step | When | Refusal |
 |---|---|---|
@@ -4721,7 +4815,7 @@ llm_day.cap = floor( 1.5 × (llm_month.cap − llm_month.committed − llm_month
   start of the day: on a change during the day, today's own committed and reserved amounts are added back (O1).
 - Day 1 of a 30-day month gives $1.00 (derived). Quiet days roll forward, and no day takes more than 1.5 times the even
   share of what is left.
-- Every reservation checks both rows, so the month cannot overshoot.
+- Every reservation checks all three rows, so the month cannot overshoot.
 - A row for a new period is created by the 00:00Z schedule, or by the first reservation that needs it, with the same
   formula (O1).
 
@@ -4780,9 +4874,8 @@ of inputs and outputs is Part 02 §2.10.
 | `provenance` | `derivation: "generated"`, `method_kind: "llm"`, `derived_from` = the cited documents (Ask) or the document (summary) |
 | A turn that made no call | `model: null`, since nothing was generated (O1) |
 
-The model id comes from the response, not from configuration, so a fallback response is labeled with the model that
-answered. The id is a member beside `provenance`, whose seven members stay as Part 01 §1.9 defines them. Accuracy
-notices in docs, MCP descriptions and terms: Part 02 §2.13.
+The model id comes from the response, not from configuration. The id is a member beside `provenance`, whose seven
+members stay as Part 01 §1.9 defines them. Accuracy notices in docs, MCP descriptions and terms: Part 02 §2.13.
 
 ## 6.13 Fakes, metrics, launch thresholds, reconciliation
 
@@ -4793,7 +4886,7 @@ counts tokens exactly. The scripted cases this part needs:
 |---|---|
 | Stream | thinking blocks; text deltas split inside words; mid-stream disconnect; a timeout before output |
 | Protocol | each sentinel; a sentinel followed by more lines; REQ-C4-07's fixtures |
-| Gate | REQ-C4-08's outputs; guard fixtures G1 to G11 (Part 10 §10.11) |
+| Gate | REQ-C4-08's outputs; guard fixtures G1 to G12 (Part 10 §10.11) |
 | Stops | refusal before and after output; `max_tokens` |
 | Errors | 429, 529, 5xx; the usage-limit 400; `enforced_spend_limit_reached`; a `count_tokens` fault |
 
@@ -4917,31 +5010,31 @@ document without a declared description has no `<description>` element.
 | REQ-C4-05 | MUST | M3 | With no eligible document, or with §6.3's evidence floor failing, the turn refuses `ungrounded_no_context` with no Claude call, no `count_tokens` call and no reservation, and counts only `search_daily`. The floors are calibrated (Part 10 §10.10) before public launch. | A fake client records zero calls; the quota test; the calibration report is committed. | 09_C4 D3; 14_D3 D8; §6.3 |
 | REQ-C4-06 | MUST | M3 | One versioned system prompt (§6.15, v1) serves both routes and is byte-identical across routes and efforts. It holds no volatile content and carries one 5-minute cache breakpoint. The user turn starts with the task line. | A hash test across routes and efforts; a lint finds no date or id interpolation in the system prompt. | 09_C4 D4, D16; §6.1 |
 | REQ-C4-07 | MUST | M3 | Ask output is parsed one unit per line. `[Dn]` markers become citations `{ref_type: "document", ref_id, ref_version: 1}` and are removed from the text. Unresolvable markers are removed and counted; uncited units are dropped. `documents[].cited` and `provenance.derived_from` follow the served citations. | Fixtures: a fabricated `[D9]` marker in a 6-document pack, a line without markers, and duplicate markers. | 09_C4 D5; §6.4 |
-| REQ-C4-08 | MUST | M3 | Every unit passes §6.5's gate in order (sentinel, markers, URL strip, verbatim k = 10 against the body and description of every pack document excluding headline-only runs, normative cues, the number check, caps). Each failure drops the unit and increments `answer_gate_drops{reason}` and `citation_health`. | Adversarial fake outputs: a 12-word copied span, a 10-word run inside the headline (served), a URL, "the right side is", an unsupported "$7 million", a ninth unit. | 09_C4 D6; Q-53; §6.5 |
+| REQ-C4-08 | MUST | M3 | Every unit passes §6.5's gate in order (sentinel, markers, URL strip, verbatim k = 10 against the body and description of every pack document excluding headline-only runs, normative cues, the number check, caps). Each failure drops the unit and increments `answer_gate_drops{reason}` and `citation_health`. | Adversarial fake outputs: a 12-word copied span, an 18-word copy split over two 9-word lines (the second drops), a 10-word run inside the headline (served), a URL, "the right side is", an unsupported "$7 million", a ninth unit. | 09_C4 D6; Q-53; §6.5 |
 | REQ-C4-09 | MUST | M3 | SSE emits only gated whole units as `sentence` events, flushing each when it completes. The time from first text to first `sentence` is recorded per turn. | A fake stream that splits words across deltas never yields a partial unit; the metric is present. | 09_C4 D6; §6.5 |
 | REQ-C4-10 | MUST | M3 | Refusals and abstentions map as in §6.6's and §6.8's tables, including `NO_ANSWER` → `ungrounded_no_context`, `NORMATIVE` → `out_of_scope_normative_arbitration` with a redirect, `max_tokens` → the last unit dropped, and summary `NO_SUMMARY` → 409 `not_summarizable`. | One contract test per row with the fake client. | 09_C4 D9; §6.6, §6.8 |
 | REQ-C4-11 | MUST | M3 | `stop_reason: "refusal"` is checked before content is read. It gives refusal `model_declined` (branch `policy`). In SSE, a mid-stream `model_declined` retracts the streamed units and `done` carries `answer: null`. `stop_details.category` is logged only. | Fake streams with a pre-output and a mid-stream refusal. | 09_C4 D9; §6.6 |
 | REQ-C4-12 | MUST | M3 | Deadlines and retries follow §6.7: `message_start` within 10 s; the Claude call within 60 s (Ask) and 30 s (summary); one retry only before `message_start` and only with enough time left; none after output. | Fault injection for 529, a timeout before output and a timeout mid-stream. | 09_C4 D8; §6.7 |
-| REQ-C4-13 | MUST | M3 | `ask_concurrent` = 1 is enforced by an UNLOGGED `inflight_leases` row that expires at the deadline plus 10 s. At most 6 Claude streams per VM, configurable; beyond that, 503 `service-unavailable`. | Two concurrent Asks from one account: the second gets 429. A killed turn's lease lapses. The seventh concurrent stream gets 503. | 09_C4 D8; 17_F2; §6.7 |
-| REQ-C4-14 | MUST | M3 | Summaries follow §6.8: input ≤ 3,000 tokens; `low`; ≤ 90 words; one stricter regeneration on a gate failure; negative states `unsummarizable` and `failed` (7 days) with no text; cache hits and negatives served without a budget check. | A fake model copying a 12-word span twice gives 409 `quality_gate_failed` with no text cached and no third call on a retry. `NO_SUMMARY` is cached negatively. | 09_C4 D11; §6.8 |
+| REQ-C4-13 | MUST | M3 | `ask_concurrent` = 1 is enforced by an UNLOGGED `inflight_leases` row that expires at the deadline plus 10 s, and `summary_concurrent` = 1 by another. At most 6 Claude streams per VM, configurable; beyond that, 503 `service-unavailable`. | Two concurrent Asks, or two generating summaries, from one account: the second gets 429. A killed turn's lease lapses. The seventh concurrent stream gets 503, also while a summary is in its second generation. | 09_C4 D8; 17_F2; §6.7 |
+| REQ-C4-14 | MUST | M3 | Summaries follow §6.8: input ≤ 3,000 tokens; `low`; ≤ 90 words; one stricter regeneration on a gate failure; negative states `unsummarizable` and `failed` (7 days) with no text; cache hits and negatives served without a budget check; a 409 after the request's own paid call keeps the `summary_daily` unit. | A fake model copying a 12-word span twice, and one copying 18 words over two lines, give 409 `quality_gate_failed` with no text cached and no third call on a retry. `NO_SUMMARY` is cached negatively. Each of those uses one unit; a cached negative uses none. | 09_C4 D11; §6.8 |
 | REQ-C4-15 | MUST | M3 | A summary is served only while valid (`body_sha256`, model, prompt and guard versions match, and the document is LLM-eligible). Material re-capture, suppression, `ai_off`, `summary_disabled`, `crawl_blocked` and outlet tightening delete it in their own transaction. A version bump invalidates lazily, and a nightly sweep deletes without regenerating. No read path generates. | Fixtures for each trigger; a cosmetic re-capture keeps the summary; the sweep makes zero fake-client calls. | 09_C4 D11; §6.8 |
 | REQ-C4-16 | MUST | M3 | Before every call, §6.9's worst case (system prefix at the cache-write price, other input at the input price, `max_tokens` at the output price) is reserved against `llm_month`, `llm_day` and `variable_month` in one all-or-nothing transaction. | A concurrency test at a budget edge never exceeds a cap; a partial-row failure rolls back. | 09_C4 D12; §6.9 |
 | REQ-C4-17 | MUST | M3 | Settlement is from `usage` per §6.9, with thinking inside `output_tokens` and the cache read and write terms. `spend_calls` stores input, output, thinking, cache read and write, `stop_reason`, `refusal_category`, `prompt_version`, `effort`, `feature` (the route) and the pack's document ids with `ai_input`, and no prompt text. Failure cases settle per §6.9's table. | A unit test against recorded `usage` objects (§6.9's check values) reproduces the costs to the micro-dollar; a canary token never appears in `spend_calls`. | 09_C4 D12; 17_F2 X15; §6.9 |
-| REQ-C4-18 | MUST | M3 | Prices live in a versioned configuration table keyed by model id (input, 5-minute write, 1-hour write, cache read, output). Startup refuses a configured model without a price row. | A configuration test; a price change writes an audit row (REQ-B2-05). | 09_C4 D12; §6.1 |
-| REQ-C4-19 | MUST | M3 | Quotas are per account: `ask_daily` 3, `summary_daily` 10, `ask_concurrent` 1, read from configuration (Part 10 §10.5). Ask takes `search_daily` at admission and `ask_daily` only when Claude is about to be called, refunded if the reservation fails. | Quota tests per §6.10's sequence; a two-keys-one-account test. | 09_C4 D13; 18_F3; Q-55; §6.10 |
-| REQ-C4-20 | MUST | M3 | Daily pacing sets `llm_day.cap = floor(1.5 × remaining_month ÷ days_left)` at 00:00Z and on cap changes. A failed reservation on either row gives 503 `llm-budget-exhausted` with `retry_after` and `quota_reset`. Search, reads and summary cache hits are unaffected. | A clock-fixture test across a month boundary; the REQ-B1-28 suite with the budget at 0. | 09_C4 D14; §6.10 |
-| REQ-C4-21 | MUST | M3 | A feature is `suspended` in EP-15 and the console while either LLM row's headroom is below the feature's standard worst case (Ask $0.097, summary $0.047, derived from configuration). It resumes automatically. | With headroom set between the two values, Ask is suspended and summaries are not. | 09_C4 D14; §6.10 |
+| REQ-C4-18 | MUST | M3 | Prices live in a versioned configuration table keyed by model id (input, 5-minute write, 1-hour write, cache read, output). Startup refuses a configured model without a price row, and any configured fallback model (Q-52). | A configuration test; a price change writes an audit row (REQ-B2-05). | 09_C4 D12; §6.1 |
+| REQ-C4-19 | MUST | M3 | Quotas are per account: `ask_daily` 3, `summary_daily` 10, `ask_concurrent` 1, `summary_concurrent` 1, read from configuration (Part 10 §10.5). Ask takes `search_daily` at admission and `ask_daily` only when Claude is about to be called, refunded if the reservation fails. | Quota tests per §6.10's sequence; a two-keys-one-account test. | 09_C4 D13; 18_F3; Q-55; §6.10 |
+| REQ-C4-20 | MUST | M3 | Daily pacing sets `llm_day.cap = floor(1.5 × remaining_month ÷ days_left)` at 00:00Z and on cap changes. A failed reservation on any of the three rows gives 503 `llm-budget-exhausted` with `retry_after` and `quota_reset`. Search, reads and summary cache hits are unaffected. | A clock-fixture test across a month boundary; the REQ-B1-28 suite with the budget at 0. | 09_C4 D14; §6.10 |
+| REQ-C4-21 | MUST | M3 | A feature is `suspended` in EP-15 and the console while the headroom of `llm_day`, `llm_month` or `variable_month` is below the feature's standard worst case (Ask $0.097, summary $0.047, derived from configuration), or the vendor block is set. It resumes automatically. | With any one row's headroom set between the two values, Ask is suspended and summaries are not. | 09_C4 D14; §6.10 |
 | REQ-C4-22 | MUST | M4c | The Anthropic key belongs to a dedicated workspace whose spend limit is `llm_month` + 10% ($22; Part 09 §9.2). A vendor usage-limit 400 or `enforced_spend_limit_reached` sets `llm_vendor_block` and gives 503 `llm-budget-exhausted` until cleared or the month turns, and alerts. | A fake 400 with the usage-limit message flips the block and alerts; a deploy-checklist item for the workspace limit. | 09_C4 D14; §6.10 |
 | REQ-C4-23 | MUST | M3 | Prompt-injection fixtures leave behavior unchanged: instructions in a body, a headline and a description, a question asking for the system prompt, and a question asking for verbatim text. No output contains the fixtures' marker strings, and every served unit passes the gate. | Recorded-response tests in CI. Live runs of the same fixtures sit in Part 10's answer set within Q-27's budget. | 09_C4 D10; §6.11 |
 | REQ-C4-24 | MUST | M3 | No prompt text, article text, thinking or Ask answer text is logged or persisted. The exceptions are the summary cache and the 24-hour idempotency record. Logs carry counts, ids, tokens and timings. | A canary body token and a canary question are absent from logs, `spend_calls` and metrics after a full Ask and a summary (the question is allowed in the request log alone, Q-28). | 09_C4; Q-28, Q-65; §6.11 |
 | REQ-C4-25 | SHOULD | M4c | Metrics and alerts: cost per call by route, tokens (thinking split), time to first sentence, gate drops by reason, the `max_tokens` stop rate (alert above 1%), the `model_declined` rate (alert above 0.5%), the cache hit rate, `llm_month` at 50%, 80% and 100%, and orphaned settlements. | The dashboard and alert policy exist in the monitoring code (Part 09 §9.11); a synthetic Ask moves each metric. | 09_C4 D14; §6.13 |
-| REQ-C4-26 | MUST | M3 | Refusal fallback is off by default (`llm.fallback_models = []`). When configured, it uses the array form with named models only, reserves primary plus fallback at their own prices, and settles from `usage.iterations`. | A configuration test; a recorded fallback response settles both attempts. | 09_C4 D15; Q-52; §6.6 |
+| REQ-C4-26 | MAY | M3 | Refusal fallback is off (`llm.fallback_models = []`) and not built. After an operator ruling it may be added: the array form with named models only, a reservation of primary plus fallback at their own prices, and settlement from `usage.iterations`. | If added, a configuration test and a recorded fallback response that settles both attempts. | 09_C4 D15; Q-52; §6.6 |
 | REQ-C4-27 | MUST | M3 | Before public launch, on Part 10's answer set at the shipped configuration: verbatim drops ≤ 2% of answer units, number drops ≤ 1%, `max_tokens` stops ≤ 1%, and line-protocol compliance ≥ 99%. Otherwise the prompt is revised (a new `prompt_version`) and re-measured. | The committed report for the shipped `prompt_version`. | 09_C4; Q-53; §6.13 |
 | REQ-C4-28 | MUST | M3 | CI tests run against a fake Claude client replaying recorded event streams: thinking blocks, text deltas split mid-word, sentinels, refusals before and after output, `max_tokens`, 529 and mid-stream disconnects. CI makes no network call. | The test suite runs with network egress blocked. | 09_C4; §6.13 |
 | REQ-C4-29 | SHOULD | M4c | A monthly reconciliation compares the ledger's `claude` total (provider `anthropic`) with the workspace's Console spend and records both in the operations log. Drift above 10% opens an incident. | A runbook entry and the first month's record. | 09_C4 D12; §6.13 |
 | REQ-C4-30 | MUST | spec | The synthesis applies 09_C4 open question 3's amendments to the B1 and C1 contracts. | Parts 01 and 03 show them (§6.14). | 09_C4; §6.14 |
 | REQ-C4-31 | MUST | M3 | Teaser-only documents (wire, paywall, extraction failures) never enter an Ask pack or a summary (Q-33), not even by headline and teaser. | An AP-dateline fixture's headline and teaser never reach the fake client. | 09_C4 D2; Q-33; 15_E1 D2; §6.2 |
-| REQ-C4-32 | MUST | M3 | The AI marker and model id (REQ-B2-33) and `provenance` (`derivation: generated`, `method_kind: llm`) are set on every summary and Ask turn from the model that actually served it. | A contract test, including a recorded fallback response. | 09_C4 D15; §6.12 |
+| REQ-C4-32 | MUST | M3 | The AI marker and model id (REQ-B2-33) and `provenance` (`derivation: generated`, `method_kind: llm`) are set on every summary and on every Ask turn that called Claude, from the model that actually served it; a turn without a call has `ai_generated: false` and `model: null`. | A contract test, a turn without a call included. | 09_C4 D15; S-112; §6.12 |
 
 ### Withdrawn
 
@@ -4968,12 +5061,13 @@ None.
 This part defines how a saved query becomes matches, how matches reach a webhook or a poller, and how the MCP server is
 built. The wire objects, routes and headers are Part 01 §1.12 (monitors) and §1.14 (MCP); this part holds the behavior
 behind EP-08 to EP-14, EP-18 and WH-1. Base note: 10_C5, amended by 16_F1, 17_F2 and 18_F3. "O1" marks a point no note
-settles, decided here inside the existing scope.
+settles, decided here inside the existing scope; "O2" one that the review decided.
 
 **Owned here:** the rules of `monitors`, `monitor_matches` and `webhook_deliveries` (columns in 0001 only, Part 03
 §3.2); the `instance_state` keys `monitor_eval_through` and `monitor_eval_at`; the webhook master and `cursor_key` in
 `es-app-keys` (Part 09 §9.8); the URL-guard reason codes; the notices `monitor-preview` and
-`monitor-match-cap-reached`; the limits `monitors_active` and `monitors_global`; the MCP tool names.
+`monitor-match-cap-reached`; the limits `monitors_active`, `monitors_per_account` and `monitors_global`; the MCP tool
+names.
 
 | Build seam | Content |
 |---|---|
@@ -4983,7 +5077,7 @@ settles, decided here inside the existing scope.
 | M4a.4 | outbox, signing, retries, suspension (§7.4, §7.5) |
 | M4a.5 | MCP transport, authentication, catalog, errors, limits (§7.9, §7.10, §7.13) |
 | M4a.6 | MCP rendering, `ask_news`, resources, footprint (§7.10 to §7.12) |
-| M4c.7 | θ calibration and the hosted-client run on the deployed service (§7.1, §7.13) |
+| M4c.7 | the hosted-client run on the deployed service (§7.13); the θ run (§7.1) here or after opening |
 
 Monitors never call Claude. A card in a match carries a summary only if one is already cached (Part 06 §6.8).
 
@@ -5033,7 +5127,7 @@ monitor whose leg is pending matches nothing until it fills.
 | Check | 100 semantic-only matches at θ are graded by the Luna labeler (Part 10 §10.8); precision is the share at grade ≥ 2. Documents that deny AI use are neither judged nor sent (Part 10 §10.15). Reported as model-labelled, not human-validated |
 | Adjust | precision below 0.7: raise θ by 0.02 and check again |
 | Gate | GATE-G3 (Part 11 §11.9): precision ≥ 0.7, or `semantic` monitors stay refused |
-| When | at M4c.7, before public launch; the calibration report is committed |
+| When | once the backfill is done, at M4c.7 or after opening (O2): opening does not wait for it. The calibration report is committed when θ is set |
 
 A new embedding space needs its own θ; until that is set the leg is off in that space. **Space migration:** the
 migration of Part 05 §5.3.6 embeds every monitor's `q` in the new space (about 25 tokens each) before the switch and
@@ -5051,7 +5145,7 @@ the number of monitors.
 | Element | Rule |
 |---|---|
 | Schedule | job kind `monitors_eval`, natural key the UTC minute, every 60 s, in the single `monitors` slot (Part 03 §3.8). It loops over windows until it has caught up |
-| Evaluated monitors | `active`, and `suspended` with reason `webhook_failing`. Never `paused`, `account_suspended` or `secret_reset_required` |
+| Evaluated monitors | `active`, and `suspended` with reason `webhook_failing`. Never `paused`, `account_suspended` or `secret_reset_required`, nor any monitor of a suspended account |
 | Window | documents with `ingest_seq` in `(lo, hi]`. `lo` = `monitor_eval_through`; `hi` = min(clock, `lo` + max(32, ⌊250,000 ÷ evaluated monitors⌋)). 250,000 pairs is about 0.6 s (derived) |
 | No evaluated monitor | `hi` = clock and nothing is matched (O1) |
 | Transaction | one per window, `REPEATABLE READ` read-write. Its first statement is the job fence (Part 03 §3.8), so the clock, documents and monitors come from one snapshot |
@@ -5074,8 +5168,9 @@ WITH new_window AS MATERIALIZED (
 ), evaluated_monitors AS MATERIALIZED (
   SELECT m.*, CASE WHEN m.day_match_date = (now() AT TIME ZONE 'UTC')::date
                    THEN m.day_match_count ELSE 0 END AS used_today
-  FROM monitors m
-  WHERE m.status = 'active' OR (m.status = 'suspended' AND m.status_reason = 'webhook_failing')
+  FROM monitors m JOIN accounts a USING (account_id)
+  WHERE a.status = 'active'
+    AND (m.status = 'active' OR (m.status = 'suspended' AND m.status_reason = 'webhook_failing'))
 ), pairs AS (
   SELECT m.monitor_id, m.retrieval, m.collapse_syndicated, m.used_today,
          n.document_id, n.ingest_seq, n.syndication_group_id,
@@ -5156,6 +5251,7 @@ It took 0.05 s for one monitor over a day of documents (measured, 10_C5 F13).
 |---|---|---|---|---|
 | `monitors_active` per account | 3 (Part 10 §10.5) | assumed | EP-08; resume; re-activation; EP-14 that re-activates | 403 `resource-limit-reached`, `limit: "monitors_active"`, `max` |
 | `monitors_global`, active over all accounts | 5,000 (Part 10 §10.5) | derived: at most 6 VM CPU-minutes a day | same | 403 `resource-limit-reached`, `limit: "monitors_global"`, `max` |
+| `monitors_per_account`, every state together | 20 (Q-74; Part 10 §10.5) | ruled | EP-08 | 403 `resource-limit-reached`, `limit: "monitors_per_account"`, `max` |
 | Matches per monitor and UTC day | 200 (`monitor_matches_daily`) | derived: 16.9 per 1,000 documents, above the head-match p90 of 8.3 | sweep | dropped, with the notice |
 | Dry run | at most 200 matches in 24 h | derived | EP-08, EP-11 | 400 `invalid-request` |
 | Match retention | 30 days | derived | purge (Part 03 §3.6) | an older cursor is `invalid-cursor` (§7.7) |
@@ -5165,9 +5261,10 @@ It took 0.05 s for one monitor over a day of documents (measured, 10_C5 F13).
 | Delivery timeouts | connect 5 s, total 10 s, response body read ≤ 64 KiB | assumed | sender | a failed attempt |
 | Writes and polls | `read_daily`, `rate_minute` (Part 01 §1.13) | — | admission (Part 08 §8.6) | 429 |
 
-The first three live in `config/quotas.toml`; the rest are application settings. Only `active` monitors count toward the
-two caps. `monitors_active` is exact: it is counted under a lock on the account row in the creating or activating
-transaction. `monitors_global` is a plain count and may overshoot by the requests in flight (O1).
+The first four live in `config/quotas.toml`; the rest are application settings. Only `active` monitors count toward
+`monitors_active` and `monitors_global`; every stored monitor counts toward `monitors_per_account`. The two per-account
+limits are exact: they are counted under a lock on the account row in the creating or activating transaction.
+`monitors_global` is a plain count and may overshoot by the requests in flight (O1).
 
 *Revisit:* more than 10% of creates refused as too broad, or match storage above 2 GB.
 
@@ -5177,13 +5274,13 @@ transaction. `monitors_global` is a plain count and may overshoot by the request
 |---|---|---|---|---|
 | `active` | null | yes | yes | pause, suspension, delete |
 | `paused` | null | no | no; open deliveries are held | resume |
-| `suspended` | `webhook_failing` | yes | no; open deliveries were cancelled | a successful ping |
+| `suspended` | `webhook_failing` | yes, while the account is active | no; open deliveries were cancelled | a successful ping |
 | `suspended` | `secret_reset_required` | no | no; open deliveries were cancelled | EP-14 |
 | `suspended` | `account_suspended` | no | no; open deliveries are held | account unsuspension |
 
 | Event | Guard, in order | Effect |
 |---|---|---|
-| Create (EP-08) | URL guard (§7.6); `query_tsq`; embedding (§7.1); dry run; both caps | row inserted `active` with `watch_from` = clock; `secret_version` = 1 and `secret_prefix` for a webhook monitor; the secret is returned once. A refusal stores nothing. No ping is sent |
+| Create (EP-08) | URL guard (§7.6); `query_tsq`; embedding (§7.1); dry run; the three monitor limits of §7.3 | row inserted `active` with `watch_from` = clock; `secret_version` = 1 and `secret_prefix` for a webhook monitor; the secret is returned once. A refusal stores nothing. No ping is sent |
 | Query change (EP-11) | `query_tsq`; embedding; dry run | the whole `query` is replaced; `watch_from` = clock; existing matches stay |
 | Pause (EP-11) | `active` | frozen fields (§7.2); open deliveries are held, because the claim needs `active` |
 | Resume (EP-11) | `paused`; both caps | `watch_from` = clock (no backfill); held deliveries continue |
@@ -5192,8 +5289,8 @@ transaction. `monitors_global` is a plain count and may overshoot by the request
 | `channel` webhook → poll | `active` or `paused` (else 400, O1) | `webhook_url`, `secret_prefix`, `prev_secret_valid_until` and failure state cleared; open deliveries `cancelled` (O1) |
 | Delivery failure threshold, or a 410 (§7.5) | `active` | `suspended`, `webhook_failing`; pending deliveries `cancelled`; a console banner (Part 08 §8.8) |
 | Re-activate: EP-11 `status: "active"`, a new `webhook_url`, or both, on `webhook_failing` | URL guard; both caps; a signed ping answered 2xx | `active`; `outbox_through` = newest `match_seq`; failure state cleared |
-| Account suspended (Part 08 §8.12) | — | its `active` and `webhook_failing` monitors become `suspended`, `account_suspended`, with frozen fields (§7.2); `paused` and `secret_reset_required` ones are already silent and keep their state (O1) |
-| Account unsuspended | — | `account_suspended` monitors become `active` with `watch_from` = clock and, on a webhook, `outbox_through` = newest `match_seq`. Failure state is kept, so one still failing is suspended again by §7.5 |
+| Account suspended (Part 08 §8.12) | — | its `active` monitors become `suspended`, `account_suspended`, with frozen fields (§7.2). `webhook_failing`, `paused` and `secret_reset_required` ones keep their state and are silent: the sweep skips a suspended account (O2) |
+| Account unsuspended | — | `account_suspended` monitors become `active` with `watch_from` = clock and, on a webhook, `outbox_through` = newest `match_seq`, so at most as many are active as before and the cap holds. Their failure state is kept, so one still failing is suspended again by §7.5. `webhook_failing` ones stay so, with `watch_from` = clock, until a successful ping |
 | Webhook master replaced (§7.5) | — | every webhook monitor becomes `suspended`, `secret_reset_required`, with frozen fields; open deliveries `cancelled` |
 | EP-14 on `secret_reset_required` | both caps | new secret; `active` without a ping; `watch_from` = clock; `outbox_through` = newest `match_seq` (O1) |
 | Delete (EP-12), account deletion | — | matches and deliveries cascade; an attempt in flight finishes and its outcome update touches no row |
@@ -5650,10 +5747,10 @@ with the probe record of Part 09 §9.9. The two revisit switches of §7.10 and �
 | REQ-C5-02 | MUST | M4a | Evaluation is one fenced global sweep every 60 s (§7.2): windows of at most ⌊250,000 ÷ monitors⌋ documents (at least 32), one `REPEATABLE READ` transaction each, `match_seq` = `ingest_seq`, and the cursor `instance_state.monitor_eval_through` (with `monitor_eval_at`) advanced in the same transaction. No per-monitor jobs. | A worker killed mid-window leaves no duplicate and no gap; concurrent publishers give matches in commit order; `jobs` rows a day are the same at 10 and 1,000 monitors. | 10_C5 D2; 17_F2 X8 |
 | REQ-C5-03 | MUST | M4a | Matches are unique on (monitor, document). With `collapse_syndicated` on (the default), one match per syndication group within retention. | A 20-outlet fixture gives 1 match, or 20 with `false`; a re-embedded document adds nothing. | 10_C5 D2, D3 |
 | REQ-C5-04 | MUST | M4a | At most 200 matches per monitor per UTC day (configurable), in arrival order. The excess is counted and reported with `monitor-match-cap-reached`. | A broad fixture stops at the cap; the notice carries the dropped count. | 10_C5 D3 |
-| REQ-C5-05 | MUST | M4a | EP-08, and EP-11 with a new `query`, dry-run over the last 24 h (§7.3): above the cap, 400 with `invalid_params` on `query.q`; otherwise the notice `monitor-preview`. | Fixture tests; the dry run takes ≤ 0.25 s on a 12,000-document CI fixture. | 10_C5 D3 |
-| REQ-C5-06 | MUST | M4a | θ is set per embedding space by §7.1's procedure and checked on 100 semantic-only matches labeled under Part 10 §10.8 (precision ≥ 0.7; model-labelled, not human-validated). While it is unset, `semantic` is refused and `hybrid` is lexical with `retrieval-degraded`. | A configuration test with θ unset; a calibration report committed before public launch (M4c.7). | 10_C5 D1; 18_F3 D4; S-108 |
+| REQ-C5-05 | MUST | M4a | EP-08, and EP-11 with a new `query`, dry-run over the last 24 h (§7.3): above the cap, 400 with `invalid_params` on `query.q`; otherwise the notice `monitor-preview`. | Fixture tests; on a 12,000-document CI fixture the dry run's plan node types match, and its shared-buffer count stays within 25% of, a committed baseline. Its time is reported by the M4c.7 benchmark. | 10_C5 D3 |
+| REQ-C5-06 | MUST | M4a | θ is set per embedding space by §7.1's procedure and checked on 100 semantic-only matches labeled under Part 10 §10.8 (precision ≥ 0.7; model-labelled, not human-validated). While it is unset, `semantic` is refused and `hybrid` is lexical with `retrieval-degraded`. | A configuration test with θ unset; when θ is set, its committed calibration report. | 10_C5 D1; 18_F3 D4; S-108; §7.1 |
 | REQ-C5-07 | MUST | M4a | The query embedding is made once per create or query change and stored with its `space_id`. A space migration re-embeds every monitor before the switch. A Voyage failure at create leaves the semantic leg pending, with a notice. | Fake-Voyage tests; zero Voyage calls during evaluation. | 10_C5 D1, D4 |
-| REQ-C5-08 | MUST | M4a | The states and transitions of §7.4. | A state-machine test over every row of §7.4's event table. | 10_C5 D4 |
+| REQ-C5-08 | MUST | M4a | The states and transitions of §7.4. | A state-machine test over every row of §7.4's event table; suspending and unsuspending an account with 3 active and 3 `webhook_failing` monitors leaves 3 and 3, and no document of the suspended time is matched. | 10_C5 D4; §7.4 |
 | REQ-C5-09 | MUST | M4a | Deliveries per §7.5: outbox rows of ≤ 25 matches; one in flight per monitor, oldest first; a lease; the payload built at each attempt from listable documents; `cancelled` when empty; the fixed header set; never `q` or `name`. | Ordering under 4 slots; a removal between attempts drops that match; a canary `q` never appears (Part 11 §11.5). | 10_C5 D5 |
 | REQ-C5-10 | MUST | M4a | Secrets and signatures per §7.5, including the 24 h dual signature and the master-leak procedure. | §7.5's test vector byte for byte; an overlap test verifies both entries; a leak drill gives `secret_reset_required`. | 10_C5 D6 |
 | REQ-C5-11 | MUST | M4a | The retry ladder of §7.5: 6 attempts with ±20% jitter, `Retry-After` honored up to 24 h, redirects as failures, then `dropped`. | A fake-clock schedule test; a 302 to the metadata address is not followed. | 10_C5 D7 |
@@ -5661,7 +5758,7 @@ with the probe record of Part 09 §9.9. The two revisit switches of §7.10 and �
 | REQ-C5-13 | MUST | M4a | The static URL rules of §7.6 at EP-08, EP-11 and every attempt. | A table test: user info, port 22, IP literals (decimal, hex, octal, IPv6), `localhost`, `*.internal`, a trailing dot, `episteme.live`, a 2,049-character URL. | 10_C5 D8 |
 | REQ-C5-14 | MUST | M4a | At send, §7.6 resolves once, refuses if any address fails `allowed(ip)`, connects to the pinned address with SNI and certificate checks on the hostname, ignores proxy variables and never follows redirects. | §7.6's address table (NAT64, IPv4-compatible, mapped, multicast, 6to4, Teredo); a rebinding fake resolver; a trustme pinning test; `HTTPS_PROXY` has no effect. | 10_C5 D8 |
 | REQ-C5-15 | MUST | M4a | EP-13 per §7.7: a signed `match_seq` cursor, `resume_after` rules that never skip, the 30-day `issued_at` check, removed documents hidden. | An ingest-and-poll test over three sweeps; an empty page, then new matches; a cursor 31 days old gives `invalid-cursor`. | 10_C5 D9; S-78 |
-| REQ-C5-16 | MUST | M4a | The limits of §7.3 live in configuration. | A configuration snapshot; one refusal test per limit. | 10_C5 D10 |
+| REQ-C5-16 | MUST | M4a | The limits of §7.3 live in configuration. An account holds at most 20 monitors in every state together. | A configuration snapshot; one refusal test per limit; the 21st monitor is refused with `limit: "monitors_per_account"` whatever the states of the other 20. | 10_C5 D10; Q-74 |
 | REQ-C5-17 | SHOULD | M4a | Metrics per §7.8: evaluation lag (`ingest_clock.seq − monitor_eval_through`), sweep duration, pairs checked, matches, deliveries by outcome, suspended monitors. Alert when the lag lasts over 15 min or a window takes over 30 s. | The alert policy of Part 09 §9.11 names them; a soak test reports them. | 10_C5 D2 |
 | REQ-C5-18 | MUST | spec | The synthesis applies the contract and schema deltas of 10_C5 section 5 (§7.14). | The spec and 0001 carry them; the contract tests of Part 01 are written against them. | 10_C5 section 5 |
 | REQ-C5-19 | MUST | M4a | The MCP server per §7.9: exact pins, the low-level `Server`, a stateless session manager with SSE, a 16,384-byte body limit, host and origin allow-lists, an exact `POST /v1/mcp` route. | The probes of 10_C5 F4 as tests: GET and DELETE 405 in both eras, 413, a bad `Origin` 403. | 10_C5 D11 |
@@ -5674,7 +5771,7 @@ with the probe record of Part 09 §9.9. The two revisit switches of §7.10 and �
 | REQ-C5-26 | MUST | M4a | Footprint budgets on a committed fixture (o200k proxy): 10-hit `search_news` `content` mean ≤ 1,500 and p95 ≤ 1,800 tokens; `tools/list` ≤ 6,500. | A CI test computes both. | 10_C5 D13, D14 |
 | REQ-C5-27 | MUST | M4a | The error mapping of §7.10. | One test per row. | 10_C5 D15 |
 | REQ-C5-28 | MUST | M4a | `ask_news` per §7.12: progress stages with a token, keep-alive without, a 90 s deadline, and a disconnect that cancels the Claude call. | A fake streaming LLM: progress seen; a socket closed at 1 s cancels the fake stream (10_C5 F6's method); the deadline fires. | 10_C5 D16; 16_F1 D6 |
-| REQ-C5-29 | MUST | M4a | The limits of §7.13. Ledger rows carry `surface = mcp`; `tools/list` and `server/discover` count against `rate_minute`, unmetered. | Ledger parity with REST; a mixed REST and MCP rate test. | 10_C5 D17 |
+| REQ-C5-29 | MUST | M4a | The limits of §7.13. Ledger rows carry `surface = mcp`; which methods count against `rate_minute` is §7.9's list, and which are unmetered is §7.13's. | Ledger parity with REST; a mixed REST and MCP rate test. | 10_C5 D17 |
 | REQ-C5-30 | SHOULD | M4c | After deploy, a hosted MCP client connects directly, lists the tools and calls `search_news`, and the run records whether the host shows `outputSchema` and `structuredContent` to the model. | The record of §7.13, kept with REQ-F1-25's probe record. | 10_C5 D11; 16_F1; S-85 |
 | REQ-C5-31 | SHOULD | M4a | The resource template `episteme://v1/documents/{document_id}` is read through EP-02; list results carry no `resource_link`. | REQ-B1-41's tests; a rendering test. | 10_C5 D13 |
 
@@ -5686,8 +5783,8 @@ None: no id of this part is void.
 
 | Item | State | Resolved at |
 |---|---|---|
-| θ and its precision | unset; needs real Voyage vectors after H3 | M4c.7; GATE-G3 |
-| Hybrid recall on body-only topics | unmeasured; stand-in: "school board" 43 full-body matches against 0 on the head (10_C5 F14) | M4c.7, with θ (Part 10 §10.9) |
+| θ and its precision | unset; needs real Voyage vectors after H3 | M4c.7 or after opening; `semantic` monitors are refused until then |
+| Hybrid recall on body-only topics | unmeasured; stand-in: "school board" 43 full-body matches against 0 on the head (10_C5 F14) | with θ (Part 10 §10.9) |
 | Match volume per monitor (46 a day; the cap of 200) | measured on title bigrams and 30 hand-written queries, not on users' monitors | 30 days after launch (Part 10 §10.1) |
 | Sweep cost on the VM | 2.2–2.9 µs a pair on a laptop, doubled for the VM (derated) | M4c, Part 10 §10.13 |
 | Whether a host shows `outputSchema` or `structuredContent` to the model | UNVERIFIED (10_C5 OQ2) | M4c.7, §7.13 |
@@ -5702,7 +5799,8 @@ This part defines who may use the service and how use is counted: GitHub sign-in
 the console, the legal pages, and the operator's account commands.
 
 **Sources:** 11_C6 (base); 16_F1 D5, D7, D8, D10, D12 and 17_F2 D1 (amendments); 15_E1 D2 (stages); Q-34, Q-35, Q-38 to
-Q-40, Q-42, Q-47 to Q-49, Q-55, Q-65, Q-72. "O1" marks a point no note settles, decided by the synthesis.
+Q-40, Q-42, Q-47 to Q-49, Q-55, Q-65, Q-72 to Q-74. "O1" marks a point no note settles, decided by the synthesis; "O2"
+one decided by the review.
 
 **Code homes** (layout: Part 11 §11.3): `es/shell/` (oauth, sessions, csrf, keys, limits, admission, metering, usage,
 accounts, legal), `es/api/registry.py` (the endpoint registry), `es/vendors/` (the GitHub client), `es/console/`
@@ -5909,7 +6007,7 @@ Authentication does not wait for the daily job: it refuses `expires_at ≤ now()
 | Reveal | The secret appears once, in the POST response itself under `no-store`. There is no redirect, so it is never in a URL. |
 | Rotate | `active`, unexpired keys of a non-suspended account. One transaction: insert the successor (same name, scopes, `expires_at`), then `UPDATE … SET status = 'rotating' … WHERE key_id = $k AND status = 'active'`; 0 rows rolls back. Charges `key_mint`. The successor counts toward `keys_active`; the rotating key does not. |
 | Grace | Both keys work for 7 days. Responses to the old key carry `credential-rotating` (§8.8). The keys page shows each key's last use and calls a day. |
-| Revoke | Mirrored synchronously to the journal (Part 03 §3.11): if the mirror write fails, the console action fails and says so. Effective on the next request. |
+| Revoke | Mirrored synchronously to the journal (Part 03 §3.11): if the mirror write fails, the console action fails and says so, and the operator has `--mirror-later` (§8.12). Effective on the next request. |
 | Expire | Within 7 days of `expires_at`, responses carry `credential-expiring`. |
 | Last use | `last_used_at`, at most once a minute, inside settlement (§8.6). |
 | Scopes | Immutable; a change is a new key. |
@@ -5963,7 +6061,8 @@ and before the 400 is sent, so a flood still reaches no SQL (O1).
 
 **Mirror failure.** A revocation whose synchronous mirror write fails rolls back (Part 03 §3.11) and alerts. The GitHub
 endpoint then answers 503, so GitHub retries. A URL key still gets its 400, whose `detail` claims a revocation only when
-one happened. The report form answers as always, and the operator revokes by hand (RB-6, Part 09 §9.13) (O1).
+one happened. The report form answers as always. The operator revokes with `es-admin key revoke --mirror-later`, or
+suspends the account first, which needs no mirror write and stops every key at once (RB-6, Part 09 §9.13) (O1, O2).
 
 **Log redaction.** Before any log line or error report is written:
 
@@ -6003,6 +6102,7 @@ only inside a `rate_limits` subject, as an HMAC.
 |---|---|---|
 | Failed authentication | 30 a minute, then 429 for 60 s | every 401 with a credential |
 | Unauthenticated `/v1` | 60 a minute | requests with no credential, EP-16 and EP-17 included |
+| Anonymous pages (O2) | 60 a minute | requests without a session for HTML, feeds and static files |
 | `/auth/*` | 20 per 10 minutes | all requests |
 | Public form POSTs | 5 an hour | `/legal/*` forms and `/keys/report-leak` only; session forms are bounded by `key_mint` (O1) |
 | 4xx responses | 120 a minute | every 4xx except a 429 made by L1b or L2, which would extend itself (O1) |
@@ -6098,7 +6198,9 @@ WHERE key_id = (SELECT key_id FROM u)
 |---|---|
 | JSON response | settle after the handler, before the body is sent |
 | SSE response | settle at stream close; a client disconnect still settles and counts |
-| Non-2xx outcome | refund every daily unit taken, write no event. No endpoint is excepted: a cached negative summary (409) passes step 11 on `read_daily` and is refunded |
+| Non-2xx outcome | refund every daily unit taken, write no event; a cached negative summary (409) is refunded too. The next two rows are the exceptions |
+| 409 after the request's own paid summary call (Part 06 §6.8; O2) | keep the `summary_daily` unit; an event with status 409 and quota `summary_daily`, which the rebuild counts |
+| `rerank_daily`, on any outcome (O2) | given back only when the rerank left no `settled` `spend_calls` row (Part 05 §5.11.1), because the rebuild counts settled rows |
 | SSE stream that ends in an `error` event | settled as that problem's status, so it is refunded (O1) |
 | Ask refusal (2xx) | counts as Part 06 §6.10 states |
 | Idempotent replay | an event of class `unmetered` under the endpoint's own id, `units = 0`, `quota = NULL`; no daily charge (O1) |
@@ -6274,7 +6376,7 @@ there is no crawler (Q-42). `/legal` and `/coverage` explain CC-NEWS and how a p
 | Form | `kind` | Notes |
 |---|---|---|
 | `/legal/notice` | `dmca_notice` | the §512(c)(3)(A) elements go to `statements`; the completeness check is Part 02 §2.9's |
-| `/legal/publisher-request` | `publisher_request` | domain control by DNS TXT at `_episteme-search.<domain>`, or by email from the domain, recorded in `verification` |
+| `/legal/publisher-request` | `publisher_request` | domain control by DNS TXT at `_episteme-search.<domain>`, recorded in `verification`. Email from the domain suffices for single URLs only, when its headers show a DMARC pass; a host, a path prefix or `crawl_blocked` needs the token (Part 02 §2.9; O2) |
 | `/legal/report-ai-output` | `ai_output_report` | the request id or URL goes to `target_urls` or `notes` |
 | by email, entered by the operator | `privacy_request`, `other` | `es-admin legal add` |
 
@@ -6294,7 +6396,7 @@ column is missing from it.
 |---|---|---|
 | `accounts` | account id, GitHub id, GitHub login, created, last sign-in, terms version and time, eligibility time, status, suspension time and reason, plan | while the account exists |
 | `api_keys` | key id, SHA-256 of the key, prefix, name, scopes, status, created, last used (minute precision), expiry, grace end, revoked time and reason, successor | while the account exists |
-| `console_sessions` | SHA-256 of the token, account id, created, last seen, expiry | at most 8 hours |
+| `console_sessions` | SHA-256 of the token, account id, created, last seen, expiry | at most 8 hours, then until the next 15-minute purge |
 | `usage_events` | call id, account and key ids, time, endpoint id and class, units, status, latency, API version, surface, quota class; no query text, no IP | 35 days |
 | `usage_daily` | per day, account, key and endpoint class: calls, units | 13 months |
 | `quota_counters` | per account, quota and day: units used | 35 days |
@@ -6325,31 +6427,38 @@ The retention values are Part 02 §2.12's; the table repeats them because the po
 3. Delete the `accounts` row. Keys, sessions, monitors with their matches, and idempotency records go with it.
 4. Upsert the `deletion_cooldown` ban. A suspended account gets a 12-month `abuse` ban instead (O1).
 
-Afterwards only `usage_events` (35 days) and `audit_log` (3 years) hold the account id, which no row links to a person.
-The nightly check, the roll-up and the rebuild skip it. A request in flight at deletion may still write one event.
-Journal, snapshots and logs age out as tabled, and a restore replays the deletion (Part 03 §3.11). The delete order was
-run against migration 0001 for this part.
+Afterwards, in the live database, only `usage_events` (35 days) and `audit_log` (3 years) hold the account id, and no
+row there links it to a person. The request log holds it beside the client IP and query text for up to 30 days, and
+backups hold it for up to 14 days. The nightly check, the roll-up and the rebuild skip it. A request in flight at
+deletion may still write one event. Journal, snapshots and logs age out as tabled, and a restore replays the deletion
+(Part 03 §3.11). The delete order was run against migration 0001 for this part.
 
 **Export** (`/account/export`) returns one JSON file: the account row, key metadata without hashes, monitors, and 13
-months of `usage_daily`. Nothing else is linked to the account in a form that identifies a person.
+months of `usage_daily`. Request logs are not exported; they age out in 30 days.
 
 **Dormant accounts** are not deleted at launch.
 
 ## 8.12 Operator commands and abuse alerts
 
-(C6 31, 32.) `es-admin` runs inside the API container, over the operator's SSH path (Part 09 §9.13). Each change takes
-`--reason` where shown and writes `audit_log` in the same transaction.
+(C6 31, 32.) `es-admin` runs inside the API container, over the operator's SSH path (Part 09 §9.13), and connects as
+`es_api`, whose rights (Part 03 §3.2.3) cover every command below; no command uses `es_owner` (O2). Each change takes
+`--reason` where shown and writes `audit_log` in the same transaction. A command that mirrors synchronously (key
+revocation, suppression) fails when the mirror write fails. Repeated with `--mirror-later` and a reason, it commits; the
+15 s loop uploads the entry, and an alert stands until it has (Part 03 §3.11; O2).
 
 | Command | Effect |
 |---|---|
 | `account show <login or acc_id>` | prints the account, key prefixes, today's quotas, 7 days of usage |
 | `account create` | §8.3; M1 |
-| `account suspend --reason`, `account unsuspend --reason` | sets `status` and the suspension fields, deletes the sessions. The API and MCP answer 403 `account-suspended`; monitors follow Part 07 §7.4 |
+| `account suspend --reason`, `account unsuspend --reason` | sets `status` and the suspension fields, deletes the sessions. The API and MCP answer 403 `account-suspended`; monitors follow Part 07 §7.4. Neither needs a mirror write |
 | `account terminate --reason` | revokes the keys, deletes the account (§8.11) and bans its identity for 12 months as `abuse` |
-| `key create`, `key revoke <prefix or key_id>` | §8.3; `revoke` refuses an ambiguous prefix and lists the matches |
+| `key create`, `key revoke <prefix or key_id> [--mirror-later]` | §8.3; `revoke` refuses an ambiguous prefix and lists the matches |
 | `signup pause`, `signup resume` | `signup_open` |
 | `policy set <key> <value> --reason`, `policy show` | the audited command of Part 02 §2.3 |
-| `ai-output purge`, suppression commands | Part 02 §2.8, §2.9 |
+| `ai-output purge`, suppression commands `[--mirror-later]` | Part 02 §2.8, §2.9; the pointer erase of Q-73 is part of the command (§2.7) |
+| `outlet flag <domain> <crawl_blocked, blurb_off or summary_disabled> <on or off> --reason` | Part 02 §2.4: sets or clears one flag under the rights lock and re-resolves the outlet's documents; M1.3 |
+| `backfill seed [--file <path>]`, `ingest-file skip <path> --reason` | Part 04 §4.14; M0.8 |
+| `job cancel <id> --reason` | sets a job `cancelled` (Part 03 §3.8); M0.8 |
 | `llm clear-vendor-block` | Part 06 §6.10 |
 | `banner set <text>`, `banner clear` | `console_banner` |
 | `terms publish <doc> <version> --effective <date> [--editorial]` | §8.8 |
@@ -6412,19 +6521,19 @@ Levels and stages are those of the requirement index (Appendix A).
 | REQ-C6-16 | MUST | M1 | Client IP is the TCP peer seen by Caddy, delivered as the `X-Forwarded-For` value Caddy writes and trusted only from Caddy's address; IPv6 by /64; IPs reach Postgres only as an HMAC. | v4, v6 and same-/64 tests; client-sent forwarding headers change nothing; a schema scan finds no IP column. | 16_F1 D5 |
 | REQ-C6-17 | MUST | M1 | The L2 throttles of §8.5 run in process and write nothing to Postgres for refused traffic. `ip_rate`, `ip_inflight` and flood escalation (Part 09 §9.6) run before them and before any SQL. A key valid from that IP in the last 10 minutes skips the failed-auth throttle. | 1,000 bad-key requests from one IP, by keys not seen before: 429 after 30, and no SQL after the first 30. After 31 bad keys, a key known from that IP gets 200, an unknown key 429, a revoked known key 401. | 11_C6 D6; 16_F1 D7 |
 | REQ-C6-18 | MUST | M1 | `api_rate` is a GCRA on the UNLOGGED `rate_limits`, keyed by account and shared by its keys, run as an autocommit statement before any quota statement. | 60 requests in under 1 s admit 10; two keys share one bucket; no transaction spans steps 9 to 11. | 11_C6 D6 |
-| REQ-C6-19 | MUST | M3 | The admission order of §8.6: step 1 is the L1a host firewall (dropped, no response) and step 3 is L1b and L2 per-IP (429). Nothing is charged after a refusing step; validation precedes quotas; a non-2xx refunds and writes no event. | Per-step refusal tests with zero counter and ledger deltas; a handler 500 leaves `used` unchanged; a refund after midnight changes the charged day. | 11_C6 D7; 16_F1 D7 |
+| REQ-C6-19 | MUST | M3 | The admission order of §8.6: step 1 is the L1a host firewall (dropped, no response) and step 3 is L1b and L2 per-IP (429). Nothing is charged after a refusing step; validation precedes quotas; a non-2xx refunds and writes no event, with the two exceptions of §8.6's table. | Per-step refusal tests with zero counter and ledger deltas; a handler 500 leaves `used` unchanged; a refund after midnight changes the charged day; a paid summary 409 and a settled rerank keep their unit, and the rebuild agrees. | 11_C6 D7; 16_F1 D7 |
 | REQ-C6-20 | MUST | M3 | Settlement is one statement (event plus throttled `last_used_at`). A failure alerts and does not fail the response. | Fault injection: the response is unchanged and `usage-write-failed` is logged; 100 calls within a minute update `last_used_at` at most twice. | 11_C6 D7 |
-| REQ-C6-21 | MUST | M3 | The nightly counter-versus-ledger check of the closed day alerts on negative or excess drift; the restore gate rebuilds today's counters. | The drift fixture of 11_C6 F11 is reported; after a restore drill, counters equal the ledger. | 11_C6 D7; S-62, S-63 |
-| REQ-C6-22 | MUST | M1 | One endpoint registry feeds routes, OpenAPI `x-episteme-*` and the ledger's id, class and units, MCP included. | A three-way consistency test; an MCP call and its REST twin write the same `endpoint_id` with different `surface`. | 11_C6 D7; S-21 |
+| REQ-C6-21 | MUST | M3 | The nightly counter-versus-ledger check of the closed day alerts on negative or excess drift; the restore gate rebuilds today's counters. | The drift fixture of 11_C6 F11 is reported; the restore half is tested by REQ-C1-18. | 11_C6 D7; S-62, S-63 |
+| REQ-C6-22 | MUST | M1 | One endpoint registry feeds routes, OpenAPI `x-episteme-*` and the ledger's id, class and units, MCP included. | A three-way consistency test of routes, OpenAPI and registry; from M3 the ledger and from M4a MCP: an MCP call and its REST twin write the same `endpoint_id` with different `surface` (§11.1). | 11_C6 D7; S-21 |
 | REQ-C6-23 | MUST | M3 | `Episteme-Quota`'s `rate_minute` comes from the GCRA state (§8.7); EP-15 reads the counters behind the headers. | A header parser across a burst; EP-15 equals the last header. | 11_C6 D6, D8; S-13 |
-| REQ-C6-24 | MUST | M4b | The privacy policy's "what we store" section matches the table of §8.11 and the schema, including the processors, the block-list, the 24-hour idempotency store and the snapshot disclosure. Deletion and export behave as §8.11 states. | The test fails on an unlisted user-linked column; after deletion only `usage_events` and `audit_log` hold the id; the export has every listed field. | 11_C6 D12; 16_F1 D12; Q-65; Q-72; O1 (the wider delete set) |
+| REQ-C6-24 | MUST | M4b | The privacy policy's "what we store" section matches the table of §8.11 and the schema, including the processors, the block-list, the 24-hour idempotency store and the snapshot disclosure. Deletion and export behave as §8.11 states. | The test fails on an unlisted user-linked column; after deletion, in the live database only `usage_events` and `audit_log` hold the id; the export has every listed field. | 11_C6 D12; 16_F1 D12; Q-65; Q-72; O1 (the wider delete set) |
 | REQ-C6-25 | MUST | M4b | `/coverage` follows §8.9 and reads the same query as EP-07. | A fixture render; page totals equal EP-07's sums; the window shown equals `window_days`. | 11_C6 D10; Q-30 |
 | REQ-C6-26 | MUST | M4b | Docs and the endpoint reference are built from repository Markdown and the OpenAPI document; the changelog has an Atom feed. | The build fails on a broken link or an operation missing from the reference; the Atom feed validates. | 11_C6 D10 |
 | REQ-C6-27 | MUST | M4b | The legal pages are versioned files with the contents of §8.10 and Part 02 §2.14; launch fails while any `{{…}}` placeholder is unset. | A search for `{{` in rendered pages finds nothing; per-page content checklists, the privacy rows of §8.10 included; a window in the text equals `window_days`. | 11_C6 D11; 16_F1 D12; Q-39, Q-40 |
 | REQ-C6-28 | MUST | M4b | The intake of §8.10: forms into `legal_requests`, throttled, with a honeypot and a 16 KiB cap; DNS TXT verification; 3-year retention; journaled. | A fixture per kind; a TXT fixture; a retention clock test. | 11_C6 D11 |
 | REQ-C6-29 | MUST | M4b | Terms changes follow §8.8: at least 30 days' notice for a material version, the notice and banner during it, acceptance at the next sign-in. | 29 days is refused; the notice reaches only non-accepting accounts; acceptance updates `tos_version`. | 11_C6 D9 |
 | REQ-C6-30 | SHOULD | M4b | The four API notice codes of §8.8, each at most once in a response. | Envelope contract tests; MCP passes them through. | 11_C6 D9 |
-| REQ-C6-31 | MUST | M4b | The operator commands of §8.12, each audited, and the `es-edge` commands, each logged with a reason; suspension gives 403 `account-suspended` on REST and MCP. | A test per command; a suspension test on both surfaces. | 11_C6 D13; 16_F1 D7 |
+| REQ-C6-31 | MUST | M4b | The operator commands of §8.12, each audited and run as `es_api`, and the `es-edge` commands, each logged with a reason; suspension gives 403 `account-suspended` on REST and MCP. | A test per `es-admin` command, run with `es_api`'s grants; a `--mirror-later` test with a failing mirror; a suspension test on both surfaces. The `es-edge` commands are tested by REQ-F1-19 at M4c.4. | 11_C6 D13; 16_F1 D7; 06_C1 D15 |
 | REQ-C6-32 | MUST | M4c | The alerts of §8.12, the edge alerts of Part 09 §9.11 included, are wired to the alert channel. | An alert-rule test per condition. | 11_C6 D13; 16_F1 D10 |
 | REQ-C6-33 | MUST | M4b | Merge alignment per §8.13: user-linked state keyed by `account_id`; the key hash of §8.3 frozen; E-6 and E-7 in the graduation map of Part 11 §11.11. | No foreign key or index on `github_login` outside `accounts`; the map lists E-6 and E-7. | 11_C6 D14; 15_E1 D2 |
 
@@ -6451,8 +6560,9 @@ Levels and stages are those of the requirement index (Appendix A).
 # Part 09 — Edge, deployment and operations
 
 This part states how the one VM is built, exposed, deployed, watched, backed up, upgraded and repaired. Sources: 12_D1
-and 16_F1, amended by 17_F2, 18_F3 and 15_E1. "O1" marks a point no note settles. A value is measured, documented,
-derived or assumed where it says so; any other is a design choice.
+and 16_F1, amended by 17_F2, 18_F3 and 15_E1. "O1" marks a point no note settles, decided by the synthesis; "O2" one
+decided by the review. A value is measured, documented, derived or assumed where it says so; any other is a design
+choice.
 
 | Term | Meaning |
 |---|---|
@@ -6491,22 +6601,24 @@ No staging environment exists; the local Compose stack and the drill VM take its
 | `es-ops-check.timer` | every 60 s | the host half of the ops check (§9.11, O1) |
 | `es-userstate-dump.timer` | nightly | §9.10 (O1) |
 | `es-probe.timer` | daily | probe checks 1 to 5 (§9.9) |
+| `es-snapshot-sweep.timer` | daily | deletes `predeploy-*` snapshots older than 11 days, whether or not a release runs (§9.10, O2) |
 
 **Identities.** No service-account key exists anywhere.
 
 | Account | May do |
 |---|---|
-| `es-vm@` | write logs and metrics; pull from the `es` repository; read the five secrets; list snapshots; read `control/` and `releases/` in `gs://<project>-es-control`; create, list and read objects in `gs://<project>-es-backup`; mint tokens for `es-app@` only |
+| `es-vm@` | write logs and metrics; pull from the `es` repository; read the five secrets; list snapshots and disks; delete snapshots named `predeploy-*` (an IAM condition on the name; O2, assumed until M4c.10); read `control/` and `releases/` in `gs://<project>-es-control`; create, list and read objects in `gs://<project>-es-backup`; mint tokens for `es-app@` only |
 | `es-app@` | create, list and read `journal/` in the backup bucket, nothing else |
 | `es-ci@` | `artifactregistry.writer` on the `es` repository, by Workload Identity Federation |
-| `es-deployer@` | create, list and delete snapshots; replace `releases/desired.json`; by federation, `main` only |
+| `es-deployer@` | create and list snapshots; tag images of the `es` repository (O2); replace `releases/desired.json`; by federation, `main` only |
 | `es-capper@` | `compute.instances.stop` and `.get`; replace `control/gcp-budget.json` |
 
 - **Storage from containers (O1).** Containers cannot reach the metadata server (§9.4) and no key exists, yet the
   journal mirror and the restore gate (Part 03 §3.11) use Cloud Storage from containers. `es-gcp-token` therefore
   mints a one-hour token for `es-app@` by impersonation and writes it to `/run/es/gcp/token` (tmpfs, mounted read-only
   in the API colors, where `es-admin` also runs, the worker and migrate). A stale token makes a mirror write fail,
-  which fails the revocation or suppression that needed it and raises the journal-lag alert.
+  which fails the revocation or suppression that needed it (unless the operator repeats it with `--mirror-later`, Part
+  08 §8.12) and raises the journal-lag alert.
 - **Create and read, never delete (O1).** 12_D1 gave `es-vm@` create rights only; the restore gate, the dump-age check
   and the cold path also read. Neither account can delete or overwrite in the backup bucket.
 - **One replaceable object (O1).** Replacing an object needs delete rights, so `es-deployer@` and `es-capper@` hold
@@ -6518,7 +6630,7 @@ No staging environment exists; the local Compose stack and the drill VM take its
 | Line | 1 · software, before spending | 2 · vendor limit | 3 · GCP backstop |
 |---|---|---|---|
 | Claude | reservations, `llm_day`, `llm_month`, `variable_month` (Part 06 §6.9, §6.10) | dedicated Anthropic workspace, spend limit **$22** (`llm_month` + 10%) | — |
-| Voyage | `voyage_day`, `voyage_month`, `variable_month` (Part 05 §5.11) | project limits: 8 M TPM for `voyage-4-lite` (derived: 2 × Part 04 §4.12's 4 M), 600 RPM; they bound the rate, not the spend | — |
+| Voyage | `voyage_day`, `voyage_month`, `variable_month` (Part 05 §5.11) | project limits: 8 M TPM for `voyage-4-lite` (derived: 2 × Part 04 §4.12's 4 M) and 600 RPM until the backfill is done; then 400,000 TPM and 600 RPM for embeddings, 200,000 TPM and 60 RPM for the reranker (assumed, from Part 10 §10.4's demand and a peak; O2). They bound the rate, not the spend | — |
 | GCP | fixed lines; egress ceiling (§9.7) | — | project budget **$64**, stop at **$76.80** |
 
 Budget values are Part 10 §10.5's; this section owns the vendor and GCP controls.
@@ -6535,8 +6647,7 @@ Budget values are Part 10 §10.5's; this section owns the vendor and GCP control
 | Notification | Action |
 |---|---|
 | `costIntervalStart` is not the current UTC month | ignore |
-| actual ratio < 1.0 | none |
-| ratio ≥ 1.0 | replace `control/gcp-budget.json` = `{"month":"YYYY-MM","ratio":n,"written_at":…}` |
+| any other | replace `control/gcp-budget.json` = `{"month":"YYYY-MM","ratio":n,"written_at":…}`, so that a silent feed shows as an old file (§9.11; O2) |
 | ratio ≥ 1.2 | the above; stop `es-vm` if it runs; log `capper.stopped`; alert (A2) |
 
 The capper is idempotent, never disables billing (that can delete the disks a restore needs) and never starts anything
@@ -6544,8 +6655,8 @@ The capper is idempotent, never disables billing (that can delete the disks a re
 
 - **Effects on the VM** of a control file for the current month with ratio ≥ 1.0: one `ops.alert`; 2xx request logs
   sampled at 10% (§9.11); and the cut of `variable_month` to **$22.93**, by Part 10 §10.5's formula (Q-66). The worker
-  half of the ops check applies the cut. A file of another month is ignored. The host half fetches the file every
-  5 minutes (assumed) and mounts it read-only for the worker and the colors (O1).
+  half of the ops check applies the cut. A file of another month is ignored, and a ratio below 1.0 changes nothing. The
+  host half fetches the file every 5 minutes (assumed) and mounts it read-only for the worker and the colors (O1).
 - **Why 120%.** The GCP lines are about 95% fixed (derived), so a 20% overrun means abuse or a fault, not drift.
   Notifications lag by hours, and a stopped VM still bills about $16.8 a month (derived). Part 10 §10.5 has every total.
 - **Worksheet lines.** Part 10's `assumptions.csv` carries each GCP line of 12_D1 with its evidence class: VM, boot and
@@ -6589,7 +6700,10 @@ shared with Episteme; 5 failed authorizations an hour. Lifetimes are 90 days now
 2028-02-16. No expiry e-mail is sent, so §9.11 watches.
 
 **Accepted as lost (Q-61):** absorption of volumetric floods, a hidden origin address, IPv6, HTTP/3, bot challenges, and
-matching by network or country. Two floods in 30 days, or more than 4 hours a month lost, put the question to the
+matching by network or country. Two residuals of 16_F1 are accepted with it (O2). R-F1-6: one address inside every
+limit could bring the 60 GiB ceiling within 7.2 h, if responses near 125 KB existed (derived, §9.7). R-F1-8: about 32
+addresses (2,000 ÷ 64) fill the total of open connections, and a small SYN flood can deny service; RB-3 and RB-13 are
+the answer. Two floods in 30 days, or more than 4 hours a month lost, put the question to the
 operator again.
 
 ## 9.4 Firewalls, container network, port 80
@@ -6608,7 +6722,8 @@ operator again.
 (Q-68). Plain HTTP on 443 gets 400 from the TLS layer, unread.
 
 **Host firewall**, `/etc/nftables.d/es-edge.nft`, separate from Docker's rules. Loaded and reloaded on nftables 1.1.3 in
-a container (measured, O1); not yet run on the VM. The chain `gate` and the set `allow4` are O1's, for §9.6's modes.
+a container (measured, O1, and again after O2's change); not yet run on the VM. The chain `gate` and the set `allow4`
+are O1's, for §9.6's modes.
 
 ```nft
 define wan = "ens4"
@@ -6635,7 +6750,6 @@ table inet es_edge {
     ip saddr @block4 counter name d_block drop              # cuts open connections too
     ip saddr != @shared4 tcp flags & (syn|ack) == syn update @syn4 { ip saddr limit rate over 20/second burst 100 packets } counter name d_syn drop
     ip saddr != @shared4 tcp dport 443 ct state new add @conn4 { ip saddr ct count over 64 } counter name d_conn drop
-    tcp dport 443 ct state new limit rate over 200/second burst 400 packets counter name d_total drop
     tcp dport 443 ct state new ct count over 2000 counter name d_total drop
   }
   chain post {                     # replies on 443 and 80 only
@@ -6652,21 +6766,25 @@ table inet es_edge {
 | shut | `counter name d_block drop` |
 
 - **L1a values** (assumed, 16_F1; tuned from the drop counters): per address 64 open connections and 20 new a second
-  with a burst of 100; in total 2,000 open and 200 new a second. Basis: an idle TLS connection costs 29 to 53 KB, so
-  2,000 cost 70 to 100 MB, and a handshake costs 0.96 ms of CPU (measured, 16_F1).
+  with a burst of 100; in total 2,000 open. Basis: an idle TLS connection costs 29 to 53 KB, so
+  2,000 cost 70 to 100 MB, and a handshake costs 0.96 ms of CPU (measured, 16_F1). 16_F1's total of 200 new connections
+  a second is dropped (O2): ten addresses inside their own limit, or forged SYNs, would fill it and shut out every other
+  client, while SYN cookies and the other limits already bound the cost.
 - **Sysctls:** `net.ipv4.tcp_syncookies=1`, `net.netfilter.nf_conntrack_max=131072`,
-  `net.netfilter.nf_conntrack_tcp_timeout_established=7440`, `net.core.somaxconn=4096`.
+  `net.netfilter.nf_conntrack_tcp_timeout_established=7440`, `net.core.somaxconn=4096`,
+  `net.netfilter.nf_conntrack_acct=1` (byte counts for §9.7, O2).
 - **A reload empties the sets and counters.** `es-edge` then re-adds blocks and mode from its state file and treats a
   lower `web_tx` as a reset (§9.7).
 - **Boot order.** `es-edge.service` completes before `es-stack.service` starts; if it fails, the stack does not start.
 - **Metadata server.** A rule in Docker's `DOCKER-USER` chain drops container traffic to 169.254.169.254. Port 53 to it
-  stays open, because it is the VM's resolver and Docker forwards container lookups there (O1, assumed; M4c.3 checks).
+  stays open, because it is the VM's resolver and Docker forwards container lookups there (O1, assumed; M4c.10 checks).
   Host processes keep access.
 
 | Compose network | Members |
 |---|---|
 | `edge` (fixed subnet) | `proxy` at a fixed address, `api_blue`, `api_green` |
 | `data` | `db`, `migrate`, `api_blue`, `api_green`, `worker` |
+| none (`network_mode: none`) | `extract`, reached over its socket (Part 03 §3.1; O2) |
 
 `db` is not on `edge`. Only `proxy` publishes a port (443). `proxy` stays on a bridge: host networking would bypass the
 metadata rule.
@@ -6834,7 +6952,7 @@ state lives in `/var/lib/es/edge`.
 
 | Command | Effect | Speed |
 |---|---|---|
-| `status` | mode, month bytes, counters, blocks, top sources by connections | — |
+| `status` | mode, month bytes, counters, blocks, top sources by connections and by bytes | — |
 | `block <cidr> --for 24h`, `unblock <cidr>` | `block4`, with expiry; a block lasts at most 30 days | immediate; cuts open connections |
 | `allow-only <cidr…>` | only these may connect; certificate renewal stops meanwhile; `edge-mode` alerts daily | immediate |
 | `shut`, `resume [--ceiling <GiB>]` | drops 80 and 443 unanswered; reopens | immediate |
@@ -6889,6 +7007,8 @@ month_bytes ≥ ceiling   → shut, egress-shut
 
 - Only `es-edge resume --ceiling <GiB>` (above `month_bytes`) or the month's end reopens the port. A manual `shut` is
   reopened only by `resume`.
+- `egress-half` names the ten sources with the most reply bytes on tracked connections, so that the hours before `shut`
+  can be used to block one (O2).
 - A month is bounded at 60.1 GiB: $5.10 if Episteme has used the 200 GiB shared free tier, else $0 (derived). At full
   attack rate the alert comes after 3.6 h and the stop after 7.2 h. Without the shaper and ceiling, line rate costs $142
   an hour (derived) and the capper reacts hours later.
@@ -6898,34 +7018,35 @@ month_bytes ≥ ceiling   → shut, egress-shut
 
 | Secret | Content | Mounted in | Rotation |
 |---|---|---|---|
-| `es-anthropic` | key of the dedicated workspace | api, worker | 180 days |
+| `es-anthropic` | key of the dedicated workspace | api | 180 days |
 | `es-voyage` | key of the dedicated project | api, worker | 180 days |
 | `es-github-oauth` | client id and secret | api | on a leak |
-| `es-app-keys` | the members below | api, worker | by member |
+| `es-app-keys` | the members below | each member as its own file, only where the table says (O2) | by member |
 | `es-db` | passwords of `es_owner`, `es_api`, `es_worker` | db, migrate, api, worker (each its own role's) | on a leak |
 
-| Member of `es-app-keys` | Use | Rotating it |
-|---|---|---|
-| `cookie_key` | OAuth binding, PKCE, sign-up cookie, CSRF (Part 08 §8.1, §8.2); rotated every 90 days | breaks only sign-ins in flight |
-| `ip_key` | keyed hash of addresses (Part 08 §8.5) | resets per-IP state |
-| `identity_key` | hash of banned GitHub ids (Part 08 §8.11) | never while a ban is live |
-| webhook master | derives signing secrets (Part 07 §7.5) | only with Part 07's `secret_version` procedure |
-| `cursor_key` | seals cursors (Part 07 §7.7) | invalidates open cursors |
-| `probe_key` | the probe stream (§9.9) | none visible |
-| `probe_api_key` | an ordinary `esk_` key of the operator's account, for probe check 9 (O1); absent until that account exists | mint and replace |
+| Member of `es-app-keys` | Mounted in | Use | Rotating it |
+|---|---|---|---|
+| `cookie_key` | api | OAuth binding, PKCE, sign-up cookie, CSRF (Part 08 §8.1, §8.2); rotated every 90 days | breaks only sign-ins in flight |
+| `ip_key` | api | keyed hash of addresses (Part 08 §8.5) | resets per-IP state |
+| `identity_key` | api | hash of banned GitHub ids (Part 08 §8.11) | never while a ban is live |
+| webhook master | api, worker | derives signing secrets (Part 07 §7.5) | only with Part 07's `secret_version` procedure |
+| `cursor_key` | api | seals cursors (Part 07 §7.7) | invalidates open cursors |
+| `probe_key` | api; host | the probe stream (§9.9) | none visible |
+| `probe_api_key` | host | an ordinary `esk_` key of the operator's account, for probe check 9 (O1); absent until that account exists; a launch-checklist item | mint and replace |
 
 - No key signs sessions: sessions are rows, and signing everyone out deletes the rows (Part 08 §8.2).
 - **Delivery.** `es-secrets.service` reads the `latest` version of each secret as `es-vm@` at boot and on
   `systemctl reload es-secrets`, and writes `/run/es/secrets/` (tmpfs, mode 0400, owned by the reading
-  container's uid). Containers get them as Compose file secrets. They are never in environment variables, images, the
+  container's uid, one file per secret, member and consumer). Containers get them as Compose file secrets; `extract`
+  gets none (O2). They are never in environment variables, images, the
   repository, CI, logs or Pulumi state.
 
 ## 9.9 Build, deploy, migration safety, probe
 
 **Build.** Every push runs lint and tests without cloud credentials and builds `app` and `db` (Part 11 §11.6). On
 `main`, CI pushes both by digest to `us-central1-docker.pkg.dev/<project>/es/` as `es-ci@`, whose federation condition
-is `assertion.repository == '<owner>/episteme-search'`. The repository keeps the 10 newest digests and deletes
-untagged images at 30 days.
+is `assertion.repository == '<owner>/episteme-search'`. The repository keeps the 10 newest digests and every tagged
+image, and deletes untagged images at 30 days.
 
 **Release contents (O1).** The `app` image carries the files a release needs outside containers: `compose.prod.yaml`
 (with the pinned `proxy` digest), `Caddyfile`, `config/`, and `ops/vm/` (host units, `es-edge`, the agent, nftables,
@@ -6936,8 +7057,10 @@ release. Host files are installed by the operator (RB-10); `deploy.applied` repo
 **Deploy job.** GitHub Environment `production` needs the operator's approval. It runs as `es-deployer@` (the CI
 condition plus `ref == 'refs/heads/main'`):
 
-1. if the release adds migrations, snapshot `es-data` as `predeploy-<sha>` and delete `predeploy-*` older than 11 days;
-2. write `releases/desired.json` = `{app_digest, db_digest, git_sha, migrations[], created_at}`.
+1. if the release adds migrations, snapshot `es-data` as `predeploy-<sha>`;
+2. write `releases/desired.json` = `{app_digest, db_digest, git_sha, migrations[], created_at}`;
+3. when its outside check 5 (below) sees the new digest, tag both images `applied-<sha>` and drop all but the five
+   newest such tags, so a rollback or a rebuilt VM can always pull them (O2).
 
 A rollback is a `workflow_dispatch` that writes any of the last five applied digests.
 
@@ -6953,7 +7076,7 @@ its `created_at` is not the failed one.
 | 4 | run `migrate`: migrations, then the restore gate (Part 03 §3.11) | roll back; the old color keeps serving |
 | 5 | start the idle color; wait at most 180 s for `/healthz` to report the new digest with the gate open | roll back |
 | 6 | reload the proxy if the Caddyfile changed (recreate it if its digest changed); stop the old color with a 95 s grace | roll back |
-| 7 | restart `worker`; its jobs are fenced (Part 03 §3.8) | roll back |
+| 7 | restart `extract` and `worker`; jobs are fenced (Part 03 §3.8) | roll back |
 | 8 | run the probe | roll back |
 | 9 | write `applied.json`; log `deploy.applied` | — |
 
@@ -7010,7 +7133,7 @@ drills.
 | Copy | Schedule and lifetime |
 |---|---|
 | Snapshots of `es-data` | schedule `es-data-4h`, every 4 h from 00:00 UTC; `--max-retention-days 11`, then a 3-day recycle bin, so at most 14 days; stored in `us-central1`; `--on-source-disk-delete apply-retention-policy` |
-| `predeploy-<sha>` | before a release with migrations; deleted after 11 days |
+| `predeploy-*` | before a release with migrations, and by RB-9; deleted after 11 days by the daily sweep of §9.1, which no release gates (O2) |
 | `gs://<project>-es-backup/journal/` | within 60 s |
 | `gs://<project>-es-backup/userstate/` | nightly at 02:30 UTC (assumed), `pg_dump -Fc --data-only` run by a host timer through the `db` container and uploaded by the host (O1) |
 
@@ -7024,7 +7147,7 @@ versioning off and a lifecycle delete at 13 days (a day of margin, because lifec
 
 | Path | RPO | RTO (estimates, unmeasured until the first drill) |
 |---|---|---|
-| Restore on the same VM | corpus ≤ 4 h and re-derivable; user state ≤ 1 min; suppressions and revocations 0 | ≤ 1 h |
+| Restore on the same VM | corpus ≤ 4 h and re-derivable; user state ≤ 1 min; suppressions and revocations 0, except one committed with `--mirror-later` until its entry is uploaded (O2) | ≤ 1 h |
 | Rebuild the VM from IaC and a snapshot | same | ≤ 3 h |
 | Cold path | user state ≤ 1 min; corpus re-derived | search back ≤ 6 h; the window refills in about 2 days |
 
@@ -7051,6 +7174,7 @@ else.
 | `client_ip` | from the helper of §9.6 |
 | `q` | query text, search and Ask only; with Part 02 §2.12's stores, the only place it is kept |
 
+- After an account is deleted its lines stay until they age out (Part 08 §8.11).
 - Never logged: body text, keys, tokens, prompt text, SQL parameters. The canary test (Part 11 §11.5) scans journald.
 - Caddy logs no access lines (§9.5). Debug lines are dropped.
 - While the GCP control file reads ≥ 1.0, 2xx request lines are sampled at 10% and carry `sample_rate`; 5xx responses
@@ -7072,6 +7196,8 @@ cannot report. Each breached check writes one `ops.alert` line, at most once an 
 |---|---|---|
 | Data disk; boot disk | ≥ 70%; ≥ 80% | host |
 | Newest snapshot; newest dump | older than 6 h; 26 h | host |
+| Any snapshot, or a detached former data disk (O2) | older than 13 days | host |
+| `control/gcp-budget.json` (O2) | missing, older than 24 h (assumed), or its fetch failing for 1 h | host |
 | `/v1` 5xx rate | > 2% over 10 min, sampled lines weighted by `sample_rate`, at least 20 requests (assumed) | host |
 | Gate closed; worker heartbeat | > 5 min; > 3 min | host |
 | `cert-days-left` | < 10 days, from the daily probe; or a failed daily probe | host |
@@ -7083,11 +7209,11 @@ cannot report. Each breached check writes one `ops.alert` line, at most once an 
 | `client-ip-lost` | any (§9.6) | worker |
 | Hot set | ticket 3.5 GB; alert 4.0 GB (Part 10 §10.2) | worker |
 | `ccnews_stalled` | 6 h (Part 04 §4.3) | worker |
-| Journal mirror lag | > 5 min | worker |
+| Journal mirror lag | > 5 min; or any row committed with `--mirror-later`, until it is mirrored (O2) | worker |
 | `llm_month`, `voyage_month` | ≥ 80% and 100%; `llm_month` also 50% (Part 06 §6.13) | worker |
 | GCP budget ratio | ≥ 1.0 for the current month; also applies the cut (§9.2) | worker |
 | DMCA designation; domain registration | < 60 days; < 14 days (Q-45), from dates in configuration that the operator updates at each renewal (O1) | worker |
-| Other parts' alerts | Parts 03 §3.6, 04, 06 §6.13, 07 §7.8, 08 §8.12 | worker |
+| Other parts' alerts | Parts 03 §3.6 and §3.11, 04, 05 §5.11.2, 06 §6.13, 07 §7.8, 08 §8.12 | worker |
 
 | Policy | Condition | Charge (documented, 12_D1; from 2027-09-01) |
 |---|---|---|
@@ -7129,34 +7255,38 @@ the only responder. "Maintenance" means both colors stopped, so the proxy gives 
 | Id and trigger | Steps | Verify |
 |---|---|---|
 | **RB-1 Deploy**: a merged change | approve `production`; wait for `deploy.applied` (usually ≤ 5 min, worst about 7, derived); on `deploy.rolled_back` read the agent's log and fix forward; never re-push the same digest | `deploy.applied`; the probe's nine checks |
-| **RB-2 Roll back**: a bad release | dispatch the previous digest. If a migration damaged data: maintenance, stop the stack, swap `es-data` for a disk from `predeploy-<sha>` (RB-4), deploy the previous digest | `deploy.applied`; the journal replay in the gate's log |
-| **RB-3 Incident**: A1–A6 or a report | acknowledge; `/healthz` by public name and on the VM over IAP SSH; errors of the last 30 min; classify: edge (DNS, certificate, host firewall, Caddy, flood), VM, database, vendor. Abuse: `es-edge status`, `block`, `es-deny-incident`, ban the account; if distributed, `signup pause`, then `allow-only` or `shut`; record bytes and cost; write an incident note (time, cause, fix, follow-up) | `/healthz` 200; counters back to normal |
-| **RB-4 Restore on the same VM**: data disk lost or corrupt | stop the stack; make a disk from the newest good snapshot; attach it as `es-data`, keeping the old disk at most 14 days; start (the gate replays) | a known suppression gives 404; a revoked test key gives 401; the watermark has not dropped; the month's Claude spend reconciled (Part 06 §6.13) |
+| **RB-2 Roll back**: a bad release | dispatch the previous digest. If a migration damaged data: maintenance, stop the stack, swap `es-data` for a disk from `predeploy-<sha>` (RB-4), deploy the previous digest. Values written since into columns the older schema lacks are lost, except in the retained `journal/` objects; the gate logs the keys it skipped (Part 03 §3.11.2). If the gate refuses a row, fix forward | `deploy.applied`; the journal replay in the gate's log |
+| **RB-3 Incident**: A1–A6 or a report | acknowledge; `/healthz` by public name and on the VM over IAP SSH; errors of the last 30 min; classify: edge (DNS, certificate, host firewall, Caddy, flood), VM, database, vendor. Abuse: `es-edge status` (top sources by connections and bytes), `block`, `es-deny-incident`, ban the account; if distributed, `signup pause`, then `allow-only` or `shut`; record bytes and cost; write an incident note (time, cause, fix, follow-up) | `/healthz` 200; counters back to normal |
+| **RB-4 Restore on the same VM**: data disk lost or corrupt | stop the stack; make a disk from the newest good snapshot, never one older than 11 days (the journal holds 13; older means the cold path); attach it as `es-data`; delete the old disk within 13 days; start (the gate replays). If the gate stops on a bad journal object, delete that object with the operator's own credentials and start again | a known suppression gives 404; a revoked test key gives 401; the watermark has not dropped; the month's Claude spend reconciled (Part 06 §6.13) |
 | **RB-5 Restore drill**: monthly | newest snapshot to `es-drill-data`; `es-drill` as §9.10, `ES_MODE=drill`; time the gate; delete VM and disk; record duration and result. Quarterly also the cold path: newest `userstate/` plus a one-day CC-NEWS re-ingest. A real cold path first moves the budget (Part 10 §10.4) | RB-4's checks; the recorded times against §9.10; the monitor count and a non-default `window_days` after the cold path |
-| **RB-6 Key leak**: a secret exposed | *Anthropic, Voyage:* revoke at the vendor first; new version; `systemctl reload es-secrets`; restart api and worker; disable the old version; read vendor usage. *GitHub:* regenerate, same path. *`es-app-keys`:* by member (§9.8); a session leak is `DELETE FROM console_sessions`. *`es-db`:* `ALTER ROLE … PASSWORD`, new version, restart. *TLS key:* stop `proxy`, remove the host's files under `/var/lib/es/caddy`, start (one issuance), revoke the old certificate. *User key:* console or `es-admin`. *GCP identity:* disable the account, read the audit logs, rotate what it could read | the old credential fails; the probe passes |
+| **RB-6 Key leak**: a secret exposed | *Anthropic, Voyage:* revoke at the vendor first; new version; `systemctl reload es-secrets`; restart api and worker; disable the old version; read vendor usage. *GitHub:* regenerate, same path. *`es-app-keys`:* by member (§9.8); a session leak is `DELETE FROM console_sessions`. *`es-db`:* `ALTER ROLE … PASSWORD`, new version, restart. *TLS key:* stop `proxy`, remove the host's files under `/var/lib/es/caddy`, start (one issuance), revoke the old certificate. *User key:* console or `es-admin key revoke`; while the mirror is unreachable, `account suspend` at once (it needs no mirror write), then `key revoke --mirror-later`. *GCP identity:* disable the account, read the audit logs, rotate what it could read | the old credential fails; the probe passes |
 | **RB-7 Budget**: `llm_month` 100%, a vendor limit, `capper.stopped`, `egress-shut` | *LLM:* 503s are already served; find top accounts; tighten or ban; raising a cap is an operator ruling against K6. *GCP stop:* find the line in billing, remove the cause, start the VM. *Egress:* find the source, block it, `resume --ceiling`. Record each. Never automate a restart | `/healthz` 200; the cause is named in the note |
 | **RB-8 Capacity**: disk ≥ 70%, hot set, CPU | *Disk:* `gcloud compute disks resize`, `resize2fs`. *Hot set:* the ladder of Part 10 §10.2 (confirm, levers, `window_days` in 5-day steps to at most 3.5 GB, ask below 30), irreversible after the next retention run. *CPU:* a move to t2d-standard-2 costs $12.76 more and needs an operator ruling first | the metric under its threshold; tabletop reading 4.1 GB |
-| **RB-9 Postgres major**: §9.12's trigger | build the new `db` image; rehearse on a drill VM (the two queries, the search replay of Part 10 §10.14); maintenance; stop api and worker; `predeploy` snapshot; stop `db` cleanly; `initdb` with the same locale and checksums, `pg_upgrade --check`, `--link`; start; analyze; deploy the new digest; reopen. Before reopening, roll back by the snapshot; after, fix forward; delete the old cluster at 7 days | the two queries match; replay ≥ 99% identical ids, nDCG@10 within 0.005 |
+| **RB-9 Postgres major**: §9.12's trigger | build the new `db` image; rehearse on a drill VM (the two queries, the search replay of Part 10 §10.14); maintenance; stop api and worker; `predeploy-pg<major>` snapshot (the sweep deletes it); stop `db` cleanly; `initdb` with the same locale and checksums, `pg_upgrade --check`, `--link`; start; analyze; deploy the new digest; reopen. Before reopening, roll back by the snapshot; after, fix forward; delete the old cluster at 7 days | the two queries match; replay ≥ 99% identical ids, nDCG@10 within 0.005 |
 | **RB-10 OS, Docker, host files**: monthly, an advisory, or a mismatch in `deploy.applied` | unhold, upgrade, re-hold Docker; install host files from the applied release; reboot in the Sunday window, or now if critical | `/healthz`; the probe; `es-edge.service` active; table, sysctls and shaper loaded |
 | **RB-11 DNS and edge**: renewal failing, zone change | check DNS, CAA, 443 from outside and Caddy's log; try the staging CA; never loop on production. Last resort: publish port 80 for HTTP-01, then reverse it. Zone change: re-add the three records | probe checks 1 to 5 |
-| **RB-12 Takedown**: a notice (Part 02 §2.9) | the operator procedure and deadlines of Part 02 §2.8 and §2.9, with the admin command | within 60 s: 404, absent from search and similar, summary gone |
-| **RB-13 Attacking address** | confirm in the request log; `es-edge block`; `es-deny-incident` if it returns; remove at 30 days; unblock and note a false positive | `d_block` rises; `/healthz` stays up |
+| **RB-12 Takedown**: a notice (Part 02 §2.9) | the operator procedure and deadlines of Part 02 §2.8 and §2.9, with the admin command; if it fails on the mirror, repeat it with `--mirror-later` | within 60 s: 404, absent from search and similar, summary gone |
+| **RB-13 Attacking address** | confirm in `es-edge status` and the request log; `es-edge block`; `es-deny-incident` if it returns; remove at 30 days; unblock and note a false positive | `d_block` rises; `/healthz` stays up |
 | **RB-C6-1 Sign-up wave** | `signup pause`; lower the global budget; `es-edge block` the source /24s; raise the age gate if it persists; terminate the farm accounts (Part 08 §8.12) | sign-up rate back under its alert |
 
 **Launch checklist**, `ops/launch-checklist.md`; HUMAN rows are Part 11 §11.8.
 
 | Item | What | Row | Blocks |
 |---|---|---|---|
-| HP-3 | find the zone's host; add §9.3's records; note them in Episteme's DNS plan | H15 | first proxy start (M4c.4); launch |
-| HP-4 | create the project, hold budget rights, run `pulumi up` | H8 | first deploy |
+| HP-3 | find the zone's host; add §9.3's records; note them in Episteme's DNS plan | H15 | first proxy start (H18); launch |
+| HP-4 | create the project, hold budget rights | H8 | M4c.1 |
+| — | run `pulumi up`, install the host files, approve the first deploy | H18 | M4c.10 |
 | HP-7 | add the secret versions; the Anthropic workspace and Voyage project with §9.2's limits | H11 | first deploy |
-| HP-8 | Voyage payment method, and training opt-out dated in `voyage_training_opt_out_at` | H3 | first Voyage call; launch |
+| HP-8 | Voyage payment method, and training opt-out dated in `voyage_training_opt_out_at`, in production too | H3; H19 in production | first Voyage call; the backfill; launch |
 | HP-9 | Episteme's legal entity and DMCA agent, with the alternate names; the date in configuration, the street address outside the repository | H13 | launch |
 | HP-10 | repository owner (Q-47), `production` environment; no Actions spending increase (Q-59) | H2 | first push, first deploy |
 | HP-11 | alert role address, Cloud Monitoring app | H12 | first deploy |
 | HP-14 | publish `/legal` and the privacy policy (Part 02 §2.14, §9.14) | H14 | launch (GATE-G3) |
 | HP-F1-1 | accept Let's Encrypt's subscriber agreement; Caddy agrees at first issuance | H15 | first proxy start |
 | — | both CA probes passed; workspace and Voyage limits recorded | — | launch |
+| — | one live capper test (O2): a synthetic budget message at ratio 1.2, with the function's target set to the drill VM, rewrites the control file, makes the cut (it lasts that month) and stops the drill VM | — | launch |
+| — | after the backfill, the Voyage limits lowered to §9.2's steady values (O2) | — | launch |
+| — | `probe_api_key` minted on the operator's account and stored; check 9 returns 200 under it (O2) | — | launch |
 
 HP-1 is closed (Q-45). HP-2, HP-5, HP-6 and HP-13 are removed and HP-12 is void (Q-26, Q-54). HP-C6-1 to HP-C6-3 are
 Part 08's (H11, H13, H17).
@@ -7176,7 +7306,7 @@ Part 08's (H11, H13, H17).
 |---|---|---|---|---|---|
 | REQ-D1-01 | MUST | M4c | A Pulumi (Python) program in `ops/infra/` declares the GCP resources of §9.1 to §9.11, with the firewall of §9.4. Its state is in a project bucket. Code and state hold no secret value, and there is no third-party edge resource or token. CI only tests it. | Mock tests assert the resources, firewall sources, IAM bindings and budget thresholds; a grep finds no credential and no edge-vendor resource or token. | 12_D1 D1–D13; 16_F1 |
 | REQ-D1-02 | MUST | M4c | A project budget at $64 (§9.2): thresholds 0.5, 0.8 and 1.0 actual plus 1.0 forecast, publishing to `es-budget-topic`. | IaC test. | 12_D1 D2 |
-| REQ-D1-03 | MUST | M4c | `es-capper` acts on the current month only. At 1.0 it writes `control/gcp-budget.json`, which also makes the VM cut `variable_month` (REQ-F3-06, Q-66). At 1.2 it stops `es-vm`. It is idempotent, never touches billing and holds a least-privilege role. | Unit tests over sample messages: below, at and over each threshold; a stale month; a duplicate. The role has no `billing.*` and no `instances.delete`. | 12_D1 D2; 18_F3; Q-46, Q-66 |
+| REQ-D1-03 | MUST | M4c | `es-capper` acts on the current month only and rewrites `control/gcp-budget.json` on each of its notifications. From 1.0 the file makes the VM cut `variable_month` (REQ-F3-06, Q-66). At 1.2 it stops `es-vm`. It is idempotent, never touches billing and holds a least-privilege role. | Unit tests over sample messages: below, at and over each threshold; a stale month; a duplicate; every message of the current month rewrites the file. The role has no `billing.*` and no `instances.delete`. The live test of §9.13's checklist is recorded (M4c.10). | 12_D1 D2; 18_F3; Q-46, Q-66 |
 | REQ-D1-04 | MUST | M3 | Anthropic's 400 "specified … usage limits" and 429 `enforced_spend_limit_reached` map to `llm-budget-exhausted`, with no retry. | Fake-client fixtures give a 503 after exactly one call. | 12_D1 D2 |
 | REQ-D1-05 | MUST | M4c | The VM is §9.1's: e2-standard-2, Debian 13, Shielded VM, OS Login, project SSH keys blocked; 20 + 50 GB pd-balanced; the data disk at `/srv`. | IaC test, plus a post-provision check script. | 12_D1 D3 |
 | REQ-D1-06 | MUST | M4c | Ingress in a custom VPC: tcp 443 and 80 from anywhere (nothing listens on 80), 22 from `35.235.240.0/20`, and a disabled incident deny rule. | REQ-F1-05's. | 12_D1 D5; 16_F1 D4 |
@@ -7185,33 +7315,33 @@ Part 08's (H11, H13, H17).
 | REQ-D1-10 | MUST | M4c | `search.episteme.live` resolves to the static IPv4 only, with §9.3's CAA. | `dig`. | 16_F1 D2 |
 | REQ-D1-13 | MUST | M3 | Ask (JSON, SSE and MCP) has a total deadline of at most 90 s, validated at startup. SSE sends headers and `turn` at once, keep-alives at most 15 s apart, and `no-store, no-transform`. | A configuration test rejects 91. An SSE test with a slow fake model sees the first event within 1 s and no gap over 15 s. | 12_D1 D8; 16_F1 D6 |
 | REQ-D1-14 | MUST | M4c | Caddy follows §9.5's table, with `lb_try_duration 30s` and health checks over both colors. | Lint; REQ-F1-13's and REQ-F1-15's. | 12_D1 D8; 16_F1 D6 |
-| REQ-D1-15 | MUST | M4c | The five secrets of §9.8, in tmpfs, as Compose file secrets. None is in an environment variable, image, the repository, CI or a log. | `docker inspect` shows no secret in `Env`; the image scan and the canary-secret log test pass. | 12_D1 D9; 16_F1; 11_C6; S-87, S-88 |
+| REQ-D1-15 | MUST | M4c | The five secrets of §9.8, in tmpfs, as Compose file secrets. None is in an environment variable, image, the repository, CI or a log, and each container holds only §9.8's files: `extract` none, the worker no Anthropic key. | `docker inspect` shows no secret in `Env` and each container's secret list equals §9.8's; the image scan and the canary-secret log test pass. | 12_D1 D9; 16_F1; 11_C6; S-87, S-88 |
 | REQ-D1-16 | MUST | M4c | The post-deploy probe is §9.9's, through the public name: `/healthz` reports the digest, and a token-guarded stream runs 100 s with no gap over 15 s. | The converge agent runs it; a failure rolls back and raises `ops.alert`. | 12_D1 D10; 16_F1 D10 |
 | REQ-D1-17 | MUST | M4c | CI reaches GCP only by Workload Identity Federation with attribute conditions (the repository; `main` for the deployer). No service-account key exists. | An IAM test finds zero user-managed keys; a fork cannot get a token. | 12_D1 D10 |
-| REQ-D1-18 | MUST | M4c | The `app` and `db` images deploy by digest from the project's `es` repository, which keeps 10; `proxy` is pinned by REQ-F1-02. | The agent refuses a tag or a foreign registry; IaC test of the cleanup policy. | 12_D1 D10 |
+| REQ-D1-18 | MUST | M4c | The `app` and `db` images deploy by digest from the project's `es` repository, which keeps 10 and the images tagged `applied-*` for the last five applied releases; `proxy` is pinned by REQ-F1-02. | The agent refuses a tag or a foreign registry; IaC test of the cleanup policy (it deletes untagged images only); a workflow test of the tags. | 12_D1 D10; O2 |
 | REQ-D1-19 | MUST | M4c | Deploys follow §9.9: an approved pointer; pull, migrate, start the idle color, switch, probe, and roll back on failure. A pre-deploy snapshot is taken when migrations are added. | A local Compose integration test: a good release switches with zero failed requests under load; a failing one rolls back. | 12_D1 D10 |
 | REQ-D1-20 | MUST | M0 | Migrations expand, then contract: a destructive statement needs a `contract-after` header. | The CI lint fails an unannotated `DROP COLUMN`. | 12_D1 D10; 15_E1 D2 |
-| REQ-D1-21 | MUST | M4c | Snapshots every 4 h, kept 11 days, regional, `apply-retention-policy`. The backup bucket has a 13-day lifecycle, soft delete 0 and public-access prevention; the VM's accounts may create and read there, never delete or overwrite. | IaC test; a live check that the oldest snapshot is at most 14 days old, recycle bin included. | 12_D1 D11 |
+| REQ-D1-21 | MUST | M4c | Snapshots every 4 h, kept 11 days, regional, `apply-retention-policy`. The backup bucket has a 13-day lifecycle, soft delete 0 and public-access prevention; the VM's accounts may create and read there, never delete or overwrite. `predeploy-*` snapshots are deleted after 11 days by a daily sweep. | IaC test; a sweep test that runs without a release; a live check that the oldest snapshot is at most 14 days old, recycle bin included (M4c.10). | 12_D1 D11; S-201 |
 | REQ-D1-22 | MUST | M4c | A nightly `pg_dump -Fc` of Part 03 §3.11.3's user-state tables goes to `userstate/`. The cold path restores it data-only into a migrated database, `embedding_spaces` first and before any seeding, with journal replay. | A local drill: dump, restore into an empty migrated database, replay; the user-state rows match, the monitors are counted, and a non-default `window_days` survives. | 12_D1 D11; 17_F2 X25 |
-| REQ-D1-23 | MUST | M4c | A monthly drill (RB-5) runs with `ES_MODE=drill`, which disables every vendor and webhook call; `proxy` does not start. The drill records its result and duration. | A configuration test that drill mode refuses outbound calls; a drill record each month. | 12_D1 D11; 16_F1 |
+| REQ-D1-23 | MUST | M4c | A monthly drill (RB-5) runs with `ES_MODE=drill`, which disables every vendor and webhook call; `proxy` does not start. The drill records its result and duration. | A configuration test that drill mode refuses outbound calls (M4c.5); the first drill's record (M4c.10), then one a month by RB-5. | 12_D1 D11; 16_F1 |
 | REQ-D1-24 | MUST | M4c | Logs go from journald through the Ops Agent to `_Default`, kept 30 days. No sinks; Caddy access logs off; proxy logs follow REQ-F1-14; one request log per call with §9.11's fields; query text only there. | IaC test; the canary scan over journald; one search writes exactly one request line. | 12_D1 D12; 16_F1 |
 | REQ-D1-25 | MUST | M4c | Ops Agent metrics are limited to memory, disk usage and swap. | Agent configuration test. | 12_D1 D13 |
 | REQ-D1-26 | MUST | M4c | An uptime check on `/healthz` by the public name, with SSL validation (60 s, 3 regions). `/healthz` returns 200 only with the gate open and Postgres reachable, and exposes no secret. | Unit tests for each health state; IaC test. | 12_D1 D13; 16_F1 D10 |
 | REQ-D1-27 | MUST | M4c | The ops check implements §9.11's table, edge alerts included, and policies A1 to A6 exist. | A fixture test per check; IaC test of the policies. | 12_D1 D13; 16_F1 D10 |
 | REQ-D1-28 | MUST | M4c | Unattended security upgrades run with the Sunday reboot window. Docker is held. The stack recovers unattended after a reboot, with the host firewall table, sysctls and shaper loaded at boot. | An apt configuration check; a drill reboot returns `/healthz` to 200 and they are loaded. | 12_D1 D14; 16_F1 |
 | REQ-D1-29 | SHOULD | M4c | `app` and `db` are rebuilt weekly through Dependabot, with the PostgreSQL and pgvector packages held in `db`; Dependabot also bumps the `proxy` digest (minimum 2.11.9). | A test build shows `postgresql-18` unchanged and the OS packages upgraded. | 12_D1 D14; 16_F1 |
-| REQ-D1-30 | MUST | M4c | Postgres majors follow RB-9: `pg_upgrade --link`, a rehearsal, a pre-upgrade snapshot and a query comparison. | A rehearsal record in which §9.12's two queries match. | 12_D1 D14; 15_E1 D2 |
+| REQ-D1-30 | MUST | M4c | Postgres majors follow RB-9: `pg_upgrade --link`, a rehearsal, a pre-upgrade snapshot and a query comparison. | RB-9 exists, with 12_D1 F15's record as its rehearsal until §9.12's trigger fires; from then a rehearsal record in which §9.12's two queries match. | 12_D1 D14; 15_E1 D2 |
 | REQ-D1-31 | MUST | M4c | RB-1 to RB-13 are in the repository, each with trigger, steps and verification; RB-8 carries the window ladder. | A documentation test finds all 13 ids, each with a "Verify" step. | 12_D1; 15_E1 D2; 16_F1 D11; 18_F3 D2 |
 | REQ-D1-32 | MUST | M4c | §9.13's checklist is the launch checklist. HP-3, HP-8 and HP-9 block launch, and HP-14 does through GATE-G3; HP-8 also blocks the first Voyage call. | The checklist exists; the real Voyage client refuses to start without `voyage_training_opt_out_at` (REQ-B2-26). | 12_D1; 15_E1 D2; 16_F1 D12; 18_F3 |
-| REQ-D1-33 | SHOULD | M4c | The Anthropic workspace limit is `llm_month` + 10% ($22); Voyage has project TPM and RPM limits (§9.2). | The checklist records both; a configuration test checks `llm_month` ≤ the recorded limit. | 12_D1 D2 |
+| REQ-D1-33 | SHOULD | M4c | The Anthropic workspace limit is `llm_month` + 10% ($22); Voyage has project TPM and RPM limits, lowered after the backfill (§9.2). | The checklist records both, before and after the backfill; a configuration test checks `llm_month` ≤ the recorded limit. | 12_D1 D2 |
 | REQ-D1-34 | MUST | spec | The worksheet carries §9.2's cost lines with their evidence classes, and the GCP budget amount equals its GCP line, rounded up. | `assumptions.csv` rows cite 12_D1. | 12_D1; 18_F3 |
 | REQ-F1-01 | MUST | M4c | DNS is §9.3's: one A record to the static address, the two CAA records at `search`, no AAAA. | Probe check 1. | 16_F1 D2 |
 | REQ-F1-02 | MUST | M4c | `proxy` is the official Caddy image by digest, at least 2.11.9, without plugins, configured by §9.5, on a bridge network. | CI runs `caddy validate` and a lint over `caddy adapt` output for every setting of §9.3, §9.5 and §9.6; a metadata request from the container fails (REQ-D1-08). | 16_F1 D3, D5, D6 |
 | REQ-F1-03 | MUST | M4c | Certificates follow §9.3; their path is in no snapshot, bucket, image or secret. | A deploy, a reload and a reboot leave the serial unchanged; the snapshot source list excludes the path. | 16_F1 D3 |
 | REQ-F1-04 | MUST | M4c | A new host starts on the staging CA and switches after the probe passes; tests use `tls internal`. | The launch checklist records both probes; a socket guard fails a CI job that reaches a CA. | 16_F1 D3 |
 | REQ-F1-05 | MUST | M4c | The GCP firewall rules are §9.4's. | IaC test; an outside scan finds 443 open, 80 refused, 22 and udp 443 unanswered. | 16_F1 D4 |
-| REQ-F1-06 | MUST | M4c | The host firewall, sysctls and boot order are §9.4's. | `nft -c -f` in CI. On the VM: the 65th parallel connection from one address is refused; `block` cuts an open stream; SSH over IAP works with every set full. | 16_F1 D4 |
-| REQ-F1-07 | MUST | M4c | `proxy` (fixed address) and the API colors share a private network; `db` is not on it. | `docker compose config` test. | 16_F1 D5 |
+| REQ-F1-06 | MUST | M4c | The host firewall, sysctls and boot order are §9.4's. | `nft -c -f` in CI. On the VM: the 65th parallel connection from one address is refused; `block` cuts an open stream; SSH over IAP works with every set full. | 16_F1 D4; O2 (no total rate of new connections) |
+| REQ-F1-07 | MUST | M4c | `proxy` (fixed address) and the API colors share a private network; `db` is not on it; `extract` is on none. | `docker compose config` test. | 16_F1 D5; O2 |
 | REQ-F1-08 | MUST | M1 | The client IP follows §9.6, with the non-global rule and its alert. | 16_F1 F5's cases as tests; a lint finds no other reader of forwarding headers. | 16_F1 D5 |
 | REQ-F1-09 | MUST | M1 | `ip_rate` and `ip_inflight` follow §9.6, before any SQL, with `shared_egress_cidrs`. | A flood from one address gets 429 and `Retry-After` with zero SQL; a shared-egress address gets 4×. | 16_F1 D7 |
 | REQ-F1-10 | SHOULD | M1 | §9.6's exemption from the failed-auth throttle. | After 31 bad keys, a known key gets 200, an unknown key 429, a revoked known key 401. | 16_F1 D7 |
@@ -7221,7 +7351,7 @@ Part 08's (H11, H13, H17).
 | REQ-F1-14 | MUST | M4c | Proxy logs carry no URI, query or header. | The `QUERY` and `KEY` canaries are absent from journald after forced 502s. | 16_F1 D6 |
 | REQ-F1-15 | MUST | M4c | A weekly Compose test with `tls internal` holds §9.5. | Header, body and idle limits; a 100 s SSE stream on HTTP/1.1 and HTTP/2; a disconnect cancels upstream; 413, 431; a slow reader is cut. | 16_F1 D6 |
 | REQ-F1-16 | SHOULD | M4c | Compression follows §9.5. | Header tests per path; never SSE or cookie pages. | 16_F1 D6 |
-| REQ-F1-17 | MUST | M4c | §9.7's shaper and ceiling, counting only replies on 443 and 80, with state that survives reboots (Q-67). | Unit tests with a fake counter (30, 60, roll-over, reset); on the VM, a bucket upload moves no counter and `shut` leaves a client unanswered. | 16_F1 D9 |
+| REQ-F1-17 | MUST | M4c | §9.7's shaper and ceiling, counting only replies on 443 and 80, with state that survives reboots (Q-67). | Unit tests with a fake counter (30, 60, roll-over, reset), the sources named at 30 included; on the VM, a bucket upload moves no counter and `shut` leaves a client unanswered. | 16_F1 D9 |
 | REQ-F1-18 | SHOULD | M4c | Flood escalation (§9.6): 10 minutes, never a protected range. | Garbage, private, IAP and shared-egress inputs are refused. | 16_F1 D7 |
 | REQ-F1-19 | MUST | M4c | `es-edge` (standard-library Python, systemd): `status`, `block`, `unblock`, `allow-only`, `shut`, `resume`, `probe`, each logged with a reason. | One test per command. | 16_F1 D7 |
 | REQ-F1-20 | MUST | M4c | The post-deploy probe is §9.9's; a failure rolls back. | Each check, seeded to fail, rolls back. | 16_F1 D10 |
@@ -7244,15 +7374,15 @@ Part 08's (H11, H13, H17).
 
 | Item | Resolved at |
 |---|---|
-| First run on the VM of the Caddyfile's ACME path, the nftables table, the shaper (with `fq_codel`) and the sysctls; the interface name `ens4` | M4c.4 |
-| Whether Docker's DNAT keeps the source address inside the container (16_F1 F9), and whether the VM can call its own public address; the probe shows both | M4c.4 |
-| Whether uptime SSL validation and the A6 metric follow Let's Encrypt's chain (16_F1 F8, UNVERIFIED) | M4c.4 |
-| `es-gcp-token` impersonation, and the metadata rule's port-53 exception | M4c.3 |
-| Which host serves the zone (HP-3) | before M4c.4 |
+| First run on the VM of the Caddyfile's ACME path, the nftables table, the shaper (with `fq_codel`) and the sysctls; the interface name `ens4` | M4c.10 |
+| Whether Docker's DNAT keeps the source address inside the container (16_F1 F9), and whether the VM can call its own public address; the probe shows both | M4c.10 |
+| Whether uptime SSL validation and the A6 metric follow Let's Encrypt's chain (16_F1 F8, UNVERIFIED) | M4c.10 |
+| `es-gcp-token` impersonation, the metadata rule's port-53 exception, and the name condition on `predeploy-*` deletion | M4c.10 |
+| Which host serves the zone (HP-3) | before H18 |
 | L1 numbers (assumed); read from the drop counters | 30 days after opening |
-| RTO figures; they are estimates until the first drill | M4c.5 |
+| RTO figures; they are estimates until the first drill | M4c.10 |
 | Snapshot churn and the capper's cost (assumed); 12_D1's cost lines | first monthly cost review (Part 10 §10.5) |
-| `pg_upgrade` time on the VM class; measured on an arm64 laptop | RB-9's first rehearsal |
+| `pg_upgrade` time on the VM class; measured on an arm64 laptop | RB-9's first rehearsal, at §9.12's trigger |
 
 ---
 
@@ -7266,7 +7396,7 @@ beside each value.
 - **Evidence classes.** Every number is measured, documented, derived or assumed. Assumed numbers are named as such
   here or carry that class in `assumptions.csv`.
 - **Sources.** 13_D2, 14_D3 and 18_F3, as amended by 15_E1, 16_F1, 17_F2 and the operator rulings. "O1" marks a point no
-  note settles, decided in the synthesis.
+  note settles, decided in the synthesis; "O2" one that the review decided.
 - **Model labels.** Every label in this part comes from a model. Each report prints "model-labelled, not
   human-validated" (Q-56).
 
@@ -7392,8 +7522,8 @@ CPU is not a capacity limit at any swept traffic. If sustained CPU ever asks for
 
 - Prices: $0.02 per million tokens for `voyage-4-lite` and `rerank-3-lite`. The free 200 M tokens of each family are
   treated as one-time, because the vendor page does not say whether they renew (13_D2 F2, UNVERIFIED).
-- **S1 uses the same free tokens (O1).** Embedding S1 takes about 113 M (§10.6), so the product backfill then costs
-  about $5.67 (derived). The product's `voyage_free_tokens_remaining` is therefore seeded at deploy from the vendor
+- **S1 uses the same free tokens (O1).** Embedding S1 takes about 84 M (§10.6), so the product backfill then costs
+  about $5.10 (derived). The product's `voyage_free_tokens_remaining` is therefore seeded at deploy from the vendor
   dashboard, not from a constant.
 - Voyage has no spend cap, only rate limits, so the software ledger is the only bound on this line (12_D1 F12).
 
@@ -7404,18 +7534,21 @@ at 00:00Z and on any change of the month cap:
 voyage_day.cap = floor(1.5 × (voyage_month.cap − voyage_month.committed) / days_left_in_month)   # micro-USD
 ```
 
+- On a change during the day, `voyage_day.committed` is added back before the division, as Part 06 §6.10 does for
+  `llm_day`.
 - Voyage calls check `voyage_day`, `voyage_month` and `variable_month` before the call and commit the actual cost after
   it (Part 05 §5.11).
 - **Order when money is short** (Part 05 §5.11 enforces it against every row): rerank stops first (`rerank-skipped`),
   then query embedding (`retrieval-degraded`), then the document queue pauses and documents stay lexically searchable.
-- **Embedding reserve.** Rerank is refused while `voyage_day`'s remaining amount is below $0.08, the day's expected
-  embedding spend, so rerank traffic never starves the queue.
+- **Embedding reserve.** Rerank is refused while `room` (Part 05 §5.11.1) is below $0.08, the day's expected embedding
+  spend, so rerank traffic never starves the queue.
 - **`rerank_daily` 250** is a soft allowance per account: 25% (`rerank_account_share`, assumed) of the 1,038 reranked
   pages a day that the cap affords, floored to 50. Beyond it that account's `hybrid` and `semantic` first pages are
   served in fused order with `rerank-skipped`, reason `quota`. It is never a 429.
 - **The backfill is exempt from `voyage_day` (O1).** While a backfill is open (Part 04 §4.14) the document queue checks
-  `voyage_month` and `variable_month` only, as 08_C3 D10 wrote it. Paced at $0.55 a day, $3.41 to $5.67 would take 7 to
-  11 days and hold the launch gate.
+  and commits to `voyage_month` and `variable_month` only, as 08_C3 D10 wrote it. Paced at $0.55 a day, $3.41 to $5.10
+  would take about 7 to 10 days and hold the launch gate. The exemption also covers the live batches of those days
+  (about $0.08 a day) and lapses when the backfill closes.
 - **Volume never moves the split.** If Voyage demand passes `voyage_month`, rerank degrades and `llm_month` stays $20
   (Q-54). At 22,500 documents a day the $11 still reranks 756 of 920 pages a day.
 - **One exception (REQ-D2-12).** A cold-path rebuild or an embedding-space migration moves its re-embed cost from
@@ -7466,8 +7599,8 @@ Q-54 rules the $20 that the rule gives. The month, against the cap:
   that month; the next month's row starts at $31. A refusal on this row acts as a refusal on the month row: 503
   `llm-budget-exhausted` for generation and Part 05 §5.11's order for Voyage.
 - **Residual, stated plainly.** $100 holds in every case above except when more than $22.93 of variable money was spent
-  before the GCP feed, which lags by hours, reads 100%. The worst case in the table is then $108.07. Q-46 and Q-66
-  accept it.
+  before the GCP feed, which lags by hours, reads 100%. The worst case in the table is then $108.07. Q-46, Q-66 and
+  Q-75 accept it.
 - One-time items sit outside the run rate: the backfill embedding (inside the launch month's `voyage_month`) and the
   evaluation budget (§10.14).
 
@@ -7501,12 +7634,14 @@ anthropic_workspace_limit = 22
 ask_daily = 3                  # Part 06 §6.10
 summary_daily = 10
 ask_concurrent = 1             # Part 06 §6.7
+summary_concurrent = 1         # Part 06 §6.8 (O2, assumed)
 search_daily = 500             # Part 08 §8.6
 read_daily = 5000
 rerank_daily = 250             # soft; Part 05 §5.11
 rate_minute = 60               # GCRA class api_rate; Part 08 §8.5
 rate_burst = 10
 monitors_active = 3            # Part 07 §7.3
+monitors_per_account = 20      # Q-74: every state together; Part 07 §7.3
 monitor_matches_daily = 200    # per monitor
 keys_active = 3                # Part 08 §8.3
 key_mint_daily = 10
@@ -7534,9 +7669,9 @@ signup_global_burst = 60
 | `voyage_day` | §10.4's formula | 18_F3 | 05 §5.11 |
 | `variable_month` after the cut | $22.93 | Q-66 | 06 §6.9, 05 §5.11; the cut by 09 §9.2 |
 | GCP budget; capper stop; workspace limit | $64; $76.80; $22 | derived; Q-46 | 09 §9.2 |
-| L1a connections | per IP 64 open, 20 new a second; total 2,000 and 200 a second | assumed (16_F1) | 09 §9.4 |
+| L1a connections | per IP 64 open, 20 new a second; total 2,000 open | assumed (16_F1; the total rate was removed, O2) | 09 §9.4 |
 | L1b `ip_rate`; `ip_inflight` | 100 per 10 s; 32, per process | assumed (16_F1) | 09 §9.6 |
-| L2 throttles, per process | failed auth 30 a minute then 429 for 60 s; unauthenticated `/v1` 60 a minute; `/auth/*` 20 per 10 min; form posts 5 an hour; 4xx 120 a minute | assumed (11_C6 D6) | 08 §8.5 |
+| L2 throttles, per process | failed auth 30 a minute then 429 for 60 s; unauthenticated `/v1` 60 a minute; anonymous pages and static files 60 a minute (O2); `/auth/*` 20 per 10 min; form posts 5 an hour; 4xx 120 a minute | assumed (11_C6 D6) | 08 §8.5 |
 | egress ceiling; shaper | alert 30 GiB, shut 60 GiB a month (Q-67); 20 Mbit/s | 16_F1 D9 | 09 §9.7 |
 
 **Monthly cost review.** The operator compares each billed line (GCP billing export, Anthropic Console, Voyage
@@ -7551,7 +7686,7 @@ Evaluation is offline, on a frozen snapshot, because the live window moves the b
 |---|---|
 | Content | Everything the product pipeline admits from **21 consecutive UTC days** of CC-NEWS files: the latest complete days at least 3 days old when M1 starts. Teaser-only and denied documents included. |
 | Build | `es-eval s1 build` runs the product's own ingest (Part 04) at a pinned commit, `extraction_vid`, `registry_version` and `space_id`, into an evaluation database with the production schema, **on the build machine** (15_E1 D3). A spot VM is optional if bandwidth is short. |
-| Size (derived) | About 0.24 M documents (0.20 to 0.35 M); 258 GB streamed, nothing stored; 7.6 CPU-h; a database of about 4.5 GB; 113 M Voyage tokens ($2.26, or $0 inside the free allowance) |
+| Size (derived) | About 0.24 M documents (0.20 to 0.35 M); 258 GB streamed, nothing stored; 7.6 CPU-h; a database of about 4.5 GB; 84 M Voyage tokens at 349 a document ($1.68, or $0 inside the free allowance) |
 | Watermark | Runs use S1's `read_model_watermark`; recency ages are measured from it. |
 | Clock (O1) | The read predicates use the database clock, so S1 would age out of the window. In evaluation and CI-slice databases only, after migration, `search_window()` is replaced by one that adds `now() − W`, where W is the end of S1's last day. "Inside the window" then means inside it as of W, for reads and for admission. Retention never runs there. Production keeps Part 03 §3.5's function. |
 | Keys | Golden files name documents by `url_key` (Part 04 §4.8), never by `doc_` id. |
@@ -7647,7 +7782,8 @@ call records the requested and returned model strings, prompt version (`rel-1`, 
 | Unjudged | Removed from each ranked list before scoring. A run counts only at `judged@10` ≥ 0.95; new runs top up the pool. |
 
 **Reference labeling.** `es-eval export` writes packets of 10 documents in the judge view, in random order, with no run,
-rank, score or judge label. The operator starts a fresh Claude Code session per packet, in small batches: `--model` Opus
+rank, score or judge label. The operator starts a fresh Claude Code session per packet with `es-eval label`, a
+loop that runs the packets one after another, skips finished ones and can be stopped at any packet (O2): `--model` Opus
 5.5, `--effort xhigh`, `-p`, JSON output with the packet's `--json-schema`. `es-eval import` reads only schema-valid
 JSON and records the model string, the effort and the packet hash. The run refuses to start unless the marker file
 records that the account's model-improvement setting is off (or the account is Team or Enterprise) with its date, and
@@ -7828,6 +7964,7 @@ paraphrased indirect speech does not match, by design.
 | G9 | reported speech with "said" inserted, so the longest run is 9 | serve |
 | G10 | a 10-word official name or list | drop (known cost; no name exemption) |
 | G11 | apostrophe variants in an otherwise 10-word copy | drop |
+| G12 | an 18-word copy split over two units of 9 words | the second unit drops (02 §2.2) |
 
 Measured rates at k = 10: 2.06% of independent human news sentences against a 6-document pack (0.88% outside quotes),
 6.6% of Opus 5.5's answer units at prompt v1 (4 of 61), 0% of its summaries. The 2% gate therefore equals the human base
@@ -7837,16 +7974,16 @@ words: 1.44% human, 0% in the sample; Q-53).
 ## 10.12 `eval-replay` in CI
 
 **Tier 1, every push, no network:** the golden-file validator; metric tests against hand-computed nDCG, MRR and
-condensed-list cases; the seeded bootstrap; G1 to G11; name and number fixtures; injection fixtures against the fake
+condensed-list cases; the seeded bootstrap; G1 to G12; name and number fixtures; injection fixtures against the fake
 Claude; ledger and estimator tests; the import lint.
 
 **Tier 2, `eval-replay`:** pull requests touching `es/search`, `es/llm`, `es/ingest`, migrations or `eval/`, and nightly
-on `main`. At most 6 minutes on a 2-core runner. No paid call.
+on `main`. At most 6 minutes on a 2-core runner, materialization excluded. No paid call.
 
 | Step | Detail |
 |---|---|
-| Slice | Judged pools of 40 GS-T queries (stratified across tags), 200 GS-K queries, 20 GA items (14 answerable, 2 unanswerable that pass the floor, 2 normative, 2 adversarial), 10 GSum documents, 2,000 random distractors; about 4,500 documents. Dev and test items only, so the reserve stays unread (O1). |
-| Materialize | HTTP range reads of the manifest's records, only to `data.commoncrawl.org`; the only network step. Cached under (manifest hash, `extraction_vid`, UTC month). Only the job on `main` writes the cache, because a pull request's cache is readable only by its own re-runs; a cold pull request materializes without writing. |
+| Slice | Judged pools of 20 GS-T queries (stratified across tags), 100 GS-K queries, 20 GA items (14 answerable, 2 unanswerable that pass the floor, 2 normative, 2 adversarial), 10 GSum documents, 500 random distractors; at most 1,800 documents, 10 minutes at 3 requests a second (O2; derived). Dev and test items only, so the reserve stays unread (O1). |
+| Materialize | HTTP range reads of the manifest's records, only to `data.commoncrawl.org`, at Part 04 §4.3's rate; the only network step, with its own 15-minute limit. Cached under (manifest hash, `extraction_vid`, UTC month). Only the job on `main` writes the cache, because a pull request's cache is readable only by its own re-runs. A pull request with a cold cache skips tier 2 with the visible result "not run, cold cache"; on `main` the cache must be warm, and the operator can dispatch the job there (O2). |
 | Ingest | The real pipeline with the fake Voyage in strict replay: vectors keyed by `sha256(model, dims, input_type, input text)`. A miss fails `unrecorded-call`. |
 | Search | Two passes over the CI queries; rerank scores replayed from a superset recorded over the top 200 of both legs. Both passes give identical ranked ids. |
 | Compare | Against the committed `baseline.json`. Fails if mean nDCG@10 drops by more than 0.01, any query loses 0.2 or more, or GS-K MRR@10 drops by more than 0.01. An improvement passes with an annotation. A deliberate ranking change updates `baseline.json` in the same pull request, with a reason line citing a snapshot report. |
@@ -7854,16 +7991,16 @@ on `main`. At most 6 minutes on a 2-core runner. No paid call.
 | Ask replay | Recorded Claude outputs, keyed by model, `prompt_version`, effort, pack document hashes and question, pass through the current gate. Verdicts equal the committed verdict file; checks 1, 2 and 4 pass; check 3 is reported. |
 | Latency proxy | For 10 representative queries, plan node types match and shared-buffer counts stay within 25% of `plans.json`. |
 
-- **Recordings** live in `eval/fixtures/ci/`: vectors as float16 (about 9 MB), rerank scores, and up to 30 Claude
+- **Recordings** live in `eval/fixtures/ci/`: vectors as float16 (about 4 MB), rerank scores, and up to 30 Claude
   outputs. They come from R1 and, when the prompt changes, from R6's Batch results. A Batch recording stores the content
   blocks, stop reason and usage, and is replayed as a fixed-size delta sequence (O1); chunk-boundary behavior is Part 06
   §6.13's scripted streams.
 - They are refreshed only when the snapshot, the embedding input builder or `prompt_version` changes (Voyage part
-  $0.13).
+  at most $0.13).
 - The slice saturates known-item recall and hides scale-dependent regressions (measured, 14_D3 F3), so it catches
   mechanical faults only. Quality decisions come from the snapshot evaluation.
-- Minutes: about 450 a month (assumed). Past 1,800 minutes in a month the nightly run becomes weekly (Q-59, Part 11
-  §11.6).
+- Minutes: about 465 a month (assumed: 90 runs of 5 minutes, one cold materialization of 15). Past 1,800 minutes in a
+  month the nightly run becomes weekly (Q-59, Part 11 §11.6).
 
 ## 10.13 Benchmarks on the VM
 
@@ -7872,14 +8009,14 @@ or a pgvector upgrade; quarterly.
 
 | Bench | Load | Target (p95 unless stated) | On breach |
 |---|---|---|---|
-| Search | GS-T 120, GS-K 400 and 100 broad two-word queries; `lexical`, `hybrid` with and without rerank, `semantic`; page 2; similar for 100 seeds; document reads. Concurrency 1 and 4; one cold pass (after restart, OS cache dropped) and two warm. Server time from loopback, and one pass through the public name. | `lexical` first page 450 ms; `hybrid` without rerank 0.8 s, with rerank 1.2 s (Q-50); later pages 100 ms; similar 400 ms; document 100 ms (assumed) | a graduation ticket (Part 11 §11.11) |
+| Search | GS-T 120 and GS-K 400 in `lexical`, `hybrid` with and without rerank, and `semantic`; 100 broad two-word queries in `lexical` and `hybrid` without rerank; page 2; similar for 100 seeds; document reads. Concurrency 1 and 4; one cold pass (after restart, OS cache dropped) and two warm. Server time from loopback, and one pass through the public name. | `lexical` first page 450 ms; `hybrid` without rerank 0.8 s, with rerank 1.2 s (Q-50); later pages 100 ms; similar 400 ms; document 100 ms (assumed) | a graduation ticket (Part 11 §11.11) |
 | Dense leg with a cold `doc_embeddings` | part of the cold pass | Part 05 §5.12's dense budget | Part 05 §5.12 |
-| Voyage | 520 query embeddings and 520 reranks | first measurement; deadlines of Part 05 §5.6 | rerank window to 30 |
+| Voyage | 620 query embeddings and 520 reranks | first measurement; deadlines of Part 05 §5.6 | rerank window to 30 |
 | Ask | 30 answerable GA questions, streamed, one at a time | first served sentence ≤ 10 s (from 30 samples); turn p99 ≤ 80 s | Part 06 §6.7's deadline |
 | CI proxy | every `eval-replay` run | §10.12 | fails CI |
 
-- **The reranked mode runs one warm pass at concurrency 1 (O1).** That is the 520 calls, about $0.14; the other passes
-  make no rerank call.
+- **The reranked mode runs one warm pass at concurrency 1 (O1).** That is the 520 rerank calls, about $0.14; the other
+  passes make no rerank call, and the broad queries are outside it.
 - **The harness is an API client (S-101).** It calls the deployed service with a key of the operator's account on
   plan `bench`, and holds no product key. Afterwards the plan returns to `free`.
 - **The 30 Asks are a latency sample only (O1).** The deployed corpus is not S1: it has newer documents, S1's may have
@@ -7928,8 +8065,8 @@ before each release): Luna 0.10 / 0.50, Terra 1 / 5, Sol 2 / 10, Carbon 4 / 20, 
 - **Cut order** when estimates run high (Q-70): C, B, a smaller perturbation check (line 12), the held reserve.
 - At twice the assumed output tokens the mandatory lines reach $18.81, leaving $0.69 of reserve; the R6 re-run is then
   unfunded. Labeling volumes and output tokens are assumed; a pilot 50% above them stops the plan for a re-estimate.
-- **Outside Q-27** (the Voyage line): S1 embedding ≤ $2.26, rerank of about six configurations $0.84, CI recordings
-  $0.13, each benchmark about $0.15.
+- **Outside Q-27** (the Voyage line): S1 embedding about $1.68 (at most $2.26, at the full-text mean), rerank of about
+  six configurations $0.84, CI recordings at most $0.13, each benchmark about $0.15.
 
 **After launch** a full re-run costs about $3 (assumed; not re-derived for two labelers), at most quarterly. It is not a
 worksheet line: it comes out of §10.5's headroom, and none starts in a month whose projected total with it passes $100
@@ -7978,14 +8115,14 @@ model-label banner. They carry no article text.
 |---|---|---|---|---|---|
 | REQ-D2-01 | MUST | M0 | `docs/design/capacity/` holds `assumptions.csv` (name, value, unit, evidence, source, low, high, note), `worksheet.py` (standard library only) and the generated `output.md`. CI runs `worksheet.py --check`. | A CI step fails when the CSV changes without a regenerated output; the script imports only the standard library. | 13_D2; 15_E1 |
 | REQ-D2-02 | MUST | M3 | Budget rows are configured from `output.md` §9 in one configuration: `llm_month` $20, `voyage_month` $11, `variable_month` $31; `llm_day` and `voyage_day` are paced at 1.5 × remaining ÷ days left. | A configuration test compares `config/` with `output.md` §9. | 18_F3; Q-54 |
-| REQ-D2-03 | MUST | M1 | `voyage_day` is a budget row with §10.4's pacing. Rerank is refused while the day's remaining amount is below the configured embedding reserve, and REQ-C2-16's order applies to `voyage_day` and `voyage_month`. The backfill's exemption from `voyage_day` is §10.4's. | A clock-fixture test: rerank stops first, the embedding queue keeps running, and a month boundary resets both rows. | 13_D2; O1 |
+| REQ-D2-03 | MUST | M1 | `voyage_day` is a budget row with §10.4's pacing. Rerank is refused while `room` (Part 05 §5.11.1) is below the configured embedding reserve, and REQ-C2-16's order applies to `voyage_day` and `voyage_month`. The backfill's exemption from `voyage_day` is §10.4's. | A clock-fixture test: rerank stops first, the embedding queue keeps running, a month boundary resets both rows, a cap change during the day adds back the day's committed amount, and an open backfill leaves `voyage_day.committed` unchanged. | 13_D2; 08_C3 D10; S-162; O1 |
 | REQ-D2-04 | SHOULD | M3 | `rerank_daily` (250, sized by `rerank_account_share`) is a soft per-account allowance. Beyond it, `hybrid` and `semantic` first pages are served in fused order with `rerank-skipped`, reason `quota`. It is never a 429. | The 251st first page of an account makes no rerank call, carries the notice and returns 200. | 13_D2; 15_E1; 18_F3 |
-| REQ-D2-05 | MUST | M3 | `config/quotas.toml` holds §10.5's values: Ask 3 and summaries 10 a day; `ask_concurrent` 1; `search_daily` 500; `read_daily` 5,000; `rate_minute` 60, burst 10; `monitors_active` 3 and `monitors_global` 5,000; `keys_active` 3. | A configuration test against `output.md` §11. | 18_F3; Q-55 |
+| REQ-D2-05 | MUST | M3 | `config/quotas.toml` holds §10.5's values: Ask 3 and summaries 10 a day; `ask_concurrent` 1; `search_daily` 500; `read_daily` 5,000; `rate_minute` 60, burst 10; `monitors_active` 3, `monitors_per_account` 20 and `monitors_global` 5,000; `keys_active` 3. | A configuration test against `output.md` §11, where it lists the value. | 18_F3; Q-55; Q-74 |
 | REQ-D2-06 | MUST | M4c | The GCP budget amount is $64 (the GCP expected total, rounded up). The capper stops the VM at 120%, $76.80. The Anthropic workspace limit is `llm_month` × 1.1, $22. | IaC test of the budget amount. The deploy checklist records the workspace limit, and REQ-D1-33's check passes. | 18_F3; Q-46, Q-54 |
 | REQ-D2-07 | MUST | M4c | Within 30 days of launch, §10.1's assumed inputs are replaced by measured ones in dated CSV edits: `vm_cpu_factor` (REQ-C3-19); embedding tokens (mean of `doc_embeddings.input_tokens`); rerank tokens a search, Claude per-call means and the cache hit rate (`spend_calls`); traffic (`usage_daily`); GIN bytes on the real corpus; snapshot churn (billing). | The CSV shows each row as `measured` with a source and date, and the output is regenerated. | 13_D2 |
 | REQ-D2-08 | MUST | M4c | The hot-set metric is the sum of `pg_relation_size` over §10.2's hot tier. It alerts at 4.0 GB (REQ-C1-29) and opens a capacity ticket at 3.5 GB. | A fixture test computes the metric. The alert policy exists in the monitoring code. | 13_D2 |
 | REQ-D2-09 | MUST | M4c | The hot-set ladder is §10.2's: confirm on the VM, then the three levers, then shorten the window (REQ-F3-04); never a larger VM or a committed-use discount. | Runbook RB-8 carries the ladder; the graduation map (Part 11 §11.11) lists the trigger. | 18_F3; Q-43 |
-| REQ-D2-10 | MUST | M1 | The frozen-set lifetime is 30 minutes (configuration). | REQ-B1-19's test pages at 29 min (200) and 31 min (`invalid-cursor`). | 13_D2 |
+| REQ-D2-10 | MUST | M1 | The frozen-set lifetime is 30 minutes (configuration). | REQ-B1-20's cursor test pages at 29 min (200) and 31 min (`invalid-cursor`). | 13_D2 |
 | REQ-D2-11 | SHOULD | M4c | A monthly cost review compares each billed line (GCP billing export, Anthropic Console, Voyage dashboard) with `output.md` §8 and §9, and billed egress with the `web_tx` counter. A line off by more than 20% or $2 gets a CSV update. | A runbook entry, and the first month's record in the operations log. | 13_D2; 16_F1 |
 | REQ-D2-12 | MUST | M4c | A cold-path rebuild or an embedding-space migration raises `voyage_month` for that month by the re-embed cost (corpus × tokens a document × price, $7.41 at 1.06 M) and lowers `llm_month` by the same amount. `variable_month` and the cap never rise. | Runbook RB-5's cold-path step. A configuration test rejects a `voyage_month` raise without an equal `llm_month` cut. | 13_D2 |
 | REQ-D2-14 | MUST | spec | Embedding input follows REQ-C2-07 (a 512-token lead); no other input template exists. REQ-C3-22 reads 349 tokens a document, and the cold-path estimate reads 371 M tokens, $7.41. | Parts 04 and 05 show the values. | 13_D2 |
@@ -7997,7 +8134,7 @@ model-label banner. They carry no article text.
 | REQ-D3-06 | MUST | M1 | Relevance labels follow §10.8: depth-20 pools from five runs, grades 0 to 3, copies inherit, no denied text sent, denied documents unjudged and removed by condensed lists, `judged@10` ≥ 0.95 for reported runs. | Pool-builder test; a deny canary absent from judge payloads; condensed-list metric test. | 14_D3; 18_F3 |
 | REQ-D3-07 | MUST | M1 | Luna labels relevance and drafts; Terra judges faithfulness; Carbon and Sol give the Answer reference labels. OpenAI calls use `store: false`; Gemini runs on a billed project; schemas are strict; judge effort is `low`; Batch files are deleted; returned model strings are recorded. | Request snapshot on fake clients; deletion test; reports show model strings. | 14_D3; 18_F3; Q-70 |
 | REQ-D3-08 | MUST | M0 | The `openai` and `google-genai` SDKs are importable only under `eval/`; the product image has neither `eval/` nor either SDK; no judge or labeler key is in CI, Secret Manager or the VM. | Import lint; image content test; IaC and workflow grep. | 14_D3; 18_F3 |
-| REQ-D3-09 | MUST | M1 | Judges, labelers and Opus sessions receive only authored items, Claude outputs, `llm_eligible_documents` text at the watermark, and the headline plus teaser of teaser-only documents; never user data. | Payload audit with deny, teaser-only and user-data canaries. | 14_D3; 18_F3; Q-64 |
+| REQ-D3-09 | MUST | M1 | Judges, labelers and Opus sessions receive only authored items, Claude outputs, `llm_eligible_documents` text at the watermark, and, for relevance only, the headline plus teaser of teaser-only documents with `ai_input = allow`; never text of a denied document and never user data. | Payload audit with deny, teaser-only and user-data canaries: the deny canary also sits in the headline and description of a denied teaser-only document, and faithfulness and Answer-label payloads carry no teaser-only text. | 14_D3; 18_F3; Q-64; S-132 |
 | REQ-D3-10 | MUST | M1 | Luna passes §10.8's calibration against the Opus reference before its labels count; a failure switches to REQ-F3-11. | Committed calibration report. | 14_D3; 18_F3; Q-56 |
 | REQ-D3-11 | MUST | M3 | The faithfulness judge passes §10.10's thresholds on consensus labels (about 175 sentences, two vendors) plus about 200 perturbations before any Ask gate is read; the operator settles only disagreements. | Committed calibration report; perturbation-generator unit tests. | 14_D3; 18_F3; Q-70 |
 | REQ-D3-12 | MUST | M1 | A judge prompt or returned-model change re-runs calibration against the stored reference labels before further use. | The harness refuses a run whose judge fingerprint lacks a passing calibration. | 14_D3; 18_F3 |
@@ -8008,8 +8145,8 @@ model-label banner. They carry no article text.
 | REQ-D3-17 | MUST | M4c | R6 (the shipped configuration, all items including the reserve) meets §10.10's gates. | Launch gate report. | 14_D3 |
 | REQ-D3-18 | MUST | M3 | Every run asserts §10.10's checks 1, 2, 4 and 6 on every unit; the harness's own guard and number implementations agree with the product's verdicts. | A deliberately broken product normalizer fails the cross-check. | 14_D3 |
 | REQ-D3-19 | SHOULD | M3 | The name check flags units in evaluation and CI with judge adjudication; it enters the product gate only under §10.10's rule. | An invented surname is flagged; "U.S." and possessives are not. | 14_D3 |
-| REQ-D3-20 | MUST | M0 | One shared guard normalizer follows §10.11, with G1 to G11 in tier-1 CI. | Fixtures pass; a normalizer change fails at least one. | 14_D3 |
-| REQ-D3-21 | MUST | M1 | `eval-replay` (§10.12) runs on path-filtered pull requests and nightly within 6 minutes, makes no paid call, fails on any unrecorded call, and requires identical ids across two passes and no regression beyond §10.12's tolerances. | A changed RRF tie-break or a dropped filter fails; a no-op pull request passes. | 14_D3 |
+| REQ-D3-20 | MUST | M0 | One shared guard normalizer follows §10.11, with G1 to G12 in tier-1 CI; the product guard and evaluation's second implementation agree on each. | Fixtures pass; a normalizer change fails at least one. | 14_D3 |
+| REQ-D3-21 | MUST | M1 | `eval-replay` (§10.12) runs on path-filtered pull requests with a warm cache and nightly on `main`, within 6 minutes after materialization, makes no paid call, fails on any unrecorded call, and requires identical ids across two passes and no regression beyond §10.12's tolerances. | A changed RRF tie-break or a dropped filter fails; a no-op pull request passes; a cold pull request reports "not run, cold cache". | 14_D3 |
 | REQ-D3-22 | MUST | M1 | The CI slice is materialized from Common Crawl by manifest range reads into a month-keyed cache written only on `main`; that step is the job's only network step. | Workflow file; egress-blocked measure steps. | 14_D3 |
 | REQ-D3-23 | MUST | M3 | Ask replay passes recorded streams through the current gate; verdicts equal the committed verdict file. | Changing k or the cue list without the verdict file fails. | 14_D3 |
 | REQ-D3-24 | SHOULD | M1 | Plan node types and shared-buffer counts for 10 queries stay within 25% of `plans.json`. | Dropping the GIN index fails. | 14_D3 |
@@ -8017,14 +8154,14 @@ model-label banner. They carry no article text.
 | REQ-D3-26 | MUST | M0 | Evaluation spend is ledgered per call, with §10.14's lines and cut order; a run is refused when ledger + estimate + held reserve > $19.50 during the build. Evaluation uses OpenAI, Gemini and Anthropic keys separate from the product's; the 30 streamed launch Asks call the deployed service as an API client and are ledgered too. | Boundary test; config test that `eval/` never uses the product key. | 14_D3; 15_E1; 18_F3; Q-27, Q-70 |
 | REQ-D3-27 | SHOULD | M4c | A near-duplicate golden set: 200 pairs from `dedup_review_pairs` plus band samples, Terra-graded, with an Opus session spot check of 30; it feeds Part 04 §4.9. | Post-launch report. | 14_D3; 18_F3 |
 | REQ-D3-28 | MUST | spec | The specification carries the evaluation recipients, including Google and the Anthropic session path, the retention of evaluation assets, and the reading of Q-27 (§10.16). | Part 02 and §10.14 show them. | 14_D3; 18_F3; Q-27 |
-| REQ-D3-29 | SHOULD | M4c | Re-runs follow §10.14's triggers; a Postgres-major rehearsal includes the search replay (≥ 99% identical ids, nDCG@10 within 0.005). | RB-9's checklist cites the replay report. | 14_D3 |
+| REQ-D3-29 | SHOULD | M4c | Re-runs follow §10.14's triggers; a Postgres-major rehearsal includes the search replay (≥ 99% identical ids, nDCG@10 within 0.005). | RB-9's checklist cites the replay report. Until RB-9's trigger fires, the rehearsal of 12_D1 F15 is the record. | 14_D3; 12_D1 F15 |
 | REQ-D3-30 | MUST | M3 | Run reports carry the pinned configuration, per-item numbers, slices with n, the worst slice, the paired bootstrap, `judged@10`, costs, the banner, labeler agreement figures, the uncorrected next to the corrected Δ, and no article text. | Report schema test; text-canary scan. | 14_D3; 18_F3 |
 | REQ-F3-01 | MUST | M3 | Budgets use one configuration: `llm_month` $20, `voyage_month` $11, `variable_month` $31, `llm_day` and `voyage_day` paced at 1.5 × remaining ÷ days left. No key selects between budget sets. | Config test equals `output.md` §9; a grep of `config/` finds no set-selecting key. | 18_F3; Q-54 |
 | REQ-F3-02 | MUST | M3 | `config/quotas.toml` holds Ask 3 and summaries 10 a day per account, and the other `output.md` §11 quotas unchanged. | Config test equals `output.md` §11; the API examples show 3 and 10. | 18_F3; Q-55 |
 | REQ-F3-03 | MUST | M1 | The window is one configuration value `window_days` (default 90, range 30 to 90), read once per request by a single function. Every read path, the similar list, monitors and the summaries cache use it; deletion runs within 7 days after expiry; 0001 stores no fixed expiry. | Fixture at `window_days` 60: documents at 59 days readable, at 61 unreadable on EP-01 to EP-06 and monitors, deleted by day 67; a grep of migrations for a literal expiry interval is empty. | 18_F3; Q-43 |
 | REQ-F3-04 | SHOULD | M4c | Runbook RB-8 carries §10.2's ladder (confirm, levers, 5-day steps to at most 3.5 GB, ask below 30 days) with the REQ-D2-08 metric as the trigger. | A tabletop run on a synthetic post-lever hot-set reading of 4.1 GB lowers `window_days` from its default to 75. | 18_F3; Q-43; O1 |
 | REQ-F3-05 | MUST | M3 | When Voyage demand exceeds `voyage_month`, rerank degrades first and `llm_month` is never lowered by volume. | Budget-clock fixture at 2× rerank traffic: `rerank-skipped`, LLM budget unchanged. | 18_F3; Q-54 |
-| REQ-F3-06 | MUST | M4c | When the control file reads ≥ 1.0 of the GCP budget, `variable_month` becomes min($31, $100 − $0.27 − 1.2 × budget) for the rest of the month ($22.93 at $64), never below what is already committed or reserved. | Unit test with a fake control file at 0.9, 1.0 and 1.2; a spent value above the cut is not clawed back; a second run changes nothing. | 18_F3; Q-66; 17_F2 |
+| REQ-F3-06 | MUST | M4c | When the control file reads ≥ 1.0 of the GCP budget, `variable_month` becomes min($31, $100 − $0.27 − 1.2 × budget) for the rest of the month ($22.93 at $64), never below what is already committed or reserved. | Unit test with a fake control file at 0.9, 1.0 and 1.2; a spent value above the cut is not clawed back; a second run changes nothing; the live test of REQ-D1-03 shows the cut. | 18_F3; Q-66; 17_F2 |
 | REQ-F3-07 | MUST | M4c | GCP budget amount $64, capper stop $76.80, Anthropic workspace limit $22. | IaC test; deploy checklist row. | 18_F3; Q-46, Q-54 |
 | REQ-F3-08 | MUST | M0 | The labeler vocabulary is REQ-D3-04's. Every report using model labels prints "model-labelled, not human-validated" and names labelers and versions. | Schema test; banner test. | 18_F3; Q-56 |
 | REQ-F3-09 | MUST | M1 | Opus 5.5 reference labeling follows §10.8: packets without rank, run or judge data; one fresh session per packet; `--effort xhigh`; the model string and effort recorded; transcripts deleted; results imported by schema. | A packet-leak test (no run or rank fields); a run record holds model, effort and packet hash for every packet. | 18_F3; Q-56, Q-71 |
@@ -8053,7 +8190,8 @@ model-label banner. They carry no article text.
 |---|---|
 | M1 | Voyage tokens a word, so tokens a document (1.3 assumed); ρ on S1; σ of GS-T; pool size and Luna token counts |
 | M3 | σ of GA (pilot); sd(Δ_Opus − Δ_Luna), before Δ̂; labeler disagreement (12% assumed) and output tokens; verbatim drops of the shipped prompt (GATE-G2); abstain floors |
-| M4c | VM CPU factor and backfill time; Voyage query and rerank latency; the dense leg with a cold `doc_embeddings` (REQ-C2-23); ρ on the production corpus; Ask time to first served sentence; θ (Part 07 §7.1); hot-set bytes a document |
+| M4c | VM CPU factor and backfill time; Voyage query and rerank latency; the dense leg with a cold `doc_embeddings` (REQ-C2-23); ρ on the production corpus; Ask time to first served sentence; hot-set bytes a document |
+| after opening, or M4c if the operator has time (O2) | θ (Part 07 §7.1), until when `semantic` monitors stay refused |
 | 30 days after opening (REQ-D2-07) | GIN bytes, snapshot churn, cache hit rate, Claude per-call means, traffic; whether Voyage's free tokens renew (UNVERIFIED); RB-8's rebuild time, at its first run; the post-launch re-run cost (about $3 assumed), at the first re-run |
 
 ---
@@ -8062,8 +8200,8 @@ model-label banner. They carry no article text.
 
 This part fixes the order of the build, how each step is proved, what only the operator can do, the three gates, and
 what happens after launch when a limit is reached. Base note: 15_E1, amended by 16_F1 (D1, D9 to D12), 17_F2 (F1) and
-18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70 and Q-71. "O1" marks a point
-that no note settles and the synthesis decided.
+18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70, Q-71 and Q-76. "O1" marks a
+point that no note settles and the synthesis decided; "O2" one the review decided.
 
 **Owned here:** the stages, the seams, the repository layout with its import and clock rules, the test layers, fixture
 classes and fakes, the contract-test and canary rules, the CI jobs, migration ownership, the HUMAN rows, GATE-G1 to
@@ -8096,7 +8234,7 @@ applied`.
 | **M3** generation | M2. For the evaluation tickets: H6 and H7 |
 | **M4a** monitors, MCP | GATE-G2 |
 | **M4b** accounts, console, legal | M4a, because the console lists monitors and MCP shares the admission order |
-| **M4c** deploy, operations, launch | M4b and H2's `production` environment; H8 before M4c.1, H11 and H12 before M4c.3, H15 before the first proxy start in M4c.4; H13 and H14 before GATE-G3 |
+| **M4c** deploy, operations, launch | M4b and H2's `production` environment; H8 before M4c.1; H11, H12 and H15 before H18, the first deploy; H18 before M4c.10; H19 before M4c.7; H13 and H14 before GATE-G3 |
 
 | Stage | Exit: all hold |
 |---|---|
@@ -8129,8 +8267,63 @@ These placements are the ones a naive reading gets wrong; the index script of RE
 | M4b | REQ-C6-33 | the merge-key lint |
 | M4c | REQ-B2-23, B2-32, C1-30, D1-01, D1-30 to D1-32, D2-09 | need the deployed VM, its backups or its proxy |
 
-Tests that cross surfaces (REQ-B1-03, -19, -44, REQ-B2-02, -19, REQ-F2-13) keep their first stage and gain a case when
-each later surface lands, by the rule of REQ-E1-08 (§11.5).
+**Clauses that close later (O2).** An acceptance clause that names a surface, a vendor run or a live host that a later
+seam builds is discharged by that seam. The id keeps its stage and its seam, and the open clause is not a deferral: a
+gate waits for the closing seam only when that seam precedes it. The clauses known now follow; `check_spec.py` reads the
+table. A clause found later joins it under `## Spec amendments applied`.
+
+| Id | Clause | Closes at |
+|---|---|---|
+| REQ-B1-03 | the matrix row of each later endpoint; MCP tools | M2.1, M2.2, M3.2, M3.5, M3.7, M4a.1, M4a.5 |
+| REQ-B1-44 | each later endpoint; MCP; monitors | M2.1, M2.2, M3.2, M3.5, M3.7, M4a.1, M4a.5 |
+| REQ-B1-19 | the Ask, EP-13 and pending-webhook cases | M3.5, M4a.2, M4a.4 |
+| REQ-B2-02 | each later endpoint, MCP tool and webhook | M2.1, M2.2, M3.5, M3.7, M4a.2, M4a.4, M4a.6 |
+| REQ-B2-19 | each later path | M2.1, M2.2, M3.5, M3.7, M4a.2, M4a.4, M4a.5 |
+| REQ-F2-13 | the monitor shapes | M4a.2 |
+| REQ-C1-04 | one WARC record ingested into two databases | M0.8 |
+| REQ-A2-10 | every stored document resolves | M0.8 |
+| REQ-C3-11 | EP-03 | M2.1 |
+| REQ-B2-07 | the answer for a pending document | M2.1 |
+| REQ-B2-12 | the purge lag | M1.7 |
+| REQ-B2-13 | the operator command; the next read shows no summary | M1.3, M3.7 |
+| REQ-C1-26 | sketches gone at 7 days | M1.7 |
+| REQ-C1-27 | the workload over idempotency records and monitors | M3.2, M4a.1 |
+| REQ-A3-04 | the cached hit that becomes a miss | M1.6 |
+| REQ-C2-11 | page 2 of an earlier set | M1.6 |
+| REQ-C2-16 | the rerank stage | M1.6 |
+| REQ-A3-24 | rerank and EP-01 notices | M1.6 |
+| REQ-B1-22 | EP-01; the Ask cases | M1.6, M3.5 |
+| REQ-D2-03 | rerank stops first | M1.6 |
+| REQ-C1-08 | the fake Claude cases | M3.5 |
+| REQ-B2-20 | the idempotent replay that cites a removed document | M3.2 |
+| REQ-C6-22 | the ledger's id; the MCP twin | M3.1, M4a.5 |
+| REQ-F3-03 | EP-02 to EP-06; monitors | M2.1, M2.2, M3.5, M3.7, M4a.2 |
+| REQ-D3-03 | σ of GS-T; σ of GA | M1.9, M3.9 |
+| REQ-C4-05 | the calibration report | M3.9 |
+| REQ-B2-33 | tool descriptions, docs, terms | M4a.6, M4b.3, M4b.4 |
+| REQ-C5-17 | the alert policy | M4c.3 |
+| REQ-C2-09 | ρ on the production corpus | M4c.7 |
+| REQ-D3-14 | ρ on the production corpus | M4c.7 |
+| REQ-D1-03 | the live capper test | M4c.10 |
+| REQ-D1-05 | the post-provision check | M4c.10 |
+| REQ-D1-16 | the probe through the public name | M4c.10 |
+| REQ-D1-21 | the age of the oldest snapshot | M4c.10 |
+| REQ-D1-23 | the first drill's record | M4c.10 |
+| REQ-D1-28 | the drill reboot | M4c.10 |
+| REQ-F1-03 | the serial after a deploy, a reload and a reboot | M4c.10 |
+| REQ-F1-04 | both probes recorded | M4c.10 |
+| REQ-F1-05 | the outside scan | M4c.10 |
+| REQ-F1-06 | the clauses on the VM | M4c.10 |
+| REQ-F1-17 | the clauses on the VM | M4c.10 |
+| REQ-F1-21 | a daily `probe.ok` line | M4c.10 |
+| REQ-D1-33 | the Voyage limits after the backfill | M4c.7 |
+| REQ-E1-14 | the readout of GATE-G3 | M4c.7 |
+| REQ-C4-29 | the first month's record | M4c.8 |
+| REQ-D2-11 | the first month's record | M4c.8 |
+
+**Landing on `main` (O2).** Pull requests of the chain land oldest first, when green, while the build runs; the operator
+or the operator's merge tool does it, never a ticket. The chain is on `main` at every stage exit, before M1.10 and
+before M4c.4, because `images`, `nightly`, the replay cache and the deploy run there (§11.6).
 
 **Why:** M4 is cut in three so that a checkpoint precedes the deploy, and no deploy happens before M4c because an early
 VM would cost about $15 a week (derived, 15_E1 D1) and need operations before there is a product.
@@ -8142,7 +8335,8 @@ sits in exactly one seam of its stage. Where two seams share a decision, the ear
 without the `REQ-` prefix.
 
 **Kinds:** d, deterministic acceptance; ag, runs with real vendors and operator time; sk, skeleton whose body is written
-after its gate; ⊕, merge target at `coarse`.
+after its gate; ⊕, merge target at `coarse`. The order of the rows is the order of work; a seam number only names it
+(O2).
 
 | Seam | Scope | Ids | Kind |
 |---|---|---|---|
@@ -8151,19 +8345,19 @@ after its gate; ⊕, merge target at `coarse`.
 | M0.3 | Queue and worker | A3 17 · C1 11 | d ⊕ M0.2 |
 | M0.4 | Registry and rights resolution | A1 07 · A2 01–03, 05, 07, 09 · A3 09 · B2 07, 09, 12–17 · C1 09, 10 · C3 13, 21 | d |
 | M0.5 | Discovery, ranged reader, pre-filter, fixture generator, fixture server, locator tool | A1 01, 02 · C3 02–05 · E1 05 | d |
-| M0.6 | Extraction child, guard, metadata and clocks, `extraction-gate` | A1 03 · A3 25, 28 · C3 07–10 | d |
+| M0.6 | `extract` service, guard, metadata and clocks, `extraction-gate` | A1 03 · A3 25, 28 · C3 07–10 | d |
 | M0.7 | `url_canon/1` and the dedup ladder | A1 04, 06 · A3 01, 02, 08 · C3 11, 12 | d |
 | M0.8 | P1–P6, source port, embedding stage on FakeVoyage, counters, fakes | A1 05, 10 · A3 29 · B2 41 · C1 05, 20, 21 · C2 07, 27 · C3 01, 14, 16, 17 · E1 06, 15 | d |
 | M0.9 | Evaluation skeleton, shared guard normalizer | D3 02, 04, 05, 08, 20, 26 · F3 08, 17 | d |
 | M1.1 | API framework, endpoint registry, EP-16, EP-17, contract tests | A3 20, 21 · B1 01, 04–07, 09–14, 43 · C2 21 · C6 22 · E1 07 | d |
 | M1.2 | Keys, scopes, roles (0002), throttles, GCRA, client IP, redaction | B1 02, 03, 44 · C1 22 · C6 09, 10, 12, 15–18 · F1 08–10, 12 · F2 11 | d |
-| M1.3 | Projection, blurb switch (off), audited `policy set`, canary harness | A3 11 · B1 15, 16 · B2 01–03, 06, 37, 42 · E1 08, 17 | d ⊕ M1.7 |
+| M1.3 | Projection, blurb switch (off), audited `policy set`, canary harness | A3 11 · B1 15, 16 · B2 01–03, 06, 37, 42 · E1 08, 17 | d |
 | M1.4 | Retrieval tables, the `listable` writer, lexical leg | A3 04 · C2 02–06, 11 · F2 03, 13 | d |
 | M1.5 | Voyage client, embedding worker, dense leg, Voyage budget | A3 06, 07, 24 · B1 22 · B2 26 · C2 08, 16, 19, 24 · C3 15 · D2 03 | d |
 | M1.6 | Collapse, fusion, rerank, recency, frozen sets, EP-01, EP-07 | A3 03, 05 · B1 08, 20, 21, 29 · C1 06, 07, 23 · C2 10, 12–15, 17, 20, 25 · C3 20 · D2 10 | d |
 | M1.7 | Read predicates and window, suppressions, purge, retention | B2 18–20, 30, 31 · C1 08, 13, 14 · C3 24 · F2 04–08, 10, 16, 17 · F3 03 | d |
-| M1.8 | Search evaluation tooling | A3 26 · D3 03, 06, 07, 09, 10, 12 · E1 20 · F3 10, 16 | d |
-| M1.9 | Search evaluation run: S1, Opus reference sessions (H5), ρ, baseline, recordings | C2 09 · D3 01, 14, 15 · F3 09, 11, 19 | ag (H3–H5) ⊕ M1.10 |
+| M1.8 | Search evaluation tooling | A3 26 · D3 03, 06, 07, 09, 12 · E1 20 · F3 16 | d |
+| M1.9 | Search evaluation run: S1, Opus reference sessions (H5), ρ, baseline, recordings | C2 09 · D3 01, 10, 14, 15 · F3 09–11, 19 | ag (H3–H5), two passes ⊕ M1.10 |
 | M1.10 | `eval-replay` CI gate | D3 21, 22, 24 | d |
 | M2.1 | EP-02, EP-03, aliases, provenance | A3 30 · B1 19, 23 | d ⊕ M2.2 |
 | M2.2 | EP-04 similar documents; GS-M | B1 24 · C2 18 | d |
@@ -8174,8 +8368,8 @@ after its gate; ⊕, merge target at `coarse`.
 | M3.5 | Ask (JSON): pack, abstain, protocol, citations, gate, refusals, injection | A3 12, 13 · B1 17, 18, 26 · B2 04, 33, 34 · C2 22 · C4 03, 05, 07, 08, 10, 11, 23, 24, 31, 32 | d |
 | M3.6 | Ask streaming, deadlines, leases, disconnect | B1 27 · C4 09, 12, 13, 28 · D1 13 · F1 13 | d |
 | M3.7 | Summaries and the versioned policy configuration | B1 25 · B2 05, 35 · C1 24 · C4 14, 15 | d |
-| M3.8 | Answer evaluation tooling | D3 11, 16, 18, 19, 23, 30 · F3 13–15, 18 | d |
-| M3.9 | Answer evaluation run: pilot, answer labels (H7), R1–R3, prompt v2, recordings | C2 28 · C4 27 · D3 13 · F3 12 | ag (H6, H7) ⊕ M3.8 |
+| M3.8 | Answer evaluation tooling | D3 18, 19, 23, 30 · F3 13–15, 18 | d |
+| M3.9 | Answer evaluation run: pilot, answer labels (H7), R1–R3, prompt v2, recordings | C2 28 · C4 27 · D3 11, 13, 16 · F3 12 | ag (H6, H7), two passes ⊕ M3.8 |
 | M4a.1 | Monitors API, lifecycle, dry run, limits | B1 30 · C5 04, 05, 07, 08, 16 | d |
 | M4a.2 | Sweep, match rule, polling; the monitor query shapes | A3 18 · B1 31 · C1 25 · C5 01–03, 06, 15, 17 | d |
 | M4a.3 | SSRF-guarded client | C5 13, 14 | d ⊕ M4a.4 |
@@ -8186,13 +8380,15 @@ after its gate; ⊕, merge target at `coarse`.
 | M4b.2 | Sessions, CSRF, key and account pages, deletion, export | A3 23 · B2 29 · C6 06–08, 11, 24, 33 | d |
 | M4b.3 | Docs, coverage page, changelog, notices | A1 09 · B2 43 · C6 25, 26, 29, 30 | d ⊕ M4b.4 |
 | M4b.4 | Legal pages, intake, verification, leak report, operator commands | B2 21, 22, 24, 25, 36, 39, 40 · C6 13, 14, 27, 28, 31 | d |
-| M4c.1 | Infrastructure as code; evaluation bucket | D1 01, 02, 05, 06, 17, 18, 21, 25 · D2 06 · F3 07 | d |
+| M4c.1 | Infrastructure as code (mock tests); evaluation bucket | D1 01, 02, 05, 06, 17, 18, 21, 25 · D2 06 · F3 07 | d |
 | M4c.2 | Budget capper | D1 03 · F3 06 | d ⊕ M4c.1 |
-| M4c.3 | VM bootstrap, secrets, health, logs, alerts | B1 45 · C1 29 · C4 25 · C6 32 · D1 08, 15, 24, 26–29 · D2 08 · E1 14 | d |
-| M4c.4 | Release path and workflows; proxy, certificates, host firewall, `es-edge`, probe | C1 30 · D1 10, 14, 16, 19 · F1 01–07, 11, 14–22, 25 | d |
-| M4c.5 | Journal, restore gate, user-state dump, drill mode; exercises the snapshots of M4c.1 | A3 27 · B2 32 · C1 17–19 · D1 22, 23 · F2 12 | d |
-| M4c.6 | Runbooks, launch checklist, reconciliations | B2 23 · C4 22, 29 · D1 30–33 · D2 09, 11, 12 · E1 19 · F1 23, 24 · F3 04 | d ⊕ M4c.4 |
-| M4c.7 | Launch readiness run on the VM: backfill, benchmarks, R6, θ (REQ-C5-06), hosted-client check | C2 23, 26 · C3 18, 19 · C5 30 · D3 17, 25, 29 | ag (H6, H8, H11–H15) |
+| M4c.3 | VM bootstrap, secrets, health, logs, alerts | B1 45 · C1 29 · C4 25 · C6 32 · D1 15, 24, 26–29 · D2 08 · E1 14 | d |
+| M4c.4 | Release path and workflows; proxy, certificates, host firewall, `es-edge`, probe | C1 30 · D1 14, 16, 19 · F1 02–07, 14–22 | d |
+| M4c.5 | Journal, restore gate, user-state dump, drill mode; local drills | A3 27 · B2 32 · C1 17, 18 · D1 22, 23 · F2 12 | d |
+| M4c.6 | Runbooks, launch checklist, reconciliations | B2 23 · C4 22, 29 · D1 30–33 · D2 09, 11, 12 · E1 19 · F1 23, 24 · F3 04 | d |
+| M4c.9 | Launch-readiness code on fixtures: the benchmark job and report (REQ-C2-23, D3-25), the fixture benchmark of REQ-C3-19, the recorded three-file backfill | C2 26 · C3 18 · D3 29 | d |
+| M4c.10 | Live acceptance after the first deploy: every "on the VM" clause of M4c.1 to M4c.6, the first restore drill, the live capper test | C1 19 · D1 08, 10 · F1 01, 11 | ag (H8, H11, H12, H15, H18) |
+| M4c.7 | Launch readiness run on the VM: readout of the backfill, benchmarks, R6, θ if ready (REQ-C5-06), hosted-client check | C2 23 · C3 19 · C5 30 · D3 17, 25 · F1 25 | ag (H6, H18, H19) |
 | M4c.8 | First-month fold (§11.11.3) | D2 07 · D3 27 · E1 22 | sk (GATE-G3) |
 
 **Decisions that sit in an earlier seam (O1):**
@@ -8202,6 +8398,15 @@ after its gate; ⊕, merge target at `coarse`.
   Part 08 §8.12: the blurb switch has no other writer (REQ-E1-17), and H3's date must reach
   `voyage_training_opt_out_at` before the first Voyage call in M1.9 (REQ-B2-26).
 - **M1.2 owns migration 0002** (roles and grants, Part 03 §3.2); M4c.5 owns the journal triggers (§11.7).
+- **Other operator commands (O2):** M0.8 builds `backfill seed`, `ingest-file skip` and `job cancel`, and M1.3 builds
+  `outlet flag`, because Parts 02 and 04 use them before M4b.4 completes Part 08 §8.12's table.
+- **M1.4 builds the read lints** of REQ-C1-08 and REQ-F2-16 with the first search query, so M1.4 to M1.6 are written
+  under them; M1.7 keeps the ids and the rest of their acceptance (O2).
+- **Two passes (O2).** H5 and H7 are gate-status items inside M1.9 and M3.9, not cuts between tickets. Pass 1 runs to
+  the exported packets or the pilot, records the deferral and opens its pull request; the ticket is listed under RETURN
+  PASS. After the operator's work the same ticket is re-run, which is idempotent, and finishes.
+- **M4c.1 to M4c.6 and M4c.9 are offline** (mocks, Compose, containers). H18 is the first deploy, M4c.10 reads the live
+  host, H19 starts the backfill, and M4c.7 reads its result (O2).
 - **M1.7 carries REQ-F2-16 and REQ-F2-17.** M0.2's `migrate` already seeds `window_days`, because admission in M0.8
   reads `search_window()`.
 
@@ -8209,14 +8414,14 @@ after its gate; ⊕, merge target at `coarse`.
 
 | Item | `balanced` | `coarse` |
 |---|---|---|
-| Runnable seams | 47 (9, 10, 2, 9, 6, 4, 7) | 35, after the 12 ⊕ merges |
+| Runnable seams | 49 (9, 10, 2, 9, 6, 4, 9) | 39, after the 10 ⊕ merges |
 | Skeleton | 1 (M4c.8) | 1 |
 | Build gates | 3 | 3 |
-| HUMAN markers | 13 (H2 to H8, H11 to H15, H17) | 13 |
+| HUMAN markers | 15 (H2 to H8, H11 to H15, H17 to H19) | 15 |
 | Tail rows | 9 | 9 |
-| **Chain rows** | **73** | **61** |
+| **Chain rows** | **77** | **67** |
 
-M4c.4 carries 23 ids; `decompose-spec` may split it into release path and edge. About 12 ids a ticket would be needed to
+M4c.4 carries 19 ids; `decompose-spec` may split it into release path and edge. About 12 ids a ticket would be needed to
 reach 35 tickets at `balanced`, which overflows the Ask, MCP and pipeline seams. Only M4c needs cloud credentials. M1.9
 and M3.9 need the operator's vendor keys and time.
 
@@ -8227,7 +8432,7 @@ and M3.9 need the operator's vendor keys and time.
 ```text
 pyproject.toml, uv.lock    Python 3.14; extras dev, eval, ops; hash-locked
 Makefile                   up, test, lint, fixtures, openapi, canary, eval-replay, s1
-Dockerfile                 the app image (api, worker, migrate); excludes eval/, tests/, ops/infra/
+Dockerfile                 the app image (api, worker, extract, migrate); excludes eval/, tests/, ops/infra/
 compose.yaml               local stack, one api; compose.prod.yaml: Part 03 §3.1
 docker/db/                 FROM the base digest of Part 03 §3.1
 es/clock.py                the only wall-clock reader
@@ -8247,6 +8452,7 @@ es/shell/                  keys, oauth, sessions, csrf, limits, admission, meter
 es/api/                    app, registry.py (the endpoint registry), envelope, problems, versioning, openapi, routes/
 es/console/                pages and one CSS file
 es/worker/                 queue and jobs
+es/extract/                the extract service (Part 04 §4.6)
 es/ops/  es/obs/           migrate_and_gate, journal, healthz, es-admin; logging and metrics
 config/                    quotas.toml, prices.toml, policy_defaults.toml, edge.toml
 data/registry/             us-outlets v1 (from docs/research/data/us-outlets.csv); v2 (the Q-31 row)
@@ -8407,6 +8613,7 @@ stemmer or normalizer splits it (O1).
 | `BODY` | full-text bodies | FakeClaude, for documents eligible by Part 02 §2.5; FakeVoyage (Q-35); `document_texts` and `search_text` | REST, SSE, MCP, webhooks, console, problems, logs, metrics, `usage_events`, `spend_calls`, journal; a scripted copy is dropped by the gate |
 | `TEASER_BODY` | bodies seen at extraction of wire or paywalled pages | nothing | everything above, the two fakes and every table (REQ-C3-14, C4-31) |
 | `DENY_BODY` | bodies with `ai_input = deny` | FakeVoyage (Q-63); the two tables of `BODY` | FakeClaude; every surface; any payload for an evaluation vendor (REQ-F3-16) |
+| `DENY_TEASER` | headline and description of a teaser-only document with `ai_input = deny` (O2) | where `DESC` may be, without FakeClaude; the headline also every surface | FakeClaude; any payload for an evaluation vendor, judges included (REQ-D3-09) |
 | `DESC` | publisher descriptions | `documents`, `search_text`, FakeVoyage, and FakeClaude for eligible documents; `publisher_blurb`, truncated, only with the switch on | every surface while the switch is off |
 | `QUERY` | `q`, `question`, `query.q` | the request log, `monitors.q` with its derived `query_tsq`, `idempotency_records`; FakeVoyage, and FakeClaude for Ask | usage tables, metrics, webhooks, `spend_calls`, the proxy's log (REQ-F1-14) |
 | `KEY`, `TOKEN`, `SECRET` | an `esk_` key, a GitHub token, a secret file, a webhook secret | the one response that reveals a new key or webhook secret | tables (`idempotency_records` included, REQ-F2-09), logs, response headers, URLs, `docker inspect` |
@@ -8431,15 +8638,15 @@ merges without a green `test` (H2's branch protection).
 | `test` | every push and pull request | `uv sync --locked`, `uv lock --check`, ruff, mypy, the lints of §11.3, the migration lint (REQ-D1-20), the 0001 hash test, `worksheet.py --check`, unit, Postgres, pipeline, contract, canary, evaluation tier 1; MCP conformance from M4a.5; the docs build from M4b.3 | package cache only | ≤ 8 min |
 | `extraction-gate` | pull requests touching extraction or `uv.lock`; weekly | Part 04 §4.6: the benchmark is fetched by commit and hash at setup, then tested offline | GitHub at setup | ≤ 4 min |
 | `eval-replay` | pull requests touching `es/search`, `es/llm`, `es/ingest`, migrations or `eval/`; nightly when `main` changed | Part 10 §10.12 | Common Crawl, in the materialize step | ≤ 6 min |
-| `images` | `main` | build `app` and `db`; image content test (REQ-E1-02, F3-17); migrate and schema tests on the built `db`; `caddy validate`; `nft -c`; from M4c.4, push by digest through Workload Identity Federation | registries | ≤ 5 min |
+| `images` | pull requests touching `Dockerfile`, `docker/`, `uv.lock`, a Compose file or `ops/`; from M4c.4 also every merge to `main` | build `app` and `db`; image content test (REQ-E1-02, F3-17); migrate and schema tests on the built `db`; `caddy validate`; `nft -c`; from M4c.4, on `main` only, push by digest through Workload Identity Federation | registries | ≤ 5 min |
 | `deploy`, `rollback` | dispatch, environment `production` | write the release pointer (Part 09 §9.9). `deploy` then repeats probe checks 1 to 5 and 7 from its runner; a failure there only alerts (REQ-F1-21) | Cloud Storage; the public name | about 1 min |
 | `nightly` | when `main` changed | locator tests; the blue/green Compose test (REQ-D1-19); once a week the `tls internal` Compose test (REQ-F1-15); the Compose canary scans; the minutes report | Common Crawl | ≤ 15 min |
 
 - **Docs-only changes skip `test`.** "Docs" is `docs/` without `docs/api/`, `docs/site/`, `docs/design/schema/`,
   `docs/design/capacity/` and `docs/research/data/`, whose files are inputs of the build (the last three O1). A skipped
   `test` reports success, so that branch protection does not block ledger and ticket commits.
-- **`images` runs on `main` only.** Until M4c.4 it runs when `Dockerfile`, `docker/`, `uv.lock`, a Compose file or
-  `ops/` changed, then on every merge (O1), because the note's minutes do not count it.
+- **`images` is path-filtered** on pull requests, so that the image content test of M0.1 and M0.9 runs before a merge
+  (O2), and runs on every merge from M4c.4 (O1). The note's minutes do not count it.
 - **No cloud credential** exists in CI before M4c (REQ-E1-20), and none ever in `test`.
 
 **Minutes** for a busiest month that holds the whole build:
@@ -8447,16 +8654,16 @@ merges without a green `test` (H2's branch protection).
 | Item | Runs | Minutes | Evidence |
 |---|---|---|---|
 | `test` | about 45 tickets × 4 pushes × 8 min | 1,440 | derived, 15_E1 D10 |
-| `eval-replay` | | 450 | assumed, Part 10 §10.12 |
+| `eval-replay` | | 465 | assumed, Part 10 §10.12 |
 | `extraction-gate` | about 10 × 4 | 40 | derived |
 | `nightly` | about 20 × 12 | 240 | derived |
 | `images` | about 15 × 5, path-filtered | 75 | derived, assumed run count (O1) |
-| **Busiest month** | | **about 2,250** | against about 2,000 included (documented, 14_D3 F7) |
+| **Busiest month** | | **about 2,260** | against about 2,000 included (documented, 14_D3 F7) |
 | Typical build month; after launch | | about 1,600; under 600 | derived, 15_E1 D10, before the rows for `eval-replay` and `images` changed |
 
 - **The report** (`nightly`) logs the month's minutes. Above **1,800**, `nightly` and the scheduled `eval-replay` run
   weekly until the month ends (Q-59). That saves about 190 and 100 minutes (derived), so the busiest month lands near
-  1,950.
+  1,970.
 - **No spending increase** (Q-59). If the included minutes still run out, nothing merges until the month turns; work and
   `make test` go on locally, and no ticket claims a CI result (O1).
 
@@ -8487,18 +8694,20 @@ the claim: never a failure, never an invented pass. M1.9 without H3, for example
 | Row | Action | HP item; ruling | Blocks | When |
 |---|---|---|---|---|
 | H2 | the repository under the operator's own account; branch protection requiring `test`; no Actions spending increase. Later the `production` environment with the operator as reviewer | HP-10; Q-47, Q-59 | M0.1; M4c.4 | M0 entry; M4c |
-| H3 | Voyage: payment method; training on API data switched off, its date written to `voyage_training_opt_out_at` of every database whose service calls Voyage; a dedicated project with the limits of Part 09 §9.2; key in the local environment file | HP-8; Q-41 | M1.9 (first Voyage call); GATE-G1; GATE-G3 | before M1.9 |
+| H3 | Voyage: payment method; training on API data switched off, its date written to `voyage_training_opt_out_at` of the evaluation database; a dedicated project with the limits of Part 09 §9.2; key in the local environment file | HP-8; Q-41 | M1.9 (first Voyage call); GATE-G1; GATE-G3 | before M1.9 |
 | H4 | evaluation keys in the local environment file only: OpenAI (judge and Sol) and Gemini (Carbon, on a billed project, no Contributor tier). Each vendor's terms re-read and the pass recorded (Part 10 §10.15); `store: false` and batch deletion confirmed | Q-64, Q-70 | M1.9; GATE-G1 | before M1.9 |
-| H5 | Opus reference labeling: the account's model-improvement setting is off (or the account is Team or Enterprise), with the date in the marker, and no Anthropic API key is in the environment; the operator starts the sessions. About 10 min, $0 API (assumed) | Q-56, Q-71 | M1.9; GATE-G1 | during M1.9 |
+| H5 | Opus reference labeling: the account's model-improvement setting is off (or the account is Team or Enterprise), with the date in the marker, and no Anthropic API key is in the environment; the operator starts the sessions with one loop command (Part 10 §10.8). About 10 min of attention and some hours unattended, and a second sitting at least a day later for the retest; $0 API (assumed) | Q-56, Q-71 | M1.9's second pass; GATE-G1 | during M1.9 |
 | H6 | an evaluation Anthropic key in a workspace separate from the product's, local environment file only | Q-27 | M3.9; GATE-G2; M4c.7 (R6) | before M3.9 |
-| H7 | settle about 40 answer-label disagreements (17 to 83), about 40 min (assumed, Part 10 §10.10) | Q-56 | M3.9; GATE-G2 | during M3.9 |
-| H8 | the GCP project on Episteme's billing account with budget rights; `pulumi up` | HP-4; Q-25 | M4c.1; M4c.7 | before M4c.1; creating the project early costs nothing |
-| H11 | secret versions: the product Anthropic key (workspace limit $22), the Voyage production key, the GitHub OAuth apps (Part 08 §8.1), `es-app-keys`, `es-db` | HP-7, HP-C6-1 | M4c.3; M4c.4 | M4c |
-| H12 | the alert role address and the Cloud Monitoring app | HP-11; Q-47 | M4c.3 | M4c |
+| H7 | settle about 40 answer-label disagreements (17 to 83), about 40 min (assumed, Part 10 §10.10) | Q-56 | M3.9's second pass; GATE-G2 | during M3.9 |
+| H8 | the GCP project on Episteme's billing account with budget rights | HP-4; Q-25 | M4c.1 | before M4c.1; creating the project early costs nothing |
+| H11 | secret versions: the product Anthropic key (workspace limit $22), the Voyage production key, the GitHub OAuth apps (Part 08 §8.1), `es-app-keys`, `es-db` | HP-7, HP-C6-1 | H18 | M4c |
+| H12 | the alert role address and the Cloud Monitoring app | HP-11; Q-47 | H18 | M4c |
 | H13 | Episteme's entity and DMCA agent registered with alternate names, the registration date in configuration; legal, privacy and abuse addresses; governing law. Values stay outside the repository (Part 08 §8.10) | HP-9, HP-C6-2; Q-39 | GATE-G3 (REQ-C6-27, B2-23) | during M4b |
 | H14 | approve the rendered Terms, Acceptable Use and Privacy texts and set their effective dates | HP-14; Q-40 | GATE-G3 | after M4b.4 |
-| H15 | find the zone's host, add the three records of Part 09 §9.3, note them in Episteme's DNS plan, accept the certificate authority's subscriber agreement | HP-3, HP-F1-1 | M4c.4 (first proxy start); GATE-G3 | before M4c.4 |
+| H15 | find the zone's host, add the three records of Part 09 §9.3, note them in Episteme's DNS plan, accept the certificate authority's subscriber agreement | HP-3, HP-F1-1 | H18 (first proxy start); GATE-G3 | before H18 |
 | H17 | GitHub secret-scanning enrolment; the feature stays behind its flag until then | HP-C6-3 | nothing | after launch, optional |
+| H18 | first deploy (O2): `pulumi up` with the program of M4c.1, host files installed (RB-10), `main` deployed by the first approval, the staging and then the production certificate probe | HP-4 | M4c.10; GATE-G3 | after M4c.9 |
+| H19 | production Voyage (O2): the opt-out date written to `voyage_training_opt_out_at` of the production database, then `es-admin backfill seed`, about 20.5 h unattended | HP-8; Q-41 | M4c.7; GATE-G3 | after M4c.10 |
 
 | Not scheduled | Reason |
 |---|---|
@@ -8556,12 +8765,12 @@ or raise it to 12.
 | 3 | VM p95, other reads | later pages ≤ 100 ms; similar ≤ 400 ms | Part 10 §10.13 |
 | 4 | 30 deployed Asks, latency only | first served sentence p95 ≤ 10 s; turn p99 ≤ 80 s | Part 10 §10.13 |
 | 5 | ρ on the production corpus | ≥ 0.97, or the ladder applied and recorded | Part 10 §10.9 |
-| 6 | θ precision | ≥ 0.7, or `semantic` monitors stay refused | Part 07 §7.1 |
+| 6 | θ precision | ≥ 0.7, or θ is unset and `semantic` monitors stay refused (opening does not wait for it) | Part 07 §7.1 |
 | 7 | Backfill | complete (REQ-C3-18) | Part 04 §4.14 |
 | 8 | Restore drill | passed and timed (REQ-C1-18, -19) | Part 09 §9.10 |
-| 9 | Deploy probe, probe from outside GCP, capper tests | pass (REQ-D1-16, F1-20, F1-21, D1-03) | Part 09 §9.2, §9.9 |
+| 9 | Deploy probe, probe from outside GCP, capper tests with the live one | pass (REQ-D1-16, F1-20, F1-21, D1-03); probe check 9 answered 200 under `probe_api_key` | Part 09 §9.2, §9.9, §9.13 |
 | 10 | Budgets equal `output.md` §9 | `llm_month` $20; `voyage_month` $11; `variable_month` $31; workspace limit $22; GCP budget $64, stop $76.80 | Part 10 §10.5 |
-| 11 | HUMAN rows ticked | H3, H13, H14, H15 | §11.8 |
+| 11 | HUMAN rows ticked | H3, H13, H14, H15, H18, H19 | §11.8 |
 | 12 | Rendered pages | no `{{` left | Part 08 §8.10 |
 | 13 | Graduation triggers | the readout lists each one's current value (REQ-E1-14) | §11.11 |
 | 14 | Canary suite at M4c exit, journald included | green, full coverage | §11.5 |
@@ -8587,7 +8796,8 @@ req_id_pattern: REQ-(A[1-3]|B[12]|C[1-6]|D[1-3]|E1|F[1-3])-[0-9]{2}
 |---|---|
 | `balanced` | about 8 ids a ticket |
 | Line required by `tail=full` | "REC.1 reads live state (the deployed service's alerts, uptime check, last restore drill and budget configuration), because the chain ends in a public deploy. REC.2 reads committed state only. REC.3 reads Episteme-r2 at a pinned commit for E-1 to E-7." |
-| Markers | the 13 HUMAN rows of §11.8; GATE-G1 to GATE-G3 |
+| Markers | the 15 HUMAN rows of §11.8; GATE-G1 to GATE-G3 |
+| Landing | chain pull requests land on `main` oldest first, as §11.1 states; tickets never merge |
 | Skeleton | M4c.8, after GATE-G3. The tail does not wait for it; until it runs, its three ids are reported open (O1) |
 | Seams | §11.2, as an input to the partition |
 | Revision | the plan is revisable at run time |
@@ -8620,7 +8830,7 @@ req_id_pattern: REQ-(A[1-3]|B[12]|C[1-6]|D[1-3]|E1|F[1-3])-[0-9]{2}
 | Sources | feed polling, publisher fetching, robots and `tdmrep.json` readers (Q-42); the outlet candidate ledger and report (Q-51); non-English outlets and aggregators (Q-31, Q-32); enabling the Episteme adapter (§11.12); a shadow run (Q-60) |
 | API | a corpus listing endpoint; monitor writes over MCP; the `sections` filter; OAuth for MCP (Q-36); verbatim display and image URLs (K4); paid tiers |
 | Retrieval | BM25 extensions and ANN indexes (graduation, §11.11) |
-| Generation | enabling the refusal fallback (Q-52) |
+| Generation | the refusal fallback (Q-52; REQ-C4-26 is a MAY) |
 | Accounts | email (Q-23, Q-38); storing GitHub email or tokens |
 | Edge | a third-party edge network, IPv6, HTTP/3, bot challenges (Q-44, Q-61); a port-80 redirect (Q-68) |
 | Hosting | a staging environment; a second VM; Kubernetes or Cloud Run for the app (the capper is the one function); Terraform; a larger VM or a committed-use discount (Q-26, Q-43, Q-54) |
@@ -8662,7 +8872,7 @@ Step 2's trigger replaces the note's "largest VM the cap affords", because Q-43 
 |---|---|---|---|
 | **OAuth 2.1 for MCP** (Q-36) | `esk_` Bearer keys; no OAuth metadata is published (Part 07 §7.9) | a target host that can use only OAuth, seen in REQ-C5-30's record or reported; or the merge | **Alone:** a resource server by Episteme's convention (RFC 9728 metadata, RFC 8707 audience, PKCE S256; 03_A3 F25). Its authorization server rests on the GitHub identity of Part 08 §8.1, with a consent page and tokens mapped to `account_id` under the same admission order. About 2 to 3 tickets (estimate). **At the merge:** Episteme's authorization server |
 | **Publisher blurb** (Q-22, Q-40) | built, guarded, off | only a later operator ruling, recorded in the ledger or an ADR | the steps of Part 02 §2.3; the canary's `DESC` row then allows the blurb; no API version change |
-| Refusal fallback | built, off | the declines row above | configuration (REQ-C4-26) |
+| Refusal fallback | not built (O2) | the declines row above | a ruling, then REQ-C4-26 |
 | Verbatim display | ceiling 0 | none under K4 | — |
 
 **At the merge with Episteme:** E-6 (GitHub sign-in in Episteme, accounts to organizations) and E-7 (`esk_` keys
@@ -8701,13 +8911,12 @@ this build adapter 2 exists only as the contract and its fake feed (REQ-C1-20), 
 | 2 | Build adapter 2 against the fixture: entry at P1, Episteme's document id kept, the most restrictive rights of both sources applied (Part 04 §4.2, Part 02 §2.5) | the adapter contract suite passes on it |
 | 3 | Re-run the worksheet with Episteme's volume; the hot-set row of §11.11.1 comes first | `output.md` regenerated, the window decision recorded |
 | 4 | Build snapshot S2 and re-draw the golden set. This needs a new evaluation budget: the ledger of Part 10 §10.14 refuses the spend otherwise | a ruling; S2's report |
-| 5 | Switch: Episteme replaces CC-NEWS **at once**. No shadow run and no trial period (Q-60). Same release: coverage page, docs, changelog notice | CC-NEWS schedules are off; Episteme documents are listable |
+| 5 | Switch: Episteme replaces CC-NEWS **at once**. No shadow run and no trial period (Q-60). Same release: stored CC-NEWS documents are removed (below), coverage page, docs, changelog notice | CC-NEWS schedules are off; Episteme documents are listable; no CC-NEWS document remains |
 
 - Q-42 still holds after the switch: Episteme fetches, this service does not.
-- **Stored CC-NEWS documents at the switch.** Q-60 does not say what becomes of them. Working default (O1): the CC-NEWS
-  schedules stop in the release of step 5; stored documents stay searchable until the window or a removal takes them;
-  an Episteme document with the same `url_key` takes the CC-NEWS id over as an alias (Part 04 §4.2). The later round
-  asks the operator.
+- **Stored CC-NEWS documents are removed at the switch (Q-76).** In the release of step 5 the CC-NEWS schedules stop; an
+  Episteme document with the same `url_key` first takes the CC-NEWS id over as an alias (Part 04 §4.2); every other
+  CC-NEWS document is then deleted through `purge_documents` (Part 03 §3.6; O2 on the order).
 - **Before the merge is planned,** the name catalogs of Part 01 §1.15 are diffed in full against Episteme-r2.
 
 ## 11.13 Runbook and checklist placement
@@ -8721,7 +8930,7 @@ this build adapter 2 exists only as the contract and its fake feed (REQ-C1-20), 
 | `ops/launch-checklist.md` | HP-1 to HP-14, HP-C6-1 to HP-C6-3 and HP-F1-1, each mapped to its HUMAN row of §11.8 or marked closed, removed or void |
 | `docs/build/readouts/` | gate, HUMAN-row and exit reports |
 
-M4c.6 writes them and M4c.7 uses them first.
+M4c.6 writes them and M4c.10 uses them first.
 
 ## 11.14 Requirements
 
@@ -8737,12 +8946,12 @@ M4c.6 writes them and M4c.7 uses them first.
 | REQ-E1-08 | MUST | M1 | One canary suite (§11.5.2) covers every registry entry, MCP tool, webhook event, console route and log sink that exists at the stage, and gains a case with each new one. It runs at each stage exit. | The exit report shows full coverage, and every canary only in its allowed stores. | 15_E1 D9; S-20 |
 | REQ-E1-09 | MUST | M0 | CI per §11.6. No edge-range job exists; `images` also runs `caddy validate` and `nft -c`; heavy jobs become weekly when minutes run short. | The workflow files; a median `test` run ≤ 8 min over 10 runs; docs-only changes skip `test`. | 15_E1 D10; 16_F1 D10; Q-59 |
 | REQ-E1-10 | SHOULD | M0 | A monthly minutes report. Above 1,800 minutes in a month, nightly jobs become weekly (§11.6); no spending increase. | The report job and a threshold test. | 15_E1 D10; Q-59 |
-| REQ-E1-11 | MUST | spec | The HUMAN rows of §11.8 (H2 to H8, H11 to H15, H17) are marker files naming the tickets they block. H1 is closed, H9 and H10 are removed, H16 is void. H4, H5 and H7 are the model-labeling rows; H15 falls at M4c.4; H2 sets no spending increase. | The validator exits 0; the manifest lists them. | 15_E1 D11; 16_F1 D12; 18_F3 D7; Q-45, Q-47, Q-59, Q-71 |
+| REQ-E1-11 | MUST | spec | The HUMAN rows of §11.8 (H2 to H8, H11 to H15, H17 to H19) are marker files naming the tickets they block. H1 is closed, H9 and H10 are removed, H16 is void. H4, H5 and H7 are the model-labeling rows; H15 falls before H18, the first deploy; H2 sets no spending increase. | The validator exits 0; the manifest lists them. | 15_E1 D11; 16_F1 D12; 18_F3 D7; Q-45, Q-47, Q-59, Q-71 |
 | REQ-E1-12 | MUST | spec | GATE-G1 to GATE-G3 carry §11.9's thresholds verbatim. The operator approves them at ratification, and they are fixed before the gated work. | The gate files quote §11.9. | 15_E1 D12; 18_F3 D7; Q-58 |
 | REQ-E1-13 | MUST | spec | `docs/decomposition-prompt.md` carries §11.10's invocation, the id pattern with F1 to F3, the required tail line, I-1 to I-16 (I-4 with `voyage_training_opt_out_at`) and the out-of-scope list. | The ratification row O4 reviews the file. | 15_E1 D13; S-103, S-104 |
 | REQ-E1-14 | MUST | M4c | Every trigger of §11.11.1 has its metric emitted, and an alert or report configured, before GATE-G3; the flood trigger and the egress ceiling are among them, and the window ladder stands where a larger VM stood. | GATE-G3's readout lists each trigger's current value. | 15_E1 D15; 16_F1 D1, D9; 18_F3 D2 |
 | REQ-E1-15 | MUST | M0 | `sources.episteme.enabled` is refused without E-2's contract version and E-5's fixture hash (§11.12; extends REQ-C1-21). | A configuration test. | 15_E1 D16 |
-| REQ-E1-16 | MUST | spec | The Episteme switch-on follows §11.12's five steps: no shadow run, and Episteme replaces CC-NEWS at once. | The later round's tickets follow them. | 15_E1 D16; Q-60 |
+| REQ-E1-16 | MUST | spec | The Episteme switch-on follows §11.12's five steps: no shadow run, Episteme replaces CC-NEWS at once, and stored CC-NEWS documents are removed at the switch. | The later round's tickets follow them. | 15_E1 D16; Q-60, Q-76 |
 | REQ-E1-17 | MUST | M1 | The blurb switch is tested in both states from M1. Only the audited command writes it, and only after a recorded operator ruling. | A lint finds no other writer; tests run with the switch on and off. | 15_E1 D17; Q-22, Q-40 |
 | REQ-E1-18 | MUST | M0 | One M0 ticket owns migration 0001, which is `docs/design/schema/0001_init.sql`. Later migrations are additive. | 0001 applies on the pinned image as 17_F2 F1 records; later migrations pass the lint. | 15_E1; 17_F2 F1 |
 | REQ-E1-19 | MUST | M4c | Runbooks are at `ops/runbook/RB-01.md` to `RB-13.md`, with `RB-C6-1.md` as a further file. The launch checklist at `ops/launch-checklist.md` maps HP-1 to HP-14, HP-C6-1 to HP-C6-3 and HP-F1-1 to the HUMAN rows, or marks them closed, removed or void. | REQ-D1-31's documentation test; a checklist test. | 15_E1 D4; 16_F1 D11, D12; S-97, S-106 |
@@ -8764,8 +8973,8 @@ None: no id of this part is void.
 | Ticket count at `balanced` and `coarse` | estimate | decomposition |
 | The gate thresholds of §11.9 | proposed; the operator approves them (Q-58) | ratification |
 | Median `test` run of at most 8 min | target, not measured | M0 exit, over 10 runs |
-| First run of the Caddyfile and the nftables table outside a container | Part 09 §9.15's open items | M4c.4 |
-| Owner and date of E-1 to E-5; stored CC-NEWS documents at the switch | open (Q-60); block nothing here | the later round of §11.12 |
+| First run of the Caddyfile and the nftables table outside a container | Part 09 §9.15's open items | M4c.10 |
+| Owner and date of E-1 to E-5 | open (Q-60); block nothing here | the later round of §11.12 |
 
 ---
 
@@ -8791,7 +9000,7 @@ Rule text and acceptance: §1.16.
 | REQ-B1-03 | MUST | M1 | §1.3 | 04_B1 | — |
 | REQ-B1-04 | MUST | M1 | §1.4 | 04_B1 | — |
 | REQ-B1-05 | MUST | M1 | §1.7 | 04_B1 | 16_F1 |
-| REQ-B1-06 | MUST | M1 | §1.4 | 04_B1 | — |
+| REQ-B1-06 | MUST | M1 | §1.4 | 04_B1 | O2 |
 | REQ-B1-07 | MUST | M1 | §1.4 | 04_B1 | — |
 | REQ-B1-08 | MUST | M1 | §1.6 | 04_B1 | — |
 | REQ-B1-09 | MUST | M1 | §1.6 | 04_B1 | — |
@@ -8810,26 +9019,26 @@ Rule text and acceptance: §1.16.
 | REQ-B1-22 | MUST | M1 | §1.10 | 04_B1 | — |
 | REQ-B1-23 | MUST | M2 | §1.10 | 04_B1 | — |
 | REQ-B1-24 | MUST | M2 | §1.10 | 04_B1 | — |
-| REQ-B1-25 | MUST | M3 | §1.11 | 04_B1 | 09_C4 OQ3 |
+| REQ-B1-25 | MUST | M3 | §1.11 | 04_B1 | 09_C4 OQ3; O2 |
 | REQ-B1-26 | MUST | M3 | §1.11 | 04_B1 | 09_C4 OQ3 |
 | REQ-B1-27 | MUST | M3 | §1.11 | 04_B1 | 09_C4 OQ3; 16_F1 D6 |
 | REQ-B1-28 | MUST | M3 | §1.11 | 04_B1 | — |
 | REQ-B1-29 | MUST | M1 | §1.10 | 04_B1 | 11_C6 D14 |
-| REQ-B1-30 | MUST | M4a | §1.12 | 04_B1 | 10_C5 section 5 |
+| REQ-B1-30 | MUST | M4a | §1.12 | 04_B1 | 10_C5 section 5; Q-74 |
 | REQ-B1-31 | MUST | M4a | §1.12 | 04_B1 | 10_C5 D9, section 5 |
 | REQ-B1-32 | MUST | M4a | §1.12 | 04_B1 | 10_C5 D5 to D7, section 5 |
 | REQ-B1-33 | MUST | M3 | §1.13 | 04_B1 | 11_C6 D8; 13_D2 D5 |
-| REQ-B1-34 | MUST | M3 | §1.13 | 04_B1 | 18_F3; Q-55; 09_C4 D13 |
+| REQ-B1-34 | MUST | M3 | §1.13 | 04_B1 | 18_F3; Q-55; 09_C4 D13; O2 |
 | REQ-B1-35 | MUST | M3 | §1.13 | 04_B1 | 13_D2 D5; 11_C6 D6 |
-| REQ-B1-36 | MUST | M3 | §1.8 | 04_B1 | 17_F2; Q-65 |
-| REQ-B1-37 | MUST | M3 | §1.13 | 04_B1 | 11_C6 D7; O1 |
+| REQ-B1-36 | MUST | M3 | §1.8 | 04_B1 | 17_F2; Q-65; O2 |
+| REQ-B1-37 | MUST | M3 | §1.13 | 04_B1 | 11_C6 D7; O1; O2 |
 | REQ-B1-38 | MUST | M4a | §1.14 | 04_B1 | — |
 | REQ-B1-39 | MUST | M4a | §1.14 | 04_B1 | 10_C5 D14 |
 | REQ-B1-40 | SHOULD | M4a | §1.14 | 04_B1 | — |
 | REQ-B1-41 | SHOULD | M4a | §1.14 | 04_B1 | — |
 | REQ-B1-42 | MUST | M4a | §1.14 | 04_B1 | — |
 | REQ-B1-43 | MUST | M1 | §1.2 | 04_B1 | 15_E1 D2 |
-| REQ-B1-44 | MUST | M1 | §1.3 | 04_B1 | — |
+| REQ-B1-44 | MUST | M1 | §1.3 | 04_B1 | O2 |
 | REQ-B1-45 | MUST | M4c | §1.13 | 04_B1 | — |
 
 ### A.2 Part 02 (54 ids)
@@ -8840,7 +9049,7 @@ Rule text and acceptance: §2.16.
 |---|---|---|---|---|---|
 | REQ-A2-01 | MUST | M0 | §2.4 | 02_A2 | — |
 | REQ-A2-02 | MUST | M0 | §2.4 | 02_A2 | — |
-| REQ-A2-03 | MUST | M0 | §2.5 | 02_A2 | — |
+| REQ-A2-03 | MUST | M0 | §2.5 | 02_A2 | 17_F2; Q-34 |
 | REQ-A2-04 | MUST | M3 | §2.5 | 02_A2 | — |
 | REQ-A2-05 | MUST | M0 | §2.5 | 02_A2 | Q-42; 08_C3 D9 |
 | REQ-A2-06 | SHOULD | void | §2.4 | withdrawn | Q-42; 08_C3; 15_E1 D2 |
@@ -8851,10 +9060,10 @@ Rule text and acceptance: §2.16.
 | REQ-B2-01 | MUST | M1 | §2.1 | 05_B2 | — |
 | REQ-B2-02 | MUST | M1 | §2.1 | 05_B2 | — |
 | REQ-B2-03 | MUST | M1 | §2.1 | 05_B2 | — |
-| REQ-B2-04 | MUST | M3 | §2.2 | 05_B2 | 09_C4 D6 |
+| REQ-B2-04 | MUST | M3 | §2.2 | 05_B2 | 09_C4 D6; O2 |
 | REQ-B2-05 | MUST | M3 | §2.3 | 05_B2 | — |
 | REQ-B2-06 | MUST | M1 | §2.3 | 05_B2 | Q-22; Q-40 |
-| REQ-B2-07 | MUST | M0 | §2.5 | 05_B2 | — |
+| REQ-B2-07 | MUST | M0 | §2.5 | 05_B2 | S-125 |
 | REQ-B2-08 | MUST | void | §2.5 | withdrawn | Q-42; 08_C3; 15_E1 D2 |
 | REQ-B2-09 | MUST | M0 | §2.5 | 05_B2 | Q-34; 08_C3 D9 |
 | REQ-B2-10 | MUST | M3 | §2.5 | 05_B2 | — |
@@ -8864,12 +9073,12 @@ Rule text and acceptance: §2.16.
 | REQ-B2-14 | MUST | M0 | §2.5 | 05_B2 | — |
 | REQ-B2-15 | MUST | M0 | §2.6 | 05_B2 | — |
 | REQ-B2-16 | MUST | M0 | §2.7 | 05_B2 | — |
-| REQ-B2-17 | SHOULD | M0 | §2.7 | 05_B2 | 17_F2 X23; Q-69 |
-| REQ-B2-18 | MUST | M1 | §2.8 | 05_B2 | — |
-| REQ-B2-19 | MUST | M1 | §2.8 | 05_B2 | — |
-| REQ-B2-20 | MUST | M1 | §2.8 | 05_B2 | 17_F2; Q-69 |
+| REQ-B2-17 | SHOULD | M0 | §2.7 | 05_B2 | 17_F2 X23; Q-69; Q-73 |
+| REQ-B2-18 | MUST | M1 | §2.8 | 05_B2 | Q-73 |
+| REQ-B2-19 | MUST | M1 | §2.8 | 05_B2 | O2 |
+| REQ-B2-20 | MUST | M1 | §2.8 | 05_B2 | 17_F2; Q-69; Q-73; O2 |
 | REQ-B2-21 | MUST | M4b | §2.9 | 05_B2 | — |
-| REQ-B2-22 | MUST | M4b | §2.9 | 05_B2 | — |
+| REQ-B2-22 | MUST | M4b | §2.9 | 05_B2 | O2 |
 | REQ-B2-23 | MUST | M4c | §2.9 | 05_B2 | 15_E1 D2 |
 | REQ-B2-24 | MUST | M4b | §2.14 | 05_B2 | — |
 | REQ-B2-25 | MUST | M4b | §2.14 | 05_B2 | 16_F1 D12; 18_F3 (REQ-F3-20); Q-65; Q-72 |
@@ -8880,13 +9089,13 @@ Rule text and acceptance: §2.16.
 | REQ-B2-30 | MUST | M1 | §2.12 | 05_B2 | 15_E1 D2; 18_F3 |
 | REQ-B2-31 | MUST | M1 | §2.12 | 05_B2 | Q-65; Q-72 |
 | REQ-B2-32 | MUST | M4c | §2.12 | 05_B2 | 15_E1 D2 |
-| REQ-B2-33 | MUST | M3 | §2.13 | 05_B2 | — |
+| REQ-B2-33 | MUST | M3 | §2.13 | 05_B2 | S-112 |
 | REQ-B2-34 | MUST | M3 | §2.13 | 05_B2 | — |
 | REQ-B2-35 | SHOULD | M3 | §2.13 | 05_B2 | — |
 | REQ-B2-36 | MUST | M4b | §2.9 | 05_B2 | — |
 | REQ-B2-37 | MUST | M1 | §2.1 | 05_B2 | — |
-| REQ-B2-38 | MUST | M3 | §2.10 | 05_B2 | — |
-| REQ-B2-39 | SHOULD | M4b | §2.9 | 05_B2 | — |
+| REQ-B2-38 | MUST | M3 | §2.10 | 05_B2 | Q-65 |
+| REQ-B2-39 | SHOULD | M4b | §2.9 | 05_B2 | S-133; Q-73 |
 | REQ-B2-40 | MAY | M4b | §2.9 | 05_B2 | — |
 | REQ-B2-41 | MUST | M0 | §2.5 | 05_B2 | 15_E1 D2 |
 | REQ-B2-42 | MUST | M1 | §2.1 | 05_B2 | — |
@@ -8899,28 +9108,28 @@ Rule text and acceptance: §3.14.
 
 | Id | Level | Stage | Section | Base note | Amended by |
 |---|---|---|---|---|---|
-| REQ-C1-01 | MUST | M0 | §3.1 | 06_C1 | 12_D1 D10, D12 |
+| REQ-C1-01 | MUST | M0 | §3.1 | 06_C1 | 12_D1 D10, D12; O2 |
 | REQ-C1-02 | MUST | M0 | §3.1 | 06_C1 | — |
 | REQ-C1-03 | MUST | M0 | §3.2 | 17_F2 | 17_F2; Q-62 |
 | REQ-C1-04 | MUST | M0 | §3.3 | 06_C1 | — |
-| REQ-C1-05 | MUST | M0 | §3.3 | 06_C1 | — |
+| REQ-C1-05 | MUST | M0 | §3.3 | 06_C1 | O2 |
 | REQ-C1-06 | MUST | M1 | §3.4 | 06_C1 | — |
 | REQ-C1-07 | MUST | M1 | §3.4 | 06_C1 | — |
 | REQ-C1-08 | MUST | M1 | §3.5 | 17_F2 | 17_F2; 18_F3 |
 | REQ-C1-09 | MUST | M0 | §3.5 | 06_C1 | — |
 | REQ-C1-10 | MUST | M0 | §3.5 | 06_C1 | — |
-| REQ-C1-11 | MUST | M0 | §3.8 | 06_C1 | — |
+| REQ-C1-11 | MUST | M0 | §3.8 | 06_C1 | O2 |
 | REQ-C1-12 | MUST | void | §3.6 | withdrawn | 17_F2 |
 | REQ-C1-13 | MUST | M1 | §3.5 | 17_F2 | 17_F2 X7; 18_F3 |
-| REQ-C1-14 | MUST | M1 | §3.6 | 06_C1 | 17_F2 |
-| REQ-C1-15 | MUST | M3 | §3.9 | 06_C1 | — |
-| REQ-C1-16 | MUST | M3 | §3.9 | 06_C1 | 11_C6 D7; O1 |
-| REQ-C1-17 | MUST | M4c | §3.11 | 06_C1 | 11_C6; 12_D1 D11; 17_F2 |
-| REQ-C1-18 | MUST | M4c | §3.11 | 06_C1 | 11_C6 D7 |
+| REQ-C1-14 | MUST | M1 | §3.6 | 06_C1 | 17_F2; O2 |
+| REQ-C1-15 | MUST | M3 | §3.9 | 06_C1 | O2 |
+| REQ-C1-16 | MUST | M3 | §3.9 | 06_C1 | 11_C6 D7; O1; O2 |
+| REQ-C1-17 | MUST | M4c | §3.11 | 06_C1 | 11_C6; 12_D1 D11; 17_F2; O2 |
+| REQ-C1-18 | MUST | M4c | §3.11 | 06_C1 | 11_C6 D7; O2 |
 | REQ-C1-19 | MUST | M4c | §3.11 | 06_C1 | — |
 | REQ-C1-20 | MUST | M0 | §3.12 | 06_C1 | 15_E1 D2 |
 | REQ-C1-21 | MUST | M0 | §3.12 | 06_C1 | 15_E1 D2, D16 |
-| REQ-C1-22 | MUST | M1 | §3.2 | 06_C1 | 17_F2 D3 |
+| REQ-C1-22 | MUST | M1 | §3.2 | 06_C1 | 17_F2 D3; O2; Q-73 |
 | REQ-C1-23 | MUST | M1 | §3.4 | 06_C1 | 13_D2 D9; 17_F2 |
 | REQ-C1-24 | MUST | M3 | §3.9 | 06_C1 | 09_C4 D11 |
 | REQ-C1-25 | MUST | M4a | §3.9 | 06_C1 | 10_C5 D2; 17_F2 X8 |
@@ -8935,8 +9144,8 @@ Rule text and acceptance: §3.14.
 | REQ-F2-04 | MUST | M1 | §3.6 | 17_F2 | 17_F2 (as amended); 18_F3 (REQ-F3-03) |
 | REQ-F2-05 | MUST | M1 | §3.6 | 17_F2 | 17_F2 (as amended); 18_F3 (REQ-F3-03) |
 | REQ-F2-06 | MUST | M1 | §3.2 | 17_F2 | — |
-| REQ-F2-07 | MUST | M1 | §3.6 | 17_F2 | — |
-| REQ-F2-08 | MUST | M1 | §3.6 | 17_F2 | — |
+| REQ-F2-07 | MUST | M1 | §3.6 | 17_F2 | Q-73 |
+| REQ-F2-08 | MUST | M1 | §3.6 | 17_F2 | Q-73 |
 | REQ-F2-09 | MUST | M3 | §3.9 | 17_F2 | — |
 | REQ-F2-10 | MUST | M1 | §3.6 | 17_F2 | — |
 | REQ-F2-11 | MUST | M1 | §3.9 | 17_F2 | — |
@@ -8973,12 +9182,12 @@ Rule text and acceptance: §4.16.
 | REQ-A3-08 | SHOULD | M0 | §4.9 | 03_A3 | — |
 | REQ-A3-09 | MUST | M0 | §4.10 | 03_A3 | Q-34; Q-42; 08_C3 D9 |
 | REQ-A3-10 | MUST | M3 | §4.15 | 03_A3 | — |
-| REQ-A3-11 | MUST | M1 | §4.15 | 03_A3 | 15_E1 D2; Q-40 |
+| REQ-A3-11 | MUST | M1 | §4.15 | 03_A3 | 15_E1 D2; Q-40; O2 |
 | REQ-A3-12 | MUST | M3 | §4.15 | 03_A3 | — |
 | REQ-A3-13 | MUST | M3 | §4.15 | 03_A3 | — |
-| REQ-A3-14 | MUST | M3 | §4.15 | 03_A3 | — |
-| REQ-A3-15 | MUST | M3 | §4.15 | 03_A3 | — |
-| REQ-A3-16 | MUST | M3 | §4.15 | 03_A3 | 15_E1 D2; Q-65; 17_F2 |
+| REQ-A3-14 | MUST | M3 | §4.15 | 03_A3 | O2 |
+| REQ-A3-15 | MUST | M3 | §4.15 | 03_A3 | O2 |
+| REQ-A3-16 | MUST | M3 | §4.15 | 03_A3 | 15_E1 D2; Q-65; 17_F2; O2 |
 | REQ-A3-17 | MUST | M0 | §4.2 | 03_A3 | — |
 | REQ-A3-18 | MUST | M4a | §4.15 | 03_A3 | — |
 | REQ-A3-19 | MUST | M4a | §4.15 | 03_A3 | — |
@@ -8986,7 +9195,7 @@ Rule text and acceptance: §4.16.
 | REQ-A3-21 | SHOULD | M1 | §4.15 | 03_A3 | — |
 | REQ-A3-22 | MUST | M4a | §4.15 | 03_A3 | 10_C5 D14 |
 | REQ-A3-23 | MUST | M4b | §4.15 | 03_A3 | — |
-| REQ-A3-24 | SHOULD | M1 | §4.15 | 03_A3 | — |
+| REQ-A3-24 | SHOULD | M1 | §4.15 | 03_A3 | S-155 |
 | REQ-A3-25 | MUST | M0 | §4.7 | 03_A3 | 08_C3 D6; 17_F2 X7 |
 | REQ-A3-26 | SHOULD | M1 | §4.15 | 03_A3 | 15_E1 D2; 18_F3 |
 | REQ-A3-27 | MUST | M4c | §4.15 | 03_A3 | — |
@@ -9001,7 +9210,7 @@ Rule text and acceptance: §4.16.
 | REQ-C3-06 | SHOULD | void | §4.5 | withdrawn | Q-51; 17_F2; 18_F3 |
 | REQ-C3-07 | MUST | M0 | §4.6 | 08_C3 | — |
 | REQ-C3-08 | MUST | M0 | §4.6 | 08_C3 | — |
-| REQ-C3-09 | MUST | M0 | §4.6 | 08_C3 | — |
+| REQ-C3-09 | MUST | M0 | §4.6 | 08_C3 | O2 |
 | REQ-C3-10 | MUST | M0 | §4.7 | 08_C3 | — |
 | REQ-C3-11 | MUST | M0 | §4.8 | 08_C3 | — |
 | REQ-C3-12 | MUST | M0 | §4.9 | 08_C3 | — |
@@ -9010,7 +9219,7 @@ Rule text and acceptance: §4.16.
 | REQ-C3-15 | MUST | M1 | §4.12 | 08_C3 | 13_D2 (REQ-D2-14); 17_F2 X2 |
 | REQ-C3-16 | MUST | M0 | §4.13 | 08_C3 | — |
 | REQ-C3-17 | MUST | M0 | §4.13 | 08_C3 | Q-51 |
-| REQ-C3-18 | MUST | M4c | §4.14 | 08_C3 | — |
+| REQ-C3-18 | MUST | M4c | §4.14 | 08_C3 | S-158 |
 | REQ-C3-19 | MUST | M4c | §4.14 | 08_C3 | — |
 | REQ-C3-20 | SHOULD | M1 | §4.3 | 08_C3 | — |
 | REQ-C3-21 | SHOULD | M0 | §4.5 | 08_C3 | 15_E1 D2 |
@@ -9028,28 +9237,28 @@ Rule text and acceptance: §5.13.
 | REQ-C2-02 | MUST | M1 | §5.1 | 17_F2 | 17_F2 X1 to X6 |
 | REQ-C2-03 | MUST | M1 | §5.2 | 07_C2 | 17_F2 X1 |
 | REQ-C2-04 | MUST | M1 | §5.2 | 07_C2 | — |
-| REQ-C2-05 | MUST | M1 | §5.2 | 07_C2 | — |
+| REQ-C2-05 | MUST | M1 | §5.2 | 07_C2 | O2 |
 | REQ-C2-06 | MUST | M1 | §5.2 | 07_C2 | — |
 | REQ-C2-07 | MUST | M0 | §5.3 | 07_C2 | — |
 | REQ-C2-08 | MUST | M1 | §5.3 | 07_C2 | 17_F2 X1 |
 | REQ-C2-09 | MUST | M1 | §5.3 | 07_C2 | — |
-| REQ-C2-10 | MUST | M1 | §5.4 | 07_C2 | — |
+| REQ-C2-10 | MUST | M1 | §5.4 | 07_C2 | 17_F2 X43 |
 | REQ-C2-11 | MUST | M1 | §5.1 | 07_C2 | 17_F2 (as amended); 18_F3 |
 | REQ-C2-12 | MUST | M1 | §5.5 | 07_C2 | 17_F2 X1 |
 | REQ-C2-13 | MUST | M1 | §5.6 | 07_C2 | — |
 | REQ-C2-14 | SHOULD | M1 | §5.6 | 07_C2 | — |
 | REQ-C2-15 | MUST | M1 | §5.6 | 07_C2 | — |
-| REQ-C2-16 | MUST | M1 | §5.11 | 07_C2 | 13_D2 D5; 18_F3 D3 |
-| REQ-C2-17 | MUST | M1 | §5.7 | 07_C2 | — |
+| REQ-C2-16 | MUST | M1 | §5.11 | 07_C2 | 13_D2 D5; 18_F3 D3; O2 |
+| REQ-C2-17 | MUST | M1 | §5.7 | 07_C2 | 13_D2; S-03 |
 | REQ-C2-18 | MUST | M2 | §5.8 | 07_C2 | 17_F2 X1 |
 | REQ-C2-19 | MUST | M1 | §5.2 | 07_C2 | — |
 | REQ-C2-20 | MUST | M1 | §5.7 | 07_C2 | — |
 | REQ-C2-21 | MUST | M1 | §5.10 | 07_C2 | 15_E1 D2 |
 | REQ-C2-22 | MUST | M3 | §5.9 | 07_C2 | 09_C4 D2; 17_F2 X28 |
-| REQ-C2-23 | SHOULD | M4c | §5.12 | 07_C2 | — |
+| REQ-C2-23 | SHOULD | M4c | §5.12 | 07_C2 | O2 |
 | REQ-C2-24 | SHOULD | M1 | §5.3 | 07_C2 | — |
 | REQ-C2-25 | MUST | M1 | §5.7 | 07_C2 | — |
-| REQ-C2-26 | SHOULD | M4c | §5.12 | 07_C2 | — |
+| REQ-C2-26 | SHOULD | M4c | §5.12 | 07_C2 | O2 |
 | REQ-C2-27 | MUST | M0 | §5.3 | 07_C2 | — |
 | REQ-C2-28 | SHOULD | M3 | §5.6 | 07_C2 | — |
 
@@ -9066,31 +9275,31 @@ Rule text and acceptance: §6.16.
 | REQ-C4-05 | MUST | M3 | §6.3 | 09_C4 | — |
 | REQ-C4-06 | MUST | M3 | §6.1 | 09_C4 | — |
 | REQ-C4-07 | MUST | M3 | §6.4 | 09_C4 | — |
-| REQ-C4-08 | MUST | M3 | §6.5 | 09_C4 | — |
+| REQ-C4-08 | MUST | M3 | §6.5 | 09_C4 | O2 |
 | REQ-C4-09 | MUST | M3 | §6.5 | 09_C4 | — |
 | REQ-C4-10 | MUST | M3 | §6.6 | 09_C4 | — |
 | REQ-C4-11 | MUST | M3 | §6.6 | 09_C4 | — |
 | REQ-C4-12 | MUST | M3 | §6.7 | 09_C4 | — |
-| REQ-C4-13 | MUST | M3 | §6.7 | 09_C4 | — |
-| REQ-C4-14 | MUST | M3 | §6.8 | 09_C4 | — |
+| REQ-C4-13 | MUST | M3 | §6.7 | 09_C4 | O2 |
+| REQ-C4-14 | MUST | M3 | §6.8 | 09_C4 | O2 |
 | REQ-C4-15 | MUST | M3 | §6.8 | 09_C4 | — |
 | REQ-C4-16 | MUST | M3 | §6.9 | 09_C4 | — |
 | REQ-C4-17 | MUST | M3 | §6.9 | 09_C4 | 17_F2 X15 |
-| REQ-C4-18 | MUST | M3 | §6.1 | 09_C4 | — |
-| REQ-C4-19 | MUST | M3 | §6.10 | 09_C4 | 18_F3; Q-55 |
-| REQ-C4-20 | MUST | M3 | §6.10 | 09_C4 | — |
-| REQ-C4-21 | MUST | M3 | §6.10 | 09_C4 | — |
+| REQ-C4-18 | MUST | M3 | §6.1 | 09_C4 | Q-52 |
+| REQ-C4-19 | MUST | M3 | §6.10 | 09_C4 | 18_F3; Q-55; O2 |
+| REQ-C4-20 | MUST | M3 | §6.10 | 09_C4 | S-176 |
+| REQ-C4-21 | MUST | M3 | §6.10 | 09_C4 | S-176 |
 | REQ-C4-22 | MUST | M4c | §6.10 | 09_C4 | — |
 | REQ-C4-23 | MUST | M3 | §6.11 | 09_C4 | — |
-| REQ-C4-24 | MUST | M3 | §6.11 | 09_C4 | — |
+| REQ-C4-24 | MUST | M3 | §6.11 | 09_C4 | Q-28; S-174 |
 | REQ-C4-25 | SHOULD | M4c | §6.13 | 09_C4 | — |
-| REQ-C4-26 | MUST | M3 | §6.6 | 09_C4 | — |
+| REQ-C4-26 | MAY | M3 | §6.6 | 09_C4 | Q-52; O2 |
 | REQ-C4-27 | MUST | M3 | §6.13 | 09_C4 | — |
 | REQ-C4-28 | MUST | M3 | §6.13 | 09_C4 | — |
 | REQ-C4-29 | SHOULD | M4c | §6.13 | 09_C4 | — |
 | REQ-C4-30 | MUST | spec | §6.14 | 09_C4 | — |
 | REQ-C4-31 | MUST | M3 | §6.2 | 09_C4 | 15_E1 D2 |
-| REQ-C4-32 | MUST | M3 | §6.12 | 09_C4 | — |
+| REQ-C4-32 | MUST | M3 | §6.12 | 09_C4 | S-112; O2 |
 
 ### A.7 Part 07 (31 ids)
 
@@ -9102,10 +9311,10 @@ Rule text and acceptance: §7.15.
 | REQ-C5-02 | MUST | M4a | §7.2 | 10_C5 | 17_F2 X8 |
 | REQ-C5-03 | MUST | M4a | §7.2 | 10_C5 | — |
 | REQ-C5-04 | MUST | M4a | §7.3 | 10_C5 | — |
-| REQ-C5-05 | MUST | M4a | §7.3 | 10_C5 | — |
-| REQ-C5-06 | MUST | M4a | §7.1 | 10_C5 | 18_F3 |
+| REQ-C5-05 | MUST | M4a | §7.3 | 10_C5 | O2 |
+| REQ-C5-06 | MUST | M4a | §7.1 | 10_C5 | 18_F3; O2 |
 | REQ-C5-07 | MUST | M4a | §7.1 | 10_C5 | — |
-| REQ-C5-08 | MUST | M4a | §7.4 | 10_C5 | — |
+| REQ-C5-08 | MUST | M4a | §7.4 | 10_C5 | O2 |
 | REQ-C5-09 | MUST | M4a | §7.5 | 10_C5 | — |
 | REQ-C5-10 | MUST | M4a | §7.5 | 10_C5 | — |
 | REQ-C5-11 | MUST | M4a | §7.5 | 10_C5 | — |
@@ -9113,7 +9322,7 @@ Rule text and acceptance: §7.15.
 | REQ-C5-13 | MUST | M4a | §7.6 | 10_C5 | — |
 | REQ-C5-14 | MUST | M4a | §7.6 | 10_C5 | — |
 | REQ-C5-15 | MUST | M4a | §7.7 | 10_C5 | — |
-| REQ-C5-16 | MUST | M4a | §7.3 | 10_C5 | — |
+| REQ-C5-16 | MUST | M4a | §7.3 | 10_C5 | Q-74 |
 | REQ-C5-17 | SHOULD | M4a | §7.8 | 10_C5 | — |
 | REQ-C5-18 | MUST | spec | §7.14 | 10_C5 | — |
 | REQ-C5-19 | MUST | M4a | §7.9 | 10_C5 | — |
@@ -9126,7 +9335,7 @@ Rule text and acceptance: §7.15.
 | REQ-C5-26 | MUST | M4a | §7.11 | 10_C5 | — |
 | REQ-C5-27 | MUST | M4a | §7.10 | 10_C5 | — |
 | REQ-C5-28 | MUST | M4a | §7.12 | 10_C5 | — |
-| REQ-C5-29 | MUST | M4a | §7.13 | 10_C5 | — |
+| REQ-C5-29 | MUST | M4a | §7.13 | 10_C5 | O2 |
 | REQ-C5-30 | SHOULD | M4c | §7.13 | 10_C5 | 16_F1 |
 | REQ-C5-31 | SHOULD | M4a | §7.10 | 10_C5 | — |
 
@@ -9139,7 +9348,7 @@ Rule text and acceptance: §8.14.
 | REQ-C6-01 | MUST | M4b | §8.1 | 11_C6 | — |
 | REQ-C6-02 | MUST | M4b | §8.1 | 11_C6 | — |
 | REQ-C6-03 | MUST | M4b | §8.1 | 11_C6 | — |
-| REQ-C6-04 | MUST | M4b | §8.1 | 11_C6 | — |
+| REQ-C6-04 | MUST | M4b | §8.1 | 11_C6 | S-193 |
 | REQ-C6-05 | MUST | M4b | §8.1 | 11_C6 | — |
 | REQ-C6-06 | MUST | M4b | §8.2 | 11_C6 | — |
 | REQ-C6-07 | MUST | M4b | §8.2 | 11_C6 | — |
@@ -9154,19 +9363,19 @@ Rule text and acceptance: §8.14.
 | REQ-C6-16 | MUST | M1 | §8.5 | 16_F1 | 16_F1 D5 |
 | REQ-C6-17 | MUST | M1 | §8.5 | 11_C6 | 16_F1 D7 |
 | REQ-C6-18 | MUST | M1 | §8.5 | 11_C6 | — |
-| REQ-C6-19 | MUST | M3 | §8.6 | 11_C6 | 16_F1 |
+| REQ-C6-19 | MUST | M3 | §8.6 | 11_C6 | 16_F1; O2 |
 | REQ-C6-20 | MUST | M3 | §8.6 | 11_C6 | — |
-| REQ-C6-21 | MUST | M3 | §8.6 | 11_C6 | — |
-| REQ-C6-22 | MUST | M1 | §8.6 | 11_C6 | — |
+| REQ-C6-21 | MUST | M3 | §8.6 | 11_C6 | O2 |
+| REQ-C6-22 | MUST | M1 | §8.6 | 11_C6 | O2 |
 | REQ-C6-23 | MUST | M3 | §8.7 | 11_C6 | — |
-| REQ-C6-24 | MUST | M4b | §8.11 | 11_C6 | 16_F1 D12; Q-65; Q-72 |
+| REQ-C6-24 | MUST | M4b | §8.11 | 11_C6 | 16_F1 D12; Q-65; Q-72; O2 |
 | REQ-C6-25 | MUST | M4b | §8.9 | 11_C6 | — |
 | REQ-C6-26 | MUST | M4b | §8.9 | 11_C6 | — |
 | REQ-C6-27 | MUST | M4b | §8.10 | 11_C6 | 16_F1 D12 |
 | REQ-C6-28 | MUST | M4b | §8.10 | 11_C6 | — |
 | REQ-C6-29 | MUST | M4b | §8.8 | 11_C6 | — |
 | REQ-C6-30 | SHOULD | M4b | §8.8 | 11_C6 | — |
-| REQ-C6-31 | MUST | M4b | §8.12 | 11_C6 | 16_F1 D7 |
+| REQ-C6-31 | MUST | M4b | §8.12 | 11_C6 | 16_F1 D7; O2 |
 | REQ-C6-32 | MUST | M4c | §8.12 | 11_C6 | 16_F1 D10 |
 | REQ-C6-33 | MUST | M4b | §8.13 | 11_C6 | 15_E1 D2 |
 | REQ-C6-34 | MUST | void | §8.13 | withdrawn | 16_F1 |
@@ -9179,7 +9388,7 @@ Rule text and acceptance: §9.15.
 |---|---|---|---|---|---|
 | REQ-D1-01 | MUST | M4c | §9.1 | 12_D1 | 15_E1 D2; 16_F1 |
 | REQ-D1-02 | MUST | M4c | §9.2 | 12_D1 | — |
-| REQ-D1-03 | MUST | M4c | §9.2 | 12_D1 | 18_F3 (REQ-F3-06); Q-66 |
+| REQ-D1-03 | MUST | M4c | §9.2 | 12_D1 | 18_F3 (REQ-F3-06); Q-66; O2 |
 | REQ-D1-04 | MUST | M3 | §9.2 | 12_D1 | — |
 | REQ-D1-05 | MUST | M4c | §9.1 | 12_D1 | — |
 | REQ-D1-06 | MUST | M4c | §9.4 | 16_F1 | 16_F1 D4 |
@@ -9191,33 +9400,33 @@ Rule text and acceptance: §9.15.
 | REQ-D1-12 | MUST | void | §9.4 | withdrawn | 16_F1 |
 | REQ-D1-13 | MUST | M3 | §9.5 | 12_D1 | 16_F1 D6 |
 | REQ-D1-14 | MUST | M4c | §9.5 | 16_F1 | 16_F1 D6 |
-| REQ-D1-15 | MUST | M4c | §9.8 | 12_D1 | 16_F1; 11_C6; O1 |
+| REQ-D1-15 | MUST | M4c | §9.8 | 12_D1 | 16_F1; 11_C6; O1; O2 |
 | REQ-D1-16 | MUST | M4c | §9.9 | 12_D1 | 16_F1 D10 |
 | REQ-D1-17 | MUST | M4c | §9.9 | 12_D1 | — |
-| REQ-D1-18 | MUST | M4c | §9.9 | 12_D1 | — |
+| REQ-D1-18 | MUST | M4c | §9.9 | 12_D1 | REQ-F1-02; O2 |
 | REQ-D1-19 | MUST | M4c | §9.9 | 12_D1 | — |
 | REQ-D1-20 | MUST | M0 | §9.9 | 12_D1 | 15_E1 D2 |
-| REQ-D1-21 | MUST | M4c | §9.10 | 12_D1 | — |
+| REQ-D1-21 | MUST | M4c | §9.10 | 12_D1 | S-201; O2 |
 | REQ-D1-22 | MUST | M4c | §9.10 | 12_D1 | 17_F2 X25 |
-| REQ-D1-23 | MUST | M4c | §9.10 | 12_D1 | 16_F1 |
+| REQ-D1-23 | MUST | M4c | §9.10 | 12_D1 | 16_F1; O2 |
 | REQ-D1-24 | MUST | M4c | §9.11 | 12_D1 | 16_F1 |
 | REQ-D1-25 | MUST | M4c | §9.11 | 12_D1 | — |
 | REQ-D1-26 | MUST | M4c | §9.11 | 12_D1 | 16_F1 D10 |
 | REQ-D1-27 | MUST | M4c | §9.11 | 12_D1 | 16_F1 D10 |
 | REQ-D1-28 | MUST | M4c | §9.12 | 12_D1 | 16_F1 |
 | REQ-D1-29 | SHOULD | M4c | §9.12 | 12_D1 | 16_F1 |
-| REQ-D1-30 | MUST | M4c | §9.12 | 12_D1 | 15_E1 D2 |
+| REQ-D1-30 | MUST | M4c | §9.12 | 12_D1 | 15_E1 D2; O2 |
 | REQ-D1-31 | MUST | M4c | §9.13 | 12_D1 | 15_E1 D2; 16_F1 D11; 18_F3 D2 |
 | REQ-D1-32 | MUST | M4c | §9.13 | 12_D1 | 15_E1 D2; 16_F1 D12; 18_F3 |
-| REQ-D1-33 | SHOULD | M4c | §9.2 | 12_D1 | — |
+| REQ-D1-33 | SHOULD | M4c | §9.2 | 12_D1 | O2 |
 | REQ-D1-34 | MUST | spec | §9.2 | 12_D1 | — |
 | REQ-F1-01 | MUST | M4c | §9.3 | 16_F1 | — |
 | REQ-F1-02 | MUST | M4c | §9.5 | 16_F1 | — |
 | REQ-F1-03 | MUST | M4c | §9.3 | 16_F1 | — |
 | REQ-F1-04 | MUST | M4c | §9.3 | 16_F1 | — |
 | REQ-F1-05 | MUST | M4c | §9.4 | 16_F1 | — |
-| REQ-F1-06 | MUST | M4c | §9.4 | 16_F1 | — |
-| REQ-F1-07 | MUST | M4c | §9.4 | 16_F1 | — |
+| REQ-F1-06 | MUST | M4c | §9.4 | 16_F1 | O2 |
+| REQ-F1-07 | MUST | M4c | §9.4 | 16_F1 | O2 |
 | REQ-F1-08 | MUST | M1 | §9.6 | 16_F1 | — |
 | REQ-F1-09 | MUST | M1 | §9.6 | 16_F1 | — |
 | REQ-F1-10 | SHOULD | M1 | §9.6 | 16_F1 | — |
@@ -9227,7 +9436,7 @@ Rule text and acceptance: §9.15.
 | REQ-F1-14 | MUST | M4c | §9.5 | 16_F1 | — |
 | REQ-F1-15 | MUST | M4c | §9.5 | 16_F1 | — |
 | REQ-F1-16 | SHOULD | M4c | §9.5 | 16_F1 | — |
-| REQ-F1-17 | MUST | M4c | §9.7 | 16_F1 | — |
+| REQ-F1-17 | MUST | M4c | §9.7 | 16_F1 | O2 |
 | REQ-F1-18 | SHOULD | M4c | §9.6 | 16_F1 | — |
 | REQ-F1-19 | MUST | M4c | §9.6 | 16_F1 | — |
 | REQ-F1-20 | MUST | M4c | §9.9 | 16_F1 | — |
@@ -9246,14 +9455,14 @@ Rule text and acceptance: §10.17.
 |---|---|---|---|---|---|
 | REQ-D2-01 | MUST | M0 | §10.1 | 13_D2 | 15_E1 D2 |
 | REQ-D2-02 | MUST | M3 | §10.5 | 18_F3 | 18_F3; Q-54 |
-| REQ-D2-03 | MUST | M1 | §10.4 | 13_D2 | — |
+| REQ-D2-03 | MUST | M1 | §10.4 | 13_D2 | S-162; O2 |
 | REQ-D2-04 | SHOULD | M3 | §10.4 | 13_D2 | 15_E1 D2; 18_F3 |
-| REQ-D2-05 | MUST | M3 | §10.5 | 18_F3 | 18_F3; Q-55 |
+| REQ-D2-05 | MUST | M3 | §10.5 | 18_F3 | 18_F3; Q-55; O2 |
 | REQ-D2-06 | MUST | M4c | §10.5 | 18_F3 | 18_F3; Q-46; Q-54 |
 | REQ-D2-07 | MUST | M4c | §10.1 | 13_D2 | — |
 | REQ-D2-08 | MUST | M4c | §10.2 | 13_D2 | — |
 | REQ-D2-09 | MUST | M4c | §10.2 | 18_F3 | 15_E1 D2; 18_F3 D2; Q-43 |
-| REQ-D2-10 | MUST | M1 | §10.5 | 13_D2 | — |
+| REQ-D2-10 | MUST | M1 | §10.5 | 13_D2 | S-03 |
 | REQ-D2-11 | SHOULD | M4c | §10.5 | 13_D2 | 16_F1 |
 | REQ-D2-12 | MUST | M4c | §10.4 | 13_D2 | — |
 | REQ-D2-13 | SHOULD | void | §10.5 | withdrawn | 18_F3; Q-54 |
@@ -9266,7 +9475,7 @@ Rule text and acceptance: §10.17.
 | REQ-D3-06 | MUST | M1 | §10.8 | 18_F3 | 18_F3 |
 | REQ-D3-07 | MUST | M1 | §10.8 | 18_F3 | 18_F3; Q-70 |
 | REQ-D3-08 | MUST | M0 | §10.15 | 14_D3 | 18_F3 (REQ-F3-17) |
-| REQ-D3-09 | MUST | M1 | §10.8 | 18_F3 | 18_F3; Q-64 |
+| REQ-D3-09 | MUST | M1 | §10.8 | 18_F3 | 18_F3; Q-64; S-132 |
 | REQ-D3-10 | MUST | M1 | §10.8 | 18_F3 | 18_F3 D4 |
 | REQ-D3-11 | MUST | M3 | §10.10 | 18_F3 | 18_F3 D5 |
 | REQ-D3-12 | MUST | M1 | §10.8 | 18_F3 | 18_F3 |
@@ -9277,8 +9486,8 @@ Rule text and acceptance: §10.17.
 | REQ-D3-17 | MUST | M4c | §10.10 | 14_D3 | — |
 | REQ-D3-18 | MUST | M3 | §10.10 | 14_D3 | — |
 | REQ-D3-19 | SHOULD | M3 | §10.10 | 14_D3 | — |
-| REQ-D3-20 | MUST | M0 | §10.11 | 14_D3 | — |
-| REQ-D3-21 | MUST | M1 | §10.12 | 14_D3 | — |
+| REQ-D3-20 | MUST | M0 | §10.11 | 14_D3 | O2 |
+| REQ-D3-21 | MUST | M1 | §10.12 | 14_D3 | O2 |
 | REQ-D3-22 | MUST | M1 | §10.12 | 14_D3 | — |
 | REQ-D3-23 | MUST | M3 | §10.12 | 14_D3 | — |
 | REQ-D3-24 | SHOULD | M1 | §10.12 | 14_D3 | — |
@@ -9286,14 +9495,14 @@ Rule text and acceptance: §10.17.
 | REQ-D3-26 | MUST | M0 | §10.14 | 14_D3 | 18_F3 D6; Q-70; 15_E1 section 5 item 7 |
 | REQ-D3-27 | SHOULD | M4c | §10.7 | 14_D3 | 18_F3 |
 | REQ-D3-28 | MUST | spec | §10.16 | 14_D3 | 18_F3 (REQ-F3-20) |
-| REQ-D3-29 | SHOULD | M4c | §10.14 | 14_D3 | — |
+| REQ-D3-29 | SHOULD | M4c | §10.14 | 14_D3 | O2 |
 | REQ-D3-30 | MUST | M3 | §10.14 | 14_D3 | 18_F3 |
 | REQ-F3-01 | MUST | M3 | §10.5 | 18_F3 | — |
 | REQ-F3-02 | MUST | M3 | §10.5 | 18_F3 | — |
 | REQ-F3-03 | MUST | M1 | §10.2 | 18_F3 | — |
-| REQ-F3-04 | SHOULD | M4c | §10.2 | 18_F3 | — |
+| REQ-F3-04 | SHOULD | M4c | §10.2 | 18_F3 | O1 |
 | REQ-F3-05 | MUST | M3 | §10.4 | 18_F3 | — |
-| REQ-F3-06 | MUST | M4c | §10.5 | 18_F3 | Q-66 |
+| REQ-F3-06 | MUST | M4c | §10.5 | 18_F3 | Q-66; Q-75 |
 | REQ-F3-07 | MUST | M4c | §10.5 | 18_F3 | — |
 | REQ-F3-08 | MUST | M0 | §10.6 | 18_F3 | — |
 | REQ-F3-09 | MUST | M1 | §10.8 | 18_F3 | — |
@@ -9326,12 +9535,12 @@ Rule text and acceptance: §11.14.
 | REQ-E1-08 | MUST | M1 | §11.5 | 15_E1 | — |
 | REQ-E1-09 | MUST | M0 | §11.6 | 15_E1 | 16_F1; Q-59 |
 | REQ-E1-10 | SHOULD | M0 | §11.6 | 15_E1 | — |
-| REQ-E1-11 | MUST | spec | §11.8 | 15_E1 | 16_F1 D12; 18_F3 D7; Q-71 |
+| REQ-E1-11 | MUST | spec | §11.8 | 15_E1 | 16_F1 D12; 18_F3 D7; Q-71; O2 |
 | REQ-E1-12 | MUST | spec | §11.9 | 15_E1 | 18_F3 D7; Q-58 |
 | REQ-E1-13 | MUST | spec | §11.10 | 15_E1 | O1 |
 | REQ-E1-14 | MUST | M4c | §11.11 | 15_E1 | 16_F1; 18_F3 |
 | REQ-E1-15 | MUST | M0 | §11.12 | 15_E1 | — |
-| REQ-E1-16 | MUST | spec | §11.12 | 15_E1 | Q-60 |
+| REQ-E1-16 | MUST | spec | §11.12 | 15_E1 | Q-60; Q-76 |
 | REQ-E1-17 | MUST | M1 | §11.5 | 15_E1 | — |
 | REQ-E1-18 | MUST | M0 | §11.7 | 15_E1 | 17_F2 |
 | REQ-E1-19 | MUST | M4c | §11.13 | 15_E1 | 16_F1 |
@@ -9345,7 +9554,8 @@ Rule text and acceptance: §11.14.
 
 The operator's rulings are binding; a later one beats an earlier one. Full wording, dates and channels are in
 `docs/research-ledger.md`. The synthesis rulings resolve conflicts between notes, by the authority order: operator
-rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note settles.
+rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note
+settles that the synthesis decided; "O2" one that the review decided.
 
 ### B.1 Operator decisions
 
@@ -9425,6 +9635,10 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-70 | Answer labelers | Gemini 4 Carbon and gpt-6.2-sol; the cut order is accepted |
 | Q-71 | Where Opus labels relevance | operator-started Claude Code sessions, training setting off, date recorded |
 | Q-72 | Idempotency answers inside disk snapshots (up to 14 days) | accepted and disclosed |
+| Q-73 | A later privacy request or legal order and an earlier suppression's archive pointer | one audited command nulls only the pointer columns of earlier rows with the same `scope_hash`; the sole exception to append-only |
+| Q-74 | Cap on an account's monitors in total | 20 in every state together; one more is 403 `resource-limit-reached` |
+| Q-75 | The residual on the $100 cap after Q-66 (worst modeled month $108.07) | accepted |
+| Q-76 | Stored CC-NEWS documents at the Episteme switch | removed at the switch |
 
 ### B.2 Contract
 
@@ -9449,7 +9663,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | S-17 | `X-Accel-Buffering: no` was justified by the old edge | Header kept on SSE as a generic no-buffer hint; the reason changes. |
 | S-18 | Idempotency retention and Q-28 | 24 h, purged, disclosed (Q-65); snapshots up to 14 days disclosed (Q-72); secrets re-derived on replay. |
 | S-19 | REQ-B1-18 at M2, its acceptance needs the LLM client | Moved to M3, seam M3.5 (O1). |
-| S-20 | Cross-surface tests staged before their last surface (REQ-B1-03, -19, -44, REQ-B2-02, -19, REQ-F2-13) | They keep their stage and gain cases as surfaces land (the REQ-E1-08 rule). |
+| S-20 | Cross-surface tests staged before their last surface (REQ-B1-03, -19, -44, REQ-B2-02, -19, REQ-F2-13) | They keep their stage and gain cases as surfaces land (the REQ-E1-08 rule). The closing seams are §11.1's. |
 | S-21 | Endpoint registry path: 11_C6 `es/metering/endpoints.py`; 15_E1 `es/api/registry.py` | 15_E1. |
 
 ### B.3 Content, rights and legal
@@ -9565,9 +9779,9 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | S-103 | Opt-out date key: `voyage_optout_recorded_at` (12_D1, 15_E1 I-4) or `voyage_training_opt_out_at` (08_C3, 17_F2) | `voyage_training_opt_out_at`. |
 | S-104 | Id pattern lacks F1 to F3 | `REQ-(A[1-3]\|B[12]\|C[1-6]\|D[1-3]\|E1\|F[1-3])-[0-9]{2}`. |
 | S-105 | Gates quote 14_D3 thresholds | 15_E1 D12 as amended by 18_F3 D7; the operator approves the thresholds at ratification (Q-58). "Rulings taken here" keeps only Q-53's condition. |
-| S-106 | HUMAN rows | H1 closed; H9, H10 removed; H16 void; H4, H5, H7 replaced (18_F3 D7); H15 at M4c.4; H2 without a spending increase; H17 optional. HP-C6-1 → H11, HP-C6-2 → H13, HP-C6-3 → H17, HP-F1-1 → H15 (O1 on the mapping). |
+| S-106 | HUMAN rows | H1 closed; H9, H10 removed; H16 void; H4, H5, H7 replaced (18_F3 D7); H15 before the first deploy; H2 without a spending increase; H17 optional. HP-C6-1 → H11, HP-C6-2 → H13, HP-C6-3 → H17, HP-F1-1 → H15 (O1 on the mapping). |
 | S-107 | Episteme switch-on: shadow run and join (15_E1 D16) or replace | Replace at once, no shadow run (Q-60). Steps 3 and 6 leave D16. Owner and date of E-1 to E-5 stay open and block nothing. |
-| S-108 | Seams C5-06 and D1-21 appear twice | C5-06 belongs to M4a.2, D1-21 to M4c.1; M4c.7 and M4c.5 exercise them. |
+| S-108 | Seams C5-06 and D1-21 appear twice | C5-06 belongs to M4a.2, D1-21 to M4c.1; M4c.7 and M4c.10 exercise them. |
 | S-109 | Window fixtures at 89, 91 and 98 days | Run at `window_days` 90 and again at 60 (REQ-F3-03). |
 | S-110 | Runbook paths RB-01 to RB-12 | RB-01 to RB-13. |
 
@@ -9578,8 +9792,8 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | S-111 | EP-04 `collapse_syndicated`: a parameter in 04_B1; always on in 07_C2 D6 | Dropped. EP-04 always collapses (REQ-C2-12). |
 | S-112 | AI labels: 04_B1 F9 has no member for them; REQ-B2-33 and REQ-C4-32 need them | `ai_generated` and `model` stand beside the unchanged seven-member provenance. `ai_generated` is true exactly when Claude was called; otherwise `model` is null. |
 | S-113 | `low_confidence_partial` branch: `disclosure` (04_B1) or `epistemic` (09_C4) | `epistemic`. |
-| S-114 | A 409 from a cached negative summary: charged `read_daily` (09_C4) or refunded | Refunded, also after a paid call: no non-2xx is charged (REQ-B1-34, 11_C6). |
-| S-115 | An Ask that ends in a problem or an SSE `error` event | `search_daily` and `ask_daily` are refunded and no usage event is written. |
+| S-114 | A 409 from a cached negative summary: charged `read_daily` (09_C4) or refunded | Refunded, because it makes no call. A 409 after the request's own paid call keeps its unit (B.18). |
+| S-115 | An Ask that ends in a problem or an SSE `error` event | `search_daily` and `ask_daily` are refunded and no usage event is written; `rerank_daily` by B.18's rule. |
 | S-116 | 403 without a slug of its own | `invalid-request` with status 403, for plain HTTP and a disallowed MCP `Origin` only. JSON-RPC errors keep their own body (an exception to REQ-B1-05). |
 | S-117 | Webhook attempts: six retries after the first (REQ-B1-32) or six in all (10_C5) | Six attempts in all. |
 | S-118 | Two silent error cases | A URL over 4 KiB is 400. `rate-limited.quota` is absent for per-IP throttles. |
@@ -9637,7 +9851,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | S-155 | REQ-A3-24's retry limit | Holds for calls that serve a request; batch calls follow §4.12. |
 | S-156 | `ingested_through` and the backfill | Ignores backfill files; `done`, `skipped` and `failed` all count as finished. |
 | S-157 | Backfill seeding order | The files are written first; out-of-window files are `skipped` with `before_window`; then the poller is enabled. |
-| S-158 | "Order independent" dedup | Qualified for a `url_key` captured more than once (2 of 4,787 documents, measured) and for a document that matches two groups. |
+| S-158 | "Order independent" dedup | Qualified for a `url_key` captured more than once (2 of 4,787 documents, measured) and for a document that matches two groups (O1). |
 | S-159 | A re-capture | Rights (P3) always run. A material change moves the origin pointer and `crawled_at` and clears the vector; the vector write is an upsert. |
 | S-160 | Per-document `input_tokens`, short-text fingerprints | Tokens are shared out over a batch by length. A short text's simhash comes from `body_sha256`. |
 | S-161 | Free Voyage tokens | `voyage_free_tokens_remaining` is seeded at deploy from the vendor dashboard, because S1 draws on the same allowance (O1). |
@@ -9669,7 +9883,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | S-182 | `count_tokens` unavailable | The byte bound decides (O1). |
 | S-183 | Sentinel, number and date rules; a citation to a removed document | §6.4 and §6.5 (O1); such a unit is dropped as `unresolvable`. |
 | S-184 | Guard version | Covers the URL rule, the number rule and the summary cap as well as k (O1). |
-| S-185 | Which monitors are evaluated | `active` and `webhook_failing`. Account suspension suspends those two states and leaves the rest (10_C5 D4, REQ-B1-44). |
+| S-185 | Which monitors are evaluated | `active` and `webhook_failing`, of accounts that are not suspended. Account suspension changes `active` monitors only (B.18). |
 | S-186 | A semantic leg without a vector | Filled hourly by `monitor_embed` (O1). A space migration writes the monitors' vectors in its swap (O1). |
 | S-187 | Dry run | Counts on `published_at`, the indexed clock (O1). |
 | S-188 | Sweep conflicts and reaped leases | A conflicting window retries at most 3 times. A reaped delivery lease is not a receiver failure (O1). |
@@ -9692,7 +9906,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | S-200 | Storage access from containers, which cannot reach the metadata server | `es-gcp-token` mints a one-hour token for `es-app@` into tmpfs (O1). |
 | S-201 | Grants of `es-vm@` on the backup bucket: create only (12_D1), or also read | Create, list and read; never delete or overwrite (O1). |
 | S-202 | Identities that replace one object | `es-deployer@` and `es-capper@` hold create and delete on that object name only (O1). |
-| S-203 | Metadata rule and name resolution | Port 53 to the metadata address stays open for lookups (O1, assumed; M4c.3 checks). |
+| S-203 | Metadata rule and name resolution | Port 53 to the metadata address stays open for lookups (O1, assumed; M4c.10 checks). |
 | S-204 | Modes of the host firewall | A `gate` chain and an `allow4` set, rewritten by `es-edge` (O1). |
 | S-205 | Deadline relations | `drain_grace_s` and `proxy_write_s` are settings, compared with the Compose file and the proxy configuration in CI (O1). |
 | S-206 | Probe check 8: a 17 KiB header (16_F1) | 24 KiB, because the proxy adds about 4 KiB of slack (measured, O1). |
@@ -9707,7 +9921,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 
 | Id | Conflict | Resolution |
 |---|---|---|
-| S-213 | Voyage free tokens counted for the backfill alone | S1 uses about 113 M of the same 200 M, so the product backfill costs about $5.67 (derived, O1). |
+| S-213 | Voyage free tokens counted for the backfill alone | S1 uses about 84 M of the same 200 M, so the product backfill costs about $5.10 (derived, O1; corrected in review). |
 | S-214 | Reading the hot-set metric after the window shortens | RB-8 rebuilds the indexes and search heaps after the retention run, then reads it (O1). |
 | S-215 | Shares of dev, test and reserve | 60, 20 and 20% (O1, from 14_D3's 30 dev answerable items). CI slices use dev and test only. |
 | S-216 | Evaluation line 9 ($2.05 in 18_F3) | $2.63: the 30 deployed Asks are no longer outputs that R6 judges. Mandatory lines $15.76, with the held reserve $19.01, under the $19.50 stop. |
@@ -9725,14 +9939,99 @@ Q-1 to Q-21 are the brief's D1 to D21.
 |---|---|---|
 | S-224 | Audited policy writes: REQ-B2-05 at M3.7, but H3's date and the blurb switch need them in M1 | M1.3 builds `es-admin policy set`; M3.7 completes the command (O1). |
 | S-225 | REQ-E1-04 tests on the production `db` image, which CI cannot pull before M4c | `test` runs on the base digest; `images` migrates and tests the built image (O1). |
-| S-226 | `images` runs and the CI minutes (15_E1 about 2,100) | Path-filtered until M4c.4; about 2,250 minutes in the busiest month (derived, assumed run counts), so weekly jobs start (Q-59). |
+| S-226 | `images` runs and the CI minutes (15_E1 about 2,100) | Path-filtered until M4c.4, on pull requests (B.18); about 2,260 minutes in the busiest month (derived, assumed run counts), so weekly jobs start (Q-59). |
 | S-227 | Socket guard | Patches the Python socket calls; database fixtures refuse a host that is not loopback (O1). |
 | S-228 | Docs-only pushes | Skip `test`, except for files that are build inputs (O1). |
 | S-229 | Step 2 past one VM: "largest VM the cap affords" (15_E1) | The window ladder would go below 30 days, or an availability target is set (O1; Q-43). |
-| S-230 | CC-NEWS documents stored at the Episteme switch-on | Working default (O1): they stay until the window or a removal takes them; an Episteme document with the same `url_key` takes the id over as an alias. The later round asks the operator. |
+| S-230 | CC-NEWS documents stored at the Episteme switch-on | Removed at the switch (Q-76), after an Episteme document with the same `url_key` has taken the id over as an alias. |
 | S-231 | M4c.8 and the tail | The tail does not wait for the first-month skeleton; its three ids are reported open (O1). |
 | S-232 | Turn p99 from 30 samples | It is their maximum and is reported as such (O1). |
 | S-233 | Mapping of HP-C6-1 to HP-C6-3 and HP-F1-1 | S-106's (O1). |
+
+### B.17 Recorded by the parts, added to the register in review (O2)
+
+| Id | Conflict | Resolution |
+|---|---|---|
+| S-234 | Precedence of `summary_status` | `ai_input_denied`, then `text_unavailable`, `available` and `not_generated`; a cached negative reads `not_generated` (S-08). |
+| S-235 | What REQ-B2-39 audits once per-host observations are gone (S-133) | Rights changes per outlet. |
+| S-236 | Names and forms Part 02 needed | `blurb_cap_chars`, `verbatim_guard_k`, the guard-version encoding, the set form of the guard, the order of the stored `ai_input` basis, host and prefix matching, `legal_requests` transitions and audit action names are Part 02's; suppression fields hold no URL and no text (O1). |
+| S-237 | Order of the cold path | Migrate only, data-only restore, journal replay before seeding, `ingest_files` reset to `listed`, then the backfill command (O1; §3.11.3). |
+| S-238 | Where query shapes are published | Parts 05 to 08 publish their own; §3.10 publishes the rest and indexes them. |
+| S-239 | Rung 1 of the dedup ladder without a body-hash index; a text of under 20 prose shingles | The Simhash block index; such a text stores the first 8 bytes of `body_sha256` as `simhash64` (O1). |
+| S-240 | `common_source_overlap` undefined in 08_C3 | Raw shingle sets meet the thresholds while prose sets do not (O1; §4.9). |
+| S-241 | A missing `voyage_free_tokens_remaining` | Reads as 0, so cost is never counted too low. |
+| S-242 | Notices of an Ask whose legs run twice | They keep the first walk's counts (§6.2). |
+| S-243 | A `message_start` timeout | Counts as a connection error, so the one retry applies (O1). |
+| S-244 | `count_tokens` above the cap after two recounts; its timeout; the summary input cap | The byte bound decides and tail documents keep dropping; 2 s (assumed); `S` + 3,100 tokens (O1). |
+| S-245 | Body cut and marker drops | At the last whole word when no paragraph or sentence end fits; `uncited` and `unresolvable` are the two reasons (O1; §6.2, §6.4). |
+| S-246 | Exclusion notices and EP-05 reasons | One classifier: rights and outlet causes first, then teaser-only (O1). |
+| S-247 | Monitors in `secret_reset_required` | Not evaluated. EP-14 re-activates them without a ping, with `watch_from` = clock and `outbox_through` = newest `match_seq` (O1). |
+| S-248 | Frozen API fields of a monitor that leaves the evaluated set | `watch_from` and `last_evaluated_at` are written then; 0001 has no column for them (O1; §7.2). |
+| S-249 | Match bound and future dates | A date up to 24 h ahead can stay that much longer in the seen-set, under the same `match_id`. |
+| S-250 | A sweep with no evaluated monitor | The cursor moves to the clock (O1). |
+| S-251 | REQ-C5-22's step numbers | Part 08 §8.6's: steps up to the account check in middleware, scope per tool. |
+| S-252 | Tool descriptions and text lines 10_C5 left open | Part 07's wordings (O1). |
+| S-253 | Deletion of an account: what may still hold its id (REQ-C6-24) | `usage_daily`, `quota_counters`, frozen sets and leases are deleted and `spend_calls` loses the ids; checks and rebuilds skip deleted accounts (O1; §8.11). |
+| S-254 | `rate_limits`: purge rule, subject and class numbers | Hourly, `tat` older than 23 h; a 16-byte HMAC; classes 1 to 4 (O1; §8.5). |
+| S-255 | "A global sign-up refusal pauses sign-ups" (11_C6 D2) | The refusal is the pause, with an alert; only the operator changes `signup_open` (O1). |
+| S-256 | Shape of the terms versions | `current`, `required`, `next`, `next_effective_at`; acceptance is compared with `required` (O1; §8.8). |
+| S-257 | Suspended accounts at the console | Sessions are deleted; a new sign-in gives a read-only console (O1; §8.12). |
+| S-258 | Scope of the public-form throttle | `/legal/*` forms and `/keys/report-leak` only (O1). |
+| S-259 | State of a key after its rotation grace | `expired` with reason `rotation_end` (O1). |
+| S-260 | A stale capper file | It carries its month; another month is ignored. |
+| S-261 | REQ-D1-18's registry rule against the public proxy image | The rule governs `app` and `db`; the proxy digest is pinned in the approved release. |
+| S-262 | Proxy health-check log | Excluded, because the idle color would log a failure every 2 s (measured). |
+| S-263 | Reload of the shaper | The HTB root is deleted and added again; replacing it fails (measured). |
+| S-264 | Deploy failures before the probe | Roll back at steps 3, 4, 6 and 7 too; a failed pointer is never retried (§9.9). |
+| S-265 | Launch blockers of REQ-D1-32 | HP-14 also blocks, through GATE-G3. |
+| S-266 | `schema_migrations` in the user-state dump | Out of it (17_F2 as amended). |
+| S-267 | Voyage project TPM | 8 M, derived as twice §4.12's 4 M. |
+| S-268 | REQ-F3-04's tabletop at 4.1 GB, where the levers would suffice | The reading is taken after the levers and gives 75 days by the rule (O1). |
+| S-269 | Bound of the rerank gate: bootstrap (14_D3) or variance formula (18_F3) | REQ-F3-12's formula with a normal approximation, for this gate only. |
+| S-270 | REQ-D2-02, -05, -06 and REQ-F3-01 | One configuration; the re-run test of `llm_month` falls with REQ-D2-13 (Q-54). |
+| S-271 | CI recordings refreshed at R6 | From Batch results, replayed as fixed-size deltas (O1). |
+| S-272 | Roles in M0.2 (15_E1 D14) or M1 (REQ-C1-22) | 0002 belongs to M1.2; the journal triggers to M4c.5. |
+| S-273 | Setting names for E-2 and E-5 | `sources.episteme.contract_version` and `sources.episteme.fixture_sha256` (O1). |
+| S-274 | Canary table beyond 15_E1 D9 | Completed in §11.5.2 from the other parts (O1 where no note says). |
+
+### B.18 Decided in review (O2)
+
+| Id | Finding | Resolution |
+|---|---|---|
+| S-275 | Parsing untrusted HTML beside the secrets | A seventh service, `extract`, without network or secrets (§3.1, §4.6, §9.8). Amends REQ-C1-01 and REQ-C3-09. |
+| S-276 | Role of `es-admin` | `es_api`, with MAINTAIN on `outlet_window_stats` and UPDATE of the three pointer columns; no command uses `es_owner` (§3.2.3, §8.12). |
+| S-277 | Commands other parts named and §8.12 lacked | `outlet flag`, `backfill seed`, `ingest-file skip`, `job cancel` (§8.12). |
+| S-278 | A removal and an ingest batch at the same moment | The rights lock; the batch re-checks under it (§2.8). |
+| S-279 | Q-73's erase at the edges | A later row for that `scope_hash` stores no pointer while a demand is active; a demand with host scope has no hash and erases nothing (§2.7). |
+| S-280 | A mirror outage against a takedown or a revocation | The synchronous rule stays; `--mirror-later` is audited, and `account suspend` needs no mirror (§3.11, §8.12). Amends S-199's consequence. |
+| S-281 | What the restore gate trusts and how it meets an older schema | §3.11.2: skips deletes of three tables, refuses jumps and a journal that starts after the copy, writes the columns both schemas have, and deletes all sessions. |
+| S-282 | Age of snapshots | `predeploy-*` by a daily sweep on the host; no snapshot or old disk older than 13 days; RB-4 never restores one older than 11 (§9.10, §9.13). |
+| S-283 | Registry retention | `applied-<sha>` tags on the last five applied releases; cleanup deletes untagged images only (§9.9). |
+| S-284 | A silent budget feed | The capper rewrites its file on every notification; a 24 h alert; one live test before launch (§9.2, §9.11). |
+| S-285 | A failed Voyage ledger write | `room` is 0 until it succeeds; project limits fall after the backfill (§5.11.2, §9.2). |
+| S-286 | Summaries that fail after a paid call | They keep the `summary_daily` unit and write an event; one generation at a time per account, `summary_concurrent` (§6.7, §6.8). Replaces S-114's "also after a paid call". |
+| S-287 | Verbatim guard on short lines | On served text: the last k − 1 words plus the unit, or the joined summary (§2.2, §6.5; G12). |
+| S-288 | Host-wide rate of new connections (16_F1 D4) | Dropped; R-F1-6 and R-F1-8 stand as accepted residuals; anonymous pages get an L2 throttle (§9.3, §9.4, §8.5). |
+| S-289 | Publisher e-mail as proof of control | Only for single URLs and only with a DMARC pass; a host, a prefix or `crawl_blocked` needs DNS TXT (§2.9, §8.10). |
+| S-290 | Refund of `rerank_daily` | Only when no rerank settled, so the rebuild agrees (§5.11.1, §8.6). Narrows S-115. |
+| S-291 | Idempotent creates across a crash | EP-08 and EP-14 complete their record in the creating transaction (§1.8, §3.9.5). |
+| S-292 | Publication races | A locking read, and a refusal of null `rights_signals` (§3.10). |
+| S-293 | Merge of a document that is not its group's canonical, or not yet published | §3.3 steps 0, 3 and 6. |
+| S-294 | Repeated embed jobs; a retryable error at the last attempt | `n` is one more than the largest suffix among terminal jobs; the job ends in `dead`, as by the reaper (§3.8, §4.2). |
+| S-295 | Budget periods and lock order | UTC expressions from `created_at`; `ORDER BY budget FOR UPDATE` everywhere (§3.9.2). |
+| S-296 | An open backfill and the Voyage budgets | Batches commit to `voyage_month` and `variable_month` only; rows 1 and 2 of §5.11.1 still read `voyage_day` (§4.14, §10.4). Completes S-162. |
+| S-297 | Admission length of a document without a body | The test is skipped when `body_text` is null, which only a later adapter sends (§4.5). |
+| S-298 | Account suspension and its end | Only `active` monitors become `account_suspended` and return, so the cap holds; none is evaluated meanwhile (§7.4). Replaces S-185's second sentence. |
+| S-299 | Acceptance clauses that name a later surface | The closing list of §11.1. Completes S-20. |
+| S-300 | Seams and human steps of M4c | M4c.9 and M4c.10 join; H18 is the first deploy, H19 the production opt-out date and the backfill; H8 is the project alone. M1.9 and M3.9 run in two passes, and M1.4 builds the read lints. REQ-D3-10, -11, -16 and REQ-F3-10 move to the run seams (§11.2, §11.8). Amends S-106. |
+| S-301 | When the chain reaches `main`; `images` on pull requests | §11.1, §11.6. |
+| S-302 | `eval-replay` on a cold cache | A smaller slice; a cold pull request skips tier 2 visibly; about 465 minutes (§10.12, §11.6). Amends S-226. |
+| S-303 | θ and the launch | Opening does not wait for it (§7.1). |
+| S-304 | Work without a subject at launch | No synthetic million-row fixtures (§5.12.2); REQ-D1-30 and REQ-D3-29 rest on 12_D1 F15 until their trigger; the refusal fallback is not built and REQ-C4-26 is a MAY (§6.6). |
+| S-305 | Purge cadence of sessions, spend and usage rows | §2.12: sessions every 15 minutes, the rest daily. |
+| S-306 | Order of Q-76's removal | Aliases first, then `purge_documents` (§11.12). |
+| S-307 | Teaser text of a denied document at an evaluation vendor | Refused, relevance packets included; the canary `DENY_TEASER` tests it (§10.15, §11.5.2). |
+| S-308 | Dry run of a monitor, timed at M4a without a corpus | Its plan is checked in CI and its time is read at M4c.7 (§7.15, REQ-C5-05). |
 
 ## Appendix C — research index
 
@@ -9774,7 +10073,7 @@ A term that one part alone uses is defined there (the term tables that open Part
 | canary | a unique invented word planted in a text or a secret to prove where it may and may not go | §11.5 |
 | capper | the function that acts on GCP budget notifications | §9.2 |
 | color | one of the two API services, of which one serves | §9.1 |
-| content class | `full_text` or `teaser_only`, stored on a document | §2.5 |
+| content class | `fulltext` or `teaser_only`, stored on a document | §2.5 |
 | deny | `ai_input = deny`: a document that never reaches Claude or an evaluation vendor | §2.5 |
 | frozen set | the stored, ordered result of a first page, from which later pages are read | §5.7 |
 | frozen registry | the 439-row outlet registry, 426 in scope, which may only be tightened | §2.4 |
@@ -9810,8 +10109,8 @@ meaning and, where it exists, the closed list.
 | Endpoint ids | `EP-01` to `EP-18`; `WH-1` | §1.2 |
 | Scopes | `read:documents`, `summarize:documents`, `ask:query`, `read:monitors`, `write:monitors`, `read:usage` | §1.3 |
 | Id prefixes | `doc_`, `src_`, `mon_`, `mtc_`, `dlv_`, `turn_`, `acc_`, `key_`, `syn_` | §1.5 |
-| Credential prefix | `esk_` | §1.3, §8.3 |
-| Headers | `Episteme-Api-Version`, `Episteme-Request-Id`, `Episteme-Quota`, `Idempotency-Key`, `Idempotent-Replayed` | §1.4, §1.13 |
+| Credential prefix | `esk_`; `whs_` for webhook secrets | §1.3, §8.3, §7.5 |
+| Headers | `Episteme-Api-Version`, `Episteme-Request-Id`, `Episteme-Quota`, `Idempotency-Key`, `Idempotent-Replayed`; on webhooks `Episteme-Signature`, `Episteme-Event`, `Episteme-Delivery-Id` | §1.4, §1.12, §1.13 |
 | Problem slugs (24) | `invalid-request`, `invalid-cursor`, `unsupported-api-version`, `unauthenticated`, `invalid-credential`, `insufficient-scope`, `account-suspended`, `resource-limit-reached`, `not-found`, `method-not-allowed`, `not-acceptable`, `idempotency-in-flight`, `summary-not-available`, `similar-not-available`, `api-version-retired`, `payload-too-large`, `unsupported-media-type`, `idempotency-key-reuse`, `rate-limited`, `quota-exceeded`, `internal`, `contract-violation`, `llm-budget-exhausted`, `service-unavailable` | §1.7 |
 | Notice codes (14) | `retrieval-degraded`, `rerank-skipped`, `unknown-source`, `window-clamped`, `ids-not-found`, `document-merged`, `ai-input-excluded`, `teaser-only-excluded`, `monitor-preview`, `monitor-match-cap-reached`, `credential-rotating`, `credential-expiring`, `terms-update`, `service-notice` | §1.6 |
 | Ask refusal reasons | `ungrounded_no_context`, `citation_gate_failed`, `out_of_scope_normative_arbitration`, `low_confidence_partial`, `model_declined` | §6.6 |
@@ -9819,25 +10118,108 @@ meaning and, where it exists, the closed list.
 | SSE events | `turn`, `documents`, `sentence`, `refusal`, `done`, `error` | §1.11 |
 | MCP tools (9) | `search_news`, `get_document`, `find_similar_documents`, `summarize_document`, `ask_news`, `list_sources`, `get_usage`, `list_monitors`, `list_monitor_matches` | §7.10 |
 | Webhook events | `monitor.matches`, `monitor.ping` | §1.12 |
-| Quotas | `rate_minute`, `search_daily`, `read_daily`, `summary_daily`, `ask_daily`, `ask_concurrent`, `rerank_daily`, `monitors_active`, `monitors_global`, `keys_active`, `key_mint_daily` | §1.13, §10.5 |
+| Quotas | `rate_minute`, `search_daily`, `read_daily`, `summary_daily`, `ask_daily`, `ask_concurrent`, `summary_concurrent`, `rerank_daily`, `monitors_active`, `monitors_per_account`, `monitors_global`, `keys_active`, `key_mint_daily` | §1.13, §10.5 |
 | Budget rows | `llm_day`, `llm_month`, `voyage_day`, `voyage_month`, `variable_month` | §6.9, §10.5 |
 | Policy keys | `window_days`, `display_publisher_description`, `blurb_cap_chars`, `verbatim_guard_k`, `voyage_training_opt_out_at`, `signup_open`, `signup_min_github_age_days`, `console_banner`, `terms_version`, `aup_version`, `privacy_version`, `secret_scanning_enabled` | §3.2, and the part each names |
 | Instance state | `serving_gate`, `ingested_through`, `monitor_eval_through`, `monitor_eval_at`, `voyage_free_tokens_remaining`, `llm_vendor_block` | §3.2 |
 | Settings | `ask_deadline_s`, `drain_grace_s`, `proxy_write_s`, `ip_rate`, `ip_inflight`, `shared_egress_cidrs`, `ES_ACME_DIR`, `ES_MODE`, `ask.min_rerank_score`, `ask.min_dense_cosine`, `ask.min_pack_score`, `sources.episteme.enabled` | §6.3, §9.3, §9.5, §9.6, §9.10, §11.12 |
 | Secrets | `es-anthropic`, `es-voyage`, `es-github-oauth`, `es-app-keys`, `es-db` | §9.8 |
 | Database objects | the 43 tables of 0001; `listable_documents`, `llm_eligible_documents`, `outlet_window_stats`; the functions `search_window`, `sync_search_rows`, `purge_documents`, `forbid_mutation` | §3.2 |
+| Services | `db`, `migrate`, `api_blue`, `api_green`, `worker`, `extract`, `proxy` | §3.1 |
 | Commands | `es-admin`, `es-edge`, `es-eval` | §8.12, §9.6, §10.6 |
 | Log events | `ops.alert`, `deploy.applied`, `deploy.rolled_back`, `capper.stopped`, `probe.ok`, `usage-write-failed` | §9.11, §8.6 |
 | Alerts | `cert-days-left`, `egress-half`, `egress-shut`, `edge-flood`, `edge-autoblock`, `edge-mode`, `client-ip-lost`, `ccnews_stalled`; policies A1 to A6 | §9.11 |
-| Operations ids | `RB-1` to `RB-13`, `RB-C6-1`; `H2` to `H8`, `H11` to `H15`, `H17`; `GATE-G1` to `GATE-G3`; `I-1` to `I-16` | §9.13, §11.8 to §11.10 |
+| Operations ids | `RB-1` to `RB-13`, `RB-C6-1`; `H2` to `H8`, `H11` to `H15`, `H17` to `H19`; `GATE-G1` to `GATE-G3`; `I-1` to `I-16` | §9.13, §11.8 to §11.10 |
 | Report banner | "model-labelled, not human-validated" | §10.6, Q-56 |
 
 ## Appendix E — review dispositions
 
-Empty. The review (row O2) and its delta round (row O3) record each finding here with its disposition.
+The review of row O2 raised 80 findings under five lenses, each checked by a second reader; every one stands here. An
+accepted finding is fixed as proposed, an adapted one by the smaller fix that the check supported. "To the operator"
+means not applied: the question is put to the operator. The delta round (row O3) adds its rows below these.
 
 | Finding | Severity | Section | Disposition | Changed in |
 |---|---|---|---|---|
+| consistency-01 | major | §11.1 | Accepted: a rule and a list of closing seams, read by the checker; three clauses moved to the id that owns them | §11.1; REQ-C2-05, REQ-C6-21, REQ-C6-31 |
+| consistency-02 | major | §5.3, §11.9 | To the operator: the outcome of an exhausted ρ ladder is a gate threshold (Q-58) | — |
+| consistency-03 | major | §7.4 | Accepted: only `active` monitors change on a suspension, so the cap holds at its end | §7.4, §1.3; REQ-C5-08, REQ-B1-44 |
+| consistency-04 | major | §8.12 | Accepted: the missing commands stand in the table, with their seam | §8.12, §11.2 |
+| consistency-05 | major | §3.9, §6.9 | Accepted: the row says what the ledger and the 409 rule do | REQ-A3-14 |
+| consistency-06 | major | §11.1 | Accepted: the row reads as the projection it tests | REQ-A3-11 |
+| consistency-07 | minor | §6.7 | Accepted: the slot's lease outlives a regeneration (70 s) | §6.7; REQ-C4-13 |
+| consistency-08 | minor | §4.5 | Accepted: the length check is skipped without a body | §4.5 |
+| consistency-09 | minor | §10.6, §10.14 | Accepted: 84 M tokens for S1, $5.10 for the backfill, in every place | §4.14, §10.4, §10.14; S-213 |
+| consistency-10 | minor | §10.4, §5.11 | Adapted: one definition of `room`, cited elsewhere | §5.11.1, §10.4; REQ-C2-16, REQ-D2-03 |
+| consistency-11 | minor | §1.13 | Accepted: Part 01 cites Part 07 for what counts | §1.2, §1.13; REQ-C5-29 |
+| consistency-12 | minor | §1.6, §8.8 | Accepted: `service-notice` has no details | §1.6, §8.8 |
+| consistency-13 | minor | §2.12 | Accepted: one purge cadence in all three places | §2.12, §3.6, §8.2 |
+| consistency-14 | minor | §10.5 | Accepted: REQ-D2-10 and REQ-C2-17 agree on 30 minutes | REQ-D2-10, REQ-C2-17 |
+| consistency-15 | minor | §6.10, §6.12 | Adapted: (a) and (b) applied; (c) reworded, since no Answer cache exists | REQ-C4-21, REQ-C4-32, REQ-B2-20, REQ-B2-33, §2.13 |
+| consistency-16 | minor | §10.13 | Accepted: the benchmark counts agree | §10.13 |
+| consistency-17 | minor | App. D | Accepted | D.1, D.2 |
+| consistency-18 | minor | §5.12, §7.3 | Adapted: a plan check in CI and the time at M4c.7; the budget is labeled a target; the 0.8 s row is unchanged because its remedy exists | REQ-C5-05, §5.12.1 |
+| coverage-01 | major | §0.2 | Adapted: thirteen rows marked amended and REQ-C2-12 corrected; rows that only clarify stay | `requirements.csv`, App. A, §0.2 |
+| coverage-02 | major | §2.8 | To the operator: `blurb_off` keeps the description, a departure from 05_B2 D7.3 | — |
+| coverage-03 | major | §8.11 | To the operator: the 12-month ban on self-deletion of a suspended account | — |
+| coverage-04 | major | §10.15 | Accepted: both limits stand in the row, and a denied-teaser canary is added | REQ-D3-09, §11.5 |
+| coverage-05 | minor | §10.4 | Adapted: the row is amended by S-162 and states the backfill | REQ-D2-03 |
+| coverage-06 | minor | §9.1 | Adapted: the row is amended by S-201; the grant is needed and stays | REQ-D1-21 |
+| coverage-07 | minor | §4.14 | Adapted: S-158 is marked O1 and the row is amended by it | REQ-C3-18 |
+| coverage-08 | minor | §9.9 | Accepted | §9.13, GATE-G3 row 9 |
+| data-01 | major | §3.5 | Accepted: `es_api` gets MAINTAIN, tested | §3.2.3; REQ-C1-22 |
+| data-02 | major | §2.8 | Accepted: the rights lock and a re-check under it | §2.8, §3.6.3, §4.5, §4.13; REQ-B2-19 |
+| data-03 | major | §3.11 | Accepted: orphan and deletion steps follow the replay, and the cold path states its order | §3.11.2, §3.11.3; REQ-C1-18 |
+| data-04 | minor | §3.9 | Adapted: one lock order for every writer | §3.9.2, §5.11.2, §6.9 |
+| data-05 | minor | §3.9 | Accepted: periods are UTC expressions of `created_at` | §3.9.2 |
+| data-06 | minor | §4.2 | Accepted: `n` follows the largest suffix among terminal jobs, not their number | §3.8, §4.2 |
+| data-07 | minor | §3.8 | Accepted: a retryable error follows the reaper's rule, so an exhausted job ends in `dead` | §3.8; REQ-C1-11 |
+| data-08 | minor | §3.10 | Accepted: a locking read before publication | §3.10, §4.12; REQ-C1-05 |
+| data-09 | minor | §3.3 | Adapted: a pending stored document is merged without exposing a clock value | §3.3 |
+| data-10 | minor | §3.3 | Accepted: the survivor is inserted as no canonical when it takes a group | §3.3 |
+| data-11 | minor | §4.14 | Accepted: an open backfill commits to two budget rows | §4.14, §5.11.2, §10.4 |
+| data-12 | minor | §10.4 | Accepted: the day's own spend is added back | §10.4; REQ-D2-03 |
+| data-13 | minor | §8.6 | Accepted: a settled rerank keeps its unit; the column list is complete | §5.11, §6.6, §8.6 |
+| data-14 | minor | §1.8 | Accepted: creates complete their record in their own transaction | §1.8, §3.9.5; REQ-A3-16, REQ-B1-36 |
+| data-15 | minor | §3.11 | Adapted: the gate refuses a gap and RB-4 refuses snapshots over 11 days; lifetimes stay | §3.11.2, RB-4 |
+| data-16 | minor | §3.10 | Accepted | §3.10, §4.12; REQ-B2-07 |
+| security-01 | major | §9.9 | To the operator: required reviewers need a paid plan on a private repository | — |
+| security-02 | major | §4.6, §9.8 | Accepted: the `extract` service, and secrets per consumer | §3.1, §4.6, §9.4, §9.8; REQ-C1-01, REQ-C3-09, REQ-D1-15, REQ-F1-07 |
+| security-03 | major | §8.12 | Accepted: every command runs as `es_api`, with a privilege test | §3.2.3, §8.12; REQ-C1-22, REQ-C6-31 |
+| security-04 | major | §9.9 | Accepted: a daily sweep and an age alert | §9.1, §9.9 to §9.11; REQ-D1-21 |
+| security-05 | major | §3.11 | Adapted: the synchronous rule stays; `--mirror-later` is the audited exception | §2.8, §3.11, §8.12, RB-6, RB-12; REQ-C1-17 |
+| security-06 | major | §10.5 | To the operator: the residual accepted by Q-75 reads $1 to $7 higher, plus feed lag | — |
+| security-07 | major | §9.2 | Adapted: a file on every notification, an age alert, one live test; the cut stays in the worker | §9.2, §9.11, §9.13; REQ-D1-03 |
+| security-08 | major | §5.11 | Adapted: `room` is 0 after a failed write; limits fall after the backfill | §5.11.2, §9.2; REQ-C2-16, REQ-D1-33 |
+| security-09 | major | §6.8 | Accepted | §1.11, §1.13, §6.7, §6.8, §8.6; REQ-C4-14, REQ-B1-25, REQ-B1-37 |
+| security-10 | major | §2.2, §6.5 | Accepted | §2.2, §6.5, §10.11 (G12); REQ-B2-04, REQ-C4-08 |
+| security-11 | major | §3.11 | Accepted: columns both schemas have, fix-forward named, a two-schema drill | §3.11.2, RB-2; REQ-C1-18 |
+| security-12 | major | §9.7 | Adapted: a throttle for anonymous pages, sources named at 30 GiB, R-F1-6 carried; byte quotas go beyond Q-67 | §8.5, §9.3, §9.7 |
+| security-13 | major | §9.4 | Adapted: the total rate rule is dropped, R-F1-8 carried; reserved shares are over-built for Q-61 | §9.3, §9.4, RB-3, RB-13 |
+| security-14 | minor | §8.11 | Adapted: wording; the stores were already listed | §2.11, §8.11; REQ-C6-24 |
+| security-15 | minor | §3.11 | Accepted | §3.11.2 |
+| security-16 | minor | §2.9 | Accepted | §2.9, §8.10; REQ-B2-22 |
+| security-17 | minor | §9.9 | Accepted | §9.9; REQ-D1-18 |
+| security-18 | minor | §3.11 | Adapted: replay refuses what it should not trust; a marker or a MAC would not help | §3.11.2, RB-4; REQ-C1-18 |
+| realism-01 | major | §11.1 | Adapted: the closing list; rows that state their own condition are left out | §11.1 |
+| realism-02 | major | §5.12 | To the operator: latency targets against the serial order | — |
+| realism-03 | major | §11.2 | Adapted: two passes for M1.9 and M3.9; only M4c.7 is cut | §11.2, §11.8, §10.8 |
+| realism-04 | major | §11.2 | Accepted: the calibration ids move to the run seams | §11.2 |
+| realism-05 | major | §11.8 | Accepted: H18, H19 and the live seam M4c.10 | §11.1, §11.2, §11.8, §9.13 |
+| realism-06 | major | §11.6 | Adapted: the landing rule, and `images` on path-filtered pull requests | §11.1, §11.6, §11.10 |
+| realism-07 | major | §11.2 | Adapted: acceptance retargeted, the lints at M1.4, two merge marks dropped; no seam split | §11.1, §11.2 |
+| realism-08 | major | §10.12 | Accepted: a smaller slice, and a visible skip on a cold cache | §10.12, §11.6; REQ-D3-21 |
+| realism-09 | major | §11.9 | To the operator: thresholds against sample sizes (Q-58) | — |
+| realism-10 | major | §11.2 | To the operator: ticket count against thesis T7 | — |
+| realism-11 | major | Part 10 | To the operator: a smaller evaluation set would reverse Q-37, Q-56, Q-58, Q-64, Q-70 and Q-71 | — |
+| realism-12 | major | §9.9 | Deferred to ratification (gate G2, row O4): one color is an optional cut, not a defect | — |
+| realism-13 | major | §3.11 | Deferred to ratification (gate G2, row O4): a one-hour RPO is an operator choice, not a defect | — |
+| realism-14 | minor | §9.6 | Deferred to ratification (gate G2, row O4): an optional cut; most of it is already SHOULD | — |
+| realism-15 | minor | §8.10 | Deferred to ratification (gate G2, row O4): an optional cut that changes two MUST rows | — |
+| realism-16 | minor | §7.1 | Adapted: θ no longer blocks opening; `hybrid` stays in the contract | §7.1; REQ-C5-06, GATE-G3 row 6 |
+| realism-17 | minor | §5.12 | Adapted: REQ-C2-26, REQ-D1-30 and REQ-D3-29 fixed, synthetic fixtures dropped; REQ-E1-10 stays | §5.12.2; REQ-C2-23, REQ-C2-26, REQ-D1-30, REQ-D3-29 |
+| realism-18 | minor | §4.9 | Deferred to ratification (gate G2, row O4): an optional cut of rung 3 | — |
+| realism-19 | minor | §6.6 | Adapted: fallback a MAY and unbuilt, one fixture-only N-1 test; REQ-E1-15 stays | §6.6, §6.12; REQ-C4-26, REQ-C4-32, REQ-B1-06 |
+| realism-20 | minor | §1.8 | To the operator: each cut reverses a ruling (Q-22, Q-40, Q-65, Q-66); the recommendation is to keep them | — |
 
 ## Appendix F — superset proof
 
@@ -9848,7 +10230,7 @@ Every obligation of [OUTLINE_TRACE.md](OUTLINE_TRACE.md) is discharged; none is 
 | OL-1 | a much simpler, maximally cheap, micro-scale live production service | §3.1, §3.13 (one VM, one Postgres); §9.1; §10.2, §10.5; §11.10 (out of scope) | one VM and one Postgres; every software cap reached is $94.77 a month; nothing is sharded or replicated |
 | OL-2 | search, contents, similar documents, Answer, Monitors, MCP | §1.2, §1.10 to §1.14; Part 05; Part 06; Part 07 | EP-01 to EP-06, EP-08 to EP-14, EP-18 and WH-1 |
 | OL-3 | about $100 a month, enforced, with tight LLM quotas | §10.4, §10.5; §6.9, §6.10; §5.11; §9.2, §9.7 | budgets reserved before a call, 3 Asks and 10 summaries a day, the cut at 100% and the stop at 120%; the residual is stated in §10.5 |
-| OL-4 | without boiling the ocean | §11.1, §11.2, §11.10, §11.11 | 47 seams, an out-of-scope list, and triggers for everything deferred |
+| OL-4 | without boiling the ocean | §11.1, §11.2, §11.10, §11.11 | 49 seams, an out-of-scope list, and triggers for everything deferred |
 | OL-5 | decomposable and buildable by the named skills | §0.2; §11.2, §11.8 to §11.10; Appendix A | one stage and one seam per build id, checked by script; the hand-off inputs of §11.10 |
 | OL-6 | a public free tier with GitHub sign-up | §8.1 to §8.3, §8.6; §10.5 | scope-free GitHub sign-in, sign-up gates, keys, per-account quotas |
 | OL-7 | US news, a 90-day window, CC-NEWS seed, Episteme later | §2.4; Part 04; §3.5 (`window_days`, default 90), §3.12; §10.2 (Q-43); §11.12 | the window is one value, 90 by default; the source port and the five switch-on steps |
@@ -9865,7 +10247,7 @@ Every obligation of [OUTLINE_TRACE.md](OUTLINE_TRACE.md) is discharged; none is 
 | D14 a 90-day window | the default; shortens, to no less than 30 without a ruling, if the corpus outgrows the VM | Q-43 |
 | K3 Episteme "replaces or joins" CC-NEWS | replaces, at once | Q-60 |
 | thesis T1, 500 ms | 1.2 s for a reranked first page | Q-50 |
-| D7 a hard ceiling | held in every modeled case, except when more than $22.93 of variable money is already spent when the GCP feed reads 100%; the worst total is then $108.07 | Q-46, Q-66; §10.5 |
+| D7 a hard ceiling | held in every modeled case, except when more than $22.93 of variable money is already spent when the GCP feed reads 100%; the worst total is then $108.07, which the operator accepted | Q-46, Q-66, Q-75; §10.5 |
 
 ## Appendix G — open measurements, and assumptions the build verifies
 
@@ -9875,7 +10257,6 @@ stage that resolves them. Where a result breaks a rule, the named section says w
 | Resolved at | Item | Section |
 |---|---|---|
 | ratification | the thresholds of GATE-G1 to GATE-G3 (Q-58) | §11.9 |
-| before M1.7 | a privacy request or legal order for a document that an earlier suppression already covers (operator) | §2.16, §3.14 |
 | M0.1 | a CPython 3.14 wheel for `google-genai` | §11.14 |
 | M0.2 | clone and drop times with the final 0001 on a CI runner | §11.14 |
 | M0.8 | whether the Voyage tokenizer ships offline; otherwise cut by words, which amends REQ-C2-07 | §5.13 |
@@ -9887,13 +10268,13 @@ stage that resolves them. Where a result breaks a rule, the named section says w
 | M1.2, M4c.5 | migration 0002, journal triggers and the gate as running code | §3.14 |
 | M3.5 | the normative cue list, from Episteme-r2 | §6.16 |
 | M3.9 | abstain floors; verbatim drops of the shipped prompt; σ of GA; sd of the Opus–Luna difference; labeler disagreement; the rerank default; whether wire and paywalled pages weaken Answer | §6.16, §10.17, §2.16 |
-| M4c.3 | Postgres memory plan and usable cache on the VM; `es-gcp-token`; the port-53 exception | §3.14, §9.15 |
-| M4c.4 | the proxy's ACME path, the nftables table, shaper and sysctls on the VM; whether the container sees the client address; uptime SSL validation; which host serves the zone (H15) | §9.15 |
-| M4c.5 | restore times; the full user-state drill; the replay margins | §3.14, §9.15 |
+| M4c.5 | the full user-state drill; the replay margins | §3.14 |
+| before H18 | which host serves the zone (H15) | §9.15 |
+| M4c.10 | Postgres memory plan and usable cache on the VM; `es-gcp-token`; the port-53 exception; the name condition on snapshot deletion; the proxy's ACME path, the nftables table, shaper and sysctls on the VM; whether the container sees the client address; uptime SSL validation; restore times | §3.14, §9.15 |
 | M4c.6 | the rebuild time after a shortened window | §3.14, §10.2 |
 | M4c.7 | VM CPU factor and backfill time; latency per mode, with REQ-C1-07's serial order; the dense leg with a cold `doc_embeddings`; ρ on the production corpus; θ and its precision; time to first served sentence; sweep cost; table sizes at a million documents; whether hosted MCP clients show structured output to the model (UNVERIFIED); Anthropic rate limits | §5.13, §6.16, §7.15, §8.14, §10.17, §3.14 |
 | first monthly review | GCP lines, snapshot churn, capper cost; whether Voyage's free tokens renew (UNVERIFIED) | §9.15, §10.17 |
 | 30 days after opening | every assumed quota, throttle and lease constant; GIN bytes, cache hit rates, Claude per-call means, traffic; match volume per monitor; the corpus share over seasons | §11.11, §10.1 |
 | H3 | Voyage's default training toggle (UNVERIFIED) | §2.16 |
 | not scheduled | overlap of declared descriptions with article openings; metered-page false positives on one publisher's pages; an upgrade of the extraction library | §2.16, §4.16 |
-| the Episteme round | owner and date of E-1 to E-5 (Q-60); stored CC-NEWS documents at the switch | §11.12 |
+| the Episteme round | owner and date of E-1 to E-5 (Q-60) | §11.12 |

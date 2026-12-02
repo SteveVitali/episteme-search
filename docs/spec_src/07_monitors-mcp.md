@@ -3,12 +3,13 @@
 This part defines how a saved query becomes matches, how matches reach a webhook or a poller, and how the MCP server is
 built. The wire objects, routes and headers are Part 01 §1.12 (monitors) and §1.14 (MCP); this part holds the behavior
 behind EP-08 to EP-14, EP-18 and WH-1. Base note: 10_C5, amended by 16_F1, 17_F2 and 18_F3. "O1" marks a point no note
-settles, decided here inside the existing scope.
+settles, decided here inside the existing scope; "O2" one that the review decided.
 
 **Owned here:** the rules of `monitors`, `monitor_matches` and `webhook_deliveries` (columns in 0001 only, Part 03
 §3.2); the `instance_state` keys `monitor_eval_through` and `monitor_eval_at`; the webhook master and `cursor_key` in
 `es-app-keys` (Part 09 §9.8); the URL-guard reason codes; the notices `monitor-preview` and
-`monitor-match-cap-reached`; the limits `monitors_active` and `monitors_global`; the MCP tool names.
+`monitor-match-cap-reached`; the limits `monitors_active`, `monitors_per_account` and `monitors_global`; the MCP tool
+names.
 
 | Build seam | Content |
 |---|---|
@@ -18,7 +19,7 @@ settles, decided here inside the existing scope.
 | M4a.4 | outbox, signing, retries, suspension (§7.4, §7.5) |
 | M4a.5 | MCP transport, authentication, catalog, errors, limits (§7.9, §7.10, §7.13) |
 | M4a.6 | MCP rendering, `ask_news`, resources, footprint (§7.10 to §7.12) |
-| M4c.7 | θ calibration and the hosted-client run on the deployed service (§7.1, §7.13) |
+| M4c.7 | the hosted-client run on the deployed service (§7.13); the θ run (§7.1) here or after opening |
 
 Monitors never call Claude. A card in a match carries a summary only if one is already cached (Part 06 §6.8).
 
@@ -68,7 +69,7 @@ monitor whose leg is pending matches nothing until it fills.
 | Check | 100 semantic-only matches at θ are graded by the Luna labeler (Part 10 §10.8); precision is the share at grade ≥ 2. Documents that deny AI use are neither judged nor sent (Part 10 §10.15). Reported as model-labelled, not human-validated |
 | Adjust | precision below 0.7: raise θ by 0.02 and check again |
 | Gate | GATE-G3 (Part 11 §11.9): precision ≥ 0.7, or `semantic` monitors stay refused |
-| When | at M4c.7, before public launch; the calibration report is committed |
+| When | once the backfill is done, at M4c.7 or after opening (O2): opening does not wait for it. The calibration report is committed when θ is set |
 
 A new embedding space needs its own θ; until that is set the leg is off in that space. **Space migration:** the
 migration of Part 05 §5.3.6 embeds every monitor's `q` in the new space (about 25 tokens each) before the switch and
@@ -86,7 +87,7 @@ the number of monitors.
 | Element | Rule |
 |---|---|
 | Schedule | job kind `monitors_eval`, natural key the UTC minute, every 60 s, in the single `monitors` slot (Part 03 §3.8). It loops over windows until it has caught up |
-| Evaluated monitors | `active`, and `suspended` with reason `webhook_failing`. Never `paused`, `account_suspended` or `secret_reset_required` |
+| Evaluated monitors | `active`, and `suspended` with reason `webhook_failing`. Never `paused`, `account_suspended` or `secret_reset_required`, nor any monitor of a suspended account |
 | Window | documents with `ingest_seq` in `(lo, hi]`. `lo` = `monitor_eval_through`; `hi` = min(clock, `lo` + max(32, ⌊250,000 ÷ evaluated monitors⌋)). 250,000 pairs is about 0.6 s (derived) |
 | No evaluated monitor | `hi` = clock and nothing is matched (O1) |
 | Transaction | one per window, `REPEATABLE READ` read-write. Its first statement is the job fence (Part 03 §3.8), so the clock, documents and monitors come from one snapshot |
@@ -109,8 +110,9 @@ WITH new_window AS MATERIALIZED (
 ), evaluated_monitors AS MATERIALIZED (
   SELECT m.*, CASE WHEN m.day_match_date = (now() AT TIME ZONE 'UTC')::date
                    THEN m.day_match_count ELSE 0 END AS used_today
-  FROM monitors m
-  WHERE m.status = 'active' OR (m.status = 'suspended' AND m.status_reason = 'webhook_failing')
+  FROM monitors m JOIN accounts a USING (account_id)
+  WHERE a.status = 'active'
+    AND (m.status = 'active' OR (m.status = 'suspended' AND m.status_reason = 'webhook_failing'))
 ), pairs AS (
   SELECT m.monitor_id, m.retrieval, m.collapse_syndicated, m.used_today,
          n.document_id, n.ingest_seq, n.syndication_group_id,
@@ -191,6 +193,7 @@ It took 0.05 s for one monitor over a day of documents (measured, 10_C5 F13).
 |---|---|---|---|---|
 | `monitors_active` per account | 3 (Part 10 §10.5) | assumed | EP-08; resume; re-activation; EP-14 that re-activates | 403 `resource-limit-reached`, `limit: "monitors_active"`, `max` |
 | `monitors_global`, active over all accounts | 5,000 (Part 10 §10.5) | derived: at most 6 VM CPU-minutes a day | same | 403 `resource-limit-reached`, `limit: "monitors_global"`, `max` |
+| `monitors_per_account`, every state together | 20 (Q-74; Part 10 §10.5) | ruled | EP-08 | 403 `resource-limit-reached`, `limit: "monitors_per_account"`, `max` |
 | Matches per monitor and UTC day | 200 (`monitor_matches_daily`) | derived: 16.9 per 1,000 documents, above the head-match p90 of 8.3 | sweep | dropped, with the notice |
 | Dry run | at most 200 matches in 24 h | derived | EP-08, EP-11 | 400 `invalid-request` |
 | Match retention | 30 days | derived | purge (Part 03 §3.6) | an older cursor is `invalid-cursor` (§7.7) |
@@ -200,9 +203,10 @@ It took 0.05 s for one monitor over a day of documents (measured, 10_C5 F13).
 | Delivery timeouts | connect 5 s, total 10 s, response body read ≤ 64 KiB | assumed | sender | a failed attempt |
 | Writes and polls | `read_daily`, `rate_minute` (Part 01 §1.13) | — | admission (Part 08 §8.6) | 429 |
 
-The first three live in `config/quotas.toml`; the rest are application settings. Only `active` monitors count toward the
-two caps. `monitors_active` is exact: it is counted under a lock on the account row in the creating or activating
-transaction. `monitors_global` is a plain count and may overshoot by the requests in flight (O1).
+The first four live in `config/quotas.toml`; the rest are application settings. Only `active` monitors count toward
+`monitors_active` and `monitors_global`; every stored monitor counts toward `monitors_per_account`. The two per-account
+limits are exact: they are counted under a lock on the account row in the creating or activating transaction.
+`monitors_global` is a plain count and may overshoot by the requests in flight (O1).
 
 *Revisit:* more than 10% of creates refused as too broad, or match storage above 2 GB.
 
@@ -212,13 +216,13 @@ transaction. `monitors_global` is a plain count and may overshoot by the request
 |---|---|---|---|---|
 | `active` | null | yes | yes | pause, suspension, delete |
 | `paused` | null | no | no; open deliveries are held | resume |
-| `suspended` | `webhook_failing` | yes | no; open deliveries were cancelled | a successful ping |
+| `suspended` | `webhook_failing` | yes, while the account is active | no; open deliveries were cancelled | a successful ping |
 | `suspended` | `secret_reset_required` | no | no; open deliveries were cancelled | EP-14 |
 | `suspended` | `account_suspended` | no | no; open deliveries are held | account unsuspension |
 
 | Event | Guard, in order | Effect |
 |---|---|---|
-| Create (EP-08) | URL guard (§7.6); `query_tsq`; embedding (§7.1); dry run; both caps | row inserted `active` with `watch_from` = clock; `secret_version` = 1 and `secret_prefix` for a webhook monitor; the secret is returned once. A refusal stores nothing. No ping is sent |
+| Create (EP-08) | URL guard (§7.6); `query_tsq`; embedding (§7.1); dry run; the three monitor limits of §7.3 | row inserted `active` with `watch_from` = clock; `secret_version` = 1 and `secret_prefix` for a webhook monitor; the secret is returned once. A refusal stores nothing. No ping is sent |
 | Query change (EP-11) | `query_tsq`; embedding; dry run | the whole `query` is replaced; `watch_from` = clock; existing matches stay |
 | Pause (EP-11) | `active` | frozen fields (§7.2); open deliveries are held, because the claim needs `active` |
 | Resume (EP-11) | `paused`; both caps | `watch_from` = clock (no backfill); held deliveries continue |
@@ -227,8 +231,8 @@ transaction. `monitors_global` is a plain count and may overshoot by the request
 | `channel` webhook → poll | `active` or `paused` (else 400, O1) | `webhook_url`, `secret_prefix`, `prev_secret_valid_until` and failure state cleared; open deliveries `cancelled` (O1) |
 | Delivery failure threshold, or a 410 (§7.5) | `active` | `suspended`, `webhook_failing`; pending deliveries `cancelled`; a console banner (Part 08 §8.8) |
 | Re-activate: EP-11 `status: "active"`, a new `webhook_url`, or both, on `webhook_failing` | URL guard; both caps; a signed ping answered 2xx | `active`; `outbox_through` = newest `match_seq`; failure state cleared |
-| Account suspended (Part 08 §8.12) | — | its `active` and `webhook_failing` monitors become `suspended`, `account_suspended`, with frozen fields (§7.2); `paused` and `secret_reset_required` ones are already silent and keep their state (O1) |
-| Account unsuspended | — | `account_suspended` monitors become `active` with `watch_from` = clock and, on a webhook, `outbox_through` = newest `match_seq`. Failure state is kept, so one still failing is suspended again by §7.5 |
+| Account suspended (Part 08 §8.12) | — | its `active` monitors become `suspended`, `account_suspended`, with frozen fields (§7.2). `webhook_failing`, `paused` and `secret_reset_required` ones keep their state and are silent: the sweep skips a suspended account (O2) |
+| Account unsuspended | — | `account_suspended` monitors become `active` with `watch_from` = clock and, on a webhook, `outbox_through` = newest `match_seq`, so at most as many are active as before and the cap holds. Their failure state is kept, so one still failing is suspended again by §7.5. `webhook_failing` ones stay so, with `watch_from` = clock, until a successful ping |
 | Webhook master replaced (§7.5) | — | every webhook monitor becomes `suspended`, `secret_reset_required`, with frozen fields; open deliveries `cancelled` |
 | EP-14 on `secret_reset_required` | both caps | new secret; `active` without a ping; `watch_from` = clock; `outbox_through` = newest `match_seq` (O1) |
 | Delete (EP-12), account deletion | — | matches and deliveries cascade; an attempt in flight finishes and its outcome update touches no row |
@@ -685,10 +689,10 @@ with the probe record of Part 09 §9.9. The two revisit switches of §7.10 and �
 | REQ-C5-02 | MUST | M4a | Evaluation is one fenced global sweep every 60 s (§7.2): windows of at most ⌊250,000 ÷ monitors⌋ documents (at least 32), one `REPEATABLE READ` transaction each, `match_seq` = `ingest_seq`, and the cursor `instance_state.monitor_eval_through` (with `monitor_eval_at`) advanced in the same transaction. No per-monitor jobs. | A worker killed mid-window leaves no duplicate and no gap; concurrent publishers give matches in commit order; `jobs` rows a day are the same at 10 and 1,000 monitors. | 10_C5 D2; 17_F2 X8 |
 | REQ-C5-03 | MUST | M4a | Matches are unique on (monitor, document). With `collapse_syndicated` on (the default), one match per syndication group within retention. | A 20-outlet fixture gives 1 match, or 20 with `false`; a re-embedded document adds nothing. | 10_C5 D2, D3 |
 | REQ-C5-04 | MUST | M4a | At most 200 matches per monitor per UTC day (configurable), in arrival order. The excess is counted and reported with `monitor-match-cap-reached`. | A broad fixture stops at the cap; the notice carries the dropped count. | 10_C5 D3 |
-| REQ-C5-05 | MUST | M4a | EP-08, and EP-11 with a new `query`, dry-run over the last 24 h (§7.3): above the cap, 400 with `invalid_params` on `query.q`; otherwise the notice `monitor-preview`. | Fixture tests; the dry run takes ≤ 0.25 s on a 12,000-document CI fixture. | 10_C5 D3 |
-| REQ-C5-06 | MUST | M4a | θ is set per embedding space by §7.1's procedure and checked on 100 semantic-only matches labeled under Part 10 §10.8 (precision ≥ 0.7; model-labelled, not human-validated). While it is unset, `semantic` is refused and `hybrid` is lexical with `retrieval-degraded`. | A configuration test with θ unset; a calibration report committed before public launch (M4c.7). | 10_C5 D1; 18_F3 D4; S-108 |
+| REQ-C5-05 | MUST | M4a | EP-08, and EP-11 with a new `query`, dry-run over the last 24 h (§7.3): above the cap, 400 with `invalid_params` on `query.q`; otherwise the notice `monitor-preview`. | Fixture tests; on a 12,000-document CI fixture the dry run's plan node types match, and its shared-buffer count stays within 25% of, a committed baseline. Its time is reported by the M4c.7 benchmark. | 10_C5 D3 |
+| REQ-C5-06 | MUST | M4a | θ is set per embedding space by §7.1's procedure and checked on 100 semantic-only matches labeled under Part 10 §10.8 (precision ≥ 0.7; model-labelled, not human-validated). While it is unset, `semantic` is refused and `hybrid` is lexical with `retrieval-degraded`. | A configuration test with θ unset; when θ is set, its committed calibration report. | 10_C5 D1; 18_F3 D4; S-108; §7.1 |
 | REQ-C5-07 | MUST | M4a | The query embedding is made once per create or query change and stored with its `space_id`. A space migration re-embeds every monitor before the switch. A Voyage failure at create leaves the semantic leg pending, with a notice. | Fake-Voyage tests; zero Voyage calls during evaluation. | 10_C5 D1, D4 |
-| REQ-C5-08 | MUST | M4a | The states and transitions of §7.4. | A state-machine test over every row of §7.4's event table. | 10_C5 D4 |
+| REQ-C5-08 | MUST | M4a | The states and transitions of §7.4. | A state-machine test over every row of §7.4's event table; suspending and unsuspending an account with 3 active and 3 `webhook_failing` monitors leaves 3 and 3, and no document of the suspended time is matched. | 10_C5 D4; §7.4 |
 | REQ-C5-09 | MUST | M4a | Deliveries per §7.5: outbox rows of ≤ 25 matches; one in flight per monitor, oldest first; a lease; the payload built at each attempt from listable documents; `cancelled` when empty; the fixed header set; never `q` or `name`. | Ordering under 4 slots; a removal between attempts drops that match; a canary `q` never appears (Part 11 §11.5). | 10_C5 D5 |
 | REQ-C5-10 | MUST | M4a | Secrets and signatures per §7.5, including the 24 h dual signature and the master-leak procedure. | §7.5's test vector byte for byte; an overlap test verifies both entries; a leak drill gives `secret_reset_required`. | 10_C5 D6 |
 | REQ-C5-11 | MUST | M4a | The retry ladder of §7.5: 6 attempts with ±20% jitter, `Retry-After` honored up to 24 h, redirects as failures, then `dropped`. | A fake-clock schedule test; a 302 to the metadata address is not followed. | 10_C5 D7 |
@@ -696,7 +700,7 @@ with the probe record of Part 09 §9.9. The two revisit switches of §7.10 and �
 | REQ-C5-13 | MUST | M4a | The static URL rules of §7.6 at EP-08, EP-11 and every attempt. | A table test: user info, port 22, IP literals (decimal, hex, octal, IPv6), `localhost`, `*.internal`, a trailing dot, `episteme.live`, a 2,049-character URL. | 10_C5 D8 |
 | REQ-C5-14 | MUST | M4a | At send, §7.6 resolves once, refuses if any address fails `allowed(ip)`, connects to the pinned address with SNI and certificate checks on the hostname, ignores proxy variables and never follows redirects. | §7.6's address table (NAT64, IPv4-compatible, mapped, multicast, 6to4, Teredo); a rebinding fake resolver; a trustme pinning test; `HTTPS_PROXY` has no effect. | 10_C5 D8 |
 | REQ-C5-15 | MUST | M4a | EP-13 per §7.7: a signed `match_seq` cursor, `resume_after` rules that never skip, the 30-day `issued_at` check, removed documents hidden. | An ingest-and-poll test over three sweeps; an empty page, then new matches; a cursor 31 days old gives `invalid-cursor`. | 10_C5 D9; S-78 |
-| REQ-C5-16 | MUST | M4a | The limits of §7.3 live in configuration. | A configuration snapshot; one refusal test per limit. | 10_C5 D10 |
+| REQ-C5-16 | MUST | M4a | The limits of §7.3 live in configuration. An account holds at most 20 monitors in every state together. | A configuration snapshot; one refusal test per limit; the 21st monitor is refused with `limit: "monitors_per_account"` whatever the states of the other 20. | 10_C5 D10; Q-74 |
 | REQ-C5-17 | SHOULD | M4a | Metrics per §7.8: evaluation lag (`ingest_clock.seq − monitor_eval_through`), sweep duration, pairs checked, matches, deliveries by outcome, suspended monitors. Alert when the lag lasts over 15 min or a window takes over 30 s. | The alert policy of Part 09 §9.11 names them; a soak test reports them. | 10_C5 D2 |
 | REQ-C5-18 | MUST | spec | The synthesis applies the contract and schema deltas of 10_C5 section 5 (§7.14). | The spec and 0001 carry them; the contract tests of Part 01 are written against them. | 10_C5 section 5 |
 | REQ-C5-19 | MUST | M4a | The MCP server per §7.9: exact pins, the low-level `Server`, a stateless session manager with SSE, a 16,384-byte body limit, host and origin allow-lists, an exact `POST /v1/mcp` route. | The probes of 10_C5 F4 as tests: GET and DELETE 405 in both eras, 413, a bad `Origin` 403. | 10_C5 D11 |
@@ -709,7 +713,7 @@ with the probe record of Part 09 §9.9. The two revisit switches of §7.10 and �
 | REQ-C5-26 | MUST | M4a | Footprint budgets on a committed fixture (o200k proxy): 10-hit `search_news` `content` mean ≤ 1,500 and p95 ≤ 1,800 tokens; `tools/list` ≤ 6,500. | A CI test computes both. | 10_C5 D13, D14 |
 | REQ-C5-27 | MUST | M4a | The error mapping of §7.10. | One test per row. | 10_C5 D15 |
 | REQ-C5-28 | MUST | M4a | `ask_news` per §7.12: progress stages with a token, keep-alive without, a 90 s deadline, and a disconnect that cancels the Claude call. | A fake streaming LLM: progress seen; a socket closed at 1 s cancels the fake stream (10_C5 F6's method); the deadline fires. | 10_C5 D16; 16_F1 D6 |
-| REQ-C5-29 | MUST | M4a | The limits of §7.13. Ledger rows carry `surface = mcp`; `tools/list` and `server/discover` count against `rate_minute`, unmetered. | Ledger parity with REST; a mixed REST and MCP rate test. | 10_C5 D17 |
+| REQ-C5-29 | MUST | M4a | The limits of §7.13. Ledger rows carry `surface = mcp`; which methods count against `rate_minute` is §7.9's list, and which are unmetered is §7.13's. | Ledger parity with REST; a mixed REST and MCP rate test. | 10_C5 D17 |
 | REQ-C5-30 | SHOULD | M4c | After deploy, a hosted MCP client connects directly, lists the tools and calls `search_news`, and the run records whether the host shows `outputSchema` and `structuredContent` to the model. | The record of §7.13, kept with REQ-F1-25's probe record. | 10_C5 D11; 16_F1; S-85 |
 | REQ-C5-31 | SHOULD | M4a | The resource template `episteme://v1/documents/{document_id}` is read through EP-02; list results carry no `resource_link`. | REQ-B1-41's tests; a rendering test. | 10_C5 D13 |
 
@@ -721,8 +725,8 @@ None: no id of this part is void.
 
 | Item | State | Resolved at |
 |---|---|---|
-| θ and its precision | unset; needs real Voyage vectors after H3 | M4c.7; GATE-G3 |
-| Hybrid recall on body-only topics | unmeasured; stand-in: "school board" 43 full-body matches against 0 on the head (10_C5 F14) | M4c.7, with θ (Part 10 §10.9) |
+| θ and its precision | unset; needs real Voyage vectors after H3 | M4c.7 or after opening; `semantic` monitors are refused until then |
+| Hybrid recall on body-only topics | unmeasured; stand-in: "school board" 43 full-body matches against 0 on the head (10_C5 F14) | with θ (Part 10 §10.9) |
 | Match volume per monitor (46 a day; the cap of 200) | measured on title bigrams and 30 hand-written queries, not on users' monitors | 30 days after launch (Part 10 §10.1) |
 | Sweep cost on the VM | 2.2–2.9 µs a pair on a laptop, doubled for the VM (derated) | M4c, Part 10 §10.13 |
 | Whether a host shows `outputSchema` or `structuredContent` to the model | UNVERIFIED (10_C5 OQ2) | M4c.7, §7.13 |

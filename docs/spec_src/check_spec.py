@@ -197,6 +197,7 @@ def check_seams(lines, reqs, stages):
     where = {}
     seams = 0
     count_row = None
+    order, closing = [], []
     for ln in lines:
         if ln.part != "11" or ln.fence or not ln.section:
             continue
@@ -205,6 +206,7 @@ def check_seams(lines, reqs, stages):
             if not m:
                 continue
             seams += 1
+            order.append(f"{m.group(1)}.{m.group(2)}")
             for group in cells(ln.text)[2].split("·"):
                 fam, _, nums = group.strip().partition(" ")
                 for piece in nums.split(","):
@@ -213,6 +215,19 @@ def check_seams(lines, reqs, stages):
                         where.setdefault(f"REQ-{fam}-{n:02d}", []).append((m.group(1), f"{m.group(1)}.{m.group(2)}"))
         elif ln.section.startswith("11.1 ") and re.fullmatch(r"\|( \d+ \|){10}", ln.text.strip()):
             count_row = [int(c) for c in cells(ln.text)]
+        elif ln.section.startswith("11.1 "):
+            m = re.fullmatch(r"\| (" + ID.pattern + r") \| [^|]+ \| (M\d[abc]?\.\d+(?:, M\d[abc]?\.\d+)*) \|", ln.text.strip())
+            if m:
+                closing.append((m.group(1), m.group(2).split(", ")))
+    for rid, closes in closing:
+        own = where.get(rid, [("", "")])[0][1]
+        for seam in closes:
+            if seam not in order or own not in order:
+                fail("seams", f"§11.1 closes {rid} at {seam}: the id or the seam is not in §11.2")
+            elif order.index(seam) <= order.index(own):
+                fail("seams", f"§11.1 closes {rid} at {seam}, which is not later than its seam {own}")
+    if len({rid for rid, _ in closing}) != len(closing):
+        fail("seams", "§11.1 lists an id twice in its closing clauses")
     for rid, places in where.items():
         if rid not in by_id:
             fail("seams", f"{rid} is in a seam but unknown")
@@ -226,7 +241,8 @@ def check_seams(lines, reqs, stages):
     want = [stages[s] for s in STAGES] + [len(reqs)]
     if count_row != want:
         fail("seams", f"§11.1 counts {count_row}, the CSV gives {want}")
-    ok("seams", f"{seams} seams carry {len(where)} ids; {stages['void']} withdrawn and {stages['spec']} spec ids in none")
+    ok("seams", f"{seams} seams carry {len(where)} ids; {stages['void']} withdrawn and {stages['spec']} spec ids in none; "
+                f"{len(closing)} ids have a clause that closes later")
 
 
 def check_refs(lines, heads, reqs):
@@ -262,7 +278,7 @@ def check_refs(lines, heads, reqs):
 
 
 def check_registers(lines):
-    for name, pattern, width in (("Q", r"Q-(\d+)", 72), ("S", r"S-(\d{2,3})", None)):
+    for name, pattern, width in (("Q", r"Q-(\d+)", 76), ("S", r"S-(\d{2,3})", None)):
         rows_ = Counter()
         for ln in lines:
             if ln.appendix == "B":

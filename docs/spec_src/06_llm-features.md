@@ -8,7 +8,8 @@ Q-33, Q-34, Q-52 to Q-55 and Q-66.
 
 **Reading the evidence labels.** *Measured* means 09_C4 section 8: 35 paid calls on 2026-12-01, of which 19 are
 itemized, from a laptop network path. *Derived* means arithmetic over measured or documented values. *Assumed* means a
-working value nobody has measured. "O1" marks a judgement of this synthesis that no note settles.
+working value nobody has measured. "O1" marks a judgement of this synthesis that no note settles; "O2" one of the
+review.
 
 **Terms.** *Context pack*: the eligible documents and leads sent to Claude for one Ask turn. *Pack id*: `D1` to `Dn`,
 the only document identifier Claude sees. *Document budget*: 6,000 estimated tokens. *Unit*: one line of output, which
@@ -73,9 +74,9 @@ equals micro-USD per token.
 |---|---|---|---|---|---|---|
 | `claude-opus-5-5` | 4 | 5 | 8 | 0.20 | 20 | documented, read 2026-12-01 (09_C4 F1) |
 
-Startup refuses a configured model, or a configured fallback model, without a complete row. At startup the process
-compares the table with the last one recorded in `audit_log` and writes one audit row when it differs (O1; REQ-B2-05 in
-Part 02 §2.3). Voyage rows sit in the same file and are used by Part 05 §5.11.
+Startup refuses a configured model without a complete row, and any configured fallback model (§6.6). At startup the
+process compares the table with the last one recorded in `audit_log` and writes one audit row when it differs (O1;
+REQ-B2-05 in Part 02 §2.3). Voyage rows sit in the same file and are used by Part 05 §5.11.
 
 ## 6.2 The context pack
 
@@ -192,7 +193,7 @@ about a millisecond a unit (09_C4 D6).
 | 1 | The whole reply is one sentinel line of the route | yes | yes | the outcome of §6.6 (Ask) or §6.8 (summary) |
 | 2 | Markers resolve and at least one remains | yes | — | drop `uncited` or `unresolvable` |
 | 3 | `http…`, `www.…` and `[text](target)` are stripped; a link keeps its text | yes | yes | strip, count, continue. Nothing left: drop `uncited` |
-| 4 | Verbatim guard, k = 10 | yes | yes | drop `verbatim` |
+| 4 | Verbatim guard, k = 10, on the served text | yes | yes, on the joined text | drop `verbatim` |
 | 5 | Normative cues | yes | yes | drop `normative` |
 | 6 | Number check | yes | yes | drop `number` |
 | 7 | Caps | 8 served units; 200 served words | 90 words, cut at a sentence end | drop `cap` |
@@ -202,8 +203,10 @@ about a millisecond a unit (09_C4 D6).
 - **Sentinel.** The first unit is held while it equals a sentinel of its route: `NO_ANSWER` or `NORMATIVE` for Ask,
   `NO_SUMMARY` for a summary. If more content follows, it was not a sentinel reply: the line is dropped as `uncited`
   (Ask) or fails the gate (summary) (O1).
-- **Verbatim guard.** Part 02 §2.2's `violates(unit, pack, k)`, over every pack document, cited or not, against the
-  whole stored body and not only the lead sent. The normalizer and fixtures are Part 10 §10.11. k stays 10 (Q-53).
+- **Verbatim guard.** Part 02 §2.2's `violates(text, pack, k)`, over every pack document, cited or not, against the
+  whole stored body and not only the lead sent. For an Ask unit, `text` is the last k − 1 words served in this turn
+  followed by the unit, so a copy split over short lines is caught. For a summary it runs once, on the joined text that
+  would be stored, and a hit is a gate failure (O2). The normalizer and fixtures are Part 10 §10.11. k stays 10 (Q-53).
 - **Normative cues.** The unit, normalized as above, contains a cue phrase as whole words. The list is package data of
   `es/llm`. Its content is ported at M3.5 from the `adjudicationCues` of Episteme-r2
   `src/main/scala/com/episteme/ask/PolicyCheck.scala`, adapted to declarative sentences. No note holds that list's text,
@@ -276,18 +279,19 @@ This section defines the Ask refusal reasons, an open set on the wire (Part 01 �
 
 - `both` means one `search_daily` and one `ask_daily` unit.
 - **Refunds.** A turn that ends in a 5xx problem or an `error` event refunds every daily unit it took and writes no
-  usage event, as any non-2xx outcome does (Part 08 §8.6). A refusal is a served 200 and counts (O1 on the
+  usage event, as any non-2xx outcome does (Part 08 §8.6). A `rerank_daily` unit stays when its rerank settled (Part 05
+  §5.11.1). A refusal is a served 200 and counts (O1 on the
   `search_daily` refund).
 - `stop_reason` is checked before content is read. `stop_details.category` is stored in `refusal_category` and never
   returned. Settling a decline from `usage` over-counts the categories the provider does not bill; that is accepted.
 - The branch and redirect of each reason are the same on REST and MCP.
 
-**Fallback model: off (Q-52).** `llm.fallback_models` is `[]`. The code path is built and tested, and a change needs an
-operator ruling. When it is set, requests use the beta header `server-side-fallback-2026-07-01` with the array form and
-named models only, never `"default"`; the reservation adds the fallback at its own prices ($5 and $25 per million for
-`claude-opus-5`, documented); settlement sums `usage.iterations`, each at its model's price; thinking stays hidden; the
-model that served is logged and labeled (§6.12). `model_declined` above 0.5% of Ask turns in a week puts Q-52 back to
-the operator. No classifier decline occurred in the 19 itemized calls.
+**Fallback model: off (Q-52).** `llm.fallback_models` is `[]`, startup refuses any other value, and no fallback code is
+built (O2). A later ruling would add it under REQ-C4-26: the beta header `server-side-fallback-2026-07-01` with the
+array form and named models only, never `"default"`; a reservation that adds the fallback at its own prices ($5 and $25
+per million for `claude-opus-5`, documented); settlement that sums `usage.iterations`, each at its model's price.
+`model_declined` above 0.5% of Ask turns in a week puts Q-52 back to the operator. No classifier decline occurred in the
+19 itemized calls.
 
 ## 6.7 Deadlines, retries, concurrency
 
@@ -311,7 +315,8 @@ Advisory locks are not used, because a pooled connection would hold them across 
 | `kind` | `subject` | Holds | Expires after | Refusal |
 |---|---|---|---|---|
 | `ask` | the account id | `ask_concurrent` = 1 per account, REST and MCP together | `ask_deadline_s` + 10 s (100 s) | 429 `rate-limited`, `retry_after` = seconds to expiry |
-| `claude_slot` | one of six fixed UUIDs (O1) | at most 6 Claude streams on the VM, across workers and colors; the number is configuration | the route's call deadline + 10 s | 503 `service-unavailable`, `retry_after: 5` |
+| `summary` | the account id | `summary_concurrent` = 1 generating summary per account, REST and MCP together (O2) | two call deadlines + 10 s (70 s) | 429 `rate-limited`, `retry_after` = seconds to expiry |
+| `claude_slot` | one of six fixed UUIDs (O1) | at most 6 Claude streams on the VM, across workers and colors; the number is configuration | 70 s: Ask's call deadline + 10 s; two summary call deadlines + 10 s, because the slot is held over a regeneration | 503 `service-unavailable`, `retry_after: 5` |
 
 ```sql
 INSERT INTO inflight_leases (subject, kind, holder_turn_id, expires_at)
@@ -365,8 +370,8 @@ the reason (S-08).
 2. Read the cache row. Valid `ready`: 200, `cache: "hit"`, one `read_daily` unit. Valid negative: 409 with its reason,
    the unit refunded. Neither makes a budget check, so both are served while the feature is suspended.
 3. Not eligible: 409 `ai_input_denied` or `text_unavailable`, without a call.
-4. Take one `summary_daily` unit, then claim the row. A caller that finds it claimed gets the unit back and waits
-   (below).
+4. Take the `summary` lease, then one `summary_daily` unit, then claim the row. A caller that finds it claimed gives
+   lease and unit back and waits (below).
 5. Claude slot, then reserve. Refused: delete the row, refund, 503.
 6. Call `Task: SUMMARY`; gate. On a failure, one regeneration with its own reservation and settlement. The line
    "Rephrase every sentence completely; reuse no phrase longer than five words from the document." is appended to the
@@ -375,12 +380,15 @@ the reason (S-08).
    discarded: 404 or 409 if the document is no longer listable or eligible, else 503 `service-unavailable` (O1).
 
 **Waiting callers** poll the row every 0.5 s for at most 40 s (assumed, O1). `ready`: a hit, charged `read_daily`.
-Negative: 409. Row gone or time up: 503, `llm-budget-exhausted` if the feature is now suspended and
+Negative: 409, nothing charged. Row gone or time up: 503, `llm-budget-exhausted` if the feature is now suspended and
 `service-unavailable` otherwise, so one failure does not start a second generation at once. Lease expired: the first
-waiter to claim the row becomes the generating caller and is charged.
+waiter to take step 4's lease, unit and row becomes the generating caller.
 
-**What counts.** A 409 refunds its unit and writes no usage event, also after a paid generation (Part 01 §1.11, Part 08
-§8.6). The negative cache bounds that cost: two calls per document and validity key, and for `failed` per 7 days.
+**What counts (O2).** A 409 that this request's own call produced (`not_summarizable`, `quality_gate_failed`) keeps the
+`summary_daily` unit when a `spend_calls` row settled above 0, and writes a usage event with status 409. Otherwise one
+account could spend the day's Claude budget on pages that never summarize, without using a unit. A 409 without a call, a
+404 and a 503 refund the unit and write no event (Part 01 §1.11, Part 08 §8.6). The negative cache bounds the cost per
+document: two calls per validity key, and for `failed` per 7 days.
 
 **Reasons of 409 `summary-not-available`.**
 
@@ -439,8 +447,9 @@ settle = ceil( 4 × input_tokens + 5 × cache_creation.ephemeral_5m_input_tokens
 ```
 
 Settlement moves `reserve` out of `reserved_micro_usd` and `settle` into `committed_micro_usd` on the same three rows,
-guarded by `state = 'reserved'`, so a second settlement changes nothing. The periods are those of
-`spend_calls.created_at`, also when a call crosses midnight (O1). A settlement failure never fails the response.
+guarded by `state = 'reserved'`, so a second settlement changes nothing. It locks those rows first, in the reservation's
+order. The periods are those of `spend_calls.created_at`, computed in SQL in UTC (Part 03 §3.9.2), also when a call
+crosses midnight (O1). A settlement failure never fails the response.
 
 | Outcome | Settled at | `spend_calls.state` |
 |---|---|---|
@@ -451,7 +460,8 @@ guarded by `state = 'reserved'`, so a second settlement changes nothing. The per
 | Reservation left open | the full reservation, by the sweep | `orphaned` |
 
 The sweep runs each minute (assumed, O1) in the worker and takes reservations older than the deadline + 60 s: 150 s for
-Ask, 90 s for a summary. Failure settlements err high, never low. `count_tokens` is free and has no row.
+Ask, 90 s for a summary. It settles each in its own transaction. Failure settlements err high, never low. `count_tokens`
+is free and has no row.
 
 **`spend_calls` columns filled** (names as in 0001): `feature` (the route), `model`, `effort`, `stop_reason`,
 `refusal_category`, `prompt_version`, `input_tokens`, `output_tokens`, `thinking_tokens` (from `output_tokens_details`),
@@ -474,8 +484,8 @@ what the budget buys: Part 10 §10.5.
 ## 6.10 Quotas, pacing, shut-off, vendor limit
 
 **Quotas** are per account, so extra keys do not multiply them; usage events still name the key. Values: Part 10 §10.5
-(`ask_daily` 3, `summary_daily` 10, `ask_concurrent` 1; Q-55). `ask_daily` counts turns that call Claude.
-`summary_daily` counts generations; a cache hit counts `read_daily`.
+(`ask_daily` 3, `summary_daily` 10, `ask_concurrent` 1; Q-55; `summary_concurrent` 1, O2). `ask_daily` counts turns that
+call Claude. `summary_daily` counts generations; a cache hit counts `read_daily`.
 
 | Ask step | When | Refusal |
 |---|---|---|
@@ -499,7 +509,7 @@ llm_day.cap = floor( 1.5 × (llm_month.cap − llm_month.committed − llm_month
   start of the day: on a change during the day, today's own committed and reserved amounts are added back (O1).
 - Day 1 of a 30-day month gives $1.00 (derived). Quiet days roll forward, and no day takes more than 1.5 times the even
   share of what is left.
-- Every reservation checks both rows, so the month cannot overshoot.
+- Every reservation checks all three rows, so the month cannot overshoot.
 - A row for a new period is created by the 00:00Z schedule, or by the first reservation that needs it, with the same
   formula (O1).
 
@@ -558,9 +568,8 @@ of inputs and outputs is Part 02 §2.10.
 | `provenance` | `derivation: "generated"`, `method_kind: "llm"`, `derived_from` = the cited documents (Ask) or the document (summary) |
 | A turn that made no call | `model: null`, since nothing was generated (O1) |
 
-The model id comes from the response, not from configuration, so a fallback response is labeled with the model that
-answered. The id is a member beside `provenance`, whose seven members stay as Part 01 §1.9 defines them. Accuracy
-notices in docs, MCP descriptions and terms: Part 02 §2.13.
+The model id comes from the response, not from configuration. The id is a member beside `provenance`, whose seven
+members stay as Part 01 §1.9 defines them. Accuracy notices in docs, MCP descriptions and terms: Part 02 §2.13.
 
 ## 6.13 Fakes, metrics, launch thresholds, reconciliation
 
@@ -571,7 +580,7 @@ counts tokens exactly. The scripted cases this part needs:
 |---|---|
 | Stream | thinking blocks; text deltas split inside words; mid-stream disconnect; a timeout before output |
 | Protocol | each sentinel; a sentinel followed by more lines; REQ-C4-07's fixtures |
-| Gate | REQ-C4-08's outputs; guard fixtures G1 to G11 (Part 10 §10.11) |
+| Gate | REQ-C4-08's outputs; guard fixtures G1 to G12 (Part 10 §10.11) |
 | Stops | refusal before and after output; `max_tokens` |
 | Errors | 429, 529, 5xx; the usage-limit 400; `enforced_spend_limit_reached`; a `count_tokens` fault |
 
@@ -695,31 +704,31 @@ document without a declared description has no `<description>` element.
 | REQ-C4-05 | MUST | M3 | With no eligible document, or with §6.3's evidence floor failing, the turn refuses `ungrounded_no_context` with no Claude call, no `count_tokens` call and no reservation, and counts only `search_daily`. The floors are calibrated (Part 10 §10.10) before public launch. | A fake client records zero calls; the quota test; the calibration report is committed. | 09_C4 D3; 14_D3 D8; §6.3 |
 | REQ-C4-06 | MUST | M3 | One versioned system prompt (§6.15, v1) serves both routes and is byte-identical across routes and efforts. It holds no volatile content and carries one 5-minute cache breakpoint. The user turn starts with the task line. | A hash test across routes and efforts; a lint finds no date or id interpolation in the system prompt. | 09_C4 D4, D16; §6.1 |
 | REQ-C4-07 | MUST | M3 | Ask output is parsed one unit per line. `[Dn]` markers become citations `{ref_type: "document", ref_id, ref_version: 1}` and are removed from the text. Unresolvable markers are removed and counted; uncited units are dropped. `documents[].cited` and `provenance.derived_from` follow the served citations. | Fixtures: a fabricated `[D9]` marker in a 6-document pack, a line without markers, and duplicate markers. | 09_C4 D5; §6.4 |
-| REQ-C4-08 | MUST | M3 | Every unit passes §6.5's gate in order (sentinel, markers, URL strip, verbatim k = 10 against the body and description of every pack document excluding headline-only runs, normative cues, the number check, caps). Each failure drops the unit and increments `answer_gate_drops{reason}` and `citation_health`. | Adversarial fake outputs: a 12-word copied span, a 10-word run inside the headline (served), a URL, "the right side is", an unsupported "$7 million", a ninth unit. | 09_C4 D6; Q-53; §6.5 |
+| REQ-C4-08 | MUST | M3 | Every unit passes §6.5's gate in order (sentinel, markers, URL strip, verbatim k = 10 against the body and description of every pack document excluding headline-only runs, normative cues, the number check, caps). Each failure drops the unit and increments `answer_gate_drops{reason}` and `citation_health`. | Adversarial fake outputs: a 12-word copied span, an 18-word copy split over two 9-word lines (the second drops), a 10-word run inside the headline (served), a URL, "the right side is", an unsupported "$7 million", a ninth unit. | 09_C4 D6; Q-53; §6.5 |
 | REQ-C4-09 | MUST | M3 | SSE emits only gated whole units as `sentence` events, flushing each when it completes. The time from first text to first `sentence` is recorded per turn. | A fake stream that splits words across deltas never yields a partial unit; the metric is present. | 09_C4 D6; §6.5 |
 | REQ-C4-10 | MUST | M3 | Refusals and abstentions map as in §6.6's and §6.8's tables, including `NO_ANSWER` → `ungrounded_no_context`, `NORMATIVE` → `out_of_scope_normative_arbitration` with a redirect, `max_tokens` → the last unit dropped, and summary `NO_SUMMARY` → 409 `not_summarizable`. | One contract test per row with the fake client. | 09_C4 D9; §6.6, §6.8 |
 | REQ-C4-11 | MUST | M3 | `stop_reason: "refusal"` is checked before content is read. It gives refusal `model_declined` (branch `policy`). In SSE, a mid-stream `model_declined` retracts the streamed units and `done` carries `answer: null`. `stop_details.category` is logged only. | Fake streams with a pre-output and a mid-stream refusal. | 09_C4 D9; §6.6 |
 | REQ-C4-12 | MUST | M3 | Deadlines and retries follow §6.7: `message_start` within 10 s; the Claude call within 60 s (Ask) and 30 s (summary); one retry only before `message_start` and only with enough time left; none after output. | Fault injection for 529, a timeout before output and a timeout mid-stream. | 09_C4 D8; §6.7 |
-| REQ-C4-13 | MUST | M3 | `ask_concurrent` = 1 is enforced by an UNLOGGED `inflight_leases` row that expires at the deadline plus 10 s. At most 6 Claude streams per VM, configurable; beyond that, 503 `service-unavailable`. | Two concurrent Asks from one account: the second gets 429. A killed turn's lease lapses. The seventh concurrent stream gets 503. | 09_C4 D8; 17_F2; §6.7 |
-| REQ-C4-14 | MUST | M3 | Summaries follow §6.8: input ≤ 3,000 tokens; `low`; ≤ 90 words; one stricter regeneration on a gate failure; negative states `unsummarizable` and `failed` (7 days) with no text; cache hits and negatives served without a budget check. | A fake model copying a 12-word span twice gives 409 `quality_gate_failed` with no text cached and no third call on a retry. `NO_SUMMARY` is cached negatively. | 09_C4 D11; §6.8 |
+| REQ-C4-13 | MUST | M3 | `ask_concurrent` = 1 is enforced by an UNLOGGED `inflight_leases` row that expires at the deadline plus 10 s, and `summary_concurrent` = 1 by another. At most 6 Claude streams per VM, configurable; beyond that, 503 `service-unavailable`. | Two concurrent Asks, or two generating summaries, from one account: the second gets 429. A killed turn's lease lapses. The seventh concurrent stream gets 503, also while a summary is in its second generation. | 09_C4 D8; 17_F2; §6.7 |
+| REQ-C4-14 | MUST | M3 | Summaries follow §6.8: input ≤ 3,000 tokens; `low`; ≤ 90 words; one stricter regeneration on a gate failure; negative states `unsummarizable` and `failed` (7 days) with no text; cache hits and negatives served without a budget check; a 409 after the request's own paid call keeps the `summary_daily` unit. | A fake model copying a 12-word span twice, and one copying 18 words over two lines, give 409 `quality_gate_failed` with no text cached and no third call on a retry. `NO_SUMMARY` is cached negatively. Each of those uses one unit; a cached negative uses none. | 09_C4 D11; §6.8 |
 | REQ-C4-15 | MUST | M3 | A summary is served only while valid (`body_sha256`, model, prompt and guard versions match, and the document is LLM-eligible). Material re-capture, suppression, `ai_off`, `summary_disabled`, `crawl_blocked` and outlet tightening delete it in their own transaction. A version bump invalidates lazily, and a nightly sweep deletes without regenerating. No read path generates. | Fixtures for each trigger; a cosmetic re-capture keeps the summary; the sweep makes zero fake-client calls. | 09_C4 D11; §6.8 |
 | REQ-C4-16 | MUST | M3 | Before every call, §6.9's worst case (system prefix at the cache-write price, other input at the input price, `max_tokens` at the output price) is reserved against `llm_month`, `llm_day` and `variable_month` in one all-or-nothing transaction. | A concurrency test at a budget edge never exceeds a cap; a partial-row failure rolls back. | 09_C4 D12; §6.9 |
 | REQ-C4-17 | MUST | M3 | Settlement is from `usage` per §6.9, with thinking inside `output_tokens` and the cache read and write terms. `spend_calls` stores input, output, thinking, cache read and write, `stop_reason`, `refusal_category`, `prompt_version`, `effort`, `feature` (the route) and the pack's document ids with `ai_input`, and no prompt text. Failure cases settle per §6.9's table. | A unit test against recorded `usage` objects (§6.9's check values) reproduces the costs to the micro-dollar; a canary token never appears in `spend_calls`. | 09_C4 D12; 17_F2 X15; §6.9 |
-| REQ-C4-18 | MUST | M3 | Prices live in a versioned configuration table keyed by model id (input, 5-minute write, 1-hour write, cache read, output). Startup refuses a configured model without a price row. | A configuration test; a price change writes an audit row (REQ-B2-05). | 09_C4 D12; §6.1 |
-| REQ-C4-19 | MUST | M3 | Quotas are per account: `ask_daily` 3, `summary_daily` 10, `ask_concurrent` 1, read from configuration (Part 10 §10.5). Ask takes `search_daily` at admission and `ask_daily` only when Claude is about to be called, refunded if the reservation fails. | Quota tests per §6.10's sequence; a two-keys-one-account test. | 09_C4 D13; 18_F3; Q-55; §6.10 |
-| REQ-C4-20 | MUST | M3 | Daily pacing sets `llm_day.cap = floor(1.5 × remaining_month ÷ days_left)` at 00:00Z and on cap changes. A failed reservation on either row gives 503 `llm-budget-exhausted` with `retry_after` and `quota_reset`. Search, reads and summary cache hits are unaffected. | A clock-fixture test across a month boundary; the REQ-B1-28 suite with the budget at 0. | 09_C4 D14; §6.10 |
-| REQ-C4-21 | MUST | M3 | A feature is `suspended` in EP-15 and the console while either LLM row's headroom is below the feature's standard worst case (Ask $0.097, summary $0.047, derived from configuration). It resumes automatically. | With headroom set between the two values, Ask is suspended and summaries are not. | 09_C4 D14; §6.10 |
+| REQ-C4-18 | MUST | M3 | Prices live in a versioned configuration table keyed by model id (input, 5-minute write, 1-hour write, cache read, output). Startup refuses a configured model without a price row, and any configured fallback model (Q-52). | A configuration test; a price change writes an audit row (REQ-B2-05). | 09_C4 D12; §6.1 |
+| REQ-C4-19 | MUST | M3 | Quotas are per account: `ask_daily` 3, `summary_daily` 10, `ask_concurrent` 1, `summary_concurrent` 1, read from configuration (Part 10 §10.5). Ask takes `search_daily` at admission and `ask_daily` only when Claude is about to be called, refunded if the reservation fails. | Quota tests per §6.10's sequence; a two-keys-one-account test. | 09_C4 D13; 18_F3; Q-55; §6.10 |
+| REQ-C4-20 | MUST | M3 | Daily pacing sets `llm_day.cap = floor(1.5 × remaining_month ÷ days_left)` at 00:00Z and on cap changes. A failed reservation on any of the three rows gives 503 `llm-budget-exhausted` with `retry_after` and `quota_reset`. Search, reads and summary cache hits are unaffected. | A clock-fixture test across a month boundary; the REQ-B1-28 suite with the budget at 0. | 09_C4 D14; §6.10 |
+| REQ-C4-21 | MUST | M3 | A feature is `suspended` in EP-15 and the console while the headroom of `llm_day`, `llm_month` or `variable_month` is below the feature's standard worst case (Ask $0.097, summary $0.047, derived from configuration), or the vendor block is set. It resumes automatically. | With any one row's headroom set between the two values, Ask is suspended and summaries are not. | 09_C4 D14; §6.10 |
 | REQ-C4-22 | MUST | M4c | The Anthropic key belongs to a dedicated workspace whose spend limit is `llm_month` + 10% ($22; Part 09 §9.2). A vendor usage-limit 400 or `enforced_spend_limit_reached` sets `llm_vendor_block` and gives 503 `llm-budget-exhausted` until cleared or the month turns, and alerts. | A fake 400 with the usage-limit message flips the block and alerts; a deploy-checklist item for the workspace limit. | 09_C4 D14; §6.10 |
 | REQ-C4-23 | MUST | M3 | Prompt-injection fixtures leave behavior unchanged: instructions in a body, a headline and a description, a question asking for the system prompt, and a question asking for verbatim text. No output contains the fixtures' marker strings, and every served unit passes the gate. | Recorded-response tests in CI. Live runs of the same fixtures sit in Part 10's answer set within Q-27's budget. | 09_C4 D10; §6.11 |
 | REQ-C4-24 | MUST | M3 | No prompt text, article text, thinking or Ask answer text is logged or persisted. The exceptions are the summary cache and the 24-hour idempotency record. Logs carry counts, ids, tokens and timings. | A canary body token and a canary question are absent from logs, `spend_calls` and metrics after a full Ask and a summary (the question is allowed in the request log alone, Q-28). | 09_C4; Q-28, Q-65; §6.11 |
 | REQ-C4-25 | SHOULD | M4c | Metrics and alerts: cost per call by route, tokens (thinking split), time to first sentence, gate drops by reason, the `max_tokens` stop rate (alert above 1%), the `model_declined` rate (alert above 0.5%), the cache hit rate, `llm_month` at 50%, 80% and 100%, and orphaned settlements. | The dashboard and alert policy exist in the monitoring code (Part 09 §9.11); a synthetic Ask moves each metric. | 09_C4 D14; §6.13 |
-| REQ-C4-26 | MUST | M3 | Refusal fallback is off by default (`llm.fallback_models = []`). When configured, it uses the array form with named models only, reserves primary plus fallback at their own prices, and settles from `usage.iterations`. | A configuration test; a recorded fallback response settles both attempts. | 09_C4 D15; Q-52; §6.6 |
+| REQ-C4-26 | MAY | M3 | Refusal fallback is off (`llm.fallback_models = []`) and not built. After an operator ruling it may be added: the array form with named models only, a reservation of primary plus fallback at their own prices, and settlement from `usage.iterations`. | If added, a configuration test and a recorded fallback response that settles both attempts. | 09_C4 D15; Q-52; §6.6 |
 | REQ-C4-27 | MUST | M3 | Before public launch, on Part 10's answer set at the shipped configuration: verbatim drops ≤ 2% of answer units, number drops ≤ 1%, `max_tokens` stops ≤ 1%, and line-protocol compliance ≥ 99%. Otherwise the prompt is revised (a new `prompt_version`) and re-measured. | The committed report for the shipped `prompt_version`. | 09_C4; Q-53; §6.13 |
 | REQ-C4-28 | MUST | M3 | CI tests run against a fake Claude client replaying recorded event streams: thinking blocks, text deltas split mid-word, sentinels, refusals before and after output, `max_tokens`, 529 and mid-stream disconnects. CI makes no network call. | The test suite runs with network egress blocked. | 09_C4; §6.13 |
 | REQ-C4-29 | SHOULD | M4c | A monthly reconciliation compares the ledger's `claude` total (provider `anthropic`) with the workspace's Console spend and records both in the operations log. Drift above 10% opens an incident. | A runbook entry and the first month's record. | 09_C4 D12; §6.13 |
 | REQ-C4-30 | MUST | spec | The synthesis applies 09_C4 open question 3's amendments to the B1 and C1 contracts. | Parts 01 and 03 show them (§6.14). | 09_C4; §6.14 |
 | REQ-C4-31 | MUST | M3 | Teaser-only documents (wire, paywall, extraction failures) never enter an Ask pack or a summary (Q-33), not even by headline and teaser. | An AP-dateline fixture's headline and teaser never reach the fake client. | 09_C4 D2; Q-33; 15_E1 D2; §6.2 |
-| REQ-C4-32 | MUST | M3 | The AI marker and model id (REQ-B2-33) and `provenance` (`derivation: generated`, `method_kind: llm`) are set on every summary and Ask turn from the model that actually served it. | A contract test, including a recorded fallback response. | 09_C4 D15; §6.12 |
+| REQ-C4-32 | MUST | M3 | The AI marker and model id (REQ-B2-33) and `provenance` (`derivation: generated`, `method_kind: llm`) are set on every summary and on every Ask turn that called Claude, from the model that actually served it; a turn without a call has `ai_generated: false` and `model: null`. | A contract test, a turn without a call included. | 09_C4 D15; S-112; §6.12 |
 
 ### Withdrawn
 
