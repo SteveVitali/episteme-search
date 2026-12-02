@@ -1,7 +1,10 @@
 name,value,unit,evidence,source,low,high,note
-docs_per_day,11800,docs/day,derived,08_C3 F2,10500,22500,admitted US-English documents of 100+ words; high is the November 2025 CC-NEWS file rate
-window_days,90,days,documented,brief K3,,,searchable window (D14)
-full_text_share,0.711,ratio,measured,08_C3 F8 F10,,,28.9% of admitted documents are teaser-only (wire; paywall; metadata_only; quality-guard failures)
+docs_per_day,11800,docs/day,derived,08_C3 F2,10500,22500,admitted US-English documents of 100+ words; high is the November 2025 CC-NEWS file rate; registry frozen at 426 in-scope rows (Q-51): volume moves only with CC-NEWS
+window_days,90,days,documented,brief K3,,,searchable window (D14); Q-43: shortened only when the levers of 07_C2 no longer keep the hot set inside usable_cache_gb
+window_step_days,5,days,assumed,18_F3 D2,,,a shortened window is a multiple of this
+window_floor_days,30,days,assumed,18_F3 D2,,,below this the ladder stops and the operator is asked
+hot_target_gb,3.5,GB,documented,13_D2 REQ-D2-08,,,a shortened window brings the hot set under the ticket line; the margin covers the delete tail of up to 7 days
+full_text_share,0.711,ratio,measured,08_C3 F8 F10,,,28.9% of admitted documents are teaser-only (wire; paywall; metadata_only; quality-guard failures); every class is embedded and reranked (Q-35 Q-63)
 files_per_day,11.5,files/day,measured,01_A1 F1,8,19.1,CC-NEWS WARC files a day (Oct 18 - Nov 30 2026); high is November 2025
 file_gb,1.073,GB/file,measured,01_A1 F1,,,median file size
 allowlisted_per_admitted,1.254,ratio,derived,08_C3 F5,,,about 14800 allowlisted pages a day for 11800 admitted
@@ -43,7 +46,6 @@ boot_disk_gb,20,GiB,documented,12_D1 D3,,,
 data_disk_min_gb,50,GiB,documented,12_D1 D3,,,
 disk_alert_share,0.7,ratio,documented,12_D1 D3,,,grow the data disk online at 70%
 usable_cache_gb,4.0,GB,derived,06_C1 RAM budget,,,cache usable for the hot set on 8 GB (shared_buffers 2 GiB plus page cache)
-usable_cache_16gb_gb,9.5,GB,assumed,13_D2 D3,,,e2-highmem-2 with shared_buffers 4 GiB (06_C1 plan scaled)
 mem_total_mib,8192,MiB,documented,12_D1 F6,,,e2-standard-2
 mem_os_mib,500,MiB,assumed,06_C1,,,kernel; OS; Docker; Ops Agent
 mem_caddy_mib,50,MiB,assumed,06_C1,,,
@@ -81,11 +83,10 @@ claude_cache_read_usd_mtok,0.2,USD/Mtok,documented,09_C4 F1,,,
 claude_output_usd_mtok,20,USD/Mtok,documented,09_C4 F1,,,thinking bills as output
 hours_per_month,730,h,documented,12_D1 F6,,,
 vm_e2s2_ondemand_usd_h,0.06701142,USD/h,documented,12_D1 F6,,,e2-standard-2 us-central1
-vm_e2s2_flex1y_usd_month,35.22,USD/month,documented,12_D1 F6,,,
-vm_e2s2_res1y_usd_h,0.042217196,USD/h,documented,12_D1 F6,,,1-year resource CUD
-vm_e2s2_res3y_usd_h,0.030155144,USD/h,documented,12_D1 F6,,,3-year resource CUD
-vm_e2hm2_ondemand_usd_month,65.99,USD/month,documented,12_D1 F6,,,e2-highmem-2 (16 GB)
-vm_e2hm2_res1y_usd_month,41.57,USD/month,documented,12_D1 F6,,,
+vm_e2s2_flex1y_usd_month,35.22,USD/month,documented,12_D1 F6,,,rejected alternative (Q-26 Q-54)
+vm_e2s2_res1y_usd_h,0.042217196,USD/h,documented,12_D1 F6,,,1-year resource CUD; rejected alternative (Q-26 Q-54)
+vm_e2s2_res3y_usd_h,0.030155144,USD/h,documented,12_D1 F6,,,3-year resource CUD; rejected alternative (Q-26 Q-54)
+vm_e2hm2_ondemand_usd_month,65.99,USD/month,documented,12_D1 F6,,,e2-highmem-2 (16 GB); rejected alternative (Q-43)
 pd_balanced_usd_gib,0.10,USD/GiB-month,documented,12_D1 F8,,,
 static_ip_usd_month,3.65,USD/month,documented,12_D1 F8,,,
 snapshot_usd_gib,0.05,USD/GiB-month,documented,12_D1 F8,,,
@@ -98,7 +99,7 @@ secret_manager_usd_month,0,USD/month,documented,12_D1 cost lines,,0.36,
 monitoring_usd_month,0,USD/month,derived,12_D1 cost lines,,1.30,
 alerting_usd_month,1.40,USD/month,documented,12_D1 F9,,,4 charged references from 2027-09-01 (carried from launch)
 capper_usd_month,0,USD/month,assumed,12_D1 cost lines,,0.05,
-cloudflare_usd_month,0,USD/month,documented,12_D1 cost lines,,,Free plan
+edge_usd_month,0,USD/month,documented,ledger Q-61,,,Caddy with Let's Encrypt; one A record in the existing DNS zone; no Cloudflare
 egress_usd_gib,0.085,USD/GiB,documented,12_D1 F8,,,Standard tier
 egress_free_gib,200,GiB/month,documented,12_D1 F8,0,,per billing account; low if Episteme uses it up
 logging_usd_gib,0.50,USD/GiB,documented,12_D1 F9,,,
@@ -128,10 +129,13 @@ emb_tokens_full,471,tokens/doc,derived,07_C2 F11,454,493,512-token lead; measure
 emb_tokens_teaser,49,tokens/doc,derived,07_C2 F11,45,79,headline plus description (37.6 words)
 re_embed_share,0.01,ratio,assumed,13_D2,,,material re-captures; CC-NEWS rarely recaptures a URL (01_A1 F3)
 query_emb_tokens,25,tokens/query,derived,07_C2 section 6,,,
-rerank_tokens_per_search,13400,tokens/search,derived,07_C2 D9,10450,13800,window of 50 at 256 tokens; low with the teaser-only mix
+rerank_tokens_per_search,13400,tokens/search,derived,07_C2 D9,10450,13800,window of 50 at 256 tokens; low with the teaser-only mix; Q-63: documents that deny AI input are reranked too
 cap_usd_month,100,USD/month,documented,brief K6,,,the hard cap (D7)
 headroom_min_usd,5,USD/month,assumed,13_D2 D7,,,
 vendor_backstop_share,0.10,ratio,documented,12_D1 D2,,,Anthropic workspace limit = llm_month + 10%
+capper_stop_ratio,1.2,ratio,documented,ledger Q-46,,,the capper stops the VM at this multiple of the GCP budget amount
 llm_month_step_usd,5,USD,assumed,13_D2 D7,,,llm_month is set in $5 steps
-fairness_share,0.25,ratio,assumed,13_D2 D8,,,one account at full quota uses at most this share of an even day
-ask_dollar_share,0.6,ratio,assumed,09_C4 section 6,,,Ask share of an account's LLM allowance
+rerank_account_share,0.25,ratio,assumed,13_D2 D5,,,one account's soft rerank allowance as a share of the affordable reranked pages a day; Q-55 does not adopt a share rule for the LLM quotas
+ask_daily,3,turns/account-day,documented,ledger Q-55,,,
+summary_daily,10,generations/account-day,documented,ledger Q-55,,,cache misses only
+ask_dollar_share,0.6,ratio,assumed,09_C4 section 6,,,only for the example mix of section 10; quotas no longer derive from it

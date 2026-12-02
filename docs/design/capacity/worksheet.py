@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""episteme-search capacity and cost worksheet (ledger row D2, note 13_D2).
+"""episteme-search capacity and cost worksheet (ledger rows D2 and F3, notes 13_D2 and 18_F3).
 
 Reads assumptions.csv beside this file and writes output.md beside it. Standard library only (Python 3.8+).
 
@@ -78,10 +78,6 @@ def table(headers, rows):
     return "\n".join(out)
 
 
-def round_half_up(x):
-    return int(math.floor(x + 0.5))
-
-
 # ----------------------------------------------------------------------------------------------------------------
 # The model
 
@@ -139,15 +135,7 @@ def storage(p):
     need_gib = disk_needed / GIB
     provision = max(p["data_disk_min_gb"], math.ceil(need_gib / p["disk_alert_share"] / 10.0) * 10.0)
     hot = n * hot_b
-    if hot <= p["usable_cache_gb"] * GB:
-        shape = "e2-standard-2"
-        cache = p["usable_cache_gb"] * GB
-    elif hot <= p["usable_cache_16gb_gb"] * GB:
-        shape = "e2-highmem-2"
-        cache = p["usable_cache_16gb_gb"] * GB
-    else:
-        shape = "beyond 16 GB"
-        cache = p["usable_cache_16gb_gb"] * GB
+    cache = p["usable_cache_gb"] * GB
     leftover = max(0.0, cache - hot)
     emb_cached = min(1.0, leftover / (n * p["doc_emb_b"])) if n else 1.0
     fixed_ops = ops + wal
@@ -156,7 +144,7 @@ def storage(p):
     return {
         "n": n, "items": items, "per_doc": per_doc, "hot_b": hot_b, "corpus_bytes": corpus_bytes,
         "ops_parts": ops_parts, "ops": ops, "wal": wal, "disk_needed": disk_needed, "need_gib": need_gib,
-        "provision_gib": provision, "hot": hot, "warm_meta": n * meta_heap_b, "shape": shape,
+        "provision_gib": provision, "hot": hot, "warm_meta": n * meta_heap_b,
         "emb_cached": emb_cached, "max_docs_cache": max_docs_cache, "max_docs_disk": max_docs_disk,
         "hot_with_meta": n * (hot_b + meta_heap_b),
     }
@@ -170,6 +158,25 @@ def hot_bound(p, meta_idx_warm=False, gin=None, head_words=120.0):
     q["tsv_head_full_b"] = p["tsv_head_teaser_b"] + (p["tsv_head_full_b"] - p["tsv_head_teaser_b"]) * head_words / 120.0
     hb = storage(q)["hot_b"] - (p["meta_idx_b"] if meta_idx_warm else 0.0)
     return hb, p["usable_cache_gb"] * GB / hb
+
+
+def ladder(p, gin_low):
+    """Q-43: as designed, then C2's three levers, then a shorter window (the VM shape never changes)."""
+    cache = p["usable_cache_gb"] * GB
+    hb = storage(p)["hot_b"]
+    lb = hot_bound(p, True, gin_low, 60.0)[0]
+    n = corpus(p)
+    if n * hb <= cache:
+        step, window, per_doc = "fits as designed", p["window_days"], hb
+    elif n * lb <= cache:
+        step, window, per_doc = "C2's levers", p["window_days"], lb
+    else:
+        w = p["hot_target_gb"] * GB / (lb * p["docs_per_day"])
+        window = min(p["window_days"], math.floor(w / p["window_step_days"]) * p["window_step_days"])
+        step, per_doc = ("levers, then a shorter window" if window >= p["window_floor_days"]
+                         else "below the floor: operator"), lb
+    return {"step": step, "window": window, "served": p["docs_per_day"] * window,
+            "hot": p["docs_per_day"] * window * per_doc, "hb": hb, "lb": lb}
 
 
 def memory(p):
@@ -278,31 +285,29 @@ def claude(p, effort="low", hit=None):
 
 
 VM_OPTIONS = [
-    ("on demand", "ondemand"),
-    ("1-year flexible CUD", "flex1y"),
-    ("1-year E2 resource CUD", "res1y"),
-    ("3-year E2 resource CUD", "res3y"),
+    ("e2-standard-2 on demand (ruled: Q-26, Q-54)", "ondemand"),
+    ("rejected: e2-standard-2, 1-year flexible CUD", "flex1y"),
+    ("rejected: e2-standard-2, 1-year E2 resource CUD", "res1y"),
+    ("rejected: e2-standard-2, 3-year E2 resource CUD", "res3y"),
+    ("rejected: e2-highmem-2 on demand (Q-43)", "hm2"),
 ]
 
 
-def vm_price(p, option, shape):
+def vm_price(p, option):
     h = p["hours_per_month"]
-    if shape == "e2-standard-2":
-        return {
-            "ondemand": p["vm_e2s2_ondemand_usd_h"] * h,
-            "flex1y": p["vm_e2s2_flex1y_usd_month"],
-            "res1y": p["vm_e2s2_res1y_usd_h"] * h,
-            "res3y": p["vm_e2s2_res3y_usd_h"] * h,
-        }[option]
-    # e2-highmem-2 (or beyond): only on-demand and 1-year resource prices were read (12_D1 F6).
-    return {"ondemand": p["vm_e2hm2_ondemand_usd_month"], "res1y": p["vm_e2hm2_res1y_usd_month"]}.get(
-        option, p["vm_e2hm2_ondemand_usd_month"])
+    return {
+        "ondemand": p["vm_e2s2_ondemand_usd_h"] * h,
+        "flex1y": p["vm_e2s2_flex1y_usd_month"],
+        "res1y": p["vm_e2s2_res1y_usd_h"] * h,
+        "res3y": p["vm_e2s2_res3y_usd_h"] * h,
+        "hm2": p["vm_e2hm2_ondemand_usd_month"],
+    }[option]
 
 
 def fixed_lines(p, hi, option, st, vo, cl):
     """GCP, edge and other fixed lines: (label, expected, high, basis)."""
     dpm = days_per_month(p)
-    vm = vm_price(p, option, st["shape"])
+    vm = vm_price(p, option)
     disks = (p["boot_disk_gb"] + st["provision_gib"]) * p["pd_balanced_usd_gib"]
     snap_e = (st["need_gib"] * p["snapshot_base_share"] + p["snapshot_churn_gib_day"] * p["snapshot_keep_days"])
     snap_h = (st["need_gib"] * p["snapshot_base_share"] + hi["snapshot_churn_gib_day"] * p["snapshot_keep_days"])
@@ -319,7 +324,7 @@ def fixed_lines(p, hi, option, st, vo, cl):
     log_gib = p["calls_per_day"] * p["log_bytes_per_call"] * dpm / GIB
     log_usd = max(0.0, log_gib - p["logging_free_gib"]) * p["logging_usd_gib"]
     lines = [
-        ("VM %s (%s)" % (st["shape"], dict((k, v) for v, k in VM_OPTIONS)[option]), vm, vm, "12_D1 F6"),
+        ("VM " + dict((k, v) for v, k in VM_OPTIONS)[option], vm, vm, "12_D1 F6"),
         ("Disks: boot %d + data %d GiB pd-balanced" % (p["boot_disk_gb"], st["provision_gib"]), disks, disks,
          "12_D1 F8; data disk sized here"),
         ("Static IPv4", p["static_ip_usd_month"], p["static_ip_usd_month"], "12_D1 F8"),
@@ -333,7 +338,7 @@ def fixed_lines(p, hi, option, st, vo, cl):
         ("Alert policies (from 2027-09-01)", p["alerting_usd_month"], p["alerting_usd_month"], "12_D1 F9"),
         ("Egress, Standard tier (%.1f GiB a month)" % egress_gib, egress_e, egress_h, "12_D1 F8"),
         ("Capper function and Pub/Sub", p["capper_usd_month"], hi["capper_usd_month"], "12_D1"),
-        ("Cloudflare Free", p["cloudflare_usd_month"], p["cloudflare_usd_month"], "12_D1"),
+        ("Edge: Caddy and Let's Encrypt, no Cloudflare", p["edge_usd_month"], p["edge_usd_month"], "ledger Q-61"),
     ]
     other = [
         ("DMCA designation ($6 every 3 years)", p["dmca_usd_month"], p["dmca_usd_month"], "05_B2 F2"),
@@ -366,22 +371,35 @@ def split(p, fx, voyage_cap):
 def quotas(p, llm_month, voyage_cap, cl, vo):
     dpm = days_per_month(p)
     even = llm_month / dpm
-    allow = p["fairness_share"] * even
-    ask = max(1, round_half_up(p["ask_dollar_share"] * allow / cl["ask_exp"])) if llm_month > 0 else 0
-    summ = max(1, round_half_up((1.0 - p["ask_dollar_share"]) * allow / cl["sum_exp"])) if llm_month > 0 else 0
+    ask, summ = int(p["ask_daily"]), int(p["summary_daily"])
     acct = ask * cl["ask_exp"] + summ * cl["sum_exp"]
     rerank_budget_day = max(0.0, voyage_cap - vo["embed_usd"] - vo["query_usd"]) / dpm
     affordable = rerank_budget_day / vo["rerank_per_search_usd"]
-    rerank_daily = int(math.floor(p["fairness_share"] * affordable / 50.0) * 50)
+    rerank_daily = int(math.floor(p["rerank_account_share"] * affordable / 50.0) * 50)
     return {
-        "even": even, "allow": allow, "ask": ask, "summary": summ, "acct_typ": acct,
+        "even": even, "ask": ask, "summary": summ, "acct_typ": acct,
         "accounts_full": even / acct if acct else 0.0, "acct_reserve": ask * cl["ask_res"] + summ * cl["sum_res"],
-        "llm_day_first": math.floor(p["pacing_factor"] * llm_month / 30.0 * 100) / 100.0,
+        "llm_day_first": math.floor(p["pacing_factor"] * llm_month / 30.0 * 100 + 1e-9) / 100.0,
         "rerank_affordable": affordable, "rerank_daily": rerank_daily,
         "asks_all": llm_month / cl["ask_exp"] if cl["ask_exp"] else 0, "sums_all": llm_month / cl["sum_exp"],
         "mix_asks": p["ask_dollar_share"] * llm_month / cl["ask_exp"],
         "mix_sums": (1 - p["ask_dollar_share"]) * llm_month / cl["sum_exp"],
     }
+
+
+def pace(p, llm_month, demand_day, days=30):
+    """One month under 09_C4 D14: llm_day = floor to a cent of pacing_factor x remaining / days left."""
+    left, spent, pools, first_short = llm_month, 0.0, [], None
+    for d in range(days):
+        pool = min(left, math.floor(p["pacing_factor"] * left / (days - d) * 100 + 1e-9) / 100.0)
+        use = min(demand_day, pool)
+        if use < demand_day and first_short is None:
+            first_short = d + 1
+        pools.append(pool)
+        left -= use
+        spent += use
+    return {"pools": pools, "spent": spent, "left": left, "first_short": first_short,
+            "served": spent / (demand_day * days) if demand_day else 1.0}
 
 
 def scenario(p, base, hi, option="ondemand", voyage_cap=None):
@@ -410,7 +428,7 @@ def build(inputs):
     dpm = days_per_month(p)
     A = scenario(p, base, hi, "ondemand")
     vcap = A["sp"]["voyage_cap"]
-    B = scenario(p, base, hi, "res1y", voyage_cap=vcap)
+    lad = ladder(p, lo["gin_tsv_b"])
     st, vo, cl, cp = A["st"], A["vo"], A["cl"], A["cpu"]
     digest = hashlib.sha256(CSV_PATH.read_bytes()).hexdigest()
     counts = {c: sum(1 for v in rows.values() if v["evidence"] == c) for c in CLASSES}
@@ -420,41 +438,47 @@ def build(inputs):
     w("# Capacity and cost worksheet: generated output")
     w("")
     w("Generated by `worksheet.py` from `assumptions.csv` (%d inputs: %s; sha256 `%s`). Do not edit by hand: change the "
-      "CSV and run `python3 docs/design/capacity/worksheet.py`; `--check` fails when this file is stale. Note 13_D2 "
-      "explains the decisions. Units: GB = 10^9 bytes, GiB = 2^30 bytes; a month is %d hours (%.2f days); prices are "
+      "CSV and run `python3 docs/design/capacity/worksheet.py`; `--check` fails when this file is stale. Notes 13_D2 "
+      "and 18_F3 explain the decisions. Units: GB = 10^9 bytes, GiB = 2^30 bytes; a month is %d hours (%.2f days); prices are "
       "USD list prices." % (len(rows), ", ".join("%d %s" % (counts[c], c) for c in CLASSES), digest[:16],
                             p["hours_per_month"], dpm))
     w("")
-    w("Phase A is the launch configuration (VM on demand, 12_D1 D4). Phase B is the same service after Q-26's "
-      "recommended 1-year E2 resource CUD. Both are at the design point: %s documents a day, %s first-page searches a "
-      "day, %s Ask turns and %s summary generations a day." % (num(p["docs_per_day"]),
-                                                          num(p["search_first_pages_per_day"]),
-                                                          num(p["ask_turns_per_day"]), num(p["summaries_per_day"])))
+    w("One configuration: the VM stays on demand (Q-26, Q-54), there is no Cloudflare (Q-61), an account gets %d Ask "
+      "turns and %d summaries a day (Q-55), every document is embedded and reranked (Q-35, Q-63), and the window shortens "
+      "before the VM grows (Q-43). 13_D2's phase B survives only as a rejected alternative in section 12.5. Design point: "
+      "%s documents a day, %s first-page searches a day, %s Ask turns and %s summary generations a day." % (
+          p["ask_daily"], p["summary_daily"], num(p["docs_per_day"]), num(p["search_first_pages_per_day"]),
+          num(p["ask_turns_per_day"]), num(p["summaries_per_day"])))
     w("")
 
     # 1. Key results
     w("## 1. Key results")
     w("")
-    qa, qb = A["qu"], B["qu"]
-    w(table(["Quantity", "Phase A (on demand)", "Phase B (1-year CUD)"], [
-        ["Corpus (90 days)", "%s M documents" % num(st["n"] / 1e6, 2), "same"],
-        ["Data on disk; data disk provisioned", "%s GB; %d GiB" % (num(st["disk_needed"] / GB, 1),
-                                                                st["provision_gib"]), "same"],
+    qa = A["qu"]
+    stop_usd = p["capper_stop_ratio"] * math.ceil(A["fx"]["gcp_e"])
+    var = vcap + A["sp"]["llm"]
+    w(table(["Quantity", "Value"], [
+        ["Corpus (%d days)" % p["window_days"], "%s M documents" % num(st["n"] / 1e6, 2)],
+        ["Data on disk; data disk provisioned", "%s GB; %d GiB" % (num(st["disk_needed"] / GB, 1), st["provision_gib"])],
         ["Hot set against usable cache", "%s GB of %s GB (%s)" % (num(st["hot"] / GB, 2), num(p["usable_cache_gb"], 1),
-                                                                 st["shape"]), "same"],
-        ["Largest corpus whose hot set fits 8 GB", "%s M documents" % num(st["max_docs_cache"] / 1e6, 2), "same"],
-        ["CPU per day (steady), share of 2 vCPU", "%s CPU-s, %s" % (num(cp["total"]), pct(cp["util"], 1)), "same"],
-        ["GCP and edge, expected / high", "%s / %s" % (usd(A["fx"]["gcp_e"]), usd(A["fx"]["gcp_h"])),
-         "%s / %s" % (usd(B["fx"]["gcp_e"]), usd(B["fx"]["gcp_h"]))],
-        ["`voyage_month` cap", usd(vcap, 0), usd(vcap, 0)],
-        ["`llm_month` cap", usd(A["sp"]["llm"], 0), usd(B["sp"]["llm"], 0)],
-        ["`variable_month` (Voyage + LLM)", usd(vcap + A["sp"]["llm"], 0), usd(vcap + B["sp"]["llm"], 0)],
-        ["Headroom when every cap is reached", usd(A["sp"]["headroom"]), usd(B["sp"]["headroom"])],
-        ["Every cap reached with GCP at its high", usd(A["sp"]["high_caps"]), usd(B["sp"]["high_caps"])],
-        ["Ask, expected cost per turn", usd(cl["ask_exp"], 4), "same"],
-        ["Summary, expected cost per generation", usd(cl["sum_exp"], 4), "same"],
-        ["`ask_daily` / `summary_daily`", "%d / %d" % (qa["ask"], qa["summary"]), "%d / %d" % (qb["ask"], qb["summary"])],
-        ["Fully active accounts per even day", num(qa["accounts_full"], 1), num(qb["accounts_full"], 1)],
+                                                                 lad["step"])],
+        ["Largest corpus on 8 GB: as designed / with C2's levers", "%s M / %s M documents" % (
+            num(p["usable_cache_gb"] * GB / lad["hb"] / 1e6, 2), num(p["usable_cache_gb"] * GB / lad["lb"] / 1e6, 2))],
+        ["CPU per day (steady), share of 2 vCPU", "%s CPU-s, %s" % (num(cp["total"]), pct(cp["util"], 1))],
+        ["GCP and edge, expected / high", "%s / %s" % (usd(A["fx"]["gcp_e"]), usd(A["fx"]["gcp_h"]))],
+        ["`voyage_month` cap", usd(vcap, 0)],
+        ["`llm_month` cap", usd(A["sp"]["llm"], 0)],
+        ["`variable_month` (Voyage + LLM)", usd(var, 0)],
+        ["Every cap reached; headroom", "%s; %s" % (usd(A["sp"]["all_caps"]), usd(A["sp"]["headroom"]))],
+        ["Every cap reached with GCP at its high", usd(A["sp"]["high_caps"])],
+        ["Every cap reached with GCP at the capper's stop", "%s (%s)" % (
+            usd(stop_usd + A["fx"]["other_usd"] + var),
+            "over the cap" if stop_usd + A["fx"]["other_usd"] + var > p["cap_usd_month"] else "under the cap")],
+        ["Ask, expected cost per turn", usd(cl["ask_exp"], 4)],
+        ["Summary, expected cost per generation", usd(cl["sum_exp"], 4)],
+        ["`ask_daily` / `summary_daily` (Q-55)", "%d / %d" % (qa["ask"], qa["summary"])],
+        ["One account at full LLM quota, a day", usd(qa["acct_typ"], 3)],
+        ["Fully active accounts per even day", num(qa["accounts_full"], 1)],
     ]))
     w("")
 
@@ -471,7 +495,7 @@ def build(inputs):
     w(table(["Case", "Documents a day", "90-day corpus", "Full-text documents a day", "CC-NEWS files a day"], rows_c))
     w("")
     w("Source: 08_C3 F2 (reconciled; replaces the wave-1 planning range 0.85-3.0 M). The high case assumes CC-NEWS "
-      "returns to its November 2025 file rate. Section 12.1 sweeps to 3.0 M to show where the shape breaks.")
+      "returns to its November 2025 file rate. Section 12.1 sweeps to 3.0 M to show where the window shortens.")
     w("")
 
     # 3. Storage
@@ -516,7 +540,7 @@ def build(inputs):
         ["Usable cache on 8 GB (06_C1)", "%s GB" % num(p["usable_cache_gb"], 1)],
         ["Largest corpus whose hot set fits 8 GB", "%s M documents" % num(st["max_docs_cache"] / 1e6, 2)],
         ["Share of `doc_embeddings` that fits in the cache left over", pct(st["emb_cached"])],
-        ["VM shape the hot set needs", st["shape"]],
+        ["Ladder step at the central corpus (Q-43)", lad["step"]],
     ]))
     w("")
     levers = [
@@ -529,6 +553,11 @@ def build(inputs):
     ]
     w(table(["Hot-set lever", "Hot bytes per document", "Largest corpus on 8 GB"],
             [[lbl, num(hot_bound(p, **kw)[0]), "%s M" % num(hot_bound(p, **kw)[1] / 1e6, 2)] for lbl, kw in levers]))
+    w("")
+    w("Ladder (Q-43; 18_F3 D2): confirm the hot set on the VM, then apply C2's three levers, then shorten `window_days` in "
+      "steps of %d days until the hot set is at most %s GB. Below %d days the operator is asked. The VM stays "
+      "e2-standard-2. Section 12.1 gives the window at each volume." % (
+          p["window_step_days"], num(p["hot_target_gb"], 1), p["window_floor_days"]))
     w("")
 
     # 5. CPU
@@ -565,7 +594,7 @@ def build(inputs):
          "200 M free, one-time assumed"],
         ["Embedding, steady state, a month", "%s M" % num(vo["embed_tok"] / 1e6), usd(vo["embed_usd"]),
          "free tokens used by the backfill"],
-        ["Rerank: %s reranked first pages a day" % num(vo["reranked_day"]), "%s M a month" % num(vo["rerank_tok"] / 1e6),
+        ["Rerank: %s reranked first pages a day, every document (Q-63)" % num(vo["reranked_day"]), "%s M a month" % num(vo["rerank_tok"] / 1e6),
          usd(vo["rerank_usd"]), "07_C2 D9: %s tokens a search" % num(p["rerank_tokens_per_search"])],
         ["Rerank cost per reranked first page", num(p["rerank_tokens_per_search"]), usd(vo["rerank_per_search_usd"], 6), "07_C2 D9"],
         ["Rerank free allowance lasts", "200 M", "%s days at the design traffic" % num(vo["rerank_free_days"], 1), "one-time assumed"],
@@ -595,14 +624,11 @@ def build(inputs):
     # 8. Fixed lines
     w("## 8. Fixed lines")
     w("")
-    rows_f = []
-    for (la, ea, ha, src), (lb, eb, hb, _) in zip(A["fx"]["lines"], B["fx"]["lines"]):
-        rows_f.append([la if la == lb else "%s / %s" % (la, lb.split("(")[-1].rstrip(")")), usd(ea), usd(ha), usd(eb), usd(hb), src])
-    rows_f.append(["**GCP and edge**", "**%s**" % usd(A["fx"]["gcp_e"]), "**%s**" % usd(A["fx"]["gcp_h"]),
-                   "**%s**" % usd(B["fx"]["gcp_e"]), "**%s**" % usd(B["fx"]["gcp_h"]), ""])
+    rows_f = [[la, usd(ea), usd(ha), src] for la, ea, ha, src in A["fx"]["lines"]]
+    rows_f.append(["**GCP and edge**", "**%s**" % usd(A["fx"]["gcp_e"]), "**%s**" % usd(A["fx"]["gcp_h"]), ""])
     for la, ea, ha, src in A["fx"]["other"]:
-        rows_f.append([la, usd(ea), usd(ha), usd(ea), usd(ha), src])
-    w(table(["Line", "A expected", "A high", "B expected", "B high", "Source"], rows_f))
+        rows_f.append([la, usd(ea), usd(ha), src])
+    w(table(["Line", "Expected", "High", "Source"], rows_f))
     w("")
     w("High: Episteme uses up the free tiers the billing account shares (12_D1), snapshot churn %s GiB a day." %
       num(hi["snapshot_churn_gib_day"]))
@@ -611,74 +637,132 @@ def build(inputs):
     # 9. Split
     w("## 9. The $%d cap, split by line" % p["cap_usd_month"])
     w("")
-    rows_sp = []
-    for lbl, X in (("A", A), ("B", B)):
-        sp = X["sp"]
-        rows_sp.append([lbl, usd(X["fx"]["gcp_e"]), usd(X["fx"]["other_usd"]), usd(sp["voyage_cap"], 0),
-                        "**%s**" % usd(sp["llm"], 0), usd(sp["headroom"]), usd(sp["all_caps"]), usd(sp["high_caps"]),
-                        usd(sp["backstop"]), "%s / %s / %s" % (usd(sp["a"]), usd(sp["b"]), usd(sp["c"]))])
-    w(table(["Phase", "GCP and edge (expected)", "Other fixed", "`voyage_month`", "`llm_month`", "Headroom",
-             "Every cap reached", "Same, GCP high", "Anthropic backstop case", "Tests (a) / (b) / (c)"], rows_sp))
+    sp = A["sp"]
+    w(table(["GCP and edge (expected)", "Other fixed", "`voyage_month`", "`llm_month`", "Headroom",
+             "Every cap reached", "Same, GCP high", "Anthropic backstop case", "Tests (a) / (b) / (c)"], [
+        [usd(A["fx"]["gcp_e"]), usd(A["fx"]["other_usd"]), usd(sp["voyage_cap"], 0), "**%s**" % usd(sp["llm"], 0),
+         usd(sp["headroom"]), usd(sp["all_caps"]), usd(sp["high_caps"]), usd(sp["backstop"]),
+         "%s / %s / %s" % (usd(sp["a"]), usd(sp["b"]), usd(sp["c"]))]]))
     w("")
     w("Rule: `voyage_month` = Voyage demand at the design point, rounded up to a dollar. `llm_month` = the largest "
       "$%d step under all three tests: (a) cap - $%d headroom - GCP expected - other - `voyage_month`; (b) cap - GCP "
       "high - other - `voyage_month`; (c) (cap - GCP expected - other - `voyage_month`) / (1 + %s), the case where our "
       "ledger fails and only Anthropic's workspace limit (`llm_month` + 10%%, 12_D1 D2) holds. `variable_month` = "
-      "`voyage_month` + `llm_month`. Anthropic workspace limit: %s (A), %s (B)." % (
+      "`voyage_month` + `llm_month`. Anthropic workspace limit: %s. Q-54 rules the $20 line; the rule gives the same." % (
           p["llm_month_step_usd"], p["headroom_min_usd"], pct(p["vendor_backstop_share"]),
-          usd(A["sp"]["llm"] * (1 + p["vendor_backstop_share"])), usd(B["sp"]["llm"] * (1 + p["vendor_backstop_share"]))))
+          usd(sp["llm"] * (1 + p["vendor_backstop_share"]))))
     w("")
-    for lbl, X in (("A", A), ("B", B)):
-        exp_spend = X["fx"]["gcp_e"] + X["fx"]["other_usd"] + min(vo["demand_usd"], vcap) + min(cl["demand"], X["sp"]["llm"])
-        w("- Phase %s expected bill at the design point: %s (LLM demand %s against a %s cap; Voyage demand %s)." % (
-            lbl, usd(exp_spend), usd(cl["demand"]), usd(X["sp"]["llm"], 0), usd(vo["demand_usd"])))
-    w("- GCP budget amount (12_D1 D2, REQ-D1-34): %s (A), %s (B), rounded up from the expected GCP line; the capper "
-      "stops the VM at 120%%: %s (A), %s (B)." % (usd(math.ceil(A["fx"]["gcp_e"]), 0), usd(math.ceil(B["fx"]["gcp_e"]), 0),
-                                                  usd(1.2 * math.ceil(A["fx"]["gcp_e"])), usd(1.2 * math.ceil(B["fx"]["gcp_e"]))))
+    exp_spend = A["fx"]["gcp_e"] + A["fx"]["other_usd"] + min(vo["demand_usd"], vcap) + min(cl["demand"], sp["llm"])
+    bud = math.ceil(A["fx"]["gcp_e"])
+    w("- Expected bill at the design point: %s (LLM demand %s against a %s cap; Voyage demand %s)." % (
+        usd(exp_spend), usd(cl["demand"]), usd(sp["llm"], 0), usd(vo["demand_usd"])))
+    w("- GCP budget amount (12_D1 D2, REQ-D1-34): %s, rounded up from the expected GCP line; the capper stops the VM at "
+      "%s (%s x, Q-46)." % (usd(bud, 0), usd(stop_usd), num(p["capper_stop_ratio"], 1)))
     w("- One-time items outside the run rate: backfill embedding %s; LLM-judged evals during the build $20 at most "
       "(Q-27); a cold-path re-embed %s if it is ever needed (raise `voyage_month` and lower `llm_month` by the same "
       "amount that month)." % (usd(vo["bf_usd"]), usd(vo["cold_path_usd"])))
+    w("")
+    w("Cases against the $%d cap:" % p["cap_usd_month"])
+    w("")
+    oth = A["fx"]["other_usd"]
+    cap = p["cap_usd_month"]
+    var_at_signal = max(0.0, cap - oth - stop_usd)
+    cases = [
+        ("Design-point demand", exp_spend),
+        ("Every software cap reached, GCP expected", sp["all_caps"]),
+        ("Same, GCP at its high", sp["high_caps"]),
+        ("Anthropic backstop case (our LLM ledger fails), GCP expected", sp["backstop"]),
+        ("Every software cap reached, GCP runs to the capper's stop", stop_usd + oth + var),
+        ("Same, with `variable_month` cut to %s when the budget feed first reads 100%%, before that much is spent"
+         % usd(var_at_signal), stop_usd + oth + var_at_signal),
+        ("Same as the stop case, with the budget amount set to $%d instead" % math.floor(
+            (cap - oth - var) / p["capper_stop_ratio"]),
+         p["capper_stop_ratio"] * math.floor((cap - oth - var) / p["capper_stop_ratio"]) + oth + var),
+    ]
+    w(table(["Case", "Month total", "Against the cap"], [
+        [lbl, usd(v), ("%s under" if v <= cap else "**%s over**") % usd(abs(cap - v))] for lbl, v in cases]))
+    w("")
+    w("Flood egress (no edge network in front of the VM, Q-61):")
+    w("")
+    rows_e = []
+    for g_ib in (200.0, 260.0, 300.0, 350.0, 400.0, 500.0):
+        c = max(0.0, g_ib - p["egress_free_gib"]) * p["egress_usd_gib"]
+        rows_e.append([num(g_ib), usd(c), usd(A["fx"]["gcp_e"] + c), usd(sp["all_caps"] + c),
+                       "stopped" if A["fx"]["gcp_e"] + c >= stop_usd else ("over 100% of the budget" if
+                                                                       A["fx"]["gcp_e"] + c >= bud else "")])
+    w(table(["Egress in the month, GiB", "Egress cost", "GCP total", "Month total, every cap reached",
+             "Capper (%s / %s)" % (usd(bud, 0), usd(stop_usd))], rows_e))
+    w("")
+    w("The headroom pays for %s GiB above the free tier; the capper stops the VM %s GiB above it (billing data lags by "
+      "hours, so the stop is late)." % (num(sp["headroom"] / p["egress_usd_gib"]),
+                                       num((stop_usd - A["fx"]["gcp_e"]) / p["egress_usd_gib"])))
     w("")
 
     # 10. What the LLM budget buys
     w("## 10. What the LLM budget buys")
     w("")
-    rows_b = []
-    for lbl, X in (("A", A), ("B", B)):
-        q = X["qu"]
-        rows_b.append([lbl, usd(X["sp"]["llm"], 0), usd(q["even"]), usd(q["llm_day_first"]), num(q["asks_all"]),
-                       num(q["sums_all"]), "%s + %s" % (num(q["mix_asks"]), num(q["mix_sums"])),
-                       num(q["asks_all"] / dpm, 1)])
-    w(table(["Phase", "`llm_month`", "Even day", "`llm_day` on day 1 (x%.1f)" % p["pacing_factor"], "All Ask, a month",
+    q = qa
+    w(table(["`llm_month`", "Even day", "`llm_day` on day 1 (x%.1f)" % p["pacing_factor"], "All Ask, a month",
              "All summaries, a month", "%s/%s mix (Ask + summaries)" % (pct(p["ask_dollar_share"]), pct(1 - p["ask_dollar_share"])),
-             "Ask turns a day (all Ask)"], rows_b))
+             "Ask turns a day (all Ask)"], [
+        [usd(sp["llm"], 0), usd(q["even"]), usd(q["llm_day_first"]), num(q["asks_all"]), num(q["sums_all"]),
+         "%s + %s" % (num(q["mix_asks"]), num(q["mix_sums"])), num(q["asks_all"] / dpm, 1)]]))
+    w("")
+    w("### 10.1 Uptake and pacing at %d Asks and %d summaries an account a day" % (q["ask"], q["summary"]))
+    w("")
+    w("A fully active account spends %s a day (%s a month, %s of `llm_month`) and can reserve up to %s. Ten accounts at a "
+      "tenth of their quota count as one. `llm_day` = floor to a cent of %.1f x remaining / days left (09_C4 D14), over a "
+      "30-day month; demand is level from day to day and across the day, and reservations are ignored." % (
+          usd(q["acct_typ"], 3), usd(q["acct_typ"] * dpm), pct(q["acct_typ"] * dpm / sp["llm"]),
+          usd(q["acct_reserve"], 3), p["pacing_factor"]))
+    w("")
+    rows_u = []
+    for n_acc in (1.0, 2.0, 3.0, 5.0, 10.0, 25.0, 50.0, 100.0):
+        dem = n_acc * q["acct_typ"]
+        pr = pace(p, sp["llm"], dem)
+        days_unpaced = sp["llm"] / dem
+        rows_u.append([num(n_acc), usd(dem), usd(dem * 30.0),
+                       "not used up" if days_unpaced >= 30.0 else num(days_unpaced, 1),
+                       pct(pr["served"]), "never" if pr["first_short"] is None else "day %d" % pr["first_short"],
+                       "%s / %s / %s" % (usd(pr["pools"][0]), usd(pr["pools"][14]), usd(pr["pools"][26])),
+                       "%s / %s" % (num(min(24.0, 24.0 * pr["pools"][0] / dem), 1),
+                                    num(min(24.0, 24.0 * pr["pools"][14] / dem), 1)),
+                       num(pr["pools"][14] / q["acct_typ"], 1), usd(pr["left"])])
+    w(table(["Fully active accounts", "Demand a day", "Demand a month", "Days until `llm_month` is gone, unpaced",
+             "Demand served, paced", "First day the pool runs short", "Pool on day 1 / 15 / 27",
+             "Hours of service a day, day 1 / 15", "Accounts the day-15 pool serves in full", "Unspent on day 30"], rows_u))
+    w("")
+    w("Paced, the month never empties before day 30: a saturated month starts at %s a day and shrinks, because each day "
+      "may spend %.1f times its even share of what is left. Ask stops for the day when the remainder is under its %s "
+      "reservation and summaries under %s; both answer 503 `llm-budget-exhausted` until 00:00 UTC while search, contents, "
+      "similar and monitors keep working." % (usd(q["llm_day_first"]), p["pacing_factor"], usd(cl["ask_res"], 3),
+                                          usd(cl["sum_res"], 3)))
     w("")
 
     # 11. Quotas
-    w("## 11. Per-feature quotas derived from the cap")
+    w("## 11. Per-feature quotas")
     w("")
-    w(table(["Quota", "04_B1 placeholder", "09_C4 working", "**Phase A**", "**Phase B**", "Derivation"], [
-        ["`ask_daily`", "5", "3", "**%d**" % qa["ask"], "**%d**" % qb["ask"],
-         "round(%s x %s x even day / Ask expected)" % (pct(p["ask_dollar_share"]), pct(p["fairness_share"]))],
-        ["`summary_daily`", "20", "10", "**%d**" % qa["summary"], "**%d**" % qb["summary"],
-         "round(%s x %s x even day / summary expected)" % (pct(1 - p["ask_dollar_share"]), pct(p["fairness_share"]))],
-        ["`ask_concurrent`", "1", "1", "1", "1", "09_C4 D8 (kept)"],
-        ["`search_daily`", "500", "", "500", "500", "not cost-bound: no LLM; rerank is soft-capped below"],
-        ["`rerank_daily` (soft, new)", "", "", "**%d**" % qa["rerank_daily"], "**%d**" % qb["rerank_daily"],
+    w(table(["Quota", "04_B1 placeholder", "**Value**", "Basis"], [
+        ["`ask_daily`", "5", "**%d**" % qa["ask"], "ruled: Q-55"],
+        ["`summary_daily`", "20", "**%d**" % qa["summary"], "ruled: Q-55"],
+        ["`ask_concurrent`", "1", "1", "09_C4 D8 (kept)"],
+        ["`search_daily`", "500", "500", "not cost-bound: no LLM; rerank is soft-capped below"],
+        ["`rerank_daily` (soft)", "", "**%d**" % qa["rerank_daily"],
          "floor50(%s x %s affordable reranked pages a day); beyond it, `rerank-skipped`" % (
-             pct(p["fairness_share"]), num(qa["rerank_affordable"]))],
-        ["`read_daily`", "5,000", "", "5,000", "5,000", "not cost-bound (database only)"],
-        ["`rate_minute`", "60, burst 10", "", "60, burst 10", "60, burst 10", "11_C6 D6 (kept)"],
-        ["`monitors_active`", "3", "", "3", "3", "10_C5 D10; global 5,000"],
-        ["`keys_active`", "3", "", "3", "3", "no cost"],
+             pct(p["rerank_account_share"]), num(qa["rerank_affordable"]))],
+        ["`read_daily`", "5,000", "5,000", "not cost-bound (database only)"],
+        ["`rate_minute`", "60, burst 10", "60, burst 10", "11_C6 D6 (kept)"],
+        ["`monitors_active`", "3", "3", "10_C5 D10; global 5,000"],
+        ["`keys_active`", "3", "3", "no cost"],
     ]))
     w("")
-    w(table(["Quota check", "Phase A", "Phase B"], [
-        ["Even LLM day; one account's allowance", "%s; %s" % (usd(qa["even"]), usd(qa["allow"])),
-         "%s; %s" % (usd(qb["even"]), usd(qb["allow"]))],
-        ["Typical cost of an account at full LLM quota", usd(qa["acct_typ"], 3), usd(qb["acct_typ"], 3)],
-        ["Fully active accounts per even day", num(qa["accounts_full"], 1), num(qb["accounts_full"], 1)],
-        ["Worst-case reservations of one account in a day", usd(qa["acct_reserve"], 3), usd(qb["acct_reserve"], 3)],
+    w(table(["Quota check", "Value"], [
+        ["Even LLM day", usd(qa["even"])],
+        ["Typical cost of an account at full LLM quota", "%s (%s of an even day)" % (
+            usd(qa["acct_typ"], 3), pct(qa["acct_typ"] / qa["even"]))],
+        ["Fully active accounts per even day", num(qa["accounts_full"], 1)],
+        ["Worst-case reservations of one account in a day", "%s (%s of the day-1 pool)" % (
+            usd(qa["acct_reserve"], 3), pct(qa["acct_reserve"] / qa["llm_day_first"]))],
     ]))
     w("")
 
@@ -693,19 +777,23 @@ def build(inputs):
     for dpd in (10500.0, 11800.0, 1.5e6 / 90.0, 22500.0, 3.0e6 / 90.0):
         pp = dict(p)
         pp["docs_per_day"] = dpd
-        XA = scenario(pp, base, hi, "ondemand", voyage_cap=None)
-        XB = scenario(pp, base, hi, "res1y", voyage_cap=XA["sp"]["voyage_cap"])
+        ld = ladder(pp, lo["gin_tsv_b"])
+        nominal = corpus(pp)
+        pp["window_days"] = ld["window"]
+        X = scenario(pp, base, hi, "ondemand", voyage_cap=None)
         rows.append([
-            "%s M" % num(corpus(pp) / 1e6, 2), num(dpd), num(XA["st"]["disk_needed"] / GB, 1),
-            "%d" % XA["st"]["provision_gib"], num(XA["st"]["hot"] / GB, 2),
-            num(corpus(pp) * hot_bound(pp, True, lo["gin_tsv_b"], 60.0)[0] / GB, 2), XA["st"]["shape"],
-            usd(XA["vo"]["bf_usd"]), usd(XA["vo"]["embed_usd"]), pct(XA["cpu"]["util"], 1),
-            num(XA["cpu"]["bf_wall_h"]), usd(XA["fx"]["gcp_e"]), usd(XA["sp"]["voyage_cap"], 0),
-            usd(XA["sp"]["llm"], 0), usd(XB["sp"]["llm"], 0)])
-    w(table(["Corpus", "Docs a day", "Disk GB", "Data disk GiB", "Hot set GB", "Hot set with the three levers GB",
-             "VM shape (as designed)", "Backfill embed",
-             "Embed a month", "CPU share", "Backfill h", "GCP expected (A)", "`voyage_month`", "`llm_month` A",
-             "`llm_month` B"], rows))
+            num(dpd), "%s M" % num(nominal / 1e6, 2), num(nominal * ld["hb"] / GB, 2), num(nominal * ld["lb"] / GB, 2),
+            ld["step"], "**%d**" % ld["window"], "%s M" % num(ld["served"] / 1e6, 2), num(ld["hot"] / GB, 2),
+            num(X["st"]["disk_needed"] / GB, 1), "%d" % X["st"]["provision_gib"], usd(X["vo"]["bf_usd"]),
+            usd(X["vo"]["embed_usd"]), pct(X["cpu"]["util"], 1), num(X["cpu"]["bf_wall_h"]), usd(X["fx"]["gcp_e"]),
+            usd(X["sp"]["voyage_cap"], 0), usd(X["sp"]["llm"], 0)])
+    w(table(["Docs a day", "%d-day corpus" % p["window_days"], "Hot set as designed GB", "Hot set with the levers GB",
+             "Ladder step", "Window days", "Served corpus", "Hot set served GB", "Disk GB", "Data disk GiB",
+             "Backfill embed", "Embed a month", "CPU share", "Backfill h", "GCP expected", "`voyage_month`",
+             "`llm_month` by the rule"], rows))
+    w("")
+    w("Disk is computed at the as-designed bytes. `llm_month` by the rule is what section 9's rule would give at that "
+      "volume; where `voyage_month` grows, the rule lowers `llm_month` (the sum never exceeds the cap).")
     w("")
 
     # 12.2 traffic
@@ -725,7 +813,7 @@ def build(inputs):
                      num(X["fx"]["log_gib"], 1), usd(X["fx"]["gcp_e"]), usd(X["fx"]["gcp_h"])])
     w(table(["First pages a day", "Calls a day", "Reranked a day", "Rerank demand a month", "Voyage demand a month",
              "Reranked under the %s cap" % usd(vcap, 0), "CPU share", "Egress GiB", "Logs GiB",
-             "GCP expected (A)", "GCP high (A)"], rows))
+             "GCP expected", "GCP high"], rows))
     w("")
 
     # 12.3 answer volume
@@ -738,11 +826,11 @@ def build(inputs):
         pp["summaries_per_day"] = 2.0 * asks
         c = claude(pp)
         rows.append([num(asks), num(2 * asks), usd(c["demand"]),
-                     pct(min(1.0, A["sp"]["llm"] / c["demand"])), pct(min(1.0, B["sp"]["llm"] / c["demand"])),
+                     pct(min(1.0, A["sp"]["llm"] / c["demand"])),
                      num(min(dpm, A["sp"]["llm"] / (c["demand"] / dpm)), 1),
                      num(math.ceil(c["demand"] / 5.0) * 5.0 / 1, 0)])
-    w(table(["Ask turns a day", "Summaries a day", "LLM demand a month", "Served under A's cap",
-             "Served under B's cap", "Days A's cap lasts unpaced", "`llm_month` that serves all ($)"], rows))
+    w(table(["Ask turns a day", "Summaries a day", "LLM demand a month", "Served under the cap",
+             "Days the cap lasts unpaced", "`llm_month` that serves all ($)"], rows))
     w("")
 
     # 12.4 effort
@@ -752,26 +840,27 @@ def build(inputs):
     for eff in ("low", "medium", "high"):
         c = claude(p, eff)
         qA = quotas(p, A["sp"]["llm"], vcap, c, vo)
-        qB = quotas(p, B["sp"]["llm"], vcap, c, vo)
-        rows.append(["`%s`" % eff, usd(c["ask_exp"], 4), usd(c["sum_exp"], 4), num(qA["asks_all"]), num(qB["asks_all"]),
-                     num(qA["sums_all"]), "%d / %d" % (qA["ask"], qA["summary"]), "%d / %d" % (qB["ask"], qB["summary"])])
-    w(table(["Effort", "Ask expected", "Summary expected", "Asks a month (A)", "Asks a month (B)",
-             "Summaries a month (A)", "Quotas A (ask / summary)", "Quotas B"], rows))
+        rows.append(["`%s`" % eff, usd(c["ask_exp"], 4), usd(c["sum_exp"], 4), num(qA["asks_all"]),
+                     num(qA["sums_all"]), usd(qA["acct_typ"], 3), num(qA["accounts_full"], 1)])
+    w(table(["Effort", "Ask expected", "Summary expected", "Asks a month", "Summaries a month",
+             "Account-day at full quota", "Fully active accounts per even day"], rows))
     w("")
     w("Effort multipliers are measured on one to two pairs each (09_C4 F3); `medium` Ask is the mean of 1.06 and 1.34.")
     w("")
 
     # 12.5 VM option
-    w("### 12.5 VM pricing (Q-26)")
+    w("### 12.5 VM pricing: the ruled option and the rejected alternatives")
     w("")
     rows = []
     for label, opt in VM_OPTIONS:
         X = scenario(p, base, hi, opt, voyage_cap=vcap)
         rows.append([label, usd(X["fx"]["vm"]), usd(X["fx"]["gcp_e"]), usd(X["fx"]["gcp_h"]), usd(X["sp"]["llm"], 0),
-                     usd(X["sp"]["headroom"]), usd(X["sp"]["high_caps"]),
-                     "%d / %d" % (X["qu"]["ask"], X["qu"]["summary"])])
-    w(table(["Option", "VM", "GCP expected", "GCP high", "`llm_month`", "Headroom", "Every cap reached, GCP high",
-             "Ask / summary quotas"], rows))
+                     usd(X["sp"]["headroom"]), usd(X["sp"]["high_caps"])])
+    w(table(["Option", "VM", "GCP expected", "GCP high", "`llm_month` by the rule", "Headroom",
+             "Every cap reached, GCP high"], rows))
+    w("")
+    w("Only the first row is configured. The others are kept so that the cost of the rulings stays visible; none is a "
+      "step of the ladder.")
     w("")
 
     # 12.6 embedding tokens
@@ -809,9 +898,8 @@ def build(inputs):
             pp["ask_pack_budget"] = pack
             c = claude(pp, "low", hit)
             rows.append([pct(hit), num(pack), usd(c["ask_exp"], 4), usd(c["sum_exp"], 4),
-                         num(A["sp"]["llm"] / c["ask_exp"]), num(B["sp"]["llm"] / c["ask_exp"])])
-    w(table(["Cache hit rate", "Pack budget (tokens)", "Ask expected", "Summary expected", "Asks a month (A)",
-             "Asks a month (B)"], rows))
+                         num(A["sp"]["llm"] / c["ask_exp"])])
+    w(table(["Cache hit rate", "Pack budget (tokens)", "Ask expected", "Summary expected", "Asks a month"], rows))
     w("")
     w("Pack budgets other than 6,000 tokens scale the measured input linearly; output is held at the measured mean.")
     w("")
