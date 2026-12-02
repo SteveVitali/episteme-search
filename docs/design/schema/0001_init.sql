@@ -1,6 +1,6 @@
 -- episteme-search migration 0001 (row F2; see docs/design/17_F2_migration-0001.md).
 -- The only definition of these objects. It supersedes 06_C1 Appendix A, 07_C2 section 5 and the schema deltas in
--- 08_C3, 09_C4, 10_C5, 11_C6 and 13_D2.
+-- 08_C3, 09_C4, 10_C5, 11_C6, 13_D2, 16_F1 and 18_F3.
 -- Target: PostgreSQL 18.7 with pgvector 0.8.7. Run as the schema owner, which must be a superuser here because
 -- pg_stat_statements is not a trusted extension. No transaction control: the runner wraps the file in one
 -- transaction, holds the advisory lock and records the checksum in schema_migrations.
@@ -57,10 +57,18 @@ INSERT INTO ingest_clock DEFAULT VALUES;
 CREATE TABLE instance_state (
   key text PRIMARY KEY, value jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now());
 INSERT INTO instance_state (key, value) VALUES ('monitor_eval_through', '0'), ('monitor_eval_at', 'null');
--- Operator policy: every change is audited and journaled.
+-- Operator policy: every change is audited and journaled. window_days is the searchable window in days (Q-43); its
+-- CHECK is the permitted range, whose top plus the 7-day deletion delay is the 97-day bound.
 CREATE TABLE policy_config (
   key text PRIMARY KEY, value jsonb NOT NULL, version integer NOT NULL DEFAULT 1,
-  changed_by text NOT NULL, changed_at timestamptz NOT NULL DEFAULT now());
+  changed_by text NOT NULL, changed_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (key <> 'window_days' OR value BETWEEN '30' AND '90'));
+-- The only reader of window_days (REQ-F3-03). NULL when the key is missing: reads then show nothing and retention
+-- deletes nothing. Hours, so the length does not depend on the session time zone. In a filter, call it as a scalar
+-- subquery: the planner runs that once per query, a bare call once per row. The body is bound at creation, because a
+-- matview refresh has no search path. Readers need SELECT on policy_config.
+CREATE FUNCTION search_window() RETURNS interval LANGUAGE sql STABLE PARALLEL SAFE
+  RETURN (SELECT make_interval(hours => 24 * value::integer) FROM policy_config WHERE key = 'window_days');
 
 -- ---------------------------------------------------------------- outlets
 CREATE TABLE outlet_registry_versions (
@@ -95,8 +103,7 @@ CREATE TABLE syndication_groups (
   created_at timestamptz NOT NULL DEFAULT now(), group_id uuid PRIMARY KEY,
   canonical_document_id uuid NOT NULL, member_count integer NOT NULL DEFAULT 1);
 CREATE TABLE documents (
-  published_at timestamptz NOT NULL,            -- the window date; admission rejects a stale one (REQ-A1-03)
-  window_expires_at timestamptz NOT NULL,       -- published_at + policy window_days (90)
+  published_at timestamptz NOT NULL,            -- the window date; admission rejects a stale one. No expiry is stored
   crawled_at timestamptz NOT NULL, first_seen_at timestamptz NOT NULL,
   indexed_at timestamptz, modified_at timestamptz, removed_at timestamptz, embed_failed_at timestamptz,
   ingest_seq bigint, simhash64 bigint NOT NULL, origin_offset bigint,
@@ -120,16 +127,14 @@ CREATE TABLE documents (
   publisher_description text,                   -- declared, <= 300 chars: the blurb and the teaser
   rights_signals jsonb,                         -- raw signals with channel and observed_at
   CHECK (content_class = 'fulltext' OR teaser_reason IS NOT NULL),
-  CHECK (status <> 'live' OR ingest_seq IS NOT NULL),
-  CHECK (window_expires_at > published_at));
+  CHECK (status <> 'live' OR ingest_seq IS NOT NULL));
 ALTER TABLE syndication_groups ADD FOREIGN KEY (canonical_document_id) REFERENCES documents
   DEFERRABLE INITIALLY DEFERRED;
 CREATE INDEX syndication_groups_canonical ON syndication_groups (canonical_document_id);
 CREATE UNIQUE INDEX documents_url_key_hash ON documents (url_key_hash);
 CREATE UNIQUE INDEX documents_ingest_seq ON documents (ingest_seq);
-CREATE INDEX documents_published ON documents (published_at) WHERE status = 'live';
+CREATE INDEX documents_published ON documents (published_at);  -- every status: retention reads it
 CREATE INDEX documents_outlet_published ON documents (outlet_id, published_at) WHERE status = 'live';
-CREATE INDEX documents_window_expires ON documents (window_expires_at);
 CREATE INDEX documents_syndication ON documents (syndication_group_id) WHERE syndication_group_id IS NOT NULL;
 CREATE INDEX documents_origin_file ON documents (origin_file_id);
 CREATE INDEX documents_pending ON documents (first_seen_at) WHERE status = 'pending';
@@ -169,7 +174,8 @@ CREATE TABLE embedding_spaces (
   digest bytea NOT NULL UNIQUE);
 CREATE UNIQUE INDEX embedding_spaces_one_active ON embedding_spaces ((true)) WHERE status = 'active';
 -- Narrow scan table: filters plus the binary code. Unfiltered dense queries read all of it. The filter columns of
--- both search tables mirror documents and are written only by sync_search_rows after the first insert.
+-- both search tables mirror documents and are written only by sync_search_rows after the first insert. listable says
+-- only that the document is live: the window is the request's published_at bound (see "read predicates").
 CREATE TABLE search_docs (
   published_at timestamptz NOT NULL,
   document_id uuid PRIMARY KEY REFERENCES documents ON DELETE CASCADE,
@@ -220,8 +226,9 @@ CREATE TABLE suppressions (
   -- Put-back (REQ-B2-17): the WARC location of a removed document, which its own row cannot keep past the purge. A
   -- pointer into the public archive, never content; never kept for a privacy request or a legal order.
   origin_path text, origin_offset bigint, origin_length integer,
-  CHECK (origin_path IS NULL OR (scope IN ('document','url_key') AND origin_offset IS NOT NULL)),
-  CHECK (origin_path IS NULL OR basis NOT IN ('privacy_request','legal_order')),
+  CHECK ((origin_path IS NULL) = (origin_offset IS NULL) AND (origin_length IS NULL OR origin_path IS NOT NULL)),
+  CHECK (origin_path IS NULL OR scope IN ('document','url_key')),
+  CHECK (origin_path IS NULL OR basis NOT IN ('privacy_request','legal_order')),  -- Q-69
   CHECK (CASE WHEN scope IN ('document','url_key') THEN scope_hash IS NOT NULL ELSE scope_host IS NOT NULL END),
   CHECK (scope <> 'host_prefix' OR scope_path_prefix IS NOT NULL),
   CHECK (is_lift = (cardinality(lifts) > 0)));
@@ -269,8 +276,8 @@ CREATE TABLE api_keys (
   name text NOT NULL, scopes text[] NOT NULL, revoked_reason text,
   CHECK (scopes <@ ARRAY['read:documents','summarize:documents','ask:query','read:monitors','write:monitors',
                          'read:usage']),
-  CHECK (revoked_reason IN ('user','operator','leak_github','leak_reported','leak_url','account_deleted',
-                            'rotation_end')));
+  CHECK (revoked_reason IN ('user','operator','leak_github','leak_reported','leak_url','leak_http',
+                            'account_deleted','rotation_end')));
 CREATE INDEX api_keys_account ON api_keys (account_id);
 CREATE TABLE console_sessions (
   created_at timestamptz NOT NULL DEFAULT now(), last_seen_at timestamptz NOT NULL DEFAULT now(),
@@ -411,12 +418,15 @@ CREATE TABLE ops_journal (
 CREATE INDEX ops_journal_unmirrored ON ops_journal (seq) WHERE mirrored_at IS NULL;
 
 -- ---------------------------------------------------------------- read predicates
--- Candidate generation filters on search_docs.listable and search_text.listable; hydration re-checks here.
+-- A request reads now() - search_window() once, with the ingest clock, and bounds published_at with it in every query
+-- on search_docs and search_text, beside listable. Hydration and reads by id re-check here. window_expires_at is the
+-- API field, computed and never stored.
 CREATE VIEW listable_documents AS
-  SELECT d.* FROM documents d WHERE d.status = 'live' AND d.window_expires_at > now();
+  SELECT d.*, d.published_at + (SELECT search_window()) AS window_expires_at FROM documents d
+  WHERE d.status = 'live' AND d.published_at > now() - (SELECT search_window());
 CREATE VIEW llm_eligible_documents AS
   SELECT d.*, t.body FROM documents d JOIN outlets o USING (outlet_id) JOIN document_texts t USING (document_id)
-  WHERE d.status = 'live' AND d.window_expires_at > now() AND d.content_class = 'fulltext'
+  WHERE d.status = 'live' AND d.published_at > now() - (SELECT search_window()) AND d.content_class = 'fulltext'
     AND d.ai_input = 'allow' AND o.rights_class = 'llm_input_ok' AND NOT o.summary_disabled AND NOT o.crawl_blocked;
 CREATE MATERIALIZED VIEW outlet_window_stats AS
   SELECT outlet_id, count(*)::integer AS document_count, max(published_at) AS newest_published_at
@@ -424,7 +434,8 @@ CREATE MATERIALIZED VIEW outlet_window_stats AS
 CREATE UNIQUE INDEX outlet_window_stats_pk ON outlet_window_stats (outlet_id);
 
 -- ---------------------------------------------------------------- the one writer of listable (REQ-C2-11)
--- Call it in the transaction that changes a document's status, rights, window, outlet or group.
+-- Call it in the transaction that changes a document's status, rights, publication date, outlet or group. The window
+-- is not mirrored: a change of window_days writes no row here.
 CREATE FUNCTION sync_search_rows(ids uuid[]) RETURNS integer LANGUAGE plpgsql AS $$
 DECLARE n integer;
 BEGIN
@@ -432,28 +443,27 @@ BEGIN
      SET outlet_id = d.outlet_id, published_at = d.published_at, syndication_group_id = d.syndication_group_id,
          is_group_canonical = d.is_group_canonical, ai_input = (d.ai_input = 'allow'),
          teaser_only = (d.content_class = 'teaser_only'),
-         listable = (d.status = 'live' AND d.window_expires_at > now())
+         listable = (d.status = 'live')
     FROM documents d
    WHERE d.document_id = ANY (ids) AND s.document_id = d.document_id
      AND (s.outlet_id, s.published_at, s.syndication_group_id, s.is_group_canonical, s.ai_input, s.teaser_only,
           s.listable) IS DISTINCT FROM
          (d.outlet_id, d.published_at, d.syndication_group_id, d.is_group_canonical, d.ai_input = 'allow',
-          d.content_class = 'teaser_only', d.status = 'live' AND d.window_expires_at > now());
+          d.content_class = 'teaser_only', d.status = 'live');
   GET DIAGNOSTICS n = ROW_COUNT;
   UPDATE search_text s
      SET outlet_id = d.outlet_id, published_at = d.published_at, syndication_group_id = d.syndication_group_id,
          is_group_canonical = d.is_group_canonical,
-         listable = (d.status = 'live' AND d.window_expires_at > now())
+         listable = (d.status = 'live')
     FROM documents d
    WHERE d.document_id = ANY (ids) AND s.document_id = d.document_id
      AND (s.outlet_id, s.published_at, s.syndication_group_id, s.is_group_canonical, s.listable) IS DISTINCT FROM
-         (d.outlet_id, d.published_at, d.syndication_group_id, d.is_group_canonical,
-          d.status = 'live' AND d.window_expires_at > now());
+         (d.outlet_id, d.published_at, d.syndication_group_id, d.is_group_canonical, d.status = 'live');
   RETURN n;
 END $$;
 
 -- The one deleter of documents, for retention and for the removal purge. Dependent rows cascade. A group whose
--- canonical document leaves gets the earliest surviving member; an empty group is deleted.
+-- canonical document leaves gets the earliest surviving member, one inside the window first; an empty group is deleted.
 CREATE FUNCTION purge_documents(ids uuid[]) RETURNS integer LANGUAGE plpgsql AS $$
 DECLARE n integer; groups uuid[]; heirs uuid[];
 BEGIN
@@ -463,7 +473,8 @@ BEGIN
     SELECT DISTINCT ON (d.syndication_group_id) d.syndication_group_id AS gid, d.document_id
       FROM documents d JOIN syndication_groups g ON g.group_id = d.syndication_group_id
      WHERE g.group_id = ANY (groups) AND g.canonical_document_id = ANY (ids) AND d.document_id <> ALL (ids)
-     ORDER BY d.syndication_group_id, (d.status = 'removed'), d.published_at, d.crawled_at, d.document_id
+     ORDER BY d.syndication_group_id, (d.status = 'removed'), d.published_at <= now() - (SELECT search_window()),
+              d.published_at, d.crawled_at, d.document_id
   ), g AS (
     UPDATE syndication_groups s SET canonical_document_id = heir.document_id FROM heir WHERE s.group_id = heir.gid)
   SELECT array_agg(document_id) INTO heirs FROM heir;

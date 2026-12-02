@@ -1,0 +1,483 @@
+id,level,stage,disposition,governing_note,amended_by,owner_part,section,amendment
+REQ-A1-01,MUST,M0,live,01_A1_cc-news-ground-truth.md,,04,4.3,
+REQ-A1-02,MUST,M0,live,01_A1_cc-news-ground-truth.md,,04,4.5,
+REQ-A1-03,MUST,M0,amended,01_A1_cc-news-ground-truth.md,08_C3 D6; 17_F2 X7; 18_F3,04,4.7,evidence order and date rungs of 08_C3 D6; an implausible rung is skipped; admission uses window_days
+REQ-A1-04,MUST,M0,amended,01_A1_cc-news-ground-truth.md,08_C3 D7; REQ-C3-23,04,4.8,og:url fallback dropped
+REQ-A1-05,MUST,M0,live,01_A1_cc-news-ground-truth.md,,04,4.11,
+REQ-A1-06,MUST,M0,amended,01_A1_cc-news-ground-truth.md,08_C3 D8,04,4.9,simhash over the ported Episteme prose shingles
+REQ-A1-07,MUST,M0,amended,01_A1_cc-news-ground-truth.md,Q-34; 08_C3 D9,04,4.10,"TDMRep recorded only; enforced signals are ai-input=no, RSL prohibition and page noai"
+REQ-A1-08,SHOULD,spec,amended,01_A1_cc-news-ground-truth.md,REQ-C3-22; REQ-C1-28; 13_D2 D1,04,4.1,"11,800 documents a day and the 1.06 M corpus replace the central values"
+REQ-A1-09,SHOULD,M4b,live,01_A1_cc-news-ground-truth.md,,04,4.1,
+REQ-A1-10,SHOULD,M0,live,01_A1_cc-news-ground-truth.md,,04,4.13,
+REQ-A2-01,MUST,M0,live,02_A2_us-outlet-scope.md,,02,2.4,
+REQ-A2-02,MUST,M0,live,02_A2_us-outlet-scope.md,,02,2.4,
+REQ-A2-03,MUST,M0,live,02_A2_us-outlet-scope.md,,02,2.5,
+REQ-A2-04,MUST,M3,live,02_A2_us-outlet-scope.md,,02,2.5,
+REQ-A2-05,MUST,M0,amended,02_A2_us-outlet-scope.md,Q-42; 08_C3 D9,02,2.5,registry evidence and page or header signals only; no robots fetch
+REQ-A2-06,SHOULD,void,void,02_A2_us-outlet-scope.md,Q-42; 08_C3; 15_E1 D2,02,2.4,no robots fetcher in this product; robots evidence is frozen in the registry (REQ-A2-09)
+REQ-A2-07,SHOULD,M0,amended,02_A2_us-outlet-scope.md,Q-42; 08_C3 D9,02,2.4,"crawl_blocked comes from the registry evidence, not a current robots read"
+REQ-A2-08,SHOULD,void,void,02_A2_us-outlet-scope.md,Q-51; 18_F3,02,2.4,no candidate-outlet report; the registry is frozen
+REQ-A2-09,MUST,M0,live,02_A2_us-outlet-scope.md,,02,2.5,
+REQ-A2-10,SHOULD,M0,amended,02_A2_us-outlet-scope.md,15_E1 D2,02,2.4,re-staged spec to M0
+REQ-A3-01,MUST,M0,live,03_A3_harvest.md,,04,4.8,
+REQ-A3-02,MUST,M0,amended,03_A3_harvest.md,08_C3 D8,04,4.9,"rung 3 cross-outlet only, guard rules, review pairs recorded"
+REQ-A3-03,MUST,M1,live,03_A3_harvest.md,,04,4.15,
+REQ-A3-04,MUST,M1,amended,03_A3_harvest.md,09_C4 D2; 17_F2 X28; 18_F3,04,4.15,Ask re-run filters ai_input and teaser-only inside the candidate query; the window is window_days at query time
+REQ-A3-05,SHOULD,M1,live,03_A3_harvest.md,,04,4.15,
+REQ-A3-06,MUST,M1,live,03_A3_harvest.md,,04,4.15,
+REQ-A3-07,MUST,M1,live,03_A3_harvest.md,,04,4.15,
+REQ-A3-08,SHOULD,M0,live,03_A3_harvest.md,,04,4.9,
+REQ-A3-09,MUST,M0,amended,03_A3_harvest.md,Q-34; Q-42; 08_C3 D9,04,4.10,"per-page and registry signals only; TDMRep and use= recorded, not enforced"
+REQ-A3-10,MUST,M3,live,03_A3_harvest.md,,04,4.15,
+REQ-A3-11,MUST,M1,amended,03_A3_harvest.md,15_E1 D2; Q-40,04,4.15,re-staged M2 to M1; the ceiling changes only by operator ruling
+REQ-A3-12,MUST,M3,live,03_A3_harvest.md,,04,4.15,
+REQ-A3-13,MUST,M3,live,03_A3_harvest.md,,04,4.15,
+REQ-A3-14,MUST,M3,live,03_A3_harvest.md,,04,4.15,
+REQ-A3-15,MUST,M3,live,03_A3_harvest.md,,04,4.15,
+REQ-A3-16,MUST,M3,amended,03_A3_harvest.md,15_E1 D2; Q-65; 17_F2,04,4.15,re-staged M4 to M3; store per REQ-F2-09
+REQ-A3-17,MUST,M0,live,03_A3_harvest.md,,04,4.2,
+REQ-A3-18,MUST,M4a,live,03_A3_harvest.md,,04,4.15,
+REQ-A3-19,MUST,M4a,live,03_A3_harvest.md,,04,4.15,
+REQ-A3-20,MUST,M1,live,03_A3_harvest.md,,04,4.15,
+REQ-A3-21,SHOULD,M1,live,03_A3_harvest.md,,04,4.15,
+REQ-A3-22,MUST,M4a,amended,03_A3_harvest.md,10_C5 D14,04,4.15,"compact text in content, the /v1 body in structuredContent"
+REQ-A3-23,MUST,M4b,live,03_A3_harvest.md,,04,4.15,
+REQ-A3-24,SHOULD,M1,live,03_A3_harvest.md,,04,4.15,
+REQ-A3-25,MUST,M0,amended,03_A3_harvest.md,08_C3 D6; 17_F2 X7,04,4.7,crawl-date basis; published_at is never null and is the window date
+REQ-A3-26,SHOULD,M1,amended,03_A3_harvest.md,15_E1 D2; 18_F3,04,4.15,"re-staged spec to M1; calibration against a model-labelled reference, human-equivalence test void"
+REQ-A3-27,MUST,M4c,live,03_A3_harvest.md,,04,4.15,
+REQ-A3-28,SHOULD,M0,live,03_A3_harvest.md,,04,4.6,
+REQ-A3-29,MUST,M0,amended,03_A3_harvest.md,15_E1 D2,04,4.2,re-staged spec to M0
+REQ-A3-30,SHOULD,M2,live,03_A3_harvest.md,,04,4.15,
+REQ-B1-01,MUST,M1,live,04_B1_api-contract.md,,01,1.2,
+REQ-B1-02,MUST,M1,amended,04_B1_api-contract.md,17_F2 D1,01,1.3,key is esk_ + 43 base62 + 6-character checksum
+REQ-B1-03,MUST,M1,live,04_B1_api-contract.md,,01,1.3,
+REQ-B1-04,MUST,M1,live,04_B1_api-contract.md,,01,1.4,
+REQ-B1-05,MUST,M1,amended,04_B1_api-contract.md,16_F1,01,1.7,covers every non-2xx response made by the application; proxy-made responses per 16_F1 D6
+REQ-B1-06,MUST,M1,live,04_B1_api-contract.md,,01,1.4,
+REQ-B1-07,MUST,M1,live,04_B1_api-contract.md,,01,1.4,
+REQ-B1-08,MUST,M1,live,04_B1_api-contract.md,,01,1.6,
+REQ-B1-09,MUST,M1,live,04_B1_api-contract.md,,01,1.6,
+REQ-B1-10,MUST,M1,live,04_B1_api-contract.md,,01,1.5,
+REQ-B1-11,MUST,M1,live,04_B1_api-contract.md,,01,1.5,
+REQ-B1-12,MUST,M1,live,04_B1_api-contract.md,,01,1.5,
+REQ-B1-13,MUST,M1,live,04_B1_api-contract.md,,01,1.4,
+REQ-B1-14,MUST,M1,live,04_B1_api-contract.md,,01,1.4,
+REQ-B1-15,MUST,M1,amended,04_B1_api-contract.md,05_B2 D2; 09_C4 D6,01,1.9,guard length k = 10
+REQ-B1-16,MUST,M1,amended,04_B1_api-contract.md,Q-22; Q-40,01,1.9,flag is the policy_config key display_publisher_description; off until a later operator ruling
+REQ-B1-17,MUST,M3,amended,04_B1_api-contract.md,"05_B2 D2; 09_C4 D6, D11",01,1.9,k = 10 against body and description of every pack document; negative results cached
+REQ-B1-18,MUST,M3,amended,04_B1_api-contract.md,O1,01,1.9,stage M2 to M3: the acceptance needs the fake LLM client
+REQ-B1-19,MUST,M2,live,04_B1_api-contract.md,,01,1.10,
+REQ-B1-20,MUST,M1,amended,04_B1_api-contract.md,07_C2 D12; 13_D2 D9,01,1.10,no sections filter; frozen set lives 30 minutes
+REQ-B1-21,SHOULD,M1,live,04_B1_api-contract.md,,01,1.10,
+REQ-B1-22,MUST,M1,live,04_B1_api-contract.md,,01,1.10,
+REQ-B1-23,MUST,M2,live,04_B1_api-contract.md,,01,1.10,
+REQ-B1-24,MUST,M2,live,04_B1_api-contract.md,,01,1.10,
+REQ-B1-25,MUST,M3,amended,04_B1_api-contract.md,09_C4 OQ3,01,1.11,409 reason not_summarizable; negative caching
+REQ-B1-26,MUST,M3,amended,04_B1_api-contract.md,09_C4 OQ3,01,1.11,"max_documents default 6, maximum 8; refusal reason model_declined; notice teaser-only-excluded"
+REQ-B1-27,MUST,M3,amended,04_B1_api-contract.md,09_C4 OQ3; 16_F1 D6,01,1.11,mid-stream model_declined retraction; 90 s deadline
+REQ-B1-28,MUST,M3,live,04_B1_api-contract.md,,01,1.11,
+REQ-B1-29,MUST,M1,amended,04_B1_api-contract.md,11_C6 D14,01,1.10,home_jurisdiction is a Jurisdiction object
+REQ-B1-30,MUST,M4a,amended,04_B1_api-contract.md,10_C5 section 5,01,1.12,"dry run, monitors_global, ping re-activation, no sections"
+REQ-B1-31,MUST,M4a,amended,04_B1_api-contract.md,"10_C5 D9, section 5",01,1.12,match_seq cursor; score nullable; match_basis
+REQ-B1-32,MUST,M4a,amended,04_B1_api-contract.md,"10_C5 D5 to D7, section 5",01,1.12,"delivery headers, retry ladder, monitor.ping, notices in payload"
+REQ-B1-33,MUST,M3,amended,04_B1_api-contract.md,11_C6 D8; 13_D2 D5,01,1.13,daily quotas and monitors_active; rate_minute only in Episteme-Quota
+REQ-B1-34,MUST,M3,amended,04_B1_api-contract.md,18_F3; Q-55; 09_C4 D13,01,1.13,"ask_daily 3, summary_daily 10; every Ask turn takes one search_daily unit"
+REQ-B1-35,MUST,M3,amended,04_B1_api-contract.md,13_D2 D5; 11_C6 D6,01,1.13,rerank_daily appears only when it bites; rate_minute from the GCRA state
+REQ-B1-36,MUST,M3,amended,04_B1_api-contract.md,17_F2; Q-65,01,1.8,"24 h store, purged and disclosed; webhook secrets re-derived on replay"
+REQ-B1-37,MUST,M3,amended,04_B1_api-contract.md,11_C6 D7; O1,01,1.13,rebuild within the stated drift bound; rebuild rules for Ask and rerank_daily in the decision register
+REQ-B1-38,MUST,M4a,live,04_B1_api-contract.md,,01,1.14,
+REQ-B1-39,MUST,M4a,amended,04_B1_api-contract.md,10_C5 D14,01,1.14,compact content grammar; no resource_link in lists
+REQ-B1-40,SHOULD,M4a,live,04_B1_api-contract.md,,01,1.14,
+REQ-B1-41,SHOULD,M4a,live,04_B1_api-contract.md,,01,1.14,
+REQ-B1-42,MUST,M4a,live,04_B1_api-contract.md,,01,1.14,
+REQ-B1-43,MUST,M1,amended,04_B1_api-contract.md,15_E1 D2,01,1.2,re-staged spec to M1
+REQ-B1-44,MUST,M1,live,04_B1_api-contract.md,,01,1.3,
+REQ-B1-45,MUST,M4c,live,04_B1_api-contract.md,,01,1.13,
+REQ-B2-01,MUST,M1,live,05_B2_content-legal-policy.md,,02,2.1,
+REQ-B2-02,MUST,M1,live,05_B2_content-legal-policy.md,,02,2.1,
+REQ-B2-03,MUST,M1,live,05_B2_content-legal-policy.md,,02,2.1,
+REQ-B2-04,MUST,M3,amended,05_B2_content-legal-policy.md,09_C4 D6,02,2.2,guard also covers the description of every pack document
+REQ-B2-05,MUST,M3,live,05_B2_content-legal-policy.md,,02,2.3,
+REQ-B2-06,MUST,M1,amended,05_B2_content-legal-policy.md,Q-22; Q-40,02,2.3,"Q-22 is ruled: built, guarded and off"
+REQ-B2-07,MUST,M0,live,05_B2_content-legal-policy.md,,02,2.5,
+REQ-B2-08,MUST,void,void,05_B2_content-legal-policy.md,Q-42; 08_C3; 15_E1 D2,02,2.5,no robots or tdmrep fetcher; the explicit registry class governs (REQ-C1-10)
+REQ-B2-09,MUST,M0,amended,05_B2_content-legal-policy.md,Q-34; 08_C3 D9,02,2.5,"TDMRep, use= and ai-train recorded only"
+REQ-B2-10,MUST,M3,live,05_B2_content-legal-policy.md,,02,2.5,
+REQ-B2-11,MUST,void,void,05_B2_content-legal-policy.md,Q-35; Q-63; 15_E1 D2; 18_F3,02,2.5,denied documents are embedded and reranked; the gate covers Claude and evaluation vendors only
+REQ-B2-12,MUST,M0,amended,05_B2_content-legal-policy.md,Q-34; 08_C3 D9,02,2.5,search=no is enforced; use=immediate is recorded only
+REQ-B2-13,MUST,M0,amended,05_B2_content-legal-policy.md,Q-42; 08_C3 D9,02,2.5,"crawl_blocked from registry evidence or a publisher request, never a robots read"
+REQ-B2-14,MUST,M0,live,05_B2_content-legal-policy.md,,02,2.5,
+REQ-B2-15,MUST,M0,live,05_B2_content-legal-policy.md,,02,2.6,
+REQ-B2-16,MUST,M0,live,05_B2_content-legal-policy.md,,02,2.7,
+REQ-B2-17,SHOULD,M0,amended,05_B2_content-legal-policy.md,17_F2 X23; Q-69,02,2.7,the suppression keeps the WARC pointer except for privacy and legal orders
+REQ-B2-18,MUST,M1,live,05_B2_content-legal-policy.md,,02,2.8,
+REQ-B2-19,MUST,M1,live,05_B2_content-legal-policy.md,,02,2.8,
+REQ-B2-20,MUST,M1,amended,05_B2_content-legal-policy.md,17_F2; Q-69,02,2.8,"the WARC pointer may remain, except for privacy requests and legal orders"
+REQ-B2-21,MUST,M4b,live,05_B2_content-legal-policy.md,,02,2.9,
+REQ-B2-22,MUST,M4b,live,05_B2_content-legal-policy.md,,02,2.9,
+REQ-B2-23,MUST,M4c,amended,05_B2_content-legal-policy.md,15_E1 D2,02,2.9,re-staged spec to M4c
+REQ-B2-24,MUST,M4b,live,05_B2_content-legal-policy.md,,02,2.14,
+REQ-B2-25,MUST,M4b,amended,05_B2_content-legal-policy.md,16_F1 D12; 18_F3 (REQ-F3-20); Q-65; Q-72,02,2.14,"processors GCP, Anthropic, Voyage, GitHub; block-list, idempotency and snapshot disclosures; evaluation vendors"
+REQ-B2-26,MUST,M1,amended,05_B2_content-legal-policy.md,15_E1 D2; 08_C3 D10,02,2.10,re-staged spec to M1; date key is voyage_training_opt_out_at
+REQ-B2-27,MUST,M3,amended,05_B2_content-legal-policy.md,12_D1 D5,02,2.10,"allow-list enforced in the pinned outbound clients, not on the VM firewall"
+REQ-B2-28,MUST,M4b,live,05_B2_content-legal-policy.md,,02,2.11,
+REQ-B2-29,MUST,M4b,live,05_B2_content-legal-policy.md,,02,2.11,
+REQ-B2-30,MUST,M1,amended,05_B2_content-legal-policy.md,15_E1 D2; 18_F3,02,2.12,"re-staged M0 to M1; window_days, deletion within 7 days of expiry"
+REQ-B2-31,MUST,M1,amended,05_B2_content-legal-policy.md,Q-65; Q-72,02,2.12,"the 24 h idempotency store is the second, disclosed store of query text"
+REQ-B2-32,MUST,M4c,amended,05_B2_content-legal-policy.md,15_E1 D2,02,2.12,re-staged M1 to M4c
+REQ-B2-33,MUST,M3,live,05_B2_content-legal-policy.md,,02,2.13,
+REQ-B2-34,MUST,M3,live,05_B2_content-legal-policy.md,,02,2.13,
+REQ-B2-35,SHOULD,M3,live,05_B2_content-legal-policy.md,,02,2.13,
+REQ-B2-36,MUST,M4b,live,05_B2_content-legal-policy.md,,02,2.9,
+REQ-B2-37,MUST,M1,live,05_B2_content-legal-policy.md,,02,2.1,
+REQ-B2-38,MUST,M3,live,05_B2_content-legal-policy.md,,02,2.10,
+REQ-B2-39,SHOULD,M4b,live,05_B2_content-legal-policy.md,,02,2.9,
+REQ-B2-40,MAY,M4b,live,05_B2_content-legal-policy.md,,02,2.9,
+REQ-B2-41,MUST,M0,amended,05_B2_content-legal-policy.md,15_E1 D2,02,2.5,re-staged spec to M0
+REQ-B2-42,MUST,M1,live,05_B2_content-legal-policy.md,,02,2.1,
+REQ-B2-43,SHOULD,M4b,live,05_B2_content-legal-policy.md,,02,2.14,
+REQ-B2-44,MUST,M4b,live,05_B2_content-legal-policy.md,,02,2.11,
+REQ-C1-01,MUST,M0,amended,06_C1_architecture-data-model.md,"12_D1 D10, D12",03,3.1,api becomes api_blue and api_green; journald log driver
+REQ-C1-02,MUST,M0,live,06_C1_architecture-data-model.md,,03,3.1,
+REQ-C1-03,MUST,M0,amended,17_F2_migration-0001.md,17_F2; Q-62,03,3.2,the schema is 0001_init.sql
+REQ-C1-04,MUST,M0,live,06_C1_architecture-data-model.md,,03,3.3,
+REQ-C1-05,MUST,M0,live,06_C1_architecture-data-model.md,,03,3.3,
+REQ-C1-06,MUST,M1,live,06_C1_architecture-data-model.md,,03,3.4,
+REQ-C1-07,MUST,M1,live,06_C1_architecture-data-model.md,,03,3.4,
+REQ-C1-08,MUST,M1,amended,17_F2_migration-0001.md,17_F2; 18_F3,03,3.5,named relations; listable plus the query-time window bound; views re-check at hydration
+REQ-C1-09,MUST,M0,live,06_C1_architecture-data-model.md,,03,3.5,
+REQ-C1-10,MUST,M0,live,06_C1_architecture-data-model.md,,03,3.5,
+REQ-C1-11,MUST,M0,live,06_C1_architecture-data-model.md,,03,3.8,
+REQ-C1-12,MUST,void,void,06_C1_architecture-data-model.md,17_F2,03,3.6,embeddings are not partitioned; replaced by REQ-F2-04
+REQ-C1-13,MUST,M1,amended,17_F2_migration-0001.md,17_F2 X7; 18_F3,03,3.5,window_days read at query time; no stored expiry; bad dates rejected at admission
+REQ-C1-14,MUST,M1,amended,06_C1_architecture-data-model.md,17_F2,03,3.6,purge_documents within 24 h
+REQ-C1-15,MUST,M3,live,06_C1_architecture-data-model.md,,03,3.9,
+REQ-C1-16,MUST,M3,amended,06_C1_architecture-data-model.md,11_C6 D7; O1,03,3.9,rebuild within the drift bound; rebuild rules for Ask and rerank_daily in the decision register
+REQ-C1-17,MUST,M4c,amended,06_C1_architecture-data-model.md,11_C6; 12_D1 D11; 17_F2,03,3.11,legal_requests joins the journal; bucket lifecycle 13 days
+REQ-C1-18,MUST,M4c,amended,06_C1_architecture-data-model.md,11_C6 D7,03,3.11,the gate also rebuilds the current day's counters
+REQ-C1-19,MUST,M4c,live,06_C1_architecture-data-model.md,,03,3.11,
+REQ-C1-20,MUST,M0,amended,06_C1_architecture-data-model.md,15_E1 D2,03,3.12,re-staged spec to M0
+REQ-C1-21,MUST,M0,amended,06_C1_architecture-data-model.md,"15_E1 D2, D16",03,3.12,re-staged spec to M0; E-5 joins the prerequisites (REQ-E1-15)
+REQ-C1-22,MUST,M1,amended,06_C1_architecture-data-model.md,17_F2 D3,03,3.2,no partition functions; roles granted in migration 0002
+REQ-C1-23,MUST,M1,amended,06_C1_architecture-data-model.md,13_D2 D9; 17_F2,03,3.4,frozen sets expire after 30 minutes
+REQ-C1-24,MUST,M3,amended,06_C1_architecture-data-model.md,09_C4 D11,03,3.9,negative states unsummarizable and failed
+REQ-C1-25,MUST,M4a,amended,06_C1_architecture-data-model.md,10_C5 D2; 17_F2 X8,03,3.9,the sweep cursor is instance_state.monitor_eval_through
+REQ-C1-26,SHOULD,M0,live,06_C1_architecture-data-model.md,,03,3.7,
+REQ-C1-27,MUST,M0,amended,06_C1_architecture-data-model.md,17_F2; Q-65,03,3.7,"query text in monitors.q and, for 24 h, idempotency_records.response"
+REQ-C1-28,SHOULD,spec,amended,06_C1_architecture-data-model.md,18_F3,03,3.13,worksheet with the window ladder; hot set at most 4.0 GB
+REQ-C1-29,MUST,M4c,live,06_C1_architecture-data-model.md,,03,3.13,
+REQ-C1-30,MUST,M4c,amended,16_F1_edge-without-cloudflare.md,15_E1 D2; 16_F1,03,3.1,"re-staged M1 to M4c; Let's Encrypt certificate, client-sent forwarding headers discarded"
+REQ-C2-01,MUST,M0,amended,17_F2_migration-0001.md,17_F2 X5,05,5.1,pg_stat_statements is also installed
+REQ-C2-02,MUST,M1,amended,17_F2_migration-0001.md,17_F2 X1 to X6,05,5.1,tables are those of 0001
+REQ-C2-03,MUST,M1,amended,07_C2_retrieval-ranking.md,17_F2 X1,05,5.2,column names of 0001; behaviour unchanged
+REQ-C2-04,MUST,M1,live,07_C2_retrieval-ranking.md,,05,5.2,
+REQ-C2-05,MUST,M1,live,07_C2_retrieval-ranking.md,,05,5.2,
+REQ-C2-06,MUST,M1,live,07_C2_retrieval-ranking.md,,05,5.2,
+REQ-C2-07,MUST,M0,live,07_C2_retrieval-ranking.md,,05,5.3,
+REQ-C2-08,MUST,M1,amended,07_C2_retrieval-ranking.md,17_F2 X1,05,5.3,column names of 0001; behaviour unchanged
+REQ-C2-09,MUST,M1,live,07_C2_retrieval-ranking.md,,05,5.3,
+REQ-C2-10,MUST,M1,live,07_C2_retrieval-ranking.md,,05,5.4,
+REQ-C2-11,MUST,M1,amended,07_C2_retrieval-ranking.md,17_F2 (as amended); 18_F3,05,5.1,"listable means live only; window expiry is a query-time bound, not a flag write"
+REQ-C2-12,MUST,M1,amended,07_C2_retrieval-ranking.md,17_F2 X1,05,5.5,column names of 0001; behaviour unchanged
+REQ-C2-13,MUST,M1,live,07_C2_retrieval-ranking.md,,05,5.6,
+REQ-C2-14,SHOULD,M1,live,07_C2_retrieval-ranking.md,,05,5.6,
+REQ-C2-15,MUST,M1,live,07_C2_retrieval-ranking.md,,05,5.6,
+REQ-C2-16,MUST,M1,amended,07_C2_retrieval-ranking.md,13_D2 D5; 18_F3 D3,05,5.11,voyage_day pacing; rerank yields first
+REQ-C2-17,MUST,M1,live,07_C2_retrieval-ranking.md,,05,5.7,
+REQ-C2-18,MUST,M2,amended,07_C2_retrieval-ranking.md,17_F2 X1,05,5.8,column names of 0001; behaviour unchanged
+REQ-C2-19,MUST,M1,live,07_C2_retrieval-ranking.md,,05,5.2,
+REQ-C2-20,MUST,M1,live,07_C2_retrieval-ranking.md,,05,5.7,
+REQ-C2-21,MUST,M1,amended,07_C2_retrieval-ranking.md,15_E1 D2,05,5.10,re-staged spec to M1
+REQ-C2-22,MUST,M3,amended,07_C2_retrieval-ranking.md,09_C4 D2; 17_F2 X28,05,5.9,teaser-only documents excluded in the re-run and at hydration
+REQ-C2-23,SHOULD,M4c,live,07_C2_retrieval-ranking.md,,05,5.12,
+REQ-C2-24,SHOULD,M1,live,07_C2_retrieval-ranking.md,,05,5.3,
+REQ-C2-25,MUST,M1,live,07_C2_retrieval-ranking.md,,05,5.7,
+REQ-C2-26,SHOULD,M4c,live,07_C2_retrieval-ranking.md,,05,5.12,
+REQ-C2-27,MUST,M0,live,07_C2_retrieval-ranking.md,,05,5.3,
+REQ-C2-28,SHOULD,M3,live,07_C2_retrieval-ranking.md,,05,5.6,
+REQ-C3-01,MUST,M0,live,08_C3_ingest-pipeline.md,,04,4.2,
+REQ-C3-02,MUST,M0,live,08_C3_ingest-pipeline.md,,04,4.3,
+REQ-C3-03,MUST,M0,live,08_C3_ingest-pipeline.md,,04,4.4,
+REQ-C3-04,MUST,M0,amended,08_C3_ingest-pipeline.md,Q-51,04,4.5,outcomes are counted; no candidate ledger
+REQ-C3-05,MUST,M0,amended,08_C3_ingest-pipeline.md,18_F3,04,4.5,the stale bound is window_days
+REQ-C3-06,SHOULD,void,void,08_C3_ingest-pipeline.md,Q-51; 17_F2; 18_F3,04,4.5,"no candidate ledger, report or late admission"
+REQ-C3-07,MUST,M0,live,08_C3_ingest-pipeline.md,,04,4.6,
+REQ-C3-08,MUST,M0,live,08_C3_ingest-pipeline.md,,04,4.6,
+REQ-C3-09,MUST,M0,live,08_C3_ingest-pipeline.md,,04,4.6,
+REQ-C3-10,MUST,M0,live,08_C3_ingest-pipeline.md,,04,4.7,
+REQ-C3-11,MUST,M0,live,08_C3_ingest-pipeline.md,,04,4.8,
+REQ-C3-12,MUST,M0,live,08_C3_ingest-pipeline.md,,04,4.9,
+REQ-C3-13,MUST,M0,live,08_C3_ingest-pipeline.md,,04,4.10,
+REQ-C3-14,MUST,M0,live,08_C3_ingest-pipeline.md,,04,4.10,
+REQ-C3-15,MUST,M1,amended,08_C3_ingest-pipeline.md,13_D2 (REQ-D2-14); 17_F2 X2,04,4.12,512-token lead replaces template t1; writes doc_embeddings
+REQ-C3-16,MUST,M0,live,08_C3_ingest-pipeline.md,,04,4.13,
+REQ-C3-17,MUST,M0,amended,08_C3_ingest-pipeline.md,Q-51,04,4.13,no candidate counter
+REQ-C3-18,MUST,M4c,live,08_C3_ingest-pipeline.md,,04,4.14,
+REQ-C3-19,MUST,M4c,live,08_C3_ingest-pipeline.md,,04,4.14,
+REQ-C3-20,SHOULD,M1,live,08_C3_ingest-pipeline.md,,04,4.3,
+REQ-C3-21,SHOULD,M0,amended,08_C3_ingest-pipeline.md,15_E1 D2,04,4.5,re-staged spec to M0
+REQ-C3-22,MUST,spec,amended,08_C3_ingest-pipeline.md,13_D2 (REQ-D2-14),04,4.1,349 embedding tokens a document
+REQ-C3-23,MUST,spec,live,08_C3_ingest-pipeline.md,,04,4.10,
+REQ-C3-24,SHOULD,M1,amended,08_C3_ingest-pipeline.md,17_F2 X23; Q-51,04,4.11,reads suppressions.origin_* for removed documents; no late admission
+REQ-C4-01,MUST,M3,live,09_C4_llm-features.md,,06,6.1,
+REQ-C4-02,MUST,M3,live,09_C4_llm-features.md,,06,6.1,
+REQ-C4-03,MUST,M3,live,09_C4_llm-features.md,,06,6.2,
+REQ-C4-04,MUST,M3,live,09_C4_llm-features.md,,06,6.2,
+REQ-C4-05,MUST,M3,live,09_C4_llm-features.md,,06,6.3,
+REQ-C4-06,MUST,M3,live,09_C4_llm-features.md,,06,6.1,
+REQ-C4-07,MUST,M3,live,09_C4_llm-features.md,,06,6.4,
+REQ-C4-08,MUST,M3,live,09_C4_llm-features.md,,06,6.5,
+REQ-C4-09,MUST,M3,live,09_C4_llm-features.md,,06,6.5,
+REQ-C4-10,MUST,M3,live,09_C4_llm-features.md,,06,6.6,
+REQ-C4-11,MUST,M3,live,09_C4_llm-features.md,,06,6.6,
+REQ-C4-12,MUST,M3,live,09_C4_llm-features.md,,06,6.7,
+REQ-C4-13,MUST,M3,live,09_C4_llm-features.md,,06,6.7,
+REQ-C4-14,MUST,M3,live,09_C4_llm-features.md,,06,6.8,
+REQ-C4-15,MUST,M3,live,09_C4_llm-features.md,,06,6.8,
+REQ-C4-16,MUST,M3,live,09_C4_llm-features.md,,06,6.9,
+REQ-C4-17,MUST,M3,amended,09_C4_llm-features.md,17_F2 X15,06,6.9,route is spend_calls.feature
+REQ-C4-18,MUST,M3,live,09_C4_llm-features.md,,06,6.1,
+REQ-C4-19,MUST,M3,amended,09_C4_llm-features.md,18_F3; Q-55,06,6.10,3 and 10 are the ruled values
+REQ-C4-20,MUST,M3,live,09_C4_llm-features.md,,06,6.10,
+REQ-C4-21,MUST,M3,live,09_C4_llm-features.md,,06,6.10,
+REQ-C4-22,MUST,M4c,live,09_C4_llm-features.md,,06,6.10,
+REQ-C4-23,MUST,M3,live,09_C4_llm-features.md,,06,6.11,
+REQ-C4-24,MUST,M3,live,09_C4_llm-features.md,,06,6.11,
+REQ-C4-25,SHOULD,M4c,live,09_C4_llm-features.md,,06,6.13,
+REQ-C4-26,MUST,M3,live,09_C4_llm-features.md,,06,6.6,
+REQ-C4-27,MUST,M3,live,09_C4_llm-features.md,,06,6.13,
+REQ-C4-28,MUST,M3,live,09_C4_llm-features.md,,06,6.13,
+REQ-C4-29,SHOULD,M4c,live,09_C4_llm-features.md,,06,6.13,
+REQ-C4-30,MUST,spec,live,09_C4_llm-features.md,,06,6.14,
+REQ-C4-31,MUST,M3,amended,09_C4_llm-features.md,15_E1 D2,06,6.2,re-staged spec to M3
+REQ-C4-32,MUST,M3,live,09_C4_llm-features.md,,06,6.12,
+REQ-C5-01,MUST,M4a,amended,10_C5_monitors-mcp.md,"17_F2 X8, X9, section 6",07,7.1,"0001 names; 30-day bound on published_at, independent of window_days"
+REQ-C5-02,MUST,M4a,amended,10_C5_monitors-mcp.md,17_F2 X8,07,7.2,sweep cursor keys in instance_state
+REQ-C5-03,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.2,
+REQ-C5-04,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.3,
+REQ-C5-05,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.3,
+REQ-C5-06,MUST,M4a,amended,10_C5_monitors-mcp.md,18_F3,07,7.1,the 100 judged matches carry model labels under 18_F3 D4
+REQ-C5-07,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.1,
+REQ-C5-08,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.4,
+REQ-C5-09,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.5,
+REQ-C5-10,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.5,
+REQ-C5-11,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.5,
+REQ-C5-12,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.4,
+REQ-C5-13,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.6,
+REQ-C5-14,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.6,
+REQ-C5-15,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.7,
+REQ-C5-16,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.3,
+REQ-C5-17,SHOULD,M4a,live,10_C5_monitors-mcp.md,,07,7.8,
+REQ-C5-18,MUST,spec,live,10_C5_monitors-mcp.md,,07,7.14,
+REQ-C5-19,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.9,
+REQ-C5-20,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.9,
+REQ-C5-21,SHOULD,M4a,live,10_C5_monitors-mcp.md,,07,7.9,
+REQ-C5-22,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.9,
+REQ-C5-23,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.10,
+REQ-C5-24,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.10,
+REQ-C5-25,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.11,
+REQ-C5-26,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.11,
+REQ-C5-27,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.10,
+REQ-C5-28,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.12,
+REQ-C5-29,MUST,M4a,live,10_C5_monitors-mcp.md,,07,7.13,
+REQ-C5-30,SHOULD,M4c,amended,10_C5_monitors-mcp.md,16_F1,07,7.13,hosted clients connect directly
+REQ-C5-31,SHOULD,M4a,live,10_C5_monitors-mcp.md,,07,7.10,
+REQ-C6-01,MUST,M4b,live,11_C6_platform-shell.md,,08,8.1,
+REQ-C6-02,MUST,M4b,live,11_C6_platform-shell.md,,08,8.1,
+REQ-C6-03,MUST,M4b,live,11_C6_platform-shell.md,,08,8.1,
+REQ-C6-04,MUST,M4b,live,11_C6_platform-shell.md,,08,8.1,
+REQ-C6-05,MUST,M4b,live,11_C6_platform-shell.md,,08,8.1,
+REQ-C6-06,MUST,M4b,live,11_C6_platform-shell.md,,08,8.2,
+REQ-C6-07,MUST,M4b,live,11_C6_platform-shell.md,,08,8.2,
+REQ-C6-08,MUST,M4b,live,11_C6_platform-shell.md,,08,8.2,
+REQ-C6-09,MUST,M1,amended,11_C6_platform-shell.md,17_F2 D1,08,8.3,the one key format of 17_F2 D1
+REQ-C6-10,MUST,M1,live,11_C6_platform-shell.md,,08,8.3,
+REQ-C6-11,MUST,M4b,live,11_C6_platform-shell.md,,08,8.3,
+REQ-C6-12,MUST,M1,live,11_C6_platform-shell.md,,08,8.3,
+REQ-C6-13,SHOULD,M4b,live,11_C6_platform-shell.md,,08,8.4,
+REQ-C6-14,MUST,M4b,live,11_C6_platform-shell.md,,08,8.4,
+REQ-C6-15,MUST,M1,amended,11_C6_platform-shell.md,16_F1; 17_F2; Q-49,08,8.4,a live key in a URL or sent over plain HTTP is revoked at once; proxy log rule
+REQ-C6-16,MUST,M1,amended,16_F1_edge-without-cloudflare.md,16_F1 D5,08,8.5,client IP is the TCP peer delivered by the proxy
+REQ-C6-17,MUST,M1,amended,11_C6_platform-shell.md,16_F1 D7,08,8.5,"ip_rate, ip_inflight, flood escalation, failed-auth exemption"
+REQ-C6-18,MUST,M1,live,11_C6_platform-shell.md,,08,8.5,
+REQ-C6-19,MUST,M3,amended,11_C6_platform-shell.md,16_F1,08,8.6,step 1 is the host firewall; step 3 is L1b and L2
+REQ-C6-20,MUST,M3,live,11_C6_platform-shell.md,,08,8.6,
+REQ-C6-21,MUST,M3,live,11_C6_platform-shell.md,,08,8.6,
+REQ-C6-22,MUST,M1,live,11_C6_platform-shell.md,,08,8.6,
+REQ-C6-23,MUST,M3,live,11_C6_platform-shell.md,,08,8.7,
+REQ-C6-24,MUST,M4b,amended,11_C6_platform-shell.md,16_F1 D12; Q-65; Q-72,08,8.11,"privacy text: processors, block list, idempotency store, snapshots"
+REQ-C6-25,MUST,M4b,live,11_C6_platform-shell.md,,08,8.9,
+REQ-C6-26,MUST,M4b,live,11_C6_platform-shell.md,,08,8.9,
+REQ-C6-27,MUST,M4b,amended,11_C6_platform-shell.md,16_F1 D12,08,8.10,privacy page deltas; window wording uses window_days
+REQ-C6-28,MUST,M4b,live,11_C6_platform-shell.md,,08,8.10,
+REQ-C6-29,MUST,M4b,live,11_C6_platform-shell.md,,08,8.8,
+REQ-C6-30,SHOULD,M4b,live,11_C6_platform-shell.md,,08,8.8,
+REQ-C6-31,MUST,M4b,amended,11_C6_platform-shell.md,16_F1 D7,08,8.12,es-edge commands join
+REQ-C6-32,MUST,M4c,amended,11_C6_platform-shell.md,16_F1 D10,08,8.12,edge alerts join
+REQ-C6-33,MUST,M4b,amended,11_C6_platform-shell.md,15_E1 D2,08,8.13,re-staged spec to M4b
+REQ-C6-34,MUST,void,void,11_C6_platform-shell.md,16_F1,08,8.13,no third-party edge zone; replaced by REQ-F1-25
+REQ-D1-01,MUST,M4c,amended,12_D1_gcp-deployment-ops.md,15_E1 D2; 16_F1,09,9.1,re-staged spec to M4c; firewall per 16_F1 D4; no edge-vendor resource
+REQ-D1-02,MUST,M4c,live,12_D1_gcp-deployment-ops.md,,09,9.2,
+REQ-D1-03,MUST,M4c,amended,12_D1_gcp-deployment-ops.md,18_F3 (REQ-F3-06); Q-66,09,9.2,the 1.0 file also cuts variable_month
+REQ-D1-04,MUST,M3,live,12_D1_gcp-deployment-ops.md,,09,9.2,
+REQ-D1-05,MUST,M4c,live,12_D1_gcp-deployment-ops.md,,09,9.1,
+REQ-D1-06,MUST,M4c,amended,16_F1_edge-without-cloudflare.md,16_F1 D4,09,9.4,443 and 80 from anywhere (nothing listens on 80); 22 from IAP only
+REQ-D1-07,SHOULD,void,void,12_D1_gcp-deployment-ops.md,16_F1,09,9.4,no edge address ranges to track
+REQ-D1-08,MUST,M4c,live,12_D1_gcp-deployment-ops.md,,09,9.4,
+REQ-D1-09,MUST,M3,amended,12_D1_gcp-deployment-ops.md,16_F1,09,9.7,the proxy connects out only to the ACME CA
+REQ-D1-10,MUST,M4c,amended,16_F1_edge-without-cloudflare.md,16_F1 D2,09,9.3,"one A record to the static address, with CAA"
+REQ-D1-11,MUST,void,void,12_D1_gcp-deployment-ops.md,16_F1,09,9.3,no origin certificate or origin pulls; replaced by REQ-F1-02 and REQ-F1-03
+REQ-D1-12,MUST,void,void,12_D1_gcp-deployment-ops.md,16_F1,09,9.4,"no third-party edge settings; replaced by REQ-F1-06, REQ-F1-09 and REQ-F1-11"
+REQ-D1-13,MUST,M3,amended,12_D1_gcp-deployment-ops.md,16_F1 D6,09,9.5,deadline at most 90 s
+REQ-D1-14,MUST,M4c,amended,16_F1_edge-without-cloudflare.md,16_F1 D6,09,9.5,proxy limits and timeouts of 16_F1 D6
+REQ-D1-15,MUST,M4c,amended,12_D1_gcp-deployment-ops.md,16_F1; 11_C6; O1,09,9.8,five secrets; es-app-keys contents in the decision register
+REQ-D1-16,MUST,M4c,amended,12_D1_gcp-deployment-ops.md,16_F1 D10,09,9.9,probe per REQ-F1-20 through the public name
+REQ-D1-17,MUST,M4c,live,12_D1_gcp-deployment-ops.md,,09,9.9,
+REQ-D1-18,MUST,M4c,live,12_D1_gcp-deployment-ops.md,,09,9.9,
+REQ-D1-19,MUST,M4c,live,12_D1_gcp-deployment-ops.md,,09,9.9,
+REQ-D1-20,MUST,M0,amended,12_D1_gcp-deployment-ops.md,15_E1 D2,09,9.9,re-staged M1 to M0
+REQ-D1-21,MUST,M4c,live,12_D1_gcp-deployment-ops.md,,09,9.10,
+REQ-D1-22,MUST,M4c,amended,12_D1_gcp-deployment-ops.md,17_F2 X25,09,9.10,dump adds embedding_spaces and legal_requests; data-only restore
+REQ-D1-23,MUST,M4c,amended,12_D1_gcp-deployment-ops.md,16_F1,09,9.10,the proxy does not start in drill mode
+REQ-D1-24,MUST,M4c,amended,12_D1_gcp-deployment-ops.md,16_F1,09,9.11,adds REQ-F1-14
+REQ-D1-25,MUST,M4c,live,12_D1_gcp-deployment-ops.md,,09,9.11,
+REQ-D1-26,MUST,M4c,amended,12_D1_gcp-deployment-ops.md,16_F1 D10,09,9.11,"public name, with certificate validation"
+REQ-D1-27,MUST,M4c,amended,12_D1_gcp-deployment-ops.md,16_F1 D10,09,9.11,edge alerts; policies A1 to A6
+REQ-D1-28,MUST,M4c,amended,12_D1_gcp-deployment-ops.md,16_F1,09,9.12,"host firewall, sysctls and shaper load at boot"
+REQ-D1-29,SHOULD,M4c,amended,12_D1_gcp-deployment-ops.md,16_F1,09,9.12,Dependabot also bumps the proxy digest
+REQ-D1-30,MUST,M4c,amended,12_D1_gcp-deployment-ops.md,15_E1 D2,09,9.12,re-staged spec to M4c
+REQ-D1-31,MUST,M4c,amended,12_D1_gcp-deployment-ops.md,15_E1 D2; 16_F1 D11; 18_F3 D2,09,9.13,re-staged spec to M4c; RB-1 to RB-13; RB-8 carries the window ladder
+REQ-D1-32,MUST,M4c,amended,12_D1_gcp-deployment-ops.md,15_E1 D2; 16_F1 D12; 18_F3,09,9.13,re-staged spec to M4c; HP list as amended; HP-12 void
+REQ-D1-33,SHOULD,M4c,live,12_D1_gcp-deployment-ops.md,,09,9.2,
+REQ-D1-34,MUST,spec,live,12_D1_gcp-deployment-ops.md,,09,9.2,
+REQ-D2-01,MUST,M0,amended,13_D2_capacity-cost.md,15_E1 D2,10,10.1,re-staged spec to M0
+REQ-D2-02,MUST,M3,amended,18_F3_cost-and-evaluation.md,18_F3; Q-54,10,10.5,"one configuration: $20, $11, $31"
+REQ-D2-03,MUST,M1,live,13_D2_capacity-cost.md,,10,10.4,
+REQ-D2-04,SHOULD,M3,amended,13_D2_capacity-cost.md,15_E1 D2; 18_F3,10,10.4,re-staged M1 to M3; sized by rerank_account_share
+REQ-D2-05,MUST,M3,amended,18_F3_cost-and-evaluation.md,18_F3; Q-55,10,10.5,Ask 3 and summary 10; no phase
+REQ-D2-06,MUST,M4c,amended,18_F3_cost-and-evaluation.md,18_F3; Q-46; Q-54,10,10.5,"$64 budget, $76.80 stop, $22 workspace limit"
+REQ-D2-07,MUST,M4c,live,13_D2_capacity-cost.md,,10,10.1,
+REQ-D2-08,MUST,M4c,live,13_D2_capacity-cost.md,,10,10.2,
+REQ-D2-09,MUST,M4c,amended,18_F3_cost-and-evaluation.md,15_E1 D2; 18_F3 D2; Q-43,10,10.2,"re-staged spec to M4c; confirm, levers, then shorten the window; never a larger VM"
+REQ-D2-10,MUST,M1,live,13_D2_capacity-cost.md,,10,10.5,
+REQ-D2-11,SHOULD,M4c,amended,13_D2_capacity-cost.md,16_F1,10,10.5,billed egress is compared with web_tx
+REQ-D2-12,MUST,M4c,live,13_D2_capacity-cost.md,,10,10.4,
+REQ-D2-13,SHOULD,void,void,13_D2_capacity-cost.md,18_F3; Q-54,10,10.5,no committed-use phase B
+REQ-D2-14,MUST,spec,live,13_D2_capacity-cost.md,,10,10.1,
+REQ-D3-01,MUST,M1,live,14_D3_quality-eval.md,,10,10.6,
+REQ-D3-02,MUST,M0,amended,18_F3_cost-and-evaluation.md,18_F3; Q-57,10,10.6,97 days per copy from fetch; transcripts included
+REQ-D3-03,MUST,M1,amended,18_F3_cost-and-evaluation.md,18_F3; Q-56,10,10.7,draft review by models
+REQ-D3-04,MUST,M0,amended,18_F3_cost-and-evaluation.md,18_F3,10,10.6,labeler vocabulary and banner
+REQ-D3-05,MUST,M0,live,14_D3_quality-eval.md,,10,10.7,
+REQ-D3-06,MUST,M1,amended,18_F3_cost-and-evaluation.md,18_F3,10,10.8,denied documents are unjudged
+REQ-D3-07,MUST,M1,amended,18_F3_cost-and-evaluation.md,18_F3; Q-70,10,10.8,"Luna, Terra, Carbon and Sol roles"
+REQ-D3-08,MUST,M0,amended,14_D3_quality-eval.md,18_F3 (REQ-F3-17),10,10.15,google-genai joins the import rule
+REQ-D3-09,MUST,M1,amended,18_F3_cost-and-evaluation.md,18_F3; Q-64,10,10.8,applies to labellers and sessions too
+REQ-D3-10,MUST,M1,amended,18_F3_cost-and-evaluation.md,18_F3 D4,10,10.8,calibration against the Opus reference
+REQ-D3-11,MUST,M3,amended,18_F3_cost-and-evaluation.md,18_F3 D5,10,10.10,consensus labels plus perturbations
+REQ-D3-12,MUST,M1,amended,18_F3_cost-and-evaluation.md,18_F3,10,10.8,re-calibration uses stored reference labels
+REQ-D3-13,MUST,M3,amended,18_F3_cost-and-evaluation.md,18_F3 D4,10,10.9,corrected delta estimator
+REQ-D3-14,MUST,M1,live,14_D3_quality-eval.md,,10,10.9,
+REQ-D3-15,SHOULD,M1,live,14_D3_quality-eval.md,,10,10.9,
+REQ-D3-16,MUST,M3,live,14_D3_quality-eval.md,,10,10.10,
+REQ-D3-17,MUST,M4c,live,14_D3_quality-eval.md,,10,10.10,
+REQ-D3-18,MUST,M3,live,14_D3_quality-eval.md,,10,10.10,
+REQ-D3-19,SHOULD,M3,live,14_D3_quality-eval.md,,10,10.10,
+REQ-D3-20,MUST,M0,live,14_D3_quality-eval.md,,10,10.11,
+REQ-D3-21,MUST,M1,live,14_D3_quality-eval.md,,10,10.12,
+REQ-D3-22,MUST,M1,live,14_D3_quality-eval.md,,10,10.12,
+REQ-D3-23,MUST,M3,live,14_D3_quality-eval.md,,10,10.12,
+REQ-D3-24,SHOULD,M1,live,14_D3_quality-eval.md,,10,10.12,
+REQ-D3-25,MUST,M4c,live,14_D3_quality-eval.md,,10,10.13,
+REQ-D3-26,MUST,M0,amended,14_D3_quality-eval.md,18_F3 D6; Q-70; 15_E1 section 5 item 7,10,10.14,new lines and cut order; the streamed launch runs use the product path as an API client
+REQ-D3-27,SHOULD,M4c,amended,14_D3_quality-eval.md,18_F3,10,10.7,spot check by a labelling session
+REQ-D3-28,MUST,spec,amended,14_D3_quality-eval.md,18_F3 (REQ-F3-20),10,10.16,Google and the session path join the amendments
+REQ-D3-29,SHOULD,M4c,live,14_D3_quality-eval.md,,10,10.14,
+REQ-D3-30,MUST,M3,amended,14_D3_quality-eval.md,18_F3,10,10.14,"banner, agreement figures, corrected and uncorrected deltas"
+REQ-E1-01,MUST,spec,amended,15_E1_build-ladder.md,16_F1; O1,11,11.1,F ids join; void ids leave; REQ-B1-18 at M3
+REQ-E1-02,MUST,M0,live,15_E1_build-ladder.md,,11,11.3,
+REQ-E1-03,MUST,M0,live,15_E1_build-ladder.md,,11,11.4,
+REQ-E1-04,MUST,M0,live,15_E1_build-ladder.md,,11,11.4,
+REQ-E1-05,MUST,M0,amended,15_E1_build-ladder.md,Q-57,11,11.4,"97 days from fetch, per copy"
+REQ-E1-06,MUST,M0,live,15_E1_build-ladder.md,,11,11.4,
+REQ-E1-07,MUST,M1,live,15_E1_build-ladder.md,,11,11.5,
+REQ-E1-08,MUST,M1,live,15_E1_build-ladder.md,,11,11.5,
+REQ-E1-09,MUST,M0,amended,15_E1_build-ladder.md,16_F1; Q-59,11,11.6,no edge-range job; proxy and firewall checks join; heavy jobs weekly when minutes run short
+REQ-E1-10,SHOULD,M0,live,15_E1_build-ladder.md,,11,11.6,
+REQ-E1-11,MUST,spec,amended,15_E1_build-ladder.md,16_F1 D12; 18_F3 D7; Q-71,11,11.8,H list as amended
+REQ-E1-12,MUST,spec,amended,15_E1_build-ladder.md,18_F3 D7; Q-58,11,11.9,gates as amended by 18_F3 D7
+REQ-E1-13,MUST,spec,amended,15_E1_build-ladder.md,O1,11,11.10,id pattern gains F1 to F3; I-4 key name; lists updated
+REQ-E1-14,MUST,M4c,amended,15_E1_build-ladder.md,16_F1; 18_F3,11,11.11,egress ceiling trigger; window ladder replaces the larger VM
+REQ-E1-15,MUST,M0,live,15_E1_build-ladder.md,,11,11.12,
+REQ-E1-16,MUST,spec,amended,15_E1_build-ladder.md,Q-60,11,11.12,no shadow run; replace at once
+REQ-E1-17,MUST,M1,live,15_E1_build-ladder.md,,11,11.5,
+REQ-E1-18,MUST,M0,amended,15_E1_build-ladder.md,17_F2,11,11.7,0001 is docs/design/schema/0001_init.sql
+REQ-E1-19,MUST,M4c,amended,15_E1_build-ladder.md,16_F1,11,11.13,RB-01 to RB-13; HP list as amended
+REQ-E1-20,SHOULD,M1,live,15_E1_build-ladder.md,,11,11.4,
+REQ-E1-21,MUST,M0,live,15_E1_build-ladder.md,,11,11.3,
+REQ-E1-22,MUST,M4c,live,15_E1_build-ladder.md,,11,11.11,
+REQ-F1-01,MUST,M4c,live,16_F1_edge-without-cloudflare.md,,09,9.3,
+REQ-F1-02,MUST,M4c,live,16_F1_edge-without-cloudflare.md,,09,9.5,
+REQ-F1-03,MUST,M4c,live,16_F1_edge-without-cloudflare.md,,09,9.3,
+REQ-F1-04,MUST,M4c,live,16_F1_edge-without-cloudflare.md,,09,9.3,
+REQ-F1-05,MUST,M4c,live,16_F1_edge-without-cloudflare.md,,09,9.4,
+REQ-F1-06,MUST,M4c,live,16_F1_edge-without-cloudflare.md,,09,9.4,
+REQ-F1-07,MUST,M4c,live,16_F1_edge-without-cloudflare.md,,09,9.4,
+REQ-F1-08,MUST,M1,live,16_F1_edge-without-cloudflare.md,,09,9.6,
+REQ-F1-09,MUST,M1,live,16_F1_edge-without-cloudflare.md,,09,9.6,
+REQ-F1-10,SHOULD,M1,live,16_F1_edge-without-cloudflare.md,,09,9.6,
+REQ-F1-11,MUST,M4c,live,16_F1_edge-without-cloudflare.md,,09,9.4,
+REQ-F1-12,MUST,M1,live,16_F1_edge-without-cloudflare.md,,09,9.6,
+REQ-F1-13,MUST,M3,live,16_F1_edge-without-cloudflare.md,,09,9.5,
+REQ-F1-14,MUST,M4c,live,16_F1_edge-without-cloudflare.md,,09,9.5,
+REQ-F1-15,MUST,M4c,live,16_F1_edge-without-cloudflare.md,,09,9.5,
+REQ-F1-16,SHOULD,M4c,live,16_F1_edge-without-cloudflare.md,,09,9.5,
+REQ-F1-17,MUST,M4c,live,16_F1_edge-without-cloudflare.md,,09,9.7,
+REQ-F1-18,SHOULD,M4c,live,16_F1_edge-without-cloudflare.md,,09,9.6,
+REQ-F1-19,MUST,M4c,live,16_F1_edge-without-cloudflare.md,,09,9.6,
+REQ-F1-20,MUST,M4c,live,16_F1_edge-without-cloudflare.md,,09,9.9,
+REQ-F1-21,SHOULD,M4c,live,16_F1_edge-without-cloudflare.md,,09,9.9,
+REQ-F1-22,MUST,M4c,live,16_F1_edge-without-cloudflare.md,,09,9.11,
+REQ-F1-23,MUST,M4c,live,16_F1_edge-without-cloudflare.md,,09,9.13,
+REQ-F1-24,MUST,M4c,live,16_F1_edge-without-cloudflare.md,,09,9.14,
+REQ-F1-25,MUST,M4c,live,16_F1_edge-without-cloudflare.md,,09,9.6,
+REQ-F1-26,MUST,spec,live,16_F1_edge-without-cloudflare.md,,09,9.14,
+REQ-F2-01,MUST,M0,live,17_F2_migration-0001.md,,03,3.2,
+REQ-F2-02,MUST,M0,amended,17_F2_migration-0001.md,17_F2 (as amended); 18_F3 (REQ-F3-03),03,3.2,catalog counts are those of the amended file
+REQ-F2-03,MUST,M1,amended,17_F2_migration-0001.md,17_F2 (as amended); 18_F3 (REQ-F3-03),03,3.5,a window change writes no flag
+REQ-F2-04,MUST,M1,amended,17_F2_migration-0001.md,17_F2 (as amended); 18_F3 (REQ-F3-03),03,3.6,expiry is computed at query time from window_days
+REQ-F2-05,MUST,M1,amended,17_F2_migration-0001.md,17_F2 (as amended); 18_F3 (REQ-F3-03),03,3.6,heir preference inside the window first
+REQ-F2-06,MUST,M1,live,17_F2_migration-0001.md,,03,3.2,
+REQ-F2-07,MUST,M1,live,17_F2_migration-0001.md,,03,3.6,
+REQ-F2-08,MUST,M1,live,17_F2_migration-0001.md,,03,3.6,
+REQ-F2-09,MUST,M3,live,17_F2_migration-0001.md,,03,3.9,
+REQ-F2-10,MUST,M1,live,17_F2_migration-0001.md,,03,3.6,
+REQ-F2-11,MUST,M1,live,17_F2_migration-0001.md,,03,3.9,
+REQ-F2-12,MUST,M4c,live,17_F2_migration-0001.md,,03,3.11,
+REQ-F2-13,MUST,M1,amended,17_F2_migration-0001.md,17_F2 (as amended); 18_F3 (REQ-F3-03),03,3.10,restated shapes carry the query-time window bound
+REQ-F2-14,MUST,spec,live,17_F2_migration-0001.md,,03,3.2,
+REQ-F2-15,SHOULD,M0,live,17_F2_migration-0001.md,,03,3.2,
+REQ-F2-16,MUST,M1,amended,17_F2_migration-0001.md,17_F2 (as amended); 18_F3 (REQ-F3-03),03,3.5,added by the amendment; the one reader of window_days
+REQ-F2-17,MUST,M1,amended,17_F2_migration-0001.md,17_F2 (as amended); 18_F3 (REQ-F3-03),03,3.5,added by the amendment; window_days as a checked policy row
+REQ-F3-01,MUST,M3,live,18_F3_cost-and-evaluation.md,,10,10.5,
+REQ-F3-02,MUST,M3,live,18_F3_cost-and-evaluation.md,,10,10.5,
+REQ-F3-03,MUST,M1,live,18_F3_cost-and-evaluation.md,,10,10.2,
+REQ-F3-04,SHOULD,M4c,live,18_F3_cost-and-evaluation.md,,10,10.2,
+REQ-F3-05,MUST,M3,live,18_F3_cost-and-evaluation.md,,10,10.4,
+REQ-F3-06,MUST,M4c,amended,18_F3_cost-and-evaluation.md,Q-66,10,10.5,unconditional: variable_month is cut to $22.93
+REQ-F3-07,MUST,M4c,live,18_F3_cost-and-evaluation.md,,10,10.5,
+REQ-F3-08,MUST,M0,live,18_F3_cost-and-evaluation.md,,10,10.6,
+REQ-F3-09,MUST,M1,live,18_F3_cost-and-evaluation.md,,10,10.8,
+REQ-F3-10,MUST,M1,live,18_F3_cost-and-evaluation.md,,10,10.8,
+REQ-F3-11,MUST,M1,live,18_F3_cost-and-evaluation.md,,10,10.8,
+REQ-F3-12,MUST,M3,live,18_F3_cost-and-evaluation.md,,10,10.9,
+REQ-F3-13,MUST,M3,live,18_F3_cost-and-evaluation.md,,10,10.10,
+REQ-F3-14,MUST,M3,live,18_F3_cost-and-evaluation.md,,10,10.10,
+REQ-F3-15,MUST,M3,live,18_F3_cost-and-evaluation.md,,10,10.10,
+REQ-F3-16,MUST,M1,live,18_F3_cost-and-evaluation.md,,10,10.15,
+REQ-F3-17,MUST,M0,live,18_F3_cost-and-evaluation.md,,10,10.15,
+REQ-F3-18,MUST,M3,live,18_F3_cost-and-evaluation.md,,10,10.14,
+REQ-F3-19,MUST,M1,live,18_F3_cost-and-evaluation.md,,10,10.8,
+REQ-F3-20,MUST,spec,live,18_F3_cost-and-evaluation.md,,10,10.16,
+REQ-F3-21,MUST,spec,live,18_F3_cost-and-evaluation.md,,10,10.16,

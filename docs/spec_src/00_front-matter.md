@@ -1,0 +1,151 @@
+# Episteme Search — product and systems design specification
+
+- **Status:** Draft for operator review · 2026-12-02
+- **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
+- **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-72
+  of [research-ledger.md](research-ledger.md), and the eighteen research and design notes under `docs/research/` and
+  `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
+- **Supersedes:** every research and design note on any point where they disagree.
+
+## 0. Front matter
+
+### 0.1 How to read this document
+
+This is one self-contained specification in eleven parts and seven appendices. It says what the service is and how it is
+built and run; the notes say why. A part states what holds. Only Appendix B says what changed and who decided it.
+
+**Contracts adopted by reference, as normative:**
+
+| Contract | Content | Read with |
+|---|---|---|
+| [design/schema/0001_init.sql](design/schema/0001_init.sql) | the whole database schema; migration 0001 is this file, byte for byte. Its SHA-256 is in §3.2. No other DDL stands in this specification | Part 03 |
+| [design/capacity/](design/capacity/) | `assumptions.csv`, `worksheet.py` and the generated `output.md`: all capacity and cost arithmetic | Part 10 |
+
+The outlet registry is data, not a contract: version 1 is seeded from `docs/research/data/us-outlets.csv` (§2.4, §11.3).
+The files of `docs/spec_src/` are the sources of this document; `docs/spec_src/BUILD.sh` assembles it and
+`docs/spec_src/check_spec.py` checks it. Edit a part file, never this assembly.
+
+**Conventions:**
+
+- **One home per fact.** A value, list or rule is stated once, in the part that owns it; other parts cite the section.
+- **Requirement tables.** Each part ends with its requirement table: id, level, stage, requirement, acceptance, source.
+  MUST, SHOULD and MAY carry force only there. The prose before the table is the design the rows point at, and it binds
+  too.
+- **Stages** are M0, M1, M2, M3, M4a, M4b and M4c (§11.1). `spec` marks a requirement that this document discharges by
+  itself; `void` marks a withdrawn one.
+- **Evidence classes.** A number is measured, documented, derived or assumed, with the note that holds it. `UNVERIFIED`
+  and `INACCESSIBLE` findings stay marked.
+- **Reference marks.** `Q-n` is an operator ruling and `S-n` a synthesis ruling (both in Appendix B); `16_F1` and its
+  like are notes (Appendix C); `K1` to `K13` and `D1` to `D21` are the brief's; `D4` beside a note id is that note's own
+  decision. "O1" marks a point no note settles that the synthesis decided. Reviewers check those first.
+- **The window** is written `window_days` (default 90, range 30 to 90); one function reads it (§3.5).
+- **Labels made by models** are reported as "model-labelled, not human-validated" (Q-56).
+- Dates are UTC. Section numbers are unique across the document: §6.9 is in Part 06. Flows are tables or plain text.
+
+### 0.2 Requirement-ID convention
+
+Every requirement has a stable id, **`REQ-<FAMILY>-<nn>`**, emitted by a note and **append-only**: an id is never
+renumbered, split or reused. A withdrawn id stays as `void`, with its replacement. A later change adds a new id at the
+end of its family. Numbers above each family's last id are free for that; none is reserved.
+
+```text
+req_id_pattern: REQ-(A[1-3]|B[12]|C[1-6]|D[1-3]|E1|F[1-3])-[0-9]{2}
+```
+
+| Family | Emitted by | Ids | Void | Part |
+|---|---|---|---|---|
+| A1 | 01_A1 CC-NEWS ground truth | 10 | — | 04 |
+| A2 | 02_A2 US outlet scope | 10 | 2 | 02 |
+| A3 | 03_A3 harvested rules | 30 | — | 04 |
+| B1 | 04_B1 API contract | 45 | — | 01 |
+| B2 | 05_B2 content and legal policy | 44 | 2 | 02 |
+| C1 | 06_C1 architecture and data model | 30 | 1 | 03 |
+| C2 | 07_C2 retrieval and ranking | 28 | — | 05 |
+| C3 | 08_C3 ingest | 24 | 1 | 04 |
+| C4 | 09_C4 LLM features | 32 | — | 06 |
+| C5 | 10_C5 monitors and MCP | 31 | — | 07 |
+| C6 | 11_C6 platform shell | 34 | 1 | 08 |
+| D1 | 12_D1 deployment and operations | 34 | 3 | 09 |
+| D2 | 13_D2 capacity and cost | 14 | 1 | 10 |
+| D3 | 14_D3 quality and evaluation | 30 | — | 10 |
+| E1 | 15_E1 build ladder | 22 | — | 11 |
+| F1 | 16_F1 public edge | 26 | — | 09 |
+| F2 | 17_F2 migration 0001 | 17 | — | 03 |
+| F3 | 18_F3 cost and evaluation delta | 21 | — | 10 |
+| **All** | | **482** | **11** | |
+
+Levels: 422 MUST, 59 SHOULD, 1 MAY; a void id keeps its emitted level. Of the 482, 307 stand as emitted, 164 are amended
+by a ruling or a later note, and 11 are void. The stage counts are §11.1's. The index is Appendix A; its
+machine-readable form is `docs/spec_src/requirements.csv`.
+
+### 0.3 Decision register summary
+
+Appendix B holds every ruling. These shape the whole document:
+
+| # | Conflict or question | Ruling |
+|---|---|---|
+| Q-22, Q-40 | May results show the publisher's own description? | Built and guarded, ships off; turned on only by a later operator ruling |
+| Q-30, Q-42, Q-51 | Where does the corpus come from? | CC-NEWS only; the registry is frozen at 426 in-scope outlets; no feed polling or publisher fetching |
+| Q-34, Q-35, Q-63 | What does an AI-use opt-out stop? | Claude and evaluation vendors. Every admitted document is embedded and may be reranked |
+| Q-26, Q-43, Q-54 | What grows when the corpus outgrows the VM? | Nothing: no larger VM and no committed use; `window_days` shortens, to no less than 30 without a ruling |
+| Q-44, Q-61, Q-68 | What stands in front of the VM? | Nothing: Caddy, Let's Encrypt, host limits and the app's own limits; port 80 is refused |
+| Q-46, Q-66, Q-67 | How is the $100 kept? | Software budgets first, a cut of `variable_month` at 100% of the GCP budget, a VM stop at 120%, a closed port at 60 GiB |
+| Q-50 | Search latency | 1.2 s at p95 for a reranked first page, rerank on by default if its gate passes |
+| Q-54, Q-55 | LLM money and quotas | `llm_month` $20; 3 Asks and 10 summaries an account a day |
+| Q-56, Q-70, Q-71 | Who labels evaluation data? | Opus 5.5 sessions for relevance, two non-Claude vendors for answers; the operator settles disagreements only |
+| Q-60 | What happens at the Episteme switch-on? | Episteme replaces CC-NEWS at once, with no shadow run |
+| Q-62, S-36 to S-54 | Schema conflicts | 0001 as 17_F2 wrote and amended it |
+| S-43 | Stored expiry or a query-time window | No stored expiry; `search_window()` reads `window_days` |
+| S-75, S-76 | Refusal fallback; Ask deadline | Off (Q-52); 90 s |
+| S-111 to S-233 | Conflicts met while the parts were written | Appendix B, B.9 to B.16 |
+
+### 0.4 The product in short
+
+Episteme Search is a public, Episteme-branded search API over recent US news for developers and agents, at
+`search.episteme.live`. It offers eighteen endpoints under `/v1` (§1.2) and signed webhooks:
+
+| Capability | What a caller gets | Parts |
+|---|---|---|
+| Search | hybrid lexical and dense retrieval, syndicated copies collapsed, reranked, with a recency factor; frozen result sets | 01, 05 |
+| Documents | metadata, the link, provenance, named clocks, a cached AI summary if one exists; lookup by URL; similar documents | 01, 05 |
+| Summaries | an AI summary made on request, once per document, cached | 06 |
+| Ask | an answer in short sentences, each citing documents, as JSON or a stream; it refuses rather than guess | 06 |
+| Monitors | a saved query whose new matches are polled or pushed by signed webhook | 07 |
+| MCP | nine read and generate tools over the same quotas | 07 |
+
+- **Content.** Article text is stored to index and to ground answers. No output carries it: results hold metadata, a
+  link and generated prose that passes a ten-word verbatim guard (Part 02).
+- **Corpus.** About 11,800 English articles a day from CC-NEWS, 426 admitted outlets, about 1.06 M documents at the
+  default window (derived, Part 10). Most national papers are absent until the Episteme corpus replaces CC-NEWS
+  (§11.12); a public coverage page says so.
+- **Users.** A free tier with GitHub sign-in, API keys and per-account quotas (Part 08).
+- **Machine and money.** One e2-standard-2 VM with Postgres 18 and pgvector, Voyage AI for embeddings and rerank, Claude
+  Opus 5.5 for generation, under a cap of $100 a month. Every software cap reached costs $94.77 (§10.5).
+- **Build.** Seven stages from M0 to M4c, 47 ticket seams, three gates and thirteen steps only the operator can take
+  (Part 11). §11.10 lists what is not built.
+
+### 0.5 Map of parts and table of contents
+
+| Part | Title | Sections | Read it for |
+|---|---|---|---|
+| 01 | Product and API contract | §1.1–1.16 | endpoints, objects, problems, idempotency, usage, MCP on the wire |
+| 02 | Content, rights and legal policy | §2.1–2.16 | the projection, the verbatim guard, the AI-use gate, removal, retention, legal texts |
+| 03 | Architecture and data model | §3.1–3.14 | processes, 0001 by reference, ids, snapshots, the window, jobs, journal, restore, the source port |
+| 04 | Ingest | §4.1–4.16 | CC-NEWS poller to publication: extraction, clocks, URL identity, dedup, rights, embedding, backfill |
+| 05 | Retrieval and ranking | §5.1–5.13 | the legs, fusion, rerank, recency, frozen sets, similar, degradation, latency |
+| 06 | LLM features | §6.1–6.16 | the context pack, citations, the gate, refusals, summaries, reserve and settle, the prompt |
+| 07 | Monitors and MCP | §7.1–7.15 | the match rule, the sweep, webhooks, the outbound guard, MCP tools |
+| 08 | Platform shell | §8.1–8.14 | sign-in, sessions, keys, leaks, throttles, admission, console, legal pages, deletion |
+| 09 | Edge, deployment and operations | §9.1–9.15 | the VM, spend-cap layers, DNS, firewalls, proxy, deploy, backups, alerts, runbooks |
+| 10 | Capacity, cost and evaluation | §10.1–10.17 | the worksheet, the $100 split, every budget and quota, golden sets, gates, evaluation spend |
+| 11 | Build ladder | §11.1–11.14 | stages, seams, layout, tests, CI, human steps, gates, hand-off, graduation, the Episteme switch-on |
+
+| Appendix | Content |
+|---|---|
+| Appendix A | requirement index: every id with its level, stage, section and notes |
+| Appendix B | decision register: Q-1 to Q-72 and the synthesis rulings |
+| Appendix C | research index: every note |
+| Appendix D | glossary and reserved strings |
+| Appendix E | review dispositions (empty until the review) |
+| Appendix F | superset proof against the outline trace |
+| Appendix G | open measurements, and assumptions the build verifies |
