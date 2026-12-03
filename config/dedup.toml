@@ -1,0 +1,24 @@
+# The dedup ladder's versioned configuration (spec Part 04 §4.9; es/config/dedup.py is the one reader). The values are
+# the port's seeds and are unvalidated (§4.9). Changing any value is a reviewed configuration change under a new
+# `version`: the reader refuses `dedup@1` with any value other than these, and `dedup_vid` names the version.
+
+version = "dedup@1"
+rung3_enabled = false        # Q-81, Q-86: off at launch; no MinHash, no sketch, no review pair while it is off
+
+[fingerprints]
+shingle_words = 5            # 5-word shingles of the normalized body
+quote_max_chars = 600        # double-quoted spans of 1 to 600 characters are left out of the prose
+min_prose_shingles = 20      # fewer: simhash64 is the first 8 bytes of body_sha256, and rung 2 cannot link
+minhash_values = 64          # rung 3 only: 64 MinHash values ...
+minhash_bands = 16           # ... in 16 bands of 4
+
+[rungs]
+simhash_distance = 3         # rung 2 links, and a recapture is cosmetic, at a Hamming distance of at most 3
+rung3_crawl_window_days = 7  # rung 3 compares documents crawled within 7 days of each other (record dates)
+rung3_candidate_cap = 500    # at most 500 candidates a document
+
+[decision]
+resemblance = 0.70           # rung 3 links at a prose resemblance of at least 0.70 ...
+containment = 0.80           # ... or a prose containment of at least 0.80 when both sides have min_prose_shingles
+review_floor = 0.50          # below both and at least 0.50: a review pair, never linked
+prior_relaxation = 0.85      # both thresholds times 0.85 when one side's rel=canonical names the other's url_key
