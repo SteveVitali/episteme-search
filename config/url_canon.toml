@@ -1,0 +1,9 @@
+# Per-host `id_params` rules of url_canon/1 (spec Part 04 §4.8 "Query"; es/config/url_canon.py is the one reader).
+#
+# A host listed here keeps only the query parameters named (lower case) and keys under url_canon/1+idp.<8 hex>, the
+# first 8 hex of SHA-256 of its sorted names joined by commas, so changing a host's rule changes the version its keys
+# carry. A rule is added when a host merges distinct articles; there is none at launch.
+#
+# Form: "<host, lower case, as canonicalized>" = ["<parameter>", ...]
+
+[id_params]

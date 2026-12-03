@@ -47,6 +47,7 @@ __all__ = [
     "CANARY_CLASSES",
     "CANARY_WORD",
     "DATE",
+    "DEDUP_FILES",
     "FILES",
     "FIXTURES",
     "LISTINGS",
@@ -390,6 +391,12 @@ def _s4_files() -> dict[str, list[Item]]:
     return {"extract.warc.gz": list(s4_pages())}
 
 
+def _dedup_files() -> dict[str, list[Item]]:
+    from tests.support.dedup_pages import dedup_pages
+
+    return {"dedup.warc.gz": list(dedup_pages())}
+
+
 def pages() -> dict[str, Page]:
     """Every generated page by URL (a page may sit in more than one file; it is the same page)."""
     return {item.url: item for items in _files().values() for item in items if isinstance(item, Page)}
@@ -407,6 +414,11 @@ FILES: dict[str, str] = {
 # M0.6's S4 pages (tests/support/s4pages.py): served by the fixture server to S4's tests, listed in no listing.
 S4_FILES: dict[str, str] = {
     "extract.warc.gz": "crawl-data/CC-NEWS/2026/01/CC-NEWS-20260131235959-00106.warc.gz",
+}
+
+# M0.7's identity and dedup pages (tests/support/dedup_pages.py): read in place by its tests, listed in no listing.
+DEDUP_FILES: dict[str, str] = {
+    "dedup.warc.gz": "crawl-data/CC-NEWS/2026/02/CC-NEWS-20260201060000-00107.warc.gz",
 }
 
 # Listings across the January/February 2026 boundary. Each holds one bad line: a path of another month in January's,
@@ -434,8 +446,8 @@ def build() -> dict[str, bytes]:
         "registry": "tests/fixtures/registry/test-outlets.csv",
         "files": {},
     }
-    archive_paths = {**FILES, **S4_FILES}
-    for name, items in {**_files(), **_s4_files()}.items():
+    archive_paths = {**FILES, **S4_FILES, **DEDUP_FILES}
+    for name, items in {**_files(), **_s4_files(), **_dedup_files()}.items():
         data, records = build_warc(name, items)
         rel = f"warc/{name}"
         outputs[rel] = data

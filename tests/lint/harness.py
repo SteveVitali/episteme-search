@@ -467,7 +467,12 @@ def check_migration_files(root: Path) -> list[Violation]:
 # Rule: one reader per configuration file (manifest Shared decisions, M0.2: one loader, no second copy)
 
 # Each file under config/ that the product reads, and the one module that opens it. Tests may read the files.
-CONFIG_READERS = {"quotas.toml": "es/config/quotas.py", "policy_defaults.toml": "es/config/policy.py"}
+CONFIG_READERS = {
+    "quotas.toml": "es/config/quotas.py",
+    "policy_defaults.toml": "es/config/policy.py",
+    "url_canon.toml": "es/config/url_canon.py",
+    "dedup.toml": "es/config/dedup.py",
+}
 
 
 def _walk(root: Path) -> Iterator[Path]:
