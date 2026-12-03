@@ -528,7 +528,7 @@ The mapping of HP-C6-1 to HP-C6-3 and HP-F1-1 is O1's (S-106).
 ## 11.9 Build gates GATE-G1 to GATE-G3
 
 (E1 12.) Each gate is a marker file that stops the chain. It quotes its table below verbatim. The thresholds are
-approved by the operator at ratification (Q-58), as Q-80, Q-87 and Q-88 restate them, and are fixed before the gated
+approved by the operator at ratification (Q-58, Q-94), as Q-80, Q-87 and Q-88 restate them, and are fixed before the gated
 work. The readout, in `docs/build/readouts/`, gives each row's value and its source. Only the operator disposes of it,
 in the operator's own words: passed, skipped by the operator, or not passable with what would pass it. If the last run
 that the evaluation budget can pay for fails a row, the gate is not passed and the operator decides (Q-80). A gate does

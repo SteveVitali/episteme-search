@@ -2,9 +2,9 @@
 
 # Episteme Search — product and systems design specification
 
-- **Status:** Draft for operator review · 2026-12-02
+- **Status:** canonical · 2026-12-03 · ratified by the operator (Q-94 to Q-96); every Q row is answered
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
-- **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-93
+- **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
   of [research-ledger.md](research-ledger.md), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
@@ -157,7 +157,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-93, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-96, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |
@@ -8886,7 +8886,7 @@ The mapping of HP-C6-1 to HP-C6-3 and HP-F1-1 is O1's (S-106).
 ## 11.9 Build gates GATE-G1 to GATE-G3
 
 (E1 12.) Each gate is a marker file that stops the chain. It quotes its table below verbatim. The thresholds are
-approved by the operator at ratification (Q-58), as Q-80, Q-87 and Q-88 restate them, and are fixed before the gated
+approved by the operator at ratification (Q-58, Q-94), as Q-80, Q-87 and Q-88 restate them, and are fixed before the gated
 work. The readout, in `docs/build/readouts/`, gives each row's value and its source. Only the operator disposes of it,
 in the operator's own words: passed, skipped by the operator, or not passable with what would pass it. If the last run
 that the evaluation budget can pay for fails a row, the gate is not passed and the operator decides (Q-80). A gate does
@@ -9826,6 +9826,9 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-91 | Proof for publisher requests | an email from the outlet's own domain that passes DMARC suffices for every scope (URL, path prefix, host, `crawl_blocked`); no written confirmation, no DNS record, no outbound mail |
 | Q-92 | Incomplete DMCA notices that carry elements (ii) to (iv) | the operator replies once with a fixed template that lists the missing elements, per §512(c)(3)(B)(ii) as applied by §512(d); it is the only outbound mail |
 | Q-93 | Three defaults from the delta review | a suspension takes effect even if its safety record cannot be uploaded, and the upload is retried; legal-intake mail is kept 3 years after a request closes; the privacy page names the mail provider, supplied at H13 |
+| Q-94 | Ratification of the build gates of §11.9 (Q-58) | approved as written, with Q-80, Q-87 and Q-88 as folded in |
+| Q-95 | Four calls made by the review and fold agents | accepted: the separate no-network, no-secrets `extract` service; a lower `window_days` is a capacity change and writes no safety record; rejected legal senders are not told; the 2-business-day target is to enter a request and send its one reply if due |
+| Q-96 | Ratify | ratified; the spec is canonical; decomposition follows |
 
 ### B.2 Contract
 

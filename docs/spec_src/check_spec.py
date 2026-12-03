@@ -278,7 +278,7 @@ def check_refs(lines, heads, reqs):
 
 
 def check_registers(lines):
-    for name, pattern, width in (("Q", r"Q-(\d+)", 93), ("S", r"S-(\d{2,3})", None)):
+    for name, pattern, width in (("Q", r"Q-(\d+)", 96), ("S", r"S-(\d{2,3})", None)):
         rows_ = Counter()
         for ln in lines:
             if ln.appendix == "B":
