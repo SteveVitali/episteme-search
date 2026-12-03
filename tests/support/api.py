@@ -1,9 +1,14 @@
 """Shared helpers for the API tests: the Problem schema check, a fixture-only version table and fixture-only registry
 entries (a POST with a body, a document-carrying GET), so the framework's rules can be driven before the endpoints that
-need them exist. Fixture entries never enter ``es.api.registry.REGISTRY``."""
+need them exist. Fixture entries never enter ``es.api.registry.REGISTRY``.
+
+``client()`` is §11.5.1 row 2: every response the API tests receive is validated against the application's own
+OpenAPI document (JSON Schema 2020-12): a success against its operation's schema for that status, an error against the
+shared Problem."""
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -18,7 +23,8 @@ from es.api.problems import PROBLEM_TYPE_PREFIX, PROBLEMS, Problem
 from es.api.registry import REGISTRY, EndpointClass, EndpointEntry, Metering, Quota, Scope
 from es.api.routes.versions import ENTRY as EP_16
 from es.api.strict import EndpointRequest, StrictModel, TypedId
-from es.api.versioning import ApiVersion
+from es.api.versioning import VERSIONS, ApiVersion
+from es.api.wire import NEVER, USER
 from es.clock import FakeClock
 from es.ids import IdPrefix
 from es.shell.admission import AdmissionContext
@@ -32,6 +38,20 @@ FIXTURE_VERSIONS = (
     ApiVersion("2026-06-01", date(2026, 6, 1), date(2026, 11, 1), date(2027, 6, 1), "Deprecated."),
     ApiVersion("2026-11-20", date(2026, 11, 20), notes="Current."),
 )
+
+
+HEX32 = re.compile(r"^[0-9a-f]{32}$")
+
+
+def data_headers_hold(entry: EndpointEntry, headers: Any) -> None:
+    """§1.4.2 on a success: a minted id, a served version, the cache and vary rules, no CORS header."""
+    assert HEX32.fullmatch(headers["episteme-request-id"])
+    assert headers["episteme-api-version"] in {v.version for v in VERSIONS}
+    public = entry.scope is None
+    assert headers["cache-control"] == ("public, max-age=300" if public else "no-store")
+    # A data response varies by key (§1.4.2); a cacheable public one by the version header it was served under.
+    assert headers["vary"] == ("Episteme-Api-Version" if public else "Authorization")
+    assert not [k for k in headers if k.lower().startswith("access-control-")]
 
 
 def assert_problem(response: Any, slug: str, status: int | None = None) -> dict[str, Any]:
@@ -66,7 +86,7 @@ class CreateRequest(EndpointRequest):
 
 class Created(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    name: str
+    name: str = Field(json_schema_extra=USER)
 
 
 async def _create(ctx: AdmissionContext) -> SingleEnvelope[Created]:
@@ -89,7 +109,7 @@ class DocRequest(EndpointRequest):
 
 class Doc(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    document_id: str
+    document_id: str = Field(json_schema_extra=NEVER)
 
 
 async def _doc(ctx: AdmissionContext) -> SingleEnvelope[Doc]:
@@ -131,9 +151,53 @@ def _every_error_is_a_problem(response: Any) -> None:
     assert body["request_id"] == response.headers["episteme-request-id"]
 
 
+def contract_violations(
+    document: dict[str, Any], method: str, path: str, *, status: int, media: str, body: Any
+) -> list[str]:
+    """§11.5.1 row 2: how a response breaks the document. ``path`` is the operation's template. A status the operation
+    does not declare (exactly or as ``4XX``/``5XX``), a media type it does not list, and a body that fails the schema
+    (an undeclared, missing or retyped member) are each a violation."""
+    operation = document.get("paths", {}).get(path, {}).get(method.lower())
+    if operation is None:
+        return [f"no operation {method} {path}"]
+    responses = operation["responses"]
+    response = responses.get(str(status)) or responses.get(f"{str(status)[0]}XX") or responses.get("default")
+    if response is None:
+        return [f"{method} {path}: status {status} is not declared"]
+    while "$ref" in response:
+        response = document["components"]["responses"][response["$ref"].rsplit("/", 1)[-1]]
+    content = response.get("content", {})
+    if media not in content:
+        return [f"{method} {path} {status}: media type {media!r} is not declared"]
+    root = {**content[media]["schema"], "components": document["components"]}
+    validator = jsonschema.Draft202012Validator(root)
+    return [f"{method} {path} {status}: {e.message} at {list(e.absolute_path)}" for e in validator.iter_errors(body)]
+
+
+def _against_the_contract(app: FastAPI) -> Any:
+    """Row 2 on every ``/v1`` response the client receives for a registered operation."""
+    state = app.state.es
+
+    def check(response: Any) -> None:
+        request = response.request
+        if request.method == "HEAD" or response.status_code == 204:
+            return
+        matched = next((e for p, e in state.matchers if p.match(request.url.path) and e.method == request.method), None)
+        if matched is None:
+            return  # an unknown path or method: the problem leg (above) covers it
+        response.read()
+        media = response.headers.get("content-type", "").split(";")[0].strip()
+        found = contract_violations(app.openapi(), request.method, matched.path, status=response.status_code,
+                                    media=media, body=response.json())  # fmt: skip
+        assert found == [], found
+
+    return check
+
+
 def client(app: FastAPI | None = None) -> TestClient:
-    c = TestClient(app or create_app(clock=FakeClock(NOW)), raise_server_exceptions=False)
-    c.event_hooks = {"request": [], "response": [_every_error_is_a_problem]}
+    app = app or create_app(clock=FakeClock(NOW))
+    c = TestClient(app, raise_server_exceptions=False)
+    c.event_hooks = {"request": [], "response": [_every_error_is_a_problem, _against_the_contract(app)]}
     return c
 
 

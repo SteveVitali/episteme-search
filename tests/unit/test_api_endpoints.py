@@ -1,15 +1,13 @@
 """The `/v1` application end to end through ASGI (spec Part 01 §1.3.1, §1.4, §1.6, §1.7; Part 08 §8.6).
 
-The ``registered()`` tests iterate the production registry, so every endpoint a later ticket registers inherits the
-header, envelope and fuzz tests (M1.1b moves them under ``tests/contract/`` unchanged). The rest drive the framework's
-rules on fixture-only entries (``tests.support.api``).
+The registry-driven header, envelope, fuzz and preflight tests live in ``tests/contract/test_endpoints.py`` (§11.5.1;
+M1.1b moved them there unchanged). These drive the framework's rules on fixture-only entries (``tests.support.api``).
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
-import re
 import subprocess
 import sys
 from collections.abc import MutableMapping
@@ -17,86 +15,27 @@ from typing import Any
 
 import jsonschema
 import pytest
-from hypothesis import HealthCheck, given, settings
-from hypothesis import strategies as st
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from es.api.app import MAX_BODY_BYTES, MAX_URL_BYTES, create_app
-from es.api.envelope import Freshness, envelope_violations
-from es.api.registry import EndpointEntry
+from es.api.envelope import Freshness
 from es.api.versioning import VERSIONS
+from es.api.wire import NEVER
 from es.clock import FakeClock
 from tests.support.api import (
     FIXTURE_VERSIONS,
+    HEX32,
     NOW,
     PROBLEM_SCHEMA,
     assert_problem,
     client,
+    data_headers_hold,
     fixture_app,
     fixture_entries,
-    registered,
-    url,
 )
 
-HEX32 = re.compile(r"^[0-9a-f]{32}$")
 GOOD_BODY = b'{"name": "n", "query": {}}'
 JSON = {"content-type": "application/json"}
-
-
-def _data_headers_hold(entry: EndpointEntry, headers: Any) -> None:
-    assert HEX32.fullmatch(headers["episteme-request-id"])
-    assert headers["episteme-api-version"] in {v.version for v in VERSIONS}
-    public = entry.scope is None
-    assert headers["cache-control"] == ("public, max-age=300" if public else "no-store")
-    # A data response varies by key (§1.4.2); a cacheable public one by the version header it was served under.
-    assert headers["vary"] == ("Episteme-Api-Version" if public else "Authorization")
-    assert not [k for k in headers if k.lower().startswith("access-control-")]
-
-
-@pytest.mark.parametrize("entry", registered(), ids=lambda e: e.ep_id)
-def test_headers_per_registered_endpoint(entry: EndpointEntry) -> None:
-    response = client().request(entry.method, url(entry))
-    assert response.status_code == entry.success_status
-    _data_headers_hold(entry, response.headers)
-
-
-@pytest.mark.parametrize("entry", registered(), ids=lambda e: e.ep_id)
-def test_envelope_schema_per_registered_endpoint(entry: EndpointEntry) -> None:
-    body = client().request(entry.method, url(entry)).json()
-    assert entry.response_model is not None
-    jsonschema.Draft202012Validator(entry.response_model.model_json_schema(mode="serialization")).validate(body)
-    entry.response_model.model_validate(body)
-    assert envelope_violations(entry.envelope, entry.carries_documents, body) == []
-
-
-_NAMES = st.text(st.characters(codec="ascii", categories=["L", "N"]), min_size=1, max_size=12)
-_VALUES = st.text(st.characters(codec="utf-8", exclude_categories=["Cs"]), max_size=40)
-
-
-@pytest.mark.parametrize("entry", registered(), ids=lambda e: e.ep_id)
-@settings(max_examples=60, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
-@given(st.lists(st.tuples(_NAMES, _VALUES), max_size=6))
-def test_fuzzed_parameters_per_registered_endpoint(entry: EndpointEntry, params: list[tuple[str, Any]]) -> None:
-    response = client().request(entry.method, url(entry), params=params)
-    query = entry.request_model.model_fields.get("query")
-    declared = set(getattr(query.annotation, "model_fields", {})) if query is not None else set()
-    if response.status_code == entry.success_status:
-        assert {name for name, _ in params} <= declared
-        return
-    body = assert_problem(response, "invalid-request")
-    listed = {p["name"] for p in body["invalid_params"]}
-    assert {name for name, _ in params} - declared <= listed  # every unknown parameter is named
-    assert listed <= {name for name, _ in params} | declared
-
-
-@pytest.mark.parametrize("entry", registered(), ids=lambda e: e.ep_id)
-def test_a_preflight_gets_no_cors_headers(entry: EndpointEntry) -> None:
-    response = client().options(
-        url(entry), headers={"Origin": "https://evil.example", "Access-Control-Request-Method": entry.method}
-    )
-    assert "access-control-allow-origin" not in response.headers
-    assert_problem(response, "method-not-allowed")
-    assert entry.method in response.headers["allow"]
 
 
 # Request ids (§1.4.3; REQ-B1-04)
@@ -281,7 +220,7 @@ def test_a_path_id_that_is_malformed_is_404_and_a_good_one_is_served() -> None:
     assert_problem(c.get("/v1/documents/doc_nope"), "not-found")
     good = c.get("/v1/documents/doc_01900000-0000-7000-8000-000000000000")
     assert good.status_code == 200 and good.json()["freshness"]["window_start"] == "2026-12-03T12:00:00Z"
-    _data_headers_hold(fixture_entries()[2], good.headers)
+    data_headers_hold(fixture_entries()[2], good.headers)
 
 
 def test_a_data_response_merges_notices_and_answers_its_success_status() -> None:
@@ -291,7 +230,7 @@ def test_a_data_response_merges_notices_and_answers_its_success_status() -> None
         {"code": "monitor-preview", "message": "Preview.", "details": {"matched_last_24h": 3}}
     ]
     assert response.headers["location"] == "/v1/monitors/mon_01900000-0000-7000-8000-000000000000"  # §1.2.2
-    _data_headers_hold(fixture_entries()[1], response.headers)
+    data_headers_hold(fixture_entries()[1], response.headers)
 
 
 # The contract-violation withholding hook and the internal error (§1.7)
@@ -362,7 +301,7 @@ def test_a_model_that_would_trim_a_member_withholds_instead() -> None:
     from es.api.envelope import SingleEnvelope
 
     class Loose(BaseModel):  # no extra="forbid": validation alone would drop `body` and send the rest
-        document_id: str
+        document_id: str = Field(json_schema_extra=NEVER)
 
     class Wider(Loose):
         body: str
