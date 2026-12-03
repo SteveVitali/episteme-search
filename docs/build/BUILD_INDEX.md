@@ -3,3 +3,4 @@
 | seq | ticket | kind | branch | PR | base | landed | ADRs | deferrals opened → closed | live verification (live-executed / staging / fixture-only / engineered / n-a / gate-pending) | evidence | harness |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 2 | M0.1 | ticket | build/m0.1-toolchain-clock-socket-guard-ci | #1 | main (= build/episteme-search @ c3931f5) | 2026-12-03 | ADR-002 | D-M0.1-1, D-M0.1-2 → none | engineered | runs/M0.1.md#evidence-report, pr/M0.1.md | claude-code/claude-opus-5-5/headless |
+| 3 | M0.2 | ticket | build/m0.2-migration-0001-ids-schema-tests | #2 | main (= build/m0.1-toolchain-clock-socket-guard-ci @ 625c166) | 2026-12-03 | ADR-003 | none → none | engineered | runs/M0.2.md#evidence-report, pr/M0.2.md | claude-code/claude-opus-5-5/headless |
