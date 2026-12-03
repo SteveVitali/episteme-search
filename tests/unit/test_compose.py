@@ -1,0 +1,282 @@
+"""The Compose files, the Dockerfiles and the one db pin (spec Part 03 §3.1, §11.3, §11.4.2; REQ-C1-01, REQ-E1-02).
+
+`docker compose config` resolves each file as Docker will run it; the assertions read that output, not the YAML.
+It needs the Docker CLI only, not a running daemon.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.support.pins import REPO_ROOT, db_base_digest, db_base_image, from_images
+
+SERVICES = {"db", "migrate", "api", "worker", "extract", "proxy"}
+APP_SERVICES = {"migrate", "api", "worker", "extract"}
+DIGEST = re.compile(r"@sha256:[0-9a-f]{64}$")
+# Stand-in release values: a release supplies the real ones (Part 09 §9.9).
+RELEASE_ENV = {
+    "ES_REGISTRY": "registry.invalid/project/es",
+    "ES_APP_DIGEST": "sha256:" + "a" * 64,
+    "ES_DB_DIGEST": "sha256:" + "b" * 64,
+}
+MIB = 2**20
+
+
+@cache
+def compose_config(name: str) -> dict[str, Any]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("ES_", "COMPOSE_"))}
+    if name == "compose.prod.yaml":
+        env.update(RELEASE_ENV)
+    proc = subprocess.run(
+        ["docker", "compose", "-f", name, "config", "--format", "json"],
+        cwd=REPO_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return json.loads(proc.stdout)  # type: ignore[no-any-return]
+
+
+BOTH = pytest.mark.parametrize("name", ["compose.prod.yaml", "compose.yaml"])
+
+
+def _mem(service: dict[str, Any]) -> int:
+    return int(service["mem_limit"])
+
+
+@BOTH
+def test_exactly_the_six_services(name: str) -> None:
+    assert set(compose_config(name)["services"]) == SERVICES
+
+
+@BOTH
+def test_one_app_image_serves_four_services(name: str) -> None:
+    services = compose_config(name)["services"]
+    images = {services[s]["image"] for s in APP_SERVICES}
+    assert len(images) == 1
+    assert services["db"]["image"] not in images
+
+
+@BOTH
+def test_service_commands(name: str) -> None:
+    services = compose_config(name)["services"]
+    assert services["db"]["command"] == ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    assert services["migrate"]["command"] == ["python", "-m", "es.ops.migrate_and_gate"]
+    assert services["worker"]["command"] == ["python", "-m", "es.worker"]
+    assert services["extract"]["command"] == ["python", "-m", "es.extract"]
+    api = services["api"]["command"]
+    assert api[:2] == ["uvicorn", "es.api:app"]
+    assert api[api.index("--workers") + 1] == "2"
+    assert api[api.index("--loop") + 1] == "uvloop"
+    assert api[api.index("--port") + 1] == "8000"
+
+
+@BOTH
+def test_start_order(name: str) -> None:
+    services = compose_config(name)["services"]
+    assert services["migrate"]["depends_on"]["db"]["condition"] == "service_healthy"
+    for service in ("api", "worker"):
+        assert services[service]["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
+    assert "depends_on" not in services["extract"]
+    assert "depends_on" not in services["proxy"]
+    assert services["db"]["healthcheck"]["test"][:2] == ["CMD", "pg_isready"]
+
+
+@BOTH
+def test_extract_is_isolated(name: str) -> None:
+    services = compose_config(name)["services"]
+    extract = services["extract"]
+    assert extract["network_mode"] == "none"
+    assert "networks" not in extract
+    assert extract["read_only"] is True
+    assert extract["cap_drop"] == ["ALL"]
+    assert "no-new-privileges:true" in extract["security_opt"]
+    assert "secrets" not in extract
+    assert not extract.get("environment")
+    uids = {services[s].get("user") for s in APP_SERVICES - {"extract"}}
+    assert extract["user"] and extract["user"] not in uids  # its own uid
+    targets = [v["target"] for v in extract["volumes"]]
+    assert targets == ["/run/extract"]
+    assert not any(t == "/run/es" or t.startswith("/run/es/") for t in targets)
+    socket_volumes = {v["source"] for v in extract["volumes"]}
+    worker_volumes = {v["source"]: v["target"] for v in services["worker"]["volumes"]}
+    assert socket_volumes <= set(worker_volumes)  # its only link is the socket shared with worker
+    volume = compose_config(name)["volumes"][next(iter(socket_volumes))]
+    assert volume["driver_opts"]["type"] == "tmpfs"
+
+
+@BOTH
+def test_memory_limits_and_restarts(name: str) -> None:
+    services = compose_config(name)["services"]
+    assert _mem(services["api"]) == 1024 * MIB
+    assert _mem(services["worker"]) == 1536 * MIB
+    assert _mem(services["extract"]) == 1024 * MIB
+    assert _mem(services["proxy"]) == 192 * MIB
+    assert "mem_limit" not in services["db"]
+    assert int(services["db"]["shm_size"]) == 1024 * MIB
+    for service in SERVICES - {"migrate"}:
+        assert services[service]["restart"] == "unless-stopped", service
+    assert services["migrate"]["restart"] == "no"
+
+
+@BOTH
+def test_networks(name: str) -> None:
+    config = compose_config(name)
+    services = config["services"]
+    members: dict[str, set[str]] = {}
+    for service, spec in services.items():
+        for network in spec.get("networks", {}):
+            members.setdefault(network, set()).add(service)
+    assert members == {"edge": {"proxy", "api"}, "data": {"db", "migrate", "api", "worker"}}
+    assert not set(services["proxy"]["networks"]) & set(services["db"]["networks"])
+    subnet = config["networks"]["edge"]["ipam"]["config"][0]["subnet"]
+    proxy_address = services["proxy"]["networks"]["edge"]["ipv4_address"]
+    assert proxy_address.rsplit(".", 1)[0] == subnet.split("/")[0].rsplit(".", 1)[0]
+
+
+def test_prod_only_proxy_publishes_a_port() -> None:
+    services = compose_config("compose.prod.yaml")["services"]
+    published = {s for s, spec in services.items() if spec.get("ports")}
+    assert published == {"proxy"}
+    assert [(p["target"], str(p["published"])) for p in services["proxy"]["ports"]] == [(443, "443")]
+
+
+def test_local_ports_bind_loopback_only() -> None:
+    services = compose_config("compose.yaml")["services"]
+    for service, spec in services.items():
+        for port in spec.get("ports", []):
+            assert port["host_ip"] == "127.0.0.1", service
+
+
+def test_prod_images_are_pinned_by_digest() -> None:
+    services = compose_config("compose.prod.yaml")["services"]
+    for service in SERVICES:
+        assert DIGEST.search(services[service]["image"]), service
+        assert "build" not in services[service]
+    assert services["migrate"]["image"].endswith("/app@" + RELEASE_ENV["ES_APP_DIGEST"])
+    assert services["db"]["image"].endswith("/db@" + RELEASE_ENV["ES_DB_DIGEST"])
+    assert services["proxy"]["image"].startswith("caddy:")
+
+
+def test_prod_requires_the_release_values() -> None:
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("ES_", "COMPOSE_"))}
+    proc = subprocess.run(
+        ["docker", "compose", "-f", "compose.prod.yaml", "config"],
+        cwd=REPO_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode != 0
+    assert "ES_REGISTRY" in proc.stderr or "ES_APP_DIGEST" in proc.stderr
+
+
+def test_prod_logs_through_journald_and_uses_file_secrets() -> None:
+    config = compose_config("compose.prod.yaml")
+    for service, spec in config["services"].items():
+        assert spec["logging"]["driver"] == "journald", service
+    assert config["secrets"]
+    for secret in config["secrets"].values():
+        assert secret["file"].startswith("/run/es/secrets/")
+    db = config["services"]["db"]
+    assert db["environment"]["POSTGRES_PASSWORD_FILE"].startswith("/run/secrets/")
+    for spec in config["services"].values():
+        for value in (spec.get("environment") or {}).values():
+            assert "PASSWORD=" not in str(value)
+
+
+def test_local_stack_has_no_secret_and_no_cloud_credential() -> None:
+    config = compose_config("compose.yaml")
+    assert "secrets" not in config
+    banned = re.compile(r"GOOGLE_|GCLOUD|CLOUDSDK|AWS_|AZURE_|_KEY$|_TOKEN$|PASSWORD")
+    for service, spec in config["services"].items():
+        assert "secrets" not in spec, service
+        for key in spec.get("environment") or {}:
+            assert not banned.search(key), (service, key)
+
+
+def test_local_builds_from_this_tree_and_proxy_matches_prod() -> None:
+    local = compose_config("compose.yaml")["services"]
+    prod = compose_config("compose.prod.yaml")["services"]
+    assert Path(local["db"]["build"]["dockerfile"]).as_posix().endswith("docker/db/Dockerfile")
+    for service in APP_SERVICES:
+        assert Path(local[service]["build"]["dockerfile"]).name == "Dockerfile"
+    assert local["proxy"]["image"] == prod["proxy"]["image"]
+    assert DIGEST.search(local["proxy"]["image"])
+
+
+# ---- Dockerfiles and the one db pin ------------------------------------------------------------------------------
+
+
+def _spec_db_base() -> tuple[str, str]:
+    """The base image and digest Part 03 §3.1 names, read from the spec."""
+    text = (REPO_ROOT / "docs" / "episteme-search-spec.md").read_text(encoding="utf-8")
+    section = text.split("## 3.1 Processes, images and network shape", 1)[1].split("### 3.1.1", 1)[0]
+    image = re.search(r"built from `([^`]+)` by digest", section)
+    digest = re.search(r"\*\*Base image digest:\*\* `(sha256:[0-9a-f]{64})`", section)
+    assert image and digest
+    return image.group(1), digest.group(1)
+
+
+def test_db_builds_from_exactly_the_spec_base_digest() -> None:
+    image, digest = _spec_db_base()
+    assert db_base_image() == f"{image}@{digest}"
+    assert db_base_digest() == digest
+
+
+def test_the_db_digest_lives_in_one_file() -> None:
+    """Wherever the digest is needed it is read from docker/db/Dockerfile (§11.4.2): no other file holds it."""
+    hex_digest = db_base_digest().removeprefix("sha256:")
+    skip = {".git", ".venv", "docs", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache"}
+    holders = []
+    for path in REPO_ROOT.rglob("*"):
+        rel = path.relative_to(REPO_ROOT)
+        if not path.is_file() or skip & set(rel.parts) or path.suffix in {".lock", ".pyc"}:
+            continue
+        try:
+            if hex_digest in path.read_text(encoding="utf-8"):
+                holders.append(rel.as_posix())
+        except UnicodeDecodeError:
+            continue
+    assert holders == ["docker/db/Dockerfile"]
+
+
+@pytest.mark.parametrize("dockerfile", ["Dockerfile", "docker/db/Dockerfile"])
+def test_every_base_image_is_pinned_by_digest(dockerfile: str) -> None:
+    images = from_images(REPO_ROOT / dockerfile)
+    assert images
+    for image in images:
+        assert DIGEST.search(image), image
+
+
+def test_app_image_copies_only_the_product() -> None:
+    text = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
+    sources = [line.split()[1] for line in text.splitlines() if line.startswith("COPY") and "--from=" not in line]
+    assert sources == ["pyproject.toml", "es/"]
+    assert "--no-dev" in text and "--locked" in text and "--no-build" in text
+    assert "--extra" not in text and "--all-extras" not in text  # no evaluation or operations SDKs
+    rules = [
+        line.strip()
+        for line in (REPO_ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
+    assert rules[0] == "*"  # deny-all first, then an allow-list
+    allowed = {line[1:].rstrip("/") for line in rules if line.startswith("!")}
+    assert "es" in allowed
+    assert not {a for a in allowed if a in {"eval", "tests", "ops"} or a.startswith(("eval/", "tests/", "ops/infra"))}
+
+
+def test_postgresql_conf_is_baked_into_the_db_image() -> None:
+    text = (REPO_ROOT / "docker" / "db" / "Dockerfile").read_text(encoding="utf-8")
+    assert "COPY ops/postgresql.conf /etc/postgresql/postgresql.conf" in text
+    assert 'CMD ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]' in text

@@ -1,0 +1,472 @@
+"""The one lint harness (spec §11.3 rule table; ADR-002).
+
+Every static rule of §11.3 that a machine checks is a row of ``RULES``. Later rules (the migration lint of
+REQ-D1-20, the policy-write lint, ...) are added here as new rows, never as a second harness. Run it with
+``make lint`` or ``python -m tests.lint``; the ``test`` job runs it as a step.
+
+Each rule takes the repository root and returns its violations, so a test can plant a violation in a
+temporary tree and see the rule fail.
+"""
+
+from __future__ import annotations
+
+import ast
+import subprocess
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import dataclass
+from pathlib import Path
+
+# Directories never scanned: tooling state, caches and the documentation tree (no product Python lives there).
+_SKIP_DIRS = frozenset(
+    {".git", ".venv", "venv", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache", "node_modules", "docs"}
+)
+
+
+@dataclass(frozen=True, order=True)
+class Violation:
+    path: str
+    line: int
+    rule: str
+    message: str
+
+    def __str__(self) -> str:
+        return f"{self.path}:{self.line}: [{self.rule}] {self.message}"
+
+
+@dataclass(frozen=True)
+class Rule:
+    id: str
+    detail: str
+    check: Callable[[Path], list[Violation]]
+
+
+# --------------------------------------------------------------------------------------------------------------
+# Walking and parsing
+
+
+def iter_python_files(root: Path, *subdirs: str) -> Iterator[Path]:
+    """Python files under ``root`` (or under the given subdirectories of it), skipping tool state."""
+    bases = [root / s for s in subdirs] if subdirs else [root]
+    for base in bases:
+        if not base.exists():
+            continue
+        if base.is_file():
+            if base.suffix == ".py":
+                yield base
+            continue
+        for path in sorted(base.rglob("*.py")):
+            rel_parts = path.relative_to(root).parts
+            if any(part in _SKIP_DIRS for part in rel_parts[:-1]):
+                continue
+            yield path
+
+
+def _rel(root: Path, path: Path) -> str:
+    return path.relative_to(root).as_posix()
+
+
+def _parse(root: Path, path: Path) -> tuple[ast.Module | None, Violation | None]:
+    try:
+        return ast.parse(path.read_text(encoding="utf-8"), filename=str(path)), None
+    except SyntaxError as exc:
+        return None, Violation(_rel(root, path), exc.lineno or 0, "parse", f"cannot parse: {exc.msg}")
+
+
+def imported_modules(tree: ast.AST) -> Iterator[tuple[int, str]]:
+    """Every absolute module a file imports, with its line: ``import a.b``, ``from a import b`` (as ``a`` and
+    ``a.b``), and ``importlib.import_module("a")`` / ``__import__("a")`` with a literal name."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                yield node.lineno, alias.name
+        elif isinstance(node, ast.ImportFrom):
+            if node.level or not node.module:
+                continue  # a relative import stays inside the package
+            yield node.lineno, node.module
+            for alias in node.names:
+                yield node.lineno, f"{node.module}.{alias.name}"
+        elif isinstance(node, ast.Call) and node.args:
+            func = node.func
+            name = func.attr if isinstance(func, ast.Attribute) else func.id if isinstance(func, ast.Name) else None
+            first = node.args[0]
+            if (
+                name in {"import_module", "__import__"}
+                and isinstance(first, ast.Constant)
+                and isinstance(first.value, str)
+            ):
+                yield node.lineno, first.value
+
+
+def _matches(module: str, targets: Iterable[str]) -> str | None:
+    for target in targets:
+        if module == target or module.startswith(target + "."):
+            return target
+    return None
+
+
+def _import_rule(
+    rule_id: str,
+    targets: tuple[str, ...],
+    scope: Callable[[Path], Iterable[Path]],
+    allowed: Callable[[str], bool],
+    why: str,
+) -> Callable[[Path], list[Violation]]:
+    def check(root: Path) -> list[Violation]:
+        found: list[Violation] = []
+        for path in scope(root):
+            rel = _rel(root, path)
+            if allowed(rel):
+                continue
+            tree, error = _parse(root, path)
+            if error:
+                found.append(error)
+                continue
+            assert tree is not None
+            seen: set[tuple[int, str]] = set()
+            for line, module in imported_modules(tree):
+                target = _matches(module, targets)
+                if target and (line, target) not in seen:
+                    seen.add((line, target))
+                    found.append(Violation(rel, line, rule_id, f"imports {target}: {why}"))
+        return found
+
+    return check
+
+
+# --------------------------------------------------------------------------------------------------------------
+# Rule: the three import rows of §11.3
+
+
+def _outside_tests(root: Path) -> Iterator[Path]:
+    """Every Python file but the tests (a fake may use an SDK's types; tests never ship)."""
+    for path in iter_python_files(root):
+        if _rel(root, path).split("/", 1)[0] != "tests":
+            yield path
+
+
+def _everything(root: Path) -> Iterator[Path]:
+    yield from iter_python_files(root)
+
+
+check_anthropic = _import_rule(
+    "import-anthropic",
+    ("anthropic",),
+    _outside_tests,
+    lambda rel: rel.startswith("es/llm/"),
+    "only es/llm imports anthropic; evaluation reaches Claude through it (spec §11.3; I-3)",
+)
+
+check_eval_vendors = _import_rule(
+    "import-eval-vendors",
+    ("openai", "google.genai"),
+    _everything,
+    lambda rel: rel.startswith("eval/"),
+    "openai and google-genai are imported only under eval/ (spec §11.3; REQ-D3-08, REQ-F3-17)",
+)
+
+check_ingest = _import_rule(
+    "import-ingest",
+    ("warcio", "lxml"),
+    lambda root: iter_python_files(root, "es/ingest"),
+    lambda rel: False,
+    "es/ingest imports neither warcio nor lxml; pipeline stages take only Observations (spec §11.3; Part 03 §3.12)",
+)
+
+
+# --------------------------------------------------------------------------------------------------------------
+# Rule: the clock lint of §11.3
+
+
+CLOCK_MODULE = "es/clock.py"
+# The wall-clock reads §11.3 lists, by fully qualified name. ``time.monotonic`` is deliberately absent.
+BANNED_CLOCK_NAMES = frozenset(
+    {
+        "datetime.datetime.now",
+        "datetime.datetime.utcnow",
+        "datetime.datetime.today",
+        "datetime.date.today",
+        "time.time",
+        "time.time_ns",
+    }
+)
+# Their kin (REQ-E1-21): reads the list does not name. Always a wall-clock read:
+KIN_ALWAYS = frozenset({"uuid.uuid1", "uuid.uuid7"})
+# A wall-clock read when called without a time argument (the argument count at which they read the clock):
+KIN_WITHOUT_TIME_ARG = {"time.gmtime": 0, "time.localtime": 0, "time.ctime": 0, "time.asctime": 0, "time.strftime": 1}
+# A wall-clock read when asked for a wall clock:
+KIN_CLOCK_IDS = frozenset({"time.clock_gettime", "time.clock_gettime_ns"})
+_WALL_CLOCK_IDS = frozenset({"CLOCK_REALTIME", "CLOCK_TAI", "CLOCK_REALTIME_COARSE"})
+# The same reads as §11.3 spells them, caught even when the base name was not imported in the file.
+_BANNED_SPELLINGS = frozenset(
+    {"datetime.now", "datetime.utcnow", "datetime.today", "date.today", "time.time", "time.time_ns"}
+)
+
+
+def _dotted(node: ast.expr) -> list[str] | None:
+    parts: list[str] = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    if isinstance(node, ast.Name):
+        parts.append(node.id)
+        return parts[::-1]
+    return None
+
+
+def _qualify(node: ast.expr, aliases: dict[str, str]) -> tuple[str, str, bool] | None:
+    """(as written, fully qualified, base resolved) for a dotted name expression."""
+    parts = _dotted(node)
+    if not parts:
+        return None
+    spelled = ".".join(parts)
+    base = aliases.get(parts[0])
+    return spelled, (".".join([base, *parts[1:]]) if base else spelled), base is not None
+
+
+def _import_aliases(tree: ast.Module, rel: str, found: list[Violation]) -> dict[str, str]:
+    aliases: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.asname:
+                    aliases[alias.asname] = alias.name
+                else:
+                    top = alias.name.split(".")[0]
+                    aliases[top] = top
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            for alias in node.names:
+                qualified = f"{node.module}.{alias.name}"
+                aliases[alias.asname or alias.name] = qualified
+                if qualified in BANNED_CLOCK_NAMES or qualified in KIN_ALWAYS:
+                    found.append(
+                        Violation(
+                            rel, node.lineno, "clock", f"imports {qualified}; only es/clock.py reads the wall clock"
+                        )
+                    )
+    return aliases
+
+
+def _kin_call(node: ast.Call, qualified: str, aliases: dict[str, str]) -> bool:
+    if qualified in KIN_ALWAYS:
+        return True
+    if qualified in KIN_WITHOUT_TIME_ARG:
+        return len(node.args) <= KIN_WITHOUT_TIME_ARG[qualified] and not node.keywords
+    if qualified in KIN_CLOCK_IDS and node.args:
+        clock_id = _qualify(node.args[0], aliases)
+        return clock_id is not None and clock_id[1].rsplit(".", 1)[-1] in _WALL_CLOCK_IDS
+    return False
+
+
+def clock_violations(tree: ast.Module, rel: str) -> list[Violation]:
+    found: list[Violation] = []
+    aliases = _import_aliases(tree, rel, found)
+
+    def flag(line: int, spelled: str) -> None:
+        found.append(
+            Violation(
+                rel, line, "clock", f"reads the wall clock ({spelled}); take an es.clock.Clock instead (§11.3; I-12)"
+            )
+        )
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute):
+            names = _qualify(node, aliases)
+            if names:
+                spelled, qualified, resolved = names
+                if qualified in BANNED_CLOCK_NAMES or (not resolved and spelled in _BANNED_SPELLINGS):
+                    flag(node.lineno, spelled)
+        if isinstance(node, ast.Call):
+            names = _qualify(node.func, aliases)
+            if names and _kin_call(node, names[1], aliases):
+                flag(node.lineno, names[0])
+    return found
+
+
+def check_clock(root: Path) -> list[Violation]:
+    found: list[Violation] = []
+    for path in iter_python_files(root, "es"):
+        rel = _rel(root, path)
+        if rel == CLOCK_MODULE:
+            continue
+        tree, error = _parse(root, path)
+        if error:
+            found.append(error)
+            continue
+        assert tree is not None
+        found.extend(clock_violations(tree, rel))
+    return sorted(set(found))
+
+
+# --------------------------------------------------------------------------------------------------------------
+# Rule: the layout of §11.3 (the layout test)
+
+# Paths that must exist from M0.1 on.
+REQUIRED_PATHS = (
+    "pyproject.toml",
+    "uv.lock",
+    ".python-version",
+    "Makefile",
+    "Dockerfile",
+    "compose.yaml",
+    "compose.prod.yaml",
+    "docker/db/Dockerfile",
+    "es/__init__.py",
+    "es/clock.py",
+    "eval/es_eval/__init__.py",
+    "tests",
+    "ops/postgresql.conf",
+    ".github/workflows/ci.yml",
+    ".github/workflows/images.yml",
+    ".github/workflows/nightly.yml",
+)
+
+# The top level of §11.3's tree, plus the repository's own files.
+ALLOWED_TOP_LEVEL = frozenset(
+    {
+        "pyproject.toml",
+        "uv.lock",
+        ".python-version",
+        "Makefile",
+        "Dockerfile",
+        ".dockerignore",
+        "compose.yaml",
+        "compose.prod.yaml",
+        "docker",
+        "es",
+        "config",
+        "data",
+        "legal",
+        "docs",
+        "eval",
+        "tests",
+        "ops",
+        ".github",
+        ".gitignore",
+        "README.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "LICENSE",
+    }
+)
+
+# §11.3's es/ tree. Every entry is a package except the files listed.
+ALLOWED_ES_PACKAGES = frozenset(
+    {
+        "config", "db", "domain", "registry", "sources", "ingest", "search", "guard", "llm", "vendors",
+        "monitors", "mcp", "shell", "api", "console", "worker", "extract", "ops", "obs",
+    }
+)  # fmt: skip
+ALLOWED_ES_FILES = frozenset({"__init__.py", "clock.py", "ids.py", "py.typed"})
+# Directories under es/ that hold data rather than Python (no __init__.py).
+DATA_DIRS = frozenset({"es/db/migrations", "es/llm/prompts", "es/console/static", "es/console/templates"})
+
+# §11.3's tests/ tree, plus lint/ (this harness), support/ (the socket guard and shared helpers),
+# network/ (the only home of `network` tests, spec §11.4.3) and images/ (the image tests of `images`).
+ALLOWED_TESTS_DIRS = frozenset(
+    {"unit", "db", "pipeline", "contract", "canary", "fixtures", "fakes", "lint", "support", "network", "images"}
+)
+
+
+def _git_ignored(root: Path, names: list[str]) -> set[str]:
+    if not names or not (root / ".git").exists():
+        return set()
+    try:
+        proc = subprocess.run(
+            ["git", "check-ignore", "--stdin"],
+            cwd=root,
+            input="\n".join(names),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return set()
+    return set(proc.stdout.split())
+
+
+def _visible_children(root: Path, directory: Path) -> list[Path]:
+    """Entries of ``directory`` that are not hidden tool state and not git-ignored."""
+    children = [
+        p
+        for p in directory.iterdir()
+        if p.name not in _SKIP_DIRS - {"docs"} and not (p.name.startswith(".") and p.name not in ALLOWED_TOP_LEVEL)
+    ]
+    ignored = _git_ignored(root, [_rel(root, p) + ("/" if p.is_dir() else "") for p in children])
+    return sorted(p for p in children if _rel(root, p) + ("/" if p.is_dir() else "") not in ignored)
+
+
+def _layout(path: str, message: str) -> Violation:
+    return Violation(path, 0, "layout", message)
+
+
+def _layout_top(root: Path) -> Iterator[Violation]:
+    for required in REQUIRED_PATHS:
+        if not (root / required).exists():
+            yield _layout(required, "missing: §11.3's tree requires it")
+    for entry in _visible_children(root, root):
+        if entry.name not in ALLOWED_TOP_LEVEL:
+            yield _layout(entry.name, "not in §11.3's top-level tree")
+
+
+def _layout_eval(root: Path) -> Iterator[Violation]:
+    """The evaluation package is es_eval under eval/, so nothing shadows the built-in eval (§11.3 "Name")."""
+    for shadow in ("eval.py", "eval/__init__.py", "es/eval.py", "es/eval", "eval/eval.py", "eval/eval"):
+        if (root / shadow).exists():
+            yield _layout(shadow, "shadows the built-in eval; the evaluation package is eval/es_eval")
+    eval_dir = root / "eval"
+    if not eval_dir.is_dir():
+        return
+    for entry in _visible_children(root, eval_dir):
+        if entry.suffix == ".py":
+            yield _layout(_rel(root, entry), "eval/ holds the es_eval package, not loose modules")
+        elif entry.is_dir() and (entry / "__init__.py").exists() and entry.name != "es_eval":
+            yield _layout(_rel(root, entry), "the only package under eval/ is es_eval")
+
+
+def _layout_es(root: Path) -> Iterator[Violation]:
+    es_dir = root / "es"
+    if not es_dir.is_dir():
+        return
+    for entry in _visible_children(root, es_dir):
+        if entry.is_dir() and entry.name not in ALLOWED_ES_PACKAGES:
+            yield _layout(_rel(root, entry), "not a package of §11.3's es/ tree")
+        elif entry.is_file() and entry.name not in ALLOWED_ES_FILES:
+            yield _layout(_rel(root, entry), "not a module of §11.3's es/ tree")
+    for directory in sorted(p for p in es_dir.rglob("*") if p.is_dir()):
+        rel = _rel(root, directory)
+        if directory.name in _SKIP_DIRS or any(rel == d or rel.startswith(d + "/") for d in DATA_DIRS):
+            continue
+        if not (directory / "__init__.py").exists():
+            yield _layout(rel, "a directory under es/ is a package (add __init__.py) or a listed data directory")
+
+
+def _layout_tests(root: Path) -> Iterator[Violation]:
+    tests_dir = root / "tests"
+    if not tests_dir.is_dir():
+        return
+    for entry in _visible_children(root, tests_dir):
+        if entry.is_dir() and entry.name not in ALLOWED_TESTS_DIRS:
+            yield _layout(_rel(root, entry), "not a directory of §11.3's tests/ tree")
+
+
+def check_layout(root: Path) -> list[Violation]:
+    return [*_layout_top(root), *_layout_eval(root), *_layout_es(root), *_layout_tests(root)]
+
+
+# --------------------------------------------------------------------------------------------------------------
+# The rule table
+
+RULES: tuple[Rule, ...] = (
+    Rule("import-anthropic", "only es/llm imports anthropic", check_anthropic),
+    Rule("import-eval-vendors", "openai and google-genai only under eval/", check_eval_vendors),
+    Rule("import-ingest", "es/ingest imports neither warcio nor lxml", check_ingest),
+    Rule("clock", "only es/clock.py reads the wall clock", check_clock),
+    Rule("layout", "the tree of §11.3; the evaluation package is es_eval", check_layout),
+)
+
+
+def run(root: Path, rules: Iterable[Rule] = RULES) -> list[Violation]:
+    found: list[Violation] = []
+    for rule in rules:
+        found.extend(rule.check(root))
+    return sorted(set(found))

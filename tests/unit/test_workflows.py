@@ -1,0 +1,187 @@
+"""The CI workflow set (spec §11.6; REQ-E1-09, REQ-E1-10, REQ-D2-01; I-8): ci, images, nightly."""
+
+from __future__ import annotations
+
+import re
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from tests.support.pins import REPO_ROOT
+
+WORKFLOWS = REPO_ROOT / ".github" / "workflows"
+WORKFLOW_FILES = sorted(p.name for p in WORKFLOWS.glob("*.yml"))
+
+
+@cache
+def load(name: str) -> dict[str, Any]:
+    return yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))  # type: ignore[no-any-return]
+
+
+def triggers(workflow: dict[Any, Any]) -> dict[str, Any]:
+    on = workflow.get("on", workflow.get(True))  # YAML 1.1 reads a bare `on` key as True
+    assert isinstance(on, dict)
+    return on
+
+
+def steps(workflow: dict[str, Any], job: str) -> list[dict[str, Any]]:
+    return workflow["jobs"][job]["steps"]  # type: ignore[no-any-return]
+
+
+def make_targets(text: str) -> dict[str, list[str]]:
+    targets: dict[str, list[str]] = {}
+    for line in text.splitlines():
+        match = re.match(r"^([a-z][a-z-]*):(?!=)\s*(.*)$", line)
+        if match:
+            targets[match.group(1)] = match.group(2).split()
+    return targets
+
+
+def expand(targets: dict[str, list[str]], name: str) -> list[str]:
+    """A target's leaf prerequisites, in order (a target without prerequisites is its own leaf)."""
+    prerequisites = targets[name]
+    if not prerequisites:
+        return [name]
+    return [leaf for p in prerequisites for leaf in expand(targets, p)]
+
+
+def test_the_workflow_set() -> None:
+    assert {"ci.yml", "images.yml", "nightly.yml"} <= set(WORKFLOW_FILES)
+
+
+@pytest.mark.parametrize("name", WORKFLOW_FILES)
+def test_every_workflow_runs_on_ubuntu_24_04_and_cancels_superseded_runs(name: str) -> None:
+    workflow = load(name)
+    for job_id, job in workflow["jobs"].items():
+        assert job["runs-on"] == "ubuntu-24.04", (name, job_id)
+        assert job.get("timeout-minutes"), (name, job_id)
+    concurrency = workflow["concurrency"]
+    assert "github.ref" in concurrency["group"]
+    assert concurrency["cancel-in-progress"] is True
+
+
+@pytest.mark.parametrize("name", WORKFLOW_FILES)
+def test_no_workflow_holds_a_credential(name: str) -> None:
+    text = (WORKFLOWS / name).read_text(encoding="utf-8")
+    assert "secrets." not in text
+    assert "id-token" not in text
+    assert not re.search(r"GOOGLE_APPLICATION_CREDENTIALS|google-github-actions/auth|aws-actions|azure/login", text)
+    assert not re.search(r"(?i)(api[_-]?key|password)\s*:", text)
+    permissions = load(name)["permissions"]
+    assert all(level == "read" for level in permissions.values()), permissions
+
+
+@pytest.mark.parametrize("name", WORKFLOW_FILES)
+def test_actions_are_pinned_by_commit(name: str) -> None:
+    workflow = load(name)
+    for job in workflow["jobs"].values():
+        for step in job["steps"]:
+            if "uses" in step:
+                assert re.fullmatch(r"[\w.\-]+/[\w.\-]+@[0-9a-f]{40}", step["uses"]), step["uses"]
+
+
+def test_no_edge_range_job() -> None:
+    for name in WORKFLOW_FILES:
+        assert "edge-range" not in name and "edge_range" not in name
+        for job_id, job in load(name)["jobs"].items():
+            label = f"{job_id} {job.get('name', '')}".lower()
+            assert "edge-range" not in label and "edge_range" not in label and "edge range" not in label
+
+
+# ---- ci.yml: the `test` job --------------------------------------------------------------------------------------
+
+
+def test_ci_job_is_named_test_and_runs_on_every_pull_request_and_main_push() -> None:
+    workflow = load("ci.yml")
+    assert workflow["jobs"]["test"]["name"] == "test"
+    on = triggers(workflow)
+    assert "pull_request" in on and not (on["pull_request"] or {}).get("paths")
+    assert on["push"]["branches"] == ["main"]
+
+
+TEST_JOB_TARGETS = ["sync", "lock-check", "ruff", "mypy", "lint-harness", "worksheet-check", "pytest"]
+
+
+def test_ci_test_job_runs_the_section_11_6_list_through_make() -> None:
+    run_lines = [s.get("run", "").strip() for s in steps(load("ci.yml"), "test")]
+    ci_targets = [m.group(1) for line in run_lines if (m := re.fullmatch(r"make (\S+)", line))]
+    assert ci_targets == TEST_JOB_TARGETS
+    # `make test` runs the same list, in the same order, as the job (§11.4.1).
+    targets = make_targets((REPO_ROOT / "Makefile").read_text(encoding="utf-8"))
+    assert expand(targets, "test") == TEST_JOB_TARGETS
+    makefile = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
+    for command in ("$(UV) sync --locked", "$(UV) lock --check", "ruff check", "ruff format --check", "$(RUN) mypy",
+                    "python -m tests.lint", "worksheet.py --check", "$(RUN) pytest"):  # fmt: skip
+        assert command in makefile, command
+
+
+def test_ci_docs_only_change_skips_every_work_step() -> None:
+    job_steps = steps(load("ci.yml"), "test")
+    classify = next(s for s in job_steps if s.get("id") == "scope")
+    assert "ops/ci/docs_only.py" in classify["run"]
+    after = job_steps[job_steps.index(classify) + 1 :]
+    work = [s for s in after if "docs_only == 'true'" not in s.get("if", "")]
+    assert work
+    for step in work:
+        assert step.get("if") == "steps.scope.outputs.docs_only != 'true'", step
+    # A job-level condition would leave the required check "skipped"; step conditions let it report success.
+    assert "if" not in load("ci.yml")["jobs"]["test"]
+
+
+# ---- images.yml ----------------------------------------------------------------------------------------------------
+
+
+def test_images_is_path_filtered_as_section_11_6_says() -> None:
+    paths = set(triggers(load("images.yml"))["pull_request"]["paths"])
+    assert {"Dockerfile", "docker/**", "uv.lock", "compose.yaml", "compose.prod.yaml", "ops/**"} <= paths
+    assert "push" not in triggers(load("images.yml"))  # every merge to main joins at M4c.4
+
+
+def test_images_builds_both_and_runs_the_image_tests() -> None:
+    runs = "\n".join(s.get("run", "") for s in steps(load("images.yml"), "images"))
+    assert "docker build" in runs and "--tag es-app:ci ." in runs
+    assert "--file docker/db/Dockerfile" in runs
+    assert "pytest -m image tests/images" in runs
+    assert "docker push" not in runs
+
+
+def test_images_wires_caddy_validate_and_nft_check() -> None:
+    by_name = {s.get("name"): s for s in steps(load("images.yml"), "images")}
+    assert "caddy validate" in by_name["caddy validate"]["run"]
+    assert "hashFiles('ops/Caddyfile')" in by_name["caddy validate"]["if"]
+    assert "nft --check" in by_name["nft -c"]["run"]
+    assert "hashFiles(" in by_name["nft -c"]["if"]
+
+
+# ---- nightly.yml ---------------------------------------------------------------------------------------------------
+
+
+def test_nightly_is_scheduled_and_carries_the_minutes_report() -> None:
+    workflow = load("nightly.yml")
+    assert triggers(workflow)["schedule"]
+    report = next(s for s in steps(workflow, "minutes") if s.get("id") == "report")
+    assert "ops/ci/minutes.py" in report["run"]
+    assert "--work-job nightly" in report["run"]
+    assert report["env"]["GITHUB_TOKEN"] == "${{ github.token }}"  # noqa: S105 - the workflow's own read token
+    assert workflow["permissions"] == {"contents": "read", "actions": "read"}
+    work = workflow["jobs"]["nightly"]
+    assert work["needs"] == "minutes"
+    assert work["if"] == "needs.minutes.outputs.run == 'true'"
+    assert work.get("name", "nightly") == "nightly"  # the job minutes.py looks for
+
+
+def test_worksheet_check_is_a_test_step() -> None:
+    """REQ-D2-01: CI runs worksheet.py --check (through `make worksheet-check`)."""
+    targets = make_targets((REPO_ROOT / "Makefile").read_text(encoding="utf-8"))
+    assert "worksheet-check" in expand(targets, "test")
+    makefile = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
+    assert "docs/design/capacity/worksheet.py --check" in makefile
+    assert any(s.get("run", "").strip() == "make worksheet-check" for s in steps(load("ci.yml"), "test"))
+
+
+def test_workflow_paths_exist() -> None:
+    for script in ("ops/ci/docs_only.py", "ops/ci/minutes.py"):
+        assert Path(REPO_ROOT, script).is_file()

@@ -1,0 +1,9 @@
+# Build context of the app Dockerfile: an allow-list. A directory the image needs is added here and copied
+# explicitly in the Dockerfile; eval/, tests/ and ops/infra/ are never added (spec §11.3, REQ-E1-02).
+*
+!pyproject.toml
+!uv.lock
+!.python-version
+!es/
+**/__pycache__
+**/*.pyc

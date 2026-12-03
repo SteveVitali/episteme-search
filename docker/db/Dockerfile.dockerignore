@@ -1,0 +1,3 @@
+# Build context of docker/db/Dockerfile (the repository root): only the server configuration enters it.
+*
+!ops/postgresql.conf

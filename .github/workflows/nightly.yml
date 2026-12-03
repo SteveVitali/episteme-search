@@ -1,0 +1,64 @@
+# `nightly` (spec §11.6): runs when main changed, and carries the minutes report. Above 1,800 minutes in a
+# month it runs weekly until the month ends (Q-59; ops/ci/minutes.py, the one throttle M1.10's scheduled
+# eval-replay reuses). Later owners add its steps: the locator tests, the es-deploy Compose test (REQ-D1-19),
+# the weekly `tls internal` Compose test (REQ-F1-15) and the Compose canary scans.
+name: nightly
+
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  minutes:
+    name: minutes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      run: ${{ steps.report.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Minutes report and throttle
+        id: report
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          python3 ops/ci/minutes.py --repo "$GITHUB_REPOSITORY" --workflow nightly.yml --work-job nightly
+          --sha "$GITHUB_SHA" --event "$GITHUB_EVENT_NAME"
+
+  nightly:
+    name: nightly
+    needs: minutes
+    if: needs.minutes.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: "0.12.6"
+          enable-cache: true
+          cache-python: true
+      - name: uv sync --locked
+        run: make sync
+      - name: Network tests of nightly
+        run: |
+          shopt -s nullglob
+          files=(tests/network/nightly/test_*.py)
+          if (( ${#files[@]} )); then
+            uv run --no-sync pytest -m network tests/network/nightly
+          else
+            echo "No nightly network tests yet; their owners add them."
+          fi
