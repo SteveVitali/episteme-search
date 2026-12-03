@@ -16,8 +16,8 @@
 
 ```
 projectStatus:   IN_PROGRESS        # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M0.3
-lastCompleted:   M0.2
+nextTicket:      HUMAN-H21
+lastCompleted:   M0.3
 blockedOn:       (nothing)          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
 returnPass:      (none)             # comma-separated ticket ids only
@@ -28,13 +28,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m0.2-migration-0001-ids-schema-tests
+chainTip:        build/m0.3-queue-and-worker
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-03T08:54:09Z
+updatedAt:       2026-12-03T10:16:54Z
 ```
 
 ## OPEN FINDINGS
@@ -75,3 +75,4 @@ updatedAt:       2026-12-03T08:54:09Z
 - 2026-12-03 — HUMAN-H2 gate — no branch · no PR · H2 signed on the operator's words (readout HUMAN-H2; GATE DECISIONS 2026-12-03): items 1 and 2 read live, item 3 operator-reported; protection re-read at SETUP (2026-12-03T06:27:40Z): private, required check `test`, force pushes off · M0 entered · chainTip → build/episteme-search · next → M0.1 · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-03 — M0.1 done — branch build/m0.1-toolchain-clock-socket-guard-ci · PR #1 · base main (= build/episteme-search @ c3931f5) · the hash-locked 3.14 project (virtual; lock = §11.3 baseline), `es/clock.py`, one lint harness (3 import rows, clock lint with kin, layout), socket guard + marker audit (`tests/network/{extraction_gate,eval_replay,nightly}`) + loopback-DSN check, app and db images (db FROM the §3.1 digest, the one pin), both Compose files, Makefile, `ci`/`images`/`nightly` workflows and the 1,800-minute throttle; Appendix G M0.1: google-genai 3.7.0 py3-none-any installs under 3.14.10 · **Verify:** make test green (244 passed); make up green on a clean volume (startup test 19 passed); image tests 23 passed; independent fresh-context review folded in; `test` 33 s on the PR · **Deferrals:** opened D-M0.1-1 (first real nightly on main), D-M0.1-2 (first live docs-only test); closed none · **Deviations:** ≈3,400 changed lines excl. uv.lock vs the 1,200 budget (≈2,360 under tests/), recorded not split; minutes report counts this repository only (ADR-002); `test` on PRs and main pushes only (ADR-002) · chainTip → build/m0.1-toolchain-clock-socket-guard-ci · next → M0.2 · ci: pass #1@ee2a20e (test 47055397637; images 47055397568) · layer: engineered · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-03 — M0.2 done — branch build/m0.2-migration-0001-ids-schema-tests · PR #2 · base main (= build/m0.1-toolchain-clock-socket-guard-ci @ 625c166; PR #1 merged 07:23:09Z as bae9496) · 0001 byte for byte (§3.2's digest), the §3.2.2 runner and `python -m es.ops.migrate_and_gate` (migrate, seed), `es/ids.py` (§3.3 vectors, §1.5.1 prefixes), `es/config` (Settings, policy seed, the one quotas loader; §10.5's block verbatim), the §11.4.2 clone harness, catalog snapshot (REQ-F2-02 counts), schema-rule tests, `migration` and `config-readers` lint rows; `images` migrates the built db and runs tests/db · **Verify:** make test green (414); down -v + make up green; two independent fresh-context reviews folded in (ten fixes, each mutation-checked); CI runner clone median 13 ms, drop 5 ms, Postgres layer 11 s (no xdist) · **Deferrals:** opened none; closed none (the two kind-H handoffs are §11.1 rows, Q-97) · **Deviations:** ≈3,420 changed lines vs the 1,200 budget, not split; `images` path filter left at §11.6's list (ADR-003); the session resumed an unrecorded earlier run · chainTip → build/m0.2-migration-0001-ids-schema-tests · next → M0.3 · ci: pass #2@e52d327 (test 47070307194; images 47070307135) · layer: engineered · harness: claude-code/claude-opus-5-5/headless
+- 2026-12-03 — M0.3 done — branch build/m0.3-queue-and-worker · PR #3 · base main (= build/m0.2-migration-0001-ids-schema-tests @ 5608d1a; PR #2 merged 09:11:16Z as 1b5c5a5; PR #3 retargeted to main) · the §3.8 queue (`es/worker/queue.py`: enqueue + NOTIFY, SKIP LOCKED claim at generation + 1, fenced steps with §3.4's order guard, heartbeat, finish, retry → queued/dead at 8 with jitter under the 1 h cap, fail, cancel, reaper over lockable rows), `last_error` class and code only, the `embed` key counter, schedules (latest missed period, UTC), §3.8.1's slots and the kind registry (empty in production), `python -m es.worker` (LISTEN + poll, claim loop, reaper, scheduler; idle-in-transaction bound); `make up` starts the worker · **Verify:** make test green (462); make up green, live scheduler and reaper drive; real processes killed mid-job and run two at once; independent fresh-context review folded in (no blocker; 12 findings fixed or recorded); 17 mutations killed · **Deferrals:** opened none; closed none (REQ-A3-17's document clause is §11.1's, M0.8) · **Deviations:** reaper selects with SKIP LOCKED; jitter before the cap; ≈2,290 changed lines vs the 900 budget, not split (ADR-004); validator flags drive-build.sh's own LEDGER.md.drive-lock in the working tree (tooling gap) · chainTip → build/m0.3-queue-and-worker · next → HUMAN-H21 · ci: pass #3@3e87ba3 (test 47083911912; images 47083912039) · layer: engineered · harness: claude-code/claude-opus-5-5/headless
