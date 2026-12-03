@@ -44,3 +44,10 @@ them after, and records both in the operations log (§9.2).
 Reopen this if an evaluation run is refused or slowed by the shared limits after launch, if the service's Voyage
 calls are throttled during an evaluation run, if evaluation spend makes the monthly cost review miss its
 20% or $2 tolerance, or if Voyage changes how training opt-out or limits apply per project.
+
+## Addendum 2026-12-03 (Q-102)
+The operator ruled **"H21 blocks M3.5; second key (Recommended)"**: the one project has two API keys. The evaluation
+key stays in the operator's local environment file (H3); production uses a second key of the same project, added as
+the `es-voyage` secret version at H11, never the evaluation key. A leaked evaluation key is therefore revoked
+without stopping production, and the reverse (RB-6). The limits, the training switch-off and the opt-out date stay
+shared as decided above. Spec: Part 09 §9.2, §9.8, §9.13 HP-7; Part 11 §11.8 H11.

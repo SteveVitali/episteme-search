@@ -1,7 +1,7 @@
 # Part 09 — Edge, deployment and operations
 
 This part states how the one VM is built, exposed, deployed, watched, backed up, upgraded and repaired. Sources: 12_D1
-and 16_F1, amended by 17_F2, 18_F3 and 15_E1 and by Q-77, Q-79, Q-81, Q-86, Q-90, Q-92 and Q-100. "O1" marks a point no note
+and 16_F1, amended by 17_F2, 18_F3 and 15_E1 and by Q-77, Q-79, Q-81, Q-86, Q-90, Q-92, Q-100 and Q-102. "O1" marks a point no note
 settles, decided by the synthesis; "O2" one decided by the review. A value is measured, documented, derived or assumed
 where it says so; any other is a design choice.
 
@@ -75,8 +75,9 @@ No staging environment exists; the local Compose stack and the drill VM take its
 Budget values are Part 10 §10.5's; this section owns the vendor and GCP controls.
 
 - **One Voyage project (Q-100).** Evaluation and production use one project, H3's, with training on API data switched
-  off. The operator's evaluation runs read its key from the local environment file; the VM reads a key of the same
-  project from `es-voyage` (§9.8), added at H11. The project limits above are therefore shared, and their lowering after
+  off. It has two API keys (Q-102): the evaluation key, in the operator's local environment file, and a second key for
+  production, in `es-voyage` (§9.8), added at H11. A leaked evaluation key is revoked without stopping production, and
+  the reverse (RB-6). The project limits above are therefore shared, and their lowering after
   the backfill covers evaluation too. Evaluation runs keep clear of the service's limits by when they run: M1.9 and M3.9
   run before any production key exists, under the backfill values, and M4c.7's runs (R6, ρ on the production corpus,
   the benchmark) run in the backfill window, before the limits are lowered. A later run that calls Voyage (Part 10
@@ -474,7 +475,7 @@ month_bytes ≥ ceiling   → shut, egress-shut
 | Secret | Content | Mounted in | Rotation |
 |---|---|---|---|
 | `es-anthropic` | key of the dedicated workspace | api | 180 days |
-| `es-voyage` | production key of the one Voyage project, H3's (§9.2; Q-100) | api, worker | 180 days |
+| `es-voyage` | the production key of the one Voyage project, H3's: a second key, never the evaluation key (§9.2; Q-100, Q-102) | api, worker | 180 days |
 | `es-github-oauth` | client id and secret | api | on a leak |
 | `es-app-keys` | the members below | each member as its own file, only where the table says (O2) | by member |
 | `es-db` | passwords of `es_owner`, `es_api`, `es_worker` | db, migrate, api, worker (each its own role's) | on a leak |
@@ -749,7 +750,7 @@ intake checklists of Part 02 §2.9 and its one reply template.
 | HP-3 | find the zone's host; add §9.3's records; note them in Episteme's DNS plan | H15 | first proxy start (H18); launch |
 | HP-4 | create the project, hold budget rights | H8 | M4c.1 |
 | — | run `pulumi up`, install the host files, start the first deploy | H18 | M4c.10 |
-| HP-7 | add the secret versions, the Voyage one a production key of H3's project (Q-100: no second project); the Anthropic workspace with §9.2's limit; the Voyage project's §9.2 limits checked | H11 | first deploy |
+| HP-7 | add the secret versions, the Voyage one a second API key of H3's project for production, apart from the evaluation key (Q-100: no second project; Q-102); the Anthropic workspace with §9.2's limit; the Voyage project's §9.2 limits checked | H11 | first deploy |
 | HP-8 | Voyage payment method, and training opt-out dated in `voyage_training_opt_out_at`, in production too: the one project's switch-off (Q-100), so H19 writes H3's date | H3; H19 in production | first Voyage call; the backfill; launch |
 | HP-9 | Episteme's legal entity and DMCA agent, with the alternate names; the date in configuration, the street address outside the repository | H13 | launch |
 | HP-10 | repository owner (Q-47); no Actions spending increase (Q-59) | H2 | first push |

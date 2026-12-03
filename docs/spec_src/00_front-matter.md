@@ -1,15 +1,17 @@
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.1 · 2026-12-03 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-100;
+- **Status:** canonical · v1.1 · 2026-12-03 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-102;
   every Q row is answered
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
   manifest's `## Spec amendments applied`. Q-97 adds the decomposition's late-closing clauses to §11.1. Q-98 states a
   gate's stages, H15 before H18, and H2's two steps (§11.1, §11.8, §11.9). Q-99 adds the HUMAN row H21, the operator's
   confirmation of read access to Episteme-r2 and the commit to port from, before M0.4 (§11.8; REQ-E1-11). Q-100 makes
-  one Voyage project serve evaluation and production (§9.2, §9.8, §9.13, §11.8). No id is added or withdrawn.
+  one Voyage project serve evaluation and production (§9.2, §9.8, §9.13, §11.8). Q-101 confirms Q-97 with its count
+  stated (61 rows, 105 ids). Q-102 makes H21 block M3.5 too and gives production a second key in the one project
+  (§9.2, §9.8, §9.13, §11.8). No id is added or withdrawn.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-100 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-102 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -161,7 +163,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-100, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-102, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |

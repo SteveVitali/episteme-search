@@ -574,7 +574,7 @@ Rule text and acceptance: §11.14.
 ## Appendix B — decision register
 
 The operator's rulings are binding; a later one beats an earlier one. Full wording, dates and channels are in
-`docs/research-ledger.md`, except for Q-97 to Q-100: the operator gave them on 2026-12-03, after ratification and the
+`docs/research-ledger.md`, except for Q-97 to Q-102: the operator gave them on 2026-12-03, after ratification and the
 decomposition, by answers to multiple-choice questions, and the research ledger was frozen by then, so this register
 holds them, with the chosen option in quotes, and the manifest's `## Spec amendments applied` names their edits. The synthesis rulings resolve conflicts between notes, by the authority order: operator
 rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note
@@ -682,10 +682,12 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-94 | Ratification of the build gates of §11.9 (Q-58) | approved as written, with Q-80, Q-87 and Q-88 as folded in |
 | Q-95 | Four calls made by the review and fold agents | accepted: the separate no-network, no-secrets `extract` service; a lower `window_days` is a capacity change and writes no safety record; rejected legal senders are not told; the 2-business-day target is to enter a request and send its one reply if due |
 | Q-96 | Ratify | ratified; the spec is canonical; decomposition follows |
-| Q-97 | The decomposition's late-closing table (61 rows of clauses that only a later ticket can show) | **"Approve the table (Recommended)"**: every row joins §11.1's "Clauses that close later" with its closing seam; none is a deferral |
+| Q-97 | The decomposition's late-closing table (61 rows of clauses that only a later ticket can show, all found by the planner) | **"Approve the table (Recommended)"**: every row joins §11.1's "Clauses that close later" with its closing seam; none is a deferral. Applied as 59 new ids and three extended rows (REQ-B2-07, REQ-B2-33, REQ-C1-26): 105 ids in §11.1, against 46 at ratification (Q-101) |
 | Q-98 | Three readings of the decomposition: a gate's stages, H15 against H18, H2's required check | **"Confirm all (Recommended)"**: GATE-G1's stages are M0 and M1, GATE-G2's M2 and M3, GATE-G3's M4a, M4b and M4c; H15 comes before H18, its A record possibly after H18's `pulumi up`; H2 comes first, and its required `test` check is added in a second step after CI has run once (§11.1, §11.8, §11.9) |
 | Q-99 | No HUMAN row covers the build's read access to Episteme-r2 or the commit to port from (§11.12 cites `7f69402d`; the research read another) | **"Add a human step before M0.4 (Recommended)"**: HUMAN row H21, the operator confirms read access and pins the commit; it blocks M0.4, M0.6, M0.7 and M0.9 (§11.8) |
 | Q-100 | Does production use H3's Voyage project (H3's "dedicated project" against HP-7)? | **"One project for both"**: evaluation and production use H3's project, training switched off; H11 supplies its production key; the lowered limits after the backfill cover evaluation too (§9.2, §9.13, §11.8) |
+| Q-101 | Q-97 was relayed as 46 clauses plus 15 found by the planner; the planner in fact found 61 rows, all new, and §11.1 now lists 105 ids | **"Approval stands (Recommended)"**: Q-97's approval covers the 61 rows as applied |
+| Q-102 | Does H21 also block M3.5's port of the normative cue list (§6.5)? Does production use the evaluation key or its own? | **"H21 blocks M3.5; second key (Recommended)"**: H21 blocks M3.5 too; production uses a second API key in the one Voyage project, so a leaked evaluation key is revoked without stopping production (§9.2, §9.8, §9.13, §11.8) |
 
 ### B.2 Contract
 

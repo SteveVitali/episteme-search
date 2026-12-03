@@ -33,7 +33,7 @@ All five items ticked. Until then every real Voyage client refuses to send (REQ-
 - The refusal while the key is unset is built by **M1.5** (REQ-B2-26, §11.2 M1.5).
 - The evaluation-database create step, which stops before embedding while the date is unset, is **M1.8b's**.
 - The production database's date is **HUMAN-H19's**, not this row's (§11.8 H19; Part 09 §9.13 HP-8).
-- This row is the earlier owner of the one Voyage project and its Part 09 §9.2 limits; HUMAN-H11 adds that project's production key as a secret version (Part 09 §9.13 HP-7; Q-100). The limits are shared, so evaluation runs keep to Part 09 §9.2's "One Voyage project" rule.
+- This row is the earlier owner of the one Voyage project and its Part 09 §9.2 limits; HUMAN-H11 adds a second key of that project for production as a secret version, apart from this row's evaluation key (Part 09 §9.13 HP-7; Q-100, Q-102). The limits are shared, so evaluation runs keep to Part 09 §9.2's "One Voyage project" rule.
 
 ## DEFERRALS rule for tickets that run before this completes
 A ticket that depends on this row but runs before it is ticked opens a `D-<TICKET>-<n>` row

@@ -8,7 +8,7 @@
 - **Withheld until done:** the first deploy (HUMAN-H18) and every live claim after it; that the product's Anthropic or Voyage key, or GitHub sign-in, works on the host
 - **Deferrals so far:** 0   <!-- a second deferral stops the chain for an explicit operator choice -->
 - **Readout:** `docs/build/readouts/HUMAN-H11.md` (from `templates/READOUT.md`)
-- **Source:** spec §11.8 row H11 (HP-7, HP-C6-1; Q-100)
+- **Source:** spec §11.8 row H11 (HP-7, HP-C6-1; Q-100, Q-102)
 
 > **Operator work — NOT an `implement-spec` input.** These are actions only the operator can
 > take (account registration, procurement, outreach, a credential). An operator or authorized
@@ -20,7 +20,7 @@
 ## Checklist
 <!-- tick with `date -u +%F` + evidence pointer (readout line) when done; never ticked by an agent on its own -->
 - [ ] The product Anthropic key, in the product's own workspace with the spend limit of $22 (Part 09 §9.2).
-- [ ] The production key of HUMAN-H3's Voyage project, the one project for evaluation and production (Q-100; ADR-001), as the `es-voyage` version; its §9.2 limits checked, not set again (Part 09 §9.2, §9.13 HP-7).
+- [ ] A second API key of HUMAN-H3's Voyage project, made for production and never the evaluation key (Q-102), added as the `es-voyage` version; the project is the one for evaluation and production (Q-100; ADR-001); its §9.2 limits checked, not set again (Part 09 §9.2, §9.13 HP-7).
 - [ ] The GitHub OAuth apps, registered under the operator's own account (Part 08 §8.1; Q-47).
 - [ ] `es-app-keys`.
 - [ ] `es-db`.
@@ -31,7 +31,7 @@ All six items ticked, and the workspace and Voyage limits recorded (Part 09 §9.
 
 ## Shared decisions and their owners
 - The secret resources and their reader on the VM are built by **M4c.1** and **M4c.3a** (§11.2; the in-process reader is M1.2a's); this row adds only the versions.
-- The evaluation Anthropic workspace is **HUMAN-H6's** and stays separate. The Voyage project is not separate: it is **HUMAN-H3's** one project, with its limits and its training switch-off; this row adds only its production key (Q-100).
+- The evaluation Anthropic workspace is **HUMAN-H6's** and stays separate. The Voyage project is not separate: it is **HUMAN-H3's** one project, with its limits and its training switch-off; this row adds only a second key for production (Q-100, Q-102), so a leaked evaluation key is revoked without stopping production (RB-6).
 
 ## DEFERRALS rule for tickets that run before this completes
 A ticket that depends on this row but runs before it is ticked opens a `D-<TICKET>-<n>` row

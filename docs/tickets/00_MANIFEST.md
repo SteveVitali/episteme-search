@@ -64,7 +64,7 @@ operator's words (DEFERRALS rule 5). Not scheduled: H1, H9, H10 and H16 (§11.8 
 | row | action (§11.8; checklist in the marker) | owner | scheduled (trigger) | blocks |
 |---|---|---|---|---|
 | HUMAN-H2 | the repository under the operator's own account, branch protection requiring `test`, no Actions spending increase; in two steps (Q-98): the required `test` check is added after M0.1's first CI run | the operator | trigger: M0 entry, before M0.1 starts; the second step after M0.1's first CI run and before the first landing on `main` | M0.1 (M0 entry, spec §11.1); the first landing on `main` (second step) |
-| HUMAN-H21 | the build agents' read access to Episteme-r2 confirmed, and the commit to port from named and pinned (§11.12 cites `7f69402d`; the research read `e1a536ed`) (Q-99) | the operator | trigger: before M0.4 starts (spec §11.1 M0 entry: "H21 before M0.4") | M0.4, M0.6, M0.7, M0.9 |
+| HUMAN-H21 | the build agents' read access to Episteme-r2 confirmed, and the commit to port from named and pinned (§11.12 cites `7f69402d`; the research read `e1a536ed`) (Q-99) | the operator | trigger: before M0.4 starts (spec §11.1 M0 entry: "H21 before M0.4") | M0.4, M0.6, M0.7, M0.9; M3.5's cue-list port (Q-102) |
 | HUMAN-H20 | the GCP project of H8 created early, with leave to create and same-day delete one e2-standard-2 VM under the operator's own login | the operator | trigger: before M1.11 (after M1.6b lands, §11.2 row order) | M1.11; GATE-G1 |
 | HUMAN-H3 | Voyage payment method, training opt-out with its date in `voyage_training_opt_out_at` of the evaluation database, the one Voyage project for evaluation and production (Q-100) with Part 09 §9.2's limits, its evaluation key in the local environment file | the operator | trigger: after M1.3 lands (its audited `es-admin policy set` writes the date, §11.2 "Decisions that sit in an earlier seam") and M1.8b lands (its `es-eval s1 create` makes the evaluation database), and before M1.9's first Voyage call (§11.1 M1 entry) | M1.9 (the first real Voyage call); GATE-G1; GATE-G3 |
 | HUMAN-H4 | OpenAI and Gemini evaluation keys in the local environment file only; vendor terms re-read and the pass recorded; `store: false` and batch deletion confirmed | the operator | trigger: before M1.9, after H3 (§11.1 M1 entry: "H3 before the first real Voyage call, then H4 and H5") | M1.9; GATE-G1 |
@@ -74,7 +74,7 @@ operator's words (DEFERRALS rule 5). Not scheduled: H1, H9, H10 and H16 (§11.8 
 | HUMAN-H13 | Episteme's entity and DMCA agent registered with alternate names, registration date in configuration, legal/privacy/abuse addresses and their mail provider, governing law; values outside the repository; started during M4b | the operator | trigger: M4b entry, before M4b.1 (§11.8: "during M4b"; registration takes lead time); done before GATE-G3 (§11.1 M4c entry) | GATE-G3 (REQ-C6-27, REQ-B2-23) |
 | HUMAN-H14 | approve the rendered Terms, Acceptable Use and Privacy texts and set their effective dates, after M4b.4 | the operator | trigger: after M4b.4 lands (§11.8: "after M4b.4") | GATE-G3 |
 | HUMAN-H8 | the GCP project on Episteme's billing account with budget rights | the operator | trigger: before M4c.1 (§11.1 M4c entry); creating the project early costs nothing (§11.8) | M4c.1 |
-| HUMAN-H11 | secret versions (product Anthropic key with its $22 workspace limit, the production key of H3's Voyage project (Q-100), GitHub OAuth apps, `es-app-keys`, `es-db`) | the operator | trigger: during M4c, after HUMAN-H8 and before HUMAN-H18 (§11.1 M4c entry: "H11, H12 and H15 before H18") | HUMAN-H18 |
+| HUMAN-H11 | secret versions (product Anthropic key with its $22 workspace limit, a second key of H3's Voyage project for production, apart from the evaluation key (Q-100, Q-102), GitHub OAuth apps, `es-app-keys`, `es-db`) | the operator | trigger: during M4c, after HUMAN-H8 and before HUMAN-H18 (§11.1 M4c entry: "H11, H12 and H15 before H18") | HUMAN-H18 |
 | HUMAN-H12 | the alert role address and the Cloud Monitoring app | the operator | trigger: during M4c, after HUMAN-H8 and before HUMAN-H18 (§11.1 M4c entry) | HUMAN-H18 |
 | HUMAN-H15 | find the zone's host, add Part 09 §9.3's three records, note them in Episteme's DNS plan, accept the CA subscriber agreement | the operator | trigger: before HUMAN-H18's first proxy start (§11.8: "before H18"; Part 09 §9.3: "before the first proxy start, because issuance needs them"); the A record may be added within H18, after `pulumi up` (Q-98) | HUMAN-H18's first proxy start; GATE-G3 |
 | HUMAN-H18 | first deploy: `pulumi up` with M4c.1's program, host files installed (RB-10), the operator's first start of `deploy.yml`, the probe on the staging then the production certificate; after M4c.9 | the operator | trigger: after M4c.9 lands and HUMAN-H11, H12 and H15 are ticked (§11.8: "after M4c.9"); the chain is on `main` first (§11.1 landing barriers) | M4c.10; GATE-G3 |
@@ -97,7 +97,7 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 2 | `02_M0.1__toolchain-clock-socket-guard-ci.md` | M0 | ticket | §11.2 M0.1: Toolchain, `es.clock`, socket guard, `test` job, `db` pin (d) | — |
 | 3 | `03_M0.2__migration-0001-ids-schema-tests.md` | M0 | ticket | §11.2 M0.2: Migration 0001, ids, schema tests, clone harness, migration lint (d) | — |
 | 4 | `04_M0.3__queue-and-worker.md` | M0 | ticket | §11.2 M0.3: Queue and worker (d ⊕ M0.2) | — |
-| 4a | `04a_HUMAN-H21__episteme-r2-read-access-and-commit.md` | M0 | human | §11.8 H21 (Q-99; inserted, `## Plan extensions`): the build agents' read access to Episteme-r2 confirmed and the commit to port from pinned | operator act · blocks M0.4, M0.6, M0.7, M0.9 |
+| 4a | `04a_HUMAN-H21__episteme-r2-read-access-and-commit.md` | M0 | human | §11.8 H21 (Q-99; inserted, `## Plan extensions`): the build agents' read access to Episteme-r2 confirmed and the commit to port from pinned | operator act · blocks M0.4, M0.6, M0.7, M0.9, M3.5 (Q-102) |
 | 5 | `05_M0.4__registry-and-rights-resolution.md` | M0 | ticket | §11.2 M0.4: Registry and rights resolution (d) | Gate status: HUMAN-H21 |
 | 6 | `06_M0.5__discovery-reader-prefilter-fixtures.md` | M0 | ticket | §11.2 M0.5: Discovery, ranged reader, pre-filter, fixture generator, fixture server, locator tool (d) | — |
 | 7 | `07_M0.6__extract-service-and-extraction-gate.md` | M0 | ticket | §11.2 M0.6: `extract` service, guard, metadata and clocks, `extraction-gate` (d) | Gate status: HUMAN-H21 |
@@ -130,7 +130,7 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 34 | `34_M3.2__usage-endpoint-quota-headers-idempotency.md` | M3 | ticket | §11.2 M3.2: EP-15, quota headers, idempotency (d ⊕ M3.1) | — |
 | 35 | `35_M3.3__llm-module-reserve-and-settle.md` | M3 | ticket | §11.2 M3.3: LLM module, prices, reserve and settle, pinned clients (d) | — |
 | 36 | `36_M3.4__llm-budgets-pacing-shutoff.md` | M3 | ticket | §11.2 M3.4: LLM budgets, pacing, shut-off (d ⊕ M3.3) | — |
-| 37 | `37_M3.5__ask-json.md` | M3 | ticket | §11.2 M3.5: Ask (JSON): pack, abstain, protocol, citations, gate, refusals, injection (d) | — |
+| 37 | `37_M3.5__ask-json.md` | M3 | ticket | §11.2 M3.5: Ask (JSON): pack, abstain, protocol, citations, gate, refusals, injection (d) | Gate status: HUMAN-H21 (cue-list port; Q-102) |
 | 38 | `38_M3.6__ask-streaming-deadlines.md` | M3 | ticket | §11.2 M3.6: Ask streaming, deadlines, leases, disconnect (d) | — |
 | 39 | `39_M3.7__summaries-and-policy-configuration.md` | M3 | ticket | §11.2 M3.7: Summaries and the versioned policy configuration (d) | — |
 | 40 | `40_M3.8__answer-evaluation-tooling.md` | M3 | ticket | §11.2 M3.8: Answer evaluation tooling (d) | — |
@@ -161,7 +161,7 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 65 | `65_M4c.5b__restore-gate-user-state-drills.md` | M4c | ticket | §11.2 M4c.5, second half (split at the ceiling): Restore gate, user-state copies, `es-restore`, drill mode; local drills (d) | — |
 | 66 | `66_M4c.6__runbooks-launch-checklist-reconciliations.md` | M4c | ticket | §11.2 M4c.6: Runbooks, launch checklist, reconciliations (d) | — |
 | 67 | `67_M4c.9__launch-readiness-code-on-fixtures.md` | M4c | ticket | §11.2 M4c.9: Launch-readiness code on fixtures: the benchmark job and report (REQ-C2-23, D3-25), the fixture benchmark of REQ-C3-19, the recorded three-file backfill (d) | — |
-| 68 | `68_HUMAN-H11__secret-versions.md` | M4c | human | §11.8 H11: secret versions (product Anthropic key with its $22 workspace limit, the production key of H3's Voyage project (Q-100), GitHub OAuth apps, `es-app-keys`, `es-db`) | operator act · blocks HUMAN-H18 |
+| 68 | `68_HUMAN-H11__secret-versions.md` | M4c | human | §11.8 H11: secret versions (product Anthropic key with its $22 workspace limit, a second key of H3's Voyage project for production, apart from the evaluation key (Q-100, Q-102), GitHub OAuth apps, `es-app-keys`, `es-db`) | operator act · blocks HUMAN-H18 |
 | 69 | `69_HUMAN-H12__alert-address-and-monitoring-app.md` | M4c | human | §11.8 H12: the alert role address and the Cloud Monitoring app | operator act · blocks HUMAN-H18 |
 | 70 | `70_HUMAN-H15__dns-records-and-ca-agreement.md` | M4c | human | §11.8 H15: find the zone's host, add Part 09 §9.3's three records, note them in Episteme's DNS plan, accept the CA subscriber agreement | operator act · blocks HUMAN-H18's first proxy start; GATE-G3 |
 | 71 | `71_HUMAN-H18__first-deploy.md` | M4c | human | §11.8 H18: first deploy: `pulumi up` with M4c.1's program, host files installed (RB-10), the operator's first start of `deploy.yml`, the probe on the staging then the production certificate; after M4c.9 | operator act · blocks M4c.10; GATE-G3 |
@@ -304,7 +304,7 @@ readout signed.
   proxy start, unless the operator reserves the address earlier. H2 before M0.1, in two steps: GitHub offers
   `test` as a required check only after it has run once, so that item is ticked after M0.1's first
   CI run and before the first landing on `main`; the H2 readout records how. H21 before M0.4
-  (Q-99): M0.4, M0.6, M0.7 and M0.9 carry it in `Gate status`.
+  (Q-99): M0.4, M0.6, M0.7 and M0.9 carry it in `Gate status`, and M3.5 for its cue-list port (Q-102).
 
 ### Shared decisions and their owners
 §11.2: "Where two seams share a decision, the earlier one owns it." Each contract's Notes name
@@ -440,8 +440,8 @@ owner's decision.
 - **HUMAN rows:** H20 creates the GCP project (H8 adds the billing account and budget rights); H6
   owns the separate evaluation Anthropic workspace (H11's product key never reuses it); H3 owns
   the one Voyage project, shared by evaluation and production, and its Part 09 §9.2 limits (H11
-  adds that project's production key; Q-100, ADR-001); H4's OpenAI and Gemini keys serve M1.9 and
-  M3.9; H21 pins the Episteme-r2 commit that M0.4, M0.6, M0.7 and M0.9 port from (Q-99).
+  adds a second key of that project for production; Q-100, Q-102, ADR-001); H4's OpenAI and Gemini keys serve M1.9 and
+  M3.9; H21 pins the Episteme-r2 commit that M0.4, M0.6, M0.7, M0.9 and M3.5 port from (Q-99, Q-102).
 
 **Rulings made at assembly (collisions between contracts):**
 
@@ -1039,6 +1039,19 @@ ledger is frozen and was not edited.
   backfill does. Tickets updated: markers H3, H11, H19; M1.9 (`Gate status`), M3.9 (`Live stage`), M4c.6
   (deliverable 2), M4c.7 (production mutation 5, Load, deliverable 8, its AC) · approver: the operator,
   **"One project for both"** · Q-100 · ADR: `docs/adr/ADR-001-one-voyage-project.md`.
+- 2026-12-03 · Appendix B (Q-97 row; new row Q-101), status block and delta · before: Q-97 was relayed to the
+  operator as §11.1's 46 clauses plus 15 found by the planner, which the applied amendment did not match → after:
+  the operator was told the planner found 61 new rows (59 new ids, three extended; 105 ids in §11.1) and confirmed
+  the approval; Q-97's row states the applied count. The Q-97 line above already gave 61 rows and 105 ids and is
+  unchanged · approver: the operator, **"Approval stands (Recommended)"** · Q-101 · ADR: none.
+- 2026-12-03 · Part 11 §11.8 (H21, H11); Part 09 §9.2 ("One Voyage project"), §9.8 (`es-voyage`), §9.13 (HP-7) ·
+  before: H21 blocked only the four M0 ports, M3.5's cue list (§6.5) had no access row; H11's Voyage key was "a
+  key of the same project", unspecified → after: H21 also blocks M3.5 (M3.5 gains it in `Depends on` and `Gate
+  status`, ports at the pinned commit, and keeps §6.5's starting list with a kind-V row as its floor); production
+  uses a second API key in the one project, never the evaluation key, so a leaked evaluation key is revoked
+  without stopping production. Tickets updated: markers H21, H11, H3; M3.5; M4c.6 (deliverable 2); chain cells
+  of rows 4a and 37 · approver: the operator, **"H21 blocks M3.5; second key (Recommended)"** · Q-102 · ADR:
+  addendum to `docs/adr/ADR-001-one-voyage-project.md`.
 
 ## Decomposition decisions
 
@@ -1355,7 +1368,7 @@ Each is also recorded in the named contract, which stops and asks rather than gu
    M1.1a records an ADR and raises a re-dating step for M4c.6.
 8. **M2.1 → M3.9:** GS-M labels are paid (§10.14) but M2.1 is offline; a kind-V D-row opened at
    M2.1 is closed by M3.9's pass-2 top-up before GATE-G2.
-9. **M3.5:** if the fuller normative cue list of §6.5 cannot be read at build time, M3.5 ships
+9. **M3.5 (since Q-102, HUMAN-H21 gives the access and the commit):** if the fuller normative cue list of §6.5 cannot be read at build time, M3.5 ships
    §6.5's starting list and opens a kind-V D-row, read by GATE-G2 row 7.
 10. **M3.9 risks:** GA, GA-U, GA-N, GA-X and GSum may need drafting in pass 1; the spread rule
     may need more Opus sessions (stop and ask, never start one); flag confirmations after H7 may
@@ -1383,3 +1396,5 @@ Each is also recorded in the named contract, which stops and asks rather than gu
   Episteme-r2 and the pinned commit to port from; blocks M0.4, M0.6, M0.7 and M0.9, which gain it in
   `Depends on` and `Gate status`. A marker, not a contract: no run line; written from the build-memory
   HUMAN template at planning time, before any ticket ran. No file renamed; the chain is 87 rows.
+- 2026-12-03 · Round 1 · HUMAN-H21 also blocks M3.5 (Q-102); row 37's gate cell and M3.5's `Depends on` and
+  `Gate status` gain it. No row added or moved.

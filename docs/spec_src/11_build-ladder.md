@@ -3,7 +3,7 @@
 This part fixes the order of the build, how each step is proved, what only the operator can do, the three gates, and
 what happens after launch when a limit is reached. Base note: 15_E1, amended by 16_F1 (D1, D9 to D12), 17_F2 (F1) and
 18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70, Q-71, Q-76 to Q-83, Q-86
-to Q-88, Q-93 and, after ratification, Q-97 to Q-100. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
+to Q-88, Q-93 and, after ratification, Q-97 to Q-102. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
 
 **Owned here:** the stages, the seams, the repository layout with its import and clock rules, the test layers, fixture
 classes and fakes, the contract-test and canary rules, the CI jobs, migration ownership, the HUMAN rows, GATE-G1 to
@@ -575,7 +575,7 @@ the claim: never a failure, never an invented pass. M1.9 without H3, for example
 | H6 | an evaluation Anthropic key in a workspace separate from the product's, local environment file only | Q-27 | M3.9; GATE-G2; M4c.7 (R6) | before M3.9 |
 | H7 | settle about 40 answer-label disagreements (17 to 83), about 40 min (assumed, Part 10 §10.10) | Q-56 | M3.9's second pass; GATE-G2 | during M3.9 |
 | H8 | the GCP project on Episteme's billing account with budget rights | HP-4; Q-25 | M4c.1 | before M4c.1; creating the project early costs nothing |
-| H11 | secret versions: the product Anthropic key (workspace limit $22), the production key of H3's Voyage project (Q-100: no second project), the GitHub OAuth apps (Part 08 §8.1), `es-app-keys`, `es-db` | HP-7, HP-C6-1; Q-100 | H18 | M4c |
+| H11 | secret versions: the product Anthropic key (workspace limit $22), a second API key of H3's Voyage project for production, apart from the evaluation key (Q-100: no second project; Q-102: a second key, so a leaked evaluation key is revoked without stopping production), the GitHub OAuth apps (Part 08 §8.1), `es-app-keys`, `es-db` | HP-7, HP-C6-1; Q-100, Q-102 | H18 | M4c |
 | H12 | the alert role address and the Cloud Monitoring app | HP-11; Q-47 | H18 | M4c |
 | H13 | Episteme's entity and DMCA agent registered with alternate names, the registration date in configuration; legal, privacy and abuse addresses (mail to the legal one is the notice intake, Q-81) and the provider that receives their mail, which the privacy page names (Q-93); governing law. Values stay outside the repository (Part 08 §8.10) | HP-9, HP-C6-2; Q-39, Q-93 | GATE-G3 (REQ-C6-27, B2-23) | during M4b |
 | H14 | approve the rendered Terms, Acceptable Use and Privacy texts and set their effective dates | HP-14; Q-40 | GATE-G3 | after M4b.4 |
@@ -584,7 +584,7 @@ the claim: never a failure, never an invented pass. M1.9 without H3, for example
 | H18 | first deploy (O2): `pulumi up` with the program of M4c.1, host files installed (RB-10), `main` deployed by the operator's first start of `deploy.yml`, the operator's probe on the staging and then on the production certificate | HP-4; Q-77 | M4c.10; GATE-G3 | after M4c.9 |
 | H19 | production Voyage (O2): the opt-out date of H3's project (Q-100) written to `voyage_training_opt_out_at` of the production database, then `es-admin backfill seed`, about 20.5 h unattended | HP-8; Q-41, Q-100 | M4c.7; GATE-G3 | after M4c.10 |
 | H20 | the GCP project of H8 created early, with leave to create one e2-standard-2 VM and its disk and to delete them the same day, under the operator's own login; about $2 to $4, once, at build time | HP-4; Q-25, Q-78 | M1.11; GATE-G1 | before M1.11 |
-| H21 | the build agents' read access to the Episteme repository (Episteme-r2) confirmed, and the commit to port from named: §11.12 cites `7f69402d` and the research read another commit, so the operator pins one, recorded in the row's readout. M0.4, M0.6, M0.7 and M0.9 port from that commit | Q-99 | M0.4, M0.6, M0.7, M0.9 | before M0.4 |
+| H21 | the build agents' read access to the Episteme repository (Episteme-r2) confirmed, and the commit to port from named: §11.12 cites `7f69402d` and the research read another commit, so the operator pins one, recorded in the row's readout. M0.4, M0.6, M0.7 and M0.9 port from that commit, and M3.5 ports Part 06 §6.5's normative cue list from it (Q-102) | Q-99, Q-102 | M0.4, M0.6, M0.7, M0.9, M3.5 | before M0.4 |
 
 | Not scheduled | Reason |
 |---|---|
