@@ -9,3 +9,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-001](ADR-001-one-voyage-project.md) | One Voyage project for evaluation and production | HUMAN-H3, HUMAN-H11 (spec amendment Q-100, before any ticket ran) | Accepted |
 | [ADR-002](ADR-002-m0-1-toolchain-lint-harness-ci.md) | The M0.1 toolchain: lock, lint harness, socket guard, clock, Compose and the workflow set | M0.1 | Accepted |
 | [ADR-003](ADR-003-m0-2-migrations-ids-db-harness-config.md) | M0.2: the migration runner and entry, ids, the database harness, the migration lint and `es/config` | M0.2 | Accepted |
+| [ADR-004](ADR-004-m0-3-queue-worker-slots-embed-key.md) | M0.3: the queue API, the fenced-step helper, the kind registry and slots, and the `embed` key counter | M0.3 | Accepted |
