@@ -1,5 +1,5 @@
 # HUMAN-H2 readout
-Status: PENDING
+Status: SIGNED
 
 > An operator or authorized human record supplies the decision; an agent must not sign or assume silence is
 > approval.
@@ -20,3 +20,7 @@ The operator asked on 2026-12-03 for the repository and branch protection to be 
 <!-- agent-drafted:end -->
 
 ## Signature
+Item 3 evidence: operator-reported, received 2026-12-03T06:24:43Z via chat. Layer: human-completed.
+Operator confirmation (verbatim, received 2026-12-03T06:24:43Z via chat), answering whether there is no increase to the GitHub Actions spending limit on the account: "Confirmed: no increase"
+Items 1 and 2 stand on the live reads above (2026-12-03T04:48:11Z), re-read at SETUP.
+Signed by: the operator. Recorded by Claude Opus 5.5, which does not sign.

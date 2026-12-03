@@ -48,6 +48,10 @@ updatedAt:       2026-12-03T02:40:25Z
      pre-authorization | confirmation | waiver | correction. A decomposition never writes a decision row. -->
 | date | ticket | gate | item | answer (verbatim) | consequence | kind |
 |---|---|---|---|---|---|---|
+| 2026-12-03T06:24:43Z | HUMAN-H2 | H2 | item 3 (no Actions spending increase) | "Confirmed: no increase" (chat, answering the H2 question) | recorder's reading: item 3 human-completed; with items 1 and 2 read live, H2 is signed (readout HUMAN-H2); M0 may start | confirmation |
+| 2026-12-03T06:24:43Z | ALL | landing | who lands chain PRs | "Your merge tool (Recommended)" (chat, answering who lands the PRs) | recorder's reading: mergePolicy stays OPERATOR; the operator's merge tool (pr-chain-merge / the factory poller, its own session) lands green chain PRs oldest first; no ticket and no driver merges; a landing barrier not yet met stops the drive | decision |
+| 2026-12-03T06:24:43Z | ALL | dispatch | worker model and effort | "make a note so that those 8 tickets you pointed out have implement-spec sub-agents at xhigh, not high" (chat; the eight: M0.2, M1.6a, M1.7b, M3.3, M3.6, M4a.3, M4c.2, M4c.5b; Opus 5.5 1M, high elsewhere) | recorder's reading: drive-build.sh runs with --agent-cmd docs/build/tools/headless-agent.sh, which picks the effort from nextTicket | decision |
+| 2026-12-03T06:24:43Z | ALL | autonomy | drive posture | "please begin the orchestrate-build drive, working fully autonomously and only pausing at the predefined gates, and raising any questions, judgement calls, or other input you need from me interactively as you go, using your best judgement" (chat) | recorder's reading: autonomy auto, headless workers with bypassed permissions; stops at GATE rows, HUMAN rows, landing barriers and real blocks; this never answers a human, rights, counsel, publication or acceptance item | decision |
 
 ## RETURN PASS
 

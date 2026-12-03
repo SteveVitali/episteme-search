@@ -19,9 +19,9 @@
 
 ## Checklist
 <!-- tick with `date -u +%F` + evidence pointer (readout line) when done; never ticked by an agent on its own -->
-- [ ] The repository `episteme-search` exists, private (K9), under the operator's own account, which alone may write to it (§11.8 H2; Part 09 §9.9).
-- [ ] Branch protection on `main` requires the `test` check (§11.6).
-- [ ] No GitHub Actions spending increase is set (Q-59).
+- [x] 2026-12-03 (readout HUMAN-H2) The repository `episteme-search` exists, private (K9), under the operator's own account, which alone may write to it (§11.8 H2; Part 09 §9.9).
+- [x] 2026-12-03 (readout HUMAN-H2) Branch protection on `main` requires the `test` check (§11.6).
+- [x] 2026-12-03 (readout HUMAN-H2) No GitHub Actions spending increase is set (Q-59).
 
 ## Exit criterion
 All three items ticked with `date -u +%F` and an evidence pointer in the readout. M0 may then start (§11.1).

@@ -1398,3 +1398,7 @@ Each is also recorded in the named contract, which stops and asks rather than gu
   HUMAN template at planning time, before any ticket ran. No file renamed; the chain is 87 rows.
 - 2026-12-03 · Round 1 · HUMAN-H21 also blocks M3.5 (Q-102); row 37's gate cell and M3.5's `Depends on` and
   `Gate status` gain it. No row added or moved.
+- 2026-12-03 · Round 1 · dispatch (operator ruling, ledger GATE DECISIONS): every unit runs headless on Opus 5.5
+  with the 1M context window, at effort xhigh for M0.2, M1.6a, M1.7b, M3.3, M3.6, M4a.3, M4c.2 and M4c.5b and
+  at high for every other unit, through `docs/build/tools/headless-agent.sh` (drive-build.sh `--agent-cmd`).
+  No row added, moved or changed.
