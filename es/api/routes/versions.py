@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from es.api.envelope import EnvelopeKind, PublicEnvelope
 from es.api.registry import EndpointClass, EndpointEntry, Metering
 from es.api.strict import EndpointRequest
+from es.api.wire import NEVER, DateOnly
 from es.shell.admission import AdmissionContext
 
 __all__ = ["ENTRY", "VersionItem", "VersionsData", "VersionsRequest"]
@@ -15,18 +16,18 @@ __all__ = ["ENTRY", "VersionItem", "VersionsData", "VersionsRequest"]
 class VersionItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    version: str
-    released_on: str
-    deprecated_on: str | None
-    sunset_on: str | None
-    notes: str
+    version: str = Field(json_schema_extra=NEVER)
+    released_on: DateOnly = Field(json_schema_extra=NEVER)
+    deprecated_on: DateOnly | None = Field(json_schema_extra=NEVER)
+    sunset_on: DateOnly | None = Field(json_schema_extra=NEVER)
+    notes: str = Field(json_schema_extra=NEVER)
 
 
 class VersionsData(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    current: str
-    versions: list[VersionItem]
+    current: str = Field(json_schema_extra=NEVER)
+    versions: list[VersionItem] = Field(json_schema_extra=NEVER)
 
 
 class VersionsRequest(EndpointRequest):

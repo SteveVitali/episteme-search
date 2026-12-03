@@ -1,0 +1,441 @@
+{
+  "components": {
+    "headers": {
+      "Episteme-Api-Version": {
+        "description": "The dated version the response was served under (Part 01 §1.4.4).",
+        "required": true,
+        "schema": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": "string"
+        }
+      },
+      "Episteme-Request-Id": {
+        "description": "The id minted for this response (Part 01 §1.4.3).",
+        "required": true,
+        "schema": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        }
+      }
+    },
+    "parameters": {
+      "Episteme-Api-Version": {
+        "description": "A dated version, YYYY-MM-DD; absent means the current version (Part 01 §1.4.4).",
+        "in": "header",
+        "name": "Episteme-Api-Version",
+        "required": false,
+        "schema": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "Problem": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        },
+        "description": "A problem document (Part 01 §1.7).",
+        "headers": {
+          "Episteme-Api-Version": {
+            "$ref": "#/components/headers/Episteme-Api-Version"
+          },
+          "Episteme-Request-Id": {
+            "$ref": "#/components/headers/Episteme-Request-Id"
+          }
+        }
+      }
+    },
+    "schemas": {
+      "InvalidParam": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string",
+            "x-episteme-verbatim": "user"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "name",
+          "reason"
+        ],
+        "title": "InvalidParam",
+        "type": "object"
+      },
+      "OpenApiDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "components": {
+            "additionalProperties": true,
+            "title": "Components",
+            "type": "object",
+            "x-episteme-verbatim": "never"
+          },
+          "info": {
+            "additionalProperties": true,
+            "title": "Info",
+            "type": "object",
+            "x-episteme-verbatim": "never"
+          },
+          "openapi": {
+            "title": "Openapi",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "paths": {
+            "additionalProperties": true,
+            "title": "Paths",
+            "type": "object",
+            "x-episteme-verbatim": "never"
+          },
+          "servers": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Servers",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "openapi",
+          "info",
+          "servers",
+          "paths",
+          "components"
+        ],
+        "title": "OpenApiDocument",
+        "type": "object"
+      },
+      "Problem": {
+        "additionalProperties": false,
+        "properties": {
+          "api_version": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Api Version",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "instance": {
+            "title": "Instance",
+            "type": "string",
+            "x-episteme-verbatim": "user"
+          },
+          "invalid_params": {
+            "items": {
+              "$ref": "#/components/schemas/InvalidParam"
+            },
+            "title": "Invalid Params",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "max": {
+            "ge": 0,
+            "title": "Max",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          },
+          "quota": {
+            "title": "Quota",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "quota_reset": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Quota Reset",
+            "type": "string",
+            "x-episteme-clock": "service",
+            "x-episteme-verbatim": "never"
+          },
+          "reason": {
+            "enum": [
+              "ai_input_denied",
+              "text_unavailable",
+              "quality_gate_failed",
+              "not_summarizable",
+              "no_embedding"
+            ],
+            "title": "Reason",
+            "type": "string",
+            "x-episteme-open-set": true,
+            "x-episteme-verbatim": "never"
+          },
+          "request_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Request Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "required_scope": {
+            "title": "Required Scope",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "retry_after": {
+            "ge": 0,
+            "title": "Retry After",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          },
+          "status": {
+            "maximum": 599,
+            "minimum": 400,
+            "title": "Status",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          },
+          "supported_versions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Supported Versions",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "request_id",
+          "api_version"
+        ],
+        "title": "Problem",
+        "type": "object"
+      },
+      "PublicEnvelope_VersionsData_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/VersionsData",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "PublicEnvelope[VersionsData]",
+        "type": "object"
+      },
+      "VersionItem": {
+        "additionalProperties": false,
+        "properties": {
+          "deprecated_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deprecated On",
+            "x-episteme-verbatim": "never"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "released_on": {
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Released On",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "sunset_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sunset On",
+            "x-episteme-verbatim": "never"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "version",
+          "released_on",
+          "deprecated_on",
+          "sunset_on",
+          "notes"
+        ],
+        "title": "VersionItem",
+        "type": "object"
+      },
+      "VersionsData": {
+        "additionalProperties": false,
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/VersionItem"
+            },
+            "title": "Versions",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "current",
+          "versions"
+        ],
+        "title": "VersionsData",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "description": "An esk_ API key.",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "The Episteme search API. Every error is a problem document (RFC 9457).",
+    "title": "Episteme search",
+    "version": "2026-12-03"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/v1/openapi.json": {
+      "get": {
+        "operationId": "ep_17",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Episteme-Api-Version"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenApiDocument"
+                }
+              }
+            },
+            "description": "Success",
+            "headers": {
+              "Episteme-Api-Version": {
+                "$ref": "#/components/headers/Episteme-Api-Version"
+              },
+              "Episteme-Request-Id": {
+                "$ref": "#/components/headers/Episteme-Request-Id"
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [],
+        "summary": "The OpenAPI 3.1 document of this API",
+        "x-episteme-endpoint-class": "unmetered",
+        "x-episteme-quota": "none",
+        "x-episteme-scope": "public"
+      }
+    },
+    "/v1/versions": {
+      "get": {
+        "operationId": "ep_16",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Episteme-Api-Version"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicEnvelope_VersionsData_"
+                }
+              }
+            },
+            "description": "Success",
+            "headers": {
+              "Episteme-Api-Version": {
+                "$ref": "#/components/headers/Episteme-Api-Version"
+              },
+              "Episteme-Request-Id": {
+                "$ref": "#/components/headers/Episteme-Request-Id"
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [],
+        "summary": "List the API's dated versions",
+        "x-episteme-endpoint-class": "unmetered",
+        "x-episteme-quota": "none",
+        "x-episteme-scope": "public"
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "https://search.episteme.live"
+    }
+  ]
+}

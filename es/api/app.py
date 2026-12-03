@@ -31,13 +31,13 @@ from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from es.api.envelope import envelope_violations
+from es.api.openapi import build_document, document_violations
 from es.api.problems import PROBLEM_MEDIA_TYPE, PROBLEMS, ProblemError, invalid_request, not_found, render_problem
 from es.api.registry import (
     MCP_TOOLS,
     REGISTRY,
     EndpointEntry,
     check_registry,
-    openapi_members,
     registry_violations,
 )
 from es.api.strict import parse_request
@@ -97,6 +97,7 @@ class ApiState:
     chain: AdmissionChain
     response_checks: list[ResponseCheck] = field(default_factory=list)
     matchers: list[tuple[re.Pattern[str], EndpointEntry]] = field(default_factory=list)
+    openapi: Callable[[], dict[str, Any]] | None = None  # the application's document (EP-17 serves it)
 
 
 def _matcher(path: str) -> re.Pattern[str]:
@@ -253,7 +254,7 @@ class ApiMiddleware:
             headers[key] = f"{headers[key]}, {text}" if key in headers else text
         ctx = AdmissionContext(request_id, scope["method"], scope["path"], scope.get("query_string", b""), headers)
         ctx.extras.update(
-            receive=receive, versions=self.state.versions, clock=self.state.clock,
+            receive=receive, versions=self.state.versions, clock=self.state.clock, openapi=self.state.openapi,
             raw_path=scope.get("raw_path") or scope["path"].encode("utf-8"),
         )  # fmt: skip
         sent: dict[str, Any] = {"status": None}
@@ -372,7 +373,7 @@ def create_app(
     chain: AdmissionChain | None = None,
 ) -> FastAPI:
     """The application: one route per registry entry, the admission chain with steps 2 and 8 installed, and the
-    registry check run once at start-up (a registry that fails it does not start)."""
+    registry check and the OpenAPI lint run once at start-up (an application that fails either does not start)."""
     install_log_context()
     problems = registry_violations(registry)
     if problems:
@@ -395,12 +396,29 @@ def create_app(
         app.add_api_route(
             entry.path, _endpoint(state, entry), methods=[entry.method], operation_id=entry.operation_id,
             status_code=entry.success_status, summary=entry.summary or None, responses=responses,
-            openapi_extra=openapi_members(entry), response_model=None,
+            response_model=None,
         )  # fmt: skip
+    _install_openapi(app, registry, current_version(versions).version)
+    state.openapi = app.openapi
     app.state.es = state
     app.add_exception_handler(HTTPException, _problem_for_http_exception)
     app.add_middleware(ApiMiddleware, state=state)
     problems = check_registry(app, registry, MCP_TOOLS if mcp_tools is None else mcp_tools)
     if problems:
         raise RuntimeError("the endpoint registry is inconsistent: " + "; ".join(problems))
+    problems = document_violations(app.openapi(), registry)
+    if problems:
+        raise RuntimeError("the OpenAPI document breaks its rules: " + "; ".join(problems))
     return app
+
+
+def _install_openapi(app: FastAPI, registry: Sequence[EndpointEntry], version: str) -> None:
+    """``app.openapi()`` is the post-processed document (§1.4.6), built once from the application's routes and kept
+    in ``app.openapi_schema`` (FastAPI's cache: clearing it rebuilds from the routes as they are then)."""
+
+    def openapi() -> dict[str, Any]:
+        if not app.openapi_schema:
+            app.openapi_schema = build_document(app.routes, registry, version)
+        return app.openapi_schema
+
+    app.openapi = openapi  # type: ignore[method-assign]

@@ -4,21 +4,24 @@ Three shapes, chosen by the registry entry's ``envelope`` member:
 
 - ``single``: ``{data, read_model_watermark, freshness?, notices}``;
 - ``list``: a Relay connection in snake_case, ``{edges, page_info, read_model_watermark, freshness?, notices}``;
-- ``public``: ``{data}`` only, for EP-16 and EP-17, which read no snapshot (§1.4.5; ADR-011).
+- ``public``: no snapshot envelope, for EP-16 (``{data}``, §1.4.5) and EP-17 (the OpenAPI document itself, §1.4.6),
+  which read no snapshot (ADR-011, ADR-012).
 
 ``read_model_watermark`` is supplied by the caller (its source is the ingest clock read in the request's snapshot,
 M1.6a). ``freshness`` is present exactly on the endpoints that carry documents. ``Notices`` merges every cause of one
-code into one entry, so each code appears at most once; a notice never changes the status code.
+code into one entry, so each code appears at most once; a notice never changes the status code. Every member declares
+its verbatim class and every timestamp its clock (``es.api.wire``).
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Annotated, Any
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, PlainSerializer
+from pydantic import BaseModel, ConfigDict, Field
+
+from es.api.wire import NEVER, CrawlTime, WindowTime, open_set
 
 __all__ = [
     "NOTICE_CODES",
@@ -27,11 +30,11 @@ __all__ = [
     "EnvelopeKind",
     "Freshness",
     "Notice",
+    "NoticeCode",
     "Notices",
     "PageInfo",
     "PublicEnvelope",
     "SingleEnvelope",
-    "UtcTimestamp",
     "envelope_violations",
 ]
 
@@ -60,14 +63,8 @@ NOTICE_CODES: tuple[str, ...] = (
     "service-notice",
 )
 
-
-def _rfc3339(value: datetime) -> str:
-    return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-# §1.5.2's form (RFC 3339, UTC, `Z`, seconds); a naive time is refused. M1.1b owns the timestamp rules and their
-# OpenAPI lint.
-UtcTimestamp = Annotated[AwareDatetime, PlainSerializer(_rfc3339, return_type=str)]
+# A notice code on the wire: §1.6.3's open set (§1.4.4), documented as an enum a client must tolerate growing.
+NoticeCode = Annotated[str, open_set(NOTICE_CODES)]
 
 
 def _absent(value: object) -> bool:
@@ -80,50 +77,50 @@ class _Wire(BaseModel):
 
 
 class Freshness(_Wire):
-    """§1.6.2: how far ingest is complete, and the window's start read in the same snapshot."""
+    """§1.6.2: how far ingest is complete (the crawl clock), and the window's start read in the same snapshot."""
 
-    ingested_through: UtcTimestamp
-    window_start: UtcTimestamp
+    ingested_through: CrawlTime = Field(json_schema_extra=NEVER)
+    window_start: WindowTime = Field(json_schema_extra=NEVER)
 
 
 class Notice(_Wire):
     """§1.6.3: ``{code, message, path?, details?}``. ``message`` is a server template, never document text."""
 
-    code: str
-    message: str
-    path: str | None = Field(default=None, exclude_if=_absent)
-    details: dict[str, Any] | None = Field(default=None, exclude_if=_absent)
+    code: NoticeCode = Field(json_schema_extra=NEVER)
+    message: str = Field(json_schema_extra=NEVER)
+    path: str | None = Field(default=None, exclude_if=_absent, json_schema_extra=NEVER)
+    details: dict[str, Any] | None = Field(default=None, exclude_if=_absent, json_schema_extra=NEVER)
 
 
 class SingleEnvelope[DataT](_Wire):
-    data: DataT
-    read_model_watermark: int = Field(ge=0)
-    freshness: Freshness | None = Field(default=None, exclude_if=_absent)
-    notices: list[Notice]
+    data: DataT = Field(json_schema_extra=NEVER)
+    read_model_watermark: int = Field(ge=0, json_schema_extra=NEVER)
+    freshness: Freshness | None = Field(default=None, exclude_if=_absent, json_schema_extra=NEVER)
+    notices: list[Notice] = Field(json_schema_extra=NEVER)
 
 
 class Edge[NodeT](_Wire):
-    node: NodeT
-    cursor: str
+    node: NodeT = Field(json_schema_extra=NEVER)
+    cursor: str = Field(json_schema_extra=NEVER)
 
 
 class PageInfo(_Wire):
-    has_next_page: bool
-    has_previous_page: bool
-    start_cursor: str | None
-    end_cursor: str | None
+    has_next_page: bool = Field(json_schema_extra=NEVER)
+    has_previous_page: bool = Field(json_schema_extra=NEVER)
+    start_cursor: str | None = Field(json_schema_extra=NEVER)
+    end_cursor: str | None = Field(json_schema_extra=NEVER)
 
 
 class Connection[NodeT](_Wire):
-    edges: list[Edge[NodeT]]
-    page_info: PageInfo
-    read_model_watermark: int = Field(ge=0)
-    freshness: Freshness | None = Field(default=None, exclude_if=_absent)
-    notices: list[Notice]
+    edges: list[Edge[NodeT]] = Field(json_schema_extra=NEVER)
+    page_info: PageInfo = Field(json_schema_extra=NEVER)
+    read_model_watermark: int = Field(ge=0, json_schema_extra=NEVER)
+    freshness: Freshness | None = Field(default=None, exclude_if=_absent, json_schema_extra=NEVER)
+    notices: list[Notice] = Field(json_schema_extra=NEVER)
 
 
 class PublicEnvelope[DataT](_Wire):
-    data: DataT
+    data: DataT = Field(json_schema_extra=NEVER)
 
 
 def envelope_violations(kind: EnvelopeKind, carries_documents: bool, body: Mapping[str, Any]) -> list[str]:

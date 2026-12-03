@@ -1,11 +1,11 @@
-"""The problem registry (spec Part 01 §1.7; REQ-B1-05, REQ-A3-20) and the registry snapshot of §11.5.1 row 5."""
+"""The problem registry (spec Part 01 §1.7; REQ-B1-05, REQ-A3-20). Its reviewed snapshot (§11.5.1 row 5) is in
+``tests/contract/test_registry_snapshots.py``."""
 
 from __future__ import annotations
 
-import json
 import re
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
 
 import jsonschema
 import pytest
@@ -15,7 +15,6 @@ from es.api.problems import PROBLEM_TYPE_PREFIX, PROBLEMS, ProblemError, invalid
 from tests.support.api import PROBLEM_SCHEMA
 
 ROOT = Path(__file__).resolve().parents[2]
-SNAPSHOT = ROOT / "tests" / "fixtures" / "api" / "registry_snapshot.json"
 SPEC = (ROOT / "docs" / "episteme-search-spec.md").read_text(encoding="utf-8")
 
 
@@ -27,44 +26,6 @@ def _reserved(label: str) -> list[str]:
     """Appendix D.2's row ``label``: its backticked strings, in order."""
     row = next(line for line in _section("### D.2 Reserved strings", "## Appendix E").splitlines() if label in line)
     return re.findall(r"`([^`]+)`", row.split("|")[2])
-
-
-def current() -> dict[str, Any]:
-    return {"problem_slugs": {s: p.status for s, p in PROBLEMS.items()}, "notice_codes": list(NOTICE_CODES)}
-
-
-def snapshot_breaks(now: dict[str, Any], reviewed: dict[str, Any]) -> list[str]:
-    """§11.5.1 row 5: a removed or renamed slug or code, a changed status, or an addition nobody reviewed."""
-    found = []
-    for kind in ("problem_slugs", "notice_codes"):
-        old, new = set(reviewed[kind]), set(now[kind])
-        found += [f"{kind}: {x} removed or renamed" for x in sorted(old - new)]
-        found += [f"{kind}: {x} added without updating the snapshot" for x in sorted(new - old)]
-    found += [f"problem_slugs: {s} changed status" for s in reviewed["problem_slugs"]
-              if s in now["problem_slugs"] and now["problem_slugs"][s] != reviewed["problem_slugs"][s]]  # fmt: skip
-    return found
-
-
-def test_the_registries_match_their_reviewed_snapshot() -> None:
-    reviewed = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
-    assert snapshot_breaks(current(), reviewed) == []
-
-
-@pytest.mark.parametrize(
-    ("change", "expected"),
-    [
-        (lambda s: s["problem_slugs"].pop("quota-exceeded"), "quota-exceeded removed"),
-        (lambda s: s["problem_slugs"].update({"rate-limit": s["problem_slugs"].pop("rate-limited")}), "rate-limited"),
-        (lambda s: s["notice_codes"].remove("window-clamped"), "window-clamped removed"),
-        (lambda s: s["problem_slugs"].update({"not-found": 410}), "not-found changed status"),
-        (lambda s: s["notice_codes"].append("brand-new"), "brand-new added"),
-    ],
-)
-def test_the_snapshot_fails_on_a_rename_removal_or_unreviewed_change(change: Any, expected: str) -> None:
-    reviewed = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
-    changed = current()
-    change(changed)
-    assert any(expected in line for line in snapshot_breaks(changed, reviewed))
 
 
 def test_the_slugs_and_codes_are_appendix_d2s_and_the_statuses_section_1_7s() -> None:
@@ -83,6 +44,15 @@ def test_render_carries_section_1_7s_members_and_validates() -> None:
     assert body["type"] == PROBLEM_TYPE_PREFIX + "quota-exceeded"
     assert (body["status"], body["instance"], body["retry_after"]) == (429, "/v1/ask", 60)
     assert error.headers["Retry-After"] == "60"  # §1.7: retry_after equals the header
+
+
+def test_render_writes_each_member_in_its_wire_form() -> None:
+    """A ``datetime`` handed in as ``quota_reset`` leaves as §1.5.2's RFC 3339 UTC ``Z`` to the second."""
+    reset = datetime(2026, 12, 4, 0, 0, 0, 123_456, tzinfo=UTC)
+    error = ProblemError("quota-exceeded", "x", retry_after=60, extensions={"quota": "ask_daily", "quota_reset": reset})
+    body = render_problem(error, instance="/v1/ask", request_id="a" * 32, api_version="2026-12-03")
+    assert body["quota_reset"] == "2026-12-04T00:00:00Z"
+    assert "supported_versions" not in body  # an absent member stays absent
 
 
 def test_a_slug_carries_only_its_own_extensions_and_status() -> None:

@@ -1,4 +1,5 @@
-"""The single endpoint registry and its check (spec Part 01 §1.2.3, §11.5.1 row 1; REQ-B1-01, REQ-C6-22)."""
+"""The single endpoint registry and its check (spec Part 01 §1.2.3, §11.5.1 row 1; REQ-B1-01, REQ-C6-22). The check
+on the production registry is in ``tests/contract/test_registry.py``."""
 
 from __future__ import annotations
 
@@ -26,17 +27,6 @@ from es.api.registry import (
 )
 from es.api.routes.versions import ENTRY as EP_16
 from tests.support.api import fixture_app, fixture_entries
-
-
-def test_the_production_registry_is_consistent_three_ways() -> None:
-    app = create_app()
-    assert check_registry(app, REGISTRY, MCP_TOOLS) == []
-    # Every entry: one route and one OpenAPI operation, both under the registry's operation id and members.
-    operations = app.openapi()["paths"]
-    for entry in REGISTRY:
-        operation = operations[entry.path][entry.method.lower()]
-        assert operation["operationId"] == entry.operation_id
-        assert {k: operation[k] for k in openapi_members(entry)} == openapi_members(entry)
 
 
 def test_ep_16_is_registered_as_the_catalog_row() -> None:

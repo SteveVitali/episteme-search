@@ -19,13 +19,21 @@ from collections.abc import Sequence
 from typing import Annotated, Any, Union, get_args, get_origin
 from uuid import UUID
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, ValidationError, ValidationInfo, field_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    ValidationError,
+    ValidationInfo,
+    WithJsonSchema,
+    field_validator,
+)
 from pydantic_core import ErrorDetails
 
 from es.api.problems import InvalidParam, invalid_request, not_found
 from es.ids import IdPrefix, InvalidIdError, parse_id
 
-__all__ = ["EndpointRequest", "StrictModel", "TypedId", "parse_request"]
+__all__ = ["EndpointRequest", "StrictModel", "TypedId", "parse_request", "part_model"]
 
 
 def _no_control(value: str) -> str:
@@ -64,7 +72,8 @@ def _check_strings(value: Any) -> Any:
 
 
 def TypedId(prefix: IdPrefix) -> Any:  # a type factory, read as a type at the use site
-    """A typed id of §1.5.1 of kind ``prefix``, parsed to its UUID. In a path a failure is 404, elsewhere 400."""
+    """A typed id of §1.5.1 of kind ``prefix``, parsed to its UUID. In a path a failure is 404, elsewhere 400. The
+    OpenAPI document shows the wire form, the prefix and a lowercase UUIDv7."""
 
     def parse(value: Any) -> UUID:
         if not isinstance(value, str):
@@ -74,7 +83,11 @@ def TypedId(prefix: IdPrefix) -> Any:  # a type factory, read as a type at the u
         except InvalidIdError:
             raise ValueError(f"not a {IdPrefix(prefix).value}_ id") from None
 
-    return Annotated[UUID, BeforeValidator(parse)]
+    wire = {"type": "string", "pattern": f"^{IdPrefix(prefix).value}_{_UUID7}$"}
+    return Annotated[UUID, BeforeValidator(parse), WithJsonSchema(wire)]
+
+
+_UUID7 = "[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"  # §1.5.1
 
 
 class EndpointRequest(StrictModel):
@@ -82,7 +95,8 @@ class EndpointRequest(StrictModel):
     a part it does not declare must be empty in the request."""
 
 
-def _part_model(model: type[EndpointRequest], part: str) -> type[StrictModel] | None:
+def part_model(model: type[EndpointRequest], part: str) -> type[StrictModel] | None:
+    """The model of ``part`` (``path``, ``query`` or ``body``) in a request model, or None when it declares none."""
     field = model.model_fields.get(part)
     if field is None:
         return None
@@ -196,7 +210,7 @@ def parse_request(
 ) -> EndpointRequest:
     """Validate a request against ``model``; raise the §1.5.3 refusal listing every failure (404 for a path)."""
     parts: dict[str, Any] = {}
-    path_model = _part_model(model, "path")
+    path_model = part_model(model, "path")
     if path_params:
         if path_model is None:
             raise not_found()
@@ -204,10 +218,10 @@ def parse_request(
             parts["path"] = path_model.model_validate(path_params)
         except ValidationError:
             raise not_found() from None
-    parts["query"], failures = _parse_query(_part_model(model, "query"), query)
+    parts["query"], failures = _parse_query(part_model(model, "query"), query)
     body_field = model.model_fields.get("body")
     parts["body"], body_failures = _parse_body(
-        _part_model(model, "body"), body_field is not None and body_field.is_required(), body
+        part_model(model, "body"), body_field is not None and body_field.is_required(), body
     )
     failures += body_failures
     if failures:

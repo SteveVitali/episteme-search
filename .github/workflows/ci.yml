@@ -84,3 +84,11 @@ jobs:
       - name: pytest (default selection, the Postgres layer included)
         if: steps.scope.outputs.docs_only != 'true'
         run: make pytest
+
+      # §11.5.1: the contract suite, then the wire-shape snapshots regenerated and compared, and each snapshot that
+      # existed at the change's base compared with it (a snapshot is only extended; REQ-B1-07).
+      - name: Contract suite and wire-shape snapshots
+        if: steps.scope.outputs.docs_only != 'true'
+        env:
+          WIRE_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: make contract
