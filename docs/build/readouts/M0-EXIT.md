@@ -84,3 +84,21 @@ This report claims no merge.
 
 ## Signature
 <!-- Appended only when the operator has answered; an agent never writes these lines on its own authority. -->
+
+<!-- agent-drafted:begin sha256=ce0ca58cecc9e9c28af71b22f815982c7481b80823ecea7f895f6c58ce9be308 -->
+**Addendum (agent-drafted, M0.9, 2026-12-03T16:01Z), after this report's own pull request ran in CI.** It supersedes
+the figures above where they differ; nothing above is edited (the readout is append-only).
+
+- (5) re-read 2026-12-03T16:01:04Z with `ops/ci/ci_median.py` after a fresh-context review changed its sample: the 10
+  newest `test` jobs that ran pytest to its end, green or red, plus any cancelled job that ran at least 8 minutes (a
+  timeout). None of the ten was red or cancelled. Median 2.14 min (116 to 140 s). The runs are 47144889954 (PR #9 head
+  eb120db, M0.9), 47137524772, 47135429695, 47134703317, 47133921321, 47125527311, 47123321893, 47122721770,
+  47122028171 and 47116256436. `test` is green at M0.9's head (run 47144889954). Layer: live-executed (CI history).
+- (1) "clean machine" is read in two halves: a clean database on the build machine, from cached images (the evidence
+  above), and a fresh CI runner that builds both images, migrates and runs the same tests (`images` run 47144889708 at
+  eb120db, success).
+- Landing state read 2026-12-03T16:01Z: `origin/main` is still 3fb7245. M0.9 is PR #9, CI green at eb120db (`test`
+  47144889954, `images` 47144889708). M1.1a waits for PR #9 to land.
+
+The reading is unchanged: all seven M0 exit criteria hold, and Appendix G's "M0 exit" item holds (2.14 min against 8).
+<!-- agent-drafted:end -->
