@@ -15,9 +15,9 @@
 ## CURRENT STATE
 
 ```
-projectStatus:   NOT_STARTED        # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      SETUP
-lastCompleted:   (none)
+projectStatus:   IN_PROGRESS        # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
+nextTicket:      M0.1
+lastCompleted:   HUMAN-H2
 blockedOn:       (nothing)          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
 returnPass:      (none)             # comma-separated ticket ids only
@@ -25,16 +25,16 @@ manifest:        docs/tickets/00_MANIFEST.md
 canonicalSpec:   docs/episteme-search-spec.md
 memoryRoot:      docs/build
 dispatchTarget:  headless
-buildWorktree:   (set at SETUP)
-buildBranchBase: (set at SETUP)
-pinnedBaseSha:   (set at SETUP)
-chainTip:        (set at SETUP; advances per completed chained ticket)
+buildWorktree:   ../episteme-search-build
+buildBranchBase: build/episteme-search
+pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
+chainTip:        build/episteme-search
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
-autonomy:        (set by orchestrate-build)
+autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
-harness:         (set by the driving session)   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-03T02:40:25Z
+harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
+updatedAt:       2026-12-03T06:27:40Z
 ```
 
 ## OPEN FINDINGS
@@ -70,3 +70,5 @@ updatedAt:       2026-12-03T02:40:25Z
 
 - 2026-12-03 — ROUND1 round — Ledger created by decompose-spec from `docs/episteme-search-spec.md`; 86 chain rows: 57 runnable implement-spec tickets, the skeleton M4c.8, 16 HUMAN markers, GATE-G1 to GATE-G3 and 9 tail rows (8 runnable, GATE-ACCEPT); seeded after the Phase-4 adversarial review (d-01 to d-11, recorded in the manifest's Decomposition decisions); tail=full; no pre-authorization given; plan revisable at run time.
 - 2026-12-03 — HUMAN-H21 inserted — no branch · no PR · base: none (planning, before SETUP) · the operator's rulings Q-97 to Q-100 applied by the spec amendment protocol (spec v1.1; manifest `## Spec amendments applied`); HUMAN-H21 (Q-99) inserted as `04a_HUMAN-H21__episteme-r2-read-access-and-commit.md` before M0.4, blocking M0.4, M0.6, M0.7 and M0.9 (manifest `## Plan extensions`); the chain is 87 rows with 17 HUMAN markers · **Verify:** `BUILD.sh` and `check_spec.py` 0 failures; `worksheet.py --check` current; `check-build-memory.sh` exit 0 · **Deferrals:** none · **Deviations:** none · chainTip → (set at SETUP) · next → SETUP
+- 2026-12-03 — SETUP done — branch build/episteme-search · no PR · base d67bcaf (origin/main) · worktree `../episteme-search-build` (a sibling of the main checkout; a relative path, so no machine path is committed, K13) · baseline green: build-memory check (build and planning), BUILD.sh --check, check_spec.py, worksheet --check, build_svgs --check; no code yet, so no product baseline · benchmark set built in-chain (M0.9, M1.9, M3.9) · autonomy auto, dispatch headless through `docs/build/tools/headless-agent.sh` (Opus 5.5 1M; xhigh for eight named tickets, high otherwise; GATE DECISIONS) · **Deviations:** the branch base is `build/episteme-search`, not `<whoami>/episteme-search`, so the local account name stays out of pushed refs (K13) · chainTip → build/episteme-search · next → HUMAN-H2 · harness: claude-code/claude-opus-5-5/headless
+- 2026-12-03 — HUMAN-H2 gate — no branch · no PR · H2 signed on the operator's words (readout HUMAN-H2; GATE DECISIONS 2026-12-03): items 1 and 2 read live, item 3 operator-reported; protection re-read at SETUP (2026-12-03T06:27:40Z): private, required check `test`, force pushes off · M0 entered · chainTip → build/episteme-search · next → M0.1 · harness: claude-code/claude-opus-5-5/headless
