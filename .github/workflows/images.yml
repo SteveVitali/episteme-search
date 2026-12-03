@@ -17,6 +17,8 @@ on:
       - "es/extract/**"
       - "es/sources/ccnews/**"
       - tests/images/test_extract_container.py
+      # the app image's content test: neither eval/ nor an evaluation SDK in the product image (M0.9; REQ-D3-08)
+      - tests/images/test_app_image.py
       - .github/workflows/images.yml
   workflow_dispatch:
 

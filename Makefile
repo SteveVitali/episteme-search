@@ -20,7 +20,7 @@ ES_TEST_DSN ?= postgresql://es_owner@127.0.0.1:$(ES_TEST_DB_PORT)/postgres
 export ES_TEST_DSN
 
 .PHONY: sync lock-check ruff mypy lint-harness lint migrations worksheet-check testdb testdb-down pytest \
-	schema-snapshot test up down fixtures
+	schema-snapshot test up down fixtures es-eval
 
 sync:
 	$(UV) sync --locked --extra dev
@@ -37,6 +37,11 @@ mypy:
 
 lint-harness:
 	$(RUN) python -m tests.lint
+
+# `make es-eval ARGS="validate"`: evaluation's entry (spec §10.6), `python -m es_eval` with eval/ on the path (the
+# project is virtual, so no console script is installed). No subcommand calls a vendor at M0.
+es-eval:
+	PYTHONPATH=.:eval $(RUN) python -m es_eval $(ARGS)
 
 # `make lint`: the static checks (ruff, mypy and the one lint harness of §11.3, the migration lint among its rows).
 lint: ruff mypy lint-harness

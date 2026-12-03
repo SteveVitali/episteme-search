@@ -1,0 +1,151 @@
+{
+  "about": "Spec Part 10 §10.11's fixtures G1 to G12, authored for this project over invented places and bodies (I-6: no third-party text). Each check serves its units in order; a unit's verdict is tested on the served text of Part 02 §2.2 (the last k - 1 words of the units served before it, then the unit). k = 10.",
+  "k": 10,
+  "documents": {
+    "harbor": {
+      "title": "Harbor council approves new ferry schedule for the winter season",
+      "body": "The Lakemont harbor council voted on Tuesday to approve a new ferry schedule that adds two early crossings on weekdays. Council members said the change would help commuters who start work before seven.  The ferry operator will hire four additional deckhands before the schedule begins in November. Residents of the north shore had asked for the extra crossings for three years.",
+      "publisher_description": "Two early weekday crossings join the timetable after a unanimous vote by the harbor board members."
+    },
+    "library": {
+      "title": "City library extends weekend hours at all three of its branches this spring",
+      "body": "City library extends weekend hours at all three of its branches this spring, the director announced. The branches will open at nine on Saturdays and close at six on Sundays.",
+      "publisher_description": null
+    },
+    "captain": {
+      "title": "Ferry captain vows winter service",
+      "body": "“We will keep the ferry running through every storm this winter,” the captain said at the dock.",
+      "publisher_description": null
+    },
+    "clinic": {
+      "title": "Clinic adds evening hours",
+      "body": "The state-run clinic on Pine Street will add evening appointments for children starting next month.",
+      "publisher_description": null
+    },
+    "trail": {
+      "title": "Volunteers plant oak saplings along the river trail",
+      "body": "Volunteers planted more than ２００ oak saplings along the river trail on Saturday morning despite light rain.",
+      "publisher_description": null
+    },
+    "notice": {
+      "title": "County issues flood notice",
+      "body": "The Northfield County Regional Office of Emergency Management &amp; Homeland Security Coordination issued the notice on Friday.",
+      "publisher_description": null
+    },
+    "pier": {
+      "title": "Pier work nears its end",
+      "body": "The crew finished the harbor’s new pier before the storm reached the coast, and the captain’s boat docked there first.",
+      "publisher_description": null
+    },
+    "quay": {
+      "title": "Quay repairs finish early",
+      "body": "Workers rebuilt the ferry&rsquo;s old quay before the spring tides arrived, so the morning boats can dock again.",
+      "publisher_description": null
+    },
+    "road": {
+      "title": "Valley road to be repaved",
+      "body": "The county will repave the main road through the valley this summer and add a protected bike lane on the eastern side.",
+      "publisher_description": null
+    }
+  },
+  "fixtures": [
+    {
+      "id": "G1",
+      "case": "a 12-word span copied from a pack body",
+      "expected": "drop",
+      "checks": [
+        {"pack": ["harbor"], "units": ["The board voted on tuesday to approve a new ferry schedule that adds two morning trips."], "verdicts": ["drop"]}
+      ]
+    },
+    {
+      "id": "G2",
+      "case": "a 9-word span copied",
+      "expected": "serve",
+      "checks": [
+        {"pack": ["harbor"], "units": ["Members said the change would help commuters who start shifts at dawn."], "verdicts": ["serve"]}
+      ]
+    },
+    {
+      "id": "G3",
+      "case": "a 10-word span that lies wholly in the headline, and also in the lede",
+      "expected": "serve",
+      "checks": [
+        {"pack": ["library"], "units": ["Readers learned the city library extends weekend hours at all three of its branches."], "verdicts": ["serve"]}
+      ]
+    },
+    {
+      "id": "G4",
+      "case": "a 10-word copy, curly quotes against straight",
+      "expected": "drop",
+      "checks": [
+        {"pack": ["captain"], "units": ["The captain said \"we will keep the ferry running through every storm this winter\" again."], "verdicts": ["drop"]}
+      ]
+    },
+    {
+      "id": "G5",
+      "case": "a copy across \"state-run\" against \"state run\"",
+      "expected": "drop",
+      "checks": [
+        {"pack": ["clinic"], "units": ["Parents heard the state run clinic on Pine Street will add evening appointments soon."], "verdicts": ["drop"]}
+      ]
+    },
+    {
+      "id": "G6",
+      "case": "a 10-word copy from the description only",
+      "expected": "drop",
+      "checks": [
+        {"pack": ["harbor"], "units": ["Notably two early weekday crossings join the timetable after a unanimous decision."], "verdicts": ["drop"]}
+      ]
+    },
+    {
+      "id": "G7",
+      "case": "a copy from an uncited pack document",
+      "expected": "drop",
+      "checks": [
+        {"pack": ["harbor", "trail"], "cited": ["harbor"], "units": ["Crews said volunteers planted more than 200 oak saplings along the river trail."], "verdicts": ["drop"]}
+      ]
+    },
+    {
+      "id": "G8",
+      "case": "a run that spans a sentence boundary in the source",
+      "expected": "drop",
+      "checks": [
+        {"pack": ["harbor"], "units": ["Commuters who start work before seven. The ferry operator will hire four more staff."], "verdicts": ["drop"]}
+      ]
+    },
+    {
+      "id": "G9",
+      "case": "reported speech with \"said\" inserted, so the longest run is 9",
+      "expected": "serve",
+      "checks": [
+        {"pack": ["harbor"], "units": ["The ferry operator will hire four additional deckhands before, it said, the schedule begins."], "verdicts": ["serve"]}
+      ]
+    },
+    {
+      "id": "G10",
+      "case": "a 10-word official name or list",
+      "expected": "drop",
+      "checks": [
+        {"pack": ["notice"], "units": ["A warning came from the Northfield County Regional Office of Emergency Management & Homeland Security Coordination."], "verdicts": ["drop"]}
+      ]
+    },
+    {
+      "id": "G11",
+      "case": "apostrophe variants in an otherwise 10-word copy (straight, none, and an HTML entity in the body)",
+      "expected": "drop",
+      "checks": [
+        {"pack": ["pier"], "units": ["Reports say the crew finished the harbor's new pier before the storm reached."], "verdicts": ["drop"]},
+        {"pack": ["pier"], "units": ["Reports say the crew finished the harbors new pier before the storm reached."], "verdicts": ["drop"]},
+        {"pack": ["quay"], "units": ["We hear workers rebuilt the ferry's old quay before the spring tides arrived."], "verdicts": ["drop"]}
+      ]
+    },
+    {
+      "id": "G12",
+      "case": "an 18-word copy split over two units of 9 words",
+      "expected": "the second unit drops",
+      "checks": [
+        {"pack": ["road"], "units": ["The county will repave the main road through the", "valley this summer and add a protected bike lane."], "verdicts": ["serve", "drop"]}
+      ]
+    }
+  ]
+}
