@@ -16,8 +16,8 @@
 
 ```
 projectStatus:   IN_PROGRESS        # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M0.2
-lastCompleted:   M0.1
+nextTicket:      M0.3
+lastCompleted:   M0.2
 blockedOn:       (nothing)          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
 returnPass:      (none)             # comma-separated ticket ids only
@@ -28,13 +28,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m0.1-toolchain-clock-socket-guard-ci
+chainTip:        build/m0.2-migration-0001-ids-schema-tests
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-03T07:10:20Z
+updatedAt:       2026-12-03T08:54:09Z
 ```
 
 ## OPEN FINDINGS
@@ -52,6 +52,7 @@ updatedAt:       2026-12-03T07:10:20Z
 | 2026-12-03T06:24:43Z | ALL | landing | who lands chain PRs | "Your merge tool (Recommended)" (chat, answering who lands the PRs) | recorder's reading: mergePolicy stays OPERATOR; the operator's merge tool (pr-chain-merge / the factory poller, its own session) lands green chain PRs oldest first; no ticket and no driver merges; a landing barrier not yet met stops the drive | decision |
 | 2026-12-03T06:24:43Z | ALL | dispatch | worker model and effort | "make a note so that those 8 tickets you pointed out have implement-spec sub-agents at xhigh, not high" (chat; the eight: M0.2, M1.6a, M1.7b, M3.3, M3.6, M4a.3, M4c.2, M4c.5b; Opus 5.5 1M, high elsewhere) | recorder's reading: drive-build.sh runs with --agent-cmd docs/build/tools/headless-agent.sh, which picks the effort from nextTicket | decision |
 | 2026-12-03T06:24:43Z | ALL | autonomy | drive posture | "please begin the orchestrate-build drive, working fully autonomously and only pausing at the predefined gates, and raising any questions, judgement calls, or other input you need from me interactively as you go, using your best judgement" (chat) | recorder's reading: autonomy auto, headless workers with bypassed permissions; stops at GATE rows, HUMAN rows, landing barriers and real blocks; this never answers a human, rights, counsel, publication or acceptance item | decision |
+| 2026-12-03T08:21:14Z | M0.1 | digest | nightly minutes scope (D-M0.1-1 follow-on) | "Accept repo-only (Recommended)" (chat, answering how the 1,800-minute throttle should treat minutes shared across the account's private repos) | recorder's reading: the nightly minutes report and its 1,800-minute throttle count this repository's minutes only; no account-wide token, no follow-up ticket; the throttle may trip late if other private repos spend minutes | decision |
 
 ## RETURN PASS
 
@@ -73,3 +74,4 @@ updatedAt:       2026-12-03T07:10:20Z
 - 2026-12-03 — SETUP done — branch build/episteme-search · no PR · base d67bcaf (origin/main) · worktree `../episteme-search-build` (a sibling of the main checkout; a relative path, so no machine path is committed, K13) · baseline green: build-memory check (build and planning), BUILD.sh --check, check_spec.py, worksheet --check, build_svgs --check; no code yet, so no product baseline · benchmark set built in-chain (M0.9, M1.9, M3.9) · autonomy auto, dispatch headless through `docs/build/tools/headless-agent.sh` (Opus 5.5 1M; xhigh for eight named tickets, high otherwise; GATE DECISIONS) · **Deviations:** the branch base is `build/episteme-search`, not `<whoami>/episteme-search`, so the local account name stays out of pushed refs (K13) · chainTip → build/episteme-search · next → HUMAN-H2 · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-03 — HUMAN-H2 gate — no branch · no PR · H2 signed on the operator's words (readout HUMAN-H2; GATE DECISIONS 2026-12-03): items 1 and 2 read live, item 3 operator-reported; protection re-read at SETUP (2026-12-03T06:27:40Z): private, required check `test`, force pushes off · M0 entered · chainTip → build/episteme-search · next → M0.1 · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-03 — M0.1 done — branch build/m0.1-toolchain-clock-socket-guard-ci · PR #1 · base main (= build/episteme-search @ c3931f5) · the hash-locked 3.14 project (virtual; lock = §11.3 baseline), `es/clock.py`, one lint harness (3 import rows, clock lint with kin, layout), socket guard + marker audit (`tests/network/{extraction_gate,eval_replay,nightly}`) + loopback-DSN check, app and db images (db FROM the §3.1 digest, the one pin), both Compose files, Makefile, `ci`/`images`/`nightly` workflows and the 1,800-minute throttle; Appendix G M0.1: google-genai 3.7.0 py3-none-any installs under 3.14.10 · **Verify:** make test green (244 passed); make up green on a clean volume (startup test 19 passed); image tests 23 passed; independent fresh-context review folded in; `test` 33 s on the PR · **Deferrals:** opened D-M0.1-1 (first real nightly on main), D-M0.1-2 (first live docs-only test); closed none · **Deviations:** ≈3,400 changed lines excl. uv.lock vs the 1,200 budget (≈2,360 under tests/), recorded not split; minutes report counts this repository only (ADR-002); `test` on PRs and main pushes only (ADR-002) · chainTip → build/m0.1-toolchain-clock-socket-guard-ci · next → M0.2 · ci: pass #1@ee2a20e (test 47055397637; images 47055397568) · layer: engineered · harness: claude-code/claude-opus-5-5/headless
+- 2026-12-03 — M0.2 done — branch build/m0.2-migration-0001-ids-schema-tests · PR #2 · base main (= build/m0.1-toolchain-clock-socket-guard-ci @ 625c166; PR #1 merged 07:23:09Z as bae9496) · 0001 byte for byte (§3.2's digest), the §3.2.2 runner and `python -m es.ops.migrate_and_gate` (migrate, seed), `es/ids.py` (§3.3 vectors, §1.5.1 prefixes), `es/config` (Settings, policy seed, the one quotas loader; §10.5's block verbatim), the §11.4.2 clone harness, catalog snapshot (REQ-F2-02 counts), schema-rule tests, `migration` and `config-readers` lint rows; `images` migrates the built db and runs tests/db · **Verify:** make test green (414); down -v + make up green; two independent fresh-context reviews folded in (ten fixes, each mutation-checked); CI runner clone median 13 ms, drop 5 ms, Postgres layer 11 s (no xdist) · **Deferrals:** opened none; closed none (the two kind-H handoffs are §11.1 rows, Q-97) · **Deviations:** ≈3,420 changed lines vs the 1,200 budget, not split; `images` path filter left at §11.6's list (ADR-003); the session resumed an unrecorded earlier run · chainTip → build/m0.2-migration-0001-ids-schema-tests · next → M0.3 · ci: pass #2@e52d327 (test 47070307194; images 47070307135) · layer: engineered · harness: claude-code/claude-opus-5-5/headless

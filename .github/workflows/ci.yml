@@ -67,10 +67,20 @@ jobs:
         if: steps.scope.outputs.docs_only != 'true'
         run: make lint-harness
 
+      - name: Migration lint (REQ-D1-20) and the 0001 hash test
+        if: steps.scope.outputs.docs_only != 'true'
+        run: make migrations
+
       - name: worksheet.py --check
         if: steps.scope.outputs.docs_only != 'true'
         run: make worksheet-check
 
-      - name: pytest (default selection)
+      # The Postgres layer's server: the db base image docker/db/Dockerfile pins (read from that file; §11.4.2).
+      # Its line in the log names the digest; pytest's header repeats the pin and its summary the clone times.
+      - name: Test database (the db base image, by digest)
+        if: steps.scope.outputs.docs_only != 'true'
+        run: make testdb
+
+      - name: pytest (default selection, the Postgres layer included)
         if: steps.scope.outputs.docs_only != 'true'
         run: make pytest

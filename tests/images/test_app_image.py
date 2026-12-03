@@ -47,6 +47,7 @@ def probe(image: str) -> dict[str, Any]:
 def test_app_holds_the_product_and_nothing_excluded(app_image: str) -> None:
     found = probe(app_image)
     assert "es" in found["app"]  # the probe looked at a real app tree
+    assert "config" in found["app"]  # the files es/config reads (M0.2)
     # §11.3 excludes eval/, tests/ and ops/infra/; §9.9 later adds ops/vm/ and the release files, so ops/ may exist.
     assert not {"eval", "tests"} & set(found["app"]), found["app"]
     assert found["ops_infra"] is False

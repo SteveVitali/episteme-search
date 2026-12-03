@@ -1,0 +1,44 @@
+# config/quotas.toml
+[budgets]                      # USD, UTC months; Part 06 §6.9, Part 05 §5.11, Part 09 §9.2
+cap = 100
+other_fixed = 0.27
+llm_month = 20
+voyage_month = 11
+variable_month = 31
+pacing_factor = 1.5
+embedding_reserve = 0.08
+gcp_budget = 64
+capper_stop_ratio = 1.2
+anthropic_workspace_limit = 22
+
+[plan.free]                    # Q-55; the rest assumed or derived (13_D2, 10_C5, 11_C6)
+ask_daily = 3                  # Part 06 §6.10
+summary_daily = 10
+ask_concurrent = 1             # Part 06 §6.7
+summary_concurrent = 1         # Part 06 §6.8 (O2, assumed)
+search_daily = 500             # Part 08 §8.6
+read_daily = 5000
+rerank_daily = 250             # soft; Part 05 §5.11
+rate_minute = 60               # GCRA class api_rate; Part 08 §8.5
+rate_burst = 10
+monitors_active = 3            # Part 07 §7.3
+monitors_per_account = 20      # Q-74: every state together; Part 07 §7.3
+monitor_matches_daily = 200    # per monitor
+keys_active = 3                # Part 08 §8.3
+key_mint_daily = 10
+
+[plan.bench]                   # every other key as in free
+ask_daily = 30
+search_daily = 20000
+read_daily = 20000
+rerank_daily = 1000
+rate_minute = 6000
+rate_burst = 200
+
+[service]
+monitors_global = 5000
+search_set_lifetime_s = 1800   # Part 05 §5.7
+signup_ip_interval_s = 28800   # T = 8 h; Part 08 §8.1
+signup_ip_burst = 3
+signup_global_interval_s = 60
+signup_global_burst = 60

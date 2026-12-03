@@ -1,0 +1,82 @@
+"""``python -m es.ops.migrate_and_gate``: the one-shot ``migrate`` service (spec Part 03 §3.1, §3.2.2, §3.2.4).
+
+The entry runs its steps in order and stops at the first failure with a non-zero exit, so ``api`` and ``worker``
+(which start after ``migrate`` exits 0) never run against a half-prepared database:
+
+1. ``migrate`` — the runner of ``es.db.migrate`` (advisory lock, one transaction per pending file);
+2. ``seed`` — ``config/policy_defaults.toml`` into ``policy_config`` (never overwriting an operator's value).
+
+M4c.5b inserts the restore gate of §3.11 between them: the seed runs after any user-state restore, because seeding
+before a restore loses the operator's policy (§3.2.4). It connects with ``Settings.database_url`` as the superuser
+owner ``es_owner`` (§3.2.3). ``prepare`` is the step sequence itself; the database test harness builds its template
+through it, so a template is prepared exactly as a deployed database is.
+"""
+
+from __future__ import annotations
+
+import sys
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+import psycopg
+
+from es.config.policy import POLICY_DEFAULTS, load_policy_defaults, seed_policy
+from es.config.settings import Settings, SettingsError
+from es.db.migrate import MIGRATIONS_DIR, MigrationError, migrate
+
+__all__ = ["STEPS", "Inputs", "main", "prepare"]
+
+type Conn = psycopg.Connection[tuple[object, ...]]
+
+
+@dataclass(frozen=True)
+class Inputs:
+    """What the steps read: the shipped files by default; the test harness passes copies."""
+
+    migrations_dir: Path = MIGRATIONS_DIR
+    policy_defaults: Path = POLICY_DEFAULTS
+
+
+def _migrate(conn: Conn, inputs: Inputs) -> str:
+    result = migrate(conn, inputs.migrations_dir)
+    applied = ", ".join(f"{v:04d}" for v in result.applied) or "none pending"
+    summary = f"applied {applied}; schema at {result.current:04d}"
+    if result.ahead:
+        summary += f"; the database is ahead of this release ({', '.join(f'{v:04d}' for v in result.ahead)})"
+    return summary
+
+
+def _seed(conn: Conn, inputs: Inputs) -> str:
+    inserted = seed_policy(conn, load_policy_defaults(inputs.policy_defaults))
+    return f"seeded {', '.join(inserted)}" if inserted else "every key already present"
+
+
+# The entry's steps, in order. M4c.5b adds ("gate", ...) before "seed".
+STEPS: tuple[tuple[str, Callable[[Conn, Inputs], str]], ...] = (("migrate", _migrate), ("seed", _seed))
+
+
+def prepare(conn: Conn, inputs: Inputs = Inputs()) -> Iterator[tuple[str, str]]:
+    """Run every step in order on ``conn`` (autocommit, the superuser owner), yielding (step, summary) as each ends;
+    the first failure raises and the later steps do not run."""
+    for name, step in STEPS:
+        yield name, step(conn, inputs)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    del argv  # no options yet
+    try:
+        settings = Settings.from_env()
+        with psycopg.connect(
+            settings.database_url, autocommit=True, connect_timeout=10, application_name="es-migrate"
+        ) as conn:
+            for name, summary in prepare(conn):
+                print(f"migrate_and_gate: {name}: {summary}", flush=True)
+    except (SettingsError, MigrationError, psycopg.Error, OSError, ValueError) as exc:
+        print(f"migrate_and_gate: failed: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

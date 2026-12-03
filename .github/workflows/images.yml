@@ -48,24 +48,37 @@ jobs:
       - name: Build db
         run: docker build --pull --file docker/db/Dockerfile --tag es-db:ci .
 
+      # Superuser es_owner, the owner that runs the migrations (Part 03 §3.2.3), as in compose.yaml.
       - name: Start db
         run: |
           docker run --detach --name es-db --shm-size 1g --publish 127.0.0.1:5432:5432 \
-            --env POSTGRES_HOST_AUTH_METHOD=trust es-db:ci
+            --env POSTGRES_HOST_AUTH_METHOD=trust --env POSTGRES_USER=es_owner --env POSTGRES_DB=es es-db:ci
           for _ in $(seq 1 60); do
-            if docker exec es-db pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then exit 0; fi
+            if docker exec es-db pg_isready -h 127.0.0.1 -U es_owner -d es >/dev/null 2>&1; then exit 0; fi
             sleep 2
           done
           docker logs es-db
           exit 1
 
-      # The app image content test (REQ-E1-02), the db startup test (REQ-C1-02) and the image check (REQ-C2-01).
-      # M0.2 adds the migration and schema tests on the built db here.
+      # The built app image migrates the built db through its own entry, as the migrate service does (§3.1).
+      - name: Migrate the built db (app image, python -m es.ops.migrate_and_gate)
+        run: |
+          docker run --rm --network host --env ES_DATABASE_URL=postgresql://es_owner@127.0.0.1:5432/es \
+            es-app:ci python -m es.ops.migrate_and_gate
+
+      # The app image content test (REQ-E1-02), the db startup test (REQ-C1-02), the image check (REQ-C2-01) and
+      # the migrated-database check.
       - name: Image tests
         env:
           ES_APP_IMAGE: es-app:ci
-          ES_TEST_DSN: postgresql://postgres@127.0.0.1:5432/postgres
+          ES_TEST_DSN: postgresql://es_owner@127.0.0.1:5432/es
         run: uv run --no-sync pytest -m image tests/images
+
+      # The Postgres layer on the built db, before any push (§11.4.2, O1): the template is migrated on this image.
+      - name: Migrate and schema tests on the built db
+        env:
+          ES_TEST_DSN: postgresql://es_owner@127.0.0.1:5432/es
+        run: uv run --no-sync pytest tests/db
 
       - name: db logs
         if: always()

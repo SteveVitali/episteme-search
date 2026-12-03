@@ -27,8 +27,9 @@ def db_dsn() -> str:
     return require_loopback_dsn(_required("ES_TEST_DSN"))
 
 
+# Named apart from the database harness's `db` (a migrated clone per test), which these tests never use.
 @pytest.fixture
-def db(db_dsn: str) -> Iterator[psycopg.Connection[tuple[object, ...]]]:
+def image_db(db_dsn: str) -> Iterator[psycopg.Connection[tuple[object, ...]]]:
     with psycopg.connect(db_dsn, autocommit=True, connect_timeout=10) as conn:
         yield conn
 
