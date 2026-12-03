@@ -1,7 +1,7 @@
 # Part 09 — Edge, deployment and operations
 
 This part states how the one VM is built, exposed, deployed, watched, backed up, upgraded and repaired. Sources: 12_D1
-and 16_F1, amended by 17_F2, 18_F3 and 15_E1 and by Q-77, Q-79, Q-81, Q-86, Q-90 and Q-92. "O1" marks a point no note
+and 16_F1, amended by 17_F2, 18_F3 and 15_E1 and by Q-77, Q-79, Q-81, Q-86, Q-90, Q-92 and Q-100. "O1" marks a point no note
 settles, decided by the synthesis; "O2" one decided by the review. A value is measured, documented, derived or assumed
 where it says so; any other is a design choice.
 
@@ -73,6 +73,18 @@ No staging environment exists; the local Compose stack and the drill VM take its
 | GCP | fixed lines; egress ceiling (§9.7) | — | project budget **$64**, stop at **$76.80** |
 
 Budget values are Part 10 §10.5's; this section owns the vendor and GCP controls.
+
+- **One Voyage project (Q-100).** Evaluation and production use one project, H3's, with training on API data switched
+  off. The operator's evaluation runs read its key from the local environment file; the VM reads a key of the same
+  project from `es-voyage` (§9.8), added at H11. The project limits above are therefore shared, and their lowering after
+  the backfill covers evaluation too. Evaluation runs keep clear of the service's limits by when they run: M1.9 and M3.9
+  run before any production key exists, under the backfill values, and M4c.7's runs (R6, ρ on the production corpus,
+  the benchmark) run in the backfill window, before the limits are lowered. A later run that calls Voyage (Part 10
+  §10.14's re-runs after launch) shares the steady limits with the service; one that would exceed them, such as a
+  re-embedding of S1, is run as the backfill is: the operator raises the limits to the backfill values for the run and
+  lowers them after, and records both changes in the operations log. The Voyage dashboard then shows evaluation spend
+  beside the service's; the monthly cost review (Part 10 §10.5) sets it apart by the evaluation ledger (Part 10 §10.14)
+  before comparing.
 
 - **Anthropic's answers.** A 400 `invalid_request_error` whose message says the specified usage limits are reached,
   and a 429 `enforced_spend_limit_reached` (no `retry-after`), both become 503 `llm-budget-exhausted` after exactly
@@ -462,7 +474,7 @@ month_bytes ≥ ceiling   → shut, egress-shut
 | Secret | Content | Mounted in | Rotation |
 |---|---|---|---|
 | `es-anthropic` | key of the dedicated workspace | api | 180 days |
-| `es-voyage` | key of the dedicated project | api, worker | 180 days |
+| `es-voyage` | production key of the one Voyage project, H3's (§9.2; Q-100) | api, worker | 180 days |
 | `es-github-oauth` | client id and secret | api | on a leak |
 | `es-app-keys` | the members below | each member as its own file, only where the table says (O2) | by member |
 | `es-db` | passwords of `es_owner`, `es_api`, `es_worker` | db, migrate, api, worker (each its own role's) | on a leak |
@@ -737,8 +749,8 @@ intake checklists of Part 02 §2.9 and its one reply template.
 | HP-3 | find the zone's host; add §9.3's records; note them in Episteme's DNS plan | H15 | first proxy start (H18); launch |
 | HP-4 | create the project, hold budget rights | H8 | M4c.1 |
 | — | run `pulumi up`, install the host files, start the first deploy | H18 | M4c.10 |
-| HP-7 | add the secret versions; the Anthropic workspace and Voyage project with §9.2's limits | H11 | first deploy |
-| HP-8 | Voyage payment method, and training opt-out dated in `voyage_training_opt_out_at`, in production too | H3; H19 in production | first Voyage call; the backfill; launch |
+| HP-7 | add the secret versions, the Voyage one a production key of H3's project (Q-100: no second project); the Anthropic workspace with §9.2's limit; the Voyage project's §9.2 limits checked | H11 | first deploy |
+| HP-8 | Voyage payment method, and training opt-out dated in `voyage_training_opt_out_at`, in production too: the one project's switch-off (Q-100), so H19 writes H3's date | H3; H19 in production | first Voyage call; the backfill; launch |
 | HP-9 | Episteme's legal entity and DMCA agent, with the alternate names; the date in configuration, the street address outside the repository | H13 | launch |
 | HP-10 | repository owner (Q-47); no Actions spending increase (Q-59) | H2 | first push |
 | HP-11 | alert role address, Cloud Monitoring app | H12 | first deploy |
@@ -746,7 +758,7 @@ intake checklists of Part 02 §2.9 and its one reply template.
 | HP-F1-1 | accept Let's Encrypt's subscriber agreement; Caddy agrees at first issuance | H15 | first proxy start |
 | — | the nine probe checks (§9.9) passed on the staging CA and on the production CA; workspace and Voyage limits recorded | — | launch |
 | — | one live capper test (O2): a synthetic budget message at ratio 1.2, with the function's target set to the drill VM, rewrites the control file, makes the cut (it lasts that month) and stops the drill VM | — | launch |
-| — | after the backfill, the Voyage limits lowered to §9.2's steady values (O2) | — | launch |
+| — | after the backfill and M4c.7's evaluation runs, the Voyage limits lowered to §9.2's steady values (O2; Q-100) | — | launch |
 | — | `probe_api_key` minted on the operator's account and stored; check 9 returns 200 under it (O2) | — | launch |
 
 HP-1 is closed (Q-45). HP-2, HP-5, HP-6 and HP-13 are removed and HP-12 is void (Q-26, Q-54). HP-C6-1 to HP-C6-3 are

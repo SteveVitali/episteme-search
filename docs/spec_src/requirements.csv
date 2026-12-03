@@ -406,7 +406,7 @@ REQ-E1-07,MUST,M1,live,15_E1_build-ladder.md,,11,11.5,
 REQ-E1-08,MUST,M1,live,15_E1_build-ladder.md,,11,11.5,
 REQ-E1-09,MUST,M0,amended,15_E1_build-ladder.md,16_F1; Q-59,11,11.6,no edge-range job; proxy and firewall checks join; heavy jobs weekly when minutes run short
 REQ-E1-10,SHOULD,M0,live,15_E1_build-ladder.md,,11,11.6,
-REQ-E1-11,MUST,spec,amended,15_E1_build-ladder.md,16_F1 D12; 18_F3 D7; Q-71; O2; Q-77; Q-78,11,11.8,H list as amended; H18 and H19 join; H2 without environment; H20
+REQ-E1-11,MUST,spec,amended,15_E1_build-ladder.md,16_F1 D12; 18_F3 D7; Q-71; O2; Q-77; Q-78; Q-99,11,11.8,H list as amended; H18 and H19 join; H2 without environment; H20; H21 joins (Q-99)
 REQ-E1-12,MUST,spec,amended,15_E1_build-ladder.md,18_F3 D7; Q-58; Q-78; Q-80; Q-87; Q-88,11,11.9,gates as amended by 18_F3 D7; restated rows
 REQ-E1-13,MUST,spec,amended,15_E1_build-ladder.md,O1,11,11.10,id pattern gains F1 to F3; I-4 key name; lists updated
 REQ-E1-14,MUST,M4c,amended,15_E1_build-ladder.md,16_F1; 18_F3,11,11.11,egress ceiling trigger; window ladder replaces the larger VM

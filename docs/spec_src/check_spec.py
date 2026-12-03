@@ -24,6 +24,8 @@ LOOSE_ID = re.compile(r"REQ-[A-Z]+[0-9]*-[0-9]+")
 BUILD_STAGES = ["M0", "M1", "M2", "M3", "M4a", "M4b", "M4c"]
 STAGES = BUILD_STAGES + ["spec", "void"]
 LEVELS = {"MUST", "SHOULD", "MAY"}
+CLOSING_IDS = 105   # ids in §11.1's "Clauses that close later": 46 at ratification, 59 more by Q-97
+HUMAN_ROWS = 17     # scheduled HUMAN rows of §11.8: H2 to H8, H11 to H15, H17 to H21 (H21 by Q-99)
 
 # The prior design input may not be named (brief K10), so its name tokens are compared by SHA-256.
 TOKEN_HASHES = {
@@ -197,7 +199,7 @@ def check_seams(lines, reqs, stages):
     where = {}
     seams = 0
     count_row = None
-    order, closing = [], []
+    order, closing, humans = [], [], []
     for ln in lines:
         if ln.part != "11" or ln.fence or not ln.section:
             continue
@@ -213,6 +215,10 @@ def check_seams(lines, reqs, stages):
                     a, _, b = piece.strip().partition("–")
                     for n in range(int(a), int(b or a) + 1):
                         where.setdefault(f"REQ-{fam}-{n:02d}", []).append((m.group(1), f"{m.group(1)}.{m.group(2)}"))
+        elif ln.section.startswith("11.8 "):
+            m = re.match(r"\| (H\d+) \|", ln.text)
+            if m and len(cells(ln.text)) == 5:
+                humans.append(m.group(1))
         elif ln.section.startswith("11.1 ") and re.fullmatch(r"\|( \d+ \|){10}", ln.text.strip()):
             count_row = [int(c) for c in cells(ln.text)]
         elif ln.section.startswith("11.1 "):
@@ -228,6 +234,10 @@ def check_seams(lines, reqs, stages):
                 fail("seams", f"§11.1 closes {rid} at {seam}, which is not later than its seam {own}")
     if len({rid for rid, _ in closing}) != len(closing):
         fail("seams", "§11.1 lists an id twice in its closing clauses")
+    if len(closing) != CLOSING_IDS:
+        fail("seams", f"§11.1 lists {len(closing)} ids with a clause that closes later, {CLOSING_IDS} expected")
+    if len(humans) != HUMAN_ROWS or len(set(humans)) != len(humans):
+        fail("seams", f"§11.8 schedules {len(humans)} HUMAN rows ({', '.join(humans)}), {HUMAN_ROWS} expected")
     for rid, places in where.items():
         if rid not in by_id:
             fail("seams", f"{rid} is in a seam but unknown")
@@ -242,7 +252,7 @@ def check_seams(lines, reqs, stages):
     if count_row != want:
         fail("seams", f"§11.1 counts {count_row}, the CSV gives {want}")
     ok("seams", f"{seams} seams carry {len(where)} ids; {stages['void']} withdrawn and {stages['spec']} spec ids in none; "
-                f"{len(closing)} ids have a clause that closes later")
+                f"{len(closing)} ids have a clause that closes later; {len(humans)} HUMAN rows in §11.8")
 
 
 def check_refs(lines, heads, reqs):
@@ -278,7 +288,7 @@ def check_refs(lines, heads, reqs):
 
 
 def check_registers(lines):
-    for name, pattern, width in (("Q", r"Q-(\d+)", 96), ("S", r"S-(\d{2,3})", None)):
+    for name, pattern, width in (("Q", r"Q-(\d+)", 100), ("S", r"S-(\d{2,3})", None)):
         rows_ = Counter()
         for ln in lines:
             if ln.appendix == "B":

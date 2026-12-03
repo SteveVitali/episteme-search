@@ -8,7 +8,7 @@
 - **Withheld until done:** that the backfill is complete (REQ-C3-18; GATE-G3 row 7); ρ on the production corpus (REQ-C2-09, REQ-D3-14, closing at M4c.7); the Voyage limits after the backfill (REQ-D1-33); M4c.7's readout
 - **Deferrals so far:** 0   <!-- a second deferral stops the chain for an explicit operator choice -->
 - **Readout:** `docs/build/readouts/HUMAN-H19.md` (from `templates/READOUT.md`)
-- **Source:** spec §11.8 row H19 (HP-8; Q-41)
+- **Source:** spec §11.8 row H19 (HP-8; Q-41, Q-100)
 
 > **Operator work — NOT an `implement-spec` input.** These are actions only the operator can
 > take (account registration, procurement, outreach, a credential). An operator or authorized
@@ -19,7 +19,7 @@
 
 ## Checklist
 <!-- tick with `date -u +%F` + evidence pointer (readout line) when done; never ticked by an agent on its own -->
-- [ ] The opt-out date written to `voyage_training_opt_out_at` of the **production** database through the audited `es-admin policy set` (Part 02 §2.10; Part 09 §9.13 HP-8).
+- [ ] The opt-out date written to `voyage_training_opt_out_at` of the **production** database through the audited `es-admin policy set` (Part 02 §2.10; Part 09 §9.13 HP-8). One project serves both (Q-100), so this is HUMAN-H3's date.
 - [ ] `es-admin backfill seed` started; about 20.5 h unattended (§11.8 H19).
 - [ ] The backfill finished, with its end recorded in the readout.
 

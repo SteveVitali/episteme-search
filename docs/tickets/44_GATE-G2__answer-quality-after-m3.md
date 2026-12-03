@@ -17,7 +17,8 @@ approved by the operator at ratification (Q-58, Q-94), as Q-80, Q-87 and Q-88 re
 work. The readout, in `docs/build/readouts/`, gives each row's value and its source. Only the operator disposes of it,
 in the operator's own words: passed, skipped by the operator, or not passable with what would pass it. If the last run
 that the evaluation budget can pay for fails a row, the gate is not passed and the operator decides (Q-80). A gate does
-not pass while an open deferral is scoped to its stages. The measurement methods are the cited sections'; label figures
+not pass while an open deferral is scoped to its stages: M0 and M1 for GATE-G1, M2 and M3 for GATE-G2, M4a, M4b and
+M4c for GATE-G3 (Q-98). The measurement methods are the cited sections'; label figures
 are model-labelled, not human-validated.
 <!-- verbatim: end -->
 

@@ -54,7 +54,7 @@ Project specifics:
   renamed.
 
 ## Human prerequisites
-The 16 HUMAN rows of spec §11.8, each a marker file placed in the chain just before the first
+The 17 HUMAN rows of spec §11.8 (H21 added by Q-99), each a marker file placed in the chain just before the first
 row it blocks. Owner: the operator; nothing is ticked or signed by an agent (§11.8). The spec
 gives no calendar dates, so every row is scheduled by a trigger. Each marker holds the
 checklist, the exit criterion, the claims withheld until it is done and the DEFERRALS rule for
@@ -63,9 +63,10 @@ operator's words (DEFERRALS rule 5). Not scheduled: H1, H9, H10 and H16 (§11.8 
 
 | row | action (§11.8; checklist in the marker) | owner | scheduled (trigger) | blocks |
 |---|---|---|---|---|
-| HUMAN-H2 | the repository under the operator's own account, branch protection requiring `test`, no Actions spending increase | the operator | trigger: M0 entry, before M0.1 starts | M0.1 (M0 entry, spec §11.1) |
+| HUMAN-H2 | the repository under the operator's own account, branch protection requiring `test`, no Actions spending increase; in two steps (Q-98): the required `test` check is added after M0.1's first CI run | the operator | trigger: M0 entry, before M0.1 starts; the second step after M0.1's first CI run and before the first landing on `main` | M0.1 (M0 entry, spec §11.1); the first landing on `main` (second step) |
+| HUMAN-H21 | the build agents' read access to Episteme-r2 confirmed, and the commit to port from named and pinned (§11.12 cites `7f69402d`; the research read `e1a536ed`) (Q-99) | the operator | trigger: before M0.4 starts (spec §11.1 M0 entry: "H21 before M0.4") | M0.4, M0.6, M0.7, M0.9 |
 | HUMAN-H20 | the GCP project of H8 created early, with leave to create and same-day delete one e2-standard-2 VM under the operator's own login | the operator | trigger: before M1.11 (after M1.6b lands, §11.2 row order) | M1.11; GATE-G1 |
-| HUMAN-H3 | Voyage payment method, training opt-out with its date in `voyage_training_opt_out_at` of the evaluation database, dedicated project with Part 09 §9.2's limits, key in the local environment file | the operator | trigger: after M1.3 lands (its audited `es-admin policy set` writes the date, §11.2 "Decisions that sit in an earlier seam") and M1.8b lands (its `es-eval s1 create` makes the evaluation database), and before M1.9's first Voyage call (§11.1 M1 entry) | M1.9 (the first real Voyage call); GATE-G1; GATE-G3 |
+| HUMAN-H3 | Voyage payment method, training opt-out with its date in `voyage_training_opt_out_at` of the evaluation database, the one Voyage project for evaluation and production (Q-100) with Part 09 §9.2's limits, its evaluation key in the local environment file | the operator | trigger: after M1.3 lands (its audited `es-admin policy set` writes the date, §11.2 "Decisions that sit in an earlier seam") and M1.8b lands (its `es-eval s1 create` makes the evaluation database), and before M1.9's first Voyage call (§11.1 M1 entry) | M1.9 (the first real Voyage call); GATE-G1; GATE-G3 |
 | HUMAN-H4 | OpenAI and Gemini evaluation keys in the local environment file only; vendor terms re-read and the pass recorded; `store: false` and batch deletion confirmed | the operator | trigger: before M1.9, after H3 (§11.1 M1 entry: "H3 before the first real Voyage call, then H4 and H5") | M1.9; GATE-G1 |
 | HUMAN-H5 | Opus reference labeling sessions (model-improvement off, no Anthropic API key in the environment), started with one loop command; a retest sitting a day later; done during M1.9 | the operator | trigger: M1.9 pass 1 (packets exported; M1.9 listed under RETURN PASS, §11.2 "Two passes"); the retest sitting at least a day after the first | M1.9's second pass; GATE-G1 |
 | HUMAN-H6 | an evaluation Anthropic key in a workspace separate from the product's, local environment file only | the operator | trigger: before M3.9 (§11.1 M3 entry) | M3.9; GATE-G2; M4c.7 (R6) |
@@ -73,9 +74,9 @@ operator's words (DEFERRALS rule 5). Not scheduled: H1, H9, H10 and H16 (§11.8 
 | HUMAN-H13 | Episteme's entity and DMCA agent registered with alternate names, registration date in configuration, legal/privacy/abuse addresses and their mail provider, governing law; values outside the repository; started during M4b | the operator | trigger: M4b entry, before M4b.1 (§11.8: "during M4b"; registration takes lead time); done before GATE-G3 (§11.1 M4c entry) | GATE-G3 (REQ-C6-27, REQ-B2-23) |
 | HUMAN-H14 | approve the rendered Terms, Acceptable Use and Privacy texts and set their effective dates, after M4b.4 | the operator | trigger: after M4b.4 lands (§11.8: "after M4b.4") | GATE-G3 |
 | HUMAN-H8 | the GCP project on Episteme's billing account with budget rights | the operator | trigger: before M4c.1 (§11.1 M4c entry); creating the project early costs nothing (§11.8) | M4c.1 |
-| HUMAN-H11 | secret versions (product Anthropic key with its $22 workspace limit, Voyage production key, GitHub OAuth apps, `es-app-keys`, `es-db`) | the operator | trigger: during M4c, after HUMAN-H8 and before HUMAN-H18 (§11.1 M4c entry: "H11, H12 and H15 before H18") | HUMAN-H18 |
+| HUMAN-H11 | secret versions (product Anthropic key with its $22 workspace limit, the production key of H3's Voyage project (Q-100), GitHub OAuth apps, `es-app-keys`, `es-db`) | the operator | trigger: during M4c, after HUMAN-H8 and before HUMAN-H18 (§11.1 M4c entry: "H11, H12 and H15 before H18") | HUMAN-H18 |
 | HUMAN-H12 | the alert role address and the Cloud Monitoring app | the operator | trigger: during M4c, after HUMAN-H8 and before HUMAN-H18 (§11.1 M4c entry) | HUMAN-H18 |
-| HUMAN-H15 | find the zone's host, add Part 09 §9.3's three records, note them in Episteme's DNS plan, accept the CA subscriber agreement | the operator | trigger: before HUMAN-H18's first proxy start (§11.8: "before H18"; Part 09 §9.3: "before the first proxy start, because issuance needs them") | HUMAN-H18's first proxy start; GATE-G3 |
+| HUMAN-H15 | find the zone's host, add Part 09 §9.3's three records, note them in Episteme's DNS plan, accept the CA subscriber agreement | the operator | trigger: before HUMAN-H18's first proxy start (§11.8: "before H18"; Part 09 §9.3: "before the first proxy start, because issuance needs them"); the A record may be added within H18, after `pulumi up` (Q-98) | HUMAN-H18's first proxy start; GATE-G3 |
 | HUMAN-H18 | first deploy: `pulumi up` with M4c.1's program, host files installed (RB-10), the operator's first start of `deploy.yml`, the probe on the staging then the production certificate; after M4c.9 | the operator | trigger: after M4c.9 lands and HUMAN-H11, H12 and H15 are ticked (§11.8: "after M4c.9"); the chain is on `main` first (§11.1 landing barriers) | M4c.10; GATE-G3 |
 | HUMAN-H19 | production opt-out date written to `voyage_training_opt_out_at` of the production database, then `es-admin backfill seed`, about 20.5 h unattended; after M4c.10 | the operator | trigger: after M4c.10 lands (§11.8: "after M4c.10") | M4c.7; GATE-G3 |
 | HUMAN-H17 | GitHub secret-scanning enrolment; the feature stays behind its flag until then; after launch, optional | the operator | trigger: after GATE-G3 and opening; optional | nothing (§11.8: "after launch, optional") |
@@ -96,12 +97,13 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 2 | `02_M0.1__toolchain-clock-socket-guard-ci.md` | M0 | ticket | §11.2 M0.1: Toolchain, `es.clock`, socket guard, `test` job, `db` pin (d) | — |
 | 3 | `03_M0.2__migration-0001-ids-schema-tests.md` | M0 | ticket | §11.2 M0.2: Migration 0001, ids, schema tests, clone harness, migration lint (d) | — |
 | 4 | `04_M0.3__queue-and-worker.md` | M0 | ticket | §11.2 M0.3: Queue and worker (d ⊕ M0.2) | — |
-| 5 | `05_M0.4__registry-and-rights-resolution.md` | M0 | ticket | §11.2 M0.4: Registry and rights resolution (d) | — |
+| 4a | `04a_HUMAN-H21__episteme-r2-read-access-and-commit.md` | M0 | human | §11.8 H21 (Q-99; inserted, `## Plan extensions`): the build agents' read access to Episteme-r2 confirmed and the commit to port from pinned | operator act · blocks M0.4, M0.6, M0.7, M0.9 |
+| 5 | `05_M0.4__registry-and-rights-resolution.md` | M0 | ticket | §11.2 M0.4: Registry and rights resolution (d) | Gate status: HUMAN-H21 |
 | 6 | `06_M0.5__discovery-reader-prefilter-fixtures.md` | M0 | ticket | §11.2 M0.5: Discovery, ranged reader, pre-filter, fixture generator, fixture server, locator tool (d) | — |
-| 7 | `07_M0.6__extract-service-and-extraction-gate.md` | M0 | ticket | §11.2 M0.6: `extract` service, guard, metadata and clocks, `extraction-gate` (d) | — |
-| 8 | `08_M0.7__url-canon-and-dedup-ladder.md` | M0 | ticket | §11.2 M0.7: `url_canon/1` and the dedup ladder (rung 3 behind its setting, off) (d) | — |
+| 7 | `07_M0.6__extract-service-and-extraction-gate.md` | M0 | ticket | §11.2 M0.6: `extract` service, guard, metadata and clocks, `extraction-gate` (d) | Gate status: HUMAN-H21 |
+| 8 | `08_M0.7__url-canon-and-dedup-ladder.md` | M0 | ticket | §11.2 M0.7: `url_canon/1` and the dedup ladder (rung 3 behind its setting, off) (d) | Gate status: HUMAN-H21 |
 | 9 | `09_M0.8__pipeline-source-port-embedding-stage.md` | M0 | ticket | §11.2 M0.8: P1–P6, source port, embedding stage on FakeVoyage, counters, fakes (d) | conditional stop: Part 05 open item 4 (see contract) |
-| 10 | `10_M0.9__evaluation-skeleton-guard-normalizer.md` | M0 | ticket | §11.2 M0.9: Evaluation skeleton, shared guard normalizer (d) | M0 exit report |
+| 10 | `10_M0.9__evaluation-skeleton-guard-normalizer.md` | M0 | ticket | §11.2 M0.9: Evaluation skeleton, shared guard normalizer (d) | Gate status: HUMAN-H21 · M0 exit report |
 | 11 | `11_M1.1a__api-framework-registry-problems-versions.md` | M1 | ticket | §11.2 M1.1, first half (split at the ceiling): API framework: endpoint registry, problems, request ids, versions, envelopes, strict input, EP-16 (d) | landing barrier: the M0 chain on `main` first (§11.1) |
 | 12 | `12_M1.1b__openapi-snapshots-contract-suite.md` | M1 | ticket | §11.2 M1.1, second half (split at the ceiling): OpenAPI generation, EP-17, wire-shape snapshot, timestamps, name lint, contract suite (d) | — |
 | 13 | `13_M1.2a__roles-keys-auth-scopes-client-ip.md` | M1 | ticket | §11.2 M1.2, first half (split at the ceiling): Roles (0002), keys, authentication, suspension, scopes, client IP, secret-file reader (d) | — |
@@ -117,7 +119,7 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 23 | `23_M1.7b__suppressions-purge-put-back.md` | M1 | ticket | §11.2 M1.7, second half (split at the ceiling): Suppressions and their effects, the audited pointer erase, `purge_removed`, put-back reads (d) | — |
 | 24 | `24_M1.8a__evaluation-vendor-layer-and-guards.md` | M1 | ticket | §11.2 M1.8, first half (split at the ceiling): Evaluation vendor layer and guards: judge clients, payload audit, vendor-pass gate, fingerprint refusal (d) | — |
 | 25 | `25_M1.8b__evaluation-s1-golden-pool-metric-tools.md` | M1 | ticket | §11.2 M1.8, second half (split at the ceiling): Evaluation tools: evaluation database and S1, golden sets, pools, reference labeling, calibration, metrics (d) | — |
-| 26 | `26_HUMAN-H3__voyage-account-and-training-opt-out.md` | M1 | human | §11.8 H3: Voyage payment method, training opt-out with its date in `voyage_training_opt_out_at` of the evaluation database, dedicated project with Part 09 §9.2's limits, key in the local environment file | operator act · blocks M1.9; GATE-G1; GATE-G3 |
+| 26 | `26_HUMAN-H3__voyage-account-and-training-opt-out.md` | M1 | human | §11.8 H3: Voyage payment method, training opt-out with its date in `voyage_training_opt_out_at` of the evaluation database, the one Voyage project for evaluation and production (Q-100) with Part 09 §9.2's limits, its evaluation key in the local environment file | operator act · blocks M1.9; GATE-G1; GATE-G3 |
 | 27 | `27_HUMAN-H4__evaluation-vendor-keys.md` | M1 | human | §11.8 H4: OpenAI and Gemini evaluation keys in the local environment file only; vendor terms re-read and the pass recorded; `store: false` and batch deletion confirmed | operator act · blocks M1.9; GATE-G1 |
 | 28 | `28_HUMAN-H5__opus-reference-labeling.md` | M1 | human | §11.8 H5: Opus reference labeling sessions (model-improvement off, no Anthropic API key in the environment), started with one loop command; a retest sitting a day later; done during M1.9 | operator act · blocks M1.9's second pass; GATE-G1 |
 | 29 | `29_M1.9__search-evaluation-run.md` | M1 | ticket | §11.2 M1.9: Search evaluation run: S1, Opus reference sessions (H5), ρ, baseline, recordings (ag (H3–H5), two passes ⊕ M1.10) | Gate status: HUMAN-H3, H4, H5 · two passes (RETURN PASS between them) |
@@ -159,7 +161,7 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 65 | `65_M4c.5b__restore-gate-user-state-drills.md` | M4c | ticket | §11.2 M4c.5, second half (split at the ceiling): Restore gate, user-state copies, `es-restore`, drill mode; local drills (d) | — |
 | 66 | `66_M4c.6__runbooks-launch-checklist-reconciliations.md` | M4c | ticket | §11.2 M4c.6: Runbooks, launch checklist, reconciliations (d) | — |
 | 67 | `67_M4c.9__launch-readiness-code-on-fixtures.md` | M4c | ticket | §11.2 M4c.9: Launch-readiness code on fixtures: the benchmark job and report (REQ-C2-23, D3-25), the fixture benchmark of REQ-C3-19, the recorded three-file backfill (d) | — |
-| 68 | `68_HUMAN-H11__secret-versions.md` | M4c | human | §11.8 H11: secret versions (product Anthropic key with its $22 workspace limit, Voyage production key, GitHub OAuth apps, `es-app-keys`, `es-db`) | operator act · blocks HUMAN-H18 |
+| 68 | `68_HUMAN-H11__secret-versions.md` | M4c | human | §11.8 H11: secret versions (product Anthropic key with its $22 workspace limit, the production key of H3's Voyage project (Q-100), GitHub OAuth apps, `es-app-keys`, `es-db`) | operator act · blocks HUMAN-H18 |
 | 69 | `69_HUMAN-H12__alert-address-and-monitoring-app.md` | M4c | human | §11.8 H12: the alert role address and the Cloud Monitoring app | operator act · blocks HUMAN-H18 |
 | 70 | `70_HUMAN-H15__dns-records-and-ca-agreement.md` | M4c | human | §11.8 H15: find the zone's host, add Part 09 §9.3's three records, note them in Episteme's DNS plan, accept the CA subscriber agreement | operator act · blocks HUMAN-H18's first proxy start; GATE-G3 |
 | 71 | `71_HUMAN-H18__first-deploy.md` | M4c | human | §11.8 H18: first deploy: `pulumi up` with M4c.1's program, host files installed (RB-10), the operator's first start of `deploy.yml`, the probe on the staging then the production certificate; after M4c.9 | operator act · blocks M4c.10; GATE-G3 |
@@ -193,7 +195,8 @@ approved by the operator at ratification (Q-58, Q-94), as Q-80, Q-87 and Q-88 re
 work. The readout, in `docs/build/readouts/`, gives each row's value and its source. Only the operator disposes of it,
 in the operator's own words: passed, skipped by the operator, or not passable with what would pass it. If the last run
 that the evaluation budget can pay for fails a row, the gate is not passed and the operator decides (Q-80). A gate does
-not pass while an open deferral is scoped to its stages. The measurement methods are the cited sections'; label figures
+not pass while an open deferral is scoped to its stages: M0 and M1 for GATE-G1, M2 and M3 for GATE-G2, M4a, M4b and
+M4c for GATE-G3 (Q-98). The measurement methods are the cited sections'; label figures
 are model-labelled, not human-validated.
 
 **GATE-G1, after M1**
@@ -279,9 +282,8 @@ readout signed.
   operator lands M1.10; its contract opens a D-row for it, and GATE-G1 cannot pass while that row
   is OPEN.
 - **Gates and DEFERRALS.** §11.9: "A gate does not pass while an open deferral is scoped to its
-  stages." The markers read "its stages" as GATE-G1 = M0 and M1, GATE-G2 = M2 and M3, GATE-G3 =
-  M4a, M4b and M4c. This reading is the planner's (the spec does not state the split); the
-  operator confirms it at GATE-G1.
+  stages." Its stages are GATE-G1 = M0 and M1, GATE-G2 = M2 and M3, GATE-G3 = M4a, M4b and M4c:
+  the planner's reading, confirmed by the operator (Q-98) and now stated in §11.1 and §11.9.
 - **Money.** Only the `ag` rows spend or call vendors, each after its HUMAN rows: M1.11 (H20),
   M1.9 (H3, H4, H5), M3.9 (H6, H7), M4c.10 (H8, H11, H12, H15, H18), M4c.7 (H6, H18, H19).
   M4c.1 to M4c.6 and M4c.9 are offline (mocks, Compose, containers); H18 is the first deploy
@@ -296,12 +298,13 @@ readout signed.
 - **Rows that must never block the chain.** HUMAN-H17 blocks nothing (after launch, optional).
   REC.3 reads Episteme-r2 at one pinned commit, read-only (§11.12); nothing in the chain writes
   there and the Episteme adapter stays off (out of scope).
-- **HUMAN ordering readings, for the operator to confirm.** H15 before H18: the A record of
+- **HUMAN ordering readings, confirmed by the operator (Q-98; §11.1, §11.8).** H15 before H18: the A record of
   Part 09 §9.3 points at the VM's static address, which M4c.1's program creates inside H18's
   `pulumi up`; the H15 marker lets that one record be added after `pulumi up` and before the first
-  proxy start, unless the operator reserves the address earlier. H2 before M0.1: if GitHub offers
-  `test` as a required check only after it has run once, that item is ticked after M0.1's first CI
-  run; the H2 readout records how.
+  proxy start, unless the operator reserves the address earlier. H2 before M0.1, in two steps: GitHub offers
+  `test` as a required check only after it has run once, so that item is ticked after M0.1's first
+  CI run and before the first landing on `main`; the H2 readout records how. H21 before M0.4
+  (Q-99): M0.4, M0.6, M0.7 and M0.9 carry it in `Gate status`.
 
 ### Shared decisions and their owners
 §11.2: "Where two seams share a decision, the earlier one owns it." Each contract's Notes name
@@ -436,8 +439,9 @@ owner's decision.
   `INTEGRATION_PLAN.md` and the planning memo.
 - **HUMAN rows:** H20 creates the GCP project (H8 adds the billing account and budget rights); H6
   owns the separate evaluation Anthropic workspace (H11's product key never reuses it); H3 owns
-  the Voyage project and its Part 09 §9.2 limits (H11 adds the production key, pending the
-  operator's ruling below); H4's OpenAI and Gemini keys serve M1.9 and M3.9.
+  the one Voyage project, shared by evaluation and production, and its Part 09 §9.2 limits (H11
+  adds that project's production key; Q-100, ADR-001); H4's OpenAI and Gemini keys serve M1.9 and
+  M3.9; H21 pins the Episteme-r2 commit that M0.4, M0.6, M0.7 and M0.9 port from (Q-99).
 
 **Rulings made at assembly (collisions between contracts):**
 
@@ -555,11 +559,11 @@ Not owned by any ticket, so outside the literal index:
 | REQ-A1-09 | M4b.3 | M4b | SHOULD | §4.1 | — |
 | REQ-A1-10 | M0.8 | M0 | SHOULD | §4.13 | — |
 | REQ-A2-01 | M0.4 | M0 | MUST | §2.4 | — |
-| REQ-A2-02 | M0.4 | M0 | MUST | §2.4 | — |
+| REQ-A2-02 | M0.4 | M0 | MUST | §2.4 | M0.8 |
 | REQ-A2-03 | M0.4 | M0 | MUST | §2.5 | — |
-| REQ-A2-04 | M3.3 | M3 | MUST | §2.5 | — |
+| REQ-A2-04 | M3.3 | M3 | MUST | §2.5 | M3.5 |
 | REQ-A2-05 | M0.4 | M0 | MUST | §2.5 | — |
-| REQ-A2-07 | M0.4 | M0 | SHOULD | §2.4 | — |
+| REQ-A2-07 | M0.4 | M0 | SHOULD | §2.4 | M0.8 |
 | REQ-A2-09 | M0.4 | M0 | MUST | §2.5 | — |
 | REQ-A2-10 | M0.2 | M0 | SHOULD | §2.4 | M0.8 |
 | REQ-A3-01 | M0.7 | M0 | MUST | §4.8 | — |
@@ -567,9 +571,9 @@ Not owned by any ticket, so outside the literal index:
 | REQ-A3-03 | M1.6a | M1 | MUST | §4.15 | — |
 | REQ-A3-04 | M1.4 | M1 | MUST | §4.15 | M1.6 (chain: M1.6 → M1.6b) |
 | REQ-A3-05 | M1.6a | M1 | SHOULD | §4.15 | — |
-| REQ-A3-06 | M1.5 | M1 | MUST | §4.15 | — |
+| REQ-A3-06 | M1.5 | M1 | MUST | §4.15 | M1.9 |
 | REQ-A3-07 | M1.5 | M1 | MUST | §4.15 | — |
-| REQ-A3-08 | M0.7 | M0 | SHOULD | §4.9 | — |
+| REQ-A3-08 | M0.7 | M0 | SHOULD | §4.9 | M0.8 |
 | REQ-A3-09 | M0.4 | M0 | MUST | §4.10 | — |
 | REQ-A3-10 | M3.3 | M3 | MUST | §4.15 | — |
 | REQ-A3-11 | M1.3 | M1 | MUST | §4.15 | — |
@@ -577,8 +581,8 @@ Not owned by any ticket, so outside the literal index:
 | REQ-A3-13 | M3.5 | M3 | MUST | §4.15 | — |
 | REQ-A3-14 | M3.3 | M3 | MUST | §4.15 | — |
 | REQ-A3-15 | M3.1 | M3 | MUST | §4.15 | — |
-| REQ-A3-16 | M3.2 | M3 | MUST | §4.15 | — |
-| REQ-A3-17 | M0.3 | M0 | MUST | §4.2 | — |
+| REQ-A3-16 | M3.2 | M3 | MUST | §4.15 | M3.5, M3.6, M3.7, M4a.1 |
+| REQ-A3-17 | M0.3 | M0 | MUST | §4.2 | M0.8 |
 | REQ-A3-18 | M4a.2 | M4a | MUST | §4.15 | — |
 | REQ-A3-19 | M4a.4 | M4a | MUST | §4.15 | — |
 | REQ-A3-20 | M1.1a | M1 | MUST | §4.15 | — |
@@ -608,8 +612,8 @@ Not owned by any ticket, so outside the literal index:
 | REQ-B1-14 | M1.1b | M1 | MUST | §1.4 | — |
 | REQ-B1-15 | M1.3 | M1 | MUST | §1.9 | — |
 | REQ-B1-16 | M1.3 | M1 | MUST | §1.9 | — |
-| REQ-B1-17 | M3.5 | M3 | MUST | §1.9 | — |
-| REQ-B1-18 | M3.5 | M3 | MUST | §1.9 | — |
+| REQ-B1-17 | M3.5 | M3 | MUST | §1.9 | M3.7 |
+| REQ-B1-18 | M3.5 | M3 | MUST | §1.9 | M3.7 |
 | REQ-B1-19 | M2.1 | M2 | MUST | §1.10 | M3.5, M4a.2, M4a.4 |
 | REQ-B1-20 | M1.6b | M1 | MUST | §1.10 | — |
 | REQ-B1-21 | M1.6b | M1 | SHOULD | §1.10 | — |
@@ -619,16 +623,16 @@ Not owned by any ticket, so outside the literal index:
 | REQ-B1-25 | M3.7 | M3 | MUST | §1.11 | — |
 | REQ-B1-26 | M3.5 | M3 | MUST | §1.11 | — |
 | REQ-B1-27 | M3.6 | M3 | MUST | §1.11 | — |
-| REQ-B1-28 | M3.4 | M3 | MUST | §1.11 | — |
+| REQ-B1-28 | M3.4 | M3 | MUST | §1.11 | M3.5, M3.7 |
 | REQ-B1-29 | M1.6b | M1 | MUST | §1.10 | — |
 | REQ-B1-30 | M4a.1 | M4a | MUST | §1.12 | — |
 | REQ-B1-31 | M4a.2 | M4a | MUST | §1.12 | — |
 | REQ-B1-32 | M4a.4 | M4a | MUST | §1.12 | — |
-| REQ-B1-33 | M3.2 | M3 | MUST | §1.13 | — |
-| REQ-B1-34 | M3.1 | M3 | MUST | §1.13 | — |
+| REQ-B1-33 | M3.2 | M3 | MUST | §1.13 | M3.5, M3.7, M4a.1 |
+| REQ-B1-34 | M3.1 | M3 | MUST | §1.13 | M3.5, M3.7 |
 | REQ-B1-35 | M3.2 | M3 | MUST | §1.13 | — |
-| REQ-B1-36 | M3.2 | M3 | MUST | §1.8 | — |
-| REQ-B1-37 | M3.1 | M3 | MUST | §1.13 | — |
+| REQ-B1-36 | M3.2 | M3 | MUST | §1.8 | M3.5, M3.6, M3.7, M4a.1 |
+| REQ-B1-37 | M3.1 | M3 | MUST | §1.13 | M3.5, M3.7 |
 | REQ-B1-38 | M4a.5 | M4a | MUST | §1.14 | — |
 | REQ-B1-39 | M4a.6 | M4a | MUST | §1.14 | — |
 | REQ-B1-40 | M4a.5 | M4a | SHOULD | §1.14 | — |
@@ -640,18 +644,18 @@ Not owned by any ticket, so outside the literal index:
 | REQ-B2-01 | M1.3 | M1 | MUST | §2.1 | — |
 | REQ-B2-02 | M1.3 | M1 | MUST | §2.1 | M2.1, M2.2, M3.5, M3.7, M4a.2, M4a.4, M4a.6 (chain: M2.2 → M2.1) |
 | REQ-B2-03 | M1.3 | M1 | MUST | §2.1 | — |
-| REQ-B2-04 | M3.5 | M3 | MUST | §2.2 | — |
+| REQ-B2-04 | M3.5 | M3 | MUST | §2.2 | M3.7 |
 | REQ-B2-05 | M3.7 | M3 | MUST | §2.3 | — |
 | REQ-B2-06 | M1.3 | M1 | MUST | §2.3 | — |
-| REQ-B2-07 | M0.4 | M0 | MUST | §2.5 | M2.1 |
+| REQ-B2-07 | M0.4 | M0 | MUST | §2.5 | M0.8, M2.1 |
 | REQ-B2-09 | M0.4 | M0 | MUST | §2.5 | — |
 | REQ-B2-10 | M3.3 | M3 | MUST | §2.5 | — |
 | REQ-B2-12 | M0.4 | M0 | MUST | §2.5 | M1.7 (chain: M1.7 → M1.7b) |
 | REQ-B2-13 | M0.4 | M0 | MUST | §2.5 | M1.3, M3.7 |
 | REQ-B2-14 | M0.4 | M0 | MUST | §2.5 | — |
-| REQ-B2-15 | M0.4 | M0 | MUST | §2.6 | — |
-| REQ-B2-16 | M0.4 | M0 | MUST | §2.7 | — |
-| REQ-B2-17 | M0.4 | M0 | SHOULD | §2.7 | — |
+| REQ-B2-15 | M0.4 | M0 | MUST | §2.6 | M0.8 |
+| REQ-B2-16 | M0.4 | M0 | MUST | §2.7 | M0.8 |
+| REQ-B2-17 | M0.4 | M0 | SHOULD | §2.7 | M0.8 |
 | REQ-B2-18 | M1.7b | M1 | MUST | §2.8 | — |
 | REQ-B2-19 | M1.7b | M1 | MUST | §2.8 | M2.1, M2.2, M3.5, M3.7, M4a.2, M4a.4, M4a.5 (chain: M2.2 → M2.1) |
 | REQ-B2-20 | M1.7b | M1 | MUST | §2.8 | M3.2 |
@@ -660,16 +664,16 @@ Not owned by any ticket, so outside the literal index:
 | REQ-B2-23 | M4c.6 | M4c | MUST | §2.9 | — |
 | REQ-B2-24 | M4b.4 | M4b | MUST | §2.14 | — |
 | REQ-B2-25 | M4b.4 | M4b | MUST | §2.14 | — |
-| REQ-B2-26 | M1.5 | M1 | MUST | §2.10 | — |
-| REQ-B2-27 | M3.3 | M3 | MUST | §2.10 | — |
+| REQ-B2-26 | M1.5 | M1 | MUST | §2.10 | M1.9 |
+| REQ-B2-27 | M3.3 | M3 | MUST | §2.10 | M4a.3, M4b.1, M4c.4, M4c.5 (chain: M4c.4 → M4c.4a, M4c.5 → M4c.5a) |
 | REQ-B2-28 | M4b.1 | M4b | MUST | §2.11 | — |
-| REQ-B2-29 | M4b.2 | M4b | MUST | §2.11 | — |
+| REQ-B2-29 | M4b.2 | M4b | MUST | §2.11 | M4c.1, M4c.3 (chain: M4c.3 → M4c.3a) |
 | REQ-B2-30 | M1.7a | M1 | MUST | §2.12 | — |
-| REQ-B2-31 | M1.7a | M1 | MUST | §2.12 | — |
+| REQ-B2-31 | M1.7a | M1 | MUST | §2.12 | M3.2, M4a.1, M4c.3 (chain: M4c.3 → M4c.3a) |
 | REQ-B2-32 | M4c.5b | M4c | MUST | §2.12 | — |
-| REQ-B2-33 | M3.5 | M3 | MUST | §2.13 | M4a.6, M4b.3, M4b.4 |
+| REQ-B2-33 | M3.5 | M3 | MUST | §2.13 | M3.7, M4a.6, M4b.3, M4b.4 |
 | REQ-B2-34 | M3.5 | M3 | MUST | §2.13 | — |
-| REQ-B2-35 | M3.7 | M3 | SHOULD | §2.13 | — |
+| REQ-B2-35 | M3.7 | M3 | SHOULD | §2.13 | M3.9 |
 | REQ-B2-36 | M4b.4 | M4b | MUST | §2.9 | — |
 | REQ-B2-37 | M1.3 | M1 | MUST | §2.1 | — |
 | REQ-B2-38 | M3.3 | M3 | MUST | §2.10 | — |
@@ -687,13 +691,13 @@ Not owned by any ticket, so outside the literal index:
 | REQ-C1-06 | M1.6a | M1 | MUST | §3.4 | — |
 | REQ-C1-07 | M1.6a | M1 | MUST | §3.4 | — |
 | REQ-C1-08 | M1.7a | M1 | MUST | §3.5 | M3.5 |
-| REQ-C1-09 | M0.4 | M0 | MUST | §3.5 | — |
+| REQ-C1-09 | M0.4 | M0 | MUST | §3.5 | M0.8 |
 | REQ-C1-10 | M0.4 | M0 | MUST | §3.5 | — |
 | REQ-C1-11 | M0.3 | M0 | MUST | §3.8 | — |
 | REQ-C1-13 | M1.7a | M1 | MUST | §3.5 | — |
 | REQ-C1-14 | M1.7b | M1 | MUST | §3.6 | — |
 | REQ-C1-15 | M3.3 | M3 | MUST | §3.9 | — |
-| REQ-C1-16 | M3.1 | M3 | MUST | §3.9 | — |
+| REQ-C1-16 | M3.1 | M3 | MUST | §3.9 | M3.5, M3.7 |
 | REQ-C1-17 | M4c.5a | M4c | MUST | §3.11 | — |
 | REQ-C1-18 | M4c.5b | M4c | MUST | §3.11 | — |
 | REQ-C1-19 | M4c.10 | M4c | MUST | §3.11 | — |
@@ -703,7 +707,7 @@ Not owned by any ticket, so outside the literal index:
 | REQ-C1-23 | M1.6b | M1 | MUST | §3.4 | — |
 | REQ-C1-24 | M3.7 | M3 | MUST | §3.9 | — |
 | REQ-C1-25 | M4a.2 | M4a | MUST | §3.9 | — |
-| REQ-C1-26 | M0.2 | M0 | SHOULD | §3.7 | M1.7 (chain: M1.7 → M1.7a) |
+| REQ-C1-26 | M0.2 | M0 | SHOULD | §3.7 | M0.7, M1.7 (chain: M1.7 → M1.7a) |
 | REQ-C1-27 | M0.2 | M0 | MUST | §3.7 | M3.2, M4a.1 |
 | REQ-C1-29 | M4c.3b | M4c | MUST | §3.13 | — |
 | REQ-C1-30 | M4c.4a | M4c | MUST | §3.1 | — |
@@ -720,7 +724,7 @@ Not owned by any ticket, so outside the literal index:
 | REQ-C2-11 | M1.4 | M1 | MUST | §5.1 | M1.6 (chain: M1.6 → M1.6b) |
 | REQ-C2-12 | M1.6a | M1 | MUST | §5.5 | — |
 | REQ-C2-13 | M1.6a | M1 | MUST | §5.6 | — |
-| REQ-C2-14 | M1.6a | M1 | SHOULD | §5.6 | — |
+| REQ-C2-14 | M1.6a | M1 | SHOULD | §5.6 | M1.9 |
 | REQ-C2-15 | M1.6a | M1 | MUST | §5.6 | — |
 | REQ-C2-16 | M1.5 | M1 | MUST | §5.11 | M1.6 (chain: M1.6 → M1.6a) |
 | REQ-C2-17 | M1.6b | M1 | MUST | §5.7 | — |
@@ -747,14 +751,14 @@ Not owned by any ticket, so outside the literal index:
 | REQ-C3-10 | M0.6 | M0 | MUST | §4.7 | — |
 | REQ-C3-11 | M0.7 | M0 | MUST | §4.8 | M2.1 |
 | REQ-C3-12 | M0.7 | M0 | MUST | §4.9 | — |
-| REQ-C3-13 | M0.4 | M0 | MUST | §4.10 | — |
+| REQ-C3-13 | M0.4 | M0 | MUST | §4.10 | M0.5 |
 | REQ-C3-14 | M0.8 | M0 | MUST | §4.10 | — |
 | REQ-C3-15 | M1.5 | M1 | MUST | §4.12 | — |
 | REQ-C3-16 | M0.8 | M0 | MUST | §4.13 | — |
 | REQ-C3-17 | M0.8 | M0 | MUST | §4.13 | — |
 | REQ-C3-18 | M4c.9 | M4c | MUST | §4.14 | — |
 | REQ-C3-19 | M4c.7 | M4c | MUST | §4.14 | — |
-| REQ-C3-20 | M1.6b | M1 | SHOULD | §4.3 | — |
+| REQ-C3-20 | M1.6b | M1 | SHOULD | §4.3 | M4c.3 (chain: M4c.3 → M4c.3b) |
 | REQ-C3-21 | M0.4 | M0 | SHOULD | §4.5 | — |
 | REQ-C3-24 | M1.7b | M1 | SHOULD | §4.11 | — |
 | REQ-C4-01 | M3.3 | M3 | MUST | §6.1 | — |
@@ -766,36 +770,36 @@ Not owned by any ticket, so outside the literal index:
 | REQ-C4-07 | M3.5 | M3 | MUST | §6.4 | — |
 | REQ-C4-08 | M3.5 | M3 | MUST | §6.5 | — |
 | REQ-C4-09 | M3.6 | M3 | MUST | §6.5 | — |
-| REQ-C4-10 | M3.5 | M3 | MUST | §6.6 | — |
-| REQ-C4-11 | M3.5 | M3 | MUST | §6.6 | — |
-| REQ-C4-12 | M3.6 | M3 | MUST | §6.7 | — |
-| REQ-C4-13 | M3.6 | M3 | MUST | §6.7 | — |
+| REQ-C4-10 | M3.5 | M3 | MUST | §6.6 | M3.7 |
+| REQ-C4-11 | M3.5 | M3 | MUST | §6.6 | M3.6 |
+| REQ-C4-12 | M3.6 | M3 | MUST | §6.7 | M3.7 |
+| REQ-C4-13 | M3.6 | M3 | MUST | §6.7 | M3.7 |
 | REQ-C4-14 | M3.7 | M3 | MUST | §6.8 | — |
 | REQ-C4-15 | M3.7 | M3 | MUST | §6.8 | — |
 | REQ-C4-16 | M3.3 | M3 | MUST | §6.9 | — |
 | REQ-C4-17 | M3.3 | M3 | MUST | §6.9 | — |
 | REQ-C4-18 | M3.3 | M3 | MUST | §6.1 | — |
-| REQ-C4-19 | M3.4 | M3 | MUST | §6.10 | — |
-| REQ-C4-20 | M3.4 | M3 | MUST | §6.10 | — |
+| REQ-C4-19 | M3.4 | M3 | MUST | §6.10 | M3.5, M3.6 |
+| REQ-C4-20 | M3.4 | M3 | MUST | §6.10 | M3.5, M3.7 |
 | REQ-C4-21 | M3.4 | M3 | MUST | §6.10 | — |
 | REQ-C4-22 | M4c.6 | M4c | MUST | §6.10 | — |
-| REQ-C4-23 | M3.5 | M3 | MUST | §6.11 | — |
-| REQ-C4-24 | M3.5 | M3 | MUST | §6.11 | — |
+| REQ-C4-23 | M3.5 | M3 | MUST | §6.11 | M3.9 |
+| REQ-C4-24 | M3.5 | M3 | MUST | §6.11 | M3.7 |
 | REQ-C4-25 | M4c.3b | M4c | SHOULD | §6.13 | — |
 | REQ-C4-26 | M3.3 | M3 | MAY | §6.6 | — |
 | REQ-C4-27 | M3.9 | M3 | MUST | §6.13 | — |
 | REQ-C4-28 | M3.6 | M3 | MUST | §6.13 | — |
 | REQ-C4-29 | M4c.6 | M4c | SHOULD | §6.13 | M4c.8 |
-| REQ-C4-31 | M3.5 | M3 | MUST | §6.2 | — |
-| REQ-C4-32 | M3.5 | M3 | MUST | §6.12 | — |
+| REQ-C4-31 | M3.5 | M3 | MUST | §6.2 | M3.7 |
+| REQ-C4-32 | M3.5 | M3 | MUST | §6.12 | M3.7, M4a.6, M4b.3, M4b.4 |
 | REQ-C5-01 | M4a.2 | M4a | MUST | §7.1 | — |
 | REQ-C5-02 | M4a.2 | M4a | MUST | §7.2 | — |
 | REQ-C5-03 | M4a.2 | M4a | MUST | §7.2 | — |
-| REQ-C5-04 | M4a.1 | M4a | MUST | §7.3 | — |
+| REQ-C5-04 | M4a.1 | M4a | MUST | §7.3 | M4a.2 |
 | REQ-C5-05 | M4a.1 | M4a | MUST | §7.3 | — |
-| REQ-C5-06 | M4a.2 | M4a | MUST | §7.1 | — |
-| REQ-C5-07 | M4a.1 | M4a | MUST | §7.1 | — |
-| REQ-C5-08 | M4a.1 | M4a | MUST | §7.4 | — |
+| REQ-C5-06 | M4a.2 | M4a | MUST | §7.1 | M4c.7 |
+| REQ-C5-07 | M4a.1 | M4a | MUST | §7.1 | M4a.2 |
+| REQ-C5-08 | M4a.1 | M4a | MUST | §7.4 | M4a.2 |
 | REQ-C5-09 | M4a.4 | M4a | MUST | §7.5 | — |
 | REQ-C5-10 | M4a.4 | M4a | MUST | §7.5 | — |
 | REQ-C5-11 | M4a.4 | M4a | MUST | §7.5 | — |
@@ -832,11 +836,11 @@ Not owned by any ticket, so outside the literal index:
 | REQ-C6-12 | M1.2a | M1 | MUST | §8.3 | — |
 | REQ-C6-13 | M4b.4 | M4b | SHOULD | §8.4 | — |
 | REQ-C6-14 | M4b.4 | M4b | MUST | §8.4 | — |
-| REQ-C6-15 | M1.2b | M1 | MUST | §8.4 | — |
-| REQ-C6-16 | M1.2a | M1 | MUST | §8.5 | — |
+| REQ-C6-15 | M1.2b | M1 | MUST | §8.4 | M4c.3, M4c.4 (chain: M4c.3 → M4c.3a, M4c.4 → M4c.4a) |
+| REQ-C6-16 | M1.2a | M1 | MUST | §8.5 | M4c.4 (chain: M4c.4 → M4c.4a) |
 | REQ-C6-17 | M1.2b | M1 | MUST | §8.5 | — |
 | REQ-C6-18 | M1.2b | M1 | MUST | §8.5 | — |
-| REQ-C6-19 | M3.1 | M3 | MUST | §8.6 | — |
+| REQ-C6-19 | M3.1 | M3 | MUST | §8.6 | M3.7 |
 | REQ-C6-20 | M3.1 | M3 | MUST | §8.6 | — |
 | REQ-C6-21 | M3.1 | M3 | MUST | §8.6 | — |
 | REQ-C6-22 | M1.1a | M1 | MUST | §8.6 | M3.1, M4a.5 |
@@ -851,21 +855,21 @@ Not owned by any ticket, so outside the literal index:
 | REQ-C6-31 | M4b.4 | M4b | MUST | §8.12 | — |
 | REQ-C6-32 | M4c.3b | M4c | MUST | §8.12 | — |
 | REQ-C6-33 | M4b.2 | M4b | MUST | §8.13 | — |
-| REQ-D1-01 | M4c.1 | M4c | MUST | §9.1 | — |
+| REQ-D1-01 | M4c.1 | M4c | MUST | §9.1 | M4c.2, M4c.3 (chain: M4c.3 → M4c.3b) |
 | REQ-D1-02 | M4c.1 | M4c | MUST | §9.2 | — |
 | REQ-D1-03 | M4c.2 | M4c | MUST | §9.2 | M4c.10 |
-| REQ-D1-04 | M3.3 | M3 | MUST | §9.2 | — |
+| REQ-D1-04 | M3.3 | M3 | MUST | §9.2 | M3.5, M3.7 |
 | REQ-D1-05 | M4c.1 | M4c | MUST | §9.1 | M4c.10 |
-| REQ-D1-06 | M4c.1 | M4c | MUST | §9.4 | — |
+| REQ-D1-06 | M4c.1 | M4c | MUST | §9.4 | M4c.10 |
 | REQ-D1-08 | M4c.10 | M4c | MUST | §9.4 | — |
-| REQ-D1-09 | M3.3 | M3 | MUST | §9.7 | — |
+| REQ-D1-09 | M3.3 | M3 | MUST | §9.7 | M4a.3, M4b.1, M4c.4, M4c.5 (chain: M4c.4 → M4c.4a, M4c.5 → M4c.5a) |
 | REQ-D1-10 | M4c.10 | M4c | MUST | §9.3 | — |
-| REQ-D1-13 | M3.6 | M3 | MUST | §9.5 | — |
+| REQ-D1-13 | M3.6 | M3 | MUST | §9.5 | M4a.6 |
 | REQ-D1-14 | M4c.4a | M4c | MUST | §9.5 | — |
 | REQ-D1-15 | M4c.3a | M4c | MUST | §9.8 | — |
 | REQ-D1-16 | M4c.4b | M4c | MUST | §9.9 | M4c.10 |
 | REQ-D1-17 | M4c.1 | M4c | MUST | §9.9 | M4c.10 |
-| REQ-D1-18 | M4c.1 | M4c | MUST | §9.9 | — |
+| REQ-D1-18 | M4c.1 | M4c | MUST | §9.9 | M4c.4 (chain: M4c.4 → M4c.4b) |
 | REQ-D1-19 | M4c.4b | M4c | MUST | §9.9 | — |
 | REQ-D1-20 | M0.2 | M0 | MUST | §9.9 | — |
 | REQ-D1-21 | M4c.1 | M4c | MUST | §9.10 | M4c.10 |
@@ -886,7 +890,7 @@ Not owned by any ticket, so outside the literal index:
 | REQ-D2-03 | M1.5 | M1 | MUST | §10.4 | M1.6 (chain: M1.6 → M1.6a) |
 | REQ-D2-04 | M3.1 | M3 | SHOULD | §10.4 | — |
 | REQ-D2-05 | M3.1 | M3 | MUST | §10.5 | — |
-| REQ-D2-06 | M4c.1 | M4c | MUST | §10.5 | — |
+| REQ-D2-06 | M4c.1 | M4c | MUST | §10.5 | M4c.2, M4c.6 |
 | REQ-D2-07 | M4c.8 | M4c | MUST | §10.1 | — |
 | REQ-D2-08 | M4c.3b | M4c | MUST | §10.2 | — |
 | REQ-D2-09 | M4c.6 | M4c | MUST | §10.2 | — |
@@ -894,7 +898,7 @@ Not owned by any ticket, so outside the literal index:
 | REQ-D2-11 | M4c.6 | M4c | SHOULD | §10.5 | M4c.8 |
 | REQ-D2-12 | M4c.6 | M4c | MUST | §10.4 | — |
 | REQ-D3-01 | M1.9 | M1 | MUST | §10.6 | — |
-| REQ-D3-02 | M0.9 | M0 | MUST | §10.6 | — |
+| REQ-D3-02 | M0.9 | M0 | MUST | §10.6 | M4c.1 |
 | REQ-D3-03 | M1.8b | M1 | MUST | §10.7 | M1.9, M3.9 |
 | REQ-D3-04 | M0.9 | M0 | MUST | §10.6 | — |
 | REQ-D3-05 | M0.9 | M0 | MUST | §10.7 | — |
@@ -907,7 +911,7 @@ Not owned by any ticket, so outside the literal index:
 | REQ-D3-12 | M1.8a | M1 | MUST | §10.8 | — |
 | REQ-D3-13 | M3.9 | M3 | MUST | §10.9 | — |
 | REQ-D3-14 | M1.9 | M1 | MUST | §10.9 | M4c.7 |
-| REQ-D3-15 | M1.9 | M1 | SHOULD | §10.9 | — |
+| REQ-D3-15 | M1.9 | M1 | SHOULD | §10.9 | M2.1 |
 | REQ-D3-16 | M3.9 | M3 | MUST | §10.10 | — |
 | REQ-D3-17 | M4c.7 | M4c | MUST | §10.10 | — |
 | REQ-D3-18 | M3.8 | M3 | MUST | §10.10 | — |
@@ -946,7 +950,7 @@ Not owned by any ticket, so outside the literal index:
 | REQ-F1-05 | M4c.4a | M4c | MUST | §9.4 | M4c.10 |
 | REQ-F1-06 | M4c.4a | M4c | MUST | §9.4 | M4c.10 |
 | REQ-F1-07 | M4c.4a | M4c | MUST | §9.4 | — |
-| REQ-F1-08 | M1.2a | M1 | MUST | §9.6 | — |
+| REQ-F1-08 | M1.2a | M1 | MUST | §9.6 | M4c.3 (chain: M4c.3 → M4c.3b) |
 | REQ-F1-09 | M1.2b | M1 | MUST | §9.6 | — |
 | REQ-F1-10 | M1.2b | M1 | SHOULD | §9.6 | — |
 | REQ-F1-11 | M4c.10 | M4c | MUST | §9.4 | — |
@@ -974,16 +978,16 @@ Not owned by any ticket, so outside the literal index:
 | REQ-F2-11 | M1.2a | M1 | MUST | §3.9 | — |
 | REQ-F2-12 | M4c.5b | M4c | MUST | §3.11 | — |
 | REQ-F2-13 | M1.4 | M1 | MUST | §3.10 | M4a.2 |
-| REQ-F2-15 | M0.2 | M0 | SHOULD | §3.2 | — |
+| REQ-F2-15 | M0.2 | M0 | SHOULD | §3.2 | M1.2 (chain: M1.2 → M1.2a) |
 | REQ-F2-16 | M1.7a | M1 | MUST | §3.5 | — |
 | REQ-F2-17 | M1.7a | M1 | MUST | §3.5 | — |
 | REQ-F3-01 | M3.4 | M3 | MUST | §10.5 | — |
-| REQ-F3-02 | M3.1 | M3 | MUST | §10.5 | — |
+| REQ-F3-02 | M3.1 | M3 | MUST | §10.5 | M3.2 |
 | REQ-F3-03 | M1.7a | M1 | MUST | §10.2 | M2.1, M2.2, M3.5, M3.7, M4a.2 (chain: M2.2 → M2.1) |
 | REQ-F3-04 | M4c.6 | M4c | SHOULD | §10.2 | — |
 | REQ-F3-05 | M3.4 | M3 | MUST | §10.4 | — |
 | REQ-F3-06 | M4c.2 | M4c | MUST | §10.5 | — |
-| REQ-F3-07 | M4c.1 | M4c | MUST | §10.5 | — |
+| REQ-F3-07 | M4c.1 | M4c | MUST | §10.5 | M4c.6 |
 | REQ-F3-08 | M0.9 | M0 | MUST | §10.6 | — |
 | REQ-F3-09 | M1.9 | M1 | MUST | §10.8 | — |
 | REQ-F3-10 | M1.9 | M1 | MUST | §10.8 | — |
@@ -991,15 +995,50 @@ Not owned by any ticket, so outside the literal index:
 | REQ-F3-12 | M3.9 | M3 | MUST | §10.9 | — |
 | REQ-F3-13 | M3.8 | M3 | MUST | §10.10 | — |
 | REQ-F3-14 | M3.8 | M3 | MUST | §10.10 | — |
-| REQ-F3-15 | M3.8 | M3 | MUST | §10.10 | — |
+| REQ-F3-15 | M3.8 | M3 | MUST | §10.10 | M3.9 |
 | REQ-F3-16 | M1.8a | M1 | MUST | §10.15 | — |
 | REQ-F3-17 | M0.9 | M0 | MUST | §10.15 | — |
 | REQ-F3-18 | M3.8 | M3 | MUST | §10.14 | — |
 | REQ-F3-19 | M1.9 | M1 | MUST | §10.8 | — |
 
 ## Spec amendments applied
-(none — no amendment has been approved. The candidate late-closing clauses awaiting the
-operator's words are listed under `## Decomposition decisions`.)
+Each line: date · spec section · before → after · approver · ruling · ADR. The operator gave the four
+rulings through multiple-choice questions on 2026-12-03, after the seed and before any ticket ran; the
+spec records them as Q-97 to Q-100 (Appendix B) and is now v1.1 (status block and delta). The research
+ledger is frozen and was not edited.
+
+- 2026-12-03 · Part 11 §11.1 "Clauses that close later"; `docs/spec_src/check_spec.py` · before: 46 ids
+  carried a late clause; the 61 rows of the found-later table (Decomposition decisions, "Late-closing
+  clauses not in §11.1") waited as kind-H D-rows, ten holding GATE-G1 and ten GATE-G2 → after: every row is
+  in §11.1, cited by its §11.2 seam with the split chain row named in the clause: REQ-B2-07, REQ-B2-33 and
+  REQ-C1-26 extended in place, 59 ids added in a second table; 105 ids, pinned in `check_spec.py`. None is
+  a deferral, so no opener opens a kind-H row for them and the gate hazards are gone; the requirement
+  index's last column carries the new closers · approver: the operator, **"Approve the table
+  (Recommended)"** · Q-97 · ADR: none (no design decision changes).
+- 2026-12-03 · Part 11 §11.1 (M0 and M4c entry; "Clauses that close later"), §11.8 (H2, H15), §11.9
+  (opening paragraph; the verbatim copies in § Milestone gates and the three GATE markers updated to
+  match) · before: a gate's stages, H15 against H18 and H2's required check were planner readings for the
+  operator to confirm (Stage barriers; Open problems, 16) → after: stated in the spec: GATE-G1 = M0 and M1,
+  GATE-G2 = M2 and M3, GATE-G3 = M4a, M4b and M4c; H15 before H18, its A record possibly added after H18's
+  `pulumi up`; H2 first, its required `test` check added in a second step after M0.1's first CI run ·
+  approver: the operator, **"Confirm all (Recommended)"** · Q-98 · ADR: none.
+- 2026-12-03 · Part 11 §11.1 (M0 entry), §11.2 (counts: 17 HUMAN markers, 80 and 70 chain rows), §11.8
+  (new row H21), §11.10 (Markers: 17), §11.14 REQ-E1-11 (text amended, id kept, amendment note in
+  `requirements.csv`), §0.4 (seventeen operator steps), Appendix D.2; `check_spec.py` (17 HUMAN rows
+  pinned) · before: 16 HUMAN rows; none covered read access to Episteme-r2 or the commit to port from
+  (Open problems, 2) → after: H21 blocks M0.4, M0.6, M0.7 and M0.9; marker
+  `04a_HUMAN-H21__episteme-r2-read-access-and-commit.md` inserted (Plan extensions); the four tickets carry
+  it in `Depends on` and `Gate status` and port at its pinned commit · approver: the operator, **"Add a
+  human step before M0.4 (Recommended)"** · Q-99 · ADR: none.
+- 2026-12-03 · Part 09 §9.2 (new bullet "One Voyage project"), §9.8 (`es-voyage`), §9.13 (HP-7, HP-8, the
+  after-backfill limits item); Part 11 §11.8 (H3, H11, H19) · before: H3's "dedicated project" for
+  evaluation against H11's "Voyage production key" and HP-7's "Voyage project", read as two projects (Open
+  problems, 15) → after: one project, H3's, training switched off; H11 supplies its production key; the
+  lowering after the backfill covers evaluation too; M1.9 and M3.9 run before any production key, M4c.7's
+  evaluation runs before the limits are lowered, and a later bulk run raises the limits for its run as the
+  backfill does. Tickets updated: markers H3, H11, H19; M1.9 (`Gate status`), M3.9 (`Live stage`), M4c.6
+  (deliverable 2), M4c.7 (production mutation 5, Load, deliverable 8, its AC) · approver: the operator,
+  **"One project for both"** · Q-100 · ADR: `docs/adr/ADR-001-one-voyage-project.md`.
 
 ## Decomposition decisions
 
@@ -1049,7 +1088,8 @@ operator's words are listed under `## Decomposition decisions`.)
 8. **Late-closing clauses:** the 46 clauses of §11.1 keep their id's seam; each closing contract
    names the earlier ids whose clause it discharges (index, last column, with the chain row that
    closes a split seam's clause in brackets). Clauses found later are tabled below, one row per
-   closing contract.
+   closing contract; the operator approved the table on 2026-12-03 (Q-97) and §11.1 now carries it
+   (105 ids; `## Spec amendments applied`).
 9. **Depends on** lists logical prerequisites only, every entry backward. Contract authors added
    four backward dependencies, order unchanged: M3.7 on M3.6 (summary lease, Claude slot, 30 s
    deadline); M4c.3a on M4c.2 (control-file reader, `variable_month` cut); M4c.5b on M4c.4b
@@ -1208,7 +1248,7 @@ starts, recorded under `## Plan extensions`. Each contract's Notes hold the id l
 | CAP.1 | 150 + records | ≈ 10k | by requirement family, CAP.1 keeping the matrix columns |
 | CAP.3 | 800 | ≈ 20k | scoped `80a_` inserts if the routed closures exceed the budget |
 
-### Late-closing clauses not in §11.1 (operator decision; not applied)
+### Late-closing clauses not in §11.1 at seed (approved by the operator, Q-97; applied 2026-12-03)
 Contract authors found acceptance clauses that only a later ticket can show and that §11.1's
 table does not list. §11.1: "A clause found later joins it under `## Spec amendments applied`."
 None is applied without the operator's words. Until a line is approved, each opener opens one
@@ -1284,16 +1324,19 @@ applied` line before M0.2 runs, or rules row by row.
 | REQ-D1-06 | the outside scan, through REQ-F1-05 | M4c.1 (`D-M4c.1-<n>`, kind H) | M4c.10 | — |
 
 The operator's line, when given, names each row it approves; the contracts hold the exact wording.
+**Applied 2026-12-03:** the operator approved the whole table (Q-97, `## Spec amendments applied`). Every
+row is now a §11.1 clause: no opener opens the kind-H row described above, each closer discharges its
+clause through the AC that names the id with no D-row to flip, and the gate-hazard column no longer applies. The table stays as the seed record.
 
 ### Open problems for the operator
 Each is also recorded in the named contract, which stops and asks rather than guessing.
 
-1. **Late-closing clauses** (table above): approve, amend or rule row by row. Ten rows hold
+1. **Resolved 2026-12-03 (Q-97): approved whole and folded into §11.1.** Was: **Late-closing clauses** (table above): approve, amend or rule row by row. Ten rows hold
    GATE-G1 shut while their D-rows are open (their closers run after M1, REQ-D3-15's at M2.1
    among them) and ten hold GATE-G2 (M3.2's EP-08 and EP-14 leg among them, which M3.2's Notes
    want kept out of M3-scoped D-rows); approving them into §11.1's table before M0.2 runs removes
    the hazard, otherwise each gate needs the operator's ruling on those rows.
-2. **Episteme-r2 sources at build time.** M0.4 (RightsSignalParser, AccessRouting), M0.6
+2. **Resolved 2026-12-03 (Q-99): HUMAN-H21 inserted before M0.4.** Was: **Episteme-r2 sources at build time.** M0.4 (RightsSignalParser, AccessRouting), M0.6
    (ContentQualityGuard, MetadataExtractor, `benchmark_gate.py`, `gate.json`), M0.7
    (UrlCanonicalizer and its spec cases, the dedup code, the seeds) and M0.9 (GoldenExample)
    port code from Episteme-r2. No HUMAN row covers read access, and the research read a commit
@@ -1329,10 +1372,14 @@ Each is also recorded in the named contract, which stops and asks rather than gu
 14. **M4c.10:** REQ-D1-17's negative case needs another workflow to start `deploy.yml`, which Q-77
     forbids a ticket to do; the operator triggers it. The live capper test cuts `variable_month`
     for the rest of the month, before H19's backfill spends Voyage against it: choose the month.
-15. **H11:** whether production uses H3's Voyage project (Part 09 §9.13 HP-7 against H3's
+15. **Resolved 2026-12-03 (Q-100; ADR-001): one project for both.** Was: **H11:** whether production uses H3's Voyage project (Part 09 §9.13 HP-7 against H3's
     "dedicated project"); record the ruling in H11's readout.
-16. **Readings to confirm:** the gate DEFERRALS scope (Stage barriers), H15 against H18 and H2's
+16. **Resolved 2026-12-03 (Q-98): all confirmed and stated in §11.1, §11.8, §11.9.** Was: **Readings to confirm:** the gate DEFERRALS scope (Stage barriers), H15 against H18 and H2's
     `test` check (Stage barriers).
 
 ## Plan extensions
-(none)
+- 2026-12-03 · Round 1 · insert `04a_HUMAN-H21__episteme-r2-read-access-and-commit.md` (HUMAN-H21, Sequence
+  4a of 86) between M0.3 and M0.4, by the operator's ruling Q-99 (spec §11.8 row H21): read access to
+  Episteme-r2 and the pinned commit to port from; blocks M0.4, M0.6, M0.7 and M0.9, which gain it in
+  `Depends on` and `Gate status`. A marker, not a contract: no run line; written from the build-memory
+  HUMAN template at planning time, before any ticket ran. No file renamed; the chain is 87 rows.

@@ -8,7 +8,7 @@
 - **Withheld until done:** any real Voyage request of any kind (REQ-B2-26; I-4); S1 with real vectors (REQ-D3-01); ρ (REQ-C2-09; §11.8: "M1.9 without H3, for example, reports no ρ"); GATE-G1 row 1; θ (Part 07 §7.1 needs real vectors after H3); GATE-G3 row 11
 - **Deferrals so far:** 0   <!-- a second deferral stops the chain for an explicit operator choice -->
 - **Readout:** `docs/build/readouts/HUMAN-H3.md` (from `templates/READOUT.md`)
-- **Source:** spec §11.8 row H3 (HP-8; Q-41)
+- **Source:** spec §11.8 row H3 (HP-8; Q-41, Q-100)
 
 > **Operator work — NOT an `implement-spec` input.** These are actions only the operator can
 > take (account registration, procurement, outreach, a credential). An operator or authorized
@@ -22,8 +22,8 @@
 - [ ] A Voyage payment method is on file (Part 02 §2.10).
 - [ ] Training on API data is switched off; the observed default toggle state is recorded in the readout (Part 02 §2.16 open item: the default is UNVERIFIED).
 - [ ] The **evaluation** database exists: created and migrated with M1.8b's `es-eval s1 create` (by the operator, or as M1.9 pass 1's first step before any embedding; a rerun never resets `policy_config`). Then the opt-out date is written to its `voyage_training_opt_out_at` through the audited `es-admin policy set` (Part 02 §2.3, §2.10; M1.3's key row). M1.9 embeds only after this item.
-- [ ] A dedicated Voyage project exists with the limits of Part 09 §9.2.
-- [ ] The evaluation key is in the operator's local environment file only, outside the repository (I-8; §11.4.6).
+- [ ] The one Voyage project exists, with the limits of Part 09 §9.2 (the backfill values until M4c.7 lowers them). It serves evaluation and production alike (Q-100; ADR-001): no second project is made, and its training switch-off above covers both.
+- [ ] The project's evaluation key is in the operator's local environment file only, outside the repository (I-8; §11.4.6).
 
 ## Exit criterion
 All five items ticked. Until then every real Voyage client refuses to send (REQ-B2-26), and M1.9 reports no ρ.
@@ -33,7 +33,7 @@ All five items ticked. Until then every real Voyage client refuses to send (REQ-
 - The refusal while the key is unset is built by **M1.5** (REQ-B2-26, §11.2 M1.5).
 - The evaluation-database create step, which stops before embedding while the date is unset, is **M1.8b's**.
 - The production database's date is **HUMAN-H19's**, not this row's (§11.8 H19; Part 09 §9.13 HP-8).
-- This row is the earlier owner of the Voyage project and its Part 09 §9.2 limits; HUMAN-H11 adds the production key version (Part 09 §9.13 HP-7).
+- This row is the earlier owner of the one Voyage project and its Part 09 §9.2 limits; HUMAN-H11 adds that project's production key as a secret version (Part 09 §9.13 HP-7; Q-100). The limits are shared, so evaluation runs keep to Part 09 §9.2's "One Voyage project" rule.
 
 ## DEFERRALS rule for tickets that run before this completes
 A ticket that depends on this row but runs before it is ticked opens a `D-<TICKET>-<n>` row

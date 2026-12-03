@@ -556,7 +556,7 @@ Rule text and acceptance: §11.14.
 | REQ-E1-08 | MUST | M1 | §11.5 | 15_E1 | — |
 | REQ-E1-09 | MUST | M0 | §11.6 | 15_E1 | 16_F1; Q-59 |
 | REQ-E1-10 | SHOULD | M0 | §11.6 | 15_E1 | — |
-| REQ-E1-11 | MUST | spec | §11.8 | 15_E1 | 16_F1 D12; 18_F3 D7; Q-71; O2; Q-77; Q-78 |
+| REQ-E1-11 | MUST | spec | §11.8 | 15_E1 | 16_F1 D12; 18_F3 D7; Q-71; O2; Q-77; Q-78; Q-99 |
 | REQ-E1-12 | MUST | spec | §11.9 | 15_E1 | 18_F3 D7; Q-58; Q-78; Q-80; Q-87; Q-88 |
 | REQ-E1-13 | MUST | spec | §11.10 | 15_E1 | O1 |
 | REQ-E1-14 | MUST | M4c | §11.11 | 15_E1 | 16_F1; 18_F3 |
@@ -574,7 +574,9 @@ Rule text and acceptance: §11.14.
 ## Appendix B — decision register
 
 The operator's rulings are binding; a later one beats an earlier one. Full wording, dates and channels are in
-`docs/research-ledger.md`. The synthesis rulings resolve conflicts between notes, by the authority order: operator
+`docs/research-ledger.md`, except for Q-97 to Q-100: the operator gave them on 2026-12-03, after ratification and the
+decomposition, by answers to multiple-choice questions, and the research ledger was frozen by then, so this register
+holds them, with the chosen option in quotes, and the manifest's `## Spec amendments applied` names their edits. The synthesis rulings resolve conflicts between notes, by the authority order: operator
 rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note
 settles that the synthesis decided; "O2" one that the review decided.
 
@@ -680,6 +682,10 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-94 | Ratification of the build gates of §11.9 (Q-58) | approved as written, with Q-80, Q-87 and Q-88 as folded in |
 | Q-95 | Four calls made by the review and fold agents | accepted: the separate no-network, no-secrets `extract` service; a lower `window_days` is a capacity change and writes no safety record; rejected legal senders are not told; the 2-business-day target is to enter a request and send its one reply if due |
 | Q-96 | Ratify | ratified; the spec is canonical; decomposition follows |
+| Q-97 | The decomposition's late-closing table (61 rows of clauses that only a later ticket can show) | **"Approve the table (Recommended)"**: every row joins §11.1's "Clauses that close later" with its closing seam; none is a deferral |
+| Q-98 | Three readings of the decomposition: a gate's stages, H15 against H18, H2's required check | **"Confirm all (Recommended)"**: GATE-G1's stages are M0 and M1, GATE-G2's M2 and M3, GATE-G3's M4a, M4b and M4c; H15 comes before H18, its A record possibly after H18's `pulumi up`; H2 comes first, and its required `test` check is added in a second step after CI has run once (§11.1, §11.8, §11.9) |
+| Q-99 | No HUMAN row covers the build's read access to Episteme-r2 or the commit to port from (§11.12 cites `7f69402d`; the research read another) | **"Add a human step before M0.4 (Recommended)"**: HUMAN row H21, the operator confirms read access and pins the commit; it blocks M0.4, M0.6, M0.7 and M0.9 (§11.8) |
+| Q-100 | Does production use H3's Voyage project (H3's "dedicated project" against HP-7)? | **"One project for both"**: evaluation and production use H3's project, training switched off; H11 supplies its production key; the lowered limits after the backfill cover evaluation too (§9.2, §9.13, §11.8) |
 
 ### B.2 Contract
 
@@ -1196,7 +1202,7 @@ meaning and, where it exists, the closed list.
 | Commands | `es-admin`, `es-edge`, `es-eval`, `es-deploy`, `es-probe`, `es-restore` | §8.12, §9.6, §10.6, §9.9, §3.11 |
 | Log events | `ops.alert`, `deploy.applied`, `deploy.failed`, `capper.stopped`, `usage-write-failed` | §9.11, §8.6 |
 | Alerts | `cert-days-left`, `egress-half`, `egress-shut`, `edge-flood`, `edge-mode`, `client-ip-lost`, `ccnews_stalled`, `userstate-age`; policies A1 to A6 | §9.11 |
-| Operations ids | `RB-1` to `RB-13`, `RB-C6-1`; `H2` to `H8`, `H11` to `H15`, `H17` to `H20`; `GATE-G1` to `GATE-G3`; `I-1` to `I-16` | §9.13, §11.8 to §11.10 |
+| Operations ids | `RB-1` to `RB-13`, `RB-C6-1`; `H2` to `H8`, `H11` to `H15`, `H17` to `H21`; `GATE-G1` to `GATE-G3`; `I-1` to `I-16` | §9.13, §11.8 to §11.10 |
 | Report banner | "model-labelled, not human-validated" | §10.6, Q-56 |
 
 ## Appendix E — review dispositions
