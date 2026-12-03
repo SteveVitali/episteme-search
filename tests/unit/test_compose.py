@@ -78,6 +78,8 @@ def test_service_commands(name: str) -> None:
     assert api[api.index("--workers") + 1] == "2"
     assert api[api.index("--loop") + 1] == "uvloop"
     assert api[api.index("--port") + 1] == "8000"
+    # uvicorn's access line holds the query string (query text, I-9); the application logs the path only (ADR-011).
+    assert "--no-access-log" in api
 
 
 @BOTH

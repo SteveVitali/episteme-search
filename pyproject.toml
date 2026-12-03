@@ -99,7 +99,8 @@ exclude = ["^docs/"]
 mypy_path = ["eval"]
 explicit_package_bases = true
 
-# Product dependencies that ship no type information (warcio: S2's WARC reader; py3langid: P2's language rule).
+# Product dependencies that ship no type information (warcio: S2's WARC reader; py3langid: P2's language rule;
+# jsonschema: the Problem and envelope schema checks of the API tests).
 [[tool.mypy.overrides]]
-module = ["warcio.*", "py3langid.*", "lxml.*"]
+module = ["warcio.*", "py3langid.*", "lxml.*", "jsonschema.*"]
 ignore_missing_imports = true
