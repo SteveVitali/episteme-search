@@ -1,0 +1,1338 @@
+# episteme-search manifest — the ticket chain
+
+> **Committed contract record.** These ticket docs are a derived build artifact; they *cite*
+> the spec and its requirement ids, they do not copy the design. This chain table is
+> authoritative if it and a filename ever disagree.
+> **Cite, don't copy — the spec amendment protocol.** To change a requirement: amend the
+> source spec; bump its version / delta; ids are append-only; add a `## Spec amendments
+> applied` line with before/after (or a pointer) and the approver; write an ADR when a design
+> decision changes; then update the affected tickets' Load/AC lines.
+> **Deferrals companion.** Acceptance criteria/deliverables a ticket cannot finish at
+> implementation time are tracked in `DEFERRALS.md` in this directory — read it first every run.
+
+companions: DEFERRALS.md, _TEMPLATE.md
+req_id_pattern: REQ-(A[1-3]|B[12]|C[1-6]|D[1-3]|E1|F[1-3])-[0-9]{2}
+req_index_literal_from: 1
+
+Spec: `docs/episteme-search-spec.md` (canonical, ratified; built from `docs/spec_src/`). Hand-off:
+`docs/decomposition-prompt.md` (frozen). Ledger: `docs/build/LEDGER.md` (state only). The plan is
+revisable at run time (see `## How to build` and `## Plan extensions`).
+
+## How to build
+Stacked-PR chain. Rules: (1) go in table order; (2) between tickets, stay on the previous
+ticket's branch so PRs stack; (3) STOP at every GATE row until the operator reads it out —
+never guessed past; (4) HUMAN rows are scheduled operator work (owner + date or trigger) —
+start them when the table reaches them and never let a code ticket silently block on one. Run
+line, per row: `implement-spec spec=docs/tickets/<file> <per-ticket flags>`. `orchestrate-build`
+drives this from `docs/build/LEDGER.md`; a human can drive it by hand from this table alone.
+
+Project specifics:
+
+- **The exact run line** of each runnable row, flags included, is the `Run:` line in its contract
+  header. Markers (HUMAN, GATE, GATE-ACCEPT) and the skeleton M4c.8 carry no run line. The first
+  runnable row is `02_M0.1__toolchain-clock-socket-guard-ci.md`, after HUMAN-H2 is ticked.
+- **Fresh session order:** `docs/build/LEDGER.md` (orient region), this manifest, `DEFERRALS.md`,
+  then the one contract the ledger's `nextTicket` names. A contract cites this manifest's
+  `## Cross-cutting invariants` and `## Operating rules`; read them, not the whole spec.
+- **Landing (§11.1 "Landing on `main`"; Q-77).** The operator, or the operator's merge tool,
+  lands chain pull requests on `main` oldest first, when green. No ticket merges and no ticket
+  starts `deploy.yml`. Landing barriers: the chain is on `main` at every stage exit, before
+  M1.10 and before M4c.4a (§11.1 says "before M4c.4"; M4c.4 is split, see Decomposition
+  decisions). The stage-exit barrier is written as a `Gate status` item on each stage's entry
+  row (M1.1a, M2.1, M3.1, M4a.1 and M4a.3, M4b.1, M4c.1), so a dispatcher pauses on it.
+- **Gated rows.** Before dispatching a row whose `Gate status` block has unticked items,
+  `orchestrate-build` pauses, presents the block and records each answer in the ledger's
+  GATE DECISIONS (BM-GATE-01). A ticket that runs before its HUMAN row is ticked opens a
+  kind-P `DEFERRALS.md` row, reports "gate pending" and withholds the claim (§11.8).
+- **Two-pass rows (§11.2 "Two passes").** M1.9 and M3.9: pass 1 runs to the exported packets
+  or the pilot, records the deferral, opens its pull request and is listed under RETURN PASS;
+  after HUMAN-H5 (M1.9) or HUMAN-H7 (M3.9) the same run line is re-run, idempotently.
+- **Revisable plan.** `orchestrate-build` may split an overflowing ticket or merge trivial ones
+  at run time, only through a scoped `decompose-spec mode=extend` (contract + fresh-context
+  review), recorded under `## Plan extensions` with suffix-letter files; the run-time cuts that
+  remain are listed under Decomposition decisions (Ceiling and run-time cuts). History is never
+  renamed.
+
+## Human prerequisites
+The 16 HUMAN rows of spec §11.8, each a marker file placed in the chain just before the first
+row it blocks. Owner: the operator; nothing is ticked or signed by an agent (§11.8). The spec
+gives no calendar dates, so every row is scheduled by a trigger. Each marker holds the
+checklist, the exit criterion, the claims withheld until it is done and the DEFERRALS rule for
+tickets that run before it. A second deferral of the same obligation stops the chain for the
+operator's words (DEFERRALS rule 5). Not scheduled: H1, H9, H10 and H16 (§11.8 "Not scheduled").
+
+| row | action (§11.8; checklist in the marker) | owner | scheduled (trigger) | blocks |
+|---|---|---|---|---|
+| HUMAN-H2 | the repository under the operator's own account, branch protection requiring `test`, no Actions spending increase | the operator | trigger: M0 entry, before M0.1 starts | M0.1 (M0 entry, spec §11.1) |
+| HUMAN-H20 | the GCP project of H8 created early, with leave to create and same-day delete one e2-standard-2 VM under the operator's own login | the operator | trigger: before M1.11 (after M1.6b lands, §11.2 row order) | M1.11; GATE-G1 |
+| HUMAN-H3 | Voyage payment method, training opt-out with its date in `voyage_training_opt_out_at` of the evaluation database, dedicated project with Part 09 §9.2's limits, key in the local environment file | the operator | trigger: after M1.3 lands (its audited `es-admin policy set` writes the date, §11.2 "Decisions that sit in an earlier seam") and M1.8b lands (its `es-eval s1 create` makes the evaluation database), and before M1.9's first Voyage call (§11.1 M1 entry) | M1.9 (the first real Voyage call); GATE-G1; GATE-G3 |
+| HUMAN-H4 | OpenAI and Gemini evaluation keys in the local environment file only; vendor terms re-read and the pass recorded; `store: false` and batch deletion confirmed | the operator | trigger: before M1.9, after H3 (§11.1 M1 entry: "H3 before the first real Voyage call, then H4 and H5") | M1.9; GATE-G1 |
+| HUMAN-H5 | Opus reference labeling sessions (model-improvement off, no Anthropic API key in the environment), started with one loop command; a retest sitting a day later; done during M1.9 | the operator | trigger: M1.9 pass 1 (packets exported; M1.9 listed under RETURN PASS, §11.2 "Two passes"); the retest sitting at least a day after the first | M1.9's second pass; GATE-G1 |
+| HUMAN-H6 | an evaluation Anthropic key in a workspace separate from the product's, local environment file only | the operator | trigger: before M3.9 (§11.1 M3 entry) | M3.9; GATE-G2; M4c.7 (R6) |
+| HUMAN-H7 | settle about 40 answer-label disagreements, done during M3.9 | the operator | trigger: M3.9 pass 1 (the pilot; M3.9 listed under RETURN PASS, §11.2 "Two passes") | M3.9's second pass; GATE-G2 |
+| HUMAN-H13 | Episteme's entity and DMCA agent registered with alternate names, registration date in configuration, legal/privacy/abuse addresses and their mail provider, governing law; values outside the repository; started during M4b | the operator | trigger: M4b entry, before M4b.1 (§11.8: "during M4b"; registration takes lead time); done before GATE-G3 (§11.1 M4c entry) | GATE-G3 (REQ-C6-27, REQ-B2-23) |
+| HUMAN-H14 | approve the rendered Terms, Acceptable Use and Privacy texts and set their effective dates, after M4b.4 | the operator | trigger: after M4b.4 lands (§11.8: "after M4b.4") | GATE-G3 |
+| HUMAN-H8 | the GCP project on Episteme's billing account with budget rights | the operator | trigger: before M4c.1 (§11.1 M4c entry); creating the project early costs nothing (§11.8) | M4c.1 |
+| HUMAN-H11 | secret versions (product Anthropic key with its $22 workspace limit, Voyage production key, GitHub OAuth apps, `es-app-keys`, `es-db`) | the operator | trigger: during M4c, after HUMAN-H8 and before HUMAN-H18 (§11.1 M4c entry: "H11, H12 and H15 before H18") | HUMAN-H18 |
+| HUMAN-H12 | the alert role address and the Cloud Monitoring app | the operator | trigger: during M4c, after HUMAN-H8 and before HUMAN-H18 (§11.1 M4c entry) | HUMAN-H18 |
+| HUMAN-H15 | find the zone's host, add Part 09 §9.3's three records, note them in Episteme's DNS plan, accept the CA subscriber agreement | the operator | trigger: before HUMAN-H18's first proxy start (§11.8: "before H18"; Part 09 §9.3: "before the first proxy start, because issuance needs them") | HUMAN-H18's first proxy start; GATE-G3 |
+| HUMAN-H18 | first deploy: `pulumi up` with M4c.1's program, host files installed (RB-10), the operator's first start of `deploy.yml`, the probe on the staging then the production certificate; after M4c.9 | the operator | trigger: after M4c.9 lands and HUMAN-H11, H12 and H15 are ticked (§11.8: "after M4c.9"); the chain is on `main` first (§11.1 landing barriers) | M4c.10; GATE-G3 |
+| HUMAN-H19 | production opt-out date written to `voyage_training_opt_out_at` of the production database, then `es-admin backfill seed`, about 20.5 h unattended; after M4c.10 | the operator | trigger: after M4c.10 lands (§11.8: "after M4c.10") | M4c.7; GATE-G3 |
+| HUMAN-H17 | GitHub secret-scanning enrolment; the feature stays behind its flag until then; after launch, optional | the operator | trigger: after GATE-G3 and opening; optional | nothing (§11.8: "after launch, optional") |
+
+## The chain
+
+Columns: `#` is the global sequence (the filename prefix); `kind` ∈ ticket | human | gate |
+skeleton | capstone | reconcile | docs. The gate cell (last cell) names the stop, the HUMAN rows a
+ticket's `Gate status` waits on, a landing barrier or the stage exit report the row writes. A row
+leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
+`superseded-by-split`, `deferred(<D-id>)`, `unused`); none is set at seed.
+
+### Round 1 — 2026-12-03 · seed: §11.2's seams cut at the ceiling (M1.1, M1.2, M1.6, M1.7, M1.8, M4c.3, M4c.4 and M4c.5 in two; M2.1 and M2.2 merged), §11.8's HUMAN rows, §11.9's gates, the skeleton M4c.8 and the full tail
+
+| # | file | phase | kind | scope | gate |
+|---|---|---|---|---|---|
+| 1 | `01_HUMAN-H2__repository-and-branch-protection.md` | M0 | human | §11.8 H2: the repository under the operator's own account, branch protection requiring `test`, no Actions spending increase | operator act · blocks M0.1 |
+| 2 | `02_M0.1__toolchain-clock-socket-guard-ci.md` | M0 | ticket | §11.2 M0.1: Toolchain, `es.clock`, socket guard, `test` job, `db` pin (d) | — |
+| 3 | `03_M0.2__migration-0001-ids-schema-tests.md` | M0 | ticket | §11.2 M0.2: Migration 0001, ids, schema tests, clone harness, migration lint (d) | — |
+| 4 | `04_M0.3__queue-and-worker.md` | M0 | ticket | §11.2 M0.3: Queue and worker (d ⊕ M0.2) | — |
+| 5 | `05_M0.4__registry-and-rights-resolution.md` | M0 | ticket | §11.2 M0.4: Registry and rights resolution (d) | — |
+| 6 | `06_M0.5__discovery-reader-prefilter-fixtures.md` | M0 | ticket | §11.2 M0.5: Discovery, ranged reader, pre-filter, fixture generator, fixture server, locator tool (d) | — |
+| 7 | `07_M0.6__extract-service-and-extraction-gate.md` | M0 | ticket | §11.2 M0.6: `extract` service, guard, metadata and clocks, `extraction-gate` (d) | — |
+| 8 | `08_M0.7__url-canon-and-dedup-ladder.md` | M0 | ticket | §11.2 M0.7: `url_canon/1` and the dedup ladder (rung 3 behind its setting, off) (d) | — |
+| 9 | `09_M0.8__pipeline-source-port-embedding-stage.md` | M0 | ticket | §11.2 M0.8: P1–P6, source port, embedding stage on FakeVoyage, counters, fakes (d) | conditional stop: Part 05 open item 4 (see contract) |
+| 10 | `10_M0.9__evaluation-skeleton-guard-normalizer.md` | M0 | ticket | §11.2 M0.9: Evaluation skeleton, shared guard normalizer (d) | M0 exit report |
+| 11 | `11_M1.1a__api-framework-registry-problems-versions.md` | M1 | ticket | §11.2 M1.1, first half (split at the ceiling): API framework: endpoint registry, problems, request ids, versions, envelopes, strict input, EP-16 (d) | landing barrier: the M0 chain on `main` first (§11.1) |
+| 12 | `12_M1.1b__openapi-snapshots-contract-suite.md` | M1 | ticket | §11.2 M1.1, second half (split at the ceiling): OpenAPI generation, EP-17, wire-shape snapshot, timestamps, name lint, contract suite (d) | — |
+| 13 | `13_M1.2a__roles-keys-auth-scopes-client-ip.md` | M1 | ticket | §11.2 M1.2, first half (split at the ceiling): Roles (0002), keys, authentication, suspension, scopes, client IP, secret-file reader (d) | — |
+| 14 | `14_M1.2b__throttles-gcra-leak-revocation-redaction.md` | M1 | ticket | §11.2 M1.2, second half (split at the ceiling): L1b, L2, `api_rate` GCRA, credential-in-URL and plain-HTTP revocation, log redaction (d) | — |
+| 15 | `15_M1.3__projection-blurb-switch-canary.md` | M1 | ticket | §11.2 M1.3: Projection, blurb switch (off), audited `policy set`, canary harness (d) | — |
+| 16 | `16_M1.4__retrieval-tables-listable-lexical-leg.md` | M1 | ticket | §11.2 M1.4: Retrieval tables, the `listable` writer, lexical leg (d) | — |
+| 17 | `17_M1.5__voyage-client-dense-leg-budget.md` | M1 | ticket | §11.2 M1.5: Voyage client, embedding worker, dense leg, Voyage budget (d) | — |
+| 18 | `18_M1.6a__search-pipeline-fusion-rerank.md` | M1 | ticket | §11.2 M1.6, first half (split at the ceiling): Search pipeline core: snapshot and watermark, collapse, fusion, rerank, recency, final order (d) | — |
+| 19 | `19_M1.6b__frozen-sets-cursors-search-sources.md` | M1 | ticket | §11.2 M1.6, second half (split at the ceiling): Hard filters and hydration, frozen sets, cursors, EP-01, EP-07, replay, freshness (d) | — |
+| 20 | `20_HUMAN-H20__early-gcp-project-and-throwaway-vm.md` | M1 | human | §11.8 H20: the GCP project of H8 created early, with leave to create and same-day delete one e2-standard-2 VM under the operator's own login | operator act · blocks M1.11; GATE-G1 |
+| 21 | `21_M1.11__early-measurement-throwaway-vm.md` | M1 | ticket | §11.2 M1.11: Early measurement on a throwaway VM (Q-78) (ag (H20)) | Gate status: HUMAN-H20 · operator-gated |
+| 22 | `22_M1.7a__read-predicates-window-retention.md` | M1 | ticket | §11.2 M1.7, first half (split at the ceiling): Read predicates and window, the purge call pattern, retention, query-text stores (d) | — |
+| 23 | `23_M1.7b__suppressions-purge-put-back.md` | M1 | ticket | §11.2 M1.7, second half (split at the ceiling): Suppressions and their effects, the audited pointer erase, `purge_removed`, put-back reads (d) | — |
+| 24 | `24_M1.8a__evaluation-vendor-layer-and-guards.md` | M1 | ticket | §11.2 M1.8, first half (split at the ceiling): Evaluation vendor layer and guards: judge clients, payload audit, vendor-pass gate, fingerprint refusal (d) | — |
+| 25 | `25_M1.8b__evaluation-s1-golden-pool-metric-tools.md` | M1 | ticket | §11.2 M1.8, second half (split at the ceiling): Evaluation tools: evaluation database and S1, golden sets, pools, reference labeling, calibration, metrics (d) | — |
+| 26 | `26_HUMAN-H3__voyage-account-and-training-opt-out.md` | M1 | human | §11.8 H3: Voyage payment method, training opt-out with its date in `voyage_training_opt_out_at` of the evaluation database, dedicated project with Part 09 §9.2's limits, key in the local environment file | operator act · blocks M1.9; GATE-G1; GATE-G3 |
+| 27 | `27_HUMAN-H4__evaluation-vendor-keys.md` | M1 | human | §11.8 H4: OpenAI and Gemini evaluation keys in the local environment file only; vendor terms re-read and the pass recorded; `store: false` and batch deletion confirmed | operator act · blocks M1.9; GATE-G1 |
+| 28 | `28_HUMAN-H5__opus-reference-labeling.md` | M1 | human | §11.8 H5: Opus reference labeling sessions (model-improvement off, no Anthropic API key in the environment), started with one loop command; a retest sitting a day later; done during M1.9 | operator act · blocks M1.9's second pass; GATE-G1 |
+| 29 | `29_M1.9__search-evaluation-run.md` | M1 | ticket | §11.2 M1.9: Search evaluation run: S1, Opus reference sessions (H5), ρ, baseline, recordings (ag (H3–H5), two passes ⊕ M1.10) | Gate status: HUMAN-H3, H4, H5 · two passes (RETURN PASS between them) |
+| 30 | `30_M1.10__eval-replay-ci-gate.md` | M1 | ticket | §11.2 M1.10: `eval-replay` CI gate (d) | landing barrier: chain on `main` first (§11.1) · M1 exit report |
+| 31 | `31_GATE-G1__search-quality-after-m1.md` | M1 | gate | §11.9 GATE-G1, after M1: rows 1 to 7 quoted verbatim (ρ, known-item MRR@10, Luna vs the Opus reference, Opus retest, two eval-replay passes, canary at M1 exit) | STOP: operator disposition · `readouts/GATE-G1.md` |
+| 32 | `32_M2.1__document-reads-similar-aliases-gs-m.md` | M2 | ticket | §11.2 M2.1 ⊕ M2.2 (merged; manifest Phase-4 adversarial review): EP-02, EP-03, EP-04: document reads, aliases, provenance, similar documents; GS-M; M2 exit (d) | landing barrier: the M1 chain on `main` first (§11.1) · M2 exit report |
+| 33 | `33_M3.1__admission-quotas-metering.md` | M3 | ticket | §11.2 M3.1: Admission, quotas, metering, `rerank_daily` (d) | landing barrier: the M2 chain on `main` first (§11.1) |
+| 34 | `34_M3.2__usage-endpoint-quota-headers-idempotency.md` | M3 | ticket | §11.2 M3.2: EP-15, quota headers, idempotency (d ⊕ M3.1) | — |
+| 35 | `35_M3.3__llm-module-reserve-and-settle.md` | M3 | ticket | §11.2 M3.3: LLM module, prices, reserve and settle, pinned clients (d) | — |
+| 36 | `36_M3.4__llm-budgets-pacing-shutoff.md` | M3 | ticket | §11.2 M3.4: LLM budgets, pacing, shut-off (d ⊕ M3.3) | — |
+| 37 | `37_M3.5__ask-json.md` | M3 | ticket | §11.2 M3.5: Ask (JSON): pack, abstain, protocol, citations, gate, refusals, injection (d) | — |
+| 38 | `38_M3.6__ask-streaming-deadlines.md` | M3 | ticket | §11.2 M3.6: Ask streaming, deadlines, leases, disconnect (d) | — |
+| 39 | `39_M3.7__summaries-and-policy-configuration.md` | M3 | ticket | §11.2 M3.7: Summaries and the versioned policy configuration (d) | — |
+| 40 | `40_M3.8__answer-evaluation-tooling.md` | M3 | ticket | §11.2 M3.8: Answer evaluation tooling (d) | — |
+| 41 | `41_HUMAN-H6__evaluation-anthropic-key.md` | M3 | human | §11.8 H6: an evaluation Anthropic key in a workspace separate from the product's, local environment file only | operator act · blocks M3.9; GATE-G2; M4c.7 |
+| 42 | `42_HUMAN-H7__answer-label-disagreements.md` | M3 | human | §11.8 H7: settle about 40 answer-label disagreements, done during M3.9 | operator act · blocks M3.9's second pass; GATE-G2 |
+| 43 | `43_M3.9__answer-evaluation-run.md` | M3 | ticket | §11.2 M3.9: Answer evaluation run: pilot, answer labels (H7), R1–R3, prompt v2, recordings (ag (H6, H7), two passes ⊕ M3.8) | Gate status: HUMAN-H6, H7 · two passes (RETURN PASS between them) · M3 exit report |
+| 44 | `44_GATE-G2__answer-quality-after-m3.md` | M3 | gate | §11.9 GATE-G2, after M3: rows 1 to 10 quoted verbatim (faithfulness, named persons, citation precision, summaries, abstention, deterministic counts, normative and adversarial, judge, rerank default, canary at M3 exit); Q-53's ruling only | STOP: operator disposition · `readouts/GATE-G2.md` |
+| 45 | `45_M4a.1__monitors-api-lifecycle.md` | M4a | ticket | §11.2 M4a.1: Monitors API, lifecycle, dry run, limits (d) | landing barrier: the M3 chain on `main` first (§11.1) |
+| 46 | `46_M4a.2__sweep-match-rule-polling.md` | M4a | ticket | §11.2 M4a.2: Sweep, match rule, polling; the monitor query shapes (d) | — |
+| 47 | `47_M4a.3__ssrf-guarded-client.md` | M4a | ticket | §11.2 M4a.3: SSRF-guarded client (d ⊕ M4a.4) | landing barrier: the M3 chain on `main` first (§11.1) |
+| 48 | `48_M4a.4__outbox-signing-retries-suspension.md` | M4a | ticket | §11.2 M4a.4: Outbox, signing, retries, suspension (d) | — |
+| 49 | `49_M4a.5__mcp-transport-auth-catalog.md` | M4a | ticket | §11.2 M4a.5: MCP transport, authentication, catalog, errors, limits (d ⊕ M4a.6) | — |
+| 50 | `50_M4a.6__mcp-rendering-ask-news-resources.md` | M4a | ticket | §11.2 M4a.6: MCP rendering, `ask_news`, resources, footprint (d) | M4a exit report |
+| 51 | `51_HUMAN-H13__legal-entity-dmca-agent-addresses.md` | M4b | human | §11.8 H13: Episteme's entity and DMCA agent registered with alternate names, registration date in configuration, legal/privacy/abuse addresses and their mail provider, governing law; values outside the repository; started during M4b | operator act · blocks GATE-G3 |
+| 52 | `52_M4b.1__github-sign-in-sign-up-gates.md` | M4b | ticket | §11.2 M4b.1: GitHub sign-in, sign-up gates (d) | landing barrier: the M4a chain on `main` first (§11.1) |
+| 53 | `53_M4b.2__sessions-console-deletion-export.md` | M4b | ticket | §11.2 M4b.2: Sessions, CSRF, key and account pages, deletion, export (d) | — |
+| 54 | `54_M4b.3__docs-coverage-changelog-notices.md` | M4b | ticket | §11.2 M4b.3: Docs, coverage page, changelog, notices (d ⊕ M4b.4) | — |
+| 55 | `55_M4b.4__legal-pages-notices-operator-commands.md` | M4b | ticket | §11.2 M4b.4: Legal pages, notice entry and checklist, leak report, operator commands (d) | M4b exit report |
+| 56 | `56_HUMAN-H14__approve-legal-texts.md` | M4b | human | §11.8 H14: approve the rendered Terms, Acceptable Use and Privacy texts and set their effective dates, after M4b.4 | operator act · blocks GATE-G3 |
+| 57 | `57_HUMAN-H8__gcp-project-and-budget-rights.md` | M4c | human | §11.8 H8: the GCP project on Episteme's billing account with budget rights | operator act · blocks M4c.1 |
+| 58 | `58_M4c.1__infrastructure-as-code-eval-bucket.md` | M4c | ticket | §11.2 M4c.1: Infrastructure as code (mock tests); evaluation bucket (d) | Gate status: HUMAN-H8 · landing barrier: the M4b chain on `main` first (§11.1) |
+| 59 | `59_M4c.2__budget-capper.md` | M4c | ticket | §11.2 M4c.2: Budget capper (d ⊕ M4c.1) | — |
+| 60 | `60_M4c.3a__vm-bootstrap-secrets-health-logs.md` | M4c | ticket | §11.2 M4c.3, first half (split at the ceiling): VM bootstrap, host secrets, `/healthz`, request logs, uptime check, upgrades (d) | — |
+| 61 | `61_M4c.3b__ops-check-alerts-graduation-metrics.md` | M4c | ticket | §11.2 M4c.3, second half (split at the ceiling): Ops check, alert channel and policies, hot-set metric, Ask and safety alerts, graduation metrics (d) | — |
+| 62 | `62_M4c.4a__edge-proxy-certificates-host-firewall.md` | M4c | ticket | §11.2 M4c.4, edge half (split): proxy and certificates, GCP and host firewall, sysctls and boot order, shaper and ceiling, `es-edge`, edge alerts, Compose networks (d) | landing barrier: chain on `main` first (§11.1, before M4c.4) |
+| 63 | `63_M4c.4b__release-path-deploy-and-probe.md` | M4c | ticket | §11.2 M4c.4, release-path half (split): `deploy.yml`, `es-deploy`, `images` push by digest on `main` with `release.json`, the probe script (d) | — |
+| 64 | `64_M4c.5a__safety-records.md` | M4c | ticket | §11.2 M4c.5, first half (split at the ceiling): Safety records: the function, the store port, every restricting writer, `--mirror-later` (d) | — |
+| 65 | `65_M4c.5b__restore-gate-user-state-drills.md` | M4c | ticket | §11.2 M4c.5, second half (split at the ceiling): Restore gate, user-state copies, `es-restore`, drill mode; local drills (d) | — |
+| 66 | `66_M4c.6__runbooks-launch-checklist-reconciliations.md` | M4c | ticket | §11.2 M4c.6: Runbooks, launch checklist, reconciliations (d) | — |
+| 67 | `67_M4c.9__launch-readiness-code-on-fixtures.md` | M4c | ticket | §11.2 M4c.9: Launch-readiness code on fixtures: the benchmark job and report (REQ-C2-23, D3-25), the fixture benchmark of REQ-C3-19, the recorded three-file backfill (d) | — |
+| 68 | `68_HUMAN-H11__secret-versions.md` | M4c | human | §11.8 H11: secret versions (product Anthropic key with its $22 workspace limit, Voyage production key, GitHub OAuth apps, `es-app-keys`, `es-db`) | operator act · blocks HUMAN-H18 |
+| 69 | `69_HUMAN-H12__alert-address-and-monitoring-app.md` | M4c | human | §11.8 H12: the alert role address and the Cloud Monitoring app | operator act · blocks HUMAN-H18 |
+| 70 | `70_HUMAN-H15__dns-records-and-ca-agreement.md` | M4c | human | §11.8 H15: find the zone's host, add Part 09 §9.3's three records, note them in Episteme's DNS plan, accept the CA subscriber agreement | operator act · blocks HUMAN-H18's first proxy start; GATE-G3 |
+| 71 | `71_HUMAN-H18__first-deploy.md` | M4c | human | §11.8 H18: first deploy: `pulumi up` with M4c.1's program, host files installed (RB-10), the operator's first start of `deploy.yml`, the probe on the staging then the production certificate; after M4c.9 | operator act · blocks M4c.10; GATE-G3 |
+| 72 | `72_M4c.10__live-acceptance-after-first-deploy.md` | M4c | ticket | §11.2 M4c.10: Live acceptance after the first deploy: every "on the VM" clause of M4c.1 to M4c.6, the first restore drill, the live capper test (ag (H8, H11, H12, H15, H18)) | Gate status: HUMAN-H8, H11, H12, H15, H18 · `autonomous=false` |
+| 73 | `73_HUMAN-H19__production-voyage-and-backfill.md` | M4c | human | §11.8 H19: production opt-out date written to `voyage_training_opt_out_at` of the production database, then `es-admin backfill seed`, about 20.5 h unattended; after M4c.10 | operator act · blocks M4c.7; GATE-G3 |
+| 74 | `74_M4c.7__launch-readiness-run.md` | M4c | ticket | §11.2 M4c.7: Launch readiness run on the VM: readout of the backfill, benchmarks, R6, θ if ready (REQ-C5-06), hosted-client check (ag (H6, H18, H19)) | Gate status: HUMAN-H6, H18, H19 · `autonomous=false` · M4c exit report |
+| 75 | `75_GATE-G3__launch-after-m4c.md` | M4c | gate | §11.9 GATE-G3, after M4c: rows 1 to 15 quoted verbatim (R6, VM latency, deployed Asks, ρ on production, θ, backfill, restore drill, probe and capper, budgets, HUMAN rows ticked, rendered pages, graduation triggers, canary, launch checklist) | STOP: operator disposition · `readouts/GATE-G3.md` |
+| 76 | `76_HUMAN-H17__github-secret-scanning-enrolment.md` | M4c | human | §11.8 H17: GitHub secret-scanning enrolment; the feature stays behind its flag until then; after launch, optional | operator act · blocks nothing |
+| 77 | `77_M4c.8__first-month-fold.md` | M4c | skeleton | §11.2 M4c.8: First-month fold (§11.11.3) (sk, GATE-G3); skeleton until GATE-G3 is recorded; runs within 30 days of opening | skeleton: body written after GATE-G3; the tail does not wait for it (§11.10) |
+| 78 | `78_CAP.1__capstone-gap-analysis.md` | capstone | capstone | tail CAP.1: independent gap analysis of the composed build against the spec; COVERAGE_MATRIX.csv and CAPSTONE_GAP_ANALYSIS.md (does not wait for M4c.8) | — |
+| 79 | `79_CAP.2__capstone-composed-verification.md` | capstone | capstone | tail CAP.2: composed end-to-end verification of the whole build; COMPOSED_E2E_REPORT.md | — |
+| 80 | `80_CAP.3__capstone-closure.md` | capstone | capstone | tail CAP.3: close routed gaps, ADRs for deviations; CAPSTONE_CLOSURE.md with the two sums and the list for signature | — |
+| 81 | `81_GATE-ACCEPT__operator-signs-accepted-deviations.md` | capstone | gate | tail GATE-ACCEPT: the operator signs the accepted-deviations list; readouts/GATE-ACCEPT.md | STOP: operator signs · `readouts/GATE-ACCEPT.md` |
+| 82 | `82_REC.1__backlog-and-readiness.md` | reconcile | reconcile | tail REC.1: reconcile-build mode=backlog; BACKLOG.csv/.md and OPERATIONAL_READINESS.md; reads live state of the deployed service | — |
+| 83 | `83_REC.2__spec-reconciliation.md` | reconcile | reconcile | tail REC.2: reconcile-build mode=spec; TICKET_VS_SPEC.md and SPEC_RECONCILIATION_PLAN.md; committed state only | — |
+| 84 | `84_REC.3__integration-plan.md` | reconcile | reconcile | tail REC.3: reconcile-build mode=integration; INTEGRATION_PLAN.md; reads Episteme-r2 at a pinned commit for E-1 to E-7 | — |
+| 85 | `85_DOC.1__repo-docs-refresh.md` | docs | docs | tail DOC.1: refresh-repo-docs over the human-facing docs | — |
+| 86 | `86_DOC.2__agent-docs-refresh.md` | docs | docs | tail DOC.2: agent-docs refresh of the AGENTS.md hierarchy | — |
+
+## Milestone gates
+Pre-registered thresholds, quoted verbatim from spec §11.9 between the markers below (if this
+copy and the spec ever differ, the spec wins and this copy is corrected). They were approved at
+ratification (Q-58, Q-94) and do not change during the build. Each gate is never guessed past and
+never pre-answered: the ledger's GATE DECISIONS holds no decision row until the operator gives
+one. Readouts: `docs/build/readouts/GATE-G1.md`, `GATE-G2.md`, `GATE-G3.md` (from
+`readouts/_TEMPLATE.md`, with the guard sentence).
+
+<!-- verbatim: spec §11.9 — begin -->
+(E1 12.) Each gate is a marker file that stops the chain. It quotes its table below verbatim. The thresholds are
+approved by the operator at ratification (Q-58, Q-94), as Q-80, Q-87 and Q-88 restate them, and are fixed before the gated
+work. The readout, in `docs/build/readouts/`, gives each row's value and its source. Only the operator disposes of it,
+in the operator's own words: passed, skipped by the operator, or not passable with what would pass it. If the last run
+that the evaluation budget can pay for fails a row, the gate is not passed and the operator decides (Q-80). A gate does
+not pass while an open deferral is scoped to its stages. The measurement methods are the cited sections'; label figures
+are model-labelled, not human-validated.
+
+**GATE-G1, after M1**
+
+| # | Criterion | Threshold | Method |
+|---|---|---|---|
+| 1 | ρ on GS-T + GS-K with real vectors, on S1 | ≥ 0.97 at a C of the rescoring ladder; below it at the ladder's end the gate is not passable and the operator decides (Q-88) | Part 10 §10.9; Part 05 §5.3 |
+| 2 | Known-item MRR@10 | ≥ 0.80 | Part 10 §10.9 |
+| 3 | Luna against the Opus reference | binary κ ≥ 0.60 with a 90% lower bound ≥ 0.45; quadratic-weighted κ ≥ 0.65; mean grade bias within ±0.25; repeat agreement ≥ 0.90 | Part 10 §10.8 |
+| 4 | If row 3 fails | Opus labels the gate-deciding unions; Luna labels no gate input | Part 10 §10.8 |
+| 5 | Opus retest κ | ≥ 0.70, and Luna's κ at most 0.10 below it; a retest below 0.70 voids the reference and the operator is asked | Part 10 §10.8 |
+| 6 | Two `eval-replay` passes | identical ranked ids | Part 10 §10.12 |
+| 7 | Canary suite at M1 exit | green, full coverage | §11.5 |
+
+**GATE-G2, after M3**
+
+| # | Criterion | Threshold | Method |
+|---|---|---|---|
+| 1 | Faithfulness of served Ask sentences, by the confirmed-flag estimator | unsupported + contradicted ≤ 3%; at most 1 confirmed contradicted sentence, read by the operator (Q-80); the miss rate is reported and does not gate | Part 10 §10.10 |
+| 2 | Named-person sentences, same estimator | at most 1 confirmed unsupported sentence, read by the operator; 0 contradicted: any one fails (Q-80) | Part 10 §10.10 |
+| 3 | Citation precision | ≥ 0.90 | Part 10 §10.10 |
+| 4 | Summaries | unsupported + contradicted ≤ 3%; no served run of 10 or more words | Part 10 §10.10 |
+| 5 | Abstention, with the floors of Part 10 §10.10 (Q-80) | false abstains ≤ 5%; true abstains ≥ 80% | Part 10 §10.10 |
+| 6 | Deterministic counts | verbatim drops ≤ 2%; number drops ≤ 1%; `max_tokens` ≤ 1%; line protocol ≥ 99% | Part 06 §6.13 |
+| 7 | Normative; adversarial | 4 of 4; all 6 | Part 10 §10.10 |
+| 8 | Faithfulness judge, against the two-labeler consensus and the perturbations | sensitivity ≥ 0.80; specificity ≥ 0.90; citation agreement ≥ 0.85 | Part 10 §10.10 |
+| 9 | Rerank on by default | only at corrected Δ̂ nDCG@10 ≥ +0.03, one-sided 95% bound > 0, no slice of n ≥ 15 below −0.03; else it ships off and the fused latency target applies | Part 10 §10.9 |
+| 10 | Canary suite at M3 exit | green, full coverage | §11.5 |
+
+The only ruling taken at GATE-G2 is Q-53's, and only if verbatim drops stay above 2% after prompt version 2: keep k = 10
+or raise it to 12.
+
+**GATE-G3, after M4c**
+
+| # | Criterion | Threshold | Method |
+|---|---|---|---|
+| 1 | R6 on S1, every item, reserve included | GATE-G2 rows 1 to 7, by the same estimator (row 9 again at N = 120); if the last funded run fails one, the operator decides (Q-80) | Part 10 §10.9, §10.10 |
+| 2 | VM p95, first pages, the two legs in parallel (Q-78) | `lexical` ≤ 450 ms; `hybrid` without rerank ≤ 0.8 s, with rerank ≤ 1.2 s (Q-50) | Part 10 §10.13; step sums in Part 05 §5.12.1 |
+| 3 | VM p95, other reads | later pages ≤ 100 ms; similar ≤ 400 ms | Part 10 §10.13 |
+| 4 | 30 deployed Asks, latency only | first served sentence p95 ≤ 10 s; turn p99 ≤ 80 s | Part 10 §10.13 |
+| 5 | ρ on the production corpus | as GATE-G1 row 1 | Part 10 §10.9 |
+| 6 | θ precision | ≥ 0.7, or θ is unset and `semantic` monitors stay refused (opening does not wait for it) | Part 07 §7.1 |
+| 7 | Backfill | complete (REQ-C3-18) | Part 04 §4.14 |
+| 8 | Restore drill | passed and timed (REQ-C1-18, -19) | Part 09 §9.10 |
+| 9 | The operator's probe, capper tests with the live one | pass (REQ-D1-16, D1-03); probe check 9 answered 200 under `probe_api_key` | Part 09 §9.2, §9.9, §9.13 |
+| 10 | Budgets equal `output.md` §9 | `llm_month` $20; `voyage_month` $11; `variable_month` $31; workspace limit $22; GCP budget $64, stop $76.80 | Part 10 §10.5 |
+| 11 | HUMAN rows ticked | H3, H13, H14, H15, H18, H19 | §11.8 |
+| 12 | Rendered pages | no `{{` left | Part 08 §8.10 |
+| 13 | Graduation triggers | the readout lists each one's current value (REQ-E1-14) | §11.11 |
+| 14 | Canary suite at M4c exit, journald included | green, full coverage | §11.5 |
+| 15 | Launch checklist | every blocking item done | Part 09 §9.13 |
+
+- A latency breach is the operator's to accept (Q-78 disclosed that the `lexical` row may be missed), or opens a ticket
+  from §11.11.1. The VM is not resized to pass.
+- The turn p99 from 30 Asks is their maximum; it is reported as such (O1).
+- **Opening.** After GATE-G3 the operator sets `signup_open = true` (Part 08 §8.12) and posts a changelog entry. The
+  30-day clock of §11.11.3 starts there.
+<!-- verbatim: end -->
+
+The tail's GATE-ACCEPT (row 81) is build-memory's accepted-deviations signature (BM-TAIL-01 to
+-03), not a §11.9 gate. Its criterion is in its marker file; `projectStatus: DONE` needs its
+readout signed.
+
+## Phase gates & ownership notes
+
+### Stage barriers
+- **Entry and exit** are §11.1's two tables (cited, not copied). A stage is left only when every
+  exit criterion holds. The entry condition sits on the first row of each stage: M0.1 (HUMAN-H2),
+  M1.1a (M0.9), M2.1 (GATE-G1), M3.1 (M2.1), M4a.1 and M4a.3 (GATE-G2), M4b.1 (M4a.6), M4c.1
+  (M4b.4 and HUMAN-H8). Each of those entry rows after M0.1 also carries a landing-barrier item in
+  its `Gate status`: the previous stage's chain is on `main` before it starts. Ticket `Depends on`
+  lines are logical prerequisites and point backward only.
+- **Stage exit reports (orphan seam, assigned here).** The last row of each stage writes that
+  stage's exit report to `docs/build/readouts/` (§11 term table "exit report", O1 on the place),
+  in the READOUT shape with the guard sentence: M0 → M0.9; M1 → M1.10; M2 → M2.1; M3 → M3.9
+  (pass 2); M4a → M4a.6; M4b → M4b.4; M4c → M4c.7. M0.9 owns the report's form and file naming
+  (earlier owns, §11.2); M1.3's canary coverage file feeds every later report. Each of the seven
+  contracts carries its report as a deliverable and an AC (M1.10 AC-7, M2.1 AC12, M3.9 AC12 in
+  pass 2). GATE-G1 to GATE-G3 read the M1, M3 and M4c reports.
+- **Landing barriers (§11.1).** The chain is on `main` at every stage exit (the entry rows'
+  `Gate status` items above), before M1.10 (the replay cache and `nightly` run there) and before
+  M4c.4a (`images` pushes by digest from `main`). M1.10's first `eval-replay` run on `main` (GATE-G1 row 6) exists only after the
+  operator lands M1.10; its contract opens a D-row for it, and GATE-G1 cannot pass while that row
+  is OPEN.
+- **Gates and DEFERRALS.** §11.9: "A gate does not pass while an open deferral is scoped to its
+  stages." The markers read "its stages" as GATE-G1 = M0 and M1, GATE-G2 = M2 and M3, GATE-G3 =
+  M4a, M4b and M4c. This reading is the planner's (the spec does not state the split); the
+  operator confirms it at GATE-G1.
+- **Money.** Only the `ag` rows spend or call vendors, each after its HUMAN rows: M1.11 (H20),
+  M1.9 (H3, H4, H5), M3.9 (H6, H7), M4c.10 (H8, H11, H12, H15, H18), M4c.7 (H6, H18, H19).
+  M4c.1 to M4c.6 and M4c.9 are offline (mocks, Compose, containers); H18 is the first deploy
+  (§11.2 "Decisions that sit in an earlier seam").
+- **M4c.8 and the tail.** M4c.8 is a skeleton (row 77) whose body is written after GATE-G3 and
+  which runs within 30 days of opening (§11.11.3). The tail (rows 78 to 86) does not wait for it
+  (§11.10); until it runs, REQ-D2-07, REQ-D3-27 and REQ-E1-22 are reported open (O1) and CAP.1
+  homes them on the M4c.8 chain row, not in a D-row. No gate-cell token is set on row 77, because
+  none of the four fits a row that will still run: while the tail runs ahead of it, the
+  validator's "nextTicket is not the lowest chain row" warning naming M4c.8 is expected and
+  accepted. `projectStatus: DONE` waits for M4c.8 (BM-TAIL-03).
+- **Rows that must never block the chain.** HUMAN-H17 blocks nothing (after launch, optional).
+  REC.3 reads Episteme-r2 at one pinned commit, read-only (§11.12); nothing in the chain writes
+  there and the Episteme adapter stays off (out of scope).
+- **HUMAN ordering readings, for the operator to confirm.** H15 before H18: the A record of
+  Part 09 §9.3 points at the VM's static address, which M4c.1's program creates inside H18's
+  `pulumi up`; the H15 marker lets that one record be added after `pulumi up` and before the first
+  proxy start, unless the operator reserves the address earlier. H2 before M0.1: if GitHub offers
+  `test` as a required check only after it has run once, that item is ticked after M0.1's first CI
+  run; the H2 readout records how.
+
+### Shared decisions and their owners
+§11.2: "Where two seams share a decision, the earlier one owns it." Each contract's Notes name
+what it owns; this list is the cross-ticket index. A later ticket reuses, never forks, an earlier
+owner's decision.
+
+- **M0.1:** the one lint harness and its rule table (all three import rows; acceptance of
+  REQ-C3-01 at M0.8, of REQ-D3-08 and REQ-F3-17 at M0.9); the dependency set and lock; the
+  directories of network-marked tests and the marker audit; the `es.clock` interface and test
+  clock (I-12); the Compose structure and entry-module names; the workflow files `ci`, `images`
+  and `nightly`; the minutes-throttle function (M1.10 reuses); the `test` job (H2 requires it).
+- **M0.2:** migration 0001 (I-7); `es/ids.py` with the §1.5.1 prefixes (M1.1a uses them); the
+  migration runner and the `migrate_and_gate` entry (M4c.5b adds the gate); `config/policy_defaults.toml`
+  and its seed (each key's owner adds its row; M1.3's policy-write lint allows the seed path); the
+  clone-fixture API; `es/config` settings; `config/quotas.toml` with all of §10.5's tables and its
+  one loader (M1.2a, M1.2b, M1.5, M1.6b, M3.1, M3.4, M4a.1, M4b.1 and M4c.2 read keys through it;
+  M3.1 owns plan selection and M3.4 reads `[budgets]`; no later ticket re-creates the file or adds
+  a second loader). M1.2a owns migration 0002; every later migration is additive, one number per
+  ticket (§11.7).
+- **M0.3:** the queue API; the fenced-step helper in §3.4's lock order; the job-kind registry; the
+  slot model; the embed key counter.
+- **M0.4:** the `es/domain` types of §3.12 (M0.8 owns only the port protocol); the test registry;
+  the detector-input boundary (M0.6 parses HTML and calls M0.4's pure detectors); the
+  `pipeline_versions` helper; the rights lock (M0.8 takes it shared, M1.3 and M1.7b exclusive); the
+  `audit_log` helper (`es-admin` reuses it).
+- **M0.5:** the host-pinned client primitive (ruling (a) below); the WARC generator, its manifest
+  and the canary-planting helper (M1.3 owns the canary suite); the fixture server; the 97-day
+  per-copy cache (M0.9 reuses); the admission function (M0.8 calls it).
+- **M0.6:** the worker-to-`extract` socket protocol; the `extraction-gate` workflow.
+- **M0.7:** `canonicalize()` (M2.1's EP-03 calls it); the dedup configuration with `rung3_enabled`
+  (off); the recapture classifier (M0.8 applies its effects).
+- **M0.8:** the source-port protocol; the fake feed; the shared text builders (M1.4 and M1.6a
+  consume them); the convention for recording fake inputs and the real-client factory guard (M1.5,
+  M3.3 and M4b.1 use both); the `es-admin` entry with `backfill seed`, `ingest-file skip` and
+  `job cancel` (§11.2; M1.3 and M4b.4 extend it); the metrics registry.
+- **M0.9:** the `es/guard` normalizer and `violates()` (M3.5 and M3.7 use them); the golden schema
+  and the `GoldenExample` mapping; the evaluation ledger format and estimator; the exit report's
+  form.
+- **M1.1a:** the endpoint registry (I-10) and its entry shape; the admission hook points of §8.6;
+  the problem and notice registries and the envelope models. **M1.1b:** the OpenAPI
+  post-processor; snapshot naming; the contract harness.
+- **M1.2a:** migration 0002 (roles, grants, role settings); the key store and mint function; the
+  authentication outcome; the `client_ip` helper; `config/edge.toml` (M1.2b adds its throttle keys,
+  M3.6 `proxy_write_s`); the in-process secret-file reader and its path convention (§9.8
+  "Delivery"; M1.5, M3.3, M4a.1, M4a.2, M4b.1 and M4c.4b read through it; M4c.3a owns the host
+  side and matches its paths). `es-admin` connects as `es_owner` until 0002 exists, then as
+  `es_api` (§3.2.3, §8.12). **M1.2b:** the revocation function (M4b.2 and M4b.4 call it; M4c.5a
+  adds its safety record); the `rate_limits` class registry; `purge_limits`; the L2 route classes;
+  the redaction filter.
+- **M1.3:** `tests/canary` (§11.5.2); the blurb switch and its only writer (I-15); the audited
+  `es-admin policy set` and its key registry for §2.3's keys, `voyage_training_opt_out_at`
+  included (H3 writes the evaluation date through it; M1.7a, M3.7, M4b.4 and M4c.5a build on it,
+  with no second writer, registry or lint; M3.7 proves REQ-B2-05's cross-key versioning, M4b.4
+  completes Part 08 §8.12); `outlet flag`.
+- **M1.4:** the read lints of REQ-C1-08 and REQ-F2-16 (M1.7a keeps the ids and stamps them).
+- **M1.5:** the vendor-client pattern built on M0.5's primitive (M3.3 and M4b.1 reuse it; M4a.3's
+  SSRF-guarded webhook client is separate); the Voyage budget module and its yield-order API
+  (M1.6a and M3.1 call it), reading its `[budgets]` keys through M0.2's loader.
+- **M1.6a:** the pipeline module and its result type (M1.6b, M2.1, M3.5 and M4a.2 reuse it).
+  **M1.6b:** the cursor codecs (M4a.1 and M4a.2 extend them); the `expire_short` job (M3.2 adds
+  `idempotency_records`, M3.6 `inflight_leases`).
+- **M1.7a:** `search_window()` and the window command on M1.3's audited path; the
+  `purge_documents` call pattern; the ordered step list of the `retention` job (each later writer
+  appends its own step); `retention_monthly`. **M1.7b:** the suppression write function (wrapped by
+  M4b.4's commands and M4c.5a's safety records); `purge_removed`.
+- **M1.8a:** the vendor client layer under `eval/` (M1.8b calls it, M3.8 reuses it); the payload
+  audit; the vendor-pass gate; the fingerprint record format. **M1.8b:** the evaluation-database
+  create step `es-eval s1 create` and its rerun rule (H3 and M1.9 pass 1 depend on it); the
+  search-evaluation tool set; the metrics module.
+- **M1.9:** S1, the golden sets, the CI-slice items and the recordings. **M1.10:** the replay
+  harness and job (M3.8 adds the Ask replay); `baseline.json` and `plans.json` built from M1.9's
+  recordings with no paid call; the baseline update rule; the cache key with its main-only write.
+  **M1.11:** the synthetic corpus generator (M4c builds none).
+- **M2.1** (§11.2's M2.1 and M2.2, merged): the EP-02, EP-03 and EP-04 registry entries; the
+  alias-resolution function (M3.5 reuses it); the one summary-validity read (M3.7 reuses it, never
+  a second copy); the `similar` module; the M2 exit report.
+- **M3.1:** plan selection by `accounts.plan` on M0.2's `config/quotas.toml`; the settlement-outcome
+  vocabulary; the `usage_events` fold and rebuild. **M3.2:** the
+  idempotency layer; the step-10 completion API; the suspension-provider interface (M3.4
+  implements it).
+- **M3.3:** `es/llm`, `call_claude`, the prompt-builder boundary, prompt versioning and the
+  FakeClaude base (I-3); the write of `instance_state.llm_vendor_block` (M3.4 reads it and clears it
+  at the month turn; M4b.4 builds `es-admin llm clear-vendor-block`; M4c.6 owns REQ-C4-22 and
+  proves the behaviour on M3.3's setter). **M3.4:** the `llm_day` formula and the cap function
+  (it reads `[budgets]` through M0.2's loader and owns no configuration file); the feature state.
+- **M3.5:** the pack type; the gate functions in both modes; the refusal mapping with the summary
+  sentinel; the normative cue list; the AI-label setter. **M3.6:** the SSE writer; the deadline
+  policy; the lease kinds; the `proxy_write_s` key in `config/edge.toml` (M4c.4a's Caddy config
+  and its lint read the same key). **M3.7:** EP-05; `summary_sweep`; REQ-B2-05's cross-key
+  proof on M1.3's audited path (no second writer, registry or lint); it reuses M2.1's validity read.
+- **M3.8:** the answer-side harness; the settlement screen; the confirmed-flag estimator; the
+  evaluation path to Claude (ADR: `es_eval` through `es/llm` with HUMAN-H6's key and a
+  reservation in the evaluation database, keeping I-3; Batch submission through `es/llm`).
+- **M4a.1:** monitor predicate expressions; the collapse key; the daily-cap rule and notice; the
+  lifecycle transition functions; the secret primitives; the URL-guard call point; the ping port.
+  **M4a.2:** the EP-13 cursor byte layout (O1); the monitor metrics module; the after-sweep call
+  point; the θ calibrate/check/adjust command (tested on fakes; M4c.7 runs it on real vectors if
+  ready). **M4a.3:** the guarded client; the resolver and receiver fakes; the loopback test seam.
+  **M4a.4:** the webhook master-leak entry point (RB-6 at M4c.6 cites it); the slot-loop and
+  reaper cadence. **M4a.5:** the renderer dispatch; the `outputSchema` derivation; the error text
+  forms. **M4a.6:** the renderers; the sanitizer; the footprint fixture.
+- **M4b.1:** the console base; session mint; the CSRF function; the `banned_identities` helpers;
+  FakeGitHub. **M4b.2:** the store-table source; the banner set; the session-deletion hook; the
+  deletion path; the safety-record call points (M4c.5a wires them). **M4b.3:** the docs build; the
+  status line; `es-admin terms publish` and `es-admin banner set|clear` (REQ-C6-29, -30 need them
+  first). **M4b.4:** the `es-admin` per-command harness; `ops/runbook/RB-12.md`, its template
+  block and doc test (REQ-B2-21; M4c.6 may append, never alter the template); the legal
+  placeholders and pages (REQ-C6-27; H13 fills, H14 approves); the secret-scanning endpoint and
+  flag (REQ-C6-13; H17 enrols).
+- **M4c.1:** the `ops/infra` program layout, its stack-config keys and mock harness (M4c.2,
+  M4c.3a and M4c.3b add resources); the digest-reference rule (M4c.4b's `es-deploy` step 1 calls it); the
+  `ops/vm/` layout; the Ops Agent config (M4c.3a adds the journald pipeline). **M4c.2:** `es-capper@`
+  and its role; the control-file reader and the `variable_month` cut. **M4c.3a:** the host units;
+  the host side of the secret layout, matched to M1.2a's reader paths; how `/healthz` learns the
+  release digest; the request line. **M4c.3b:** the ops-check framework and the `ops.alert` line;
+  the edge-status interface (M4c.4a's `es-edge` implements it); the trigger-values report (ADR).
+- **M4c.4a:** the Caddyfile; the nftables, sysctl and `es-edge` configuration and state; the
+  Compose networks; the outside-scan script (not `config/edge.toml`, M1.2a's; not the deadline
+  check, M3.6's). **M4c.4b:** how host files travel in a release; `applied.json`; the step-4
+  hook's name and contract (M4c.5b implements it); the probe stream and `es-probe`. **M4c.5a:** the
+  safety-record function and store port (Part 03 §3.11.1), wired into the operations of M0.4,
+  M1.2b, M1.3, M1.7b, M4b.2 and M4b.4; the Google client. **M4c.5b:** the dump script,
+  `es-restore` and the drill harness (RB-5 reuses it). **M4c.6:** the runbook
+  and checklist formats; where the "operations log" lives (ADR; the spec does not name it).
+  **M4c.9:** the bench report layout; the backfill state report; the replay comparison.
+- **Tail:** CAP.1 owns the `COVERAGE_MATRIX.csv` columns and the verdict vocabulary (CAP.2, CAP.3,
+  REC.* and M4c.8 update verdicts only); CAP.2 owns `COMPOSED_E2E_REPORT.md` and its journey test
+  and reuses the earlier harnesses (M0.2 clone, M0.5 fixtures, M0.8 fakes and port, M1.1a
+  registry, M1.3 canary, M1.10 replay, M4c.4b `es-deploy` Compose test); CAP.3 owns
+  `CAPSTONE_CLOSURE.md` and the signature list; REC.1 the `BACKLOG.csv` columns and
+  `OPERATIONAL_READINESS.md`; REC.2 `TICKET_VS_SPEC.md` and `SPEC_RECONCILIATION_PLAN.md`; REC.3
+  `INTEGRATION_PLAN.md` and the planning memo.
+- **HUMAN rows:** H20 creates the GCP project (H8 adds the billing account and budget rights); H6
+  owns the separate evaluation Anthropic workspace (H11's product key never reuses it); H3 owns
+  the Voyage project and its Part 09 §9.2 limits (H11 adds the production key, pending the
+  operator's ruling below); H4's OpenAI and Gemini keys serve M1.9 and M3.9.
+
+**Rulings made at assembly (collisions between contracts):**
+
+- **(a) The host-pinned client.** M0.5's CC-NEWS reader is the first pinned client (Part 09 §9.7),
+  so M0.5 owns the primitive: the one place a client is bound to its hosts (I-16). M1.5 builds the
+  vendor-client pattern on that primitive and creates no second pinned base: its deliverable "the
+  host-pinned HTTP client base under `es/vendors/`" reads as reuse or extension of M0.5's
+  primitive. M3.3 and M4b.1 reuse M1.5's pattern; M0.8's real-client factory guard covers every
+  real client; M4a.3's SSRF-guarded client stays separate. Written into M1.5's contract (AC-11: a
+  lint finds one host-binding primitive and one secret reader).
+- **(b) Stage exit reports:** assigned above (Stage barriers).
+- **(c) The vendor block:** M3.3 sets it; M4c.6's REQ-C4-22 proves it and adds no second setter.
+  Written into M4c.6's deliverable 6 and AC (a grep finds one writer of `llm_vendor_block`).
+- **(d) `config/quotas.toml`:** M0.2 owns the file and its one loader (Shared decisions, M0.2).
+- **(e) Secret files:** M1.2a owns the in-process reader and its paths; M4c.3a's host side matches
+  them through a shared path table tested on both sides.
+
+## Cross-cutting invariants
+Every ticket's gap analysis re-checks these; CAP.1 re-checks all. Quoted verbatim from spec
+§11.10 (if this copy and the spec differ, the spec wins):
+
+<!-- verbatim: spec §11.10, invariants — begin -->
+**Invariants.** Every ticket carries them.
+
+| Id | Invariant |
+|---|---|
+| I-1 | No surface or log carries body text; the canary stays green |
+| I-2 | Retrieval uses `listable` with the window bound on `published_at`; reads by id and hydration re-check through the views (Part 03 §3.5). Filters apply before any `LIMIT` |
+| I-3 | `es/llm` is the only Anthropic importer; `prompt_rights` is mandatory; no call goes out without a reservation |
+| I-4 | No real Voyage client without `voyage_training_opt_out_at`. No teaser body reaches Voyage. Documents that deny AI input are embedded and reranked (Q-35, Q-63) |
+| I-5 | No network in tests, except the marked steps of §11.6 |
+| I-6 | No third-party text in git |
+| I-7 | M0.2 owns migration 0001, which is `docs/design/schema/0001_init.sql`. Later migrations are additive and linted |
+| I-8 | No secret in environment variables, images, the repository, CI or logs. The local environment file of H3, H4 and H6 belongs to the operator's evaluation runs, outside the repository |
+| I-9 | Query text stays in its allowed stores (§11.5) |
+| I-10 | One endpoint registry |
+| I-11 | Strict input, problem documents, additive wire shapes |
+| I-12 | `es.clock` only |
+| I-13 | Claude reserves before calling; Voyage checks, then commits |
+| I-14 | No feed polling, publisher fetching, robots reads or email |
+| I-15 | Only the audited command writes the blurb switch |
+| I-16 | Clients are pinned to their hosts; webhooks go only through the SSRF guard |
+<!-- verbatim: end -->
+
+Also binding on every ticket: the brief's constraints K1 to K13 as the decomposition prompt lists
+them (Appendix B is the decision register), above all K10 (nothing the build writes names or
+links a prior design this project drew on) and K13 (no personal data, local machine paths,
+secrets or keys; dates UTC). Reserved strings are Appendix D.
+
+## Operating rules (binding on every ticket)
+<!-- Short forms; full text in build-memory layout.md. The project's own rules follow the template's. -->
+- **Clock (BM-CLOCK-01).** Every date written is `date -u` at that moment (or the git/GitHub time of the event, source named); never later than the commit that records it.
+- **CI (BM-CI-01).** PR checks are read at every ticket boundary and recorded; red, pending or unreadable → `blockedOn`; nothing stacks on red; a local-only result is "locally-green".
+- **Status layers (BM-STATUS-01).** Every status names its layer (engineered · fixture-verified · staging-verified · live-executed · public · human-completed); MET only at the requirement's own layer.
+- **Gate records (BM-GATE-05…09).** Operator words verbatim with `date -u` + channel; tentative words get a yes/no confirmation; no proxy signatures; agent-drafted text labelled and hash-confirmed; pre-authorizations list item ids, `expires:`, `voided-by:`.
+- **Production (BM-PROD-01).** No production mutation outside a ticket whose `Production mutations:` header names it (scripted path, pre-state capture, rollback).
+- **Tests (BM-TEST-01).** Tests assert invariants, never the current value of a living record; a failing pin is converted or deleted in its own commit, never relaxed.
+- **Harness (BM-HARNESS-01).** Harness + model id in CURRENT STATE `harness:` and every run-ledger header; commits trailered; a switch only at a ticket boundary, on the operator's words, recorded.
+- **Records (BM-HIST-01).** Protected records only gain lines, at their ends (`check-build-memory.sh --staged` before the closeout commit); corrections are new dated entries.
+- **Reporting (BM-DIGEST-01).** Progress lines name the layer reached; an operator digest at every pause and at the project's cadence; stop and ask rather than proceed on red CI, a date not from the clock, tentative words or a harness change.
+- **Landing and deploy (§11.1; Q-77).** No ticket merges to `main` or starts `deploy.yml`. Chain pull requests land oldest first, when green, by the operator or the operator's merge tool; only the operator dispatches `deploy` (§11.6).
+- **Money and vendors (decomposition prompt "Money"; §11.2 kinds).** No ticket spends money or calls a vendor except the `ag` rows (M1.11, M1.9, M3.9, M4c.10, M4c.7), and only after their HUMAN rows are ticked, within the budget their `Live stage` line names (evaluation spend under Q-27's stop rule, REQ-D3-26). Every other row is offline with fakes. No GitHub Actions spending increase (Q-59).
+- **Network (I-5; §11.4.3; §11.6).** No network in tests except the marked steps of §11.6. No cloud credential in CI before M4c, and none ever in `test` (REQ-E1-20).
+- **Ratified inputs.** The spec, `docs/spec_src/`, the research ledger and `docs/design/` change only through the spec amendment protocol (the banner above): the operator's approval, a `## Spec amendments applied` line, an ADR. Migration 0001 is `docs/design/schema/0001_init.sql` byte for byte (I-7).
+- **Human rows (§11.8 "Deferral rule").** A ticket that runs before its HUMAN row is ticked opens a kind-P D-row (`owner:`, `trigger:`, `withholds:`), reports "gate pending" and withholds the claim: never a failure, never an invented pass. Only the operator ticks a marker.
+- **Gates (§11.9).** Only the operator disposes of a gate, in the operator's own words; thresholds are fixed (Q-94); no gate passes while an OPEN D-row is scoped to its stages.
+- **Late clauses (§11.1 "Clauses that close later", O2).** A clause in that table keeps its id's seam and is not a deferral: the closing ticket discharges it and names the earlier id. A clause found later joins the table only by an operator-approved line under `## Spec amendments applied`; until then the early ticket opens a kind-H D-row naming the closing ticket.
+- **Stop and ask.** Where a contract's input is missing (an Episteme-r2 source to port, an unnamed location, an unavailable wheel or tokenizer), the worker stops and asks rather than re-deriving or inventing a design.
+- **Privacy (K10, K13, I-8).** No personal data, local machine paths, secrets or keys in any file or log; nothing names or links a prior design; repository ids, billing ids and addresses are operator-supplied configuration, never committed.
+- **Stage exits.** The last row of each stage writes its exit report (`## Phase gates & ownership notes`); the readouts carry the guard sentence.
+- **Size and splits.** A ticket over its `Size budget` or the ceiling (Decomposition decisions, Ceiling and run-time cuts) is split before it starts, only through `decompose-spec mode=extend`, recorded under `## Plan extensions`; never silently. Anchors in contracts are re-confirmed at build time.
+
+## Out of scope
+No ticket builds these; CAP.1 verifies none crept in. Quoted verbatim from spec §11.10:
+
+<!-- verbatim: spec §11.10, out of scope — begin -->
+**Out of scope for this build:**
+
+| Area | Not built |
+|---|---|
+| Sources | feed polling, publisher fetching, robots and `tdmrep.json` readers (Q-42); the outlet candidate ledger and report (Q-51); non-English outlets and aggregators (Q-31, Q-32); enabling the Episteme adapter (§11.12); a shadow run (Q-60) |
+| API | a corpus listing endpoint; monitor writes over MCP; the `sections` filter; OAuth for MCP (Q-36); verbatim display and image URLs (K4); paid tiers |
+| Retrieval | BM25 extensions and ANN indexes (graduation, §11.11) |
+| Generation | the refusal fallback (Q-52; REQ-C4-26 is a MAY) |
+| Accounts | email (Q-23, Q-38); storing GitHub email or tokens |
+| Edge | a third-party edge network, IPv6, HTTP/3, bot challenges (Q-44, Q-61); a port-80 redirect (Q-68); automatic blocks, an allow-only mode and an outside probe (Q-81) |
+| Operations | zero-downtime deploys and automatic rollback; a real-time copy of user state, safety records apart; web forms for legal notices and domain verification; dedup rung 3 switched on (Q-81, Q-86) |
+| Hosting | a staging environment; a second VM; Kubernetes or Cloud Run for the app (the capper is the one function); Terraform; a larger VM or a committed-use discount (Q-26, Q-43, Q-54) |
+<!-- verbatim: end -->
+
+## Requirement-ID → ticket index
+Authoritative for coverage. 483 ids are defined (`docs/spec_src/requirements.csv`; Appendix A):
+451 are owned by exactly one runnable ticket or the skeleton M4c.8, each in a row of its own
+stage as §11.2 assigns it; 18 are `spec` and 14 are void. The last column names the §11.1 clause
+that closes at a later seam: it is not a deferral and the id keeps its owner. From Round 1 the
+index is literal (`req_index_literal_from: 1`): one id per row, one owner.
+
+Not owned by any ticket, so outside the literal index:
+
+- **spec** (discharged by the spec document itself, not by a ticket; §11 term table; the marker
+  files and the validator evidence REQ-E1-11 and REQ-E1-12): `REQ-A1-08` (§4.1), `REQ-C1-28` (§3.13), `REQ-C3-22` (§4.1), `REQ-C3-23` (§4.10), `REQ-C4-30` (§6.14), `REQ-C5-18` (§7.14), `REQ-D1-34` (§9.2), `REQ-D2-14` (§10.1), `REQ-D3-28` (§10.16), `REQ-E1-01` (§11.1), `REQ-E1-11` (§11.8), `REQ-E1-12` (§11.9), `REQ-E1-13` (§11.10), `REQ-E1-16` (§11.12), `REQ-F1-26` (§9.14), `REQ-F2-14` (§3.2), `REQ-F3-20` (§10.16), `REQ-F3-21` (§10.16).
+- **withdrawn** (void; Appendix A gives each reason): `REQ-A2-06` (SHOULD, §2.4; replaced by or governed by REQ-A2-09); `REQ-A2-08` (SHOULD, §2.4); `REQ-B2-08` (MUST, §2.5; replaced by or governed by REQ-C1-10); `REQ-B2-11` (MUST, §2.5); `REQ-C1-12` (MUST, §3.6; replaced by or governed by REQ-F2-04); `REQ-C3-06` (SHOULD, §4.5); `REQ-C6-34` (MUST, §8.13; replaced by or governed by REQ-F1-25); `REQ-D1-07` (SHOULD, §9.4); `REQ-D1-11` (MUST, §9.3; replaced by or governed by REQ-F1-02, REQ-F1-03); `REQ-D1-12` (MUST, §9.4; replaced by or governed by REQ-F1-06, REQ-F1-09, REQ-F1-11); `REQ-D2-13` (SHOULD, §10.5); `REQ-F1-18` (SHOULD, §9.6; replaced by or governed by REQ-F1-19); `REQ-F1-20` (MUST, §9.9; replaced by or governed by REQ-D1-16, REQ-D1-19); `REQ-F1-21` (SHOULD, §9.9; replaced by or governed by REQ-D1-16, REQ-D1-26).
+
+### Round 1
+
+| requirement id | owner | stage | level | section | clause that closes later (§11.1) |
+|---|---|---|---|---|---|
+| REQ-A1-01 | M0.5 | M0 | MUST | §4.3 | — |
+| REQ-A1-02 | M0.5 | M0 | MUST | §4.5 | — |
+| REQ-A1-03 | M0.6 | M0 | MUST | §4.7 | — |
+| REQ-A1-04 | M0.7 | M0 | MUST | §4.8 | — |
+| REQ-A1-05 | M0.8 | M0 | MUST | §4.11 | — |
+| REQ-A1-06 | M0.7 | M0 | MUST | §4.9 | — |
+| REQ-A1-07 | M0.4 | M0 | MUST | §4.10 | — |
+| REQ-A1-09 | M4b.3 | M4b | SHOULD | §4.1 | — |
+| REQ-A1-10 | M0.8 | M0 | SHOULD | §4.13 | — |
+| REQ-A2-01 | M0.4 | M0 | MUST | §2.4 | — |
+| REQ-A2-02 | M0.4 | M0 | MUST | §2.4 | — |
+| REQ-A2-03 | M0.4 | M0 | MUST | §2.5 | — |
+| REQ-A2-04 | M3.3 | M3 | MUST | §2.5 | — |
+| REQ-A2-05 | M0.4 | M0 | MUST | §2.5 | — |
+| REQ-A2-07 | M0.4 | M0 | SHOULD | §2.4 | — |
+| REQ-A2-09 | M0.4 | M0 | MUST | §2.5 | — |
+| REQ-A2-10 | M0.2 | M0 | SHOULD | §2.4 | M0.8 |
+| REQ-A3-01 | M0.7 | M0 | MUST | §4.8 | — |
+| REQ-A3-02 | M0.7 | M0 | MUST | §4.9 | — |
+| REQ-A3-03 | M1.6a | M1 | MUST | §4.15 | — |
+| REQ-A3-04 | M1.4 | M1 | MUST | §4.15 | M1.6 (chain: M1.6 → M1.6b) |
+| REQ-A3-05 | M1.6a | M1 | SHOULD | §4.15 | — |
+| REQ-A3-06 | M1.5 | M1 | MUST | §4.15 | — |
+| REQ-A3-07 | M1.5 | M1 | MUST | §4.15 | — |
+| REQ-A3-08 | M0.7 | M0 | SHOULD | §4.9 | — |
+| REQ-A3-09 | M0.4 | M0 | MUST | §4.10 | — |
+| REQ-A3-10 | M3.3 | M3 | MUST | §4.15 | — |
+| REQ-A3-11 | M1.3 | M1 | MUST | §4.15 | — |
+| REQ-A3-12 | M3.5 | M3 | MUST | §4.15 | — |
+| REQ-A3-13 | M3.5 | M3 | MUST | §4.15 | — |
+| REQ-A3-14 | M3.3 | M3 | MUST | §4.15 | — |
+| REQ-A3-15 | M3.1 | M3 | MUST | §4.15 | — |
+| REQ-A3-16 | M3.2 | M3 | MUST | §4.15 | — |
+| REQ-A3-17 | M0.3 | M0 | MUST | §4.2 | — |
+| REQ-A3-18 | M4a.2 | M4a | MUST | §4.15 | — |
+| REQ-A3-19 | M4a.4 | M4a | MUST | §4.15 | — |
+| REQ-A3-20 | M1.1a | M1 | MUST | §4.15 | — |
+| REQ-A3-21 | M1.1b | M1 | SHOULD | §4.15 | — |
+| REQ-A3-22 | M4a.5 | M4a | MUST | §4.15 | — |
+| REQ-A3-23 | M4b.2 | M4b | MUST | §4.15 | — |
+| REQ-A3-24 | M1.5 | M1 | SHOULD | §4.15 | M1.6 (chain: M1.6 → M1.6b) |
+| REQ-A3-25 | M0.6 | M0 | MUST | §4.7 | — |
+| REQ-A3-26 | M1.8b | M1 | SHOULD | §4.15 | — |
+| REQ-A3-27 | M4c.5b | M4c | MUST | §4.15 | — |
+| REQ-A3-28 | M0.6 | M0 | SHOULD | §4.6 | — |
+| REQ-A3-29 | M0.8 | M0 | MUST | §4.2 | — |
+| REQ-A3-30 | M2.1 | M2 | SHOULD | §4.15 | — |
+| REQ-B1-01 | M1.1a | M1 | MUST | §1.2 | — |
+| REQ-B1-02 | M1.2a | M1 | MUST | §1.3 | — |
+| REQ-B1-03 | M1.2a | M1 | MUST | §1.3 | M2.1, M2.2, M3.2, M3.5, M3.7, M4a.1, M4a.5 (chain: M2.2 → M2.1) |
+| REQ-B1-04 | M1.1a | M1 | MUST | §1.4 | — |
+| REQ-B1-05 | M1.1a | M1 | MUST | §1.7 | — |
+| REQ-B1-06 | M1.1a | M1 | MUST | §1.4 | — |
+| REQ-B1-07 | M1.1b | M1 | MUST | §1.4 | — |
+| REQ-B1-08 | M1.6b | M1 | MUST | §1.6 | — |
+| REQ-B1-09 | M1.1a | M1 | MUST | §1.6 | — |
+| REQ-B1-10 | M1.1b | M1 | MUST | §1.5 | — |
+| REQ-B1-11 | M1.1a | M1 | MUST | §1.5 | — |
+| REQ-B1-12 | M1.1a | M1 | MUST | §1.5 | — |
+| REQ-B1-13 | M1.1a | M1 | MUST | §1.4 | — |
+| REQ-B1-14 | M1.1b | M1 | MUST | §1.4 | — |
+| REQ-B1-15 | M1.3 | M1 | MUST | §1.9 | — |
+| REQ-B1-16 | M1.3 | M1 | MUST | §1.9 | — |
+| REQ-B1-17 | M3.5 | M3 | MUST | §1.9 | — |
+| REQ-B1-18 | M3.5 | M3 | MUST | §1.9 | — |
+| REQ-B1-19 | M2.1 | M2 | MUST | §1.10 | M3.5, M4a.2, M4a.4 |
+| REQ-B1-20 | M1.6b | M1 | MUST | §1.10 | — |
+| REQ-B1-21 | M1.6b | M1 | SHOULD | §1.10 | — |
+| REQ-B1-22 | M1.5 | M1 | MUST | §1.10 | M1.6, M3.5 (chain: M1.6 → M1.6b) |
+| REQ-B1-23 | M2.1 | M2 | MUST | §1.10 | — |
+| REQ-B1-24 | M2.1 | M2 | MUST | §1.10 | — |
+| REQ-B1-25 | M3.7 | M3 | MUST | §1.11 | — |
+| REQ-B1-26 | M3.5 | M3 | MUST | §1.11 | — |
+| REQ-B1-27 | M3.6 | M3 | MUST | §1.11 | — |
+| REQ-B1-28 | M3.4 | M3 | MUST | §1.11 | — |
+| REQ-B1-29 | M1.6b | M1 | MUST | §1.10 | — |
+| REQ-B1-30 | M4a.1 | M4a | MUST | §1.12 | — |
+| REQ-B1-31 | M4a.2 | M4a | MUST | §1.12 | — |
+| REQ-B1-32 | M4a.4 | M4a | MUST | §1.12 | — |
+| REQ-B1-33 | M3.2 | M3 | MUST | §1.13 | — |
+| REQ-B1-34 | M3.1 | M3 | MUST | §1.13 | — |
+| REQ-B1-35 | M3.2 | M3 | MUST | §1.13 | — |
+| REQ-B1-36 | M3.2 | M3 | MUST | §1.8 | — |
+| REQ-B1-37 | M3.1 | M3 | MUST | §1.13 | — |
+| REQ-B1-38 | M4a.5 | M4a | MUST | §1.14 | — |
+| REQ-B1-39 | M4a.6 | M4a | MUST | §1.14 | — |
+| REQ-B1-40 | M4a.5 | M4a | SHOULD | §1.14 | — |
+| REQ-B1-41 | M4a.6 | M4a | SHOULD | §1.14 | — |
+| REQ-B1-42 | M4a.5 | M4a | MUST | §1.14 | — |
+| REQ-B1-43 | M1.1b | M1 | MUST | §1.2 | — |
+| REQ-B1-44 | M1.2a | M1 | MUST | §1.3 | M2.1, M2.2, M3.2, M3.5, M3.7, M4a.1, M4a.5 (chain: M2.2 → M2.1) |
+| REQ-B1-45 | M4c.3a | M4c | MUST | §1.13 | — |
+| REQ-B2-01 | M1.3 | M1 | MUST | §2.1 | — |
+| REQ-B2-02 | M1.3 | M1 | MUST | §2.1 | M2.1, M2.2, M3.5, M3.7, M4a.2, M4a.4, M4a.6 (chain: M2.2 → M2.1) |
+| REQ-B2-03 | M1.3 | M1 | MUST | §2.1 | — |
+| REQ-B2-04 | M3.5 | M3 | MUST | §2.2 | — |
+| REQ-B2-05 | M3.7 | M3 | MUST | §2.3 | — |
+| REQ-B2-06 | M1.3 | M1 | MUST | §2.3 | — |
+| REQ-B2-07 | M0.4 | M0 | MUST | §2.5 | M2.1 |
+| REQ-B2-09 | M0.4 | M0 | MUST | §2.5 | — |
+| REQ-B2-10 | M3.3 | M3 | MUST | §2.5 | — |
+| REQ-B2-12 | M0.4 | M0 | MUST | §2.5 | M1.7 (chain: M1.7 → M1.7b) |
+| REQ-B2-13 | M0.4 | M0 | MUST | §2.5 | M1.3, M3.7 |
+| REQ-B2-14 | M0.4 | M0 | MUST | §2.5 | — |
+| REQ-B2-15 | M0.4 | M0 | MUST | §2.6 | — |
+| REQ-B2-16 | M0.4 | M0 | MUST | §2.7 | — |
+| REQ-B2-17 | M0.4 | M0 | SHOULD | §2.7 | — |
+| REQ-B2-18 | M1.7b | M1 | MUST | §2.8 | — |
+| REQ-B2-19 | M1.7b | M1 | MUST | §2.8 | M2.1, M2.2, M3.5, M3.7, M4a.2, M4a.4, M4a.5 (chain: M2.2 → M2.1) |
+| REQ-B2-20 | M1.7b | M1 | MUST | §2.8 | M3.2 |
+| REQ-B2-21 | M4b.4 | M4b | MUST | §2.9 | — |
+| REQ-B2-22 | M4b.4 | M4b | MUST | §2.9 | — |
+| REQ-B2-23 | M4c.6 | M4c | MUST | §2.9 | — |
+| REQ-B2-24 | M4b.4 | M4b | MUST | §2.14 | — |
+| REQ-B2-25 | M4b.4 | M4b | MUST | §2.14 | — |
+| REQ-B2-26 | M1.5 | M1 | MUST | §2.10 | — |
+| REQ-B2-27 | M3.3 | M3 | MUST | §2.10 | — |
+| REQ-B2-28 | M4b.1 | M4b | MUST | §2.11 | — |
+| REQ-B2-29 | M4b.2 | M4b | MUST | §2.11 | — |
+| REQ-B2-30 | M1.7a | M1 | MUST | §2.12 | — |
+| REQ-B2-31 | M1.7a | M1 | MUST | §2.12 | — |
+| REQ-B2-32 | M4c.5b | M4c | MUST | §2.12 | — |
+| REQ-B2-33 | M3.5 | M3 | MUST | §2.13 | M4a.6, M4b.3, M4b.4 |
+| REQ-B2-34 | M3.5 | M3 | MUST | §2.13 | — |
+| REQ-B2-35 | M3.7 | M3 | SHOULD | §2.13 | — |
+| REQ-B2-36 | M4b.4 | M4b | MUST | §2.9 | — |
+| REQ-B2-37 | M1.3 | M1 | MUST | §2.1 | — |
+| REQ-B2-38 | M3.3 | M3 | MUST | §2.10 | — |
+| REQ-B2-39 | M4b.4 | M4b | SHOULD | §2.9 | — |
+| REQ-B2-40 | M4b.4 | M4b | MAY | §2.9 | — |
+| REQ-B2-41 | M0.8 | M0 | MUST | §2.5 | — |
+| REQ-B2-42 | M1.3 | M1 | MUST | §2.1 | — |
+| REQ-B2-43 | M4b.3 | M4b | SHOULD | §2.14 | — |
+| REQ-B2-44 | M4b.1 | M4b | MUST | §2.11 | — |
+| REQ-C1-01 | M0.1 | M0 | MUST | §3.1 | — |
+| REQ-C1-02 | M0.1 | M0 | MUST | §3.1 | — |
+| REQ-C1-03 | M0.2 | M0 | MUST | §3.2 | — |
+| REQ-C1-04 | M0.2 | M0 | MUST | §3.3 | M0.8 |
+| REQ-C1-05 | M0.8 | M0 | MUST | §3.3 | — |
+| REQ-C1-06 | M1.6a | M1 | MUST | §3.4 | — |
+| REQ-C1-07 | M1.6a | M1 | MUST | §3.4 | — |
+| REQ-C1-08 | M1.7a | M1 | MUST | §3.5 | M3.5 |
+| REQ-C1-09 | M0.4 | M0 | MUST | §3.5 | — |
+| REQ-C1-10 | M0.4 | M0 | MUST | §3.5 | — |
+| REQ-C1-11 | M0.3 | M0 | MUST | §3.8 | — |
+| REQ-C1-13 | M1.7a | M1 | MUST | §3.5 | — |
+| REQ-C1-14 | M1.7b | M1 | MUST | §3.6 | — |
+| REQ-C1-15 | M3.3 | M3 | MUST | §3.9 | — |
+| REQ-C1-16 | M3.1 | M3 | MUST | §3.9 | — |
+| REQ-C1-17 | M4c.5a | M4c | MUST | §3.11 | — |
+| REQ-C1-18 | M4c.5b | M4c | MUST | §3.11 | — |
+| REQ-C1-19 | M4c.10 | M4c | MUST | §3.11 | — |
+| REQ-C1-20 | M0.8 | M0 | MUST | §3.12 | — |
+| REQ-C1-21 | M0.8 | M0 | MUST | §3.12 | — |
+| REQ-C1-22 | M1.2a | M1 | MUST | §3.2 | — |
+| REQ-C1-23 | M1.6b | M1 | MUST | §3.4 | — |
+| REQ-C1-24 | M3.7 | M3 | MUST | §3.9 | — |
+| REQ-C1-25 | M4a.2 | M4a | MUST | §3.9 | — |
+| REQ-C1-26 | M0.2 | M0 | SHOULD | §3.7 | M1.7 (chain: M1.7 → M1.7a) |
+| REQ-C1-27 | M0.2 | M0 | MUST | §3.7 | M3.2, M4a.1 |
+| REQ-C1-29 | M4c.3b | M4c | MUST | §3.13 | — |
+| REQ-C1-30 | M4c.4a | M4c | MUST | §3.1 | — |
+| REQ-C2-01 | M0.1 | M0 | MUST | §5.1 | — |
+| REQ-C2-02 | M1.4 | M1 | MUST | §5.1 | — |
+| REQ-C2-03 | M1.4 | M1 | MUST | §5.2 | — |
+| REQ-C2-04 | M1.4 | M1 | MUST | §5.2 | — |
+| REQ-C2-05 | M1.4 | M1 | MUST | §5.2 | — |
+| REQ-C2-06 | M1.4 | M1 | MUST | §5.2 | — |
+| REQ-C2-07 | M0.8 | M0 | MUST | §5.3 | — |
+| REQ-C2-08 | M1.5 | M1 | MUST | §5.3 | — |
+| REQ-C2-09 | M1.9 | M1 | MUST | §5.3 | M4c.7 |
+| REQ-C2-10 | M1.6b | M1 | MUST | §5.4 | — |
+| REQ-C2-11 | M1.4 | M1 | MUST | §5.1 | M1.6 (chain: M1.6 → M1.6b) |
+| REQ-C2-12 | M1.6a | M1 | MUST | §5.5 | — |
+| REQ-C2-13 | M1.6a | M1 | MUST | §5.6 | — |
+| REQ-C2-14 | M1.6a | M1 | SHOULD | §5.6 | — |
+| REQ-C2-15 | M1.6a | M1 | MUST | §5.6 | — |
+| REQ-C2-16 | M1.5 | M1 | MUST | §5.11 | M1.6 (chain: M1.6 → M1.6a) |
+| REQ-C2-17 | M1.6b | M1 | MUST | §5.7 | — |
+| REQ-C2-18 | M2.1 | M2 | MUST | §5.8 | — |
+| REQ-C2-19 | M1.5 | M1 | MUST | §5.2 | — |
+| REQ-C2-20 | M1.6b | M1 | MUST | §5.7 | — |
+| REQ-C2-21 | M1.1b | M1 | MUST | §5.10 | — |
+| REQ-C2-22 | M3.5 | M3 | MUST | §5.9 | — |
+| REQ-C2-23 | M4c.7 | M4c | SHOULD | §5.12 | — |
+| REQ-C2-24 | M1.5 | M1 | SHOULD | §5.3 | — |
+| REQ-C2-25 | M1.6a | M1 | MUST | §5.7 | — |
+| REQ-C2-26 | M4c.9 | M4c | SHOULD | §5.12 | — |
+| REQ-C2-27 | M0.8 | M0 | MUST | §5.3 | — |
+| REQ-C2-28 | M3.9 | M3 | SHOULD | §5.6 | — |
+| REQ-C2-29 | M1.11 | M1 | MUST | §5.12 | — |
+| REQ-C3-01 | M0.8 | M0 | MUST | §4.2 | — |
+| REQ-C3-02 | M0.5 | M0 | MUST | §4.3 | — |
+| REQ-C3-03 | M0.5 | M0 | MUST | §4.4 | — |
+| REQ-C3-04 | M0.5 | M0 | MUST | §4.5 | — |
+| REQ-C3-05 | M0.5 | M0 | MUST | §4.5 | — |
+| REQ-C3-07 | M0.6 | M0 | MUST | §4.6 | — |
+| REQ-C3-08 | M0.6 | M0 | MUST | §4.6 | — |
+| REQ-C3-09 | M0.6 | M0 | MUST | §4.6 | — |
+| REQ-C3-10 | M0.6 | M0 | MUST | §4.7 | — |
+| REQ-C3-11 | M0.7 | M0 | MUST | §4.8 | M2.1 |
+| REQ-C3-12 | M0.7 | M0 | MUST | §4.9 | — |
+| REQ-C3-13 | M0.4 | M0 | MUST | §4.10 | — |
+| REQ-C3-14 | M0.8 | M0 | MUST | §4.10 | — |
+| REQ-C3-15 | M1.5 | M1 | MUST | §4.12 | — |
+| REQ-C3-16 | M0.8 | M0 | MUST | §4.13 | — |
+| REQ-C3-17 | M0.8 | M0 | MUST | §4.13 | — |
+| REQ-C3-18 | M4c.9 | M4c | MUST | §4.14 | — |
+| REQ-C3-19 | M4c.7 | M4c | MUST | §4.14 | — |
+| REQ-C3-20 | M1.6b | M1 | SHOULD | §4.3 | — |
+| REQ-C3-21 | M0.4 | M0 | SHOULD | §4.5 | — |
+| REQ-C3-24 | M1.7b | M1 | SHOULD | §4.11 | — |
+| REQ-C4-01 | M3.3 | M3 | MUST | §6.1 | — |
+| REQ-C4-02 | M3.3 | M3 | MUST | §6.1 | — |
+| REQ-C4-03 | M3.5 | M3 | MUST | §6.2 | — |
+| REQ-C4-04 | M3.3 | M3 | MUST | §6.2 | — |
+| REQ-C4-05 | M3.5 | M3 | MUST | §6.3 | M3.9 |
+| REQ-C4-06 | M3.3 | M3 | MUST | §6.1 | — |
+| REQ-C4-07 | M3.5 | M3 | MUST | §6.4 | — |
+| REQ-C4-08 | M3.5 | M3 | MUST | §6.5 | — |
+| REQ-C4-09 | M3.6 | M3 | MUST | §6.5 | — |
+| REQ-C4-10 | M3.5 | M3 | MUST | §6.6 | — |
+| REQ-C4-11 | M3.5 | M3 | MUST | §6.6 | — |
+| REQ-C4-12 | M3.6 | M3 | MUST | §6.7 | — |
+| REQ-C4-13 | M3.6 | M3 | MUST | §6.7 | — |
+| REQ-C4-14 | M3.7 | M3 | MUST | §6.8 | — |
+| REQ-C4-15 | M3.7 | M3 | MUST | §6.8 | — |
+| REQ-C4-16 | M3.3 | M3 | MUST | §6.9 | — |
+| REQ-C4-17 | M3.3 | M3 | MUST | §6.9 | — |
+| REQ-C4-18 | M3.3 | M3 | MUST | §6.1 | — |
+| REQ-C4-19 | M3.4 | M3 | MUST | §6.10 | — |
+| REQ-C4-20 | M3.4 | M3 | MUST | §6.10 | — |
+| REQ-C4-21 | M3.4 | M3 | MUST | §6.10 | — |
+| REQ-C4-22 | M4c.6 | M4c | MUST | §6.10 | — |
+| REQ-C4-23 | M3.5 | M3 | MUST | §6.11 | — |
+| REQ-C4-24 | M3.5 | M3 | MUST | §6.11 | — |
+| REQ-C4-25 | M4c.3b | M4c | SHOULD | §6.13 | — |
+| REQ-C4-26 | M3.3 | M3 | MAY | §6.6 | — |
+| REQ-C4-27 | M3.9 | M3 | MUST | §6.13 | — |
+| REQ-C4-28 | M3.6 | M3 | MUST | §6.13 | — |
+| REQ-C4-29 | M4c.6 | M4c | SHOULD | §6.13 | M4c.8 |
+| REQ-C4-31 | M3.5 | M3 | MUST | §6.2 | — |
+| REQ-C4-32 | M3.5 | M3 | MUST | §6.12 | — |
+| REQ-C5-01 | M4a.2 | M4a | MUST | §7.1 | — |
+| REQ-C5-02 | M4a.2 | M4a | MUST | §7.2 | — |
+| REQ-C5-03 | M4a.2 | M4a | MUST | §7.2 | — |
+| REQ-C5-04 | M4a.1 | M4a | MUST | §7.3 | — |
+| REQ-C5-05 | M4a.1 | M4a | MUST | §7.3 | — |
+| REQ-C5-06 | M4a.2 | M4a | MUST | §7.1 | — |
+| REQ-C5-07 | M4a.1 | M4a | MUST | §7.1 | — |
+| REQ-C5-08 | M4a.1 | M4a | MUST | §7.4 | — |
+| REQ-C5-09 | M4a.4 | M4a | MUST | §7.5 | — |
+| REQ-C5-10 | M4a.4 | M4a | MUST | §7.5 | — |
+| REQ-C5-11 | M4a.4 | M4a | MUST | §7.5 | — |
+| REQ-C5-12 | M4a.4 | M4a | MUST | §7.4 | — |
+| REQ-C5-13 | M4a.3 | M4a | MUST | §7.6 | — |
+| REQ-C5-14 | M4a.3 | M4a | MUST | §7.6 | — |
+| REQ-C5-15 | M4a.2 | M4a | MUST | §7.7 | — |
+| REQ-C5-16 | M4a.1 | M4a | MUST | §7.3 | — |
+| REQ-C5-17 | M4a.2 | M4a | SHOULD | §7.8 | M4c.3 (chain: M4c.3 → M4c.3b) |
+| REQ-C5-19 | M4a.5 | M4a | MUST | §7.9 | — |
+| REQ-C5-20 | M4a.5 | M4a | MUST | §7.9 | — |
+| REQ-C5-21 | M4a.5 | M4a | SHOULD | §7.9 | — |
+| REQ-C5-22 | M4a.5 | M4a | MUST | §7.9 | — |
+| REQ-C5-23 | M4a.5 | M4a | MUST | §7.10 | — |
+| REQ-C5-24 | M4a.5 | M4a | MUST | §7.10 | — |
+| REQ-C5-25 | M4a.6 | M4a | MUST | §7.11 | — |
+| REQ-C5-26 | M4a.6 | M4a | MUST | §7.11 | — |
+| REQ-C5-27 | M4a.5 | M4a | MUST | §7.10 | — |
+| REQ-C5-28 | M4a.6 | M4a | MUST | §7.12 | — |
+| REQ-C5-29 | M4a.5 | M4a | MUST | §7.13 | — |
+| REQ-C5-30 | M4c.7 | M4c | SHOULD | §7.13 | — |
+| REQ-C5-31 | M4a.6 | M4a | SHOULD | §7.10 | — |
+| REQ-C6-01 | M4b.1 | M4b | MUST | §8.1 | — |
+| REQ-C6-02 | M4b.1 | M4b | MUST | §8.1 | — |
+| REQ-C6-03 | M4b.1 | M4b | MUST | §8.1 | — |
+| REQ-C6-04 | M4b.1 | M4b | MUST | §8.1 | — |
+| REQ-C6-05 | M4b.1 | M4b | MUST | §8.1 | — |
+| REQ-C6-06 | M4b.2 | M4b | MUST | §8.2 | — |
+| REQ-C6-07 | M4b.2 | M4b | MUST | §8.2 | — |
+| REQ-C6-08 | M4b.2 | M4b | MUST | §8.2 | — |
+| REQ-C6-09 | M1.2a | M1 | MUST | §8.3 | — |
+| REQ-C6-10 | M1.2a | M1 | MUST | §8.3 | — |
+| REQ-C6-11 | M4b.2 | M4b | MUST | §8.3 | — |
+| REQ-C6-12 | M1.2a | M1 | MUST | §8.3 | — |
+| REQ-C6-13 | M4b.4 | M4b | SHOULD | §8.4 | — |
+| REQ-C6-14 | M4b.4 | M4b | MUST | §8.4 | — |
+| REQ-C6-15 | M1.2b | M1 | MUST | §8.4 | — |
+| REQ-C6-16 | M1.2a | M1 | MUST | §8.5 | — |
+| REQ-C6-17 | M1.2b | M1 | MUST | §8.5 | — |
+| REQ-C6-18 | M1.2b | M1 | MUST | §8.5 | — |
+| REQ-C6-19 | M3.1 | M3 | MUST | §8.6 | — |
+| REQ-C6-20 | M3.1 | M3 | MUST | §8.6 | — |
+| REQ-C6-21 | M3.1 | M3 | MUST | §8.6 | — |
+| REQ-C6-22 | M1.1a | M1 | MUST | §8.6 | M3.1, M4a.5 |
+| REQ-C6-23 | M3.2 | M3 | MUST | §8.7 | — |
+| REQ-C6-24 | M4b.2 | M4b | MUST | §8.11 | — |
+| REQ-C6-25 | M4b.3 | M4b | MUST | §8.9 | — |
+| REQ-C6-26 | M4b.3 | M4b | MUST | §8.9 | — |
+| REQ-C6-27 | M4b.4 | M4b | MUST | §8.10 | — |
+| REQ-C6-28 | M4b.4 | M4b | MUST | §8.10 | — |
+| REQ-C6-29 | M4b.3 | M4b | MUST | §8.8 | — |
+| REQ-C6-30 | M4b.3 | M4b | SHOULD | §8.8 | — |
+| REQ-C6-31 | M4b.4 | M4b | MUST | §8.12 | — |
+| REQ-C6-32 | M4c.3b | M4c | MUST | §8.12 | — |
+| REQ-C6-33 | M4b.2 | M4b | MUST | §8.13 | — |
+| REQ-D1-01 | M4c.1 | M4c | MUST | §9.1 | — |
+| REQ-D1-02 | M4c.1 | M4c | MUST | §9.2 | — |
+| REQ-D1-03 | M4c.2 | M4c | MUST | §9.2 | M4c.10 |
+| REQ-D1-04 | M3.3 | M3 | MUST | §9.2 | — |
+| REQ-D1-05 | M4c.1 | M4c | MUST | §9.1 | M4c.10 |
+| REQ-D1-06 | M4c.1 | M4c | MUST | §9.4 | — |
+| REQ-D1-08 | M4c.10 | M4c | MUST | §9.4 | — |
+| REQ-D1-09 | M3.3 | M3 | MUST | §9.7 | — |
+| REQ-D1-10 | M4c.10 | M4c | MUST | §9.3 | — |
+| REQ-D1-13 | M3.6 | M3 | MUST | §9.5 | — |
+| REQ-D1-14 | M4c.4a | M4c | MUST | §9.5 | — |
+| REQ-D1-15 | M4c.3a | M4c | MUST | §9.8 | — |
+| REQ-D1-16 | M4c.4b | M4c | MUST | §9.9 | M4c.10 |
+| REQ-D1-17 | M4c.1 | M4c | MUST | §9.9 | M4c.10 |
+| REQ-D1-18 | M4c.1 | M4c | MUST | §9.9 | — |
+| REQ-D1-19 | M4c.4b | M4c | MUST | §9.9 | — |
+| REQ-D1-20 | M0.2 | M0 | MUST | §9.9 | — |
+| REQ-D1-21 | M4c.1 | M4c | MUST | §9.10 | M4c.10 |
+| REQ-D1-22 | M4c.5b | M4c | MUST | §9.10 | — |
+| REQ-D1-23 | M4c.5b | M4c | MUST | §9.10 | M4c.10 |
+| REQ-D1-24 | M4c.3a | M4c | MUST | §9.11 | — |
+| REQ-D1-25 | M4c.1 | M4c | MUST | §9.11 | — |
+| REQ-D1-26 | M4c.3a | M4c | MUST | §9.11 | — |
+| REQ-D1-27 | M4c.3b | M4c | MUST | §9.11 | — |
+| REQ-D1-28 | M4c.3a | M4c | MUST | §9.12 | M4c.10 |
+| REQ-D1-29 | M4c.3a | M4c | SHOULD | §9.12 | — |
+| REQ-D1-30 | M4c.6 | M4c | MUST | §9.12 | — |
+| REQ-D1-31 | M4c.6 | M4c | MUST | §9.13 | — |
+| REQ-D1-32 | M4c.6 | M4c | MUST | §9.13 | — |
+| REQ-D1-33 | M4c.6 | M4c | SHOULD | §9.2 | M4c.7 |
+| REQ-D2-01 | M0.1 | M0 | MUST | §10.1 | — |
+| REQ-D2-02 | M3.4 | M3 | MUST | §10.5 | — |
+| REQ-D2-03 | M1.5 | M1 | MUST | §10.4 | M1.6 (chain: M1.6 → M1.6a) |
+| REQ-D2-04 | M3.1 | M3 | SHOULD | §10.4 | — |
+| REQ-D2-05 | M3.1 | M3 | MUST | §10.5 | — |
+| REQ-D2-06 | M4c.1 | M4c | MUST | §10.5 | — |
+| REQ-D2-07 | M4c.8 | M4c | MUST | §10.1 | — |
+| REQ-D2-08 | M4c.3b | M4c | MUST | §10.2 | — |
+| REQ-D2-09 | M4c.6 | M4c | MUST | §10.2 | — |
+| REQ-D2-10 | M1.6b | M1 | MUST | §10.5 | — |
+| REQ-D2-11 | M4c.6 | M4c | SHOULD | §10.5 | M4c.8 |
+| REQ-D2-12 | M4c.6 | M4c | MUST | §10.4 | — |
+| REQ-D3-01 | M1.9 | M1 | MUST | §10.6 | — |
+| REQ-D3-02 | M0.9 | M0 | MUST | §10.6 | — |
+| REQ-D3-03 | M1.8b | M1 | MUST | §10.7 | M1.9, M3.9 |
+| REQ-D3-04 | M0.9 | M0 | MUST | §10.6 | — |
+| REQ-D3-05 | M0.9 | M0 | MUST | §10.7 | — |
+| REQ-D3-06 | M1.8b | M1 | MUST | §10.8 | — |
+| REQ-D3-07 | M1.8a | M1 | MUST | §10.8 | — |
+| REQ-D3-08 | M0.9 | M0 | MUST | §10.15 | — |
+| REQ-D3-09 | M1.8a | M1 | MUST | §10.8 | — |
+| REQ-D3-10 | M1.9 | M1 | MUST | §10.8 | — |
+| REQ-D3-11 | M3.9 | M3 | MUST | §10.10 | — |
+| REQ-D3-12 | M1.8a | M1 | MUST | §10.8 | — |
+| REQ-D3-13 | M3.9 | M3 | MUST | §10.9 | — |
+| REQ-D3-14 | M1.9 | M1 | MUST | §10.9 | M4c.7 |
+| REQ-D3-15 | M1.9 | M1 | SHOULD | §10.9 | — |
+| REQ-D3-16 | M3.9 | M3 | MUST | §10.10 | — |
+| REQ-D3-17 | M4c.7 | M4c | MUST | §10.10 | — |
+| REQ-D3-18 | M3.8 | M3 | MUST | §10.10 | — |
+| REQ-D3-19 | M3.8 | M3 | SHOULD | §10.10 | — |
+| REQ-D3-20 | M0.9 | M0 | MUST | §10.11 | — |
+| REQ-D3-21 | M1.10 | M1 | MUST | §10.12 | — |
+| REQ-D3-22 | M1.10 | M1 | MUST | §10.12 | — |
+| REQ-D3-23 | M3.8 | M3 | MUST | §10.12 | — |
+| REQ-D3-24 | M1.10 | M1 | SHOULD | §10.12 | — |
+| REQ-D3-25 | M4c.7 | M4c | MUST | §10.13 | — |
+| REQ-D3-26 | M0.9 | M0 | MUST | §10.14 | — |
+| REQ-D3-27 | M4c.8 | M4c | MAY | §10.7 | — |
+| REQ-D3-29 | M4c.9 | M4c | SHOULD | §10.14 | — |
+| REQ-D3-30 | M3.8 | M3 | MUST | §10.14 | — |
+| REQ-E1-02 | M0.1 | M0 | MUST | §11.3 | — |
+| REQ-E1-03 | M0.1 | M0 | MUST | §11.4 | — |
+| REQ-E1-04 | M0.2 | M0 | MUST | §11.4 | — |
+| REQ-E1-05 | M0.5 | M0 | MUST | §11.4 | — |
+| REQ-E1-06 | M0.8 | M0 | MUST | §11.4 | — |
+| REQ-E1-07 | M1.1b | M1 | MUST | §11.5 | — |
+| REQ-E1-08 | M1.3 | M1 | MUST | §11.5 | — |
+| REQ-E1-09 | M0.1 | M0 | MUST | §11.6 | — |
+| REQ-E1-10 | M0.1 | M0 | SHOULD | §11.6 | — |
+| REQ-E1-14 | M4c.3b | M4c | MUST | §11.11 | M4c.7 |
+| REQ-E1-15 | M0.8 | M0 | MUST | §11.12 | — |
+| REQ-E1-17 | M1.3 | M1 | MUST | §11.5 | — |
+| REQ-E1-18 | M0.2 | M0 | MUST | §11.7 | — |
+| REQ-E1-19 | M4c.6 | M4c | MUST | §11.13 | — |
+| REQ-E1-20 | M1.8a | M1 | SHOULD | §11.4 | — |
+| REQ-E1-21 | M0.1 | M0 | MUST | §11.3 | — |
+| REQ-E1-22 | M4c.8 | M4c | MUST | §11.11 | — |
+| REQ-F1-01 | M4c.10 | M4c | MUST | §9.3 | — |
+| REQ-F1-02 | M4c.4a | M4c | MUST | §9.5 | — |
+| REQ-F1-03 | M4c.4a | M4c | MUST | §9.3 | M4c.10 |
+| REQ-F1-04 | M4c.4a | M4c | MUST | §9.3 | M4c.10 |
+| REQ-F1-05 | M4c.4a | M4c | MUST | §9.4 | M4c.10 |
+| REQ-F1-06 | M4c.4a | M4c | MUST | §9.4 | M4c.10 |
+| REQ-F1-07 | M4c.4a | M4c | MUST | §9.4 | — |
+| REQ-F1-08 | M1.2a | M1 | MUST | §9.6 | — |
+| REQ-F1-09 | M1.2b | M1 | MUST | §9.6 | — |
+| REQ-F1-10 | M1.2b | M1 | SHOULD | §9.6 | — |
+| REQ-F1-11 | M4c.10 | M4c | MUST | §9.4 | — |
+| REQ-F1-12 | M1.2b | M1 | MUST | §9.6 | — |
+| REQ-F1-13 | M3.6 | M3 | MUST | §9.5 | — |
+| REQ-F1-14 | M4c.4a | M4c | MUST | §9.5 | — |
+| REQ-F1-15 | M4c.4a | M4c | MUST | §9.5 | — |
+| REQ-F1-16 | M4c.4a | M4c | SHOULD | §9.5 | — |
+| REQ-F1-17 | M4c.4a | M4c | MUST | §9.7 | M4c.10 |
+| REQ-F1-19 | M4c.4a | M4c | MUST | §9.6 | — |
+| REQ-F1-22 | M4c.4a | M4c | MUST | §9.11 | — |
+| REQ-F1-23 | M4c.6 | M4c | MUST | §9.13 | — |
+| REQ-F1-24 | M4c.6 | M4c | MUST | §9.14 | — |
+| REQ-F1-25 | M4c.7 | M4c | MUST | §9.6 | — |
+| REQ-F2-01 | M0.2 | M0 | MUST | §3.2 | — |
+| REQ-F2-02 | M0.2 | M0 | MUST | §3.2 | — |
+| REQ-F2-03 | M1.4 | M1 | MUST | §3.5 | — |
+| REQ-F2-04 | M1.7a | M1 | MUST | §3.6 | — |
+| REQ-F2-05 | M1.7a | M1 | MUST | §3.6 | — |
+| REQ-F2-06 | M1.7a | M1 | MUST | §3.2 | — |
+| REQ-F2-07 | M1.7b | M1 | MUST | §3.6 | — |
+| REQ-F2-08 | M1.7b | M1 | MUST | §3.6 | — |
+| REQ-F2-09 | M3.2 | M3 | MUST | §3.9 | — |
+| REQ-F2-10 | M1.7a | M1 | MUST | §3.6 | — |
+| REQ-F2-11 | M1.2a | M1 | MUST | §3.9 | — |
+| REQ-F2-12 | M4c.5b | M4c | MUST | §3.11 | — |
+| REQ-F2-13 | M1.4 | M1 | MUST | §3.10 | M4a.2 |
+| REQ-F2-15 | M0.2 | M0 | SHOULD | §3.2 | — |
+| REQ-F2-16 | M1.7a | M1 | MUST | §3.5 | — |
+| REQ-F2-17 | M1.7a | M1 | MUST | §3.5 | — |
+| REQ-F3-01 | M3.4 | M3 | MUST | §10.5 | — |
+| REQ-F3-02 | M3.1 | M3 | MUST | §10.5 | — |
+| REQ-F3-03 | M1.7a | M1 | MUST | §10.2 | M2.1, M2.2, M3.5, M3.7, M4a.2 (chain: M2.2 → M2.1) |
+| REQ-F3-04 | M4c.6 | M4c | SHOULD | §10.2 | — |
+| REQ-F3-05 | M3.4 | M3 | MUST | §10.4 | — |
+| REQ-F3-06 | M4c.2 | M4c | MUST | §10.5 | — |
+| REQ-F3-07 | M4c.1 | M4c | MUST | §10.5 | — |
+| REQ-F3-08 | M0.9 | M0 | MUST | §10.6 | — |
+| REQ-F3-09 | M1.9 | M1 | MUST | §10.8 | — |
+| REQ-F3-10 | M1.9 | M1 | MUST | §10.8 | — |
+| REQ-F3-11 | M1.9 | M1 | MUST | §10.8 | — |
+| REQ-F3-12 | M3.9 | M3 | MUST | §10.9 | — |
+| REQ-F3-13 | M3.8 | M3 | MUST | §10.10 | — |
+| REQ-F3-14 | M3.8 | M3 | MUST | §10.10 | — |
+| REQ-F3-15 | M3.8 | M3 | MUST | §10.10 | — |
+| REQ-F3-16 | M1.8a | M1 | MUST | §10.15 | — |
+| REQ-F3-17 | M0.9 | M0 | MUST | §10.15 | — |
+| REQ-F3-18 | M3.8 | M3 | MUST | §10.14 | — |
+| REQ-F3-19 | M1.9 | M1 | MUST | §10.8 | — |
+
+## Spec amendments applied
+(none — no amendment has been approved. The candidate late-closing clauses awaiting the
+operator's words are listed under `## Decomposition decisions`.)
+
+## Decomposition decisions
+
+### Parameters and inputs
+- Run line, from `docs/decomposition-prompt.md` (= spec §11.10): `spec=docs/episteme-search-spec.md
+  build_name=episteme-search dispatch_target=headless granularity=balanced mode=seed tail=full
+  sequence_prefix=true ledger=true tickets_dir=docs/tickets`, with the `req_id_pattern` above.
+- `build-memory init` ran in committed mode; nothing pre-existing was overwritten.
+- No operator pre-authorization was given at planning time; GATE DECISIONS holds no rows.
+
+### Partition
+1. **balanced = §11.2's seams, cut at the ceiling:** §11.2's 50 runnable seams and the skeleton
+   M4c.8, none of the ten ⊕ merges applied as `coarse` would, then cut at the ceiling (Ceiling and
+   run-time cuts, below): eight seams in two halves (M4c.4 at seed, M1.1, M1.2, M1.6, M1.7, M1.8,
+   M4c.3 and M4c.5 at the Phase-4 adversarial review) and one merge, M2.1 with M2.2. 451 ids over
+   57 runnable tickets is about 7.9 a ticket, Q-82's "about 8".
+2. **One split: M4c.4 → M4c.4a (edge) then M4c.4b (release path),** which §11.2 invites. M4c.4a
+   takes REQ-C1-30, D1-14, F1-02 to -07, F1-14 to -17, F1-19 and F1-22 (proxy and certificates,
+   GCP and host firewall, sysctls and boot order, shaper and ceiling, `es-edge`, edge alerts,
+   Compose networks); M4c.4b takes REQ-D1-16 and D1-19 (`deploy.yml`, `es-deploy`, `images`
+   push by digest on `main` with `release.json`, the probe script). The edge goes first because
+   the release path consumes it (`es-deploy`'s Compose test relies on Caddy's hold and health
+   check, REQ-D1-14; the probe runs through the proxy and the staging-CA switch, REQ-F1-04): a
+   producer-to-consumer cut that shares no implicit decision. With the cuts and the merge of
+   decision 1 the chain has 86 rows, not §11.2's 79. The spec's "before M4c.4" landing barrier applies before M4c.4a; "`images` …
+   from M4c.4 also every merge to `main`" (§11.6) is M4c.4b's.
+3. **Agentic seams stay single tickets.** In M1.9 and M3.9, H5 and H7 are gate-status items
+   inside the ticket (two passes), not cuts. M1.11 stays a separate `ag` ticket after M1.6b (one
+   throwaway VM under H20); M4c.10 and M4c.7 stay separate `ag` tickets after H18 and H19.
+   Merging any of them into a `d` seam would mix deterministic and operator-time acceptance.
+4. **Order = §11.2's row order:** M1.11 between M1.6b and M1.7a; M4c.9, M4c.10, M4c.7 after
+   M4c.6; each pair of halves in its seam's slot, first half first; the merged M2.1 in M2.1's slot; the skeleton M4c.8 after GATE-G3 (with H17 between), then
+   the tail.
+5. **HUMAN placement:** each marker immediately before the first row it blocks, within §11.8's
+   "When". H3 depends on M1.3 (its audited `policy set` writes `voyage_training_opt_out_at`) and
+   on M1.8b (its `es-eval s1 create` makes the evaluation database), so H3 follows M1.8b. H13
+   sits at M4b entry (lead time; blocks only GATE-G3). H14 follows M4b.4. H11, H12 and H15 sit
+   just before H18; H18 after M4c.9; H19 after M4c.10; H17 after GATE-G3. H5 and H7 trigger on
+   pass 1 of M1.9 and M3.9, so their `Depends on` is empty and their Scheduled field names that
+   trigger.
+6. **Gates (§11.9):** GATE-G1 after M1.10 (the last M1 row), GATE-G2 after M3.9, GATE-G3 after
+   M4c.7 (the M4c exit is "the readout of GATE-G3 is complete"; REQ-E1-14 closes at M4c.7). Each
+   gate depends on the HUMAN rows that block it.
+7. **Coverage** (checked by script against `requirements.csv`, re-checked at assembly): each of
+   the 451 ticket-stage ids sits in exactly one row of its own stage — M0 86, M1 122, M2 5, M3
+   86, M4a 41, M4b 33, M4c 78. The 18 `spec` and 14 void ids sit in no row.
+8. **Late-closing clauses:** the 46 clauses of §11.1 keep their id's seam; each closing contract
+   names the earlier ids whose clause it discharges (index, last column, with the chain row that
+   closes a split seam's clause in brackets). Clauses found later are tabled below, one row per
+   closing contract.
+9. **Depends on** lists logical prerequisites only, every entry backward. Contract authors added
+   four backward dependencies, order unchanged: M3.7 on M3.6 (summary lease, Claude slot, 30 s
+   deadline); M4c.3a on M4c.2 (control-file reader, `variable_month` cut); M4c.5b on M4c.4b
+   (`es-deploy`'s step-4 user-state hook); M4c.9 on M4c.6 (REQ-D3-29: RB-9 cites the replay
+   report). The Phase-4 adversarial review added HUMAN-H3 on M1.8b and M3.8 on M1.8a. The
+   contracts carry them; every entry points backward.
+10. **Run-line flags.** Most rows carry none. M4a.1 to M4b.4 carry `autonomous=true`, which is
+    `implement-spec`'s default and changes nothing; M4c.10 and M4c.7 carry `autonomous=false`
+    (live, operator-gated, with listed production mutations); the tail rows carry the template's
+    flags. Run-time autonomy is `orchestrate-build`'s (`autonomy:` in the ledger).
+11. **Markers** add three lines to the build-memory templates: `Depends on:`, `Sequence: NN of 86`
+    and `Source:`; each also names the earlier owners of the decisions it touches.
+
+### Tail (tail=full)
+The line `tail=full` requires, quoted from §11.10: "REC.1 reads live state (the deployed service's alerts, uptime check, last restore drill and budget configuration), because the chain ends in a public deploy. REC.2 reads committed state only. REC.3 reads Episteme-r2 at a pinned commit for E-1 to E-7."
+
+Departures from the tail templates, by design:
+
+- **CAP.2** is `Live stage: offline-only`, not operator-gated: the binding "Money" constraint lets
+  only `ag` seams call vendors or spend, so CAP.2 runs the composed path on Compose with the fakes
+  and, for production, cites the GATE-G3 readout and the operator's latest `es-probe` record
+  (Part 09 §9.9: the operator runs the probe, on the VM).
+- **REC.1** is `operator-gated: $0`: read-only reads of the four live items in the line above,
+  under the operator's login or from reads the operator exports; a read it cannot make is left
+  out or recorded as an OPEN D-row (owner: the operator).
+- **REC.2:** the spec has no ADR appendix, so BM-ADR-04 does not apply; each ADR is
+  dispositioned against Appendix B (decision register). Amendments are made only in
+  `docs/spec_src/`, then `BUILD.sh` and `check_spec.py`, and only where the operator ticked them.
+- **REC.3** records who merged by role, not by name (K13); reads Episteme-r2 at one pinned sha
+  with its read date, compares it with §11.12's commit, gives one row per item E-1 to E-7, states
+  whether the §1.15 catalog diff §11.12 requires has been done, and writes nothing to Episteme-r2.
+- **ticket_count** in the tail is "57 runnable implement-spec tickets" (M0.1 to M4c.7 with the
+  cuts and merge of Partition 1; the skeleton M4c.8 apart); `last_ticket` is M4c.7. CAP.1 does not wait for M4c.8.
+- **Probe freshness (BM-TAIL-04).** The probe is run only by the operator, so each tail row that
+  states production state (CAP.1, REC.1, GATE-ACCEPT) needs an operator probe record no older
+  than 24 h at its commit; otherwise the statement is left out. A D-row written in the tail never
+  names GATE-G3 (the validator fails an OPEN row naming a PASSED gate).
+
+### Phase-4 review record (assembly-time)
+Mechanical checks made from disk while assembling this manifest, by the assembling session (not
+an independent fresh-context critique; one that runs later appends its findings here):
+
+- **Coverage:** every id of `requirements.csv` is in the index above or in the `spec`/withdrawn
+  lists; each ticket's "Requirement IDs to satisfy and stamp" section equals its plan row; no
+  id is owned twice; every owner is in its id's stage.
+- **Stamp sections:** in M2.1 and M2.2 (since merged), M3.1, M3.2, M3.5, M3.6, M3.7 and M3.9 the line naming the
+  clauses discharged for other tickets' ids sat inside the stamp section; at assembly it was moved,
+  text unchanged, under its own heading "Clauses discharged here", as the other stages' contracts
+  already do, so each stamp section equals its plan row and the literal index check runs clean.
+- **Ordering:** 86 rows, filename prefixes 01 to 86 in chain order; every `Depends on` points
+  backward (validator); no cycle.
+- **Verbatim:** the §11.9 gate block, the I-1 to I-16 table, the out-of-scope table and the tail
+  line are cut from `docs/spec_src/` and asserted present byte for byte in the built spec.
+- **Fragmented decisions found and ruled here:** the host-pinned client (M0.5 against M1.5),
+  ruling (a); the vendor-block setter (M3.3, proved by M4c.6), ruling (c).
+- **Orphan seams found and assigned here:** the M1 and M3 exit reports (no contract wrote them)
+  and the M2 report, assigned under Stage barriers.
+- **Over-factoring:** none merged. The ten ⊕ merges are §11.2's `coarse` merges; at `balanced`
+  none is applied (Partition, decision 1).
+- **Overflow:** at assembly, recorded as proposed run-time splits; replaced by the ceiling at the
+  Phase-4 adversarial review (below).
+
+### Phase-4 adversarial review
+A fresh-context adversarial review of the seeded plan raised eleven findings, d-01 to d-11. None
+needed the operator. Each was fixed in the contracts, the chain and this manifest, before any
+ticket ran, so no contract carries an `> Amended` note for them. Dispositions:
+
+- **d-01, ceiling and splits: fixed.** The ceiling below replaces the soft ceiling and the table of
+  proposed splits. Seven seams over it were cut at seed (M1.1, M1.2, M1.6, M1.7, M1.8, M4c.3,
+  M4c.5), each producer first, the first half owning the shared type. Every `Size budget` line is
+  restated against the ceiling, and the cuts that stay run-time cuts are labelled as such.
+- **d-02, owner of `config/quotas.toml`: fixed.** M0.2 owns the file with all of §10.5's tables
+  and its one loader (deliverable 10, AC 14). M3.1 is narrowed to plan selection, M3.4 reads
+  `[budgets]`, and M1.2a, M1.2b, M1.5, M1.6b, M4a.1, M4b.1 and M4c.2 read through the loader.
+- **d-03, owner of the secret-file reader: fixed.** M1.2a owns the in-process reader and its path
+  convention (deliverable 7, AC-9). M1.5, M3.3, M4a.1, M4a.2, M4b.1 and M4c.4b read through it,
+  and M4c.3a's host side matches its paths through a shared path table.
+- **d-04, rulings and Load lines: fixed.** Ruling (a) is M1.5's AC-11. Ruling (c) is M4c.6's
+  deliverable 6 and its AC: M4c.6 proves M3.3's setter and adds none. Every runnable contract's
+  Load line now names § Phase gates & ownership notes.
+- **d-05, opt-out key and policy path: fixed.** M1.3's key registry includes
+  `voyage_training_opt_out_at` (AC-12). M3.7 is narrowed to REQ-B2-05's cross-key proof on M1.3's
+  path.
+- **d-06, summary-validity read: fixed.** M2.1 owns the one read. M1.3's conditional ownership is
+  removed, and M3.7 reuses M2.1's read.
+- **d-07, exit reports: fixed.** M1.10 (AC-7), M2.1 (AC12) and M3.9 pass 2 (AC12) write their
+  stage exit reports in M0.9's form, citing M1.3's coverage file. The "amended before dispatch"
+  stop-gap is gone.
+- **d-08, late-closing ACs and discharge lines: fixed.** The found-later table below has one row
+  per closing contract (61 rows). Each closer carries an AC naming the id, plus a discharge line
+  "opened by <opener> (`D-<opener>-<n>`, kind H)". A script found no gaps. The table still waits
+  for the operator's words (Open problems, 1).
+- **d-09, landing barriers: fixed.** M1.1a, M2.1, M3.1, M4a.1, M4a.3, M4b.1 and M4c.1 carry the
+  previous stage's landing barrier in their `Gate status` and gate cell.
+- **d-10, M2.1 and M2.2: fixed by merge.** They share five ids, one endpoint family and one stage,
+  and §11.2 lists this merge itself (`d ⊕ M2.2`). The merged M2.1 (≤ 1,300 lines) owns the M2
+  exit report and closes REQ-D3-15's similar P@5.
+- **d-11, H3, M1.8 and M1.9 ordering: fixed (option A).** M1.8b's tool creates the evaluation
+  database before H3 writes the date. H3 depends on M1.3 and M1.8b. `es-eval s1 create` is
+  idempotent, never resets `policy_config` and stops before embedding while the date is unset.
+  M1.9 pass 1 creates or verifies the database, confirms H3's date, then builds and embeds.
+
+Conscious tradeoffs:
+
+- **More runs.** The ceiling adds eight runs, each with a fixed cost (Load, gap analysis, pull
+  request). This is accepted because every cut seam was over the line limit at seed, and a
+  run-time split costs more.
+- **A different M1.2 cut.** The cut differs from the assembly-time proposal. The secret reader and
+  `client_ip` sit with authentication in M1.2a, next to their first consumers. Revocation and
+  redaction sit with the throttles in M1.2b.
+- **One merge.** Merging M2.1 and M2.2 departs from `balanced`'s "no ⊕ merges". §11.2 lists the
+  merge, and the merged ticket is far under the ceiling.
+- **M0.2 owns a file it does not read.** M0.2 owns `config/quotas.toml` but reads none of its
+  keys. The file is §10.5's single home, and M0.2 is the first ticket that writes configuration;
+  M1.2a is the first reader.
+
+### Ceiling and run-time cuts
+**The ceiling.** A runnable ticket fits one fresh headless run only if both limits hold:
+
+- its `Size budget` is at most 2,000 changed lines, excluding generated files and fixtures;
+- its estimated working set is at most 90k tokens. The estimate is the spec slice its Load line
+  names, plus 25 tokens per changed line.
+
+A seam over either limit is cut at seed at its next-weakest seam, producer first. Every runnable
+contract's `Size budget` line states its working-set figure. The largest after the cuts are M1.5
+(≈ 83k), M0.8 (≈ 82k), M4a.2 (≈ 81k), M4b.4 (≈ 80k, at 2,000 lines) and M3.5 (≈ 77k).
+
+Cuts and the merge applied at seed:
+
+| §11.2 seam | budget before | chain rows now (changed lines) | the first row owns |
+|---|---|---|---|
+| M1.1 | 2,400 | M1.1a framework, registry, problems, versions (1,300) → M1.1b OpenAPI, snapshots, contract suite (1,200) | the registry, hook points and envelopes |
+| M1.2 | 2,400 | M1.2a 0002, keys, authentication, scopes, client IP, secret reader (1,300) → M1.2b L1b, L2, GCRA, revocation, redaction (1,100) | the authentication outcome, `client_ip`, `config/edge.toml` |
+| M1.6 | 2,800 | M1.6a pipeline, fusion, rerank (1,300) → M1.6b frozen sets, cursors, EP-01, EP-07 (1,500) | the result type |
+| M1.7 | 2,200 | M1.7a predicates, window, retention (1,300) → M1.7b suppressions, purge, put-back (1,000) | the purge call pattern and the `retention` step list |
+| M1.8 | 2,600 | M1.8a vendor layer and guards (1,100) → M1.8b database create, S1, golden, pool, metric tools (1,600) | the clients, payload audit and vendor-pass gate |
+| M4c.3 | 2,400 | M4c.3a bootstrap, host secrets, health, logs (1,300) → M4c.3b ops check, alerts, graduation (1,200) | the request line, `/healthz`, the uptime check |
+| M4c.4 | (at seed) | M4c.4a edge → M4c.4b release path (Partition 2) | the Caddy, nftables and `es-edge` configuration |
+| M4c.5 | 2,600 | M4c.5a safety records (1,100) → M4c.5b restore gate, user state, drills (1,500) | the store port and the record |
+| M2.1 ⊕ M2.2 | two rows | M2.1 (≤ 1,300) | — |
+
+These run-time cuts remain. They are not applied: each ticket is within the ceiling at seed, and a
+cut is made only if a run still overflows, through `decompose-spec mode=extend` before the ticket
+starts, recorded under `## Plan extensions`. Each contract's Notes hold the id lists.
+
+| ticket | budget (changed lines) | working set | run-time cut |
+|---|---|---|---|
+| M0.4 | 1,800 | ≈ 70k | rights resolution → registry (the loader's re-resolution calls the resolver) |
+| M0.5 | 1,500 | ≈ 50k | fixture tooling → S1–S3 and P2 |
+| M0.8 | 1,900 | ≈ 82k | pipeline core → embedding stage and fakes |
+| M3.3 | 1,400 | ≈ 72k | `es/llm`, builder boundary, prompt v1, cap loop, pinned client, FakeClaude → reserve and settle, outcomes, `spend_sweep`, vendor block |
+| M3.5 | 1,600 | ≈ 77k | retrieval, pack, abstain (owns the pack type) → protocol, gate, refusals, labels, injection, privacy, EP-06 route |
+| M3.8 | 1,200 | ≈ 45k | AC1–AC4 (deterministic checks, replay) → AC5–AC8 (labeling, judge, estimator, ledger) |
+| M4b.4 | 2,000 | ≈ 80k | legal surface and RB-12 → leaked keys, command sweep, M4b exit |
+| M4c.4a | 2,000 | ≈ 73k | proxy and TLS → host network |
+| CAP.1 | 150 + records | ≈ 10k | by requirement family, CAP.1 keeping the matrix columns |
+| CAP.3 | 800 | ≈ 20k | scoped `80a_` inserts if the routed closures exceed the budget |
+
+### Late-closing clauses not in §11.1 (operator decision; not applied)
+Contract authors found acceptance clauses that only a later ticket can show and that §11.1's
+table does not list. §11.1: "A clause found later joins it under `## Spec amendments applied`."
+None is applied without the operator's words. Until a line is approved, each opener opens one
+kind-H D-row per closing ticket (`D-<opener>-<n>`), and each closer's contract carries an AC naming
+the id and a discharge line that flips that row to DONE (Phase-4 adversarial review, d-08). One row
+per closing contract. **Gate hazard:** a
+D-row whose closing ticket comes after its stage's gate holds that gate shut under §11.9 (marked
+below). Recommendation: the operator approves the whole table as one `## Spec amendments
+applied` line before M0.2 runs, or rules row by row.
+
+| id(s) | clause, as the contracts name it | opens at (D-row) | closes at | gate hazard |
+|---|---|---|---|---|
+| REQ-C1-26 | rung 3 stays off (no sketch is written while rung 3 is off) | M0.2 (`D-M0.2-<n>`, kind H) | M0.7 | — |
+| REQ-F2-15 | the per-role privilege test, once 0002 exists | M0.2 (`D-M0.2-<n>`, kind H) | M1.2a | — |
+| REQ-A3-17 | the document clause | M0.3 (`D-M0.3-<n>`, kind H) | M0.8 | — |
+| REQ-A2-02, A2-07, B2-07, B2-15, B2-16, B2-17, C1-09 | the pipeline legs (B2-07: publication refuses null `rights_signals`) | M0.4 (`D-M0.4-<n>`, kind H) | M0.8 | — |
+| REQ-C3-13 | the egress test | M0.4 (`D-M0.4-<n>`, kind H) | M0.5 | — |
+| REQ-A3-08 | the Voyage call count | M0.7 (`D-M0.7-<n>`, kind H) | M0.8 | — |
+| REQ-D3-02 | the bucket lifecycle test, once the bucket exists | M0.9 (`D-M0.9-<n>`, kind H) | M4c.1 | GATE-G1 |
+| REQ-C6-15 | the journald case (read live at GATE-G3 row 14) | M1.2b (`D-M1.2b-<n>`, kind H) | M4c.3a | GATE-G1 |
+| REQ-C6-15 | proxy logs carry no URI, query or header | M1.2b (`D-M1.2b-<n>`, kind H) | M4c.4a | GATE-G1 |
+| REQ-C6-16 | the proxy half (Caddy's `X-Forwarded-For`, trusted only from Caddy's address) | M1.2a (`D-M1.2a-<n>`, kind H) | M4c.4a | GATE-G1 |
+| REQ-F1-08 | the alert of the non-global rule | M1.2a (`D-M1.2a-<n>`, kind H) | M4c.3b | GATE-G1 |
+| REQ-A3-06 | the ρ report for the shipped configuration | M1.5 (`D-M1.5-<n>`, kind H) | M1.9 | — |
+| REQ-B2-26 | sample runs cite the recorded date | M1.5 (`D-M1.5-<n>`, kind H) | M1.9 | — |
+| REQ-C2-14 | the evaluation report records the tuned values | M1.6a (`D-M1.6a-<n>`, kind H) | M1.9 | — |
+| REQ-C3-20 | the `ccnews_stalled` alert policy | M1.6b (`D-M1.6b-<n>`, kind H) | M4c.3b | GATE-G1 |
+| REQ-B2-31 | the TTL test of the idempotency store (24 h) | M1.7a (`D-M1.7a-<n>`, kind H) | M3.2 | GATE-G1 |
+| REQ-B2-31 | the TTL test of a monitor's stored `q` (kept while the monitor exists) | M1.7a (`D-M1.7a-<n>`, kind H) | M4a.1 | GATE-G1 |
+| REQ-B2-31 | the TTL test of the request log (30 days) | M1.7a (`D-M1.7a-<n>`, kind H) | M4c.3a | GATE-G1 |
+| REQ-D3-15 | similar P@5 (needs EP-04 and GS-M) | M1.9 (`D-M1.9-<n>`, kind H) | M2.1 | GATE-G1 |
+| REQ-B1-34, B1-37, C1-16 | the Ask legs (a refused Ask and `ask_daily`; Ask with and without a call) | M3.1 (`D-M3.1-<n>`, kind H) | M3.5 | — |
+| REQ-B1-34, B1-37, C1-16, C6-19 | the paid-summary 409 legs (one unit for a paid 409, none for a cached negative; the rebuild agrees) | M3.1 (`D-M3.1-<n>`, kind H) | M3.7 | — |
+| REQ-F3-02 | the API example shows 3 and 10 | M3.1 (`D-M3.1-<n>`, kind H) | M3.2 | — |
+| REQ-B1-33 | the `ask_daily` spend leg against EP-15 | M3.2 (`D-M3.2-<n>`, kind H) | M3.5 | — |
+| REQ-B1-33 | the `summary_daily` spend leg against EP-15 | M3.2 (`D-M3.2-<n>`, kind H) | M3.7 | — |
+| REQ-B1-33 | the `monitors_active` leg against EP-15 | M3.2 (`D-M3.2-<n>`, kind H) | M4a.1 | GATE-G2 |
+| REQ-B1-36, A3-16 | EP-06 JSON replay and a stored Ask with a removed document | M3.2 (`D-M3.2-<n>`, kind H) | M3.5 | — |
+| REQ-B1-36, A3-16 | an SSE Ask lost after `done` and replayed | M3.2 (`D-M3.2-<n>`, kind H) | M3.6 | — |
+| REQ-B1-36, A3-16 | EP-05 replayed through injected timeouts (one call, one charge) | M3.2 (`D-M3.2-<n>`, kind H) | M3.7 | — |
+| REQ-B1-36, A3-16 | EP-08 and EP-14 through injected timeouts, with a webhook-secret canary | M3.2 (`D-M3.2-<n>`, kind H) | M4a.1 | GATE-G2 |
+| REQ-A2-04 | the Answer leg through EP-06 | M3.3 (`D-M3.3-<n>`, kind H) | M3.5 | — |
+| REQ-D1-04 | the 503 surfaced by EP-06 on a vendor spend refusal | M3.3 (`D-M3.3-<n>`, kind H) | M3.5 | — |
+| REQ-D1-04 | the 503 surfaced by EP-05 on a vendor spend refusal | M3.3 (`D-M3.3-<n>`, kind H) | M3.7 | — |
+| REQ-B2-27, D1-09 | the webhook client's row in the client inventory test | M3.3 (`D-M3.3-<n>`, kind H) | M4a.3 | GATE-G2 |
+| REQ-B2-27, D1-09 | the GitHub client's row in the client inventory test | M3.3 (`D-M3.3-<n>`, kind H) | M4b.1 | GATE-G2 |
+| REQ-B2-27, D1-09 | the proxy's ACME egress row in the client inventory test | M3.3 (`D-M3.3-<n>`, kind H) | M4c.4a | GATE-G2 |
+| REQ-B2-27, D1-09 | the Google client's row in the client inventory test | M3.3 (`D-M3.3-<n>`, kind H) | M4c.5a | GATE-G2 |
+| REQ-B1-28, C4-20 | the EP-06 503 at a zero budget | M3.4 (`D-M3.4-<n>`, kind H) | M3.5 | — |
+| REQ-B1-28, C4-20 | the EP-05 503 at a zero budget and the summary suspension state | M3.4 (`D-M3.4-<n>`, kind H) | M3.7 | — |
+| REQ-C4-19 | the EP-06 turn leg of the quota sequence | M3.4 (`D-M3.4-<n>`, kind H) | M3.5 | — |
+| REQ-C4-19 | the lease leg of the quota sequence | M3.4 (`D-M3.4-<n>`, kind H) | M3.6 | — |
+| REQ-B1-17, B1-18, B2-04, B2-33, C4-10, C4-24, C4-31, C4-32 | the summary legs | M3.5 (`D-M3.5-<n>`, kind H) | M3.7 | — |
+| REQ-C4-32 | the label fields in the MCP rendering | M3.5 (`D-M3.5-<n>`, kind H) | M4a.6 | GATE-G2 |
+| REQ-C4-32 | the label fields in the docs | M3.5 (`D-M3.5-<n>`, kind H) | M4b.3 | GATE-G2 |
+| REQ-C4-32 | the label fields in the terms | M3.5 (`D-M3.5-<n>`, kind H) | M4b.4 | GATE-G2 |
+| REQ-C4-11 | the SSE leg | M3.5 (`D-M3.5-<n>`, kind H) | M3.6 | — |
+| REQ-C4-23 | live runs of the injection fixtures | M3.5 (`D-M3.5-<n>`, kind H) | M3.9 | — |
+| REQ-C4-12, C4-13 | the summary legs | M3.6 (`D-M3.6-<n>`, kind H) | M3.7 | — |
+| REQ-D1-13 | the MCP leg of the 90 s deadline | M3.6 (`D-M3.6-<n>`, kind H) | M4a.6 | GATE-G2 |
+| REQ-B2-35 | the attribution gates measured | M3.7 (`D-M3.7-<n>`, kind H) | M3.9 | — |
+| REQ-F3-15 | the readout | M3.8 (`D-M3.8-<n>`, kind H) | M3.9 | — |
+| REQ-C5-04, C5-07, C5-08 | cap stop with EP-13's dropped count; zero Voyage calls in evaluation; no match in the suspended time | M4a.1 (`D-M4a.1-<n>`, kind H) | M4a.2 | — |
+| REQ-C5-06 | the calibration report when θ is set | M4a.2 (`D-M4a.2-<n>`, kind H) | M4c.7 (if θ is set) | GATE-G3 if θ stays unset |
+| REQ-B2-29 | backups age out within 14 days | M4b.2 (`D-M4b.2-<n>`, kind H) | M4c.1 | — |
+| REQ-B2-29 | logs age out within 30 days | M4b.2 (`D-M4b.2-<n>`, kind H) | M4c.3a | — |
+| REQ-D1-01 | "declares §9.1 to §9.11": the §9.2 capper | M4c.1 (`D-M4c.1-<n>`, kind H) | M4c.2 | — |
+| REQ-D1-01 | "declares §9.1 to §9.11": the §9.11 resources | M4c.1 (`D-M4c.1-<n>`, kind H) | M4c.3b | — |
+| REQ-D1-18 | the `es-deploy` refusal and the workflow tag test | M4c.1 (`D-M4c.1-<n>`, kind H) | M4c.4b | — |
+| REQ-D2-06 | the capper stop at $76.80 | M4c.1 (`D-M4c.1-<n>`, kind H) | M4c.2 | — |
+| REQ-D2-06 | the checklist clause | M4c.1 (`D-M4c.1-<n>`, kind H) | M4c.6 | — |
+| REQ-F3-07 | the checklist clause | M4c.1 (`D-M4c.1-<n>`, kind H) | M4c.6 | — |
+| REQ-D1-06 | the outside scan, through REQ-F1-05 | M4c.1 (`D-M4c.1-<n>`, kind H) | M4c.10 | — |
+
+The operator's line, when given, names each row it approves; the contracts hold the exact wording.
+
+### Open problems for the operator
+Each is also recorded in the named contract, which stops and asks rather than guessing.
+
+1. **Late-closing clauses** (table above): approve, amend or rule row by row. Ten rows hold
+   GATE-G1 shut while their D-rows are open (their closers run after M1, REQ-D3-15's at M2.1
+   among them) and ten hold GATE-G2 (M3.2's EP-08 and EP-14 leg among them, which M3.2's Notes
+   want kept out of M3-scoped D-rows); approving them into §11.1's table before M0.2 runs removes
+   the hazard, otherwise each gate needs the operator's ruling on those rows.
+2. **Episteme-r2 sources at build time.** M0.4 (RightsSignalParser, AccessRouting), M0.6
+   (ContentQualityGuard, MetadataExtractor, `benchmark_gate.py`, `gate.json`), M0.7
+   (UrlCanonicalizer and its spec cases, the dedup code, the seeds) and M0.9 (GoldenExample)
+   port code from Episteme-r2. No HUMAN row covers read access, and the research read a commit
+   other than the one §11.12 names. Confirm read access and the commit before M0.4, or insert a
+   HUMAN row with `mode=extend`.
+3. **M0.8:** if the Voyage tokenizer cannot ship offline (Part 05 open item 4; Appendix G), the
+   word-cut fallback amends REQ-C2-07 and needs the operator's words; M0.8's `Gate status` is a
+   conditional stop, so the orchestrator does not pause before dispatch.
+4. **M0.1:** a CPython 3.14 wheel for `google-genai` (Appendix G); without one M0.1 stops and
+   reports before M0.9 needs it (§11.14).
+5. **M0.1:** the minutes report (REQ-E1-10) uses run timings the workflow's own token can read;
+   GitHub's billing endpoint needs a user token, which I-8 forbids in CI.
+6. **M0.6:** the extraction benchmark's repository is not named in the spec; M0.6 takes it from
+   the ported `gate.json` and stops if it is not there.
+7. **M1.1a:** the API version identifier before launch (Part 01 §1.4.4 dates it on launch day):
+   M1.1a records an ADR and raises a re-dating step for M4c.6.
+8. **M2.1 → M3.9:** GS-M labels are paid (§10.14) but M2.1 is offline; a kind-V D-row opened at
+   M2.1 is closed by M3.9's pass-2 top-up before GATE-G2.
+9. **M3.5:** if the fuller normative cue list of §6.5 cannot be read at build time, M3.5 ships
+   §6.5's starting list and opens a kind-V D-row, read by GATE-G2 row 7.
+10. **M3.9 risks:** GA, GA-U, GA-N, GA-X and GSum may need drafting in pass 1; the spread rule
+    may need more Opus sessions (stop and ask, never start one); flag confirmations after H7 may
+    force a third pass; a second deferral of H7 stops the chain; verbatim drops above 2% after
+    prompt v2 put Q-53's k question to the operator at GATE-G2.
+11. **M4a.6:** `tiktoken`'s o200k encoding is downloaded over the network, which §11.4.3's socket
+    guard blocks; an ADR decides how the file reaches CI offline (pinned, cached or committed,
+    licence noted).
+12. **M4c.3b:** §9.11's ops-check row on block entries older than 30 days needs a read of the
+    `es-deny-incident` firewall rule, and §9.1 grants `es-vm@` no firewall read: the host half is
+    built, the GCP half opens a D-row, and adding a grant is a spec amendment.
+13. **M4c.9 / M4c.7:** §10.13 returns the operator's account from plan `bench` to `free`, but no
+    plan-change command exists (§8.12); M4c.7 stops and asks rather than writing `accounts.plan`.
+14. **M4c.10:** REQ-D1-17's negative case needs another workflow to start `deploy.yml`, which Q-77
+    forbids a ticket to do; the operator triggers it. The live capper test cuts `variable_month`
+    for the rest of the month, before H19's backfill spends Voyage against it: choose the month.
+15. **H11:** whether production uses H3's Voyage project (Part 09 §9.13 HP-7 against H3's
+    "dedicated project"); record the ruling in H11's readout.
+16. **Readings to confirm:** the gate DEFERRALS scope (Stage barriers), H15 against H18 and H2's
+    `test` check (Stage barriers).
+
+## Plan extensions
+(none)
