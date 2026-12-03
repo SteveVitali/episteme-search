@@ -5,6 +5,11 @@ passwords arrive through the secret-file reader that M1.2a adds to this package.
 
 - ``ES_DATABASE_URL`` → ``database_url``: a libpq URI or keyword DSN with no password. Until migration 0002 the M0
   stack connects as ``es_owner`` (Part 03 §3.2.3).
+- ``ES_MODE`` → ``mode``: ``production`` (the default), ``test`` or ``drill`` (spec §11.4.5, Part 09 §9.10). In
+  ``test`` and ``drill`` no real outbound client is built.
+- ``ES_CCNEWS_CONTACT_URL`` → ``ccnews_contact_url``: the contact URL in the CC-NEWS reader's user agent (Part 04
+  §4.3: "the contact address is configuration and never in the repository"). An ``https`` URL; optional, but the
+  real CC-NEWS client refuses to start without it.
 """
 
 from __future__ import annotations
@@ -12,10 +17,13 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from psycopg.conninfo import conninfo_to_dict
 
-__all__ = ["Settings", "SettingsError"]
+__all__ = ["MODES", "Settings", "SettingsError"]
+
+MODES = frozenset({"production", "test", "drill"})
 
 
 class SettingsError(ValueError):
@@ -35,11 +43,32 @@ def _database_url(environ: Mapping[str, str]) -> str:
     return value
 
 
+def _mode(environ: Mapping[str, str]) -> str:
+    value = environ.get("ES_MODE", "").strip() or "production"
+    if value not in MODES:
+        raise SettingsError(f"ES_MODE must be one of {', '.join(sorted(MODES))}")
+    return value
+
+
+def _contact_url(environ: Mapping[str, str]) -> str | None:
+    value = environ.get("ES_CCNEWS_CONTACT_URL", "").strip()
+    if not value:
+        return None
+    parts = urlsplit(value)
+    if parts.scheme != "https" or not parts.hostname or parts.username or parts.password or parts.query:
+        raise SettingsError("ES_CCNEWS_CONTACT_URL must be an https URL without credentials or a query")
+    if any(c.isspace() or c in "()" for c in value):  # it sits inside the user agent's parentheses
+        raise SettingsError("ES_CCNEWS_CONTACT_URL may not contain spaces or parentheses")
+    return value
+
+
 @dataclass(frozen=True)
 class Settings:
     database_url: str
+    mode: str = "production"
+    ccnews_contact_url: str | None = None
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> Settings:
         env = os.environ if environ is None else environ
-        return cls(database_url=_database_url(env))
+        return cls(database_url=_database_url(env), mode=_mode(env), ccnews_contact_url=_contact_url(env))

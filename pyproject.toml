@@ -94,3 +94,8 @@ files = ["es", "eval", "tests"]
 exclude = ["^docs/"]
 mypy_path = ["eval"]
 explicit_package_bases = true
+
+# Product dependencies that ship no type information (warcio: S2's WARC reader; py3langid: P2's language rule).
+[[tool.mypy.overrides]]
+module = ["warcio.*", "py3langid.*", "lxml.*"]
+ignore_missing_imports = true

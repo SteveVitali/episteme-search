@@ -3,8 +3,8 @@
 A slot is a concurrency limit, not a priority: the worker runs at most ``size`` jobs of a slot's kinds at once, and
 claims within a slot by ``priority, run_after``. Every kind has a row naming its slot ("A new kind needs a row here").
 The tickets that own a kind add its row to ``REGISTRY`` with its handler (``ccnews_list`` M0.5, ``ingest_file`` and
-``embed`` M0.8, the maintenance kinds their M1+ owners); the deliveries slot claims ``webhook_deliveries`` rather than
-jobs (M4a.4), so no kind names it.
+``embed`` M0.8, the maintenance kinds their M1+ owners); a kind with a cadence carries its ``Schedule``. The
+deliveries slot claims ``webhook_deliveries`` rather than jobs (M4a.4), so no kind names it.
 """
 
 from __future__ import annotations
@@ -15,10 +15,12 @@ from datetime import timedelta
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
+from es.sources.ccnews import poller  # the sources import the queue module, never this registry
+
 if TYPE_CHECKING:
     from es.worker.worker import JobContext
 
-__all__ = ["REGISTRY", "SLOTS", "Handler", "JobKind", "Registry", "Slot"]
+__all__ = ["REGISTRY", "SLOTS", "Handler", "JobKind", "Registry", "Schedule", "Slot"]
 
 type Handler = Callable[["JobContext"], Coroutine[Any, Any, None]]
 
@@ -43,6 +45,20 @@ SLOTS: Mapping[str, Slot] = MappingProxyType(
 
 
 @dataclass(frozen=True)
+class Schedule:
+    """A kind's cadence in §3.8.1: every ``every``, at ``offset`` into each period (hourly at :20 is one hour at 20
+    minutes). The worker inserts the ``schedules`` row named after the kind when it is missing, and never changes an
+    existing row (an operator may have disabled it)."""
+
+    every: timedelta
+    offset: timedelta = timedelta(0)
+
+    def __post_init__(self) -> None:
+        if self.every <= timedelta(0) or not timedelta(0) <= self.offset < self.every:
+            raise ValueError("a schedule needs a positive period and an offset inside it")
+
+
+@dataclass(frozen=True)
 class JobKind:
     """One row of §3.8.1: the kind, its slot, its handler, its default priority and its lease (5 min, or 15 min for
     ``retention``; ``None`` takes the queue's configured lease)."""
@@ -52,6 +68,7 @@ class JobKind:
     handler: Handler = field(compare=False)
     priority: int = 100
     lease: timedelta | None = None
+    schedule: Schedule | None = None
 
 
 class Registry:
@@ -95,5 +112,21 @@ class Registry:
         return grouped
 
 
-# The production registry. Empty at M0.3: each kind's owning ticket adds its row here.
+# The production registry: each kind's owning ticket adds its row here.
 REGISTRY = Registry()
+
+
+def _register_production(registry: Registry) -> None:
+    # Part 04 §4.3: hourly at :20 UTC (uploads land at about :05), priority 10.
+    registry.add(
+        JobKind(
+            "ccnews_list",
+            "ingest",
+            poller.make_handler(poller.production_client),
+            priority=10,
+            schedule=Schedule(timedelta(hours=1), timedelta(minutes=20)),
+        )
+    )
+
+
+_register_production(REGISTRY)

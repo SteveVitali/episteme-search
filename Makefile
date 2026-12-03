@@ -1,4 +1,4 @@
-# Make targets of spec §11.3. Later targets (fixtures, openapi, canary, eval-replay, s1) arrive with their owners.
+# Make targets of spec §11.3. Later targets (openapi, canary, eval-replay, s1) arrive with their owners.
 # `make test` runs the `test` job's list locally, so a red build is reproducible without CI minutes (§11.4.1);
 # .github/workflows/ci.yml runs the same targets, one step each.
 
@@ -20,7 +20,7 @@ ES_TEST_DSN ?= postgresql://es_owner@127.0.0.1:$(ES_TEST_DB_PORT)/postgres
 export ES_TEST_DSN
 
 .PHONY: sync lock-check ruff mypy lint-harness lint migrations worksheet-check testdb testdb-down pytest \
-	schema-snapshot test up down
+	schema-snapshot test up down fixtures
 
 sync:
 	$(UV) sync --locked --extra dev
@@ -45,6 +45,11 @@ lint: ruff mypy lint-harness
 migrations:
 	$(RUN) python -m tests.lint --rule migration
 	$(RUN) pytest -q tests/unit/test_migration_files.py
+
+# The synthetic WARC fixtures and listings of spec §11.4.4, rebuilt byte for byte by their committed generator (M0.5);
+# `test` checks the committed copies against a rebuild (tests/unit/test_warcgen.py).
+fixtures:
+	$(RUN) python -m tests.support.warcgen
 
 worksheet-check:
 	$(RUN) python docs/design/capacity/worksheet.py --check

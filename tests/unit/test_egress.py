@@ -1,0 +1,136 @@
+"""The egress test of REQ-C3-13 (spec §11.1 "Clauses that close later": "the egress test" → M0.5; Part 03 §3.1
+"Outbound HTTP: httpx, through the pinned clients of Part 09 §9.7"; I-14, I-16).
+
+Read statically over ``es/``: the only code that builds an HTTP client or transport, or opens an outbound socket, is
+the host-pinned primitive ``es/vendors/pinned.py``; every pin in the product is declared at a known site; and the pins
+declared today reach Common Crawl's data host only. A later client (Voyage at M1.5, then the services of §9.7) adds its
+pin site and hosts here, from §9.7's table, and nothing else.
+"""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+
+from es.sources.ccnews.client import CCNEWS_HOST, CcNewsClient
+from es.vendors.pinned import Origin
+
+ROOT = Path(__file__).resolve().parents[2]
+PRIMITIVE = "es/vendors/pinned.py"
+
+# Names whose use builds an outbound client or connection; only the primitive may use them.
+OUTBOUND = frozenset(
+    {
+        "httpx.Client",
+        "httpx.AsyncClient",
+        "httpx.HTTPTransport",
+        "httpx.AsyncHTTPTransport",
+        "httpx.get",
+        "httpx.post",
+        "httpx.put",
+        "httpx.head",
+        "httpx.delete",
+        "httpx.patch",
+        "httpx.options",
+        "httpx.request",
+        "httpx.stream",
+        "socket.create_connection",
+        "asyncio.open_connection",
+        "asyncio.open_unix_connection",
+        "socket.socket",
+        "urllib.request.urlopen",
+    }
+)
+# Modules no product code imports at all: other HTTP stacks bypass the pin.
+FORBIDDEN_MODULES = frozenset({"requests", "aiohttp", "urllib3", "http.client", "urllib.request", "pycurl"})
+
+# Each pin site of the product and the hosts §9.7 gives it.
+PIN_SITES = {"es/sources/ccnews/client.py": {CCNEWS_HOST}}
+
+
+def _modules() -> list[tuple[str, ast.Module]]:
+    out = []
+    for path in sorted((ROOT / "es").rglob("*.py")):
+        rel = path.relative_to(ROOT).as_posix()
+        out.append((rel, ast.parse(path.read_text(encoding="utf-8"), rel)))
+    return out
+
+
+def _dotted(node: ast.AST) -> str | None:
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute) and (base := _dotted(node.value)) is not None:
+        return f"{base}.{node.attr}"
+    return None
+
+
+def _imports(tree: ast.Module) -> dict[str, str]:
+    """Local name → fully qualified name, for ``import x`` and ``from x import y``."""
+    names: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                names[alias.asname or alias.name.split(".")[0]] = (
+                    alias.name if alias.asname else alias.name.split(".")[0]
+                )
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            for alias in node.names:
+                names[alias.asname or alias.name] = f"{node.module}.{alias.name}"
+    return names
+
+
+def _uses(tree: ast.Module, *, calls_only: bool = False) -> set[str]:
+    """Every qualified name the module refers to (or only calls, with ``calls_only``)."""
+    names = _imports(tree)
+    used: set[str] = set()
+    for node in ast.walk(tree):
+        target = node.func if isinstance(node, ast.Call) else None if calls_only else node
+        if isinstance(target, ast.Name | ast.Attribute) and (dotted := _dotted(target)) is not None:
+            head, _, rest = dotted.partition(".")
+            qualified = names.get(head, head) + (f".{rest}" if rest else "")
+            used.add(qualified)
+    return used
+
+
+def test_the_static_check_sees_a_construction() -> None:
+    tree = ast.parse("import httpx as h\nfrom socket import create_connection\nh.Client()\ncreate_connection(1)\n")
+    assert OUTBOUND & _uses(tree, calls_only=True) == {"httpx.Client", "socket.create_connection"}
+
+
+def test_only_the_pinned_primitive_builds_an_outbound_client() -> None:
+    calls = {rel: OUTBOUND & _uses(tree, calls_only=True) for rel, tree in _modules() if rel != PRIMITIVE}
+    assert {rel: sorted(found) for rel, found in calls.items() if found} == {}
+
+
+def test_no_product_module_imports_another_http_stack() -> None:
+    offenders: dict[str, list[str]] = {}
+    for rel, tree in _modules():
+        for node in ast.walk(tree):
+            modules = (
+                [a.name for a in node.names]
+                if isinstance(node, ast.Import)
+                else [node.module]
+                if isinstance(node, ast.ImportFrom) and node.module
+                else []
+            )
+            bad = [m for m in modules if m in FORBIDDEN_MODULES or m.split(".")[0] in FORBIDDEN_MODULES]
+            if bad:
+                offenders.setdefault(rel, []).extend(bad)
+    assert offenders == {}
+
+
+def test_every_pin_is_declared_at_a_known_site() -> None:
+    sites = {rel for rel, tree in _modules() if rel != PRIMITIVE and {"es.vendors.pinned.HostPin.https",
+             "es.vendors.pinned.HostPin.loopback", "es.vendors.pinned.HostPin"} & _uses(tree)}  # fmt: skip
+    assert sites == set(PIN_SITES)
+
+
+def test_the_product_reaches_common_crawl_only_today() -> None:
+    client = CcNewsClient.production("https://contact.invalid/")
+    try:
+        transport = client.http._transport
+        pin = transport._pin  # type: ignore[attr-defined]
+        assert pin.origins == frozenset({Origin("https", CCNEWS_HOST, 443)})
+    finally:
+        client.close()
+    assert set().union(*PIN_SITES.values()) == {CCNEWS_HOST}
