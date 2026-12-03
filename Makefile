@@ -9,9 +9,9 @@ RUN := $(UV) run --no-sync
 ES_DB_PORT ?= 55432
 export ES_DB_PORT
 COMPOSE := docker compose -f compose.yaml
-# Services `make up` starts before it runs `migrate`. The rest of compose.yaml joins as its modules land (worker at
-# M0.3, extract at M0.6, api at M1.1a, the proxy's Caddyfile at M4c.4a).
-UP_SERVICES ?= db
+# Services `make up` starts (worker waits for `migrate` to exit 0). The rest of compose.yaml joins as its modules land
+# (extract at M0.6, api at M1.1a, the proxy's Caddyfile at M4c.4a).
+UP_SERVICES ?= db worker
 # The Postgres layer's server (spec §11.4.2): the db base image that docker/db/Dockerfile pins, read from that file,
 # with durability off and the superuser named es_owner (Part 03 §3.2.3), on loopback. `make testdb-down` stops it.
 ES_TEST_DB_PORT ?= 55433
@@ -83,9 +83,13 @@ test: sync lock-check lint migrations worksheet-check testdb pytest
 # Start the local stack's db, run `migrate` (the migrations, then the policy seed) to completion, then the db startup
 # test and the migrated-database check against it (M0 exit (1)). A volume initialised before M0.2 has no es_owner
 # role: run `docker compose -f compose.yaml down -v` first.
+# migrate, worker (and later api, extract) share the es-app:local image: it is built once, through migrate, because
+# `up --build` would build it once per service in parallel and the second export collides with the first.
 up: sync
-	$(COMPOSE) up --build --detach --wait --wait-timeout 180 $(UP_SERVICES)
-	$(COMPOSE) run --build --rm migrate
+	$(COMPOSE) build db migrate
+	$(COMPOSE) up --no-build --detach --wait --wait-timeout 180 $(UP_SERVICES)
+	# worker's depends_on already ran migrate; this second run is a no-op that prints the schema state.
+	$(COMPOSE) run --rm migrate
 	ES_TEST_DSN="postgresql://es_owner@127.0.0.1:$(ES_DB_PORT)/es" $(RUN) pytest -m image \
 	  tests/images/test_db_image.py tests/images/test_migrated_db.py
 

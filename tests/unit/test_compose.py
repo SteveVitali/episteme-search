@@ -206,15 +206,16 @@ def test_local_stack_has_no_secret_and_no_cloud_credential() -> None:
 
 
 def test_local_db_superuser_is_the_owner_and_migrate_connects_as_it() -> None:
-    """Until migration 0002 the M0 stack connects as es_owner, the superuser owner (Part 03 §3.2.3), without a
-    password (I-8): the local db trusts connections on its private network and loopback port."""
+    """Until migration 0002 the M0 stack (migrate, and the worker from M0.3) connects as es_owner, the superuser owner
+    (Part 03 §3.2.3), without a password (I-8): the local db trusts connections on its private network and loopback
+    port."""
     services = compose_config("compose.yaml")["services"]
     assert services["db"]["environment"]["POSTGRES_USER"] == "es_owner"
     assert services["db"]["environment"]["POSTGRES_DB"] == "es"
     assert services["db"]["healthcheck"]["test"][-4:] == ["-U", "es_owner", "-d", "es"]
-    url = services["migrate"]["environment"]["ES_DATABASE_URL"]
-    assert url == "postgresql://es_owner@db:5432/es"
-    for service in ("api", "worker", "extract"):
+    for service in ("migrate", "worker"):  # the worker joined at M0.3
+        assert services[service]["environment"]["ES_DATABASE_URL"] == "postgresql://es_owner@db:5432/es", service
+    for service in ("api", "extract"):
         assert "ES_DATABASE_URL" not in (services[service].get("environment") or {}), service  # they join later
 
 
