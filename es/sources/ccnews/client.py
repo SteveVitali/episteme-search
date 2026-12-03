@@ -32,6 +32,7 @@ import httpx
 
 from es.clock import SYSTEM_CLOCK, Clock
 from es.config.settings import Settings
+from es.vendors.factory import RealClientRefusedError, require_real_client
 from es.vendors.pinned import HostPin, pinned_client
 from es.worker.queue import PermanentJobError, RetryableJobError
 
@@ -69,9 +70,9 @@ class MissingEtagError(PermanentJobError):
     code: ClassVar[str | None] = "missing_etag"
 
 
-class ClientDisabledError(PermanentJobError):
-    """No real CC-NEWS client in this configuration: ``ES_MODE`` is ``test`` or ``drill``, or the contact URL of the
-    user agent is not configured."""
+class ClientDisabledError(RealClientRefusedError):
+    """No real CC-NEWS client in this configuration: ``ES_MODE`` is ``test`` or ``drill`` (the real-client rule,
+    ``es.vendors.factory``), or the contact URL of the user agent is not configured."""
 
     code: ClassVar[str | None] = "ccnews_client_disabled"
 
@@ -255,10 +256,12 @@ class CcNewsClient:
 
 
 def client_from_settings(settings: Settings, **options: Any) -> CcNewsClient:
-    """The real client, or ``ClientDisabledError`` in ``test`` or ``drill`` mode or without a contact URL (§11.4.5:
-    real clients are built only outside test mode)."""
-    if settings.mode != "production":
-        raise ClientDisabledError(f"ES_MODE={settings.mode}")
+    """The real client, or ``ClientDisabledError`` in ``test`` or ``drill`` mode (the real-client rule of §11.4.5,
+    through ``es.vendors.factory.require_real_client``; the reader has no secret file) or without a contact URL."""
+    try:
+        require_real_client(settings, service="ccnews", secret_file=None)
+    except RealClientRefusedError as refused:
+        raise ClientDisabledError(str(refused)) from None
     if not settings.ccnews_contact_url:
         raise ClientDisabledError("ES_CCNEWS_CONTACT_URL is not set")
     return CcNewsClient.production(settings.ccnews_contact_url, **options)

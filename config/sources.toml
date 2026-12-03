@@ -1,0 +1,11 @@
+# The document sources (spec Part 03 §3.12, Part 11 §11.12; es/config/sources.py is the one reader).
+#
+# Adapter 2 (Episteme) exists only as the contract and its fake feed. `enabled = true` is refused at worker start-up
+# unless `contract_version` (E-2's published contract) and `fixture_sha256` (E-5's recorded fixture) are both set and
+# the hash equals that of the committed fixture at `fixture`. Neither prerequisite exists yet (Q-60), so it stays off.
+
+[sources.episteme]
+enabled = false
+# contract_version = ""      # E-2's published contract version
+# fixture_sha256 = ""        # SHA-256 of E-5's recorded feed page and version read
+fixture = "tests/fixtures/episteme/e5-feed.json"   # where E-5's fixture is committed when it exists

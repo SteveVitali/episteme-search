@@ -244,12 +244,12 @@ def test_the_entry_migrates_then_seeds_and_a_rerun_is_a_no_op(
     assert migrate_and_gate.main() == 0
     assert capsys.readouterr().out.splitlines() == [
         f"migrate_and_gate: migrate: applied {', '.join(f'{v:04d}' for v in SHIPPED)}; schema at {NEWEST:04d}",
-        f"migrate_and_gate: seed: seeded {', '.join(sorted(load_policy_defaults()))}",
+        f"migrate_and_gate: seed: seeded {', '.join(sorted(load_policy_defaults()))}; space 1 active",
     ]
     assert migrate_and_gate.main() == 0
     assert capsys.readouterr().out.splitlines() == [
         f"migrate_and_gate: migrate: applied none pending; schema at {NEWEST:04d}",
-        "migrate_and_gate: seed: every key already present",
+        "migrate_and_gate: seed: every key already present; space 1 active",
     ]
 
 

@@ -183,7 +183,10 @@ def test_no_real_client_in_test_or_drill_mode_or_without_a_contact_url(settings:
         client_from_settings(settings)
 
 
-def test_the_real_client_is_the_pinned_production_client() -> None:
+def test_the_real_client_is_the_pinned_production_client(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The session runs in ES_MODE=test, which the real-client rule refuses (tests/unit/test_real_client_guard.py); this
+    # one test lifts it, with an injected transport, to check the factory builds the pinned production client.
+    monkeypatch.setenv("ES_MODE", "production")
     recorder = Recorder()
     client = client_from_settings(Settings(DSN, ccnews_contact_url=CONTACT), inner=recorder.transport())
     with client:

@@ -1299,6 +1299,81 @@
    "sha256": "5ae9863decea00823b67002b5d58e8ff4d25b3e4b9f6763a1a9d0848b6a1a1a3",
    "size": 42130
   },
+  "warc/handoff.warc.gz": {
+   "archive_path": "crawl-data/CC-NEWS/2026/01/CC-NEWS-20260131230000-00108.warc.gz",
+   "records": [
+    {
+     "length": 306,
+     "offset": 0,
+     "type": "warcinfo"
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody33d31970274",
+      "DESC": "zqdescb4867fbefb3"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 953,
+     "offset": 306,
+     "page": "handoff-english",
+     "payload_sha256": "f0d9e31f349e9563b7cfa76a8182370ff427d88ae81da477022aa646999e85a3",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/handoff-library-hours",
+     "type": "response",
+     "words": 150
+    },
+    {
+     "canaries": {
+      "DESC": "zqdesc619d904bd26"
+     },
+     "host": "gazette.example",
+     "lang": "es",
+     "length": 763,
+     "offset": 1259,
+     "page": "handoff-spanish",
+     "payload_sha256": "cd75a30f3e59162211e2ab02f4f7dd2d6ab2ddec6665316ecf30a5ebe03914d1",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/es/handoff-mercado",
+     "type": "response",
+     "words": 121
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody2bef9657414",
+      "DESC": "zqdescb8b08b47fb5"
+     },
+     "host": "unlisted.example",
+     "lang": "en",
+     "length": 861,
+     "offset": 2022,
+     "page": "handoff-unlisted",
+     "payload_sha256": "5eb6063cd4fe3b26c7441d71ed15373b5398a5f69228eeea5e9079821db72222",
+     "prefilter": "unlisted",
+     "target_uri": "https://unlisted.example/story/handoff",
+     "type": "response",
+     "words": 158
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody86a34e057e6",
+      "DESC": "zqdesc3a66d7f6c95"
+     },
+     "host": "aggregator.example",
+     "lang": "en",
+     "length": 862,
+     "offset": 2883,
+     "page": "handoff-denylisted",
+     "payload_sha256": "4dff7ee228a50185ee384b9cd9814ac357b258517e0929923c401836fe39853a",
+     "prefilter": "denylisted",
+     "target_uri": "https://aggregator.example/roundup/handoff",
+     "type": "response",
+     "words": 149
+    }
+   ],
+   "sha256": "f6853a34c8ba9ea139b8111c60c531d5a88edfa97cfb864642607dca10654d2a",
+   "size": 3745
+  },
   "warc/mixed.warc.gz": {
    "archive_path": "crawl-data/CC-NEWS/2026/01/CC-NEWS-20260131221012-00101.warc.gz",
    "records": [
@@ -1566,6 +1641,146 @@
    ],
    "sha256": "6cf1658a0e5c7f2e08c6e3d92bdefe8ff5ad343bb387d867eb23a3b9f1851215",
    "size": 19563
+  },
+  "warc/pipeline.warc.gz": {
+   "archive_path": "crawl-data/CC-NEWS/2026/01/CC-NEWS-20260131231500-00109.warc.gz",
+   "records": [
+    {
+     "length": 307,
+     "offset": 0,
+     "type": "warcinfo"
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody7f8c68fb8d8",
+      "DESC": "zqdesc21d051a96e0"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 847,
+     "offset": 307,
+     "page": "pipe-council",
+     "payload_sha256": "8ea417afd74859cdc833f68397bb256efc2993efea8b1cffa7695fb96df79d4b",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/pipe-council-budget",
+     "type": "response",
+     "words": 152
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody063a9ad02a5",
+      "DESC": "zqdesc4dc24ff9db2"
+     },
+     "host": "tribune.test",
+     "lang": "en",
+     "length": 863,
+     "offset": 1154,
+     "page": "pipe-transit",
+     "payload_sha256": "c0319d044791cdcde80b06a86ab816db97ef1bbc735a25efe73596c6329b0a3f",
+     "prefilter": "allowlisted",
+     "target_uri": "https://tribune.test/news/pipe-transit-plan",
+     "type": "response",
+     "words": 155
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodyf41dfeeaea8",
+      "DESC": "zqdescb25c4b73300"
+     },
+     "host": "blocked-courier.test",
+     "lang": "en",
+     "length": 864,
+     "offset": 2017,
+     "page": "pipe-blocked",
+     "payload_sha256": "eecc0cf215a3be2021a34135658b596686bceace43a1867c7c9ab509968bbc4b",
+     "prefilter": "crawl_blocked",
+     "target_uri": "https://blocked-courier.test/news/pipe-harbor",
+     "type": "response",
+     "words": 151
+    },
+    {
+     "canaries": {
+      "DESC": "zqdesc34826152b06",
+      "TEASER_BODY": "zqteasb273d237c20"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 955,
+     "offset": 2881,
+     "page": "pipe-wire",
+     "payload_sha256": "a5b7eee2b0c998df55795fa69598a6989954f724150cfe3ed0ee82092df8ff0d",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/pipe-wire-ferry",
+     "type": "response",
+     "words": 150
+    },
+    {
+     "canaries": {
+      "DESC": "zqdesc294b2390a83",
+      "TEASER_BODY": "zqtease013ff601b0"
+     },
+     "host": "tribune.test",
+     "lang": "en",
+     "length": 918,
+     "offset": 3836,
+     "page": "pipe-paywall",
+     "payload_sha256": "d3e97db01b16b7d993a70592b03ee64c04eee812d152a790178c8ee01f9ca4ba",
+     "prefilter": "allowlisted",
+     "target_uri": "https://tribune.test/news/pipe-paywall",
+     "type": "response",
+     "words": 157
+    },
+    {
+     "canaries": {
+      "DESC": "zqdescd6e0f0a2842",
+      "TEASER_BODY": "zqteas234d6ce62c8"
+     },
+     "host": "capitol-bulletin.test",
+     "lang": "en",
+     "length": 863,
+     "offset": 4754,
+     "page": "pipe-guard",
+     "payload_sha256": "cbe04b4eb17e1e79427d92d43690163dbae2e251fa2275e2474373ba471470e3",
+     "prefilter": "allowlisted",
+     "target_uri": "https://capitol-bulletin.test/releases/pipe-guard",
+     "type": "response",
+     "words": 158
+    },
+    {
+     "canaries": {
+      "DENY_BODY": "zqdeny6014965ce05",
+      "DESC": "zqdescf0018c8a2e3"
+     },
+     "host": "capitol-bulletin.test",
+     "lang": "en",
+     "length": 889,
+     "offset": 5617,
+     "page": "pipe-noai",
+     "payload_sha256": "281d67263193c292496cdc56c76e2c889ccf71b885bfa03f044d6c27f5fab0ae",
+     "prefilter": "allowlisted",
+     "target_uri": "https://capitol-bulletin.test/releases/pipe-noai",
+     "type": "response",
+     "words": 167
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody95c02b0dba6",
+      "DESC": "zqdesc42a45027305"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 916,
+     "offset": 6506,
+     "page": "pipe-byline",
+     "payload_sha256": "3146e705045729c0298ff16a2d2039fb73fd3cd92e8a0a1e77837bfd6260ea02",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/pipe-byline",
+     "type": "response",
+     "words": 146
+    }
+   ],
+   "sha256": "db16413876ace24304a24e04dd7c21d3c6fbd19e61c6ded7060e6a4afdf51e64",
+   "size": 7422
   },
   "warc/segments.warc.gz": {
    "archive_path": "crawl-data/CC-NEWS/2026/01/CC-NEWS-20260131225537-00102.warc.gz",

@@ -1,0 +1,162 @@
+"""One unit through the pipeline, batch by batch, and the ``ingest_file`` job (spec Part 04 §4.2, §4.13; REQ-C3-16,
+REQ-A1-10, REQ-C3-17; ADR-009).
+
+A unit of either adapter has one ``ingest_files`` row (``path`` = the unit key; CC-NEWS's are written by the poller
+and ``backfill seed``, others by ``register_units``). ``run_unit`` reads the row's committed resume point, asks the
+source to ``read`` from it, and commits one fenced batch per ``Checkpoint`` (``write.write_batch``); the source's
+blocking work runs in a thread between transactions, never inside one. After each commit the batch's counters are
+exported under their §4.13 names (``es.obs.metrics``); when the unit ends its totals are logged (names and numbers
+only, I-1) and the job is finished in its last batch's transaction.
+
+A killed worker loses at most the batch in flight: the job is reclaimed at generation + 1 and resumes at the
+committed resume point, so a resumed unit applies and counts each record once.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import Awaitable, Callable, Iterator, Sequence
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Any
+
+import psycopg
+
+from es.domain.observation import Observation, Tombstone
+from es.ingest.counters import Counts
+from es.ingest.write import Pipeline, Unit, write_batch
+from es.obs.metrics import METRICS
+from es.sources.port import Checkpoint, DocumentSource, Item, WorkUnit
+from es.worker.queue import InvalidPayloadError, PermanentJobError, error_code
+
+if TYPE_CHECKING:
+    from es.worker.kinds import Handler
+    from es.worker.worker import JobContext
+
+__all__ = ["UnitRun", "make_ingest_handler", "register_units", "run_unit"]
+
+log = logging.getLogger(__name__)
+
+type AsyncConn = psycopg.AsyncConnection[Any]
+type Batch = tuple[list[Observation | Tombstone], Checkpoint]
+
+
+@dataclass
+class UnitRun:
+    batches: int = 0
+    dropped: int = 0
+    counts: Counts = field(default_factory=Counts)
+    done: bool = False
+
+
+def _next_batch(items: Iterator[Item]) -> Batch | None:
+    """The observations up to the next checkpoint; None when the source has nothing more."""
+    batch: list[Observation | Tombstone] = []
+    for item in items:
+        if isinstance(item, Checkpoint):
+            return batch, item
+        batch.append(item)
+    if batch:
+        raise RuntimeError("a source ended a unit without a checkpoint")
+    return None
+
+
+async def register_units(conn: AsyncConn, units: Sequence[WorkUnit]) -> dict[str, int]:
+    """One ``ingest_files`` row a unit (``ON CONFLICT (path) DO NOTHING``); returns each unit's ``file_id``."""
+    out: dict[str, int] = {}
+    for unit in units:
+        await conn.execute(
+            "INSERT INTO ingest_files (adapter_id, path) VALUES (%s, %s) ON CONFLICT (path) DO NOTHING",
+            [unit.adapter_id, unit.unit_key],
+        )
+        row = await (await conn.execute("SELECT file_id FROM ingest_files WHERE path = %s", [unit.unit_key])).fetchone()
+        if row is None:
+            raise LookupError(unit.unit_key)
+        out[unit.unit_key] = int(row[0])
+    return out
+
+
+async def run_unit(
+    ctx: JobContext, source: DocumentSource, pipeline: Pipeline, unit: WorkUnit, file_id: int, *, priority: int = 100
+) -> UnitRun:
+    async with ctx.pool.connection() as conn:
+        row = await (
+            await conn.execute(
+                "SELECT resume_offset, etag, size_bytes, state::text FROM ingest_files WHERE file_id = %s", [file_id]
+            )
+        ).fetchone()
+    if row is None:
+        raise InvalidPayloadError()
+    run = UnitRun()
+    if row[3] in ("done", "skipped", "failed"):  # nothing left to read: the job ends without effects
+        async with ctx.step() as step:
+            await step.finish()
+        run.done = True
+        return run
+    token = {k: v for k, v in (("next_seq", int(row[0])), ("etag", row[1]), ("size", row[2])) if v is not None}
+    items = iter(source.read(replace(unit, resume_token=token)))
+    target = Unit(file_id, unit.adapter_id, unit.scope, unit.cursor_after, priority)
+    while (batch := await _read(ctx, file_id, items)) is not None:
+        observations, checkpoint = batch
+        async with ctx.step() as step:
+            result = await write_batch(step, pipeline, target, observations, checkpoint)
+            if checkpoint.done:
+                await step.finish()
+        METRICS.add_all(result.counts.as_json())  # after the commit, under the stored names
+        run.batches += 1
+        run.dropped += result.dropped
+        run.counts.add(result.counts)
+        if checkpoint.done:
+            run.done = True
+            await _log_totals(ctx, file_id, unit.unit_key)
+            break
+    if not run.done:
+        raise RuntimeError(f"{unit.unit_key}: the source ended before its last checkpoint")
+    return run
+
+
+async def _read(ctx: JobContext, file_id: int, items: Iterator[Item]) -> Batch | None:
+    """The next batch, read in a thread. A permanent source error (``object_changed``, §4.4) fails the file with its
+    reason before the job fails."""
+    try:
+        return await asyncio.to_thread(_next_batch, items)
+    except PermanentJobError as exc:
+        async with ctx.step() as step:
+            await step.conn.execute(
+                "UPDATE ingest_files SET state = 'failed', state_reason = %s, finished_at = now() WHERE file_id = %s",
+                [error_code(exc), file_id],
+            )
+        raise
+
+
+async def _log_totals(ctx: JobContext, file_id: int, unit_key: str) -> None:
+    async with ctx.pool.connection() as conn:
+        row = await (await conn.execute("SELECT counters FROM ingest_files WHERE file_id = %s", [file_id])).fetchone()
+    totals = Counts(row[0] if row else {})
+    log.info("ingest_file %s done: %s", unit_key, " ".join(f"{k}={v}" for k, v in totals.as_json().items()))
+
+
+def make_ingest_handler(
+    source_factory: Callable[[AsyncConn], Awaitable[DocumentSource]],
+    pipeline_factory: Callable[[], Pipeline],
+    unit_of: Callable[[str], WorkUnit],
+) -> Handler:
+    """The ``ingest_file`` handler (payload ``{"file_id", "path"}``, natural key the path, §4.2)."""
+
+    async def handle(ctx: JobContext) -> None:
+        try:
+            file_id, path = int(ctx.job.payload["file_id"]), str(ctx.job.payload["path"])
+        except KeyError, TypeError, ValueError:
+            raise InvalidPayloadError() from None
+        async with ctx.pool.connection() as conn:
+            row = await (await conn.execute("SELECT priority FROM jobs WHERE job_id = %s", [ctx.job.job_id])).fetchone()
+            source = await source_factory(conn)
+        priority = int(row[0]) if row else 100
+        try:
+            await run_unit(ctx, source, pipeline_factory(), unit_of(path), file_id, priority=priority)
+        finally:
+            close = getattr(source, "close", None)
+            if callable(close):
+                close()
+
+    return handle
