@@ -16,8 +16,8 @@
 
 ```
 projectStatus:   IN_PROGRESS        # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M0.1
-lastCompleted:   HUMAN-H2
+nextTicket:      M0.2
+lastCompleted:   M0.1
 blockedOn:       (nothing)          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
 returnPass:      (none)             # comma-separated ticket ids only
@@ -28,13 +28,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/episteme-search
+chainTip:        build/m0.1-toolchain-clock-socket-guard-ci
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-03T06:27:40Z
+updatedAt:       2026-12-03T07:10:20Z
 ```
 
 ## OPEN FINDINGS
@@ -72,3 +72,4 @@ updatedAt:       2026-12-03T06:27:40Z
 - 2026-12-03 — HUMAN-H21 inserted — no branch · no PR · base: none (planning, before SETUP) · the operator's rulings Q-97 to Q-100 applied by the spec amendment protocol (spec v1.1; manifest `## Spec amendments applied`); HUMAN-H21 (Q-99) inserted as `04a_HUMAN-H21__episteme-r2-read-access-and-commit.md` before M0.4, blocking M0.4, M0.6, M0.7 and M0.9 (manifest `## Plan extensions`); the chain is 87 rows with 17 HUMAN markers · **Verify:** `BUILD.sh` and `check_spec.py` 0 failures; `worksheet.py --check` current; `check-build-memory.sh` exit 0 · **Deferrals:** none · **Deviations:** none · chainTip → (set at SETUP) · next → SETUP
 - 2026-12-03 — SETUP done — branch build/episteme-search · no PR · base d67bcaf (origin/main) · worktree `../episteme-search-build` (a sibling of the main checkout; a relative path, so no machine path is committed, K13) · baseline green: build-memory check (build and planning), BUILD.sh --check, check_spec.py, worksheet --check, build_svgs --check; no code yet, so no product baseline · benchmark set built in-chain (M0.9, M1.9, M3.9) · autonomy auto, dispatch headless through `docs/build/tools/headless-agent.sh` (Opus 5.5 1M; xhigh for eight named tickets, high otherwise; GATE DECISIONS) · **Deviations:** the branch base is `build/episteme-search`, not `<whoami>/episteme-search`, so the local account name stays out of pushed refs (K13) · chainTip → build/episteme-search · next → HUMAN-H2 · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-03 — HUMAN-H2 gate — no branch · no PR · H2 signed on the operator's words (readout HUMAN-H2; GATE DECISIONS 2026-12-03): items 1 and 2 read live, item 3 operator-reported; protection re-read at SETUP (2026-12-03T06:27:40Z): private, required check `test`, force pushes off · M0 entered · chainTip → build/episteme-search · next → M0.1 · harness: claude-code/claude-opus-5-5/headless
+- 2026-12-03 — M0.1 done — branch build/m0.1-toolchain-clock-socket-guard-ci · PR #1 · base main (= build/episteme-search @ c3931f5) · the hash-locked 3.14 project (virtual; lock = §11.3 baseline), `es/clock.py`, one lint harness (3 import rows, clock lint with kin, layout), socket guard + marker audit (`tests/network/{extraction_gate,eval_replay,nightly}`) + loopback-DSN check, app and db images (db FROM the §3.1 digest, the one pin), both Compose files, Makefile, `ci`/`images`/`nightly` workflows and the 1,800-minute throttle; Appendix G M0.1: google-genai 3.7.0 py3-none-any installs under 3.14.10 · **Verify:** make test green (244 passed); make up green on a clean volume (startup test 19 passed); image tests 23 passed; independent fresh-context review folded in; `test` 33 s on the PR · **Deferrals:** opened D-M0.1-1 (first real nightly on main), D-M0.1-2 (first live docs-only test); closed none · **Deviations:** ≈3,400 changed lines excl. uv.lock vs the 1,200 budget (≈2,360 under tests/), recorded not split; minutes report counts this repository only (ADR-002); `test` on PRs and main pushes only (ADR-002) · chainTip → build/m0.1-toolchain-clock-socket-guard-ci · next → M0.2 · ci: pass #1@ee2a20e (test 47055397637; images 47055397568) · layer: engineered · harness: claude-code/claude-opus-5-5/headless

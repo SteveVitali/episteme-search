@@ -1,0 +1,109 @@
+# The local stack (spec Part 03 §3.1, §11.3): the same six services, built from this tree, with no cloud
+# credential and no secret. One api. db listens on loopback only; `make up` starts it and runs its startup test.
+# Differences from compose.prod.yaml: images are built locally (their bases are pinned by digest in the
+# Dockerfiles), Docker's default log driver (journald is the VM's), and db trusts every connection it receives:
+# it is reachable only on the local `data` network and on a port published to 127.0.0.1.
+
+name: episteme-search
+
+x-app: &app
+  image: es-app:local
+  build:
+    context: .
+    dockerfile: Dockerfile
+  restart: unless-stopped
+
+services:
+  db:
+    image: es-db:local
+    build:
+      context: .
+      dockerfile: docker/db/Dockerfile
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    shm_size: 1gb
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:${ES_DB_PORT:-55432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+      start_period: 30s
+    networks: [data]
+    restart: unless-stopped
+
+  migrate:
+    <<: *app
+    command: ["python", "-m", "es.ops.migrate_and_gate"]
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [data]
+    restart: "no"
+
+  api:
+    <<: *app
+    command: ["uvicorn", "es.api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--loop", "uvloop"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    mem_limit: 1g
+    networks: [edge, data]
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "es.worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    mem_limit: 1536m
+    volumes:
+      - extract-socket:/run/extract
+    networks: [data]
+
+  extract:
+    <<: *app
+    command: ["python", "-m", "es.extract"]
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    user: "10002:10002"
+    mem_limit: 1g
+    volumes:
+      - extract-socket:/run/extract
+
+  proxy:
+    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    ports:
+      - "127.0.0.1:${ES_HTTPS_PORT:-8443}:443"
+    volumes:
+      - caddy-data:/data
+    networks:
+      edge:
+        ipv4_address: 172.30.0.2
+    mem_limit: 192m
+    restart: unless-stopped
+
+networks:
+  edge:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  data:
+    driver: bridge
+
+volumes:
+  pgdata: {}
+  extract-socket:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=1m,mode=1777"
+  caddy-data: {}

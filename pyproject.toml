@@ -1,0 +1,96 @@
+[project]
+name = "episteme-search"
+version = "0.0.0"
+description = "Episteme search: a rights-aware news search and answer service"
+readme = "README.md"
+requires-python = "==3.14.*"
+# The product set (spec §11.3 "Lock baseline"). Direct dependencies are pinned exactly; uv.lock pins
+# every transitive dependency with hashes. Where another part of the spec pins a version (Part 04 §4.6,
+# Part 07 §7.9), that pin governs.
+dependencies = [
+    "fastapi==0.165.0",
+    "uvicorn==0.55.0",
+    "uvloop==0.23.0",
+    "pydantic==2.14.4",
+    "psycopg[binary]==3.3.9",
+    "psycopg-pool==3.3.3",
+    "httpx==0.29.0",
+    "anthropic==2.16.0",
+    "voyageai==0.6.0",
+    "trafilatura==2.0.0",
+    "warcio==1.8.2",
+    "lxml==6.2.1",
+    "py3langid==0.4.0",
+    "tldextract==5.4.0",
+    "mcp==2.3.0",
+    "jsonschema==4.26.0",
+]
+
+[project.optional-dependencies]
+# Evaluation only: imported under eval/ and nowhere else (spec §11.3 import rules; REQ-D3-08, REQ-F3-17).
+eval = [
+    "openai==3.61.0",
+    "google-genai==3.7.0",
+    "bm25s==0.3.17",
+    "tiktoken==0.14.0",
+]
+# Operations: the Pulumi program and the budget capper (Part 09).
+ops = [
+    "pulumi==3.278.0",
+    "pulumi-gcp==10.5.0",
+    "functions-framework==3.10.2",
+]
+dev = [
+    "pytest==9.2.0",
+    "hypothesis==6.170.27",
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+    "trustme==1.2.1",
+    "pyyaml==6.0.4",
+    "types-pyyaml==6.0.12.20261122",
+]
+
+[tool.uv]
+# A virtual project: nothing is built from this tree, so every installed file comes from a hashed wheel in
+# uv.lock and no unlocked build backend runs (ADR-002). Code runs from the repository root (`python -m es...`).
+package = false
+required-version = ">=0.12"
+
+[tool.pytest.ini_options]
+minversion = "9.0"
+testpaths = ["tests"]
+pythonpath = [".", "eval"]
+# The default selection excludes `network` (spec §11.4.3) and `image` (tests that need the built images;
+# the `images` workflow selects them).
+# langsmith (pulled in by voyageai) registers a pytest plugin that warns on import under 3.14; tests do not use it.
+addopts = ["-m", "not network and not image", "--strict-markers", "--strict-config", "-ra", "-p", "no:langsmith_plugin"]
+markers = [
+    "network: needs the network; only extraction-gate, eval-replay and nightly select it (spec §11.4.3)",
+    "image: needs the built app or db image and Docker; the images workflow and `make up` select it",
+]
+xfail_strict = true
+filterwarnings = ["error"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "PT", "SIM", "RUF", "DTZ", "PL"]
+ignore = [
+    "PLR2004", # magic values in comparisons are the norm in tests and in spec-quoted constants
+    "PLR0913",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S603", "S607", "PLC0415", "PT018"]
+"ops/ci/**" = ["S603", "S607"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+files = ["es", "eval", "tests"]
+exclude = ["^docs/"]
+mypy_path = ["eval"]
+explicit_package_bases = true

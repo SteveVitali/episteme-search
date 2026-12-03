@@ -1,0 +1,114 @@
+# The production Compose project (spec Part 03 §3.1; REQ-C1-01). One VM, one project, six services.
+#
+# Images are pinned by digest. A release supplies the registry path and the two digests it built and tested
+# (spec Part 09 §9.9: `es-deploy <app digest> <db digest> <git_sha>`) as ES_REGISTRY, ES_APP_DIGEST and
+# ES_DB_DIGEST; M4c.4b's release path binds them. The proxy's public digest is part of the release itself.
+# Secrets are Compose file secrets written by the host to /run/es/secrets/ (Part 09 §9.8); M4c.3a owns the
+# host side and the per-consumer files, M1.2a the in-process reader. `extract` gets none.
+
+name: es
+
+x-app: &app
+  image: ${ES_REGISTRY:?registry path, e.g. <region>-docker.pkg.dev/<project>/es}/app@${ES_APP_DIGEST:?sha256 digest of the release's app image}
+  logging: &journald
+    driver: journald
+  restart: unless-stopped
+
+services:
+  db:
+    image: ${ES_REGISTRY:?}/db@${ES_DB_DIGEST:?sha256 digest of the release's db image}
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    shm_size: 1gb
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/es-db
+    secrets:
+      - es-db
+    volumes:
+      - /srv/pgdata:/var/lib/postgresql
+    healthcheck: &db_health
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks: [data]
+    logging: *journald
+    restart: unless-stopped
+
+  migrate:
+    <<: *app
+    command: ["python", "-m", "es.ops.migrate_and_gate"]
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [data]
+    restart: "no"
+
+  api:
+    <<: *app
+    command: ["uvicorn", "es.api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--loop", "uvloop"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    mem_limit: 1g
+    networks: [edge, data]
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "es.worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    mem_limit: 1536m
+    volumes:
+      - extract-socket:/run/extract
+    networks: [data]
+
+  extract:
+    <<: *app
+    command: ["python", "-m", "es.extract"]
+    # Parses untrusted HTML: nothing to steal and nowhere to send it (spec §3.1). No network, a read-only
+    # root, no capabilities, its own uid, no secret and no /run/es mount; its only link is the socket volume.
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    user: "10002:10002"
+    mem_limit: 1g
+    volumes:
+      - extract-socket:/run/extract
+
+  proxy:
+    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    ports:
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+    networks:
+      edge:
+        ipv4_address: 172.30.0.2
+    mem_limit: 192m
+    logging: *journald
+    restart: unless-stopped
+
+networks:
+  edge:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  data:
+    driver: bridge
+
+volumes:
+  extract-socket:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=1m,mode=1777"
+  caddy-data: {}
+
+secrets:
+  es-db:
+    file: /run/es/secrets/db/es-db

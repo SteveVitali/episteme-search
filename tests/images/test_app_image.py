@@ -1,0 +1,66 @@
+"""The app image content test (REQ-E1-02; spec §11.3): none of eval/, tests/ or ops/infra/ is in the image."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from functools import cache
+from typing import Any
+
+import pytest
+
+pytestmark = pytest.mark.image
+
+# Runs inside the image, with no network: lists /app and searches the whole file system for the excluded trees.
+PROBE = r"""
+import json, os, sys
+found = {"app": sorted(os.listdir("/app")), "ops_infra": os.path.exists("/app/ops/infra"), "es_eval": [],
+         "pulumi_yaml": [], "uid": os.getuid()}
+for top in ("/app", sys.prefix, "/usr/local/lib", "/opt"):
+    for root, dirs, files in os.walk(top):
+        if "es_eval" in dirs:
+            found["es_eval"].append(os.path.join(root, "es_eval"))
+        if "Pulumi.yaml" in files:
+            found["pulumi_yaml"].append(os.path.join(root, "Pulumi.yaml"))
+for name in ("es_eval", "openai", "google.genai"):
+    try:
+        __import__(name)
+        found.setdefault("importable", []).append(name)
+    except ImportError:
+        pass
+print(json.dumps(found))
+"""
+
+
+@cache
+def probe(image: str) -> dict[str, Any]:
+    proc = subprocess.run(
+        ["docker", "run", "--rm", "--network", "none", "--entrypoint", "python", image, "-c", PROBE],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=120,
+    )
+    return json.loads(proc.stdout)  # type: ignore[no-any-return]
+
+
+def test_app_holds_the_product_and_nothing_excluded(app_image: str) -> None:
+    found = probe(app_image)
+    assert "es" in found["app"]  # the probe looked at a real app tree
+    # §11.3 excludes eval/, tests/ and ops/infra/; §9.9 later adds ops/vm/ and the release files, so ops/ may exist.
+    assert not {"eval", "tests"} & set(found["app"]), found["app"]
+    assert found["ops_infra"] is False
+
+
+def test_no_evaluation_package_or_infra_program_anywhere(app_image: str) -> None:
+    found = probe(app_image)
+    assert found["es_eval"] == []
+    assert found["pulumi_yaml"] == []
+
+
+def test_evaluation_sdks_are_not_importable(app_image: str) -> None:
+    assert probe(app_image).get("importable", []) == []
+
+
+def test_app_runs_as_a_non_root_user(app_image: str) -> None:
+    assert probe(app_image)["uid"] != 0

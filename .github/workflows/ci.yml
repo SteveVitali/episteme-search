@@ -1,0 +1,76 @@
+# The `test` job (spec §11.6): branch protection on main requires it (HUMAN-H2). Its steps are the Makefile's
+# targets, so `make test` reproduces it locally. No credential of any kind: the workflow token reads only.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A new push cancels the running jobs of its ref.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Docs-only changes skip the work and report success, so branch protection does not block ledger and
+      # ticket commits. "Docs" excludes the build's inputs under docs/ (ops/ci/docs_only.py).
+      - name: Classify the change
+        id: scope
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: python3 ops/ci/docs_only.py --base "$BASE" --head "$HEAD"
+
+      - name: Docs-only change, test skipped
+        if: steps.scope.outputs.docs_only == 'true'
+        run: echo 'Docs-only change; `test` skipped and reported as success (spec §11.6).' >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        if: steps.scope.outputs.docs_only != 'true'
+        with:
+          version: "0.12.6"
+          enable-cache: true
+          cache-python: true
+
+      - name: uv sync --locked
+        if: steps.scope.outputs.docs_only != 'true'
+        run: make sync
+
+      - name: uv lock --check
+        if: steps.scope.outputs.docs_only != 'true'
+        run: make lock-check
+
+      - name: ruff
+        if: steps.scope.outputs.docs_only != 'true'
+        run: make ruff
+
+      - name: mypy
+        if: steps.scope.outputs.docs_only != 'true'
+        run: make mypy
+
+      - name: Lints of §11.3 (the one harness)
+        if: steps.scope.outputs.docs_only != 'true'
+        run: make lint-harness
+
+      - name: worksheet.py --check
+        if: steps.scope.outputs.docs_only != 'true'
+        run: make worksheet-check
+
+      - name: pytest (default selection)
+        if: steps.scope.outputs.docs_only != 'true'
+        run: make pytest

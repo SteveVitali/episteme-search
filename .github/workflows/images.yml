@@ -1,0 +1,88 @@
+# The `images` job (spec §11.6): builds `app` and `db` and tests them before a merge. Path-filtered on pull
+# requests. From M4c.4 it also runs on every merge to main and pushes by digest (Part 09 §9.9); until then it
+# holds no credential and pushes nothing.
+name: images
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - "docker/**"
+      - uv.lock
+      - compose.yaml
+      - compose.prod.yaml
+      - "ops/**"
+      - .github/workflows/images.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    name: images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: "0.12.6"
+          enable-cache: true
+          cache-python: true
+
+      - name: uv sync --locked
+        run: make sync
+
+      - name: Build app
+        run: docker build --pull --tag es-app:ci .
+
+      - name: Build db
+        run: docker build --pull --file docker/db/Dockerfile --tag es-db:ci .
+
+      - name: Start db
+        run: |
+          docker run --detach --name es-db --shm-size 1g --publish 127.0.0.1:5432:5432 \
+            --env POSTGRES_HOST_AUTH_METHOD=trust es-db:ci
+          for _ in $(seq 1 60); do
+            if docker exec es-db pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then exit 0; fi
+            sleep 2
+          done
+          docker logs es-db
+          exit 1
+
+      # The app image content test (REQ-E1-02), the db startup test (REQ-C1-02) and the image check (REQ-C2-01).
+      # M0.2 adds the migration and schema tests on the built db here.
+      - name: Image tests
+        env:
+          ES_APP_IMAGE: es-app:ci
+          ES_TEST_DSN: postgresql://postgres@127.0.0.1:5432/postgres
+        run: uv run --no-sync pytest -m image tests/images
+
+      - name: db logs
+        if: always()
+        run: docker logs es-db 2>&1 | tail -n 50 || true
+
+      # Wired now; they run once M4c.4a's files exist. The proxy image is the digest compose.prod.yaml pins.
+      - name: caddy validate
+        if: hashFiles('ops/Caddyfile') != ''
+        run: |
+          image=$(grep -oE 'caddy:[^[:space:]]+@sha256:[0-9a-f]{64}' compose.prod.yaml | head -n 1)
+          docker run --rm --network none --volume "$PWD/ops/Caddyfile:/etc/caddy/Caddyfile:ro" "$image" \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
+      - name: nft -c
+        if: hashFiles('ops/vm/**/*.nft') != ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends nftables
+          shopt -s globstar nullglob
+          for file in ops/vm/**/*.nft; do sudo nft --check --file "$file"; done
