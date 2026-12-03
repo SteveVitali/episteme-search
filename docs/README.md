@@ -27,9 +27,9 @@ by hand falsifies the record; only *living* docs are edited in place.
 | `adr/` | append-only | decision records; `adr/README.md` is **generated** (`build-memory adr-index`) |
 | `tickets/` | historical | the contracts (what was owed); `DEFERRALS.md` is append-only |
 | `build/` | historical | the record of what happened (ledger, run ledgers, PR bodies, index, readouts) |
-| `overview/` | living | a one-page visual summary of the spec (open the HTML in a browser); updated by hand when the spec is amended; where it and the spec differ, the spec governs |
+| `overview/` | living | a one-page visual summary of the spec (open the HTML in a browser); updated by hand when the spec is amended; where it and the spec differ, the spec governs. Its `*.svg` files are **generated** from the page by `build_svgs.py` (`--check` reports drift), and the root `README.md` carries the same summary in Markdown, so a change to one is made to both |
 
 ## Where to start
-- New to the project? `overview/episteme-search-overview.html`, then the spec's Part 0.
+- New to the project? The root `README.md` (or `overview/episteme-search-overview.html`), then the spec's Part 0.
 - Building a ticket? `build/LEDGER.md` → `tickets/00_MANIFEST.md` → `tickets/DEFERRALS.md`.
 - Reviewing decisions? `adr/README.md`.

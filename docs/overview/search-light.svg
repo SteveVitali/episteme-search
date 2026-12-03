@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="250" viewBox="0 0 1200 250" role="img" aria-label="Search pipeline: a query runs a keyword leg in Postgres and a vector leg in parallel; results are collapsed, fused by reciprocal rank, reranked by Voyage, boosted for recency and frozen into a stable set."><style>
+text{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:12px;fill:#101211}
+.n{font-weight:600;font-size:14px}
+.m{fill:#585f5b}
+.t{font-size:11.5px;paint-order:stroke;stroke:#b8f5d0;stroke-width:4px}
+.tw{font-size:11.5px;paint-order:stroke;stroke:#ffffff;stroke-width:4px}
+.box{fill:#ffffff;stroke:#101211;stroke-width:1.2}
+.ext{fill:#ffffff;stroke:#101211;stroke-width:1.2;stroke-dasharray:5 4}
+.w{stroke:#101211;stroke-width:1.3;fill:none}
+.a{stroke:#08774c;stroke-width:2.2;fill:none}
+.zone{fill:#b8f5d0;stroke:#101211;stroke-width:1.5}
+.gcp{fill:#ecfbf2;stroke:#101211;stroke-width:1;stroke-dasharray:2 3}
+.tip{fill:#101211}
+.tipa{fill:#08774c}
+</style>
+<defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="tip"/></marker></defs>
+<rect class="box" x="10" y="95" width="100" height="60" rx="6"/><text class="n" x="22" y="120">Query</text><text class="m" x="22" y="139">q, filters</text>
+<rect class="box" x="150" y="22" width="230" height="78" rx="6"/><text class="n" x="162" y="45">Keyword leg</text><text class="m" x="162" y="64">Postgres full-text search</text><text class="m" x="162" y="81">headline weighted highest</text>
+<rect class="box" x="150" y="150" width="230" height="78" rx="6"/><text class="n" x="162" y="173">Meaning leg</text><text class="m" x="162" y="192">Voyage query vector, cached</text><text class="m" x="162" y="209">top 200 by bits, then cosine</text>
+<text class="tw" x="265" y="129" text-anchor="middle">in parallel, one snapshot</text>
+<line class="w" x1="110" y1="115" x2="147" y2="70" marker-end="url(#ar2)"/><line class="w" x1="110" y1="135" x2="147" y2="182" marker-end="url(#ar2)"/>
+<line class="w" x1="380" y1="61" x2="427" y2="112" marker-end="url(#ar2)"/><line class="w" x1="380" y1="189" x2="427" y2="140" marker-end="url(#ar2)"/>
+<rect class="box" x="430" y="95" width="120" height="60" rx="6"/><text class="n" x="442" y="120">Collapse</text><text class="m" x="442" y="139">copies merged</text>
+<rect class="box" x="580" y="95" width="120" height="60" rx="6"/><text class="n" x="592" y="120">Fuse</text><text class="m" x="592" y="139">reciprocal rank</text>
+<rect class="box" x="730" y="95" width="120" height="60" rx="6" style="stroke:#08774c;stroke-width:2"/><text class="n" x="742" y="120">Rerank</text><text class="m" x="742" y="139">top 50, Voyage</text>
+<rect class="box" x="880" y="95" width="120" height="60" rx="6"/><text class="n" x="892" y="120">Recency</text><text class="m" x="892" y="139">boost, 72 h</text>
+<rect class="box" x="1030" y="95" width="160" height="60" rx="6" style="stroke-width:2"/><text class="n" x="1042" y="120">Frozen set</text><text class="m" x="1042" y="139">stable pages</text>
+<line class="w" x1="550" y1="125" x2="577" y2="125" marker-end="url(#ar2)"/><line class="w" x1="700" y1="125" x2="727" y2="125" marker-end="url(#ar2)"/><line class="w" x1="850" y1="125" x2="877" y2="125" marker-end="url(#ar2)"/><line class="w" x1="1000" y1="125" x2="1027" y2="125" marker-end="url(#ar2)"/>
+<text class="tw" x="790" y="182" text-anchor="middle">on only if evaluation</text><text class="tw" x="790" y="198" text-anchor="middle">shows +0.03 nDCG@10</text>
+</svg>
