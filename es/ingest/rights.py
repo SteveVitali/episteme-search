@@ -59,6 +59,7 @@ __all__ = [
     "OutletRights",
     "RightsRecord",
     "adapter_signals",
+    "index_optout",
     "merge",
     "record_from_columns",
     "replay",
@@ -239,6 +240,18 @@ def _check_snippet(blurb_max_chars: int | None) -> None:
         raise ValueError(f"blurb_max_chars is 0, a positive length or None (max-snippet:-1 is None): {blurb_max_chars}")
 
 
+def _index_optouts(outlet: OutletRights, own: Sequence[RightsSignal]) -> list[RightsSignal]:
+    return [s for s in (*outlet.signals, *own) if _denies(s, Axis.INDEX)]
+
+
+def index_optout(outlet: OutletRights, signals: Sequence[RightsSignal]) -> RightsSignal | None:
+    """The first ``Content-Signal`` (or RSL term) denying the index axis (``search=no``, ``index=no``) on the outlet row
+    or among the capture's own signals, or None. Admission's check 6 (Part 04 §4.5) and the resolver's
+    ``signal_optout`` read the same rule."""
+    own = [s for s in signals if s.channel is not Channel.REGISTRY]
+    return _first(_index_optouts(outlet, own))
+
+
 def resolve(
     outlet: OutletRights,
     signals: Sequence[RightsSignal],
@@ -296,7 +309,7 @@ def resolve(
 
     # the index axis and the other not-ingested decisions.
     ingest = IngestDecision.ADMIT
-    optout = [s for s in (*registry, *own) if _denies(s, Axis.INDEX)]
+    optout = _index_optouts(outlet, own)
     if outlet.crawl_blocked:
         ingest = IngestDecision.CRAWL_BLOCKED
         ccbot = [s for s in registry if s.kind == Kind.CCBOT_DISALLOWED and s.value == "yes"]

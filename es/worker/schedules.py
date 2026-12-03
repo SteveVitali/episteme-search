@@ -18,7 +18,7 @@ from typing import Any
 from es.worker.kinds import Registry
 from es.worker.queue import AsyncConn, enqueue
 
-__all__ = ["Fired", "period_key", "tick"]
+__all__ = ["Fired", "ensure", "period_key", "tick"]
 
 log = logging.getLogger("es.worker")
 
@@ -41,6 +41,31 @@ UPDATE schedules s SET next_run_at = latest.start + s.every, last_run_at = now()
 FROM latest WHERE s.name = %(name)s
 RETURNING latest.start
 """
+
+
+# A kind's missing row: next_run_at is the first period start (origin 2000-01-01 00:00 UTC plus the offset) after now().
+# date_bin takes no month stride; a monthly kind gives its row another way when it lands.
+_ENSURE = """
+INSERT INTO schedules (name, kind, every, next_run_at)
+VALUES (%(name)s, %(name)s, %(every)s,
+        date_bin(%(every)s, now(), timestamptz '2000-01-01 00:00:00+00' + %(offset)s) + %(every)s)
+ON CONFLICT (name) DO NOTHING
+RETURNING name
+"""
+
+
+async def ensure(conn: AsyncConn, registry: Registry) -> list[str]:
+    """Insert the ``schedules`` row of each registered kind that declares a ``Schedule`` and has none; an existing row
+    (an operator's ``enabled = false`` included) is left as it is. Returns the names inserted."""
+    created: list[str] = []
+    async with conn.transaction():
+        for kind in registry:
+            if kind.schedule is None:
+                continue
+            params = {"name": kind.name, "every": kind.schedule.every, "offset": kind.schedule.offset}
+            if await (await conn.execute(_ENSURE, params)).fetchone() is not None:
+                created.append(kind.name)
+    return created
 
 
 @dataclass(frozen=True)

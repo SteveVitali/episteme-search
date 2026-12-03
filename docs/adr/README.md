@@ -11,3 +11,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-003](ADR-003-m0-2-migrations-ids-db-harness-config.md) | M0.2: the migration runner and entry, ids, the database harness, the migration lint and `es/config` | M0.2 | Accepted |
 | [ADR-004](ADR-004-m0-3-queue-worker-slots-embed-key.md) | M0.3: the queue API, the fenced-step helper, the kind registry and slots, and the `embed` key counter | M0.3 | Accepted |
 | [ADR-005](ADR-005-m0-4-domain-types-registry-rights-resolution.md) | M0.4: the domain types, the test registry, the detector inputs, the shared helpers, and the registry and rights rules left open | M0.4 | Accepted |
+| [ADR-006](ADR-006-m0-5-discovery-reader-prefilter-fixtures.md) | M0.5: the pinned client, the CC-NEWS poller and ranged reader, the pre-filter and admission, and the offline fixtures | M0.5 | Accepted |

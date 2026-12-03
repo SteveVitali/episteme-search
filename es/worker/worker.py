@@ -94,6 +94,7 @@ class Worker:
         self._running: set[asyncio.Task[None]] = set()
         self._wake = asyncio.Event()
         self._stop = asyncio.Event()
+        self._schedules_ensured = False
 
     def stop(self) -> None:
         """Ask ``run`` to return; running jobs are cancelled and their leases lapse to the reaper."""
@@ -181,6 +182,10 @@ class Worker:
 
     async def _schedule(self, pool: AsyncConnectionPool[Any]) -> None:
         async with pool.connection() as conn:
+            if not self._schedules_ensured:
+                for name in await schedules.ensure(conn, self.registry):
+                    log.info("schedule %s created", name)
+                self._schedules_ensured = True
             fired = await schedules.tick(conn, self.registry)
         for f in fired:
             log.info("schedule %s fired %s (%s)", f.schedule, f.natural_key, "queued" if f.job_id else "existed")
