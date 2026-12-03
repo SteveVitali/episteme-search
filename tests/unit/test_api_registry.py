@@ -40,7 +40,9 @@ def test_the_production_registry_is_consistent_three_ways() -> None:
 
 
 def test_ep_16_is_registered_as_the_catalog_row() -> None:
-    assert [e.ep_id for e in REGISTRY] == ["EP-16"]
+    # The registry grows ticket by ticket (ADR-011): EP-16 is one of its entries, and ids are unique and ascending.
+    assert EP_16 in REGISTRY
+    assert [e.endpoint_id for e in REGISTRY] == sorted({e.endpoint_id for e in REGISTRY})
     assert (EP_16.method, EP_16.path, EP_16.scope, EP_16.operation_id) == ("GET", "/v1/versions", None, "ep_16")
     assert [(m.quota, m.endpoint_class, m.units) for m in EP_16.metering] == [(None, EndpointClass.UNMETERED, 0)]
 
