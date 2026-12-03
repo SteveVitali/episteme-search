@@ -46,10 +46,12 @@ from tests.support.registry import RESERVED_SUFFIXES, fixture_matcher
 __all__ = [
     "CANARY_CLASSES",
     "CANARY_WORD",
+    "DATE",
     "FILES",
     "FIXTURES",
     "LISTINGS",
     "MANIFEST",
+    "S4_FILES",
     "Page",
     "build",
     "canary",
@@ -158,9 +160,14 @@ def spanish_paragraphs(key: str, sentences: int) -> list[str]:
 # Pages and files
 
 
+DATE = "2026-01-31T23:50:00Z"  # synthetic capture time of every fixture record (not an observation date)
+
+
 @dataclass(frozen=True)
 class Page:
-    """One synthetic capture. ``canaries`` maps a class to its planted word."""
+    """One synthetic capture. ``canaries`` maps a class to its planted word. ``head`` and ``body_html``, when set,
+    replace the generated head content and body (M0.6's authored pages, ``tests/support/s4pages.py``); ``headers``
+    are extra HTTP response headers and ``warc_date`` the record's WARC-Date."""
 
     key: str
     url: str
@@ -170,6 +177,10 @@ class Page:
     paragraphs: tuple[str, ...]
     canaries: dict[str, str] = field(default_factory=dict, compare=False)
     extra_bytes: int = 0  # whitespace appended inside the body (the over-size payload)
+    head: str | None = None
+    body_html: str | None = None
+    headers: tuple[tuple[str, str], ...] = ()
+    warc_date: str = DATE
 
     @property
     def host(self) -> str:
@@ -180,6 +191,10 @@ class Page:
         return "\n\n".join(self.paragraphs)
 
     def html(self) -> bytes:
+        if self.head is not None or self.body_html is not None:
+            head = self.head if self.head is not None else ""
+            body = self.body_html if self.body_html is not None else ""
+            return f'<!doctype html><html lang="{self.lang}"><head>{head}</head><body>{body}</body></html>\n'.encode()
         paragraphs = "".join(f"<p>{p}</p>" for p in self.paragraphs)
         padding = " " * self.extra_bytes
         return (
@@ -204,7 +219,7 @@ def page(key: str, url: str, *, lang: str = "en", words: int = 140, extra_bytes:
     return Page(key, url, lang, title, description, tuple(paragraphs), canaries, extra_bytes)
 
 
-_DATE = "2026-01-31T23:50:00Z"  # synthetic capture time of every fixture record (not an observation date)
+_DATE = DATE
 
 
 def _record_id(name: str) -> str:
@@ -240,9 +255,13 @@ def _member(writer_buffer: io.BytesIO, name: str, item: Page | Request) -> bytes
     start = writer_buffer.tell()
     writer = WARCWriter(writer_buffer, gzip=True)
     target = item if isinstance(item, Page) else item.of
-    headers = {"WARC-Record-ID": _record_id(f"{name}:{type(item).__name__}:{target.key}"), "WARC-Date": _DATE}
+    headers = {
+        "WARC-Record-ID": _record_id(f"{name}:{type(item).__name__}:{target.key}"),
+        "WARC-Date": target.warc_date,
+    }
     if isinstance(item, Page):
-        http = StatusAndHeaders("200 OK", [("Content-Type", "text/html; charset=utf-8")], protocol="HTTP/1.1")
+        fields = [("Content-Type", "text/html; charset=utf-8"), *item.headers]
+        http = StatusAndHeaders("200 OK", fields, protocol="HTTP/1.1")
         html = item.html()  # a length given: warcio then needs no temporary file for the digest
         record = writer.create_warc_record(
             target.url,
@@ -365,6 +384,12 @@ def _files() -> dict[str, list[Item]]:
     }
 
 
+def _s4_files() -> dict[str, list[Item]]:
+    from tests.support.s4pages import s4_pages
+
+    return {"extract.warc.gz": list(s4_pages())}
+
+
 def pages() -> dict[str, Page]:
     """Every generated page by URL (a page may sit in more than one file; it is the same page)."""
     return {item.url: item for items in _files().values() for item in items if isinstance(item, Page)}
@@ -377,6 +402,11 @@ FILES: dict[str, str] = {
     "corrupt.warc.gz": "crawl-data/CC-NEWS/2026/01/CC-NEWS-20260131235301-00103.warc.gz",
     "corrupt-tail.warc.gz": "crawl-data/CC-NEWS/2026/02/CC-NEWS-20260201004410-00104.warc.gz",
     "oversize.warc.gz": "crawl-data/CC-NEWS/2026/02/CC-NEWS-20260201013322-00105.warc.gz",
+}
+
+# M0.6's S4 pages (tests/support/s4pages.py): served by the fixture server to S4's tests, listed in no listing.
+S4_FILES: dict[str, str] = {
+    "extract.warc.gz": "crawl-data/CC-NEWS/2026/01/CC-NEWS-20260131235959-00106.warc.gz",
 }
 
 # Listings across the January/February 2026 boundary. Each holds one bad line: a path of another month in January's,
@@ -404,12 +434,13 @@ def build() -> dict[str, bytes]:
         "registry": "tests/fixtures/registry/test-outlets.csv",
         "files": {},
     }
-    for name, items in _files().items():
+    archive_paths = {**FILES, **S4_FILES}
+    for name, items in {**_files(), **_s4_files()}.items():
         data, records = build_warc(name, items)
         rel = f"warc/{name}"
         outputs[rel] = data
         manifest["files"][rel] = {
-            "archive_path": FILES[name],
+            "archive_path": archive_paths[name],
             "sha256": _sha(data),
             "size": len(data),
             "records": records,
@@ -445,4 +476,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # Run through the imported module, so pages authored in other modules (s4pages) share its Page class.
+    from tests.support import warcgen  # noqa: PLW0406 - the one Page class s4pages also imports
+
+    sys.exit(warcgen.main())

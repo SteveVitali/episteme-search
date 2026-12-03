@@ -13,6 +13,10 @@ on:
       - compose.yaml
       - compose.prod.yaml
       - "ops/**"
+      # the extract container's Compose test (tests/images/test_extract_container.py; M0.6, ADR-007)
+      - "es/extract/**"
+      - "es/sources/ccnews/**"
+      - tests/images/test_extract_container.py
       - .github/workflows/images.yml
   workflow_dispatch:
 
@@ -66,8 +70,8 @@ jobs:
           docker run --rm --network host --env ES_DATABASE_URL=postgresql://es_owner@127.0.0.1:5432/es \
             es-app:ci python -m es.ops.migrate_and_gate
 
-      # The app image content test (REQ-E1-02), the db startup test (REQ-C1-02), the image check (REQ-C2-01) and
-      # the migrated-database check.
+      # The app image content test (REQ-E1-02), the db startup test (REQ-C1-02), the image check (REQ-C2-01),
+      # the migrated-database check and the extract container's Compose test (REQ-C3-09).
       - name: Image tests
         env:
           ES_APP_IMAGE: es-app:ci

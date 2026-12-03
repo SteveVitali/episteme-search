@@ -69,12 +69,16 @@ markers = [
     "image: needs the built app or db image and Docker; the images workflow and `make up` select it",
 ]
 xfail_strict = true
-filterwarnings = ["error"]
+# trafilatura imports urllib3's SOCKS helper with its (unused) fetch functions, which warns without PySocks; nothing
+# here fetches (Part 04 §4.6), so that one warning is ignored.
+filterwarnings = ["error", "ignore:SOCKS support in urllib3"]
 
 [tool.ruff]
 target-version = "py314"
 line-length = 120
-extend-exclude = ["docs"]
+# The extraction gate's runner is ported byte for byte and pinned by its SHA-256 (tests/unit/test_extraction_vid.py):
+# neither formatted nor linted here (ADR-007).
+extend-exclude = ["docs", "ops/ci/extraction_gate/benchmark_gate.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "PT", "SIM", "RUF", "DTZ", "PL"]

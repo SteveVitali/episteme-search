@@ -21,6 +21,7 @@ from tests.support.warcgen import (
     FIXTURES,
     LISTINGS,
     MANIFEST,
+    S4_FILES,
     build,
     canary,
     main,
@@ -65,8 +66,8 @@ def test_every_host_is_a_reserved_name_mapped_through_the_test_registry() -> Non
 
 def test_the_manifest_lists_every_payload_and_every_record_of_every_file() -> None:
     manifest = _manifest()
-    assert {rel for rel in manifest if rel.startswith("warc/")} == {f"warc/{name}" for name in FILES}
-    for name in FILES:
+    assert {rel for rel in manifest if rel.startswith("warc/")} == {f"warc/{name}" for name in {**FILES, **S4_FILES}}
+    for name in {**FILES, **S4_FILES}:
         rel = f"warc/{name}"
         data = (FIXTURES / rel).read_bytes()
         entry = manifest[rel]

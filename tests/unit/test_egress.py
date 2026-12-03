@@ -97,8 +97,26 @@ def test_the_static_check_sees_a_construction() -> None:
     assert OUTBOUND & _uses(tree, calls_only=True) == {"httpx.Client", "socket.create_connection"}
 
 
+# Local IPC, not egress: the worker and the ``extract`` service meet on a Unix socket in their shared volume (M0.6,
+# ADR-007). These modules may build ``socket.socket`` only as ``AF_UNIX``, which the check below holds them to.
+UNIX_SOCKET_MODULES = frozenset({"es/extract/client.py", "es/extract/service.py"})
+
+
+def _unix_only(tree: ast.Module) -> bool:
+    sockets = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and _dotted(n.func) in {"socket.socket", "socket"}]
+    return bool(sockets) and all(n.args and _dotted(n.args[0]) == "socket.AF_UNIX" and not n.keywords for n in sockets)
+
+
+def test_the_extract_link_builds_unix_sockets_only() -> None:
+    trees = dict(_modules())
+    assert all(_unix_only(trees[rel]) for rel in UNIX_SOCKET_MODULES)
+    assert not _unix_only(ast.parse("import socket\nsocket.socket(socket.AF_INET, socket.SOCK_STREAM)\n"))
+
+
 def test_only_the_pinned_primitive_builds_an_outbound_client() -> None:
     calls = {rel: OUTBOUND & _uses(tree, calls_only=True) for rel, tree in _modules() if rel != PRIMITIVE}
+    for rel in UNIX_SOCKET_MODULES:  # AF_UNIX only (test_the_extract_link_builds_unix_sockets_only)
+        calls[rel] = calls[rel] - {"socket.socket"}
     assert {rel: sorted(found) for rel, found in calls.items() if found} == {}
 
 

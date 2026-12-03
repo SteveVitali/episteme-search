@@ -10,8 +10,8 @@ ES_DB_PORT ?= 55432
 export ES_DB_PORT
 COMPOSE := docker compose -f compose.yaml
 # Services `make up` starts (worker waits for `migrate` to exit 0). The rest of compose.yaml joins as its modules land
-# (extract at M0.6, api at M1.1a, the proxy's Caddyfile at M4c.4a).
-UP_SERVICES ?= db worker
+# (api at M1.1a, the proxy's Caddyfile at M4c.4a; extract joined at M0.6).
+UP_SERVICES ?= db worker extract
 # The Postgres layer's server (spec §11.4.2): the db base image that docker/db/Dockerfile pins, read from that file,
 # with durability off and the superuser named es_owner (Part 03 §3.2.3), on loopback. `make testdb-down` stops it.
 ES_TEST_DB_PORT ?= 55433

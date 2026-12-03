@@ -1,0 +1,16 @@
+{
+  "gate_id": "extraction.sidecar_benchmark",
+  "gate_version": 1,
+  "golden_set_version": 1,
+  "metric_name_version": "extraction.benchmark_body_f1@v1",
+  "mean_f1_floor": 0.928,
+  "page_f1_floor": 0.5,
+  "max_share_below_page_floor": 0.02,
+  "bootstrap": {"samples": 1000, "seed": 0},
+  "benchmark": {
+    "repo": "https://github.com/scrapinghub/article-extraction-benchmark",
+    "commit": "4a3bc979f76c0df73cb95fe272e2fc1b96f9f010",
+    "pages": 181,
+    "files_sha256": "e2ef3e6469cf6847827416ac7c701646a1eaf8a66bade08fb040f06f62111ab2"
+  }
+}
