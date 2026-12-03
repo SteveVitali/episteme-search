@@ -52,6 +52,7 @@ __all__ = [
     "FIXTURES",
     "LISTINGS",
     "MANIFEST",
+    "PIPELINE_FILES",
     "S4_FILES",
     "Page",
     "build",
@@ -397,6 +398,12 @@ def _dedup_files() -> dict[str, list[Item]]:
     return {"dedup.warc.gz": list(dedup_pages())}
 
 
+def _pipeline_files() -> dict[str, list[Item]]:
+    from tests.support.pipeline_pages import handoff_pages, pipeline_pages
+
+    return {"handoff.warc.gz": list(handoff_pages()), "pipeline.warc.gz": list(pipeline_pages())}
+
+
 def pages() -> dict[str, Page]:
     """Every generated page by URL (a page may sit in more than one file; it is the same page)."""
     return {item.url: item for items in _files().values() for item in items if isinstance(item, Page)}
@@ -419,6 +426,12 @@ S4_FILES: dict[str, str] = {
 # M0.7's identity and dedup pages (tests/support/dedup_pages.py): read in place by its tests, listed in no listing.
 DEDUP_FILES: dict[str, str] = {
     "dedup.warc.gz": "crawl-data/CC-NEWS/2026/02/CC-NEWS-20260201060000-00107.warc.gz",
+}
+
+# M0.8's pipeline pages (tests/support/pipeline_pages.py): read by the pipeline's tests, listed in no listing.
+PIPELINE_FILES: dict[str, str] = {
+    "handoff.warc.gz": "crawl-data/CC-NEWS/2026/01/CC-NEWS-20260131230000-00108.warc.gz",
+    "pipeline.warc.gz": "crawl-data/CC-NEWS/2026/01/CC-NEWS-20260131231500-00109.warc.gz",
 }
 
 # Listings across the January/February 2026 boundary. Each holds one bad line: a path of another month in January's,
@@ -446,8 +459,8 @@ def build() -> dict[str, bytes]:
         "registry": "tests/fixtures/registry/test-outlets.csv",
         "files": {},
     }
-    archive_paths = {**FILES, **S4_FILES, **DEDUP_FILES}
-    for name, items in {**_files(), **_s4_files(), **_dedup_files()}.items():
+    archive_paths = {**FILES, **S4_FILES, **DEDUP_FILES, **PIPELINE_FILES}
+    for name, items in {**_files(), **_s4_files(), **_dedup_files(), **_pipeline_files()}.items():
         data, records = build_warc(name, items)
         rel = f"warc/{name}"
         outputs[rel] = data

@@ -15,7 +15,7 @@ from datetime import timedelta
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
-from es.sources.ccnews import poller  # the sources import the queue module, never this registry
+from es.sources.ccnews import adapter, poller  # the sources import the queue module, never this registry
 
 if TYPE_CHECKING:
     from es.worker.worker import JobContext
@@ -127,6 +127,10 @@ def _register_production(registry: Registry) -> None:
             schedule=Schedule(timedelta(hours=1), timedelta(minutes=20)),
         )
     )
+
+    # Part 04 §4.2: natural key the WARC path; priority 10 live, 100 backfill (set by the enqueuer). The `embed` kind
+    # joins with M1.5's real client and opt-out gate; until then its jobs stay queued and documents pending (ADR-009).
+    registry.add(JobKind("ingest_file", "ingest", adapter.ingest_file_handler(), priority=10))
 
 
 _register_production(REGISTRY)

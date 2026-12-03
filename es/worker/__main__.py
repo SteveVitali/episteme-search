@@ -1,6 +1,7 @@
 """``python -m es.worker``: the one worker process (spec Part 03 §3.8; the command both Compose files name).
 
-It reads ``ES_DATABASE_URL`` (``es.config.Settings``), runs the resident loops with the production kind registry, and
+It reads ``ES_DATABASE_URL`` (``es.config.Settings``), refuses an Episteme source enabled without its prerequisites
+(``es.config.sources``, §11.12), runs the resident loops with the production kind registry, and
 stops cleanly on SIGTERM or SIGINT: running jobs are cancelled, and their leases lapse to the reaper of whichever
 worker runs next.
 """
@@ -13,6 +14,7 @@ import signal
 import sys
 
 from es.config.settings import Settings, SettingsError
+from es.config.sources import SourcesConfigError, check_sources, load_sources
 from es.worker.worker import Worker
 
 
@@ -27,7 +29,8 @@ def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s", stream=sys.stderr)
     try:
         settings = Settings.from_env()
-    except SettingsError as exc:
+        check_sources(load_sources())  # §11.12: adapter 2 is refused until E-2 and E-5 exist
+    except (SettingsError, SourcesConfigError) as exc:
         print(f"worker: {exc}", file=sys.stderr)
         return 2
     asyncio.run(_serve(Worker(settings.database_url)))

@@ -14,3 +14,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-006](ADR-006-m0-5-discovery-reader-prefilter-fixtures.md) | M0.5: the pinned client, the CC-NEWS poller and ranged reader, the pre-filter and admission, and the offline fixtures | M0.5 | Accepted |
 | [ADR-007](ADR-007-m0-6-extract-service-protocol-gate.md) | M0.6: the extract service and its socket protocol, the S4 envelope, and the extraction gate's layout | M0.6 | Accepted |
 | [ADR-008](ADR-008-m0-7-url-canon-and-dedup-ladder.md) | M0.7: `canonicalize()` as the one identity function, the versioned dedup configuration, and the recapture classifier's interface | M0.7 | Accepted |
+| [ADR-009](ADR-009-m0-8-pipeline-source-port-embedding-stage.md) | M0.8: the source port and its checkpoint, the batch transaction, the shared text builders with the offline tokenizer, the fake-recording convention and real-client guard, `es-admin`, and the metrics registry | M0.8 | Accepted |

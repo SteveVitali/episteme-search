@@ -528,11 +528,7 @@ def test_recaptures_are_classified_against_the_stored_body_then_the_embedded_cap
     embedded = fingerprints(
         sketch_text(material.body_text, material.title, material.description, guard_failed=False), DEDUP_1
     )
-    conn.execute(
-        "INSERT INTO embedding_spaces (space_id, dimension, provider, model, output_dtype, input_template_version, "
-        "digest) VALUES (1, 1024, 'synthetic', 'synthetic', 'float', 'v1', sha256('space'::bytea))"
-    )
-    conn.execute(
+    conn.execute(  # space 1 is §5.3.1's, seeded by migrate_and_gate since M0.8
         "INSERT INTO doc_embeddings (document_id, source_simhash64, input_tokens, space_id, source_sha256, emb) "
         "VALUES (%s, %s, 1, 1, %s, array_fill(0::real, ARRAY[1024])::vector::halfvec)",
         [base.document_id, embedded.simhash64, embedded.body_sha256],

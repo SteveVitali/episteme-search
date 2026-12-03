@@ -316,6 +316,16 @@ def db(pg_server: PgServer, pg_template: str, _pg_admin: Conn) -> Iterator[Datab
 
 
 @pytest.fixture
+def db2(pg_server: PgServer, pg_template: str, _pg_admin: Conn) -> Iterator[Database]:
+    """A second clone, for tests that compare two empty databases (M0.8's identical ids)."""
+    database = _new_database(_pg_admin, pg_server, pg_template)
+    try:
+        yield database
+    finally:
+        _drop_database(_pg_admin, database, timed=True)
+
+
+@pytest.fixture
 def conn(db: Database) -> Iterator[Conn]:
     with db.connect() as connection:
         yield connection

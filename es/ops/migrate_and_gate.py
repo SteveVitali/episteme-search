@@ -4,7 +4,8 @@ The entry runs its steps in order and stops at the first failure with a non-zero
 (which start after ``migrate`` exits 0) never run against a half-prepared database:
 
 1. ``migrate`` — the runner of ``es.db.migrate`` (advisory lock, one transaction per pending file);
-2. ``seed`` — ``config/policy_defaults.toml`` into ``policy_config`` (never overwriting an operator's value).
+2. ``seed`` — ``config/policy_defaults.toml`` into ``policy_config`` (never overwriting an operator's value), and the
+   launch embedding space of Part 05 §5.3.1 (``space_id`` 1, ``active``; a stored row with another digest fails).
 
 M4c.5b inserts the restore gate of §3.11 between them: the seed runs after any user-state restore, because seeding
 before a restore loses the operator's policy (§3.2.4). It connects with ``Settings.database_url`` as the superuser
@@ -24,6 +25,7 @@ import psycopg
 from es.config.policy import POLICY_DEFAULTS, load_policy_defaults, seed_policy
 from es.config.settings import Settings, SettingsError
 from es.db.migrate import MIGRATIONS_DIR, MigrationError, migrate
+from es.ingest.embed import seed_space_sync
 
 __all__ = ["STEPS", "Inputs", "main", "prepare"]
 
@@ -49,7 +51,8 @@ def _migrate(conn: Conn, inputs: Inputs) -> str:
 
 def _seed(conn: Conn, inputs: Inputs) -> str:
     inserted = seed_policy(conn, load_policy_defaults(inputs.policy_defaults))
-    return f"seeded {', '.join(inserted)}" if inserted else "every key already present"
+    policy = f"seeded {', '.join(inserted)}" if inserted else "every key already present"
+    return f"{policy}; {seed_space_sync(conn)}"
 
 
 # The entry's steps, in order. M4c.5b adds ("gate", ...) before "seed".
@@ -72,7 +75,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ) as conn:
             for name, summary in prepare(conn):
                 print(f"migrate_and_gate: {name}: {summary}", flush=True)
-    except (SettingsError, MigrationError, psycopg.Error, OSError, ValueError) as exc:
+    except (SettingsError, MigrationError, psycopg.Error, OSError, ValueError, RuntimeError) as exc:
         print(f"migrate_and_gate: failed: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
         return 1
     return 0
