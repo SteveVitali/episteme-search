@@ -6,5 +6,6 @@
 !.python-version
 !es/
 !config/
+!data/
 **/__pycache__
 **/*.pyc

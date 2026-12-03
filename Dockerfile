@@ -23,6 +23,7 @@ COPY --from=deps /opt/venv /opt/venv
 WORKDIR /app
 COPY es/ /app/es/
 COPY config/ /app/config/
+COPY data/ /app/data/
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONPATH=/app \
     PYTHONDONTWRITEBYTECODE=1 \

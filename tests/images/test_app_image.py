@@ -65,3 +65,21 @@ def test_evaluation_sdks_are_not_importable(app_image: str) -> None:
 
 def test_app_runs_as_a_non_root_user(app_image: str) -> None:
     assert probe(app_image)["uid"] != 0
+
+
+def test_the_registry_versions_ship_and_parse_offline(app_image: str) -> None:
+    """The loader reads data/registry/ inside the image (M0.4; §11.3), and the suffix-list snapshot needs no network."""
+    script = (
+        "from es.registry.data import read_registry; from es.registry.hosts import HostMatcher, psl_snapshot_version; "
+        "v2 = read_registry(2); m = HostMatcher(v2.by_domain()); "
+        "print(len(v2.rows), len(v2.in_scope_domains), m.match('www.marketbeat.com').domain, "
+        "psl_snapshot_version().startswith('tldextract-'))"
+    )
+    proc = subprocess.run(
+        ["docker", "run", "--rm", "--network", "none", "--entrypoint", "python", app_image, "-c", script],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=120,
+    )
+    assert proc.stdout.split() == ["440", "426", "marketbeat.com", "True"]
