@@ -25,14 +25,14 @@ def rules_hit(violations: list[harness.Violation]) -> set[tuple[str, str]]:
     return {(v.rule, v.path) for v in violations}
 
 
+SECTION_11_3_ROWS = ("import-anthropic", "import-eval-vendors", "import-ingest", "clock", "layout")
+
+
 def test_rule_table_has_every_section_11_3_row() -> None:
-    assert [r.id for r in harness.RULES] == [
-        "import-anthropic",
-        "import-eval-vendors",
-        "import-ingest",
-        "clock",
-        "layout",
-    ]
+    """Every §11.3 lint row is a rule; later tickets add rows of their own (M0.2: migration, config-readers)."""
+    ids = [r.id for r in harness.RULES]
+    assert len(ids) == len(set(ids))
+    assert set(SECTION_11_3_ROWS) <= set(ids)
 
 
 def test_the_tree_is_clean() -> None:
