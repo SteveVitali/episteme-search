@@ -102,7 +102,9 @@ def test_ci_job_is_named_test_and_runs_on_every_pull_request_and_main_push() -> 
     assert on["push"]["branches"] == ["main"]
 
 
-TEST_JOB_TARGETS = ["sync", "lock-check", "ruff", "mypy", "lint-harness", "worksheet-check", "pytest"]
+TEST_JOB_TARGETS = [
+    "sync", "lock-check", "ruff", "mypy", "lint-harness", "migrations", "worksheet-check", "testdb", "pytest",
+]  # fmt: skip
 
 
 def test_ci_test_job_runs_the_section_11_6_list_through_make() -> None:
@@ -114,8 +116,12 @@ def test_ci_test_job_runs_the_section_11_6_list_through_make() -> None:
     assert expand(targets, "test") == TEST_JOB_TARGETS
     makefile = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
     for command in ("$(UV) sync --locked", "$(UV) lock --check", "ruff check", "ruff format --check", "$(RUN) mypy",
-                    "python -m tests.lint", "worksheet.py --check", "$(RUN) pytest"):  # fmt: skip
+                    "python -m tests.lint", "worksheet.py --check", "$(RUN) pytest",
+                    "python -m tests.lint --rule migration", "pytest -q tests/unit/test_migration_files.py",
+                    "python -m tests.support.pins", "fsync=off", "synchronous_commit=off", "full_page_writes=off",
+                    "POSTGRES_USER=es_owner", "127.0.0.1:$(ES_TEST_DB_PORT)"):  # fmt: skip
         assert command in makefile, command
+    assert "export ES_TEST_DSN" in makefile and "ES_TEST_DSN ?= postgresql://es_owner@127.0.0.1:" in makefile
 
 
 def test_ci_docs_only_change_skips_every_work_step() -> None:
@@ -146,6 +152,20 @@ def test_images_builds_both_and_runs_the_image_tests() -> None:
     assert "--file docker/db/Dockerfile" in runs
     assert "pytest -m image tests/images" in runs
     assert "docker push" not in runs
+
+
+def test_images_migrates_and_runs_the_schema_tests_on_the_built_db() -> None:
+    """§11.4.2 (O1): `images` migrates and runs the schema tests on the built db before it is pushed (M0.2)."""
+    job = steps(load("images.yml"), "images")
+    names = [s.get("name", "") for s in job]
+    migrate = next(s for s in job if "migrate_and_gate" in s.get("run", ""))
+    assert "es-app:ci python -m es.ops.migrate_and_gate" in " ".join(migrate["run"].split())
+    assert "ES_DATABASE_URL=postgresql://es_owner@127.0.0.1:5432/es" in migrate["run"]
+    schema = next(s for s in job if s.get("run", "").strip() == "uv run --no-sync pytest tests/db")
+    assert schema["env"]["ES_TEST_DSN"].startswith("postgresql://es_owner@127.0.0.1:")
+    start = next(s for s in job if s.get("name") == "Start db")
+    assert "POSTGRES_USER=es_owner" in start["run"] and "es-db:ci" in start["run"]
+    assert names.index("Start db") < job.index(migrate) < job.index(schema)
 
 
 def test_images_wires_caddy_validate_and_nft_check() -> None:

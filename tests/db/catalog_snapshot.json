@@ -1,0 +1,1637 @@
+{
+ "extensions": {"pg_stat_statements": "1.12", "plpgsql": "1.0", "vector": "0.8.7"},
+ "enums": {
+  "account_status": ["active", "suspended"],
+  "ai_input_basis": ["default", "outlet", "page_signal", "adapter_rights", "suppression", "operator"],
+  "ai_input_value": ["allow", "deny"],
+  "api_surface": ["rest", "mcp"],
+  "content_class": ["fulltext", "teaser_only"],
+  "date_basis": ["metadata", "url", "crawl"],
+  "delivery_state": ["pending", "delivering", "succeeded", "dropped", "cancelled"],
+  "doc_status": ["pending", "live", "removed"],
+  "endpoint_class": ["cached_read", "live_read", "list_page", "synthesis", "unmetered"],
+  "file_state": ["listed", "processing", "done", "failed", "skipped"],
+  "job_state": ["queued", "running", "succeeded", "failed", "dead", "cancelled"],
+  "key_status": ["active", "rotating", "revoked", "expired"],
+  "legal_kind": ["dmca_notice", "publisher_request", "ai_output_report", "privacy_request", "other"],
+  "legal_state": ["received", "needs_info", "accepted", "rejected", "closed"],
+  "match_basis": ["lexical", "semantic", "both"],
+  "monitor_channel": ["webhook", "poll"],
+  "monitor_status": ["active", "paused", "suspended"],
+  "outlet_scope": ["national", "state", "local", "wire", "government"],
+  "quota_class": ["rate_minute", "search_daily", "read_daily", "summary_daily", "ask_daily", "rerank_daily"],
+  "retrieval_mode": ["hybrid", "lexical", "semantic"],
+  "rights_class": ["llm_input_ok", "metadata_only"],
+  "set_kind": ["search", "similar"],
+  "space_status": ["building", "active", "retired"],
+  "spend_feature": ["summary", "ask", "embed_documents", "embed_query", "rerank"],
+  "spend_provider": ["anthropic", "voyage"],
+  "spend_state": ["reserved", "settled", "released", "orphaned"],
+  "summary_state": ["generating", "ready", "unsummarizable", "failed"],
+  "supp_basis": ["dmca_notice", "publisher_request", "legal_order", "privacy_request", "policy", "signal_optout", "crawl_blocked"],
+  "supp_effect": ["remove", "ai_off", "blurb_off"],
+  "supp_scope": ["document", "url_key", "host", "host_prefix"],
+  "teaser_reason": ["wire", "paywall", "metered", "registration", "adapter", "extraction"]
+ },
+ "tables": {
+  "accounts": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "created_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "last_sign_in_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "tos_accepted_at", "type": "timestamp with time zone", "default": null, "not_null": true},
+    {"name": "eligibility_affirmed_at", "type": "timestamp with time zone", "default": null, "not_null": true},
+    {"name": "suspended_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "github_user_id", "type": "bigint", "default": null, "not_null": true},
+    {"name": "account_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "status", "type": "account_status", "default": "'active'::account_status", "not_null": true},
+    {"name": "github_login", "type": "text", "default": null, "not_null": true},
+    {"name": "plan", "type": "text", "default": "'free'::text", "not_null": true},
+    {"name": "tos_version", "type": "text", "default": null, "not_null": true},
+    {"name": "suspended_reason", "type": "text", "default": null, "not_null": false}
+   ]
+  },
+  "api_keys": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "created_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "last_used_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "expires_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "revoked_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "grace_until", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "key_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "account_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "replaced_by", "type": "uuid", "default": null, "not_null": false},
+    {"name": "status", "type": "key_status", "default": "'active'::key_status", "not_null": true},
+    {"name": "secret_sha256", "type": "bytea", "default": null, "not_null": true},
+    {"name": "display_prefix", "type": "text", "default": null, "not_null": true},
+    {"name": "name", "type": "text", "default": null, "not_null": true},
+    {"name": "scopes", "type": "text[]", "default": null, "not_null": true},
+    {"name": "revoked_reason", "type": "text", "default": null, "not_null": false}
+   ]
+  },
+  "audit_log": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "audit_id", "type": "bigint", "default": null, "not_null": true, "identity": "always"},
+    {"name": "actor", "type": "text", "default": null, "not_null": true},
+    {"name": "action", "type": "text", "default": null, "not_null": true},
+    {"name": "object_kind", "type": "text", "default": null, "not_null": true},
+    {"name": "object_id", "type": "text", "default": null, "not_null": true},
+    {"name": "old_value", "type": "jsonb", "default": null, "not_null": false},
+    {"name": "new_value", "type": "jsonb", "default": null, "not_null": false}
+   ]
+  },
+  "banned_identities": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "banned_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "expires_at", "type": "timestamp with time zone", "default": null, "not_null": true},
+    {"name": "github_id_hash", "type": "bytea", "default": null, "not_null": true},
+    {"name": "reason", "type": "text", "default": null, "not_null": true}
+   ]
+  },
+  "console_sessions": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "created_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "last_seen_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "expires_at", "type": "timestamp with time zone", "default": null, "not_null": true},
+    {"name": "account_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "session_hash", "type": "bytea", "default": null, "not_null": true}
+   ]
+  },
+  "dedup_review_pairs": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "created_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "document_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "other_document_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "resemblance", "type": "real", "default": null, "not_null": true},
+    {"name": "containment", "type": "real", "default": null, "not_null": true},
+    {"name": "dedup_vid", "type": "smallint", "default": null, "not_null": true}
+   ]
+  },
+  "dedup_sketches": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "created_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "document_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "minhash_bands", "type": "integer[]", "default": null, "not_null": true}
+   ]
+  },
+  "doc_embeddings": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "embedded_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "source_simhash64", "type": "bigint", "default": null, "not_null": true},
+    {"name": "document_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "input_tokens", "type": "integer", "default": null, "not_null": true},
+    {"name": "space_id", "type": "smallint", "default": null, "not_null": true},
+    {"name": "source_sha256", "type": "bytea", "default": null, "not_null": true},
+    {"name": "emb", "type": "halfvec(1024)", "default": null, "not_null": true, "storage": "plain"}
+   ]
+  },
+  "document_aliases": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "merged_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "alias_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "survivor_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "reason", "type": "text", "default": null, "not_null": true}
+   ]
+  },
+  "document_texts": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "document_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "body", "type": "text", "default": null, "not_null": true}
+   ]
+  },
+  "documents": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "published_at", "type": "timestamp with time zone", "default": null, "not_null": true},
+    {"name": "crawled_at", "type": "timestamp with time zone", "default": null, "not_null": true},
+    {"name": "first_seen_at", "type": "timestamp with time zone", "default": null, "not_null": true},
+    {"name": "indexed_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "modified_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "removed_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "embed_failed_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "ingest_seq", "type": "bigint", "default": null, "not_null": false},
+    {"name": "simhash64", "type": "bigint", "default": null, "not_null": true},
+    {"name": "origin_offset", "type": "bigint", "default": null, "not_null": false},
+    {"name": "document_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "outlet_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "syndication_group_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "origin_record_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "origin_file_id", "type": "integer", "default": null, "not_null": false},
+    {"name": "origin_length", "type": "integer", "default": null, "not_null": false},
+    {"name": "origin_version", "type": "integer", "default": null, "not_null": false},
+    {"name": "registry_version", "type": "integer", "default": null, "not_null": true},
+    {"name": "word_count", "type": "integer", "default": null, "not_null": true},
+    {"name": "status", "type": "doc_status", "default": "'pending'::doc_status", "not_null": true},
+    {"name": "content_class", "type": "content_class", "default": null, "not_null": true},
+    {"name": "teaser_reason", "type": "teaser_reason", "default": null, "not_null": false},
+    {"name": "ai_input", "type": "ai_input_value", "default": null, "not_null": true},
+    {"name": "ai_input_basis", "type": "ai_input_basis", "default": null, "not_null": true},
+    {"name": "published_at_basis", "type": "date_basis", "default": null, "not_null": true},
+    {"name": "adapter_id", "type": "smallint", "default": null, "not_null": true},
+    {"name": "url_canon_vid", "type": "smallint", "default": null, "not_null": true},
+    {"name": "extraction_vid", "type": "smallint", "default": null, "not_null": true},
+    {"name": "rights_vid", "type": "smallint", "default": null, "not_null": true},
+    {"name": "blurb_max_chars", "type": "smallint", "default": null, "not_null": false},
+    {"name": "blurb_allowed", "type": "boolean", "default": "true", "not_null": true},
+    {"name": "is_group_canonical", "type": "boolean", "default": "true", "not_null": true},
+    {"name": "body_sha256", "type": "bytea", "default": null, "not_null": true},
+    {"name": "url_key_hash", "type": "bytea", "default": null, "not_null": true},
+    {"name": "url_key", "type": "text", "default": null, "not_null": true},
+    {"name": "url", "type": "text", "default": null, "not_null": true},
+    {"name": "fetched_url", "type": "text", "default": null, "not_null": false},
+    {"name": "title", "type": "text", "default": null, "not_null": true},
+    {"name": "authors", "type": "text[]", "default": "'{}'::text[]", "not_null": true},
+    {"name": "section", "type": "text", "default": null, "not_null": false},
+    {"name": "language", "type": "text", "default": "'en'::text", "not_null": true},
+    {"name": "publisher_description", "type": "text", "default": null, "not_null": false},
+    {"name": "rights_signals", "type": "jsonb", "default": null, "not_null": false}
+   ]
+  },
+  "embedding_spaces": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "created_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "activated_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "retired_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "dimension", "type": "integer", "default": null, "not_null": true},
+    {"name": "monitor_theta", "type": "real", "default": null, "not_null": false},
+    {"name": "space_id", "type": "smallint", "default": null, "not_null": true},
+    {"name": "status", "type": "space_status", "default": "'building'::space_status", "not_null": true},
+    {"name": "provider", "type": "text", "default": null, "not_null": true},
+    {"name": "model", "type": "text", "default": null, "not_null": true},
+    {"name": "output_dtype", "type": "text", "default": null, "not_null": true},
+    {"name": "input_template_version", "type": "text", "default": null, "not_null": true},
+    {"name": "digest", "type": "bytea", "default": null, "not_null": true}
+   ]
+  },
+  "idempotency_records": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "created_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "expires_at", "type": "timestamp with time zone", "default": null, "not_null": true},
+    {"name": "account_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "status_code", "type": "smallint", "default": null, "not_null": false},
+    {"name": "scope_hash", "type": "bytea", "default": null, "not_null": true},
+    {"name": "fingerprint", "type": "bytea", "default": null, "not_null": true},
+    {"name": "response", "type": "bytea", "default": null, "not_null": false}
+   ]
+  },
+  "inflight_leases": {
+   "kind": "table",
+   "persistence": "unlogged",
+   "options": [],
+   "columns": [
+    {"name": "expires_at", "type": "timestamp with time zone", "default": null, "not_null": true},
+    {"name": "subject", "type": "uuid", "default": null, "not_null": true},
+    {"name": "holder_turn_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "kind", "type": "text", "default": null, "not_null": true}
+   ]
+  },
+  "ingest_clock": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "id", "type": "boolean", "default": "true", "not_null": true},
+    {"name": "seq", "type": "bigint", "default": "0", "not_null": true}
+   ]
+  },
+  "ingest_files": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "listed_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "started_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "finished_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "size_bytes", "type": "bigint", "default": null, "not_null": false},
+    {"name": "resume_offset", "type": "bigint", "default": "0", "not_null": true},
+    {"name": "file_id", "type": "integer", "default": null, "not_null": true, "identity": "always"},
+    {"name": "adapter_id", "type": "smallint", "default": "1", "not_null": true},
+    {"name": "state", "type": "file_state", "default": "'listed'::file_state", "not_null": true},
+    {"name": "path", "type": "text", "default": null, "not_null": true},
+    {"name": "etag", "type": "text", "default": null, "not_null": false},
+    {"name": "state_reason", "type": "text", "default": null, "not_null": false},
+    {"name": "counters", "type": "jsonb", "default": "'{}'::jsonb", "not_null": true}
+   ]
+  },
+  "instance_state": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "key", "type": "text", "default": null, "not_null": true},
+    {"name": "value", "type": "jsonb", "default": null, "not_null": true},
+    {"name": "updated_at", "type": "timestamp with time zone", "default": "now()", "not_null": true}
+   ]
+  },
+  "jobs": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "run_after", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "lease_expires_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "created_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "updated_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "finished_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "job_id", "type": "bigint", "default": null, "not_null": true, "identity": "always"},
+    {"name": "generation", "type": "integer", "default": "0", "not_null": true},
+    {"name": "attempts", "type": "integer", "default": "0", "not_null": true},
+    {"name": "max_attempts", "type": "integer", "default": "8", "not_null": true},
+    {"name": "priority", "type": "smallint", "default": "100", "not_null": true},
+    {"name": "state", "type": "job_state", "default": "'queued'::job_state", "not_null": true},
+    {"name": "kind", "type": "text", "default": null, "not_null": true},
+    {"name": "natural_key", "type": "text", "default": null, "not_null": true},
+    {"name": "lease_owner", "type": "text", "default": null, "not_null": false},
+    {"name": "payload", "type": "jsonb", "default": "'{}'::jsonb", "not_null": true},
+    {"name": "last_error", "type": "text", "default": null, "not_null": false}
+   ]
+  },
+  "legal_requests": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "received_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "closed_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "request_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "kind", "type": "legal_kind", "default": null, "not_null": true},
+    {"name": "state", "type": "legal_state", "default": "'received'::legal_state", "not_null": true},
+    {"name": "requester_name", "type": "text", "default": null, "not_null": false},
+    {"name": "requester_email", "type": "text", "default": null, "not_null": false},
+    {"name": "requester_org", "type": "text", "default": null, "not_null": false},
+    {"name": "target_urls", "type": "text[]", "default": "'{}'::text[]", "not_null": true},
+    {"name": "statements", "type": "jsonb", "default": "'{}'::jsonb", "not_null": true},
+    {"name": "verification", "type": "jsonb", "default": "'{}'::jsonb", "not_null": true},
+    {"name": "suppression_ids", "type": "uuid[]", "default": "'{}'::uuid[]", "not_null": true},
+    {"name": "notes", "type": "text", "default": null, "not_null": false}
+   ]
+  },
+  "lexeme_df": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "word", "type": "text", "default": null, "not_null": true},
+    {"name": "ndoc", "type": "integer", "default": null, "not_null": true},
+    {"name": "built_at", "type": "timestamp with time zone", "default": null, "not_null": true}
+   ]
+  },
+  "monitor_matches": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "matched_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "match_seq", "type": "bigint", "default": null, "not_null": true},
+    {"name": "match_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "monitor_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "document_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "syndication_group_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "score", "type": "real", "default": null, "not_null": false},
+    {"name": "match_basis", "type": "match_basis", "default": null, "not_null": true}
+   ]
+  },
+  "monitors": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "created_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "updated_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "last_evaluated_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "last_match_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "prev_secret_valid_until", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "last_success_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "failing_since", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "watch_from", "type": "bigint", "default": null, "not_null": true},
+    {"name": "outbox_through", "type": "bigint", "default": "0", "not_null": true},
+    {"name": "monitor_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "account_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "secret_version", "type": "integer", "default": null, "not_null": false},
+    {"name": "consecutive_failures", "type": "integer", "default": "0", "not_null": true},
+    {"name": "day_match_date", "type": "date", "default": null, "not_null": false},
+    {"name": "day_match_count", "type": "integer", "default": "0", "not_null": true},
+    {"name": "day_matches_dropped", "type": "integer", "default": "0", "not_null": true},
+    {"name": "query_space_id", "type": "smallint", "default": null, "not_null": false},
+    {"name": "status", "type": "monitor_status", "default": "'active'::monitor_status", "not_null": true},
+    {"name": "channel", "type": "monitor_channel", "default": null, "not_null": true},
+    {"name": "retrieval", "type": "retrieval_mode", "default": "'hybrid'::retrieval_mode", "not_null": true},
+    {"name": "collapse_syndicated", "type": "boolean", "default": "true", "not_null": true},
+    {"name": "name", "type": "text", "default": null, "not_null": true},
+    {"name": "q", "type": "text", "default": null, "not_null": true},
+    {"name": "query_tsq", "type": "tsquery", "default": null, "not_null": true},
+    {"name": "sources", "type": "uuid[]", "default": "'{}'::uuid[]", "not_null": true},
+    {"name": "exclude_sources", "type": "uuid[]", "default": "'{}'::uuid[]", "not_null": true},
+    {"name": "webhook_url", "type": "text", "default": null, "not_null": false},
+    {"name": "secret_prefix", "type": "text", "default": null, "not_null": false},
+    {"name": "status_reason", "type": "text", "default": null, "not_null": false},
+    {"name": "last_failure_reason", "type": "text", "default": null, "not_null": false},
+    {"name": "query_embedding", "type": "halfvec(1024)", "default": null, "not_null": false}
+   ]
+  },
+  "ops_journal": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "mirrored_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "seq", "type": "bigint", "default": null, "not_null": true, "identity": "always"},
+    {"name": "op", "type": "text", "default": null, "not_null": true},
+    {"name": "table_name", "type": "text", "default": null, "not_null": true},
+    {"name": "pk", "type": "jsonb", "default": null, "not_null": true},
+    {"name": "row_image", "type": "jsonb", "default": null, "not_null": false}
+   ]
+  },
+  "outlet_registry_versions": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "registry_version", "type": "integer", "default": null, "not_null": true},
+    {"name": "loaded_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "file_sha256", "type": "bytea", "default": null, "not_null": true},
+    {"name": "row_count", "type": "integer", "default": null, "not_null": true},
+    {"name": "note", "type": "text", "default": null, "not_null": false}
+   ]
+  },
+  "outlets": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "robots_checked_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "created_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "updated_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "outlet_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "episteme_source_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "registry_version", "type": "integer", "default": null, "not_null": true},
+    {"name": "scope", "type": "outlet_scope", "default": null, "not_null": true},
+    {"name": "rights_class", "type": "rights_class", "default": null, "not_null": true},
+    {"name": "in_scope", "type": "boolean", "default": null, "not_null": true},
+    {"name": "crawl_blocked", "type": "boolean", "default": "false", "not_null": true},
+    {"name": "blurb_off", "type": "boolean", "default": "false", "not_null": true},
+    {"name": "summary_disabled", "type": "boolean", "default": "false", "not_null": true},
+    {"name": "domain", "type": "text", "default": null, "not_null": true},
+    {"name": "source_key", "type": "text", "default": null, "not_null": true},
+    {"name": "name", "type": "text", "default": null, "not_null": true},
+    {"name": "language", "type": "text", "default": null, "not_null": true},
+    {"name": "exclusion_reason", "type": "text", "default": null, "not_null": false},
+    {"name": "entry_source", "type": "text", "default": null, "not_null": true},
+    {"name": "rights_evidence", "type": "text", "default": null, "not_null": true},
+    {"name": "robots_state", "type": "text", "default": null, "not_null": false},
+    {"name": "ccbot_disallowed", "type": "text", "default": null, "not_null": false},
+    {"name": "ai_crawlers_disallowed", "type": "text[]", "default": "'{}'::text[]", "not_null": true},
+    {"name": "content_signal", "type": "text", "default": null, "not_null": false},
+    {"name": "rsl_license", "type": "text", "default": null, "not_null": false}
+   ]
+  },
+  "pipeline_versions": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "version_id", "type": "smallint", "default": null, "not_null": true, "identity": "always"},
+    {"name": "component", "type": "text", "default": null, "not_null": true},
+    {"name": "version", "type": "text", "default": null, "not_null": true},
+    {"name": "created_at", "type": "timestamp with time zone", "default": "now()", "not_null": true}
+   ]
+  },
+  "policy_config": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "key", "type": "text", "default": null, "not_null": true},
+    {"name": "value", "type": "jsonb", "default": null, "not_null": true},
+    {"name": "version", "type": "integer", "default": "1", "not_null": true},
+    {"name": "changed_by", "type": "text", "default": null, "not_null": true},
+    {"name": "changed_at", "type": "timestamp with time zone", "default": "now()", "not_null": true}
+   ]
+  },
+  "quota_counters": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "window_start", "type": "timestamp with time zone", "default": null, "not_null": true},
+    {"name": "account_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "used", "type": "integer", "default": "0", "not_null": true},
+    {"name": "quota", "type": "quota_class", "default": null, "not_null": true}
+   ]
+  },
+  "rate_limits": {
+   "kind": "table",
+   "persistence": "unlogged",
+   "options": [],
+   "columns": [
+    {"name": "tat", "type": "timestamp with time zone", "default": null, "not_null": true},
+    {"name": "subject", "type": "bytea", "default": null, "not_null": true},
+    {"name": "limit_class", "type": "smallint", "default": null, "not_null": true}
+   ]
+  },
+  "schedules": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "next_run_at", "type": "timestamp with time zone", "default": null, "not_null": true},
+    {"name": "last_run_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "every", "type": "interval", "default": null, "not_null": true},
+    {"name": "name", "type": "text", "default": null, "not_null": true},
+    {"name": "kind", "type": "text", "default": null, "not_null": true},
+    {"name": "payload", "type": "jsonb", "default": "'{}'::jsonb", "not_null": true},
+    {"name": "enabled", "type": "boolean", "default": "true", "not_null": true}
+   ]
+  },
+  "schema_migrations": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "applied_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "version", "type": "integer", "default": null, "not_null": true},
+    {"name": "checksum", "type": "bytea", "default": null, "not_null": true}
+   ]
+  },
+  "search_docs": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": ["fillfactor=90"],
+   "columns": [
+    {"name": "published_at", "type": "timestamp with time zone", "default": null, "not_null": true},
+    {"name": "document_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "outlet_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "syndication_group_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "space_id", "type": "smallint", "default": null, "not_null": false},
+    {"name": "listable", "type": "boolean", "default": "false", "not_null": true},
+    {"name": "ai_input", "type": "boolean", "default": "false", "not_null": true},
+    {"name": "teaser_only", "type": "boolean", "default": "false", "not_null": true},
+    {"name": "is_group_canonical", "type": "boolean", "default": "true", "not_null": true},
+    {"name": "code", "type": "bit(1024)", "default": null, "not_null": false}
+   ]
+  },
+  "search_sets": {
+   "kind": "table",
+   "persistence": "unlogged",
+   "options": [],
+   "columns": [
+    {"name": "created_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "expires_at", "type": "timestamp with time zone", "default": null, "not_null": true},
+    {"name": "watermark", "type": "bigint", "default": null, "not_null": true},
+    {"name": "set_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "account_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "anchor_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "kind", "type": "set_kind", "default": null, "not_null": true},
+    {"name": "retrieval", "type": "retrieval_mode", "default": null, "not_null": true},
+    {"name": "params_hash", "type": "bytea", "default": null, "not_null": true},
+    {"name": "document_ids", "type": "uuid[]", "default": null, "not_null": true},
+    {"name": "scores", "type": "real[]", "default": null, "not_null": true},
+    {"name": "notices", "type": "jsonb", "default": "'[]'::jsonb", "not_null": true}
+   ]
+  },
+  "search_text": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": ["fillfactor=90"],
+   "columns": [
+    {"name": "published_at", "type": "timestamp with time zone", "default": null, "not_null": true},
+    {"name": "document_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "outlet_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "syndication_group_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "listable", "type": "boolean", "default": "false", "not_null": true},
+    {"name": "is_group_canonical", "type": "boolean", "default": "true", "not_null": true},
+    {"name": "tsv_head", "type": "tsvector", "default": null, "not_null": true},
+    {"name": "tsv", "type": "tsvector", "default": null, "not_null": true, "compression": "lz4"}
+   ]
+  },
+  "source_cursors": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "updated_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "adapter_id", "type": "smallint", "default": null, "not_null": true},
+    {"name": "scope", "type": "text", "default": "''::text", "not_null": true},
+    {"name": "cursor", "type": "jsonb", "default": null, "not_null": true}
+   ]
+  },
+  "spend_budgets": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "period_start", "type": "date", "default": null, "not_null": true},
+    {"name": "cap_micro_usd", "type": "bigint", "default": null, "not_null": true},
+    {"name": "committed_micro_usd", "type": "bigint", "default": "0", "not_null": true},
+    {"name": "reserved_micro_usd", "type": "bigint", "default": "0", "not_null": true},
+    {"name": "budget", "type": "text", "default": null, "not_null": true}
+   ]
+  },
+  "spend_calls": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "created_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "settled_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "reserved_micro_usd", "type": "bigint", "default": null, "not_null": true},
+    {"name": "settled_micro_usd", "type": "bigint", "default": null, "not_null": false},
+    {"name": "call_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "request_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "turn_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "account_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "key_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "input_tokens", "type": "integer", "default": null, "not_null": false},
+    {"name": "output_tokens", "type": "integer", "default": null, "not_null": false},
+    {"name": "thinking_tokens", "type": "integer", "default": null, "not_null": false},
+    {"name": "cache_read_tokens", "type": "integer", "default": null, "not_null": false},
+    {"name": "cache_write_tokens", "type": "integer", "default": null, "not_null": false},
+    {"name": "prompt_version", "type": "smallint", "default": null, "not_null": false},
+    {"name": "provider", "type": "spend_provider", "default": null, "not_null": true},
+    {"name": "feature", "type": "spend_feature", "default": null, "not_null": true},
+    {"name": "state", "type": "spend_state", "default": "'reserved'::spend_state", "not_null": true},
+    {"name": "budgets", "type": "text[]", "default": null, "not_null": true},
+    {"name": "model", "type": "text", "default": null, "not_null": true},
+    {"name": "effort", "type": "text", "default": null, "not_null": false},
+    {"name": "stop_reason", "type": "text", "default": null, "not_null": false},
+    {"name": "refusal_category", "type": "text", "default": null, "not_null": false},
+    {"name": "document_ids", "type": "uuid[]", "default": "'{}'::uuid[]", "not_null": true},
+    {"name": "document_ai_input", "type": "ai_input_value[]", "default": "'{}'::ai_input_value[]", "not_null": true},
+    {"name": "provider_request_id", "type": "text", "default": null, "not_null": false},
+    {"name": "error", "type": "text", "default": null, "not_null": false}
+   ]
+  },
+  "summaries": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "lease_expires_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "generated_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "document_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "spend_call_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "owner_request_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "prompt_version", "type": "smallint", "default": null, "not_null": true},
+    {"name": "guard_version", "type": "smallint", "default": null, "not_null": true},
+    {"name": "state", "type": "summary_state", "default": null, "not_null": true},
+    {"name": "source_sha256", "type": "bytea", "default": null, "not_null": true},
+    {"name": "model", "type": "text", "default": null, "not_null": true},
+    {"name": "text", "type": "text", "default": null, "not_null": false}
+   ]
+  },
+  "suppressions": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "received_at", "type": "timestamp with time zone", "default": null, "not_null": true},
+    {"name": "effective_at", "type": "timestamp with time zone", "default": null, "not_null": true},
+    {"name": "created_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "suppression_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "scope_document_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "scope", "type": "supp_scope", "default": null, "not_null": true},
+    {"name": "effect", "type": "supp_effect", "default": null, "not_null": true},
+    {"name": "basis", "type": "supp_basis", "default": null, "not_null": true},
+    {"name": "is_lift", "type": "boolean", "default": "false", "not_null": true},
+    {"name": "scope_hash", "type": "bytea", "default": null, "not_null": false},
+    {"name": "scope_host", "type": "text", "default": null, "not_null": false},
+    {"name": "scope_path_prefix", "type": "text", "default": null, "not_null": false},
+    {"name": "lifts", "type": "uuid[]", "default": "'{}'::uuid[]", "not_null": true},
+    {"name": "request_ref", "type": "text", "default": null, "not_null": false},
+    {"name": "actor", "type": "text", "default": null, "not_null": true},
+    {"name": "reason", "type": "text", "default": null, "not_null": false},
+    {"name": "origin_path", "type": "text", "default": null, "not_null": false},
+    {"name": "origin_offset", "type": "bigint", "default": null, "not_null": false},
+    {"name": "origin_length", "type": "integer", "default": null, "not_null": false}
+   ]
+  },
+  "syndication_groups": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "created_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "group_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "canonical_document_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "member_count", "type": "integer", "default": "1", "not_null": true}
+   ]
+  },
+  "usage_daily": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "day", "type": "date", "default": null, "not_null": true},
+    {"name": "account_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "key_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "calls", "type": "integer", "default": null, "not_null": true},
+    {"name": "units", "type": "bigint", "default": null, "not_null": true},
+    {"name": "endpoint_class", "type": "endpoint_class", "default": null, "not_null": true}
+   ]
+  },
+  "usage_events": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "called_at", "type": "timestamp with time zone", "default": null, "not_null": true},
+    {"name": "call_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "account_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "key_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "units", "type": "integer", "default": null, "not_null": true},
+    {"name": "latency_ms", "type": "integer", "default": null, "not_null": true},
+    {"name": "api_version", "type": "date", "default": null, "not_null": true},
+    {"name": "endpoint_class", "type": "endpoint_class", "default": null, "not_null": true},
+    {"name": "endpoint_id", "type": "smallint", "default": null, "not_null": true},
+    {"name": "status", "type": "smallint", "default": null, "not_null": true},
+    {"name": "surface", "type": "api_surface", "default": null, "not_null": true},
+    {"name": "quota", "type": "quota_class", "default": null, "not_null": false}
+   ]
+  },
+  "webhook_deliveries": {
+   "kind": "table",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "created_at", "type": "timestamp with time zone", "default": "now()", "not_null": true},
+    {"name": "next_attempt_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "last_attempt_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "first_match_seq", "type": "bigint", "default": null, "not_null": true},
+    {"name": "last_match_seq", "type": "bigint", "default": null, "not_null": true},
+    {"name": "delivery_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "monitor_id", "type": "uuid", "default": null, "not_null": true},
+    {"name": "attempts", "type": "integer", "default": "0", "not_null": true},
+    {"name": "last_status", "type": "smallint", "default": null, "not_null": false},
+    {"name": "state", "type": "delivery_state", "default": "'pending'::delivery_state", "not_null": true},
+    {"name": "last_error", "type": "text", "default": null, "not_null": false}
+   ]
+  }
+ },
+ "views": {
+  "listable_documents": {
+   "kind": "view",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "published_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "crawled_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "first_seen_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "indexed_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "modified_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "removed_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "embed_failed_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "ingest_seq", "type": "bigint", "default": null, "not_null": false},
+    {"name": "simhash64", "type": "bigint", "default": null, "not_null": false},
+    {"name": "origin_offset", "type": "bigint", "default": null, "not_null": false},
+    {"name": "document_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "outlet_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "syndication_group_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "origin_record_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "origin_file_id", "type": "integer", "default": null, "not_null": false},
+    {"name": "origin_length", "type": "integer", "default": null, "not_null": false},
+    {"name": "origin_version", "type": "integer", "default": null, "not_null": false},
+    {"name": "registry_version", "type": "integer", "default": null, "not_null": false},
+    {"name": "word_count", "type": "integer", "default": null, "not_null": false},
+    {"name": "status", "type": "doc_status", "default": null, "not_null": false},
+    {"name": "content_class", "type": "content_class", "default": null, "not_null": false},
+    {"name": "teaser_reason", "type": "teaser_reason", "default": null, "not_null": false},
+    {"name": "ai_input", "type": "ai_input_value", "default": null, "not_null": false},
+    {"name": "ai_input_basis", "type": "ai_input_basis", "default": null, "not_null": false},
+    {"name": "published_at_basis", "type": "date_basis", "default": null, "not_null": false},
+    {"name": "adapter_id", "type": "smallint", "default": null, "not_null": false},
+    {"name": "url_canon_vid", "type": "smallint", "default": null, "not_null": false},
+    {"name": "extraction_vid", "type": "smallint", "default": null, "not_null": false},
+    {"name": "rights_vid", "type": "smallint", "default": null, "not_null": false},
+    {"name": "blurb_max_chars", "type": "smallint", "default": null, "not_null": false},
+    {"name": "blurb_allowed", "type": "boolean", "default": null, "not_null": false},
+    {"name": "is_group_canonical", "type": "boolean", "default": null, "not_null": false},
+    {"name": "body_sha256", "type": "bytea", "default": null, "not_null": false},
+    {"name": "url_key_hash", "type": "bytea", "default": null, "not_null": false},
+    {"name": "url_key", "type": "text", "default": null, "not_null": false},
+    {"name": "url", "type": "text", "default": null, "not_null": false},
+    {"name": "fetched_url", "type": "text", "default": null, "not_null": false},
+    {"name": "title", "type": "text", "default": null, "not_null": false},
+    {"name": "authors", "type": "text[]", "default": null, "not_null": false},
+    {"name": "section", "type": "text", "default": null, "not_null": false},
+    {"name": "language", "type": "text", "default": null, "not_null": false},
+    {"name": "publisher_description", "type": "text", "default": null, "not_null": false},
+    {"name": "rights_signals", "type": "jsonb", "default": null, "not_null": false},
+    {"name": "window_expires_at", "type": "timestamp with time zone", "default": null, "not_null": false}
+   ],
+   "definition": " SELECT published_at,\n    crawled_at,\n    first_seen_at,\n    indexed_at,\n    modified_at,\n    removed_at,\n    embed_failed_at,\n    ingest_seq,\n    simhash64,\n    origin_offset,\n    document_id,\n    outlet_id,\n    syndication_group_id,\n    origin_record_id,\n    origin_file_id,\n    origin_length,\n    origin_version,\n    registry_version,\n    word_count,\n    status,\n    content_class,\n    teaser_reason,\n    ai_input,\n    ai_input_basis,\n    published_at_basis,\n    adapter_id,\n    url_canon_vid,\n    extraction_vid,\n    rights_vid,\n    blurb_max_chars,\n    blurb_allowed,\n    is_group_canonical,\n    body_sha256,\n    url_key_hash,\n    url_key,\n    url,\n    fetched_url,\n    title,\n    authors,\n    section,\n    language,\n    publisher_description,\n    rights_signals,\n    published_at + (( SELECT search_window() AS search_window)) AS window_expires_at\n   FROM documents d\n  WHERE status = 'live'::doc_status AND published_at > (now() - (( SELECT search_window() AS search_window)));"
+  },
+  "llm_eligible_documents": {
+   "kind": "view",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "published_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "crawled_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "first_seen_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "indexed_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "modified_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "removed_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "embed_failed_at", "type": "timestamp with time zone", "default": null, "not_null": false},
+    {"name": "ingest_seq", "type": "bigint", "default": null, "not_null": false},
+    {"name": "simhash64", "type": "bigint", "default": null, "not_null": false},
+    {"name": "origin_offset", "type": "bigint", "default": null, "not_null": false},
+    {"name": "document_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "outlet_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "syndication_group_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "origin_record_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "origin_file_id", "type": "integer", "default": null, "not_null": false},
+    {"name": "origin_length", "type": "integer", "default": null, "not_null": false},
+    {"name": "origin_version", "type": "integer", "default": null, "not_null": false},
+    {"name": "registry_version", "type": "integer", "default": null, "not_null": false},
+    {"name": "word_count", "type": "integer", "default": null, "not_null": false},
+    {"name": "status", "type": "doc_status", "default": null, "not_null": false},
+    {"name": "content_class", "type": "content_class", "default": null, "not_null": false},
+    {"name": "teaser_reason", "type": "teaser_reason", "default": null, "not_null": false},
+    {"name": "ai_input", "type": "ai_input_value", "default": null, "not_null": false},
+    {"name": "ai_input_basis", "type": "ai_input_basis", "default": null, "not_null": false},
+    {"name": "published_at_basis", "type": "date_basis", "default": null, "not_null": false},
+    {"name": "adapter_id", "type": "smallint", "default": null, "not_null": false},
+    {"name": "url_canon_vid", "type": "smallint", "default": null, "not_null": false},
+    {"name": "extraction_vid", "type": "smallint", "default": null, "not_null": false},
+    {"name": "rights_vid", "type": "smallint", "default": null, "not_null": false},
+    {"name": "blurb_max_chars", "type": "smallint", "default": null, "not_null": false},
+    {"name": "blurb_allowed", "type": "boolean", "default": null, "not_null": false},
+    {"name": "is_group_canonical", "type": "boolean", "default": null, "not_null": false},
+    {"name": "body_sha256", "type": "bytea", "default": null, "not_null": false},
+    {"name": "url_key_hash", "type": "bytea", "default": null, "not_null": false},
+    {"name": "url_key", "type": "text", "default": null, "not_null": false},
+    {"name": "url", "type": "text", "default": null, "not_null": false},
+    {"name": "fetched_url", "type": "text", "default": null, "not_null": false},
+    {"name": "title", "type": "text", "default": null, "not_null": false},
+    {"name": "authors", "type": "text[]", "default": null, "not_null": false},
+    {"name": "section", "type": "text", "default": null, "not_null": false},
+    {"name": "language", "type": "text", "default": null, "not_null": false},
+    {"name": "publisher_description", "type": "text", "default": null, "not_null": false},
+    {"name": "rights_signals", "type": "jsonb", "default": null, "not_null": false},
+    {"name": "body", "type": "text", "default": null, "not_null": false}
+   ],
+   "definition": " SELECT d.published_at,\n    d.crawled_at,\n    d.first_seen_at,\n    d.indexed_at,\n    d.modified_at,\n    d.removed_at,\n    d.embed_failed_at,\n    d.ingest_seq,\n    d.simhash64,\n    d.origin_offset,\n    d.document_id,\n    d.outlet_id,\n    d.syndication_group_id,\n    d.origin_record_id,\n    d.origin_file_id,\n    d.origin_length,\n    d.origin_version,\n    d.registry_version,\n    d.word_count,\n    d.status,\n    d.content_class,\n    d.teaser_reason,\n    d.ai_input,\n    d.ai_input_basis,\n    d.published_at_basis,\n    d.adapter_id,\n    d.url_canon_vid,\n    d.extraction_vid,\n    d.rights_vid,\n    d.blurb_max_chars,\n    d.blurb_allowed,\n    d.is_group_canonical,\n    d.body_sha256,\n    d.url_key_hash,\n    d.url_key,\n    d.url,\n    d.fetched_url,\n    d.title,\n    d.authors,\n    d.section,\n    d.language,\n    d.publisher_description,\n    d.rights_signals,\n    t.body\n   FROM documents d\n     JOIN outlets o USING (outlet_id)\n     JOIN document_texts t USING (document_id)\n  WHERE d.status = 'live'::doc_status AND d.published_at > (now() - (( SELECT search_window() AS search_window))) AND d.content_class = 'fulltext'::content_class AND d.ai_input = 'allow'::ai_input_value AND o.rights_class = 'llm_input_ok'::rights_class AND NOT o.summary_disabled AND NOT o.crawl_blocked;"
+  },
+  "outlet_window_stats": {
+   "kind": "materialized view",
+   "persistence": "logged",
+   "options": [],
+   "columns": [
+    {"name": "outlet_id", "type": "uuid", "default": null, "not_null": false},
+    {"name": "document_count", "type": "integer", "default": null, "not_null": false},
+    {"name": "newest_published_at", "type": "timestamp with time zone", "default": null, "not_null": false}
+   ],
+   "definition": " SELECT outlet_id,\n    count(*)::integer AS document_count,\n    max(published_at) AS newest_published_at\n   FROM listable_documents\n  GROUP BY outlet_id;"
+  }
+ },
+ "indexes": {
+  "accounts_github_user_id_key": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX accounts_github_user_id_key ON public.accounts USING btree (github_user_id)"
+  },
+  "accounts_pkey": {"on": "logged", "definition": "CREATE UNIQUE INDEX accounts_pkey ON public.accounts USING btree (account_id)"},
+  "api_keys_account": {"on": "logged", "definition": "CREATE INDEX api_keys_account ON public.api_keys USING btree (account_id)"},
+  "api_keys_pkey": {"on": "logged", "definition": "CREATE UNIQUE INDEX api_keys_pkey ON public.api_keys USING btree (key_id)"},
+  "api_keys_secret_sha256_key": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX api_keys_secret_sha256_key ON public.api_keys USING btree (secret_sha256)"
+  },
+  "audit_log_pkey": {"on": "logged", "definition": "CREATE UNIQUE INDEX audit_log_pkey ON public.audit_log USING btree (audit_id)"},
+  "banned_identities_pkey": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX banned_identities_pkey ON public.banned_identities USING btree (github_id_hash)"
+  },
+  "console_sessions_account": {
+   "on": "logged",
+   "definition": "CREATE INDEX console_sessions_account ON public.console_sessions USING btree (account_id)"
+  },
+  "console_sessions_pkey": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX console_sessions_pkey ON public.console_sessions USING btree (session_hash)"
+  },
+  "dedup_review_pairs_other": {
+   "on": "logged",
+   "definition": "CREATE INDEX dedup_review_pairs_other ON public.dedup_review_pairs USING btree (other_document_id)"
+  },
+  "dedup_review_pairs_pkey": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX dedup_review_pairs_pkey ON public.dedup_review_pairs USING btree (document_id, other_document_id)"
+  },
+  "dedup_sketches_bands": {"on": "logged", "definition": "CREATE INDEX dedup_sketches_bands ON public.dedup_sketches USING gin (minhash_bands)"},
+  "dedup_sketches_created": {
+   "on": "logged",
+   "definition": "CREATE INDEX dedup_sketches_created ON public.dedup_sketches USING btree (created_at)"
+  },
+  "dedup_sketches_pkey": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX dedup_sketches_pkey ON public.dedup_sketches USING btree (document_id)"
+  },
+  "doc_embeddings_pkey": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX doc_embeddings_pkey ON public.doc_embeddings USING btree (document_id)"
+  },
+  "document_aliases_pkey": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX document_aliases_pkey ON public.document_aliases USING btree (alias_id)"
+  },
+  "document_aliases_survivor": {
+   "on": "logged",
+   "definition": "CREATE INDEX document_aliases_survivor ON public.document_aliases USING btree (survivor_id)"
+  },
+  "document_texts_pkey": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX document_texts_pkey ON public.document_texts USING btree (document_id)"
+  },
+  "documents_ingest_seq": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX documents_ingest_seq ON public.documents USING btree (ingest_seq)"
+  },
+  "documents_origin_file": {"on": "logged", "definition": "CREATE INDEX documents_origin_file ON public.documents USING btree (origin_file_id)"},
+  "documents_outlet_published": {
+   "on": "logged",
+   "definition": "CREATE INDEX documents_outlet_published ON public.documents USING btree (outlet_id, published_at) WHERE (status = 'live'::doc_status)"
+  },
+  "documents_pending": {
+   "on": "logged",
+   "definition": "CREATE INDEX documents_pending ON public.documents USING btree (first_seen_at) WHERE (status = 'pending'::doc_status)"
+  },
+  "documents_pkey": {"on": "logged", "definition": "CREATE UNIQUE INDEX documents_pkey ON public.documents USING btree (document_id)"},
+  "documents_published": {"on": "logged", "definition": "CREATE INDEX documents_published ON public.documents USING btree (published_at)"},
+  "documents_removed": {
+   "on": "logged",
+   "definition": "CREATE INDEX documents_removed ON public.documents USING btree (removed_at) WHERE (status = 'removed'::doc_status)"
+  },
+  "documents_simhash_b0": {
+   "on": "logged",
+   "definition": "CREATE INDEX documents_simhash_b0 ON public.documents USING btree ((((simhash64 >> 48) & (65535)::bigint)))"
+  },
+  "documents_simhash_b1": {
+   "on": "logged",
+   "definition": "CREATE INDEX documents_simhash_b1 ON public.documents USING btree ((((simhash64 >> 32) & (65535)::bigint)))"
+  },
+  "documents_simhash_b2": {
+   "on": "logged",
+   "definition": "CREATE INDEX documents_simhash_b2 ON public.documents USING btree ((((simhash64 >> 16) & (65535)::bigint)))"
+  },
+  "documents_simhash_b3": {
+   "on": "logged",
+   "definition": "CREATE INDEX documents_simhash_b3 ON public.documents USING btree (((simhash64 & (65535)::bigint)))"
+  },
+  "documents_syndication": {
+   "on": "logged",
+   "definition": "CREATE INDEX documents_syndication ON public.documents USING btree (syndication_group_id) WHERE (syndication_group_id IS NOT NULL)"
+  },
+  "documents_url_key_hash": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX documents_url_key_hash ON public.documents USING btree (url_key_hash)"
+  },
+  "embedding_spaces_digest_key": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX embedding_spaces_digest_key ON public.embedding_spaces USING btree (digest)"
+  },
+  "embedding_spaces_one_active": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX embedding_spaces_one_active ON public.embedding_spaces USING btree ((true)) WHERE (status = 'active'::space_status)"
+  },
+  "embedding_spaces_pkey": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX embedding_spaces_pkey ON public.embedding_spaces USING btree (space_id)"
+  },
+  "idempotency_records_expires": {
+   "on": "logged",
+   "definition": "CREATE INDEX idempotency_records_expires ON public.idempotency_records USING btree (expires_at)"
+  },
+  "idempotency_records_pkey": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX idempotency_records_pkey ON public.idempotency_records USING btree (account_id, scope_hash)"
+  },
+  "inflight_leases_pkey": {
+   "on": "unlogged",
+   "definition": "CREATE UNIQUE INDEX inflight_leases_pkey ON public.inflight_leases USING btree (subject, kind)"
+  },
+  "ingest_clock_pkey": {"on": "logged", "definition": "CREATE UNIQUE INDEX ingest_clock_pkey ON public.ingest_clock USING btree (id)"},
+  "ingest_files_path_key": {"on": "logged", "definition": "CREATE UNIQUE INDEX ingest_files_path_key ON public.ingest_files USING btree (path)"},
+  "ingest_files_pkey": {"on": "logged", "definition": "CREATE UNIQUE INDEX ingest_files_pkey ON public.ingest_files USING btree (file_id)"},
+  "instance_state_pkey": {"on": "logged", "definition": "CREATE UNIQUE INDEX instance_state_pkey ON public.instance_state USING btree (key)"},
+  "jobs_finished": {
+   "on": "logged",
+   "definition": "CREATE INDEX jobs_finished ON public.jobs USING btree (finished_at) WHERE (finished_at IS NOT NULL)"
+  },
+  "jobs_kind_natural_key_key": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX jobs_kind_natural_key_key ON public.jobs USING btree (kind, natural_key)"
+  },
+  "jobs_leases": {
+   "on": "logged",
+   "definition": "CREATE INDEX jobs_leases ON public.jobs USING btree (lease_expires_at) WHERE (state = 'running'::job_state)"
+  },
+  "jobs_pkey": {"on": "logged", "definition": "CREATE UNIQUE INDEX jobs_pkey ON public.jobs USING btree (job_id)"},
+  "jobs_ready": {
+   "on": "logged",
+   "definition": "CREATE INDEX jobs_ready ON public.jobs USING btree (priority, run_after) WHERE (state = 'queued'::job_state)"
+  },
+  "legal_requests_pkey": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX legal_requests_pkey ON public.legal_requests USING btree (request_id)"
+  },
+  "lexeme_df_pkey": {"on": "logged", "definition": "CREATE UNIQUE INDEX lexeme_df_pkey ON public.lexeme_df USING btree (word)"},
+  "monitor_matches_document_id_monitor_id_key": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX monitor_matches_document_id_monitor_id_key ON public.monitor_matches USING btree (document_id, monitor_id)"
+  },
+  "monitor_matches_group": {
+   "on": "logged",
+   "definition": "CREATE INDEX monitor_matches_group ON public.monitor_matches USING btree (monitor_id, syndication_group_id) WHERE (syndication_group_id IS NOT NULL)"
+  },
+  "monitor_matches_match_id_key": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX monitor_matches_match_id_key ON public.monitor_matches USING btree (match_id)"
+  },
+  "monitor_matches_pkey": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX monitor_matches_pkey ON public.monitor_matches USING btree (monitor_id, match_seq)"
+  },
+  "monitors_account": {"on": "logged", "definition": "CREATE INDEX monitors_account ON public.monitors USING btree (account_id)"},
+  "monitors_pkey": {"on": "logged", "definition": "CREATE UNIQUE INDEX monitors_pkey ON public.monitors USING btree (monitor_id)"},
+  "monitors_status": {"on": "logged", "definition": "CREATE INDEX monitors_status ON public.monitors USING btree (status)"},
+  "ops_journal_pkey": {"on": "logged", "definition": "CREATE UNIQUE INDEX ops_journal_pkey ON public.ops_journal USING btree (seq)"},
+  "ops_journal_unmirrored": {
+   "on": "logged",
+   "definition": "CREATE INDEX ops_journal_unmirrored ON public.ops_journal USING btree (seq) WHERE (mirrored_at IS NULL)"
+  },
+  "outlet_registry_versions_pkey": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX outlet_registry_versions_pkey ON public.outlet_registry_versions USING btree (registry_version)"
+  },
+  "outlet_window_stats_pk": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX outlet_window_stats_pk ON public.outlet_window_stats USING btree (outlet_id)"
+  },
+  "outlets_domain_key": {"on": "logged", "definition": "CREATE UNIQUE INDEX outlets_domain_key ON public.outlets USING btree (domain)"},
+  "outlets_episteme_source_id_key": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX outlets_episteme_source_id_key ON public.outlets USING btree (episteme_source_id)"
+  },
+  "outlets_pkey": {"on": "logged", "definition": "CREATE UNIQUE INDEX outlets_pkey ON public.outlets USING btree (outlet_id)"},
+  "outlets_source_key_key": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX outlets_source_key_key ON public.outlets USING btree (source_key)"
+  },
+  "pipeline_versions_component_version_key": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX pipeline_versions_component_version_key ON public.pipeline_versions USING btree (component, version)"
+  },
+  "pipeline_versions_pkey": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX pipeline_versions_pkey ON public.pipeline_versions USING btree (version_id)"
+  },
+  "policy_config_pkey": {"on": "logged", "definition": "CREATE UNIQUE INDEX policy_config_pkey ON public.policy_config USING btree (key)"},
+  "quota_counters_pkey": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX quota_counters_pkey ON public.quota_counters USING btree (account_id, quota, window_start)"
+  },
+  "rate_limits_pkey": {
+   "on": "unlogged",
+   "definition": "CREATE UNIQUE INDEX rate_limits_pkey ON public.rate_limits USING btree (subject, limit_class)"
+  },
+  "schedules_pkey": {"on": "logged", "definition": "CREATE UNIQUE INDEX schedules_pkey ON public.schedules USING btree (name)"},
+  "schema_migrations_pkey": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX schema_migrations_pkey ON public.schema_migrations USING btree (version)"
+  },
+  "search_docs_group": {
+   "on": "logged",
+   "definition": "CREATE INDEX search_docs_group ON public.search_docs USING btree (syndication_group_id) WHERE (syndication_group_id IS NOT NULL)"
+  },
+  "search_docs_outlet_pub": {
+   "on": "logged",
+   "definition": "CREATE INDEX search_docs_outlet_pub ON public.search_docs USING btree (outlet_id, published_at)"
+  },
+  "search_docs_pkey": {"on": "logged", "definition": "CREATE UNIQUE INDEX search_docs_pkey ON public.search_docs USING btree (document_id)"},
+  "search_docs_pub": {"on": "logged", "definition": "CREATE INDEX search_docs_pub ON public.search_docs USING btree (published_at)"},
+  "search_docs_unembedded": {
+   "on": "logged",
+   "definition": "CREATE INDEX search_docs_unembedded ON public.search_docs USING btree (published_at) WHERE (space_id IS NULL)"
+  },
+  "search_sets_expires": {"on": "unlogged", "definition": "CREATE INDEX search_sets_expires ON public.search_sets USING btree (expires_at)"},
+  "search_sets_pkey": {"on": "unlogged", "definition": "CREATE UNIQUE INDEX search_sets_pkey ON public.search_sets USING btree (set_id)"},
+  "search_text_outlet_pub": {
+   "on": "logged",
+   "definition": "CREATE INDEX search_text_outlet_pub ON public.search_text USING btree (outlet_id, published_at)"
+  },
+  "search_text_pkey": {"on": "logged", "definition": "CREATE UNIQUE INDEX search_text_pkey ON public.search_text USING btree (document_id)"},
+  "search_text_pub": {"on": "logged", "definition": "CREATE INDEX search_text_pub ON public.search_text USING btree (published_at)"},
+  "search_text_tsv": {"on": "logged", "definition": "CREATE INDEX search_text_tsv ON public.search_text USING gin (tsv)"},
+  "source_cursors_pkey": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX source_cursors_pkey ON public.source_cursors USING btree (adapter_id, scope)"
+  },
+  "spend_budgets_pkey": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX spend_budgets_pkey ON public.spend_budgets USING btree (budget, period_start)"
+  },
+  "spend_calls_open": {
+   "on": "logged",
+   "definition": "CREATE INDEX spend_calls_open ON public.spend_calls USING btree (created_at) WHERE (state = 'reserved'::spend_state)"
+  },
+  "spend_calls_pkey": {"on": "logged", "definition": "CREATE UNIQUE INDEX spend_calls_pkey ON public.spend_calls USING btree (call_id)"},
+  "summaries_pkey": {"on": "logged", "definition": "CREATE UNIQUE INDEX summaries_pkey ON public.summaries USING btree (document_id)"},
+  "suppressions_hash": {
+   "on": "logged",
+   "definition": "CREATE INDEX suppressions_hash ON public.suppressions USING btree (scope_hash) WHERE (scope_hash IS NOT NULL)"
+  },
+  "suppressions_host": {
+   "on": "logged",
+   "definition": "CREATE INDEX suppressions_host ON public.suppressions USING btree (scope_host) WHERE (scope_host IS NOT NULL)"
+  },
+  "suppressions_pkey": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX suppressions_pkey ON public.suppressions USING btree (suppression_id)"
+  },
+  "syndication_groups_canonical": {
+   "on": "logged",
+   "definition": "CREATE INDEX syndication_groups_canonical ON public.syndication_groups USING btree (canonical_document_id)"
+  },
+  "syndication_groups_pkey": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX syndication_groups_pkey ON public.syndication_groups USING btree (group_id)"
+  },
+  "usage_daily_pkey": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX usage_daily_pkey ON public.usage_daily USING btree (day, account_id, key_id, endpoint_class)"
+  },
+  "usage_events_account_time": {
+   "on": "logged",
+   "definition": "CREATE INDEX usage_events_account_time ON public.usage_events USING btree (account_id, called_at)"
+  },
+  "usage_events_pkey": {"on": "logged", "definition": "CREATE UNIQUE INDEX usage_events_pkey ON public.usage_events USING btree (call_id)"},
+  "usage_events_time": {"on": "logged", "definition": "CREATE INDEX usage_events_time ON public.usage_events USING btree (called_at)"},
+  "webhook_deliveries_due": {
+   "on": "logged",
+   "definition": "CREATE INDEX webhook_deliveries_due ON public.webhook_deliveries USING btree (next_attempt_at) WHERE (state = 'pending'::delivery_state)"
+  },
+  "webhook_deliveries_open": {
+   "on": "logged",
+   "definition": "CREATE INDEX webhook_deliveries_open ON public.webhook_deliveries USING btree (monitor_id, first_match_seq) WHERE (state = ANY (ARRAY['pending'::delivery_state, 'delivering'::delivery_state]))"
+  },
+  "webhook_deliveries_pkey": {
+   "on": "logged",
+   "definition": "CREATE UNIQUE INDEX webhook_deliveries_pkey ON public.webhook_deliveries USING btree (delivery_id)"
+  }
+ },
+ "constraints": {
+  "accounts.accounts_account_id_not_null": {"kind": "n", "definition": "NOT NULL account_id"},
+  "accounts.accounts_created_at_not_null": {"kind": "n", "definition": "NOT NULL created_at"},
+  "accounts.accounts_eligibility_affirmed_at_not_null": {"kind": "n", "definition": "NOT NULL eligibility_affirmed_at"},
+  "accounts.accounts_github_login_not_null": {"kind": "n", "definition": "NOT NULL github_login"},
+  "accounts.accounts_github_user_id_key": {"kind": "unique", "definition": "UNIQUE (github_user_id)"},
+  "accounts.accounts_github_user_id_not_null": {"kind": "n", "definition": "NOT NULL github_user_id"},
+  "accounts.accounts_last_sign_in_at_not_null": {"kind": "n", "definition": "NOT NULL last_sign_in_at"},
+  "accounts.accounts_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (account_id)"},
+  "accounts.accounts_plan_not_null": {"kind": "n", "definition": "NOT NULL plan"},
+  "accounts.accounts_status_not_null": {"kind": "n", "definition": "NOT NULL status"},
+  "accounts.accounts_tos_accepted_at_not_null": {"kind": "n", "definition": "NOT NULL tos_accepted_at"},
+  "accounts.accounts_tos_version_not_null": {"kind": "n", "definition": "NOT NULL tos_version"},
+  "api_keys.api_keys_account_id_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (account_id) REFERENCES accounts(account_id) ON DELETE CASCADE"},
+  "api_keys.api_keys_account_id_not_null": {"kind": "n", "definition": "NOT NULL account_id"},
+  "api_keys.api_keys_created_at_not_null": {"kind": "n", "definition": "NOT NULL created_at"},
+  "api_keys.api_keys_display_prefix_check": {"kind": "check", "definition": "CHECK ((display_prefix ~ '^esk_[0-9A-Za-z]{8}$'::text))"},
+  "api_keys.api_keys_display_prefix_not_null": {"kind": "n", "definition": "NOT NULL display_prefix"},
+  "api_keys.api_keys_key_id_not_null": {"kind": "n", "definition": "NOT NULL key_id"},
+  "api_keys.api_keys_name_not_null": {"kind": "n", "definition": "NOT NULL name"},
+  "api_keys.api_keys_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (key_id)"},
+  "api_keys.api_keys_replaced_by_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (replaced_by) REFERENCES api_keys(key_id)"},
+  "api_keys.api_keys_revoked_reason_check": {
+   "kind": "check",
+   "definition": "CHECK ((revoked_reason = ANY (ARRAY['user'::text, 'operator'::text, 'leak_github'::text, 'leak_reported'::text, 'leak_url'::text, 'leak_http'::text, 'account_deleted'::text, 'rotation_end'::text])))"
+  },
+  "api_keys.api_keys_scopes_check": {
+   "kind": "check",
+   "definition": "CHECK ((scopes <@ ARRAY['read:documents'::text, 'summarize:documents'::text, 'ask:query'::text, 'read:monitors'::text, 'write:monitors'::text, 'read:usage'::text]))"
+  },
+  "api_keys.api_keys_scopes_not_null": {"kind": "n", "definition": "NOT NULL scopes"},
+  "api_keys.api_keys_secret_sha256_check": {"kind": "check", "definition": "CHECK ((octet_length(secret_sha256) = 32))"},
+  "api_keys.api_keys_secret_sha256_key": {"kind": "unique", "definition": "UNIQUE (secret_sha256)"},
+  "api_keys.api_keys_secret_sha256_not_null": {"kind": "n", "definition": "NOT NULL secret_sha256"},
+  "api_keys.api_keys_status_not_null": {"kind": "n", "definition": "NOT NULL status"},
+  "audit_log.audit_log_action_not_null": {"kind": "n", "definition": "NOT NULL action"},
+  "audit_log.audit_log_actor_not_null": {"kind": "n", "definition": "NOT NULL actor"},
+  "audit_log.audit_log_at_not_null": {"kind": "n", "definition": "NOT NULL at"},
+  "audit_log.audit_log_audit_id_not_null": {"kind": "n", "definition": "NOT NULL audit_id"},
+  "audit_log.audit_log_object_id_not_null": {"kind": "n", "definition": "NOT NULL object_id"},
+  "audit_log.audit_log_object_kind_not_null": {"kind": "n", "definition": "NOT NULL object_kind"},
+  "audit_log.audit_log_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (audit_id)"},
+  "banned_identities.banned_identities_banned_at_not_null": {"kind": "n", "definition": "NOT NULL banned_at"},
+  "banned_identities.banned_identities_expires_at_not_null": {"kind": "n", "definition": "NOT NULL expires_at"},
+  "banned_identities.banned_identities_github_id_hash_not_null": {"kind": "n", "definition": "NOT NULL github_id_hash"},
+  "banned_identities.banned_identities_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (github_id_hash)"},
+  "banned_identities.banned_identities_reason_check": {"kind": "check", "definition": "CHECK ((reason = ANY (ARRAY['abuse'::text, 'deletion_cooldown'::text])))"},
+  "banned_identities.banned_identities_reason_not_null": {"kind": "n", "definition": "NOT NULL reason"},
+  "console_sessions.console_sessions_account_id_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (account_id) REFERENCES accounts(account_id) ON DELETE CASCADE"},
+  "console_sessions.console_sessions_account_id_not_null": {"kind": "n", "definition": "NOT NULL account_id"},
+  "console_sessions.console_sessions_created_at_not_null": {"kind": "n", "definition": "NOT NULL created_at"},
+  "console_sessions.console_sessions_expires_at_not_null": {"kind": "n", "definition": "NOT NULL expires_at"},
+  "console_sessions.console_sessions_last_seen_at_not_null": {"kind": "n", "definition": "NOT NULL last_seen_at"},
+  "console_sessions.console_sessions_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (session_hash)"},
+  "console_sessions.console_sessions_session_hash_not_null": {"kind": "n", "definition": "NOT NULL session_hash"},
+  "dedup_review_pairs.dedup_review_pairs_check": {"kind": "check", "definition": "CHECK ((document_id <> other_document_id))"},
+  "dedup_review_pairs.dedup_review_pairs_containment_not_null": {"kind": "n", "definition": "NOT NULL containment"},
+  "dedup_review_pairs.dedup_review_pairs_created_at_not_null": {"kind": "n", "definition": "NOT NULL created_at"},
+  "dedup_review_pairs.dedup_review_pairs_dedup_vid_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (dedup_vid) REFERENCES pipeline_versions(version_id)"},
+  "dedup_review_pairs.dedup_review_pairs_dedup_vid_not_null": {"kind": "n", "definition": "NOT NULL dedup_vid"},
+  "dedup_review_pairs.dedup_review_pairs_document_id_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (document_id) REFERENCES documents(document_id) ON DELETE CASCADE"},
+  "dedup_review_pairs.dedup_review_pairs_document_id_not_null": {"kind": "n", "definition": "NOT NULL document_id"},
+  "dedup_review_pairs.dedup_review_pairs_other_document_id_fkey": {
+   "kind": "foreign key",
+   "definition": "FOREIGN KEY (other_document_id) REFERENCES documents(document_id) ON DELETE CASCADE"
+  },
+  "dedup_review_pairs.dedup_review_pairs_other_document_id_not_null": {"kind": "n", "definition": "NOT NULL other_document_id"},
+  "dedup_review_pairs.dedup_review_pairs_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (document_id, other_document_id)"},
+  "dedup_review_pairs.dedup_review_pairs_resemblance_not_null": {"kind": "n", "definition": "NOT NULL resemblance"},
+  "dedup_sketches.dedup_sketches_created_at_not_null": {"kind": "n", "definition": "NOT NULL created_at"},
+  "dedup_sketches.dedup_sketches_document_id_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (document_id) REFERENCES documents(document_id) ON DELETE CASCADE"},
+  "dedup_sketches.dedup_sketches_document_id_not_null": {"kind": "n", "definition": "NOT NULL document_id"},
+  "dedup_sketches.dedup_sketches_minhash_bands_not_null": {"kind": "n", "definition": "NOT NULL minhash_bands"},
+  "dedup_sketches.dedup_sketches_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (document_id)"},
+  "doc_embeddings.doc_embeddings_document_id_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (document_id) REFERENCES documents(document_id) ON DELETE CASCADE"},
+  "doc_embeddings.doc_embeddings_document_id_not_null": {"kind": "n", "definition": "NOT NULL document_id"},
+  "doc_embeddings.doc_embeddings_emb_not_null": {"kind": "n", "definition": "NOT NULL emb"},
+  "doc_embeddings.doc_embeddings_embedded_at_not_null": {"kind": "n", "definition": "NOT NULL embedded_at"},
+  "doc_embeddings.doc_embeddings_input_tokens_not_null": {"kind": "n", "definition": "NOT NULL input_tokens"},
+  "doc_embeddings.doc_embeddings_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (document_id)"},
+  "doc_embeddings.doc_embeddings_source_sha256_not_null": {"kind": "n", "definition": "NOT NULL source_sha256"},
+  "doc_embeddings.doc_embeddings_source_simhash64_not_null": {"kind": "n", "definition": "NOT NULL source_simhash64"},
+  "doc_embeddings.doc_embeddings_space_id_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (space_id) REFERENCES embedding_spaces(space_id)"},
+  "doc_embeddings.doc_embeddings_space_id_not_null": {"kind": "n", "definition": "NOT NULL space_id"},
+  "document_aliases.document_aliases_alias_id_not_null": {"kind": "n", "definition": "NOT NULL alias_id"},
+  "document_aliases.document_aliases_merged_at_not_null": {"kind": "n", "definition": "NOT NULL merged_at"},
+  "document_aliases.document_aliases_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (alias_id)"},
+  "document_aliases.document_aliases_reason_not_null": {"kind": "n", "definition": "NOT NULL reason"},
+  "document_aliases.document_aliases_survivor_id_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (survivor_id) REFERENCES documents(document_id) ON DELETE CASCADE"},
+  "document_aliases.document_aliases_survivor_id_not_null": {"kind": "n", "definition": "NOT NULL survivor_id"},
+  "document_texts.document_texts_body_not_null": {"kind": "n", "definition": "NOT NULL body"},
+  "document_texts.document_texts_document_id_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (document_id) REFERENCES documents(document_id) ON DELETE CASCADE"},
+  "document_texts.document_texts_document_id_not_null": {"kind": "n", "definition": "NOT NULL document_id"},
+  "document_texts.document_texts_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (document_id)"},
+  "documents.documents_adapter_id_not_null": {"kind": "n", "definition": "NOT NULL adapter_id"},
+  "documents.documents_ai_input_basis_not_null": {"kind": "n", "definition": "NOT NULL ai_input_basis"},
+  "documents.documents_ai_input_not_null": {"kind": "n", "definition": "NOT NULL ai_input"},
+  "documents.documents_authors_not_null": {"kind": "n", "definition": "NOT NULL authors"},
+  "documents.documents_blurb_allowed_not_null": {"kind": "n", "definition": "NOT NULL blurb_allowed"},
+  "documents.documents_body_sha256_not_null": {"kind": "n", "definition": "NOT NULL body_sha256"},
+  "documents.documents_check": {
+   "kind": "check",
+   "definition": "CHECK (((content_class = 'fulltext'::content_class) OR (teaser_reason IS NOT NULL)))"
+  },
+  "documents.documents_check1": {"kind": "check", "definition": "CHECK (((status <> 'live'::doc_status) OR (ingest_seq IS NOT NULL)))"},
+  "documents.documents_content_class_not_null": {"kind": "n", "definition": "NOT NULL content_class"},
+  "documents.documents_crawled_at_not_null": {"kind": "n", "definition": "NOT NULL crawled_at"},
+  "documents.documents_document_id_not_null": {"kind": "n", "definition": "NOT NULL document_id"},
+  "documents.documents_extraction_vid_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (extraction_vid) REFERENCES pipeline_versions(version_id)"},
+  "documents.documents_extraction_vid_not_null": {"kind": "n", "definition": "NOT NULL extraction_vid"},
+  "documents.documents_first_seen_at_not_null": {"kind": "n", "definition": "NOT NULL first_seen_at"},
+  "documents.documents_is_group_canonical_not_null": {"kind": "n", "definition": "NOT NULL is_group_canonical"},
+  "documents.documents_language_not_null": {"kind": "n", "definition": "NOT NULL language"},
+  "documents.documents_origin_file_id_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (origin_file_id) REFERENCES ingest_files(file_id)"},
+  "documents.documents_outlet_id_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (outlet_id) REFERENCES outlets(outlet_id)"},
+  "documents.documents_outlet_id_not_null": {"kind": "n", "definition": "NOT NULL outlet_id"},
+  "documents.documents_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (document_id)"},
+  "documents.documents_published_at_basis_not_null": {"kind": "n", "definition": "NOT NULL published_at_basis"},
+  "documents.documents_published_at_not_null": {"kind": "n", "definition": "NOT NULL published_at"},
+  "documents.documents_registry_version_fkey": {
+   "kind": "foreign key",
+   "definition": "FOREIGN KEY (registry_version) REFERENCES outlet_registry_versions(registry_version)"
+  },
+  "documents.documents_registry_version_not_null": {"kind": "n", "definition": "NOT NULL registry_version"},
+  "documents.documents_rights_vid_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (rights_vid) REFERENCES pipeline_versions(version_id)"},
+  "documents.documents_rights_vid_not_null": {"kind": "n", "definition": "NOT NULL rights_vid"},
+  "documents.documents_simhash64_not_null": {"kind": "n", "definition": "NOT NULL simhash64"},
+  "documents.documents_status_not_null": {"kind": "n", "definition": "NOT NULL status"},
+  "documents.documents_syndication_group_id_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (syndication_group_id) REFERENCES syndication_groups(group_id)"},
+  "documents.documents_title_not_null": {"kind": "n", "definition": "NOT NULL title"},
+  "documents.documents_url_canon_vid_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (url_canon_vid) REFERENCES pipeline_versions(version_id)"},
+  "documents.documents_url_canon_vid_not_null": {"kind": "n", "definition": "NOT NULL url_canon_vid"},
+  "documents.documents_url_key_hash_not_null": {"kind": "n", "definition": "NOT NULL url_key_hash"},
+  "documents.documents_url_key_not_null": {"kind": "n", "definition": "NOT NULL url_key"},
+  "documents.documents_url_not_null": {"kind": "n", "definition": "NOT NULL url"},
+  "documents.documents_word_count_not_null": {"kind": "n", "definition": "NOT NULL word_count"},
+  "embedding_spaces.embedding_spaces_created_at_not_null": {"kind": "n", "definition": "NOT NULL created_at"},
+  "embedding_spaces.embedding_spaces_digest_key": {"kind": "unique", "definition": "UNIQUE (digest)"},
+  "embedding_spaces.embedding_spaces_digest_not_null": {"kind": "n", "definition": "NOT NULL digest"},
+  "embedding_spaces.embedding_spaces_dimension_not_null": {"kind": "n", "definition": "NOT NULL dimension"},
+  "embedding_spaces.embedding_spaces_input_template_version_not_null": {"kind": "n", "definition": "NOT NULL input_template_version"},
+  "embedding_spaces.embedding_spaces_model_not_null": {"kind": "n", "definition": "NOT NULL model"},
+  "embedding_spaces.embedding_spaces_output_dtype_not_null": {"kind": "n", "definition": "NOT NULL output_dtype"},
+  "embedding_spaces.embedding_spaces_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (space_id)"},
+  "embedding_spaces.embedding_spaces_provider_not_null": {"kind": "n", "definition": "NOT NULL provider"},
+  "embedding_spaces.embedding_spaces_space_id_not_null": {"kind": "n", "definition": "NOT NULL space_id"},
+  "embedding_spaces.embedding_spaces_status_not_null": {"kind": "n", "definition": "NOT NULL status"},
+  "idempotency_records.idempotency_records_account_id_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (account_id) REFERENCES accounts(account_id) ON DELETE CASCADE"},
+  "idempotency_records.idempotency_records_account_id_not_null": {"kind": "n", "definition": "NOT NULL account_id"},
+  "idempotency_records.idempotency_records_check": {"kind": "check", "definition": "CHECK (((expires_at - created_at) <= '24:00:00'::interval))"},
+  "idempotency_records.idempotency_records_check1": {"kind": "check", "definition": "CHECK (((status_code IS NULL) = (response IS NULL)))"},
+  "idempotency_records.idempotency_records_created_at_not_null": {"kind": "n", "definition": "NOT NULL created_at"},
+  "idempotency_records.idempotency_records_expires_at_not_null": {"kind": "n", "definition": "NOT NULL expires_at"},
+  "idempotency_records.idempotency_records_fingerprint_not_null": {"kind": "n", "definition": "NOT NULL fingerprint"},
+  "idempotency_records.idempotency_records_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (account_id, scope_hash)"},
+  "idempotency_records.idempotency_records_scope_hash_not_null": {"kind": "n", "definition": "NOT NULL scope_hash"},
+  "inflight_leases.inflight_leases_expires_at_not_null": {"kind": "n", "definition": "NOT NULL expires_at"},
+  "inflight_leases.inflight_leases_holder_turn_id_not_null": {"kind": "n", "definition": "NOT NULL holder_turn_id"},
+  "inflight_leases.inflight_leases_kind_not_null": {"kind": "n", "definition": "NOT NULL kind"},
+  "inflight_leases.inflight_leases_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (subject, kind)"},
+  "inflight_leases.inflight_leases_subject_not_null": {"kind": "n", "definition": "NOT NULL subject"},
+  "ingest_clock.ingest_clock_id_check": {"kind": "check", "definition": "CHECK (id)"},
+  "ingest_clock.ingest_clock_id_not_null": {"kind": "n", "definition": "NOT NULL id"},
+  "ingest_clock.ingest_clock_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (id)"},
+  "ingest_clock.ingest_clock_seq_not_null": {"kind": "n", "definition": "NOT NULL seq"},
+  "ingest_files.ingest_files_adapter_id_not_null": {"kind": "n", "definition": "NOT NULL adapter_id"},
+  "ingest_files.ingest_files_counters_not_null": {"kind": "n", "definition": "NOT NULL counters"},
+  "ingest_files.ingest_files_file_id_not_null": {"kind": "n", "definition": "NOT NULL file_id"},
+  "ingest_files.ingest_files_listed_at_not_null": {"kind": "n", "definition": "NOT NULL listed_at"},
+  "ingest_files.ingest_files_path_key": {"kind": "unique", "definition": "UNIQUE (path)"},
+  "ingest_files.ingest_files_path_not_null": {"kind": "n", "definition": "NOT NULL path"},
+  "ingest_files.ingest_files_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (file_id)"},
+  "ingest_files.ingest_files_resume_offset_not_null": {"kind": "n", "definition": "NOT NULL resume_offset"},
+  "ingest_files.ingest_files_state_not_null": {"kind": "n", "definition": "NOT NULL state"},
+  "instance_state.instance_state_key_not_null": {"kind": "n", "definition": "NOT NULL key"},
+  "instance_state.instance_state_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (key)"},
+  "instance_state.instance_state_updated_at_not_null": {"kind": "n", "definition": "NOT NULL updated_at"},
+  "instance_state.instance_state_value_not_null": {"kind": "n", "definition": "NOT NULL value"},
+  "jobs.jobs_attempts_not_null": {"kind": "n", "definition": "NOT NULL attempts"},
+  "jobs.jobs_created_at_not_null": {"kind": "n", "definition": "NOT NULL created_at"},
+  "jobs.jobs_generation_not_null": {"kind": "n", "definition": "NOT NULL generation"},
+  "jobs.jobs_job_id_not_null": {"kind": "n", "definition": "NOT NULL job_id"},
+  "jobs.jobs_kind_natural_key_key": {"kind": "unique", "definition": "UNIQUE (kind, natural_key)"},
+  "jobs.jobs_kind_not_null": {"kind": "n", "definition": "NOT NULL kind"},
+  "jobs.jobs_max_attempts_not_null": {"kind": "n", "definition": "NOT NULL max_attempts"},
+  "jobs.jobs_natural_key_not_null": {"kind": "n", "definition": "NOT NULL natural_key"},
+  "jobs.jobs_payload_not_null": {"kind": "n", "definition": "NOT NULL payload"},
+  "jobs.jobs_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (job_id)"},
+  "jobs.jobs_priority_not_null": {"kind": "n", "definition": "NOT NULL priority"},
+  "jobs.jobs_run_after_not_null": {"kind": "n", "definition": "NOT NULL run_after"},
+  "jobs.jobs_state_not_null": {"kind": "n", "definition": "NOT NULL state"},
+  "jobs.jobs_updated_at_not_null": {"kind": "n", "definition": "NOT NULL updated_at"},
+  "legal_requests.legal_requests_check": {"kind": "check", "definition": "CHECK (((state = 'closed'::legal_state) = (closed_at IS NOT NULL)))"},
+  "legal_requests.legal_requests_kind_not_null": {"kind": "n", "definition": "NOT NULL kind"},
+  "legal_requests.legal_requests_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (request_id)"},
+  "legal_requests.legal_requests_received_at_not_null": {"kind": "n", "definition": "NOT NULL received_at"},
+  "legal_requests.legal_requests_request_id_not_null": {"kind": "n", "definition": "NOT NULL request_id"},
+  "legal_requests.legal_requests_state_not_null": {"kind": "n", "definition": "NOT NULL state"},
+  "legal_requests.legal_requests_statements_not_null": {"kind": "n", "definition": "NOT NULL statements"},
+  "legal_requests.legal_requests_suppression_ids_not_null": {"kind": "n", "definition": "NOT NULL suppression_ids"},
+  "legal_requests.legal_requests_target_urls_not_null": {"kind": "n", "definition": "NOT NULL target_urls"},
+  "legal_requests.legal_requests_verification_not_null": {"kind": "n", "definition": "NOT NULL verification"},
+  "lexeme_df.lexeme_df_built_at_not_null": {"kind": "n", "definition": "NOT NULL built_at"},
+  "lexeme_df.lexeme_df_ndoc_not_null": {"kind": "n", "definition": "NOT NULL ndoc"},
+  "lexeme_df.lexeme_df_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (word)"},
+  "lexeme_df.lexeme_df_word_not_null": {"kind": "n", "definition": "NOT NULL word"},
+  "monitor_matches.monitor_matches_document_id_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (document_id) REFERENCES documents(document_id) ON DELETE CASCADE"},
+  "monitor_matches.monitor_matches_document_id_monitor_id_key": {"kind": "unique", "definition": "UNIQUE (document_id, monitor_id)"},
+  "monitor_matches.monitor_matches_document_id_not_null": {"kind": "n", "definition": "NOT NULL document_id"},
+  "monitor_matches.monitor_matches_match_basis_not_null": {"kind": "n", "definition": "NOT NULL match_basis"},
+  "monitor_matches.monitor_matches_match_id_key": {"kind": "unique", "definition": "UNIQUE (match_id)"},
+  "monitor_matches.monitor_matches_match_id_not_null": {"kind": "n", "definition": "NOT NULL match_id"},
+  "monitor_matches.monitor_matches_match_seq_not_null": {"kind": "n", "definition": "NOT NULL match_seq"},
+  "monitor_matches.monitor_matches_matched_at_not_null": {"kind": "n", "definition": "NOT NULL matched_at"},
+  "monitor_matches.monitor_matches_monitor_id_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (monitor_id) REFERENCES monitors(monitor_id) ON DELETE CASCADE"},
+  "monitor_matches.monitor_matches_monitor_id_not_null": {"kind": "n", "definition": "NOT NULL monitor_id"},
+  "monitor_matches.monitor_matches_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (monitor_id, match_seq)"},
+  "monitors.monitors_account_id_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (account_id) REFERENCES accounts(account_id) ON DELETE CASCADE"},
+  "monitors.monitors_account_id_not_null": {"kind": "n", "definition": "NOT NULL account_id"},
+  "monitors.monitors_channel_not_null": {"kind": "n", "definition": "NOT NULL channel"},
+  "monitors.monitors_check": {"kind": "check", "definition": "CHECK (((channel = 'webhook'::monitor_channel) = (webhook_url IS NOT NULL)))"},
+  "monitors.monitors_check1": {"kind": "check", "definition": "CHECK (((query_space_id IS NULL) = (query_embedding IS NULL)))"},
+  "monitors.monitors_collapse_syndicated_not_null": {"kind": "n", "definition": "NOT NULL collapse_syndicated"},
+  "monitors.monitors_consecutive_failures_not_null": {"kind": "n", "definition": "NOT NULL consecutive_failures"},
+  "monitors.monitors_created_at_not_null": {"kind": "n", "definition": "NOT NULL created_at"},
+  "monitors.monitors_day_match_count_not_null": {"kind": "n", "definition": "NOT NULL day_match_count"},
+  "monitors.monitors_day_matches_dropped_not_null": {"kind": "n", "definition": "NOT NULL day_matches_dropped"},
+  "monitors.monitors_exclude_sources_not_null": {"kind": "n", "definition": "NOT NULL exclude_sources"},
+  "monitors.monitors_monitor_id_not_null": {"kind": "n", "definition": "NOT NULL monitor_id"},
+  "monitors.monitors_name_not_null": {"kind": "n", "definition": "NOT NULL name"},
+  "monitors.monitors_outbox_through_not_null": {"kind": "n", "definition": "NOT NULL outbox_through"},
+  "monitors.monitors_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (monitor_id)"},
+  "monitors.monitors_q_not_null": {"kind": "n", "definition": "NOT NULL q"},
+  "monitors.monitors_query_space_id_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (query_space_id) REFERENCES embedding_spaces(space_id)"},
+  "monitors.monitors_query_tsq_not_null": {"kind": "n", "definition": "NOT NULL query_tsq"},
+  "monitors.monitors_retrieval_not_null": {"kind": "n", "definition": "NOT NULL retrieval"},
+  "monitors.monitors_sources_not_null": {"kind": "n", "definition": "NOT NULL sources"},
+  "monitors.monitors_status_not_null": {"kind": "n", "definition": "NOT NULL status"},
+  "monitors.monitors_updated_at_not_null": {"kind": "n", "definition": "NOT NULL updated_at"},
+  "monitors.monitors_watch_from_not_null": {"kind": "n", "definition": "NOT NULL watch_from"},
+  "ops_journal.ops_journal_at_not_null": {"kind": "n", "definition": "NOT NULL at"},
+  "ops_journal.ops_journal_op_not_null": {"kind": "n", "definition": "NOT NULL op"},
+  "ops_journal.ops_journal_pk_not_null": {"kind": "n", "definition": "NOT NULL pk"},
+  "ops_journal.ops_journal_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (seq)"},
+  "ops_journal.ops_journal_seq_not_null": {"kind": "n", "definition": "NOT NULL seq"},
+  "ops_journal.ops_journal_table_name_not_null": {"kind": "n", "definition": "NOT NULL table_name"},
+  "outlet_registry_versions.outlet_registry_versions_file_sha256_not_null": {"kind": "n", "definition": "NOT NULL file_sha256"},
+  "outlet_registry_versions.outlet_registry_versions_loaded_at_not_null": {"kind": "n", "definition": "NOT NULL loaded_at"},
+  "outlet_registry_versions.outlet_registry_versions_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (registry_version)"},
+  "outlet_registry_versions.outlet_registry_versions_registry_version_not_null": {"kind": "n", "definition": "NOT NULL registry_version"},
+  "outlet_registry_versions.outlet_registry_versions_row_count_not_null": {"kind": "n", "definition": "NOT NULL row_count"},
+  "outlets.outlets_ai_crawlers_disallowed_not_null": {"kind": "n", "definition": "NOT NULL ai_crawlers_disallowed"},
+  "outlets.outlets_blurb_off_not_null": {"kind": "n", "definition": "NOT NULL blurb_off"},
+  "outlets.outlets_check": {"kind": "check", "definition": "CHECK ((source_key = ('domain:'::text || domain)))"},
+  "outlets.outlets_crawl_blocked_not_null": {"kind": "n", "definition": "NOT NULL crawl_blocked"},
+  "outlets.outlets_created_at_not_null": {"kind": "n", "definition": "NOT NULL created_at"},
+  "outlets.outlets_domain_key": {"kind": "unique", "definition": "UNIQUE (domain)"},
+  "outlets.outlets_domain_not_null": {"kind": "n", "definition": "NOT NULL domain"},
+  "outlets.outlets_entry_source_not_null": {"kind": "n", "definition": "NOT NULL entry_source"},
+  "outlets.outlets_episteme_source_id_key": {"kind": "unique", "definition": "UNIQUE (episteme_source_id)"},
+  "outlets.outlets_in_scope_not_null": {"kind": "n", "definition": "NOT NULL in_scope"},
+  "outlets.outlets_language_not_null": {"kind": "n", "definition": "NOT NULL language"},
+  "outlets.outlets_name_not_null": {"kind": "n", "definition": "NOT NULL name"},
+  "outlets.outlets_outlet_id_not_null": {"kind": "n", "definition": "NOT NULL outlet_id"},
+  "outlets.outlets_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (outlet_id)"},
+  "outlets.outlets_registry_version_fkey": {
+   "kind": "foreign key",
+   "definition": "FOREIGN KEY (registry_version) REFERENCES outlet_registry_versions(registry_version)"
+  },
+  "outlets.outlets_registry_version_not_null": {"kind": "n", "definition": "NOT NULL registry_version"},
+  "outlets.outlets_rights_class_not_null": {"kind": "n", "definition": "NOT NULL rights_class"},
+  "outlets.outlets_rights_evidence_not_null": {"kind": "n", "definition": "NOT NULL rights_evidence"},
+  "outlets.outlets_scope_not_null": {"kind": "n", "definition": "NOT NULL scope"},
+  "outlets.outlets_source_key_key": {"kind": "unique", "definition": "UNIQUE (source_key)"},
+  "outlets.outlets_source_key_not_null": {"kind": "n", "definition": "NOT NULL source_key"},
+  "outlets.outlets_summary_disabled_not_null": {"kind": "n", "definition": "NOT NULL summary_disabled"},
+  "outlets.outlets_updated_at_not_null": {"kind": "n", "definition": "NOT NULL updated_at"},
+  "pipeline_versions.pipeline_versions_component_not_null": {"kind": "n", "definition": "NOT NULL component"},
+  "pipeline_versions.pipeline_versions_component_version_key": {"kind": "unique", "definition": "UNIQUE (component, version)"},
+  "pipeline_versions.pipeline_versions_created_at_not_null": {"kind": "n", "definition": "NOT NULL created_at"},
+  "pipeline_versions.pipeline_versions_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (version_id)"},
+  "pipeline_versions.pipeline_versions_version_id_not_null": {"kind": "n", "definition": "NOT NULL version_id"},
+  "pipeline_versions.pipeline_versions_version_not_null": {"kind": "n", "definition": "NOT NULL version"},
+  "policy_config.policy_config_changed_at_not_null": {"kind": "n", "definition": "NOT NULL changed_at"},
+  "policy_config.policy_config_changed_by_not_null": {"kind": "n", "definition": "NOT NULL changed_by"},
+  "policy_config.policy_config_check": {
+   "kind": "check",
+   "definition": "CHECK (((key <> 'window_days'::text) OR ((value >= '30'::jsonb) AND (value <= '90'::jsonb))))"
+  },
+  "policy_config.policy_config_key_not_null": {"kind": "n", "definition": "NOT NULL key"},
+  "policy_config.policy_config_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (key)"},
+  "policy_config.policy_config_value_not_null": {"kind": "n", "definition": "NOT NULL value"},
+  "policy_config.policy_config_version_not_null": {"kind": "n", "definition": "NOT NULL version"},
+  "quota_counters.quota_counters_account_id_not_null": {"kind": "n", "definition": "NOT NULL account_id"},
+  "quota_counters.quota_counters_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (account_id, quota, window_start)"},
+  "quota_counters.quota_counters_quota_check": {"kind": "check", "definition": "CHECK ((quota <> 'rate_minute'::quota_class))"},
+  "quota_counters.quota_counters_quota_not_null": {"kind": "n", "definition": "NOT NULL quota"},
+  "quota_counters.quota_counters_used_check": {"kind": "check", "definition": "CHECK ((used >= 0))"},
+  "quota_counters.quota_counters_used_not_null": {"kind": "n", "definition": "NOT NULL used"},
+  "quota_counters.quota_counters_window_start_not_null": {"kind": "n", "definition": "NOT NULL window_start"},
+  "rate_limits.rate_limits_limit_class_not_null": {"kind": "n", "definition": "NOT NULL limit_class"},
+  "rate_limits.rate_limits_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (subject, limit_class)"},
+  "rate_limits.rate_limits_subject_not_null": {"kind": "n", "definition": "NOT NULL subject"},
+  "rate_limits.rate_limits_tat_not_null": {"kind": "n", "definition": "NOT NULL tat"},
+  "schedules.schedules_enabled_not_null": {"kind": "n", "definition": "NOT NULL enabled"},
+  "schedules.schedules_every_not_null": {"kind": "n", "definition": "NOT NULL every"},
+  "schedules.schedules_kind_not_null": {"kind": "n", "definition": "NOT NULL kind"},
+  "schedules.schedules_name_not_null": {"kind": "n", "definition": "NOT NULL name"},
+  "schedules.schedules_next_run_at_not_null": {"kind": "n", "definition": "NOT NULL next_run_at"},
+  "schedules.schedules_payload_not_null": {"kind": "n", "definition": "NOT NULL payload"},
+  "schedules.schedules_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (name)"},
+  "schema_migrations.schema_migrations_applied_at_not_null": {"kind": "n", "definition": "NOT NULL applied_at"},
+  "schema_migrations.schema_migrations_checksum_not_null": {"kind": "n", "definition": "NOT NULL checksum"},
+  "schema_migrations.schema_migrations_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (version)"},
+  "schema_migrations.schema_migrations_version_not_null": {"kind": "n", "definition": "NOT NULL version"},
+  "search_docs.search_docs_ai_input_not_null": {"kind": "n", "definition": "NOT NULL ai_input"},
+  "search_docs.search_docs_check": {"kind": "check", "definition": "CHECK (((space_id IS NULL) = (code IS NULL)))"},
+  "search_docs.search_docs_document_id_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (document_id) REFERENCES documents(document_id) ON DELETE CASCADE"},
+  "search_docs.search_docs_document_id_not_null": {"kind": "n", "definition": "NOT NULL document_id"},
+  "search_docs.search_docs_is_group_canonical_not_null": {"kind": "n", "definition": "NOT NULL is_group_canonical"},
+  "search_docs.search_docs_listable_not_null": {"kind": "n", "definition": "NOT NULL listable"},
+  "search_docs.search_docs_outlet_id_not_null": {"kind": "n", "definition": "NOT NULL outlet_id"},
+  "search_docs.search_docs_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (document_id)"},
+  "search_docs.search_docs_published_at_not_null": {"kind": "n", "definition": "NOT NULL published_at"},
+  "search_docs.search_docs_space_id_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (space_id) REFERENCES embedding_spaces(space_id)"},
+  "search_docs.search_docs_teaser_only_not_null": {"kind": "n", "definition": "NOT NULL teaser_only"},
+  "search_sets.search_sets_account_id_not_null": {"kind": "n", "definition": "NOT NULL account_id"},
+  "search_sets.search_sets_check": {"kind": "check", "definition": "CHECK ((cardinality(document_ids) = cardinality(scores)))"},
+  "search_sets.search_sets_created_at_not_null": {"kind": "n", "definition": "NOT NULL created_at"},
+  "search_sets.search_sets_document_ids_not_null": {"kind": "n", "definition": "NOT NULL document_ids"},
+  "search_sets.search_sets_expires_at_not_null": {"kind": "n", "definition": "NOT NULL expires_at"},
+  "search_sets.search_sets_kind_not_null": {"kind": "n", "definition": "NOT NULL kind"},
+  "search_sets.search_sets_notices_not_null": {"kind": "n", "definition": "NOT NULL notices"},
+  "search_sets.search_sets_params_hash_not_null": {"kind": "n", "definition": "NOT NULL params_hash"},
+  "search_sets.search_sets_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (set_id)"},
+  "search_sets.search_sets_retrieval_not_null": {"kind": "n", "definition": "NOT NULL retrieval"},
+  "search_sets.search_sets_scores_not_null": {"kind": "n", "definition": "NOT NULL scores"},
+  "search_sets.search_sets_set_id_not_null": {"kind": "n", "definition": "NOT NULL set_id"},
+  "search_sets.search_sets_watermark_not_null": {"kind": "n", "definition": "NOT NULL watermark"},
+  "search_text.search_text_document_id_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (document_id) REFERENCES documents(document_id) ON DELETE CASCADE"},
+  "search_text.search_text_document_id_not_null": {"kind": "n", "definition": "NOT NULL document_id"},
+  "search_text.search_text_is_group_canonical_not_null": {"kind": "n", "definition": "NOT NULL is_group_canonical"},
+  "search_text.search_text_listable_not_null": {"kind": "n", "definition": "NOT NULL listable"},
+  "search_text.search_text_outlet_id_not_null": {"kind": "n", "definition": "NOT NULL outlet_id"},
+  "search_text.search_text_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (document_id)"},
+  "search_text.search_text_published_at_not_null": {"kind": "n", "definition": "NOT NULL published_at"},
+  "search_text.search_text_tsv_head_not_null": {"kind": "n", "definition": "NOT NULL tsv_head"},
+  "search_text.search_text_tsv_not_null": {"kind": "n", "definition": "NOT NULL tsv"},
+  "source_cursors.source_cursors_adapter_id_not_null": {"kind": "n", "definition": "NOT NULL adapter_id"},
+  "source_cursors.source_cursors_cursor_not_null": {"kind": "n", "definition": "NOT NULL cursor"},
+  "source_cursors.source_cursors_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (adapter_id, scope)"},
+  "source_cursors.source_cursors_scope_not_null": {"kind": "n", "definition": "NOT NULL scope"},
+  "source_cursors.source_cursors_updated_at_not_null": {"kind": "n", "definition": "NOT NULL updated_at"},
+  "spend_budgets.spend_budgets_budget_check": {
+   "kind": "check",
+   "definition": "CHECK ((budget = ANY (ARRAY['llm_month'::text, 'llm_day'::text, 'voyage_month'::text, 'voyage_day'::text, 'variable_month'::text])))"
+  },
+  "spend_budgets.spend_budgets_budget_not_null": {"kind": "n", "definition": "NOT NULL budget"},
+  "spend_budgets.spend_budgets_cap_micro_usd_not_null": {"kind": "n", "definition": "NOT NULL cap_micro_usd"},
+  "spend_budgets.spend_budgets_check": {"kind": "check", "definition": "CHECK (((reserved_micro_usd >= 0) AND (committed_micro_usd >= 0)))"},
+  "spend_budgets.spend_budgets_committed_micro_usd_not_null": {"kind": "n", "definition": "NOT NULL committed_micro_usd"},
+  "spend_budgets.spend_budgets_period_start_not_null": {"kind": "n", "definition": "NOT NULL period_start"},
+  "spend_budgets.spend_budgets_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (budget, period_start)"},
+  "spend_budgets.spend_budgets_reserved_micro_usd_not_null": {"kind": "n", "definition": "NOT NULL reserved_micro_usd"},
+  "spend_calls.spend_calls_budgets_not_null": {"kind": "n", "definition": "NOT NULL budgets"},
+  "spend_calls.spend_calls_call_id_not_null": {"kind": "n", "definition": "NOT NULL call_id"},
+  "spend_calls.spend_calls_created_at_not_null": {"kind": "n", "definition": "NOT NULL created_at"},
+  "spend_calls.spend_calls_document_ai_input_not_null": {"kind": "n", "definition": "NOT NULL document_ai_input"},
+  "spend_calls.spend_calls_document_ids_not_null": {"kind": "n", "definition": "NOT NULL document_ids"},
+  "spend_calls.spend_calls_feature_not_null": {"kind": "n", "definition": "NOT NULL feature"},
+  "spend_calls.spend_calls_model_not_null": {"kind": "n", "definition": "NOT NULL model"},
+  "spend_calls.spend_calls_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (call_id)"},
+  "spend_calls.spend_calls_provider_not_null": {"kind": "n", "definition": "NOT NULL provider"},
+  "spend_calls.spend_calls_reserved_micro_usd_not_null": {"kind": "n", "definition": "NOT NULL reserved_micro_usd"},
+  "spend_calls.spend_calls_state_not_null": {"kind": "n", "definition": "NOT NULL state"},
+  "summaries.summaries_check": {"kind": "check", "definition": "CHECK (((state = 'ready'::summary_state) = (text IS NOT NULL)))"},
+  "summaries.summaries_document_id_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (document_id) REFERENCES documents(document_id) ON DELETE CASCADE"},
+  "summaries.summaries_document_id_not_null": {"kind": "n", "definition": "NOT NULL document_id"},
+  "summaries.summaries_guard_version_not_null": {"kind": "n", "definition": "NOT NULL guard_version"},
+  "summaries.summaries_model_not_null": {"kind": "n", "definition": "NOT NULL model"},
+  "summaries.summaries_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (document_id)"},
+  "summaries.summaries_prompt_version_not_null": {"kind": "n", "definition": "NOT NULL prompt_version"},
+  "summaries.summaries_source_sha256_not_null": {"kind": "n", "definition": "NOT NULL source_sha256"},
+  "summaries.summaries_state_not_null": {"kind": "n", "definition": "NOT NULL state"},
+  "suppressions.suppressions_actor_not_null": {"kind": "n", "definition": "NOT NULL actor"},
+  "suppressions.suppressions_basis_not_null": {"kind": "n", "definition": "NOT NULL basis"},
+  "suppressions.suppressions_check": {
+   "kind": "check",
+   "definition": "CHECK ((((origin_path IS NULL) = (origin_offset IS NULL)) AND ((origin_length IS NULL) OR (origin_path IS NOT NULL))))"
+  },
+  "suppressions.suppressions_check1": {
+   "kind": "check",
+   "definition": "CHECK (((origin_path IS NULL) OR (scope = ANY (ARRAY['document'::supp_scope, 'url_key'::supp_scope]))))"
+  },
+  "suppressions.suppressions_check2": {
+   "kind": "check",
+   "definition": "CHECK (((origin_path IS NULL) OR (basis <> ALL (ARRAY['privacy_request'::supp_basis, 'legal_order'::supp_basis]))))"
+  },
+  "suppressions.suppressions_check3": {
+   "kind": "check",
+   "definition": "CHECK (\nCASE\n    WHEN (scope = ANY (ARRAY['document'::supp_scope, 'url_key'::supp_scope])) THEN (scope_hash IS NOT NULL)\n    ELSE (scope_host IS NOT NULL)\nEND)"
+  },
+  "suppressions.suppressions_check4": {"kind": "check", "definition": "CHECK (((scope <> 'host_prefix'::supp_scope) OR (scope_path_prefix IS NOT NULL)))"},
+  "suppressions.suppressions_check5": {"kind": "check", "definition": "CHECK ((is_lift = (cardinality(lifts) > 0)))"},
+  "suppressions.suppressions_created_at_not_null": {"kind": "n", "definition": "NOT NULL created_at"},
+  "suppressions.suppressions_effect_not_null": {"kind": "n", "definition": "NOT NULL effect"},
+  "suppressions.suppressions_effective_at_not_null": {"kind": "n", "definition": "NOT NULL effective_at"},
+  "suppressions.suppressions_is_lift_not_null": {"kind": "n", "definition": "NOT NULL is_lift"},
+  "suppressions.suppressions_lifts_not_null": {"kind": "n", "definition": "NOT NULL lifts"},
+  "suppressions.suppressions_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (suppression_id)"},
+  "suppressions.suppressions_received_at_not_null": {"kind": "n", "definition": "NOT NULL received_at"},
+  "suppressions.suppressions_scope_not_null": {"kind": "n", "definition": "NOT NULL scope"},
+  "suppressions.suppressions_suppression_id_not_null": {"kind": "n", "definition": "NOT NULL suppression_id"},
+  "syndication_groups.syndication_groups_canonical_document_id_fkey": {
+   "kind": "foreign key",
+   "definition": "FOREIGN KEY (canonical_document_id) REFERENCES documents(document_id) DEFERRABLE INITIALLY DEFERRED"
+  },
+  "syndication_groups.syndication_groups_canonical_document_id_not_null": {"kind": "n", "definition": "NOT NULL canonical_document_id"},
+  "syndication_groups.syndication_groups_created_at_not_null": {"kind": "n", "definition": "NOT NULL created_at"},
+  "syndication_groups.syndication_groups_group_id_not_null": {"kind": "n", "definition": "NOT NULL group_id"},
+  "syndication_groups.syndication_groups_member_count_not_null": {"kind": "n", "definition": "NOT NULL member_count"},
+  "syndication_groups.syndication_groups_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (group_id)"},
+  "usage_daily.usage_daily_account_id_not_null": {"kind": "n", "definition": "NOT NULL account_id"},
+  "usage_daily.usage_daily_calls_not_null": {"kind": "n", "definition": "NOT NULL calls"},
+  "usage_daily.usage_daily_day_not_null": {"kind": "n", "definition": "NOT NULL day"},
+  "usage_daily.usage_daily_endpoint_class_not_null": {"kind": "n", "definition": "NOT NULL endpoint_class"},
+  "usage_daily.usage_daily_key_id_not_null": {"kind": "n", "definition": "NOT NULL key_id"},
+  "usage_daily.usage_daily_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (day, account_id, key_id, endpoint_class)"},
+  "usage_daily.usage_daily_units_not_null": {"kind": "n", "definition": "NOT NULL units"},
+  "usage_events.usage_events_account_id_not_null": {"kind": "n", "definition": "NOT NULL account_id"},
+  "usage_events.usage_events_api_version_not_null": {"kind": "n", "definition": "NOT NULL api_version"},
+  "usage_events.usage_events_call_id_not_null": {"kind": "n", "definition": "NOT NULL call_id"},
+  "usage_events.usage_events_called_at_not_null": {"kind": "n", "definition": "NOT NULL called_at"},
+  "usage_events.usage_events_endpoint_class_not_null": {"kind": "n", "definition": "NOT NULL endpoint_class"},
+  "usage_events.usage_events_endpoint_id_not_null": {"kind": "n", "definition": "NOT NULL endpoint_id"},
+  "usage_events.usage_events_key_id_not_null": {"kind": "n", "definition": "NOT NULL key_id"},
+  "usage_events.usage_events_latency_ms_not_null": {"kind": "n", "definition": "NOT NULL latency_ms"},
+  "usage_events.usage_events_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (call_id)"},
+  "usage_events.usage_events_status_not_null": {"kind": "n", "definition": "NOT NULL status"},
+  "usage_events.usage_events_surface_not_null": {"kind": "n", "definition": "NOT NULL surface"},
+  "usage_events.usage_events_units_not_null": {"kind": "n", "definition": "NOT NULL units"},
+  "webhook_deliveries.webhook_deliveries_attempts_not_null": {"kind": "n", "definition": "NOT NULL attempts"},
+  "webhook_deliveries.webhook_deliveries_created_at_not_null": {"kind": "n", "definition": "NOT NULL created_at"},
+  "webhook_deliveries.webhook_deliveries_delivery_id_not_null": {"kind": "n", "definition": "NOT NULL delivery_id"},
+  "webhook_deliveries.webhook_deliveries_first_match_seq_not_null": {"kind": "n", "definition": "NOT NULL first_match_seq"},
+  "webhook_deliveries.webhook_deliveries_last_match_seq_not_null": {"kind": "n", "definition": "NOT NULL last_match_seq"},
+  "webhook_deliveries.webhook_deliveries_monitor_id_fkey": {"kind": "foreign key", "definition": "FOREIGN KEY (monitor_id) REFERENCES monitors(monitor_id) ON DELETE CASCADE"},
+  "webhook_deliveries.webhook_deliveries_monitor_id_not_null": {"kind": "n", "definition": "NOT NULL monitor_id"},
+  "webhook_deliveries.webhook_deliveries_pkey": {"kind": "primary key", "definition": "PRIMARY KEY (delivery_id)"},
+  "webhook_deliveries.webhook_deliveries_state_not_null": {"kind": "n", "definition": "NOT NULL state"}
+ },
+ "functions": {
+  "forbid_mutation()": "CREATE OR REPLACE FUNCTION public.forbid_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF current_setting('app.retention_purge', true) = 'on' AND TG_OP = 'DELETE' THEN RETURN OLD; END IF;\n  IF TG_TABLE_NAME = 'suppressions' AND TG_OP = 'UPDATE' THEN\n    IF to_jsonb(NEW) = to_jsonb(OLD) || '{\"origin_path\":null,\"origin_offset\":null,\"origin_length\":null}'\n       AND EXISTS (SELECT FROM suppressions s WHERE s.scope_hash = OLD.scope_hash AND NOT s.is_lift\n                     AND s.basis IN ('privacy_request','legal_order')) THEN\n      RETURN NEW;\n    END IF;\n  END IF;\n  RAISE EXCEPTION '% is append-only', TG_TABLE_NAME;\nEND $function$\n",
+  "purge_documents(ids uuid[])": "CREATE OR REPLACE FUNCTION public.purge_documents(ids uuid[])\n RETURNS integer\n LANGUAGE plpgsql\nAS $function$\nDECLARE n integer; groups uuid[]; heirs uuid[];\nBEGIN\n  SELECT array_agg(DISTINCT syndication_group_id) INTO groups\n    FROM documents WHERE document_id = ANY (ids) AND syndication_group_id IS NOT NULL;\n  WITH heir AS (\n    SELECT DISTINCT ON (d.syndication_group_id) d.syndication_group_id AS gid, d.document_id\n      FROM documents d JOIN syndication_groups g ON g.group_id = d.syndication_group_id\n     WHERE g.group_id = ANY (groups) AND g.canonical_document_id = ANY (ids) AND d.document_id <> ALL (ids)\n     ORDER BY d.syndication_group_id, (d.status = 'removed'), d.published_at <= now() - (SELECT search_window()),\n              d.published_at, d.crawled_at, d.document_id\n  ), g AS (\n    UPDATE syndication_groups s SET canonical_document_id = heir.document_id FROM heir WHERE s.group_id = heir.gid)\n  SELECT array_agg(document_id) INTO heirs FROM heir;\n  UPDATE documents SET is_group_canonical = true WHERE document_id = ANY (heirs);\n  DELETE FROM documents WHERE document_id = ANY (ids);\n  GET DIAGNOSTICS n = ROW_COUNT;\n  UPDATE syndication_groups s SET member_count = m.c\n    FROM (SELECT syndication_group_id AS gid, count(*)::integer AS c FROM documents\n           WHERE syndication_group_id = ANY (groups) GROUP BY 1) m\n   WHERE s.group_id = m.gid;\n  DELETE FROM syndication_groups s WHERE s.group_id = ANY (groups)\n    AND NOT EXISTS (SELECT 1 FROM documents d WHERE d.syndication_group_id = s.group_id);\n  PERFORM sync_search_rows(heirs);\n  RETURN n;\nEND $function$\n",
+  "search_window()": "CREATE OR REPLACE FUNCTION public.search_window()\n RETURNS interval\n LANGUAGE sql\n STABLE PARALLEL SAFE\nRETURN (SELECT make_interval(hours => (24 * (policy_config.value)::integer)) AS make_interval FROM policy_config WHERE (policy_config.key = 'window_days'::text))\n",
+  "sync_search_rows(ids uuid[])": "CREATE OR REPLACE FUNCTION public.sync_search_rows(ids uuid[])\n RETURNS integer\n LANGUAGE plpgsql\nAS $function$\nDECLARE n integer;\nBEGIN\n  UPDATE search_docs s\n     SET outlet_id = d.outlet_id, published_at = d.published_at, syndication_group_id = d.syndication_group_id,\n         is_group_canonical = d.is_group_canonical, ai_input = (d.ai_input = 'allow'),\n         teaser_only = (d.content_class = 'teaser_only'),\n         listable = (d.status = 'live')\n    FROM documents d\n   WHERE d.document_id = ANY (ids) AND s.document_id = d.document_id\n     AND (s.outlet_id, s.published_at, s.syndication_group_id, s.is_group_canonical, s.ai_input, s.teaser_only,\n          s.listable) IS DISTINCT FROM\n         (d.outlet_id, d.published_at, d.syndication_group_id, d.is_group_canonical, d.ai_input = 'allow',\n          d.content_class = 'teaser_only', d.status = 'live');\n  GET DIAGNOSTICS n = ROW_COUNT;\n  UPDATE search_text s\n     SET outlet_id = d.outlet_id, published_at = d.published_at, syndication_group_id = d.syndication_group_id,\n         is_group_canonical = d.is_group_canonical,\n         listable = (d.status = 'live')\n    FROM documents d\n   WHERE d.document_id = ANY (ids) AND s.document_id = d.document_id\n     AND (s.outlet_id, s.published_at, s.syndication_group_id, s.is_group_canonical, s.listable) IS DISTINCT FROM\n         (d.outlet_id, d.published_at, d.syndication_group_id, d.is_group_canonical, d.status = 'live');\n  RETURN n;\nEND $function$\n"
+ },
+ "triggers": {
+  "audit_log_append_only": "CREATE TRIGGER audit_log_append_only BEFORE DELETE OR UPDATE ON public.audit_log FOR EACH ROW EXECUTE FUNCTION forbid_mutation()",
+  "suppressions_append_only": "CREATE TRIGGER suppressions_append_only BEFORE DELETE OR UPDATE ON public.suppressions FOR EACH ROW EXECUTE FUNCTION forbid_mutation()"
+ },
+ "counts": {
+  "tables": 43,
+  "tables_logged": 40,
+  "tables_unlogged": 3,
+  "indexes": 98,
+  "indexes_logged": 94,
+  "indexes_unlogged": 4,
+  "views": 2,
+  "materialized_views": 1,
+  "enums": 31,
+  "foreign_keys": 30,
+  "checks": 29,
+  "functions": 4,
+  "triggers": 2
+ }
+}

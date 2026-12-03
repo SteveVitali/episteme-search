@@ -1,0 +1,10 @@
+# Seeds of policy_config (spec Part 03 §3.2.4). `python -m es.ops.migrate_and_gate` inserts each key after the
+# migrations (and, from M4c.5b, after any user-state restore) with changed_by = 'seed' and ON CONFLICT (key) DO
+# NOTHING, so an operator's value is never overwritten. Every later change goes through the audited operator command.
+#
+# One top-level key per policy key; the value is stored as JSON. Each key arrives with the ticket that owns its rule
+# (Part 02 §2.3: display_publisher_description, blurb_cap_chars, verbatim_guard_k; Part 08: signup_open,
+# signup_min_github_age_days, console_banner, terms_version, aup_version, privacy_version, secret_scanning_enabled).
+# voyage_training_opt_out_at is never seeded: it stays absent until the operator records it (Q-41).
+
+window_days = 90 # the searchable window in days (§3.5; Q-43); admission reads search_window() from M0.5 on

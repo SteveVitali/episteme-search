@@ -205,6 +205,19 @@ def test_local_stack_has_no_secret_and_no_cloud_credential() -> None:
             assert not banned.search(key), (service, key)
 
 
+def test_local_db_superuser_is_the_owner_and_migrate_connects_as_it() -> None:
+    """Until migration 0002 the M0 stack connects as es_owner, the superuser owner (Part 03 §3.2.3), without a
+    password (I-8): the local db trusts connections on its private network and loopback port."""
+    services = compose_config("compose.yaml")["services"]
+    assert services["db"]["environment"]["POSTGRES_USER"] == "es_owner"
+    assert services["db"]["environment"]["POSTGRES_DB"] == "es"
+    assert services["db"]["healthcheck"]["test"][-4:] == ["-U", "es_owner", "-d", "es"]
+    url = services["migrate"]["environment"]["ES_DATABASE_URL"]
+    assert url == "postgresql://es_owner@db:5432/es"
+    for service in ("api", "worker", "extract"):
+        assert "ES_DATABASE_URL" not in (services[service].get("environment") or {}), service  # they join later
+
+
 def test_local_builds_from_this_tree_and_proxy_matches_prod() -> None:
     local = compose_config("compose.yaml")["services"]
     prod = compose_config("compose.prod.yaml")["services"]
@@ -262,7 +275,7 @@ def test_every_base_image_is_pinned_by_digest(dockerfile: str) -> None:
 def test_app_image_copies_only_the_product() -> None:
     text = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
     sources = [line.split()[1] for line in text.splitlines() if line.startswith("COPY") and "--from=" not in line]
-    assert sources == ["pyproject.toml", "es/"]
+    assert sources == ["pyproject.toml", "es/", "config/"]  # config/: the files es/config reads (M0.2; §9.9)
     assert "--no-dev" in text and "--locked" in text and "--no-build" in text
     assert "--extra" not in text and "--all-extras" not in text  # no evaluation or operations SDKs
     rules = [
@@ -272,7 +285,7 @@ def test_app_image_copies_only_the_product() -> None:
     ]
     assert rules[0] == "*"  # deny-all first, then an allow-list
     allowed = {line[1:].rstrip("/") for line in rules if line.startswith("!")}
-    assert "es" in allowed
+    assert {"es", "config"} <= allowed
     assert not {a for a in allowed if a in {"eval", "tests", "ops"} or a.startswith(("eval/", "tests/", "ops/infra"))}
 
 

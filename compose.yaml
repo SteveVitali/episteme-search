@@ -1,8 +1,9 @@
 # The local stack (spec Part 03 §3.1, §11.3): the same six services, built from this tree, with no cloud
-# credential and no secret. One api. db listens on loopback only; `make up` starts it and runs its startup test.
-# Differences from compose.prod.yaml: images are built locally (their bases are pinned by digest in the
-# Dockerfiles), Docker's default log driver (journald is the VM's), and db trusts every connection it receives:
-# it is reachable only on the local `data` network and on a port published to 127.0.0.1.
+# credential and no secret. One api. db listens on loopback only; `make up` starts it, runs `migrate` and the
+# startup test. Differences from compose.prod.yaml: images are built locally (their bases are pinned by digest in
+# the Dockerfiles), Docker's default log driver (journald is the VM's), and db trusts every connection it receives:
+# it is reachable only on the local `data` network and on a port published to 127.0.0.1. Its superuser is
+# es_owner, the owner that runs the migrations (Part 03 §3.2.3); until migration 0002 the M0 stack connects as it.
 
 name: episteme-search
 
@@ -23,12 +24,14 @@ services:
     shm_size: 1gb
     environment:
       POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_USER: es_owner
+      POSTGRES_DB: es
     ports:
       - "127.0.0.1:${ES_DB_PORT:-55432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "es_owner", "-d", "es"]
       interval: 2s
       timeout: 5s
       retries: 60
@@ -39,6 +42,8 @@ services:
   migrate:
     <<: *app
     command: ["python", "-m", "es.ops.migrate_and_gate"]
+    environment:
+      ES_DATABASE_URL: postgresql://es_owner@db:5432/es
     depends_on:
       db:
         condition: service_healthy

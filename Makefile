@@ -9,11 +9,18 @@ RUN := $(UV) run --no-sync
 ES_DB_PORT ?= 55432
 export ES_DB_PORT
 COMPOSE := docker compose -f compose.yaml
-# Services `make up` starts. The rest of compose.yaml joins as its modules land (migrate at M0.2, worker at
+# Services `make up` starts before it runs `migrate`. The rest of compose.yaml joins as its modules land (worker at
 # M0.3, extract at M0.6, api at M1.1a, the proxy's Caddyfile at M4c.4a).
 UP_SERVICES ?= db
+# The Postgres layer's server (spec §11.4.2): the db base image that docker/db/Dockerfile pins, read from that file,
+# with durability off and the superuser named es_owner (Part 03 §3.2.3), on loopback. `make testdb-down` stops it.
+ES_TEST_DB_PORT ?= 55433
+TESTDB := es-testdb-$(ES_TEST_DB_PORT)
+ES_TEST_DSN ?= postgresql://es_owner@127.0.0.1:$(ES_TEST_DB_PORT)/postgres
+export ES_TEST_DSN
 
-.PHONY: sync lock-check ruff mypy lint-harness lint worksheet-check pytest test up down
+.PHONY: sync lock-check ruff mypy lint-harness lint migrations worksheet-check testdb testdb-down pytest \
+	schema-snapshot test up down
 
 sync:
 	$(UV) sync --locked --extra dev
@@ -31,22 +38,56 @@ mypy:
 lint-harness:
 	$(RUN) python -m tests.lint
 
-# `make lint`: the static checks (ruff, mypy and the one lint harness of §11.3).
+# `make lint`: the static checks (ruff, mypy and the one lint harness of §11.3, the migration lint among its rows).
 lint: ruff mypy lint-harness
+
+# The migration lint (REQ-D1-20) and the 0001 hash test (§3.2.2), as their own step of `test` (§11.6).
+migrations:
+	$(RUN) python -m tests.lint --rule migration
+	$(RUN) pytest -q tests/unit/test_migration_files.py
 
 worksheet-check:
 	$(RUN) python docs/design/capacity/worksheet.py --check
 
+# Start (or reuse) the Postgres layer's server and print the image it runs (the CI log shows the db digest). A running
+# server on another image (the pin moved since it started) is refused, not reused: `make testdb-down` first.
+testdb:
+	@image="$$($(RUN) python -m tests.support.pins)"; \
+	if [ -z "$$(docker ps --quiet --filter 'name=^$(TESTDB)$$')" ]; then \
+	  docker run --detach --rm --name $(TESTDB) --shm-size 256m --publish 127.0.0.1:$(ES_TEST_DB_PORT):5432 \
+	    --env POSTGRES_USER=es_owner --env POSTGRES_HOST_AUTH_METHOD=trust "$$image" \
+	    postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off \
+	    -c shared_preload_libraries=pg_stat_statements >/dev/null; \
+	elif [ "$$(docker inspect --format '{{.Config.Image}}' $(TESTDB))" != "$$image" ]; then \
+	  echo "testdb: $(TESTDB) runs $$(docker inspect --format '{{.Config.Image}}' $(TESTDB)), not the pin $$image;" \
+	    "run make testdb-down (or set ES_TEST_DB_PORT)" >&2; \
+	  exit 1; \
+	fi
+	@for _ in $$(seq 1 90); do docker exec $(TESTDB) pg_isready --quiet -h 127.0.0.1 -U es_owner && break; sleep 1; done
+	@docker exec $(TESTDB) pg_isready -h 127.0.0.1 -U es_owner
+	@echo "testdb: $(TESTDB) on 127.0.0.1:$(ES_TEST_DB_PORT), image $$(docker inspect --format '{{.Config.Image}}' $(TESTDB))"
+
+testdb-down:
+	docker stop $(TESTDB) >/dev/null 2>&1 || true
+
 pytest:
 	$(RUN) pytest
 
-# The `test` job's list (spec §11.6), in its order.
-test: sync lock-check lint worksheet-check pytest
+# Regenerate tests/db/catalog_snapshot.json after a migration changes the catalog (REQ-F2-02).
+schema-snapshot: testdb
+	$(RUN) python -m tests.db.catalog --write
 
-# Start the local stack's services and run the db startup test against it (M0 exit (1)).
+# The `test` job's list (spec §11.6), in its order.
+test: sync lock-check lint migrations worksheet-check testdb pytest
+
+# Start the local stack's db, run `migrate` (the migrations, then the policy seed) to completion, then the db startup
+# test and the migrated-database check against it (M0 exit (1)). A volume initialised before M0.2 has no es_owner
+# role: run `docker compose -f compose.yaml down -v` first.
 up: sync
 	$(COMPOSE) up --build --detach --wait --wait-timeout 180 $(UP_SERVICES)
-	ES_TEST_DSN="postgresql://postgres@127.0.0.1:$(ES_DB_PORT)/postgres" $(RUN) pytest -m image tests/images/test_db_image.py
+	$(COMPOSE) run --build --rm migrate
+	ES_TEST_DSN="postgresql://es_owner@127.0.0.1:$(ES_DB_PORT)/es" $(RUN) pytest -m image \
+	  tests/images/test_db_image.py tests/images/test_migrated_db.py
 
 down:
 	$(COMPOSE) down

@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 # The app image (spec Part 03 §3.1): one image per release serves migrate, api, worker and extract.
-# It holds the product dependency set and es/ only; eval/, tests/ and ops/infra/ never enter it (spec §11.3,
-# REQ-E1-02), and neither do the evaluation SDKs (no extras are installed). Base images are pinned by digest.
+# It holds the product dependency set, es/ and config/ (the files es/config reads; §9.9 lists config/ among a
+# release's contents); eval/, tests/ and ops/infra/ never enter it (spec §11.3, REQ-E1-02), and neither do the
+# evaluation SDKs (no extras are installed). Base images are pinned by digest.
 
 FROM ghcr.io/astral-sh/uv:0.12.6@sha256:88bc6eb1ccd4b82efd0e1b530caffabddf50dc2bf612e66c14ea25b8ee8a4d3d AS uv
 
@@ -21,6 +22,7 @@ RUN groupadd --system --gid 10001 es && useradd --system --uid 10001 --gid es --
 COPY --from=deps /opt/venv /opt/venv
 WORKDIR /app
 COPY es/ /app/es/
+COPY config/ /app/config/
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONPATH=/app \
     PYTHONDONTWRITEBYTECODE=1 \

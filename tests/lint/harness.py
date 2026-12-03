@@ -454,6 +454,64 @@ def check_layout(root: Path) -> list[Violation]:
 
 
 # --------------------------------------------------------------------------------------------------------------
+# Rule: the migration lint (REQ-D1-20; tests/lint/migrations.py)
+
+
+def check_migration_files(root: Path) -> list[Violation]:
+    from tests.lint.migrations import lint_tree
+
+    return [Violation(rel, f.line, "migration", f.message) for rel, f in lint_tree(root)]
+
+
+# --------------------------------------------------------------------------------------------------------------
+# Rule: one reader per configuration file (manifest Shared decisions, M0.2: one loader, no second copy)
+
+# Each file under config/ that the product reads, and the one module that opens it. Tests may read the files.
+CONFIG_READERS = {"quotas.toml": "es/config/quotas.py", "policy_defaults.toml": "es/config/policy.py"}
+
+
+def _walk(root: Path) -> Iterator[Path]:
+    """Every file under ``root``, pruning tool state and docs/ before descending (``.venv`` is never walked)."""
+    for directory, dirs, files in root.walk():
+        dirs[:] = sorted(d for d in dirs if d not in _SKIP_DIRS)
+        for name in sorted(files):
+            yield directory / name
+
+
+def _string_literals(tree: ast.Module) -> Iterator[tuple[int, str]]:
+    """String constants (f-string parts included), docstrings excepted: what code could open a file by."""
+    docstrings: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef) and node.body:
+            first = node.body[0]
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant):
+                docstrings.add(id(first.value))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
+            yield node.lineno, node.value
+
+
+def check_config_readers(root: Path) -> list[Violation]:
+    found: list[Violation] = []
+    for path in _walk(root):
+        rel = _rel(root, path)
+        if path.name in CONFIG_READERS and rel != f"config/{path.name}":
+            found.append(Violation(rel, 0, "config-readers", f"a second copy of config/{path.name}"))
+        if path.suffix != ".py" or rel.startswith("tests/"):
+            continue
+        tree, error = _parse(root, path)
+        if error:
+            found.append(error)
+            continue
+        assert tree is not None
+        for number, value in _string_literals(tree):
+            for name, owner in CONFIG_READERS.items():
+                if name in value and rel != owner:
+                    found.append(Violation(rel, number, "config-readers", f"names {name}: only {owner} reads it"))
+    return found
+
+
+# --------------------------------------------------------------------------------------------------------------
 # The rule table
 
 RULES: tuple[Rule, ...] = (
@@ -462,7 +520,9 @@ RULES: tuple[Rule, ...] = (
     Rule("import-ingest", "es/ingest imports neither warcio nor lxml", check_ingest),
     Rule("clock", "only es/clock.py reads the wall clock", check_clock),
     Rule("layout", "the tree of §11.3; the evaluation package is es_eval", check_layout),
-)
+    Rule("migration", "destructive statements carry contract-after; no transaction control", check_migration_files),
+    Rule("config-readers", "one loader per config file; no second copy", check_config_readers),
+)  # fmt: skip
 
 
 def run(root: Path, rules: Iterable[Rule] = RULES) -> list[Violation]:

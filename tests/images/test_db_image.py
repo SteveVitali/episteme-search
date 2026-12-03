@@ -44,32 +44,34 @@ def _one(conn: Conn, query: str) -> object:
     return row[0]
 
 
-def test_server_is_postgresql_18_or_later(db: Conn) -> None:
-    version = int(str(_one(db, "SHOW server_version_num")))
+def test_server_is_postgresql_18_or_later(image_db: Conn) -> None:
+    version = int(str(_one(image_db, "SHOW server_version_num")))
     assert version >= 180000, version
 
 
 @pytest.mark.parametrize(("name", "expected"), sorted(SETTINGS.items()))
-def test_section_3_1_1_settings(db: Conn, name: str, expected: str) -> None:
-    assert _one(db, f"SHOW {name}") == expected
+def test_section_3_1_1_settings(image_db: Conn, name: str, expected: str) -> None:
+    assert _one(image_db, f"SHOW {name}") == expected
 
 
-def test_settings_come_from_the_config_file(db: Conn) -> None:
-    rows = db.execute("SELECT name, sourcefile FROM pg_settings WHERE name = ANY(%s)", [list(SETTINGS)]).fetchall()
+def test_settings_come_from_the_config_file(image_db: Conn) -> None:
+    rows = image_db.execute(
+        "SELECT name, sourcefile FROM pg_settings WHERE name = ANY(%s)", [list(SETTINGS)]
+    ).fetchall()
     assert {str(name) for name, _ in rows} == set(SETTINGS)
     for name, source in rows:
         assert source == "/etc/postgresql/postgresql.conf", name
 
 
 @pytest.fixture
-def scratch(db: Conn, db_dsn: str) -> Iterator[Conn]:
-    db.execute(sql.SQL("DROP DATABASE IF EXISTS {}").format(sql.Identifier(SCRATCH_DB)))
-    db.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(SCRATCH_DB)))
+def scratch(image_db: Conn, db_dsn: str) -> Iterator[Conn]:
+    image_db.execute(sql.SQL("DROP DATABASE IF EXISTS {}").format(sql.Identifier(SCRATCH_DB)))
+    image_db.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(SCRATCH_DB)))
     try:
         with psycopg.connect(db_dsn, dbname=SCRATCH_DB, autocommit=True, connect_timeout=10) as conn:
             yield conn
     finally:
-        db.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(SCRATCH_DB)))
+        image_db.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(SCRATCH_DB)))
 
 
 def test_image_check_extensions(scratch: Conn) -> None:
@@ -85,14 +87,14 @@ def test_image_check_extensions(scratch: Conn) -> None:
     assert scratch.execute("SELECT count(*) FROM pg_stat_statements").fetchone() is not None
 
 
-def test_no_bm25_extension_is_available(db: Conn) -> None:
-    available = [str(r[0]) for r in db.execute("SELECT name FROM pg_available_extensions").fetchall()]
+def test_no_bm25_extension_is_available(image_db: Conn) -> None:
+    available = [str(r[0]) for r in image_db.execute("SELECT name FROM pg_available_extensions").fetchall()]
     assert "vector" in available and "pg_stat_statements" in available
     assert not [name for name in available if BM25_NAMES.search(name)]
 
 
-def test_pgcrypto_is_not_installed_by_default(db: Conn) -> None:
+def test_pgcrypto_is_not_installed_by_default(image_db: Conn) -> None:
     """uuidv7() and sha256() are built in, so pgcrypto is not installed (Part 03 §3.1.1)."""
-    assert _one(db, "SELECT count(*) FROM pg_extension WHERE extname = 'pgcrypto'") == 0
-    assert _one(db, "SELECT length(uuidv7()::text)") == 36
-    assert _one(db, "SELECT length(sha256('x'::bytea))") == 32
+    assert _one(image_db, "SELECT count(*) FROM pg_extension WHERE extname = 'pgcrypto'") == 0
+    assert _one(image_db, "SELECT length(uuidv7()::text)") == 36
+    assert _one(image_db, "SELECT length(sha256('x'::bytea))") == 32
