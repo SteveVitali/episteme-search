@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Episteme Search Overview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical document to read, at a graphics desk's precision
+   IDEA the system map pinned above an engineer's desk: one machine, its neighbours, labelled wires
+   PICTURE the full architecture map of the VM inside Google Cloud, callers left, vendors right
+   COLOUR white and black, one mint field for the machine, a deep green ink for the public path; night black with mint ink
+   TYPE Space Grotesk 700 for headings + Inter for text
+   LAYOUT title, verdict and figures across the top, the map full width beneath; one section per mechanism, text beside its drawing; stacks below 600px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0c0b);--ink:light-dark(#101211,#eef1ef);--mute:light-dark(#585f5b,#a4aca7);--line:light-dark(#d9ddda,#2e3430);--card:light-dark(#ffffff,#141816);--field:light-dark(#b8f5d0,#11372a);--pale:light-dark(#ecfbf2,#0f2219);--acc:light-dark(#08774c,#b8f5d0);--warn:light-dark(#9a3b12,#ffb38a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(34px,5vw,52px);text-wrap:balance}
+h2{font-size:clamp(26px,3vw,34px);margin-bottom:12px;text-wrap:balance}
+h3{font-size:19px;margin:22px 0 8px}
+p{margin:0 0 12px;max-width:70ch}
+a{color:var(--acc)}
+code{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+td:first-child code{white-space:nowrap;overflow-wrap:normal}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.top{background:var(--field);border-bottom:1px solid var(--line)}
+.lede{font-size:18px;max-width:62ch;margin-top:14px}
+.src{font-size:13px;color:var(--mute);margin-top:6px}
+.top .src{color:var(--ink);opacity:.75}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:1px;background:var(--ink);border:1px solid var(--ink);margin-top:26px}
+.figs div{background:var(--field);padding:12px 14px}
+.figs b{display:block;font:700 clamp(24px,3vw,32px)/1.1 "Space Grotesk",Inter,sans-serif;white-space:nowrap}
+.figs span{font-size:13px}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg);scrollbar-width:thin}
+nav.scroll a{flex:none;font-size:14px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;text-decoration:none;color:var(--ink);min-height:36px}
+nav.scroll a:hover,nav.scroll a:focus-visible{border-color:var(--acc);outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+figure{margin:18px 0 0}
+figcaption{font-size:14px;color:var(--mute);margin-top:10px;max-width:90ch}
+.scroll{overflow-x:auto}
+.map{min-width:900px;width:100%;height:auto;display:block;color:var(--ink)}
+.map text{font-family:Inter,system-ui,sans-serif;font-size:12px;fill:currentColor}
+.map .n{font-weight:600;font-size:14px}
+.map .m{fill:var(--mute)}
+.map .t{font-size:11.5px;paint-order:stroke;stroke:var(--field);stroke-width:4px}
+.map .tw{font-size:11.5px;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.map .box{fill:var(--card);stroke:currentColor;stroke-width:1.2}
+.map .ext{fill:var(--bg);stroke:currentColor;stroke-width:1.2;stroke-dasharray:5 4}
+.map .w{stroke:currentColor;stroke-width:1.3;fill:none}
+.map .a{stroke:var(--acc);stroke-width:2.2;fill:none}
+.map .zone{fill:var(--field);stroke:currentColor;stroke-width:1.5}
+.map .gcp{fill:var(--pale);stroke:currentColor;stroke-width:1;stroke-dasharray:2 3}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+.alt{background:var(--pale)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:14px;border-bottom:1.5px solid var(--ink)}
+td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chain{display:flex;flex-wrap:wrap;gap:0;margin-top:18px;border:1.5px solid var(--ink)}
+.st{flex:1 1 150px;padding:12px 14px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--card)}
+.st.p{background:var(--field)}
+.st b{display:block;font:700 15px/1.2 "Space Grotesk",Inter,sans-serif}
+.st small{display:block;font-size:13px;color:var(--mute);margin-top:4px}
+.st.p small{color:var(--ink);opacity:.8}
+.zl{flex-basis:100%;font-size:13px;font-weight:600;padding:6px 14px;border-bottom:1px solid var(--line)}
+.zl.p{background:var(--field)}
+.steps{list-style:none;margin:16px 0 0;padding:0;border-left:3px solid var(--acc)}
+.steps li{padding:0 0 14px 18px;position:relative}
+.steps li::before{content:"";position:absolute;left:-8px;top:7px;width:13px;height:13px;border-radius:50%;background:var(--bg);border:3px solid var(--acc)}
+.steps b{font-weight:600}
+.steps .off{color:var(--warn);font-size:14px;display:block}
+.bar{display:flex;height:46px;border:1.5px solid var(--ink);margin-top:14px}
+.bar span{display:block;height:100%;border-right:1px solid var(--ink)}
+.bar span:last-child{border-right:0}
+.key{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:8px 18px;margin-top:12px;font-size:14px}
+.key div{display:flex;gap:8px;align-items:baseline}
+.key i{flex:none;width:14px;height:14px;border:1px solid var(--ink);transform:translateY(2px)}
+.key code{white-space:nowrap;overflow-wrap:normal;font-size:13px}
+.key em{font-style:normal;font-weight:600;margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ladder{display:flex;gap:0;margin-top:18px;border:1.5px solid var(--ink);overflow:hidden}
+.stg{padding:12px;border-right:1px solid var(--line);background:var(--card);min-width:104px}
+.stg:last-child{border-right:0}
+.stg h4{margin:0;font:700 16px/1.2 "Space Grotesk",Inter,sans-serif}
+.stg .c{font:700 26px/1 "Space Grotesk",Inter,sans-serif;margin:8px 0 2px}
+.stg p{font-size:13px;margin:0 0 6px;color:var(--mute)}
+.chip{display:inline-block;font-size:12px;border:1px solid var(--ink);border-radius:4px;padding:1px 6px;margin:2px 3px 0 0;white-space:nowrap}
+.gate{flex:none;width:44px;background:var(--ink);color:var(--bg);display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;font:700 13px "Space Grotesk",Inter,sans-serif;letter-spacing:.02em}
+.gates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:18px}
+.gates div{border-top:3px solid var(--ink);padding-top:10px;font-size:15px}
+.gates b{font-family:"Space Grotesk",Inter,sans-serif;font-size:17px;display:block;margin-bottom:4px}
+ul.tight{margin:6px 0 12px;padding-left:20px}
+ul.tight li{margin-bottom:5px}
+.foot{font-size:13px;color:var(--mute);border-top:1px solid var(--line)}
+@media(max-width:860px){.ladder{flex-direction:column}.stg{border-right:0;border-bottom:1px solid var(--line);flex:none!important}.gate{writing-mode:horizontal-tb;width:auto;height:30px}}
+@media(max-width:720px){.cols,.gates{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);font-weight:600;flex:none;max-width:40%}.stack td>span{text-align:right}}
+@media(prefers-reduced-motion:no-preference){.map .flow{stroke-dasharray:6 6;animation:run 1.6s linear infinite}@keyframes run{to{stroke-dashoffset:-24}}}
+</style>
+</head>
+<body>
+
+<header class="band top">
+<div class="wrap">
+<h1>Episteme Search: a news search API on one machine, under $100 a month</h1>
+<p class="lede">A public, Episteme-branded search API over recent US news, for developers and AI agents, at <code>search.episteme.live</code>. It indexes Common Crawl's CC-NEWS, answers questions with cited sentences from Claude Opus 5.5, and never shows article text. Everything runs on one Google Cloud VM with Postgres, inside hard spending caps.</p>
+<p class="src">Summary of the canonical spec, v1.1 (ratified 2026-12-03, rulings Q-1 to Q-102). Where this page and <code>docs/episteme-search-spec.md</code> differ, the spec governs.</p>
+<div class="figs">
+<div><b>18</b><span>endpoints under <code>/v1</code>, plus signed webhooks</span></div>
+<div><b>~1.06 M</b><span>articles searchable, a 90-day window</span></div>
+<div><b>426</b><span>US outlets, ~11,800 articles a day</span></div>
+<div><b>$93.81</b><span>expected monthly bill, $100 hard cap</span></div>
+<div><b>1.2 s</b><span>p95 target for a reranked first page</span></div>
+<div><b>57</b><span>build tickets in 7 stages, 3 gates</span></div>
+</div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#architecture">Architecture</a><a href="#api">API</a><a href="#ingest">Ingest</a><a href="#search">Search</a><a href="#ask">Ask and summaries</a><a href="#monitors">Monitors and MCP</a><a href="#content">Content rules</a><a href="#money">Money</a><a href="#ops">Operations</a><a href="#build">Build plan</a><a href="#later">Not built, and later</a>
+</nav>
+
+<main>
+<section class="band" id="architecture">
+<div class="wrap">
+<h2>One VM holds every service and all the state</h2>
+<p>Six containers run in one Docker Compose project. Postgres stores everything: article text, vectors, jobs, accounts and the usage ledger. Only port 443 serves; port 80 is refused. The VM calls out to five outside services. Backups, the spend capper and the image registry sit outside the VM, so they survive it.</p>
+<figure>
+<div class="scroll">
+<svg class="map" viewBox="0 0 1200 650" role="img" aria-label="Architecture: callers reach a Caddy proxy on port 443 of one Google Cloud VM. Inside, the API and the worker share one Postgres with pgvector, and a sandboxed extract service parses HTML for the worker over a Unix socket. The API calls Anthropic, GitHub and Voyage; the worker calls Voyage and Common Crawl and posts webhooks. Snapshots, a backup bucket, a budget capper and an image registry sit outside the VM.">
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--acc)"/></marker>
+</defs>
+<rect class="gcp" x="240" y="24" width="700" height="620" rx="10"/>
+<text class="n" x="256" y="46">Google Cloud project · us-central1</text>
+<rect class="zone" x="262" y="58" width="660" height="440" rx="10"/>
+<text class="n" x="278" y="82">VM · e2-standard-2 · 2 vCPU · 8 GB · Docker Compose</text>
+<text class="m" x="270" y="206" font-size="11">443 serves,</text>
+<text class="m" x="270" y="220" font-size="11">80 refused</text>
+
+<rect class="box" x="322" y="100" width="140" height="76" rx="6"/>
+<text class="n" x="334" y="124">proxy</text><text class="m" x="334" y="144">Caddy, Let's Encrypt</text><text class="m" x="334" y="161">limits, streaming</text>
+<rect class="box" x="520" y="100" width="180" height="76" rx="6"/>
+<text class="n" x="532" y="124">api</text><text class="m" x="532" y="144">FastAPI, 2 workers</text><text class="m" x="532" y="161">/v1 API, MCP, console</text>
+<rect class="box" x="322" y="236" width="140" height="56" rx="6"/>
+<text class="n" x="334" y="259">migrate</text><text class="m" x="334" y="278">one shot per release</text>
+<rect class="box" x="520" y="226" width="180" height="80" rx="6" style="stroke-width:2"/>
+<text class="n" x="532" y="249">db</text><text class="m" x="532" y="267">Postgres 18 + pgvector</text><text class="m" x="532" y="283">text, vectors, jobs,</text><text class="m" x="532" y="298">accounts, usage ledger</text>
+<rect class="box" x="520" y="312" width="180" height="28" rx="4"/>
+<text class="m" x="610" y="331" text-anchor="middle">data disk /srv · 50 GiB</text>
+<rect class="box" x="322" y="392" width="140" height="78" rx="6"/>
+<text class="n" x="334" y="416">extract</text><text class="m" x="334" y="436">parses article HTML</text><text class="m" x="334" y="453">no network or keys</text>
+<rect class="box" x="520" y="392" width="180" height="78" rx="6"/>
+<text class="n" x="532" y="416">worker</text><text class="m" x="532" y="436">ingest, embed, jobs</text><text class="m" x="532" y="453">monitor sweep, webhooks</text>
+
+<line class="a flow" x1="462" y1="138" x2="517" y2="138" marker-end="url(#aa)"/><text class="t" x="490" y="130" text-anchor="middle">HTTP</text>
+<line class="a" x1="610" y1="176" x2="610" y2="223" marker-end="url(#aa)"/><text class="t" x="618" y="204">SQL</text>
+<line class="w" x1="610" y1="392" x2="610" y2="343" marker-end="url(#ar)"/><text class="t" x="618" y="372">SQL, job queue</text>
+<line class="w" x1="462" y1="264" x2="517" y2="264" marker-end="url(#ar)"/><text class="t" x="490" y="256" text-anchor="middle">schema</text>
+<line class="w" x1="465" y1="431" x2="517" y2="431" marker-start="url(#ar)" marker-end="url(#ar)"/><text class="t" x="491" y="423" text-anchor="middle">socket</text>
+
+<rect class="box" x="20" y="84" width="200" height="48" rx="6"/><text class="n" x="32" y="104">Developers</text><text class="m" x="32" y="122">REST /v1 with esk_ keys</text>
+<rect class="box" x="20" y="150" width="200" height="48" rx="6"/><text class="n" x="32" y="170">AI agents</text><text class="m" x="32" y="188">MCP at /v1/mcp</text>
+<rect class="box" x="20" y="216" width="200" height="48" rx="6"/><text class="n" x="32" y="236">Browsers</text><text class="m" x="32" y="254">console, docs, sign-in</text>
+<line class="a flow" x1="220" y1="108" x2="319" y2="128" marker-end="url(#aa)"/>
+<line class="a flow" x1="220" y1="174" x2="319" y2="140" marker-end="url(#aa)"/>
+<line class="a flow" x1="220" y1="240" x2="319" y2="152" marker-end="url(#aa)"/>
+<text class="tw" x="228" y="95">HTTPS :443</text>
+<rect class="box" x="20" y="536" width="200" height="70" rx="6"/><text class="n" x="32" y="558">Operator</text><text class="m" x="32" y="577">es-admin, es-edge,</text><text class="m" x="32" y="594">starts every deploy</text>
+<line class="w" x1="220" y1="556" x2="262" y2="486" marker-end="url(#ar)"/><text class="tw" x="234" y="506" text-anchor="end">IAP SSH</text>
+
+<rect class="ext" x="980" y="62" width="200" height="54" rx="6"/><text class="n" x="992" y="84">Anthropic</text><text class="m" x="992" y="103">Claude Opus 5.5</text>
+<rect class="ext" x="980" y="130" width="200" height="50" rx="6"/><text class="n" x="992" y="151">GitHub OAuth</text><text class="m" x="992" y="169">console sign-in</text>
+<rect class="ext" x="980" y="196" width="200" height="104" rx="6"/><text class="n" x="992" y="218">Voyage AI</text><text class="m" x="992" y="238">voyage-4-lite embeddings</text><text class="m" x="992" y="255">rerank-3-lite</text><text class="m" x="992" y="285">one project, two keys</text>
+<rect class="ext" x="980" y="318" width="200" height="64" rx="6"/><text class="n" x="992" y="340">Common Crawl</text><text class="m" x="992" y="359">CC-NEWS WARC files</text>
+<rect class="ext" x="980" y="400" width="200" height="62" rx="6"/><text class="n" x="992" y="422">Webhook receivers</text><text class="m" x="992" y="441">callers' own URLs</text>
+<line class="w" x1="700" y1="110" x2="977" y2="90" marker-end="url(#ar)"/><text class="t" x="840" y="92" text-anchor="middle">Ask, summaries</text>
+<line class="w" x1="700" y1="140" x2="977" y2="155" marker-end="url(#ar)"/><text class="t" x="840" y="140" text-anchor="middle">OAuth code exchange</text>
+<line class="w" x1="700" y1="170" x2="977" y2="222" marker-end="url(#ar)"/><text class="t" x="842" y="188" text-anchor="middle">query vectors, rerank</text>
+<line class="w" x1="700" y1="404" x2="977" y2="282" marker-end="url(#ar)"/><text class="t" x="842" y="334" text-anchor="middle">document vectors</text>
+<line class="w" x1="700" y1="432" x2="977" y2="352" marker-end="url(#ar)"/><text class="t" x="845" y="383" text-anchor="middle">reads WARC byte ranges</text>
+<line class="w" x1="700" y1="460" x2="977" y2="432" marker-end="url(#ar)"/><text class="t" x="845" y="440" text-anchor="middle">signed POST, SSRF guard</text>
+
+<rect class="box" x="276" y="530" width="145" height="80" rx="6"/><text class="n" x="288" y="553">Disk snapshots</text><text class="m" x="288" y="572">every 4 h</text><text class="m" x="288" y="589">kept 11 days</text>
+<rect class="box" x="441" y="530" width="145" height="80" rx="6"/><text class="n" x="453" y="553">Backup bucket</text><text class="m" x="453" y="572">safety records,</text><text class="m" x="453" y="589">hourly user state</text>
+<rect class="box" x="606" y="530" width="145" height="80" rx="6"/><text class="n" x="618" y="553">Budget $64</text><text class="m" x="618" y="572">capper function</text><text class="m" x="618" y="589">stops VM at $76.80</text>
+<rect class="box" x="771" y="530" width="145" height="80" rx="6"/><text class="n" x="783" y="553">Artifact Registry</text><text class="m" x="783" y="572">app and db images</text><text class="m" x="783" y="589">by digest</text>
+<line class="w" x1="348" y1="498" x2="348" y2="527" marker-end="url(#ar)"/><text class="tw" x="356" y="518">snapshots</text>
+<line class="w" x1="513" y1="498" x2="513" y2="527" marker-end="url(#ar)"/><text class="tw" x="521" y="518">uploads</text>
+<line class="w" x1="678" y1="530" x2="678" y2="501" marker-end="url(#ar)"/><text class="tw" x="686" y="518">stops VM</text>
+<line class="w" x1="843" y1="530" x2="843" y2="501" marker-end="url(#ar)"/><text class="tw" x="851" y="518">pulls images</text>
+<rect class="ext" x="980" y="530" width="200" height="80" rx="6"/><text class="n" x="992" y="553">GitHub Actions</text><text class="m" x="992" y="572">CI on every push;</text><text class="m" x="992" y="589">operator starts deploys</text>
+<line class="w" x1="977" y1="590" x2="919" y2="590" marker-end="url(#ar)"/><text class="tw" x="948" y="622" text-anchor="middle">push</text>
+<line class="w" x1="1000" y1="530" x2="926" y2="476" marker-end="url(#ar)"/><text class="tw" x="1010" y="500">deploy over IAP SSH</text>
+</svg>
+</div>
+<figcaption>The green lines carry public requests: callers to the proxy, the proxy to <code>api</code>, <code>api</code> to Postgres. The proxy and Postgres share no network. <code>extract</code> has no network at all and talks only to <code>worker</code>. Dashed boxes are outside vendors, each reached through a client pinned to its host.</figcaption>
+</figure>
+
+<h3>The six containers</h3>
+<table class="stack">
+<thead><tr><th>Service</th><th>What it does</th><th class="num">Memory limit</th></tr></thead>
+<tbody>
+<tr><td data-l="Service"><code>proxy</code></td><td data-l="What it does"><span>Caddy terminates TLS (Let's Encrypt), enforces request limits and deadlines, streams answers, writes the request log.</span></td><td data-l="Memory" class="num">192 MiB</td></tr>
+<tr><td data-l="Service"><code>api</code></td><td data-l="What it does"><span>FastAPI on uvicorn: the 18 endpoints, MCP, sign-in and the console. One endpoint registry drives routes, OpenAPI, MCP tools and metering. A deploy restarts it and can hold requests for about 10 s.</span></td><td data-l="Memory" class="num">1 GiB</td></tr>
+<tr><td data-l="Service"><code>worker</code></td><td data-l="What it does"><span>One asyncio process: polls CC-NEWS, runs the ingest pipeline and embedding, the monitor sweep, webhook delivery, retention and the Postgres job queue.</span></td><td data-l="Memory" class="num">1.5 GiB</td></tr>
+<tr><td data-l="Service"><code>extract</code></td><td data-l="What it does"><span>Parses untrusted publisher HTML into text and metadata. No network, read-only filesystem, no secrets, its own user.</span></td><td data-l="Memory" class="num">1 GiB</td></tr>
+<tr><td data-l="Service"><code>db</code></td><td data-l="What it does"><span>Postgres 18.7 with pgvector 0.8.7: 43 tables from migration 0001, full-text indexes and vectors side by side.</span></td><td data-l="Memory" class="num">none</td></tr>
+<tr><td data-l="Service"><code>migrate</code></td><td data-l="What it does"><span>Applies numbered SQL migrations and checks the restore gate, once per release, before <code>api</code> and <code>worker</code> start.</span></td><td data-l="Memory" class="num">—</td></tr>
+</tbody>
+</table>
+<p class="src">Stack: Python 3.14, FastAPI, psycopg 3 with raw SQL (no ORM), httpx. One app image per release serves four of the services, so a rollback is the previous image digest.</p>
+</div>
+</section>
+
+<section class="band alt" id="api">
+<div class="wrap">
+<h2>Six capabilities, one contract in Episteme's <code>/v1</code> style</h2>
+<p>Callers sign in with GitHub, create <code>esk_</code> API keys, and work within per-account daily quotas. Every success, error and quota header follows Episteme's own <code>/v1</code> conventions, so the service can merge into Episteme later.</p>
+<table class="stack">
+<thead><tr><th>Capability</th><th>Endpoints</th><th>What a caller gets</th></tr></thead>
+<tbody>
+<tr><td data-l="Capability">Search</td><td data-l="Endpoints"><span>EP-01 <code>GET /v1/search</code>, EP-07 sources</span></td><td data-l="Gets"><span>Hybrid keyword and meaning search, syndicated copies merged, reranked, with a recency boost; stable pages from a frozen result set.</span></td></tr>
+<tr><td data-l="Capability">Documents</td><td data-l="Endpoints"><span>EP-02, EP-03, EP-04 similar</span></td><td data-l="Gets"><span>Metadata, the link, provenance and freshness clocks, a cached AI summary if one exists; lookup by URL; similar articles from stored vectors.</span></td></tr>
+<tr><td data-l="Capability">Summaries</td><td data-l="Endpoints"><span>EP-05</span></td><td data-l="Gets"><span>A two-to-three-sentence AI summary, made once per article on request, then cached for everyone.</span></td></tr>
+<tr><td data-l="Capability">Ask</td><td data-l="Endpoints"><span>EP-06, JSON or stream</span></td><td data-l="Gets"><span>A short answer, one sentence per line, each citing articles; it says "insufficient evidence" rather than guess.</span></td></tr>
+<tr><td data-l="Capability">Monitors</td><td data-l="Endpoints"><span>EP-08 to EP-14, WH-1</span></td><td data-l="Gets"><span>Saved queries whose new matches are polled or pushed by signed webhook.</span></td></tr>
+<tr><td data-l="Capability">MCP</td><td data-l="Endpoints"><span>EP-18 <code>POST /v1/mcp</code></span></td><td data-l="Gets"><span>Nine tools for AI agents, each a façade over one endpoint, with the same keys, quotas and rules.</span></td></tr>
+</tbody>
+</table>
+<p class="src">Also: EP-15 usage, EP-16 versions and EP-17 the OpenAPI document. Daily quotas per account: 3 Asks and 10 generated summaries (Q-55), 20 stored monitors (Q-74).</p>
+</div>
+</section>
+
+<section class="band" id="ingest">
+<div class="wrap">
+<h2>An article takes ten steps from CC-NEWS to searchable</h2>
+<p>The worker reads each new CC-NEWS file by byte ranges and keeps only pages from the 426 registered US outlets. The first four steps know about WARC files and HTML. The last six are shared, so a different source can feed them later.</p>
+<div class="chain" role="list">
+<div class="zl">CC-NEWS adapter</div>
+<div class="st" role="listitem"><b>S1 Discover</b><small>new WARC files in the CC-NEWS listings become jobs</small></div>
+<div class="st" role="listitem"><b>S2 Stream</b><small>each file read in byte-range segments</small></div>
+<div class="st" role="listitem"><b>S3 Pre-filter</b><small>host must be one of the 426 outlets</small></div>
+<div class="st" role="listitem"><b>S4 Extract</b><small>HTML to text and metadata, in the sandboxed <code>extract</code></small></div>
+<div class="zl p">Shared pipeline (the Episteme adapter joins here later, at P1)</div>
+<div class="st p" role="listitem"><b>P1 Identity</b><small>canonical URL gives a stable document id, Episteme's rules</small></div>
+<div class="st p" role="listitem"><b>P2 Admit</b><small>outlet, language, length, window, removals</small></div>
+<div class="st p" role="listitem"><b>P3 Rights</b><small>AI-use opt-outs, teaser-only pages, blurb fields</small></div>
+<div class="st p" role="listitem"><b>P4 Dedup</b><small>same URL, same body, near-copies by Simhash; cross-outlet MinHash off</small></div>
+<div class="st p" role="listitem"><b>P5 Write</b><small>rows, counters and resume point in one transaction</small></div>
+<div class="st p" role="listitem"><b>P6 Embed, publish</b><small>Voyage vectors, then the article goes live</small></div>
+</div>
+<div class="cols" style="margin-top:22px">
+<div>
+<h3>What gets ported from Episteme</h3>
+<p>The rights-signal parser, the extraction quality guard, the URL canonicalizer and the dedup rules are ported from Episteme at commit <code>7f69402d</code>. The port keeps the rules and values, not the Scala code. Both systems then agree on identity and rights, which makes the later switch clean.</p>
+</div>
+<div>
+<h3>Freshness and volume</h3>
+<ul class="tight">
+<li>About 3 hours behind publication at the median, up to a day at p95.</li>
+<li>About 11,800 English articles a day; 11% are syndicated copies.</li>
+<li>Every step is an idempotent job, so a killed worker resumes where it stopped.</li>
+<li>On first deploy, a backfill loads 90 days, about $3.41 of embedding.</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="search">
+<div class="wrap">
+<h2>Search runs two legs in parallel, then fuses, reranks and freezes</h2>
+<figure>
+<div class="scroll">
+<svg class="map" viewBox="0 0 1200 250" role="img" aria-label="Search pipeline: a query runs a keyword leg in Postgres and a vector leg in parallel; results are collapsed, fused by reciprocal rank, reranked by Voyage, boosted for recency and frozen into a stable set." style="min-width:860px">
+<defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="box" x="10" y="95" width="100" height="60" rx="6"/><text class="n" x="22" y="120">Query</text><text class="m" x="22" y="139">q, filters</text>
+<rect class="box" x="150" y="22" width="230" height="78" rx="6"/><text class="n" x="162" y="45">Keyword leg</text><text class="m" x="162" y="64">Postgres full-text search</text><text class="m" x="162" y="81">headline weighted highest</text>
+<rect class="box" x="150" y="150" width="230" height="78" rx="6"/><text class="n" x="162" y="173">Meaning leg</text><text class="m" x="162" y="192">Voyage query vector, cached</text><text class="m" x="162" y="209">top 200 by bits, then cosine</text>
+<text class="tw" x="265" y="129" text-anchor="middle">in parallel, one snapshot</text>
+<line class="w" x1="110" y1="115" x2="147" y2="70" marker-end="url(#ar2)"/><line class="w" x1="110" y1="135" x2="147" y2="182" marker-end="url(#ar2)"/>
+<line class="w" x1="380" y1="61" x2="427" y2="112" marker-end="url(#ar2)"/><line class="w" x1="380" y1="189" x2="427" y2="140" marker-end="url(#ar2)"/>
+<rect class="box" x="430" y="95" width="120" height="60" rx="6"/><text class="n" x="442" y="120">Collapse</text><text class="m" x="442" y="139">copies merged</text>
+<rect class="box" x="580" y="95" width="120" height="60" rx="6"/><text class="n" x="592" y="120">Fuse</text><text class="m" x="592" y="139">reciprocal rank</text>
+<rect class="box" x="730" y="95" width="120" height="60" rx="6" style="stroke:var(--acc);stroke-width:2"/><text class="n" x="742" y="120">Rerank</text><text class="m" x="742" y="139">top 50, Voyage</text>
+<rect class="box" x="880" y="95" width="120" height="60" rx="6"/><text class="n" x="892" y="120">Recency</text><text class="m" x="892" y="139">boost, 72 h</text>
+<rect class="box" x="1030" y="95" width="160" height="60" rx="6" style="stroke-width:2"/><text class="n" x="1042" y="120">Frozen set</text><text class="m" x="1042" y="139">stable pages</text>
+<line class="w" x1="550" y1="125" x2="577" y2="125" marker-end="url(#ar2)"/><line class="w" x1="700" y1="125" x2="727" y2="125" marker-end="url(#ar2)"/><line class="w" x1="850" y1="125" x2="877" y2="125" marker-end="url(#ar2)"/><line class="w" x1="1000" y1="125" x2="1027" y2="125" marker-end="url(#ar2)"/>
+<text class="tw" x="790" y="182" text-anchor="middle">on only if evaluation</text><text class="tw" x="790" y="198" text-anchor="middle">shows +0.03 nDCG@10</text>
+</svg>
+</div>
+<figcaption>Removals and filters apply inside both legs, before any limit, so a removed article can never appear. Similar documents reuse the stored vector of the anchor article and make no Voyage call.</figcaption>
+</figure>
+<div class="cols" style="margin-top:20px">
+<div>
+<h3>Three modes</h3>
+<ul class="tight">
+<li><b>hybrid</b> (default): both legs, fused and reranked.</li>
+<li><b>lexical</b>: Postgres full text only, no vendor call.</li>
+<li><b>semantic</b>: vectors only, reranked.</li>
+</ul>
+<p>If Voyage fails, search degrades to keyword or unreranked results and says so in the response. Filters and removals never degrade.</p>
+</div>
+<div>
+<h3>Latency targets at p95, on the VM</h3>
+<table>
+<thead><tr><th>First page</th><th class="num">Target</th></tr></thead>
+<tbody>
+<tr><td>keyword only</td><td class="num">450 ms</td></tr>
+<tr><td>hybrid, no rerank</td><td class="num">0.8 s</td></tr>
+<tr><td>hybrid, reranked</td><td class="num">1.2 s</td></tr>
+<tr><td>later pages</td><td class="num">100 ms</td></tr>
+</tbody>
+</table>
+<p class="src">Measured once early on a throwaway VM (Q-78). Keyword-only may miss 450 ms: it measured 494 ms on a laptop.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="ask">
+<div class="wrap">
+<h2>Ask cites every sentence and refuses before it pays to guess</h2>
+<div class="cols">
+<ol class="steps">
+<li><b>Admit.</b> One Ask at a time per account, 3 a day, and the monthly Claude budget not exhausted.</li>
+<li><b>Retrieve.</b> Hybrid search over the question, copies merged, up to 100 candidates.</li>
+<li><b>Keep only allowed sources.</b> Articles with an AI-use opt-out, and teaser-only pages, are skipped and counted in the response.</li>
+<li><b>Abstain early.</b> No usable source, or weak evidence: answer "insufficient evidence".<span class="off">No Claude call, no cost.</span></li>
+<li><b>Reserve money.</b> The worst-case cost is reserved in the ledger before the call.</li>
+<li><b>Generate.</b> Claude Opus 5.5 writes one sentence per line, each ending in <code>[D1]</code>-style citations.</li>
+<li><b>Gate each sentence.</b> Citations must resolve, links are stripped, no run of 10 words from a source, numbers must appear in the cited source. A failing sentence is dropped.</li>
+<li><b>Stream.</b> Passing sentences go out as they complete, over SSE or as one JSON reply, within a 90 s deadline.</li>
+<li><b>Settle.</b> The real cost from the provider's usage replaces the reservation.</li>
+</ol>
+<div>
+<h3>Summaries</h3>
+<p>Made only on request, once per article, and cached for every caller. Two or three sentences, at most 90 words, through the same verbatim guard. A cache hit costs a read, not a generation. 10 generations per account a day.</p>
+<h3>Spending guards on Claude</h3>
+<ul class="tight">
+<li><code>llm_month</code> $20, paced daily by <code>llm_day</code>.</li>
+<li>At zero budget, Ask and summaries answer 503 while search keeps working.</li>
+<li>A dedicated Anthropic workspace with a $22 spend limit is the vendor-side backstop.</li>
+<li>Answers are labelled as generated, with the model named.</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="monitors">
+<div class="wrap">
+<h2>Monitors sweep every minute; MCP wraps the same engine</h2>
+<div class="cols">
+<div>
+<h3>Monitors</h3>
+<ul class="tight">
+<li>One global sweep every 60 s matches new articles against every active monitor. There is no job per monitor.</li>
+<li>Matches are kept 30 days. Delivery is by polling with a signed cursor, or by signed webhook: up to 25 matches a delivery, at most 6 attempts, no redirects followed.</li>
+<li>Webhooks leave through an SSRF guard that refuses private and internal addresses.</li>
+<li>Up to 20 monitors per account in every state together. A failing webhook suspends its monitor.</li>
+</ul>
+</div>
+<div>
+<h3>MCP for AI agents</h3>
+<ul class="tight">
+<li>One endpoint, <code>POST /v1/mcp</code>, with the same <code>esk_</code> key as a bearer token, never in the URL.</li>
+<li>Nine tools, including <code>search_news</code>, <code>get_document</code>, <code>find_similar_documents</code> and <code>ask_news</code>. Each is a façade over one endpoint, with its scope, quota and ledger row.</li>
+<li>Monitors are not writable over MCP; OAuth for MCP is a later item.</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="content">
+<div class="wrap">
+<h2>Article text is stored to search and ground answers, and never shown</h2>
+<div class="cols">
+<ul class="tight">
+<li><b>Outputs</b> carry metadata, the link and generated prose only. A 10-word verbatim guard runs on everything generated.</li>
+<li><b>The publisher's own description</b> is built with guards but ships off, until a later ruling (Q-22).</li>
+<li><b>An AI-use opt-out</b> keeps an article away from Claude and from evaluation vendors. It is still indexed, embedded and reranked (Q-35, Q-63).</li>
+<li><b>Removals</b> apply on every read path within 60 s of the operator's command. A privacy request or legal order also erases the archive pointer.</li>
+</ul>
+<ul class="tight">
+<li><b>Legal intake is by email.</b> A publisher request passes if it comes from the outlet's own domain and passes DMARC. The one outbound mail is a fixed reply to an incomplete DMCA notice (Q-91, Q-92).</li>
+<li><b>No email is stored for users.</b> Sign-in is GitHub with no scope. Accounts can be exported and deleted.</li>
+<li><b>Query text is kept 30 days,</b> in the request log only (Q-28). The usage ledger and error logs never hold it.</li>
+<li><b>Coverage gap, stated publicly:</b> most national papers are absent until Episteme's corpus arrives, because many ask Common Crawl not to crawl them.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="money">
+<div class="wrap">
+<h2>The $100 cap is split before any money is spent</h2>
+<p>Each line has its own budget, enforced in software before a call goes out. Vendor limits and a GCP capper sit behind that.</p>
+<div class="bar" role="img" aria-label="The $100 split: GCP and edge $63.50, Claude $20, Voyage $11, other $0.27, headroom $5.23">
+<span style="width:63.5%;background:var(--card)"></span><span style="width:20%;background:var(--field)"></span><span style="width:11%;background:var(--acc)"></span><span style="width:.27%;background:var(--ink)"></span><span style="width:5.23%;background:repeating-linear-gradient(45deg,var(--line) 0 4px,transparent 4px 8px)"></span>
+</div>
+<div class="key">
+<div><i style="background:var(--card)"></i>GCP and edge, expected<em>$63.50</em></div>
+<div><i style="background:var(--field)"></i>Claude cap, <code>llm_month</code><em>$20.00</em></div>
+<div><i style="background:var(--acc)"></i>Voyage cap, <code>voyage_month</code><em>$11.00</em></div>
+<div><i style="background:var(--ink)"></i>Other fixed<em>$0.27</em></div>
+<div><i style="background:repeating-linear-gradient(45deg,var(--line) 0 4px,transparent 4px 8px)"></i>Headroom<em>$5.23</em></div>
+</div>
+<h3>Four layers, in the order they act</h3>
+<table class="stack">
+<thead><tr><th>Layer</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td data-l="Layer">1 · Software budgets</td><td data-l="Does"><span>Claude money is reserved before each call; daily pacing (<code>llm_day</code>, <code>voyage_day</code>) and monthly caps refuse work, never overspend.</span></td></tr>
+<tr><td data-l="Layer">2 · Vendor limits</td><td data-l="Does"><span>Anthropic workspace spend limit $22; Voyage rate limits, lowered after the backfill.</span></td></tr>
+<tr><td data-l="Layer">3 · GCP budget $64</td><td data-l="Does"><span>At 100% of the GCP budget, AI spend for the month is cut to $22.93. An egress ceiling of 60 GiB closes the port.</span></td></tr>
+<tr><td data-l="Layer">4 · Capper</td><td data-l="Does"><span>A Cloud Run function stops the VM at $76.80 (120%). Requests stop; data is kept.</span></td></tr>
+</tbody>
+</table>
+<table style="margin-top:16px">
+<thead><tr><th>Case</th><th class="num">Month</th></tr></thead>
+<tbody>
+<tr><td>Expected bill at the design point</td><td class="num">$93.81</td></tr>
+<tr><td>Every software cap reached, GCP as expected</td><td class="num">$94.77</td></tr>
+<tr><td>Worst modelled month: GCP runs to the capper's stop, AI spend cut, the stopped VM billed to month end (accepted, Q-79)</td><td class="num">≈ $106.80</td></tr>
+</tbody>
+</table>
+<p class="src">Demand for Claude at the design point is $42.70 a month, so the $20 cap and the 3-Ask quota bind. Evaluation during the build is capped at $20 in total.</p>
+</div>
+</section>
+
+<section class="band" id="ops">
+<div class="wrap">
+<h2>One operator runs it: every deploy is started by hand</h2>
+<div class="cols">
+<div>
+<h3>Deploy and rollback</h3>
+<ol class="tight">
+<li>Every push runs lint and tests with no cloud credentials. Pushes to <code>main</code> also build the <code>app</code> and <code>db</code> images and push them by digest.</li>
+<li>The operator starts <code>deploy.yml</code>. Google gives its deploy token only to that workflow, on <code>main</code>, started by the operator (Q-77).</li>
+<li><code>es-deploy</code> runs over IAP SSH: a snapshot if migrations are pending, then pull, migrate, restart (about 10 s of held requests) and a probe.</li>
+<li>Rollback is the same workflow with the previous digest.</li>
+</ol>
+<h3>Edge without a CDN</h3>
+<p>Caddy and Let's Encrypt on port 443 only; port 80 refused; no HTTP/3. Connection limits in nftables, per-IP and per-account limits in the app. A large flood can take the service down, and that is accepted (Q-61).</p>
+</div>
+<div>
+<h3>Backups and restore</h3>
+<table>
+<thead><tr><th>Copy</th><th>Schedule</th></tr></thead>
+<tbody>
+<tr><td>Data-disk snapshots</td><td>every 4 h, kept 11 days</td></tr>
+<tr><td>User-state copy to the bucket</td><td>hourly</td></tr>
+<tr><td>Safety records</td><td>before each restricting change commits</td></tr>
+</tbody>
+</table>
+<p style="margin-top:10px">Safety records cover every change that restricts: suppressions, summary purges, key revocations, account deletions, bans, outlet and policy tightenings. On restore, a gate re-applies them before the service opens, so an old backup can never bring back removed content or a revoked key. A restore drill is part of the launch gate.</p>
+<h3>Watching it</h3>
+<p>Cloud Monitoring alerts to a role address, an uptime check, journald logs, and metrics on cost, latency and gate drops.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="build">
+<div class="wrap">
+<h2>57 tickets in seven stages, stopped by three quality gates</h2>
+<p>The order is data, then reads, then money, then the public, then the deploy. Each ticket is sized to one fresh agent session. Human steps (H) are things only the operator can do. A gate stops the build until the operator rules on its readout.</p>
+<div class="ladder">
+<div class="stg" style="flex:9 1 0"><h4>M0 data</h4><div class="c">9</div><p>schema, queue, registry, ingest, extraction, dedup</p><span class="chip">H2 repo</span><span class="chip">H21 Episteme</span></div>
+<div class="stg" style="flex:16 1 0"><h4>M1 search</h4><div class="c">16</div><p>API, keys, retrieval, removals, search evaluation</p><span class="chip">H20 test VM</span><span class="chip">H3 Voyage</span><span class="chip">H4 keys</span><span class="chip">H5 labels</span></div>
+<div class="gate">GATE-G1</div>
+<div class="stg" style="flex:3 1 0"><h4>M2 docs</h4><div class="c">1</div><p>document reads, similar</p></div>
+<div class="stg" style="flex:9 1 0"><h4>M3 generation</h4><div class="c">9</div><p>quotas, Claude module, Ask, summaries, answer evaluation</p><span class="chip">H6 key</span><span class="chip">H7 labels</span></div>
+<div class="gate">GATE-G2</div>
+<div class="stg" style="flex:6 1 0"><h4>M4a monitors</h4><div class="c">6</div><p>monitors, webhooks, MCP</p></div>
+<div class="stg" style="flex:5 1 0"><h4>M4b accounts</h4><div class="c">4</div><p>sign-in, console, docs, legal</p><span class="chip">H13 DMCA</span><span class="chip">H14 terms</span></div>
+<div class="stg" style="flex:12 1 0"><h4>M4c launch</h4><div class="c">12</div><p>infrastructure, capper, deploy path, backups, runbooks, launch run</p><span class="chip">H8 GCP</span><span class="chip">H11 secrets</span><span class="chip">H12 alerts</span><span class="chip">H15 DNS</span><span class="chip">H18 deploy</span><span class="chip">H19 Voyage</span></div>
+<div class="gate">GATE-G3</div>
+</div>
+<p class="src">After GATE-G3 the operator opens sign-ups. A first-month ticket follows within 30 days, and nine closing tickets (capstone, reconciliation, docs) end the chain. 87 rows in all, in <code>docs/tickets/00_MANIFEST.md</code>.</p>
+<div class="gates">
+<div><b>GATE-G1 · search quality</b>Known-item MRR@10 at least 0.80; compressed-vector agreement ρ at least 0.97; the relevance judge calibrated against Opus labels.</div>
+<div><b>GATE-G2 · answer quality</b>Unsupported plus contradicted sentences at most 3%; at most one confirmed contradiction, read by the operator; no contradiction about a named person; citation precision at least 0.90; rerank on only if it earns it.</div>
+<div><b>GATE-G3 · launch</b>The full answer evaluation re-run, ρ on the production corpus, VM latency, backfill complete, a timed restore drill, the capper tested live, budgets matching the worksheet, the human steps done. Then the operator opens sign-ups.</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="later">
+<div class="wrap">
+<h2>What this build leaves out, and what comes next</h2>
+<div class="cols">
+<div>
+<h3>Not built</h3>
+<ul class="tight">
+<li>Feed polling, publisher fetching, robots and <code>tdmrep.json</code> readers; CC-NEWS is the only source.</li>
+<li>A CDN or other edge network, IPv6, HTTP/3, bot challenges; a larger VM or a committed-use discount.</li>
+<li>Zero-downtime deploys, automatic rollback, a real-time copy of user state, web forms for legal notices, cross-outlet MinHash dedup, automatic flood blocks.</li>
+<li>Vector ANN indexes and BM25 extensions; they are graduation steps with stated triggers.</li>
+<li>Verbatim display, image URLs, paid tiers, email to users, MCP OAuth, the refusal fallback.</li>
+</ul>
+</div>
+<div>
+<h3>The Episteme switch-on</h3>
+<p>When Episteme's corpus is ready, an Episteme adapter enters the pipeline at P1 and replaces CC-NEWS at once, with no shadow run. Stored CC-NEWS articles are removed (Q-60, Q-76). The API does not change.</p>
+<h3>When it outgrows the VM</h3>
+<p>Nothing grows. The searchable window shortens from 90 days, to no less than 30 without a new ruling (Q-43).</p>
+</div>
+</div>
+</div>
+</section>
+</main>
+
+<footer class="band foot">
+<div class="wrap">
+<p>Read further: Part 03 (architecture), 04 (ingest), 05 (retrieval), 06 (Ask and summaries), 07 (monitors and MCP), 08 (accounts), 09 (edge and operations), 10 (cost and evaluation), 11 (build ladder) of <code>docs/episteme-search-spec.md</code>. Rulings are in Appendix B.</p>
+</div>
+</footer>
+</body>
+</html>
