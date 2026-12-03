@@ -19,9 +19,9 @@
 
 ## Checklist
 <!-- tick with `date -u +%F` + evidence pointer (readout line) when done; never ticked by an agent on its own -->
-- [ ] Read access confirmed: the sessions that run this chain's tickets can read the Episteme repository (Episteme-r2), read-only. The readout says how access is given, never the credential itself (I-8; K13).
-- [ ] The commit to port from named: one full commit id of Episteme-r2, written in the readout with the date it was chosen. Spec §11.12 cites `7f69402d` (where E-1 and E-2 were verified absent); the research read the ported files at `e1a536ed`. The operator pins one of them, or another, and the readout says why.
-- [ ] The ported paths that M0.4, M0.6, M0.7 and M0.9 name in their Load lines, and the cue-list source M3.5 names (Part 06 §6.5, §6.16), exist at that commit, or each missing one is listed in the readout. A ticket whose path is missing stops and asks; it never re-derives the rule.
+- [x] 2026-12-03 (readout HUMAN-H21) Read access confirmed: the sessions that run this chain's tickets can read the Episteme repository (Episteme-r2), read-only. The readout says how access is given, never the credential itself (I-8; K13).
+- [x] 2026-12-03 (readout HUMAN-H21) The commit to port from named: one full commit id of Episteme-r2, written in the readout with the date it was chosen. Spec §11.12 cites `7f69402d` (where E-1 and E-2 were verified absent); the research read the ported files at `e1a536ed`. The operator pins one of them, or another, and the readout says why.
+- [x] 2026-12-03 (readout HUMAN-H21) The ported paths that M0.4, M0.6, M0.7 and M0.9 name in their Load lines, and the cue-list source M3.5 names (Part 06 §6.5, §6.16), exist at that commit, or each missing one is listed in the readout. A ticket whose path is missing stops and asks; it never re-derives the rule.
 
 ## Exit criterion
 All three items ticked with `date -u +%F` and an evidence pointer, and the readout names the pinned commit. M0.4, M0.6, M0.7, M0.9 and M3.5 then port at that commit.
