@@ -1,0 +1,406 @@
+"""The `/v1` application (Part 01 §1.2 to §1.7, Part 08 §8.6): only registry entries are mounted; every request runs the
+admission chain; every response carries a minted request id and the version it was served under; every non-2xx
+response is a problem document.
+
+Step 2 (``transport_checks``) runs in ``ApiMiddleware`` before routing, because it decides 404 and 405: URL length
+(4 KiB, 400), path (404), method (405 with ``Allow``), body size (16 KiB, 413) and media type (``application/json``,
+UTF-8, 415). Steps 3 to 11 and settlement run in the route (``_endpoint``); step 8 (``validate``) negotiates the version
+and parses the request strictly. A response is validated against its schema, its envelope rules and the installed
+response checks before it is sent; a failure withholds it as 500 ``contract-violation`` (never trimmed and sent).
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+import secrets
+import time
+from collections.abc import Callable, Sequence
+from contextvars import ContextVar
+from dataclasses import dataclass, field
+from typing import Any
+from urllib.parse import parse_qsl
+
+import psycopg
+from fastapi import FastAPI
+from pydantic import BaseModel, ValidationError
+from starlette.exceptions import HTTPException
+from starlette.requests import Request
+from starlette.responses import Response
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from es.api.envelope import envelope_violations
+from es.api.problems import PROBLEM_MEDIA_TYPE, PROBLEMS, ProblemError, invalid_request, not_found, render_problem
+from es.api.registry import (
+    MCP_TOOLS,
+    REGISTRY,
+    EndpointEntry,
+    check_registry,
+    openapi_members,
+    registry_violations,
+)
+from es.api.strict import parse_request
+from es.api.versioning import VERSIONS, ApiVersion, check_policy, current_version, negotiate
+from es.clock import SYSTEM_CLOCK, Clock
+from es.shell.admission import DB_UNAVAILABLE_RETRY_AFTER_S, AdmissionChain, AdmissionContext, Step
+
+__all__ = [
+    "MAX_BODY_BYTES",
+    "MAX_URL_BYTES",
+    "ApiState",
+    "ResponseCheck",
+    "create_app",
+    "install_log_context",
+    "mint_request_id",
+    "request_id_var",
+]
+
+log = logging.getLogger("es.api")
+
+MAX_BODY_BYTES = 16 * 1024  # §1.3.1
+MAX_URL_BYTES = 4 * 1024  # §1.3.1
+
+request_id_var: ContextVar[str | None] = ContextVar("es_request_id", default=None)
+
+
+def mint_request_id() -> str:
+    """§1.4.3: 32 lowercase hex characters, 128 random bits, never derived from anything the client sent."""
+    return secrets.token_hex(16)
+
+
+def install_log_context() -> None:
+    """Every log record carries ``request_id``: the id of the request being served, or ``None`` outside one."""
+    previous = logging.getLogRecordFactory()
+    if getattr(previous, "es_request_id", False):
+        return
+
+    def factory(*args: Any, **kwargs: Any) -> logging.LogRecord:
+        record = previous(*args, **kwargs)
+        record.request_id = request_id_var.get()
+        return record
+
+    factory.es_request_id = True  # type: ignore[attr-defined]
+    logging.setLogRecordFactory(factory)
+
+
+# A response check (the contract-violation hook): the entry and the rendered body in, its violations out. M1.3 adds
+# the verbatim-class and rights checks of §1.9.
+ResponseCheck = Callable[[EndpointEntry, dict[str, Any]], list[str]]
+
+
+@dataclass
+class ApiState:
+    clock: Clock
+    versions: Sequence[ApiVersion]
+    registry: Sequence[EndpointEntry]
+    chain: AdmissionChain
+    response_checks: list[ResponseCheck] = field(default_factory=list)
+    matchers: list[tuple[re.Pattern[str], EndpointEntry]] = field(default_factory=list)
+
+
+def _matcher(path: str) -> re.Pattern[str]:
+    return re.compile("^" + re.sub(r"\\\{(\w+)\\\}", r"(?P<\1>[^/]+)", re.escape(path)) + "$")
+
+
+_JSON = re.compile(r"^application/json\s*(;\s*charset\s*=\s*\"?utf-8\"?\s*)?$", re.IGNORECASE)
+
+
+class _ClientGone(Exception):
+    """The client disconnected before its body arrived: the request is abandoned, nothing is answered."""
+
+
+def _is_v1(path: str) -> bool:
+    return path == "/v1" or path.startswith("/v1/")
+
+
+async def _read_body(ctx: AdmissionContext, receive: Receive) -> bytes:
+    declared = ctx.headers.get("content-length")
+    if declared is not None and declared.strip().isdigit() and int(declared) > MAX_BODY_BYTES:
+        raise ProblemError("payload-too-large", "The request body is larger than 16 KiB.")
+    chunks: list[bytes] = []
+    size = 0
+    while True:
+        message = await receive()
+        if message["type"] == "http.disconnect":
+            raise _ClientGone
+        chunk = message.get("body", b"")
+        size += len(chunk)
+        if size > MAX_BODY_BYTES:
+            raise ProblemError("payload-too-large", "The request body is larger than 16 KiB.")
+        chunks.append(chunk)
+        if not message.get("more_body", False):
+            break
+    return b"".join(chunks)
+
+
+def transport_checks(state: ApiState) -> Callable[[AdmissionContext], Any]:
+    """Step 2's application checks, in order: URL length, path, method, body size, media type."""
+
+    async def check(ctx: AdmissionContext) -> None:
+        url_bytes = len(ctx.extras["raw_path"]) + (len(ctx.raw_query) + 1 if ctx.raw_query else 0)
+        if url_bytes > MAX_URL_BYTES:
+            raise invalid_request("The URL is longer than 4 KiB.")
+        matches = [(m, entry) for pattern, entry in state.matchers if (m := pattern.match(ctx.path))]
+        if not matches:
+            raise not_found()
+        allowed = sorted({entry.method for _, entry in matches})
+        chosen = next(((m, e) for m, e in matches if e.method == ctx.method), None)
+        if chosen is None:
+            raise ProblemError(
+                "method-not-allowed", "The path does not support this method.", headers={"Allow": ", ".join(allowed)}
+            )
+        ctx.entry, ctx.path_params = chosen[1], chosen[0].groupdict()
+        ctx.body = await _read_body(ctx, ctx.extras["receive"])
+        if ctx.body:
+            if _JSON.fullmatch(ctx.headers.get("content-type", "").strip()) is None:
+                raise ProblemError("unsupported-media-type", "The request body must be application/json.")
+            try:
+                ctx.body.decode("utf-8")
+            except UnicodeDecodeError:
+                raise ProblemError("unsupported-media-type", "The request body must be UTF-8.") from None
+
+    return check
+
+
+def validate(state: ApiState) -> Callable[[AdmissionContext], Any]:
+    """Step 8: the dated version (§1.4.4), then strict input (§1.5.3)."""
+
+    async def check(ctx: AdmissionContext) -> None:
+        resolution = negotiate(ctx.headers.get("episteme-api-version"), state.versions, state.clock.today())
+        ctx.api_version, ctx.version_headers = resolution.version, resolution.headers
+        try:
+            query = parse_qsl(ctx.raw_query.decode("ascii"), keep_blank_values=True, errors="strict")
+        except UnicodeError:
+            raise invalid_request("The query string is not valid UTF-8.") from None
+        if ctx.entry is None:  # step 2 matched the path before this step runs
+            raise RuntimeError("validation before routing")
+        ctx.parsed = parse_request(ctx.entry.request_model, path_params=ctx.path_params, query=query, body=ctx.body)
+
+    return check
+
+
+def _render(state: ApiState, entry: EndpointEntry, payload: BaseModel) -> bytes:
+    """The response body, or ``contract-violation`` if it fails its schema, envelope rules or a response check."""
+    if entry.response_model is None:
+        raise RuntimeError(f"{entry.ep_id} answers without a body")
+    try:
+        sent = payload.model_dump(mode="json")
+        body = entry.response_model.model_validate(sent).model_dump(mode="json")
+        # Withheld, never trimmed (§1.7): a member the model would drop or a value it would coerce is a violation.
+        violations = [] if body == sent else ["schema: the response model would trim or coerce the response"]
+        violations += envelope_violations(entry.envelope, entry.carries_documents, body)
+        for response_check in state.response_checks:
+            violations.extend(response_check(entry, body))
+    except ValidationError as exc:
+        violations = [f"schema: {e['type']} at {'.'.join(str(p) for p in e['loc'])}" for e in exc.errors()]
+    if violations:
+        log.error("contract-violation on %s: %s", entry.ep_id, "; ".join(violations))
+        raise ProblemError("contract-violation", "The response failed its own checks and was withheld.")
+    return json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def _endpoint(state: ApiState, entry: EndpointEntry) -> Callable[[Request], Any]:
+    async def endpoint(request: Request) -> Response:
+        ctx: AdmissionContext = request.scope["state"]["es_ctx"]
+        await state.chain.run_after_transport(ctx)
+        payload = await entry.handler(ctx)
+        content = b"" if entry.response_model is None else _render(state, entry, payload)
+        await state.chain.settle(ctx, entry.success_status)
+        ctx.extras["settled"] = True
+        return Response(
+            content, status_code=entry.success_status, headers=ctx.response_headers,
+            media_type="application/json" if content else None,
+        )  # fmt: skip
+
+    endpoint.__name__ = entry.operation_id
+    return endpoint
+
+
+def _problem_for_http_exception(request: Request, exc: Exception) -> Response:
+    """A routing refusal outside ``/v1`` (404, 405) as a problem: §1.7 covers every application response."""
+    assert isinstance(exc, HTTPException)  # noqa: S101 -- registered for HTTPException only
+    ctx: AdmissionContext = request.scope["state"]["es_ctx"]
+    slug = {404: "not-found", 405: "method-not-allowed"}.get(exc.status_code) or next(
+        (s for s, p in PROBLEMS.items() if p.status == exc.status_code), "internal"
+    )
+    problem = ProblemError(slug, PROBLEMS[slug].title + ".", headers=dict(exc.headers or {}))
+    version = current_version(ctx.extras["versions"]).version
+    body = render_problem(problem, instance=ctx.path, request_id=ctx.request_id, api_version=version)
+    content = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return Response(content, problem.status, headers=problem.headers, media_type=PROBLEM_MEDIA_TYPE)
+
+
+class ApiMiddleware:
+    """Mints the request id for every response. On ``/v1`` it runs step 2, renders every refusal as a problem and
+    sets the headers of §1.4.2; other paths (health, console, legal: Parts 08 and 09) pass through to their routes."""
+
+    def __init__(self, app: ASGIApp, state: ApiState) -> None:
+        self.app = app
+        self.state = state
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        request_id = mint_request_id()
+        token = request_id_var.set(request_id)
+        started = time.monotonic()
+        headers: dict[str, str] = {}
+        for name, value in scope["headers"]:
+            key = name.decode("latin-1").lower()
+            text = value.decode("latin-1")
+            headers[key] = f"{headers[key]}, {text}" if key in headers else text
+        ctx = AdmissionContext(request_id, scope["method"], scope["path"], scope.get("query_string", b""), headers)
+        ctx.extras.update(
+            receive=receive, versions=self.state.versions, clock=self.state.clock,
+            raw_path=scope.get("raw_path") or scope["path"].encode("utf-8"),
+        )  # fmt: skip
+        sent: dict[str, Any] = {"status": None}
+        scope.setdefault("state", {})["es_ctx"] = ctx
+        if not _is_v1(ctx.path):
+            try:
+                await self._outside_v1(ctx, scope, receive, send, (sent, started))
+            finally:
+                request_id_var.reset(token)
+            return
+
+        async def send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                sent["status"] = message["status"]
+                message["headers"] = self._headers(ctx, message["status"], message.get("headers", []))
+            await send(message)
+
+        try:
+            await self.state.chain.run_transport(ctx)
+            body, replayed = ctx.body, False
+
+            async def replay() -> Message:
+                nonlocal replayed
+                if replayed:
+                    return await receive()
+                replayed = True
+                return {"type": "http.request", "body": body, "more_body": False}
+
+            await self.app(scope, replay, send_with_headers)
+        except ProblemError as problem:
+            await self._problem(ctx, problem, sent, send_with_headers)
+        except _ClientGone:
+            log.info("client disconnected before its body arrived")
+        except psycopg.OperationalError as exc:  # the database is unavailable (a pool timeout included): §1.7
+            log.error("database unavailable on %s: %s", ctx.entry.ep_id if ctx.entry else "-", type(exc).__name__)
+            unavailable = ProblemError("service-unavailable", "The service is briefly unavailable.",
+                                   retry_after=DB_UNAVAILABLE_RETRY_AFTER_S)  # fmt: skip
+            await self._problem(ctx, unavailable, sent, send_with_headers)
+        except Exception as exc:  # every other unexpected failure is the `internal` problem
+            log.error("internal error on %s: %s", ctx.entry.ep_id if ctx.entry else "-", type(exc).__name__)
+            await self._problem(ctx, ProblemError("internal", "An unexpected error occurred."), sent, send_with_headers)
+        finally:
+            self._log(ctx, ctx.entry.path if ctx.entry else "-", sent["status"], started)
+            request_id_var.reset(token)
+
+    @staticmethod
+    def _log(ctx: AdmissionContext, path: str, status: int | None, started: float) -> None:
+        """The request's log line. ``path`` is the route template, never the client's path or query: a decoded path
+        could forge a line (a newline) or carry query text or a key (I-8, I-9)."""
+        endpoint = ctx.entry.ep_id if ctx.entry else "-"
+        log.info("%s %s %s %s %.1fms", ctx.method, path, status, endpoint, (time.monotonic() - started) * 1000)
+
+    async def _outside_v1(
+        self, ctx: AdmissionContext, scope: Scope, receive: Receive, send: Send, timing: tuple[dict[str, Any], float]
+    ) -> None:
+        sent, started = timing
+
+        async def send_with_id(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                sent["status"] = message["status"]
+                raw = [(k, v) for k, v in message.get("headers", []) if k.lower() != b"episteme-request-id"]
+                raw.append((b"episteme-request-id", ctx.request_id.encode()))
+                if not any(k.lower() == b"cache-control" for k, _ in raw):
+                    raw.append((b"cache-control", b"no-store"))
+                message["headers"] = raw
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_with_id)
+        finally:
+            route = scope.get("route")
+            self._log(ctx, getattr(route, "path", "-"), sent["status"], started)
+
+    async def _problem(self, ctx: AdmissionContext, problem: ProblemError, sent: dict[str, Any], send: Send) -> None:
+        if sent["status"] is not None:  # the response already started: nothing more can be said
+            log.error("a refusal after the response started: %s", problem.spec.slug)
+            return
+        if ctx.entry is not None and not ctx.extras.get("settled"):
+            await self.state.chain.settle(ctx, problem.status)
+        version = (ctx.api_version or current_version(self.state.versions)).version
+        body = render_problem(problem, instance=ctx.path, request_id=ctx.request_id, api_version=version)
+        content = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        raw = [(b"content-type", PROBLEM_MEDIA_TYPE.encode()), (b"content-length", str(len(content)).encode())]
+        raw += [(k.lower().encode("latin-1"), v.encode("latin-1")) for k, v in problem.headers.items()]
+        await send({"type": "http.response.start", "status": problem.status, "headers": raw})
+        await send({"type": "http.response.body", "body": content})
+
+    def _headers(self, ctx: AdmissionContext, status: int, raw: list[tuple[bytes, bytes]]) -> list[tuple[bytes, bytes]]:
+        ours = {b"episteme-request-id", b"episteme-api-version", b"cache-control", b"vary"}
+        kept = [(k, v) for k, v in raw if k.lower() not in ours and not k.lower().startswith(b"access-control-")]
+        version = ctx.api_version or current_version(self.state.versions)
+        success = 200 <= status < 300
+        public = ctx.entry is not None and ctx.entry.public
+        content_type = next((v for k, v in raw if k.lower() == b"content-type"), b"")
+        if success and public:
+            cache = "public, max-age=300"
+        elif content_type.startswith(b"text/event-stream"):
+            cache = "no-store, no-transform"
+        else:
+            cache = "no-store"
+        added = {"Episteme-Request-Id": ctx.request_id, "Episteme-Api-Version": version.version, "Cache-Control": cache}
+        if success and ctx.entry is not None:
+            # A data response varies by key (§1.4.2); a cacheable public one by the version header it was served under.
+            added["Vary"] = "Episteme-Api-Version" if public else "Authorization"
+        if ctx.api_version is not None:
+            added.update(ctx.version_headers)
+        return kept + [(k.lower().encode("latin-1"), v.encode("latin-1")) for k, v in added.items()]
+
+
+def create_app(
+    *,
+    clock: Clock = SYSTEM_CLOCK,
+    versions: Sequence[ApiVersion] = VERSIONS,
+    registry: Sequence[EndpointEntry] = REGISTRY,
+    mcp_tools: dict[str, int] | None = None,
+    chain: AdmissionChain | None = None,
+) -> FastAPI:
+    """The application: one route per registry entry, the admission chain with steps 2 and 8 installed, and the
+    registry check run once at start-up (a registry that fails it does not start)."""
+    install_log_context()
+    problems = registry_violations(registry)
+    if problems:
+        raise RuntimeError("the endpoint registry is inconsistent: " + "; ".join(problems))
+    broken = check_policy(versions, clock.today())
+    if broken:
+        raise RuntimeError("the version table breaks §1.4.4's policy: " + "; ".join(broken))
+    chain = chain or AdmissionChain()
+    state = ApiState(clock, versions, registry, chain, matchers=[(_matcher(e.path), e) for e in registry])
+    chain.install(Step.TRANSPORT, transport_checks(state))
+    chain.install(Step.VALIDATION, validate(state))
+    app = FastAPI(
+        title="Episteme search", version=current_version(versions).version,
+        openapi_url=None, docs_url=None, redoc_url=None,
+    )  # fmt: skip
+    for entry in registry:
+        responses: dict[int | str, dict[str, Any]] = {}
+        if entry.response_model is not None:
+            responses[entry.success_status] = {"model": entry.response_model, "description": "Success"}
+        app.add_api_route(
+            entry.path, _endpoint(state, entry), methods=[entry.method], operation_id=entry.operation_id,
+            status_code=entry.success_status, summary=entry.summary or None, responses=responses,
+            openapi_extra=openapi_members(entry), response_model=None,
+        )  # fmt: skip
+    app.state.es = state
+    app.add_exception_handler(HTTPException, _problem_for_http_exception)
+    app.add_middleware(ApiMiddleware, state=state)
+    problems = check_registry(app, registry, MCP_TOOLS if mcp_tools is None else mcp_tools)
+    if problems:
+        raise RuntimeError("the endpoint registry is inconsistent: " + "; ".join(problems))
+    return app
