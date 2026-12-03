@@ -4,7 +4,7 @@
 
 - **Status:** Draft for operator review · 2026-12-02
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
-- **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-88
+- **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-93
   of [research-ledger.md](research-ledger.md), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
@@ -102,15 +102,16 @@ Appendix B holds every ruling. These shape the whole document:
 | Q-74 | How many monitors may an account store? | 20 in every state together |
 | Q-77 | Who deploys? | The operator starts every deploy and rollback; credentials are bound to that workflow on `main` |
 | Q-80, Q-87, Q-88 | What do the finest gates count? | Confirmed sentences that the operator reads; a failed last funded run, or ρ under 0.97 after tuning, goes to the operator |
-| Q-81, Q-86 | What does the launch leave out? | Zero-downtime deploys, web forms for legal notices, dedup step 3, and the real-time copy of user state with the extra edge tools. What protects a person or a publisher is still saved at once |
+| Q-81, Q-86, Q-89, Q-90 | What does the launch leave out? | Zero-downtime deploys, web forms for legal notices, dedup step 3, and the real-time copy of user state with the extra edge tools, kept although they save no ticket. What protects a person or a publisher, every change that restricts content included, is still saved at once |
 | Q-82, Q-83 | Ticket size; evaluation programme | Balanced tickets with the full tail; the programme is not shrunk |
 | Q-84, Q-85 | Further cuts offered | Unanswered: nothing is applied |
+| Q-91, Q-92 | How are legal demands proved and answered? | By email: an email from the outlet's own domain that passes DMARC proves a publisher request of any scope; the one outbound mail is a fixed reply to an incomplete DMCA notice |
 | Q-62, S-36 to S-54 | Schema conflicts | 0001 as 17_F2 wrote and amended it |
 | S-43 | Stored expiry or a query-time window | No stored expiry; `search_window()` reads `window_days` |
 | S-75, S-76 | Refusal fallback; Ask deadline | Off (Q-52); 90 s |
 | S-111 to S-274 | Conflicts met while the parts were written | Appendix B, B.9 to B.17 |
 | S-275 to S-308 | Decided in review | Appendix B, B.18 |
-| S-309 to S-329 | Decided while folding Q-77 to Q-88 | Appendix B, B.19 |
+| S-309 to S-329 | Decided while folding Q-77 to Q-88; some rows amended by Q-89 to Q-93 and the coordinator's throttle restore | Appendix B, B.19 |
 
 ### 0.4 The product in short
 
@@ -156,10 +157,10 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-88, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-93, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
-| Appendix E | review dispositions: 108 findings (80 of O2, 28 of O3) |
+| Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |
 | Appendix F | superset proof against the outline trace |
 | Appendix G | open measurements, and assumptions the build verifies |
 
@@ -396,7 +397,8 @@ have to work before sign-up, and it holds nothing specific to a caller.
 
 Errors reference one shared `Problem` schema as `application/problem+json`; the security scheme is HTTP bearer.
 
-EP-16 and EP-17 take no key and no quota; the per-IP limits L1b of Part 09 §9.6 apply.
+EP-16 and EP-17 take no key and no quota; the per-IP limits L1b of Part 09 §9.6 and the L2 throttles of Part 08 §8.5
+apply.
 
 ---
 
@@ -1407,9 +1409,17 @@ Volatile state lives in `instance_state` (Part 03 §3.2).
 
 The audited operator command (Part 08 §8.12) validates the key, its type and its range. In one transaction it updates
 the value, `version + 1`, `changed_by` and `changed_at`, and inserts the `audit_log` row with the old and new values
-and the reason. A change of `verbatim_guard_k` also inserts the new `guard` version row. Nothing else writes the table
-after seeding from `config/policy_defaults.toml` (Part 03 §3.2). The keys are read at request time. The other periods
-of §2.12 are reviewed code or infrastructure configuration; a change to one also changes the privacy text.
+and the reason. A change of `verbatim_guard_k` also inserts the new `guard` version row. A change that restricts what
+is shown, the global switch-off (`display_publisher_description` set to false), a lower `blurb_cap_chars` or a lower
+`verbatim_guard_k` (a stricter guard, §2.2), also saves a `restrict_policy` safety record from M4c, and a failed
+upload fails the command unless the operator repeats it with the audited `--mirror-later` (Part 03 §3.11.1, Part 08
+§8.12; Q-90). Switching the blurb on, raising the cap or `verbatim_guard_k`, and a change to any other key wait for the
+hourly copy. A lower `window_days` is among them: it is a capacity change (RB-8) that protects no person or publisher
+(Q-86, O2). Nothing else writes the table after seeding from `config/policy_defaults.toml` (Part 03 §3.2): the restore
+gate applies a `restrict_policy` record by calling this command's write function, without the ruling check and without
+a safety record, so that function stays the switch's only writer (REQ-E1-17). The keys are read at request time. The
+other periods of §2.12 are reviewed code or infrastructure configuration; a change to one also changes the privacy
+text.
 
 ## 2.4 Outlet registry, scope, admission policy
 
@@ -1620,13 +1630,14 @@ direction and raises `ops.alert`. A restore re-applies every suppression before 
 
 **Intake is email** (Q-81, Q-86). `/legal` publishes the designated agent, the addresses and what a demand must contain
 (Part 08 §8.10). There is no web form and no machine check of domain control. The operator reads each demand against the
-checklist of its kind, below, and enters it with `es-admin legal add`, as one `legal_requests` row. The checklists are a
-written page of the runbook (Part 09 §9.13, RB-12); `statements` and `verification` record the answers.
+checklist of its kind, below, and enters it with `es-admin legal add`, as one `legal_requests` row. The checklists and
+the reply template below are a written page of the runbook (Part 09 §9.13, RB-12); `statements` and `verification`
+record the answers. Nothing in the service sends mail (Q-91, Q-92).
 
 | `kind` | Accepted from | Checklist | Effects available |
 |---|---|---|---|
 | `dmca_notice` | anyone | the six elements below | `remove`, only for the URLs the notice lists |
-| `publisher_request` | an email from the outlet's domain that passes DMARC, for single URLs; for a path prefix, a host or `crawl_blocked`, also a written confirmation through a contact that the outlet itself publishes (O2) | `verification` records method, domain, time and the DMARC result | `remove`, `ai_off` or `blurb_off` by URL; with the confirmation also by path prefix or host, and `crawl_blocked` for the outlet |
+| `publisher_request` | an email from the outlet's own domain that passes DMARC, for every scope (Q-91) | `verification` records method, domain, time and the DMARC result | `remove`, `ai_off` or `blurb_off` by URL, path prefix or host, and `crawl_blocked` for the outlet, inside that domain |
 | `privacy_request` | a person named in an article, or their representative | case by case: personal contact data, minors, sealed records and similar; product policy | `remove` |
 | `ai_output_report` | anyone | the operator reads the output and its sources | purge the summary; `ai_off` on the document; `summary_disabled` on the outlet |
 | `other` | anyone (a legal order included) | operator | any |
@@ -1635,19 +1646,40 @@ A DMCA notice needs all six elements of §512(c)(3)(A), kept in `statements`: (i
 work; (iii) the material, with enough information to locate it; (iv) contact information; (v) a good-faith statement;
 (vi) a statement of accuracy under penalty of perjury and of authority to act.
 
+**The one reply** (Q-92). A DMCA notice that lacks an element but carries (ii), (iii) and (iv) gets one reply, sent
+promptly by the operator by hand from the intake mailbox: without that attempt to contact the sender, §512(c)(3)(B)(ii),
+as §512(d) applies it, would let the incomplete notice count toward knowledge of the material. The reply is this fixed
+text, with only the bracketed parts filled in; RB-12 carries the same text. `es-admin legal add` prints when it is due,
+and `legal replied` records when it was sent (Part 08 §8.10). It is the only outbound mail: no demand is acknowledged,
+no decision is announced, and a publisher request gets no reply (Q-91).
+
+```text
+Subject: Your notice <request id>: elements missing
+
+We received your notice on <date received, UTC>. It does not contain every element that 17 U.S.C. §512(c)(3)(A)
+requires. Missing:
+
+<one line for each missing element, in the words of the list (i) to (vi) on our legal page>
+
+To complete it, reply to this message with the missing elements. We take no action on the notice until then.
+
+<the designated agent's name>, designated agent for <the legal entity>
+```
+
 **States** (`closed_at` is set exactly in `closed`; transitions O1):
 
 | From | To | When |
 |---|---|---|
 | — | `received` | intake |
-| `received` | `needs_info` | any element or proof is missing; if (ii) to (iv) are present the operator contacts the sender |
+| `received` | `needs_info` | any element or proof is missing; a DMCA notice with (ii) to (iv) present gets the one reply above, and nothing else is sent |
 | `needs_info` | `received` | the missing part arrives |
 | `received`, `needs_info` | `accepted` or `rejected` | an operator decision; nothing is automatic, because false notices are an abuse channel |
 | `accepted` | `closed` | the suppressions are applied and their ids stored in `suppression_ids` |
-| `rejected` | `closed` | the sender is told |
+| `rejected` | `closed` | the decision is recorded; the sender is not told (Q-92) |
 
-Targets (policy): acknowledge within 2 business days; apply a valid notice within 1 business day; effective on every
-path within 60 s of the operator's command. A suppression covers only what the demand lists.
+Targets (policy): enter a demand, and send its reply if it gets one, within 2 business days; apply a valid notice within
+1 business day; effective on every path within 60 s of the operator's command. A suppression covers only what the
+demand lists.
 
 **The designated agent** is Episteme's, under Episteme's legal entity (Q-39), with the alternate names
 `episteme-search`, `search.episteme.live` and `episteme.live`. The Copyright Office charges $6 per designation and it
@@ -1655,10 +1687,12 @@ lasts three years (documented, 05_B2 F2). Registration is a human prerequisite (
 date is configuration; an ops check alerts 60 days before expiry (Part 09 §9.11). The street address stays outside the
 repository. Repeat infringers are covered by a terms clause (§2.14) and account termination (Part 08 §8.12).
 
-**AI-output reports.** The operator command that purges an output deletes the `summaries` row and can add a
-document-scope `ai_off` suppression with basis `policy`, or set `outlets.summary_disabled`, which re-resolves the
-outlet's documents (§2.5). 0001 has no document-level `summary_disabled`; the suppression is that switch. A report on
-an Ask answer leads to the same switches on its sources.
+**AI-output reports.** The operator command that purges an output deletes the `summaries` row and, in the same
+transaction from M4c, saves a `purge_output` safety record, so that a restore does not bring the summary back; a failed
+upload fails the command unless the operator repeats it with `--mirror-later` (Part 03 §3.11.1, Part 08 §8.12; Q-90).
+It can add a document-scope `ai_off` suppression with basis `policy`, or set `outlets.summary_disabled`, which
+re-resolves the outlet's documents (§2.5). 0001 has no document-level `summary_disabled`; the suppression is that
+switch. A report on an Ask answer leads to the same switches on its sources.
 
 **Audit.** `audit_log` is append-only, like `suppressions`. `new_value` carries the reason. Rows hold ids and hashes,
 never URLs of suppressed documents or article text.
@@ -1697,7 +1731,7 @@ the setting at each release.
 | Google Cloud Platform | hosts the service: disks, snapshots, backups, logs |
 | GitHub | the sign-in exchange (§2.11); source code and CI. The CI cache holds evaluation copies of article text (§2.12), never user data |
 | Let's Encrypt | the hostname only; certificates are public |
-| the provider of the intake mailboxes (`{{MAIL_PROVIDER}}`, Part 08 §8.10) | the intake mail of §2.9 and the operator's replies |
+| the provider of the intake mailboxes (`{{MAIL_PROVIDER}}`, Part 08 §8.10; named on the privacy page, Q-93) | the intake mail of §2.9 and the operator's template replies |
 | Common Crawl | anonymous ranged reads |
 | a monitor's webhook URL | match payloads of `DocumentCard` objects, for the account that asked; never the monitor's query or name |
 
@@ -1758,7 +1792,7 @@ is defined in Part 03 §3.5.
 | Suppressions | while active; a lifted row 3 years † | monthly job under the retention flag |
 | `audit_log` | 3 years † | same |
 | `legal_requests` with requester contact details | 3 years † after close | monthly |
-| Intake mail (§2.9), in the operator's mailbox | 3 years † after the request closes | the operator, monthly (RB-5) |
+| Intake mail (§2.9), in the operator's mailbox | 3 years † after the request closes (Q-93) | the operator, monthly (RB-5) |
 | Account, keys (hashes), monitors | while they exist | user action, account deletion |
 | Console sessions; rate-limit rows | 8 h; 48 h idle | every 15 minutes; hourly |
 | `banned_identities` (keyed hash) | 12 months † for abuse; until 00:00 UTC for a deletion | hourly |
@@ -1887,8 +1921,8 @@ a courtesy (05_B2 F1), and explain how a publisher blocks CCBot. This service ha
 | REQ-B2-18 | MUST | M1 | Suppressions are append-only records with §2.8's scope, effect, basis and audit fields. A lift is a new record naming the ids it lifts. The only change to a stored row is §2.7's audited pointer erase. | A schema test; an update or delete of a suppression row is refused outside the retention job and the erase; 17_F2 section 8's erase cases. | 05_B2 D7; Q-73; §2.7, §2.8 |
 | REQ-B2-19 | MUST | M1 | Suppressions are applied inside every candidate query before its top-k cut, and re-checked at hydration and on every cache read, on every path (search, documents, similar, Answer, summaries, Monitors, MCP). A suppressed document answers exactly like an unknown id, and HTTP 451 is never used. | A property test with random suppressions across all paths that exist at the stage. A response-shape diff between suppressed and unknown shows nothing. A suppression committed while an ingest batch is open leaves no listable document in its scope. | 05_B2 D7; S-20; §2.8 |
 | REQ-B2-20 | MUST | M1 | Within 24 h of a `remove` suppression taking effect, the document's body, vectors, description, summary and its row are deleted, and an idempotency record that cites it is refused on replay and lapses (§2.8). Only the hashed scope key, effect, basis and, except for `privacy_request` and `legal_order`, the WARC location remain, and they block re-ingest. | A purge drill: content is absent after the job, the remaining fields match the basis, and re-ingesting the same WARC record is refused. | 05_B2 D7; 17_F2; Q-69; §2.8 |
-| REQ-B2-21 | MUST | M4b | Notices arrive by email and are entered with `es-admin legal add` against the written checklist of §2.9: the command records the request and the six elements of §512(c)(3)(A), holds an incomplete notice in `needs_info`, and requires an operator decision. A decided suppression applies on every path within 60 s of the command. | A command test with and without each element; a timing test. | 05_B2 D7, D8; Q-81, Q-86; §2.9 |
-| REQ-B2-22 | MUST | M4b | A publisher can request `remove`, `ai_off` or `blurb_off` by email without DMCA formalities: by URL with mail from the domain that passes DMARC; by host or path prefix, and for `crawl_blocked`, with the written confirmation of §2.9's checklist. `es-admin` refuses a scope whose `verification` lacks it. | A command test per method and scope; a request without its proof stays in `needs_info`. | 05_B2 D7; Q-81, Q-86; §2.9 |
+| REQ-B2-21 | MUST | M4b | Notices arrive by email and are entered with `es-admin legal add` against the written checklist of §2.9: the command records the request and the six elements of §512(c)(3)(A), holds an incomplete notice in `needs_info`, and requires an operator decision. For a notice that lacks an element but carries (ii) to (iv), `legal add` prints that the one reply of §2.9 is due and its date, and `legal replied <id>` records in `statements` when it was sent, once. A decided suppression applies on every path within 60 s of the command. | A command test with and without each element: the due reply is printed when only (i), (v) or (vi) is missing and not when (ii), (iii) or (iv) is; `legal replied` is refused a second time and on a request that is not due one. A documentation test that RB-12 holds §2.9's template byte for byte. A timing test. | 05_B2 D7, D8; Q-81, Q-86, Q-92; §2.9 |
+| REQ-B2-22 | MUST | M4b | A publisher can request `remove`, `ai_off` or `blurb_off` by URL, path prefix or host, and `crawl_blocked`, by email without DMCA formalities. For every scope an email from the outlet's own domain that passes DMARC suffices, recorded in `verification`; nothing else is asked for and no mail is sent. `legal add` holds a request without a DMARC pass in `needs_info`; a suppression command or `outlet flag --request` that cites it, or that names a scope outside the domain `verification` records, is refused. | A command test per scope with only the DMARC result recorded; a request whose DMARC result fails stays in `needs_info`; a suppression or flag outside the recorded domain is refused. | 05_B2 D7; Q-81, Q-86, Q-91; §2.9 |
 | REQ-B2-23 | MUST | M4c | The DMCA designated agent is registered with the Copyright Office before public launch, and its registration date is recorded. An alert fires 60 days before the three-year expiry. | A launch checklist item (H13), and an alert test with a clock fixture. | 05_B2 D8; 15_E1 D2; Q-39; §2.9 |
 | REQ-B2-24 | MUST | M4b | The terms of service of §2.14 are published, and sign-up records the version and acceptance time. They include the repeat-infringer, outputs, eligibility and AI-notice clauses; the acceptable-use list is published with them. | A sign-up test asserts the acceptance row; a content checklist on the published pages. | 05_B2 D12; §2.14 |
 | REQ-B2-25 | MUST | M4b | The privacy policy of §2.14 is published, naming every processor (GCP, Anthropic, Voyage, GitHub, the mail provider) and the query-text flows to Voyage and Anthropic, with §2.12's retention periods. It discloses the 24-hour idempotency store, snapshots up to 14 days and the block list up to 30 days, names only the `__Host-` cookies, and states the evaluation-only vendors separately. | A content checklist; a link from sign-in and from the docs. | 05_B2 D12; 16_F1 D12; 18_F3; Q-65; Q-72; §2.14 |
@@ -1938,8 +1972,8 @@ a courtesy (05_B2 F1), and explain how a publisher blocks CCBot. This service ha
 
 This part states which processes run, how the one database is built and kept, and the rules that every other part's code
 follows when it reads, writes, deletes or restores rows. It holds because of rulings Q-22, Q-28, Q-33 to Q-35, Q-41 to
-Q-43, Q-50, Q-51, Q-60 to Q-62, Q-65, Q-69, Q-72, Q-73, Q-78, Q-81 and Q-86. "O1" marks a point that no note settles and
-the synthesis decided; "O2" one that the review, or the fold of its rulings, decided.
+Q-43, Q-50, Q-51, Q-60 to Q-62, Q-65, Q-69, Q-72, Q-73, Q-78, Q-81, Q-86, Q-90 and Q-93. "O1" marks a point that no
+note settles and the synthesis decided; "O2" one that the review, or the fold of its rulings, decided.
 
 **Owned here:** the Compose project, the migrations and roles, `config/policy_defaults.toml`,
 `policy_config.window_days`, the `instance_state` keys `serving_gate` and `ingested_through`, the job kinds and worker
@@ -2126,7 +2160,8 @@ operator's value is never overwritten. Seeding before a restore loses the operat
 | `signup_open`, `signup_min_github_age_days`, `console_banner`, `terms_version`, `aup_version`, `privacy_version`, `secret_scanning_enabled` | Part 08 | Part 08 |
 | `voyage_training_opt_out_at` | none: absent until the operator records it (Q-41) | Part 02 §2.10 |
 
-Every later change goes through the audited operator command (Part 02 §2.3, Part 08 §8.12).
+Every later change goes through the audited operator command (Part 02 §2.3, Part 08 §8.12); the restore gate applies a
+`restrict_policy` record through that command's write function, without the ruling check or a new record (§3.11.1).
 
 `instance_state` is volatile: it is neither audited nor in the user-state copy.
 
@@ -2761,34 +2796,45 @@ SELECT purge_documents($ids);
 ## 3.11 Safety records, restore gate and backup set
 
 Corpus rows can be derived again from the archive. User state cannot, so it is copied every hour, and the changes that
-protect a person or a publisher are saved one by one before they commit (Q-81, Q-86). A restore loads the newest copy
-and applies every later safety record. From M0 to M4b the gate runs steps 1, 6 and 7 only.
+protect a person or a publisher are saved one by one before they commit (Q-81, Q-86, Q-90). A restore loads the newest
+copy and applies every later safety record. From M0 to M4b the gate runs steps 1, 6 and 7 only.
 
 ### 3.11.1 Safety records
 
 One application function writes a safety record, in the transaction of the change: it inserts the `ops_journal` row,
-uploads the record, then sets `mirrored_at` and clears `row_image`. No trigger and no background mirror exists.
+uploads the record, then sets `mirrored_at` and clears `row_image`. No trigger and no background mirror exists. Every
+change that restricts content writes one (Q-90): a document is tightened by a suppression, and its summary alone by an
+AI-output purge; an outlet by a registry load or `outlet flag`; and every document at once by a restricting
+`policy_config` change.
 
 | `op` | Written for | `row_image` (cleared once uploaded) | Applied by the gate as |
 |---|---|---|---|
 | `suppress` | every new `suppressions` row that is not a lift, the automatic ones of Part 02 §2.8 included | the row | insert the row if absent, then steps 1 to 4 of §3.6.3, the erase of Q-73 included |
+| `purge_output` | every `ai-output purge` (Part 02 §2.9) | document id | delete that document's `summaries` row unless its `generated_at` is later than the record's time |
 | `revoke_key` | every key revocation (Part 08 §8.3, §8.4) | key id, reason, time | revoke the key if it exists and is live |
 | `delete_account` | every account deletion | account id | steps 1 to 3 of Part 08 §8.11's self-deletion, if the account exists; the ban has its own record |
 | `ban` | a new or extended row of `banned_identities`, and an account suspension (O2) | the row, or the account id and reason | upsert with the later `expires_at`, or suspend the account |
-| `restrict_outlet` | each outlet that a registry load or an operator command tightens (§3.5.2) | outlet id and the tightened columns | set those columns, then §3.5.2's tightening transaction |
+| `restrict_outlet` | each outlet that a registry load or an `outlet flag` command tightens (§3.5.2, Part 02 §2.4) | outlet id and the tightened columns | set those columns, then §3.5.2's tightening transaction |
+| `restrict_policy` | a `policy_config` change that restricts what is shown: the global blurb switch-off (`display_publisher_description` set to false), a lower `blurb_cap_chars` or a lower `verbatim_guard_k` (Q-90; Part 02 §2.3) | the key and its old and new values | the write function of Part 02 §2.3's audited command with the recorded value, without its ruling check, unless the stored one already restricts as much |
 
-- **They only restrict.** A lift, a reinstatement, an unsuspension or a loosened flag writes none. A restore can lose
-  one made since the newest copy; the restriction then stands until the operator repeats it. So no record can loosen
-  anything, whoever wrote it, and a forged one does only what a container with database access can do already.
-- **The gate's applications write no safety record.**
+- **They only restrict.** A lift, a reinstatement, an unsuspension, a loosened flag or a loosened policy value (the
+  blurb switched on, a higher cap or `verbatim_guard_k`) writes none, and neither does a change to any other
+  `policy_config` key, a lower `window_days` included (a capacity change, Part 02 §2.3): these wait for the hourly copy
+  (Q-90). A restore can lose one made since the newest copy; the restriction then stands until the
+  operator repeats it, so a restore errs restrictive. No record can loosen anything, whoever wrote it, and a forged one
+  does only what a container with database access can do already.
+- **The gate's applications write no safety record**, `restrict_policy` included: the gate calls the command's write
+  function, not the command.
 - **The object** is `safety/<seq, 12 digits>-<8 hex digits of the content's SHA-256>.json`, holding `op`, `table_name`,
   `pk`, the image and the time. The hash lets a retry write again without an overwrite right, and keeps two objects with
   one `seq` apart.
 - **A failed upload** rolls the transaction back, and the request or command reports it. An operator may repeat a key
-  revocation or a suppression with the audited `--mirror-later`: it commits, the worker retries the upload, and an alert
-  stands until it is done (RB-6, RB-12). A suspension always behaves that way (O2), because it is the way to stop an
-  account's keys while the bucket is unreachable (Part 08 §8.12). If the upload succeeds and the commit fails, the next
-  start applies the record: it removes or revokes something, so the error is on the safe side.
+  revocation, a suppression, an AI-output purge, an `outlet flag` or a restricting `policy set` with the audited
+  `--mirror-later`: it commits, the worker retries the upload, and an alert stands until it is done (RB-6, RB-12), so
+  the global blurb switch-off still works while the bucket is unreachable (O2). A suspension always behaves that way
+  (O2, Q-93), because it is the way to stop an account's keys while the bucket is unreachable (Part 08 §8.12). If the
+  upload succeeds and the commit fails, the next start applies the record: it removes, revokes or restricts something,
+  so the error is on the safe side.
 - **Kept.** `retention` deletes an uploaded row after 13 days, and the gate reads no object older than 12, so a deleted
   row is never applied again. The image leaves the live table with the upload, so it reaches no disk snapshot, except
   under `--mirror-later`.
@@ -2887,10 +2933,10 @@ cold path
   the first, the tightened outlet and the deleted account survive, and a session whose account is gone stays until step
   5 deletes it. The whole set with real volumes is the drill of REQ-D1-22.
 - **What a restore can lose** (Q-81, Q-86). Safety records: none, apart from `--mirror-later` ones not yet uploaded.
-  Other user state (accounts, keys created, monitors, policy values, legal requests, lifts and other loosening, usage):
-  at most one hour, as long as the copies run; `userstate-age` alerts at 2 hours (Part 09 §9.11). A restore that goes back
-  over a migration (RB-2) loses what followed the copy made before it. Corpus rows: at most 4 hours, and they are
-  ingested again.
+  Other user state (accounts, keys created, monitors, policy values that restrict nothing, legal requests, lifts and
+  other loosening, usage): at most one hour, as long as the copies run; `userstate-age` alerts at 2 hours (Part 09
+  §9.11). A restore that goes back over a migration (RB-2) loses what followed the copy made before it. Corpus rows: at
+  most 4 hours, and they are ingested again.
 - **Spend.** The ledger can lose at most an hour of calls, so a cap can be passed by what was spent in that hour. Claude
   stays under the vendor's workspace limit ($22, Part 09 §9.2). RB-4 compares the month with the vendor's report and
   raises `committed` (Part 09 §9.13).
@@ -3022,8 +3068,8 @@ Columns: id, level, stage, requirement with every amendment merged, acceptance, 
 | REQ-C1-14 | MUST | M1 | `suppressions` is append-only by trigger. Effects apply in the same transaction. Ingest refuses a suppressed `url_key_hash` or host, and the rights lock of Part 02 §2.8 joins the two. `purge_documents` deletes removed documents within 24 h. | Update and delete are refused, the erase of Q-73 excepted; two sessions: a suppression committed before or after an open ingest batch commits leaves no readable document and no missed `ai_off`; remove-then-read gives 404; re-ingest is refused; after the purge, the row, text, summary and vector are gone. | 06_C1 D13; 17_F2 §4; §3.6 |
 | REQ-C1-15 | MUST | M3 | Claude spend follows §3.9.2: lock in name order, reserve all-or-nothing before dispatch, settle from usage, settle orphans at the reserved amount. | Concurrency at the cap never exceeds it; reservations against settlements show no deadlock; a call reserved at 23:59:59 UTC settles on the day it was reserved; a short count rolls back; a killed call settles as `orphaned`. | 06_C1 D12; §3.9 |
 | REQ-C1-16 | MUST | M3 | Quotas are admitted by a guarded upsert, refunded as Part 08 §8.6 states, and rebuilt nightly from `usage_events` and, for `rerank_daily`, from settled `spend_calls`, within the drift bound of Part 08 §8.6. | Counters rebuilt after a mixed workload, with Ask turns, refused Asks, reranked searches and a search that fails after its rerank settled, equal the live ones; a 4xx without a paid call leaves usage unchanged; counters survive a restart. | 06_C1 D12; 11_C6 D7; S-62, S-63; §3.9 |
-| REQ-C1-17 | MUST | M4c | Suppressions, key revocations, account deletions, bans and suspensions, and outlet tightenings are saved as the safety records of §3.11.1 before they commit; with `--mirror-later`, and for a suspension, a failed upload is retried after the commit instead. Records only restrict. The bucket deletes at 13 days. | One test per `op` and per writer (the registry load, `outlet flag`, each revocation path of Part 08 §8.4, self-deletion, terminate, suspend, an automatic suppression): with the store failing, nothing changes and the command fails; `--mirror-later` and a suspension commit, alert and are uploaded later; a lift writes no record; an uploaded row holds no image. | 06_C1 D15; 11_C6; 12_D1 D11; Q-81, Q-86; §3.11 |
-| REQ-C1-18 | MUST | M4c | `migrate` runs the restore gate of §3.11.2 on every start, including the rebuild of the current day's counters after a restore. The API serves nothing until the gate is open. | A local drill: copy the data directory, then make a user-state copy, a suppression, a revocation, an account deletion, a ban, an outlet tightening and new ingest; restore the copy, run `es-restore` and start. The removed document is 404, the revoked key 401, the account absent with its `quota_counters` rows, the outlet's documents denied (`ai_input`, with their summaries gone), the watermark not lower than before, and today's counters equal the ledger's. Further cases: the copy taken before and after each change, a `rights_class` tightening included; the copy's timer fires before `es-restore` (it writes nothing, and the load still happens); two objects with one `seq` (both are applied); a lift older than the copy is not undone by the suppression it lifts; a start without `es-restore` stays closed, with `serving_gate` closed; a session ended after the copy; a record whose column the schema lacks (the gate stays closed); a record uploaded without a commit (applied). | 06_C1 D15; 11_C6 D7; Q-81, Q-86; §3.11 |
+| REQ-C1-17 | MUST | M4c | Suppressions, key revocations, account deletions, bans and suspensions, and every other change that restricts content (an AI-output purge, an outlet tightened, the global blurb switch-off, a lower blurb cap or `verbatim_guard_k`) are saved as the safety records of §3.11.1 before they commit; with `--mirror-later`, and for a suspension, a failed upload is retried after the commit instead. Records only restrict; loosening waits for the hourly copy. The bucket deletes at 13 days. | One test per `op` and per writer (the registry load, `outlet flag`, `policy set` for the switch-off, a lower cap and a lower `verbatim_guard_k`, `ai-output purge`, each revocation path of Part 08 §8.4, self-deletion, terminate, suspend, an automatic suppression): with the store failing, nothing changes and the command fails; `--mirror-later` (on a revocation, a suppression, a purge, `outlet flag` and a restricting `policy set`) and a suspension commit, alert and are uploaded later; a lift, a cleared flag, the blurb switched on, a higher cap or `verbatim_guard_k` and a lower `window_days` write no record; an uploaded row holds no image. | 06_C1 D15; 11_C6; 12_D1 D11; Q-81, Q-86, Q-90, Q-93; §3.11 |
+| REQ-C1-18 | MUST | M4c | `migrate` runs the restore gate of §3.11.2 on every start, including the rebuild of the current day's counters after a restore. The API serves nothing until the gate is open. | A local drill: copy the data directory, then make a user-state copy, a suppression, a revocation, an account deletion, a ban, an outlet tightening and new ingest; restore the copy, run `es-restore` and start. The removed document is 404, the revoked key 401, the account absent with its `quota_counters` rows, the outlet's documents denied (`ai_input`, with their summaries gone), the watermark not lower than before, and today's counters equal the ledger's. Further cases: the copy taken before and after each change, a `rights_class` tightening included; the copy's timer fires before `es-restore` (it writes nothing, and the load still happens); a blurb switch-off after a copy that holds the switch on (it is off after the restore, Q-90); a blurb cap lowered after the copy (it is lower after the restore); a `restrict_policy` record of cap 100 over a stored 50 (50 stays); a summary purged after the snapshot (it is absent after the restore); two objects with one `seq` (both are applied); a lift older than the copy is not undone by the suppression it lifts; a start without `es-restore` stays closed, with `serving_gate` closed; a session ended after the copy; a record whose column the schema lacks (the gate stays closed); a record uploaded without a commit (applied). | 06_C1 D15; 11_C6 D7; Q-81, Q-86, Q-90; §3.11 |
 | REQ-C1-19 | MUST | M4c | One data disk holds the cluster, WAL included. It is snapshotted on a schedule (default 4 h) kept ≤ 14 days, and a restore is rehearsed monthly. | The Part 09 runbook entry, and a drill record with the restore time. | 06_C1 D15; 12_D1 D11; §3.11 |
 | REQ-C1-20 | MUST | M0 | Sources implement the `DocumentSource` of §3.12 and emit `Observation` or `Tombstone`. The cursor commits with its unit; `apply` is idempotent on `(adapter_id, origin_ref)`. | One contract suite runs the CC-NEWS adapter on a recorded WARC and a fake change-feed adapter: equal observations give identical rows, and redelivery changes nothing. | 06_C1 D16; 15_E1 D2; §3.12 |
 | REQ-C1-21 | MUST | M0 | E-1 to E-5 (§3.12) are Episteme-owned graduation items. Adapter 2 stays disabled until E-2 and E-5 exist. | Part 11 §11.12 lists them; a configuration test refuses to enable adapter 2 without E-2's contract version and E-5's fixture hash (REQ-E1-15). | 06_C1 D16; 15_E1 D2, D16; §3.12 |
@@ -5869,8 +5915,8 @@ This part defines who may use the service and how use is counted: GitHub sign-in
 the console, the legal pages, and the operator's account commands.
 
 **Sources:** 11_C6 (base); 16_F1 D5, D7, D8, D10, D12 and 17_F2 D1 (amendments); 15_E1 D2 (stages); Q-34, Q-35, Q-38 to
-Q-40, Q-42, Q-47 to Q-49, Q-55, Q-65, Q-72 to Q-74, Q-81, Q-86, Q-88. "O1" marks a point no note settles, decided by the
-synthesis; "O2" one decided by the review.
+Q-40, Q-42, Q-47 to Q-49, Q-55, Q-65, Q-72 to Q-74, Q-81, Q-86, Q-88, Q-90 to Q-93. "O1" marks a point no note settles,
+decided by the synthesis; "O2" one decided by the review.
 
 **Code homes** (layout: Part 11 §11.3): `es/shell/` (oauth, sessions, csrf, keys, limits, admission, metering, usage,
 accounts, legal), `es/api/registry.py` (the endpoint registry), `es/vendors/` (the GitHub client), `es/console/`
@@ -6171,10 +6217,11 @@ only inside a `rate_limits` subject, as an HMAC.
 | Throttle | Limit per IP | Counts |
 |---|---|---|
 | Failed authentication | 30 a minute, then 429 for 60 s | every 401 with a credential |
+| Unauthenticated `/v1` | 60 a minute | requests with no credential, EP-16 and EP-17 included |
+| Anonymous pages (O2) | 60 a minute | requests without a session for HTML, feeds and static files |
+| `/auth/*` | 20 per 10 minutes | all requests |
 | Public form POSTs | 5 an hour | `/keys/report-leak`; session forms are bounded by `key_mint` (O1) |
-
-Unauthenticated `/v1`, anonymous pages, `/auth/*` and 4xx answers have no throttle of their own (Q-81, read by O2):
-L1a, L1b and, for sign-ups, gates 6 and 7 of §8.1 bound them.
+| 4xx responses | 120 a minute | every 4xx except a 429 made by L1b or L2, which would extend itself (O1) |
 
 - L2 refuses with 429 `rate-limited` on `/v1` and with a plain page elsewhere, both with `Retry-After`. It writes
   nothing to Postgres for refused traffic.
@@ -6427,7 +6474,7 @@ with C-1 to C-15 at their working defaults (Part 02 §2.15).
 | Terms | 30-day notice through the channels of §8.8; continued use after the effective date is acceptance |
 | Acceptable use | none |
 | Privacy | the table of §8.11 verbatim; the rows below; contact |
-| `/legal` | the DMCA agent and its address; what a notice, a publisher request and an AI-output report must contain (Part 02 §2.9), and the address for each; optional transparency counts (Part 02 §2.9) |
+| `/legal` | the DMCA agent and its address; what a notice, a publisher request and an AI-output report must contain (Part 02 §2.9), and the address for each; that a publisher request comes from the outlet's own domain (Q-91) and that only a DMCA notice that lacks an element but identifies the work, the material and a contact gets one reply (Q-92); optional transparency counts (Part 02 §2.9) |
 
 | Privacy topic | Text, beside the processors, flows and evaluation vendors of Part 02 §2.10 and §2.14 |
 |---|---|
@@ -6445,15 +6492,15 @@ there is no crawler (Q-42). `/legal` and `/coverage` explain CC-NEWS and how a p
 
 | `kind` | What `legal add` asks for |
 |---|---|
-| `dmca_notice` | the target URLs, and each element of §512(c)(3)(A) for `statements`; a missing one gives `needs_info` |
-| `publisher_request` | the domain, the scope and effect wanted, and for `verification` the DMARC result of the email and, for a host, a path prefix or `crawl_blocked`, the written confirmation (Part 02 §2.9) |
+| `dmca_notice` | the target URLs, and each element of §512(c)(3)(A) for `statements`; a missing one gives `needs_info`, and when (ii) to (iv) are present the command prints that the one reply is due and its date; `legal replied <id>` records in `statements` when it was sent, once (Part 02 §2.9) |
+| `publisher_request` | the domain, the scope and effect wanted, and for `verification` the DMARC result of the email, the only proof for every scope (Q-91; Part 02 §2.9) |
 | `ai_output_report` | the request id or URL, to `target_urls` or `notes` |
 | `privacy_request`, `other` | free text and the target URLs |
 
-- The command prints the request id, which the operator's reply quotes. Request text is never shown publicly and is
-  escaped wherever the operator reads it.
-- A suppression command, and `outlet flag --request`, that cites a `publisher_request` refuses a scope its
-  `verification` does not cover.
+- The command prints the request id, which the one template reply of Part 02 §2.9 quotes; the service sends no mail
+  (Q-92). Request text is never shown publicly and is escaped wherever the operator reads it.
+- A suppression command, and `outlet flag --request`, that cites a `publisher_request` refuses it when its
+  `verification` shows no DMARC pass, and refuses a scope outside the domain that `verification` records (Q-91).
 - Decisions write suppressions (Part 02 §2.8). Rows are kept 3 years after close and are in the hourly user-state copy
   (Part 03 §3.11).
 
@@ -6477,7 +6524,7 @@ column is missing from it.
 | `idempotency_records` | account id, hashes, the saved response, which for Ask holds the question and the answer | 24 hours |
 | `spend_calls` | account and key ids, call costs and token counts, document ids; no prompt text | 13 months |
 | `legal_requests` | requester contact details and the request | 3 years after close |
-| Intake mail, in the operator's mailbox at the mail provider | the sender's address, the message and the replies | 3 years after the request closes |
+| Intake mail, in the operator's mailbox at the mail provider | the sender's address, the message and any template reply | 3 years after the request closes |
 | `audit_log` | operator actions naming an account id | 3 years |
 | Request logs | ids, endpoint, status, latency, client IP, query text (search and Ask) | 30 days |
 | Proxy error log | address and status; no URI | 30 days |
@@ -6516,26 +6563,27 @@ months of `usage_daily`. Request logs are not exported; they age out in 30 days.
 (C6 31, 32.) `es-admin` runs inside the API container, over the operator's SSH path (Part 09 §9.13), and connects as
 `es_api`, whose rights (Part 03 §3.2.3) cover every command below; no command uses `es_owner` (O2). Each change takes
 `--reason` where shown and writes `audit_log` in the same transaction. A command that writes a safety record fails when
-the upload fails. A key revocation or a suppression repeated with `--mirror-later` and a reason commits; the worker
-uploads the record, and an alert stands until it has (Part 03 §3.11; O2).
+the upload fails. A key revocation, a suppression, an AI-output purge, an `outlet flag` or a restricting `policy set`
+repeated with `--mirror-later` and a reason commits; the worker uploads the record, and an alert stands until it has
+(Part 03 §3.11; O2).
 
 | Command | Effect |
 |---|---|
 | `account show <login or acc_id>` | prints the account, key prefixes, today's quotas, 7 days of usage |
 | `account create` | §8.3; M1 |
-| `account suspend --reason`, `account unsuspend --reason` | sets `status` and the suspension fields, deletes the sessions. The API and MCP answer 403 `account-suspended`; monitors follow Part 07 §7.4. A suspension commits even when its safety record cannot be uploaded; lifting one writes none |
+| `account suspend --reason`, `account unsuspend --reason` | sets `status` and the suspension fields, deletes the sessions. The API and MCP answer 403 `account-suspended`; monitors follow Part 07 §7.4. A suspension commits even when its safety record cannot be uploaded, and the worker retries the upload (Q-93); lifting one writes none |
 | `account terminate --reason` | revokes the keys, deletes the account (§8.11) and bans its identity for 12 months as `abuse` |
 | `key create`, `key revoke <prefix or key_id> [--mirror-later]` | §8.3; `revoke` refuses an ambiguous prefix and lists the matches |
 | `signup pause`, `signup resume` | `signup_open` |
-| `policy set <key> <value> --reason`, `policy show` | the audited command of Part 02 §2.3 |
-| `ai-output purge`, suppression commands `[--mirror-later]` | Part 02 §2.8, §2.9; the pointer erase of Q-73 is part of the command (§2.7) |
-| `outlet flag <domain> <crawl_blocked, blurb_off or summary_disabled> <on or off> --reason [--request <id>]` | Part 02 §2.4: sets or clears one flag under the rights lock and re-resolves the outlet's documents; M1.3. `--request` cites a `legal_requests` row and is checked like a suppression command's `request_ref` (§8.10); M4b.4 |
+| `policy set <key> <value> --reason [--mirror-later]`, `policy show` | the audited command of Part 02 §2.3; the blurb switch-off, a lower blurb cap and a lower `verbatim_guard_k` write a safety record (Q-90) |
+| `ai-output purge`, suppression commands `[--mirror-later]` | Part 02 §2.8, §2.9; the pointer erase of Q-73 is part of a suppression command (§2.7); a purge writes a `purge_output` safety record (Part 03 §3.11.1; Q-90) |
+| `outlet flag <domain> <crawl_blocked, blurb_off or summary_disabled> <on or off> --reason [--request <id>] [--mirror-later]` | Part 02 §2.4: sets or clears one flag under the rights lock and re-resolves the outlet's documents; M1.3. `--request` cites a `legal_requests` row and is checked like a suppression command's `request_ref` (§8.10); M4b.4 |
 | `backfill seed [--file <path>]`, `ingest-file skip <path> --reason` | Part 04 §4.14; M0.8 |
 | `job cancel <id> --reason` | sets a job `cancelled` (Part 03 §3.8); M0.8 |
 | `llm clear-vendor-block` | Part 06 §6.10 |
 | `banner set <text>`, `banner clear` | `console_banner` |
 | `terms publish <doc> <version> --effective <date> [--editorial]` | §8.8 |
-| `legal list`, `show`, `add`, `state <id> <state>` | §8.10; the transitions of Part 02 §2.9 |
+| `legal list`, `show`, `add`, `state <id> <state>`, `replied <id>` | §8.10; the transitions and the one reply of Part 02 §2.9 |
 | `es-edge status`, `block`, `unblock`, `shut`, `resume` | host commands (Part 09 §9.6); each change is logged with a reason |
 
 A suspended account can still sign in. Its console is read-only and shows the reason; sign-out, export and deletion
@@ -6592,7 +6640,7 @@ Levels and stages are those of the requirement index (Appendix A).
 | REQ-C6-14 | MUST | M4b | `/keys/report-leak` revokes a pasted live key and answers identically in every case; it is L2-throttled. | The responses for live, dead and garbage keys are byte-identical; the live key is revoked. | 11_C6 D5 |
 | REQ-C6-15 | MUST | M1 | The request logger redacts credential parameters and `esk_` matches from URLs, and logs the OAuth callback without its query. A live key in a URL is revoked at once (`leak_url`, Q-49). A live key sent over plain HTTP in a header, query or body is revoked at once (`leak_http`, Part 09 §9.6). Proxy logs carry no URI, query or header (Part 09 §9.5). | A canary key and code are absent from journald; a live key in a query gets a 400 and is dead on its next call, with an audit row; the same for a live key over plain HTTP in each position. | 11_C6 D5; 16_F1 D8; 17_F2; Q-49 |
 | REQ-C6-16 | MUST | M1 | Client IP is the TCP peer seen by Caddy, delivered as the `X-Forwarded-For` value Caddy writes and trusted only from Caddy's address; IPv6 by /64; IPs reach Postgres only as an HMAC. | v4, v6 and same-/64 tests; client-sent forwarding headers change nothing; a schema scan finds no IP column. | 16_F1 D5 |
-| REQ-C6-17 | MUST | M1 | The L2 throttles of §8.5 run in process and write nothing to Postgres for refused traffic. `ip_rate` and `ip_inflight` (Part 09 §9.6) run before them and before any SQL. A key valid from that IP in the last 10 minutes skips the failed-auth throttle. | 1,000 bad-key requests from one IP, by keys not seen before: 429 after 30, and no SQL after the first 30. After 31 bad keys, a key known from that IP gets 200, an unknown key 429, a revoked known key 401. | 11_C6 D6; 16_F1 D7; Q-81 |
+| REQ-C6-17 | MUST | M1 | The L2 throttles of §8.5 run in process and write nothing to Postgres for refused traffic. `ip_rate` and `ip_inflight` (Part 09 §9.6) run before them and before any SQL. A key valid from that IP in the last 10 minutes skips the failed-auth throttle. | 1,000 bad-key requests from one IP, by keys not seen before: 429 after 30, and no SQL after the first 30. After 31 bad keys, a key known from that IP gets 200, an unknown key 429, a revoked known key 401. From one IP, the 61st unauthenticated `/v1` request in a minute (EP-16 included), the 61st anonymous page, the 21st `/auth/*` request in 10 minutes and the 121st 4xx each get 429 with `Retry-After`; a 429 from L1b or L2 does not count toward the 4xx throttle. | 11_C6 D6; 16_F1 D7; Q-81 |
 | REQ-C6-18 | MUST | M1 | `api_rate` is a GCRA on the UNLOGGED `rate_limits`, keyed by account and shared by its keys, run as an autocommit statement before any quota statement. | 60 requests in under 1 s admit 10; two keys share one bucket; no transaction spans steps 9 to 11. | 11_C6 D6 |
 | REQ-C6-19 | MUST | M3 | The admission order of §8.6: step 1 is the L1a host firewall (dropped, no response) and step 3 is L1b and L2 per-IP (429). Nothing is charged after a refusing step; validation precedes quotas; a non-2xx refunds and writes no event, with the two exceptions of §8.6's table. | Per-step refusal tests with zero counter and ledger deltas; a handler 500 leaves `used` unchanged; a refund after midnight changes the charged day; a paid summary 409 and a settled rerank keep their unit, and the rebuild agrees. | 11_C6 D7; 16_F1 D7 |
 | REQ-C6-20 | MUST | M3 | Settlement is one statement (event plus throttled `last_used_at`). A failure alerts and does not fail the response. | Fault injection: the response is unchanged and `usage-write-failed` is logged; 100 calls within a minute update `last_used_at` at most twice. | 11_C6 D7 |
@@ -6603,7 +6651,7 @@ Levels and stages are those of the requirement index (Appendix A).
 | REQ-C6-25 | MUST | M4b | `/coverage` follows §8.9 and reads the same query as EP-07. | A fixture render; page totals equal EP-07's sums; the window shown equals `window_days`. | 11_C6 D10; Q-30 |
 | REQ-C6-26 | MUST | M4b | Docs and the endpoint reference are built from repository Markdown and the OpenAPI document; the changelog has an Atom feed. | The build fails on a broken link or an operation missing from the reference; the Atom feed validates. | 11_C6 D10 |
 | REQ-C6-27 | MUST | M4b | The legal pages are versioned files with the contents of §8.10 and Part 02 §2.14; launch fails while any `{{…}}` placeholder is unset. | A search for `{{` in rendered pages finds nothing; per-page content checklists, the privacy rows of §8.10 included; a window in the text equals `window_days`. | 11_C6 D11; 16_F1 D12; Q-39, Q-40 |
-| REQ-C6-28 | MUST | M4b | The intake of §8.10: email, entered with `es-admin legal add` into `legal_requests` with the checklist of its kind; 3-year retention; in the hourly user-state copy. | A command test per kind, complete and incomplete; a suppression outside its `verification` is refused; a retention clock test. | 11_C6 D11; Q-81, Q-86 |
+| REQ-C6-28 | MUST | M4b | The intake of §8.10: email, entered with `es-admin legal add` into `legal_requests` with the checklist of its kind; 3-year retention; in the hourly user-state copy. | A command test per kind, complete and incomplete; a `publisher_request` of each scope entered with only its DMARC result; a suppression or `outlet flag --request` citing a request without a DMARC pass, or outside its recorded domain, is refused; a retention clock test. | 11_C6 D11; Q-81, Q-86, Q-91 |
 | REQ-C6-29 | MUST | M4b | Terms changes follow §8.8: at least 30 days' notice for a material version, the notice and banner during it, acceptance at the next sign-in. | 29 days is refused; the notice reaches only non-accepting accounts; acceptance updates `tos_version`. | 11_C6 D9 |
 | REQ-C6-30 | SHOULD | M4b | The four API notice codes of §8.8, each at most once in a response. | Envelope contract tests; MCP passes them through. | 11_C6 D9 |
 | REQ-C6-31 | MUST | M4b | The operator commands of §8.12, each audited and run as `es_api`, and the `es-edge` commands, each logged with a reason; suspension gives 403 `account-suspended` on REST and MCP. | A test per `es-admin` command, run with `es_api`'s grants; a suspension test on both surfaces. The `es-edge` commands are tested by REQ-F1-19 at M4c.4. | 11_C6 D13; 16_F1 D7; 06_C1 D15; Q-81 |
@@ -6633,9 +6681,9 @@ Levels and stages are those of the requirement index (Appendix A).
 # Part 09 — Edge, deployment and operations
 
 This part states how the one VM is built, exposed, deployed, watched, backed up, upgraded and repaired. Sources: 12_D1
-and 16_F1, amended by 17_F2, 18_F3 and 15_E1 and by Q-77, Q-79, Q-81 and Q-86. "O1" marks a point no note settles,
-decided by the synthesis; "O2" one decided by the review. A value is measured, documented, derived or assumed where it
-says so; any other is a design choice.
+and 16_F1, amended by 17_F2, 18_F3 and 15_E1 and by Q-77, Q-79, Q-81, Q-86, Q-90 and Q-92. "O1" marks a point no note
+settles, decided by the synthesis; "O2" one decided by the review. A value is measured, documented, derived or assumed
+where it says so; any other is a design choice.
 
 | Term | Meaning |
 |---|---|
@@ -6687,8 +6735,9 @@ No staging environment exists; the local Compose stack and the drill VM take its
 - **Storage from containers (O1).** Containers cannot reach the metadata server (§9.4) and no key exists, yet the safety
   records and the restore gate (Part 03 §3.11) use Cloud Storage from containers. `es-gcp-token` therefore mints a
   one-hour token for `es-app@` by impersonation and writes it to `/run/es/gcp/token` (tmpfs, mounted read-only in `api`,
-  where `es-admin` also runs, the worker and migrate). A stale token makes an upload fail, which fails the revocation or
-  suppression that needed it (unless the operator repeats it with `--mirror-later`, Part 08 §8.12) and raises the alert.
+  where `es-admin` also runs, the worker and migrate). A stale token makes an upload fail, which fails the revocation,
+  suppression or other restriction that needed it (unless the operator repeats it with `--mirror-later`, Part 08 §8.12)
+  and raises the alert.
 - **Create and read, never delete (O1).** 12_D1 gave `es-vm@` create rights only; the restore gate, the dump-age check
   and `es-restore` also read. Neither account can delete or overwrite in the backup bucket.
 - **One replaceable object (O1).** Replacing an object needs delete rights, so `es-capper@` holds create and delete
@@ -7240,7 +7289,7 @@ because lifecycle runs asynchronously). Grants are in §9.1.
 
 | Path | RPO | RTO (estimates, unmeasured until the first drill) |
 |---|---|---|
-| Restore on the same VM | corpus ≤ 4 h and re-derivable; user state and the spend ledger ≤ 1 h (Q-81, Q-86); suppressions, key revocations, account deletions, bans and outlet tightenings 0, except one committed with `--mirror-later`, or a suspension, until its record is uploaded (O2) | ≤ 1 h |
+| Restore on the same VM | corpus ≤ 4 h and re-derivable; user state and the spend ledger ≤ 1 h (Q-81, Q-86); suppressions, AI-output purges, key revocations, account deletions, bans, outlet tightenings and restricting policy changes 0, except one committed with `--mirror-later`, or a suspension, until its record is uploaded (O2) | ≤ 1 h |
 | Rebuild the VM from IaC and a snapshot | same | ≤ 3 h |
 | Cold path | user state ≤ 1 h; safety records 0; corpus re-derived | search back ≤ 6 h; the window refills in about 2 days |
 
@@ -7342,14 +7391,14 @@ are mounted read-only in the 19 container.
 
 Runbooks are `ops/runbook/RB-01.md` to `RB-13.md` and `RB-C6-1.md`, each with Trigger, Steps and Verify. The operator is
 the only responder. "Maintenance" means `api` stopped, so the proxy gives its static 503. RB-12 carries the written
-intake checklists of Part 02 §2.9.
+intake checklists of Part 02 §2.9 and its one reply template.
 
 | Id and trigger | Steps | Verify |
 |---|---|---|
 | **RB-1 Deploy**: a merged change | start `deploy.yml` with the commit, at a quiet hour; wait for `deploy.applied`; on `deploy.failed` read the job's log, then start `rollback` (RB-2) or fix forward | `deploy.applied`; `/healthz` shows the digest; A1 stays quiet; the probe, when the release changes the Caddyfile or the proxy digest |
 | **RB-2 Roll back**: a bad release | start `deploy.yml` with `rollback` and one of the last five applied commits. If a migration damaged data: maintenance, stop the stack, swap `es-data` for a disk from `predeploy-<sha>` (RB-4, with the previous release's images, so that `migrate --migrate-only` leaves the old schema and `es-restore` takes the copy made before the migration), then `rollback`. The gate refuses a record that the old schema cannot hold (Part 03 §3.11): then fix forward | `deploy.applied`; the gate's log |
 | **RB-3 Incident**: A1–A6 or a report | acknowledge; `/healthz` by public name and on the VM over IAP SSH; errors of the last 30 min; classify: edge (DNS, certificate, host firewall, Caddy, flood), VM, database, vendor. Abuse: `es-edge status` (top sources by connections and bytes), `block`, `es-deny-incident`, ban the account; if distributed, `signup pause`, then `shut`; record bytes and cost; write an incident note (time, cause, fix, follow-up) | `/healthz` 200; counters back to normal |
-| **RB-4 Restore on the same VM**: data disk lost or corrupt | stop `es-userstate-dump.timer` and the stack; make a disk from the newest good snapshot, never one older than 11 days (safety records are read for 12; older means the cold path); attach it as `es-data`; delete the old disk within 13 days; start `db`; `migrate --migrate-only`; `es-restore` (Part 03 §3.11.3); start the rest (the gate applies the safety records), and the timer last. If the gate stops on a bad object, delete that object with the operator's own credentials and start again. Repeat what the last hour lost and the operator knows of: lifts, policy values, legal requests | a known suppression gives 404; a revoked test key gives 401; the watermark has not dropped; the month's Claude and Voyage spend compared with the vendors' reports and `committed` raised to them (Part 06 §6.13) |
+| **RB-4 Restore on the same VM**: data disk lost or corrupt | stop `es-userstate-dump.timer` and the stack; make a disk from the newest good snapshot, never one older than 11 days (safety records are read for 12; older means the cold path); attach it as `es-data`; delete the old disk within 13 days; start `db`; `migrate --migrate-only`; `es-restore` (Part 03 §3.11.3); start the rest (the gate applies the safety records), and the timer last. If the gate stops on a bad object, delete that object with the operator's own credentials and start again. Repeat what the last hour lost and the operator knows of: lifts and other loosening (Q-90), policy values, legal requests | a known suppression gives 404; a revoked test key gives 401; the watermark has not dropped; the month's Claude and Voyage spend compared with the vendors' reports and `committed` raised to them (Part 06 §6.13) |
 | **RB-5 Restore drill**: monthly | newest snapshot to `es-drill-data`; `es-drill` as §9.10, `ES_MODE=drill`; time the gate; delete VM and disk; record duration and result; delete intake mail past Part 02 §2.12's period. Quarterly also the cold path: newest `userstate/` plus a one-day CC-NEWS re-ingest. A real cold path first moves the budget (Part 10 §10.4) | RB-4's checks; the recorded times against §9.10; the monitor count and a non-default `window_days` after the cold path |
 | **RB-6 Key leak**: a secret exposed | *Anthropic, Voyage:* revoke at the vendor first; new version; `systemctl reload es-secrets`; restart api and worker; disable the old version; read vendor usage. *GitHub:* regenerate, same path. *`es-app-keys`:* by member (§9.8); a session leak is `DELETE FROM console_sessions`. *`es-db`:* `ALTER ROLE … PASSWORD`, new version, restart. *TLS key:* stop `proxy`, remove the host's files under `/var/lib/es/caddy`, start (one issuance), revoke the old certificate. *User key:* console or `es-admin key revoke`; while the bucket is unreachable, `account suspend` at once (it commits without its upload), then `key revoke --mirror-later`. *GCP identity:* disable the account, read the audit logs, rotate what it could read | the old credential fails; the probe passes |
 | **RB-7 Budget**: `llm_month` 100%, a vendor limit, `capper.stopped`, `egress-shut` | *LLM:* 503s are already served; find top accounts; tighten or ban; raising a cap is an operator ruling against K6. *GCP stop:* find the line in billing, remove the cause, start the VM. *Egress:* find the source, block it, `resume --ceiling`. Record each. Never automate a restart | `/healthz` 200; the cause is named in the note |
@@ -7357,7 +7406,7 @@ intake checklists of Part 02 §2.9.
 | **RB-9 Postgres major**: §9.12's trigger | build the new `db` image; rehearse on a drill VM (the two queries, the search replay of Part 10 §10.14); maintenance; stop api and worker; `predeploy-pg<major>` snapshot (the sweep deletes it); stop `db` cleanly; `initdb` with the same locale and checksums, `pg_upgrade --check`, `--link`; start; analyze; deploy the new digest; reopen. Before reopening, roll back by the snapshot; after, fix forward; delete the old cluster at 7 days | the two queries match; replay ≥ 99% identical ids, nDCG@10 within 0.005 |
 | **RB-10 OS, Docker, host files**: monthly, an advisory, or a mismatch in `deploy.applied` | unhold, upgrade, re-hold Docker; install host files from the applied release; reboot in the Sunday window, or now if critical | `/healthz`; the probe; `es-edge.service` active; table, sysctls and shaper loaded |
 | **RB-11 DNS and edge**: renewal failing, zone change | check DNS, CAA, 443 from outside and Caddy's log; try the staging CA; never loop on production. Last resort: publish port 80 for HTTP-01, then reverse it. Zone change: re-add the three records | probe checks 1 to 5 |
-| **RB-12 Takedown**: a notice by email (Part 02 §2.9) | the checklist of its kind, then `es-admin legal add`; the operator procedure and deadlines of Part 02 §2.8 and §2.9, with the admin command; if it fails on the upload, repeat it with `--mirror-later` | within 60 s: 404, absent from search and similar, summary gone |
+| **RB-12 Takedown**: a notice by email (Part 02 §2.9) | the checklist of its kind, then `es-admin legal add`; the operator procedure and deadlines of Part 02 §2.8 and §2.9, with the admin command; if it fails on the upload, repeat it with `--mirror-later`. A DMCA notice in `needs_info` that carries elements (ii) to (iv) gets the fixed reply template of Part 02 §2.9, once, sent by hand from the intake mailbox; no other mail is sent, and nothing sends mail automatically (Q-92) | within 60 s: 404, absent from search and similar, summary gone |
 | **RB-13 Attacking address** | confirm in `es-edge status` and the request log; `es-edge block`; `es-deny-incident` if it returns; remove at 30 days; unblock and note a false positive | `d_block` rises; `/healthz` stays up |
 | **RB-C6-1 Sign-up wave** | `signup pause`; lower the global budget; `es-edge block` the source /24s; raise the age gate if it persists; terminate the farm accounts (Part 08 §8.12) | sign-up rate back under its alert |
 
@@ -7773,7 +7822,7 @@ signup_global_burst = 60
 | GCP budget; capper stop; workspace limit | $64; $76.80; $22 | derived; Q-46 | 09 §9.2 |
 | L1a connections | per IP 64 open, 20 new a second; total 2,000 open | assumed (16_F1; the total rate was removed, O2) | 09 §9.4 |
 | L1b `ip_rate`; `ip_inflight` | 100 per 10 s; 32, per process | assumed (16_F1) | 09 §9.6 |
-| L2 throttles, per process | failed auth 30 a minute then 429 for 60 s; form posts 5 an hour (Q-81) | assumed (11_C6 D6) | 08 §8.5 |
+| L2 throttles, per process | failed auth 30 a minute then 429 for 60 s; unauthenticated `/v1` 60 a minute; anonymous pages and static files 60 a minute (O2); `/auth/*` 20 per 10 min; form posts 5 an hour, `/keys/report-leak` only (Q-81); 4xx 120 a minute | assumed (11_C6 D6) | 08 §8.5 |
 | egress ceiling; shaper | alert 30 GiB, shut 60 GiB a month (Q-67); 20 Mbit/s | 16_F1 D9 | 09 §9.7 |
 
 **Monthly cost review.** The operator compares each billed line (GCP billing export, Anthropic Console, Voyage
@@ -8311,8 +8360,8 @@ model-label banner. They carry no article text.
 
 This part fixes the order of the build, how each step is proved, what only the operator can do, the three gates, and
 what happens after launch when a limit is reached. Base note: 15_E1, amended by 16_F1 (D1, D9 to D12), 17_F2 (F1) and
-18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70, Q-71, Q-76 to Q-83 and Q-86
-to Q-88. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
+18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70, Q-71, Q-76 to Q-83, Q-86
+to Q-88 and Q-93. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
 
 **Owned here:** the stages, the seams, the repository layout with its import and clock rules, the test layers, fixture
 classes and fakes, the contract-test and canary rules, the CI jobs, migration ownership, the HUMAN rows, GATE-G1 to
@@ -8818,7 +8867,7 @@ the claim: never a failure, never an invented pass. M1.9 without H3, for example
 | H8 | the GCP project on Episteme's billing account with budget rights | HP-4; Q-25 | M4c.1 | before M4c.1; creating the project early costs nothing |
 | H11 | secret versions: the product Anthropic key (workspace limit $22), the Voyage production key, the GitHub OAuth apps (Part 08 §8.1), `es-app-keys`, `es-db` | HP-7, HP-C6-1 | H18 | M4c |
 | H12 | the alert role address and the Cloud Monitoring app | HP-11; Q-47 | H18 | M4c |
-| H13 | Episteme's entity and DMCA agent registered with alternate names, the registration date in configuration; legal, privacy and abuse addresses (mail to the legal one is the notice intake, Q-81) and the provider that receives their mail; governing law. Values stay outside the repository (Part 08 §8.10) | HP-9, HP-C6-2; Q-39 | GATE-G3 (REQ-C6-27, B2-23) | during M4b |
+| H13 | Episteme's entity and DMCA agent registered with alternate names, the registration date in configuration; legal, privacy and abuse addresses (mail to the legal one is the notice intake, Q-81) and the provider that receives their mail, which the privacy page names (Q-93); governing law. Values stay outside the repository (Part 08 §8.10) | HP-9, HP-C6-2; Q-39, Q-93 | GATE-G3 (REQ-C6-27, B2-23) | during M4b |
 | H14 | approve the rendered Terms, Acceptable Use and Privacy texts and set their effective dates | HP-14; Q-40 | GATE-G3 | after M4b.4 |
 | H15 | find the zone's host, add the three records of Part 09 §9.3, note them in Episteme's DNS plan, accept the certificate authority's subscriber agreement | HP-3, HP-F1-1 | H18 (first proxy start); GATE-G3 | before H18 |
 | H17 | GitHub secret-scanning enrolment; the feature stays behind its flag until then | HP-C6-3 | nothing | after launch, optional |
@@ -9197,8 +9246,8 @@ Rule text and acceptance: §2.16.
 | REQ-B2-18 | MUST | M1 | §2.8 | 05_B2 | Q-73 |
 | REQ-B2-19 | MUST | M1 | §2.8 | 05_B2 | O2 |
 | REQ-B2-20 | MUST | M1 | §2.8 | 05_B2 | 17_F2; Q-69; Q-73; O2 |
-| REQ-B2-21 | MUST | M4b | §2.9 | 05_B2 | Q-81; Q-86 |
-| REQ-B2-22 | MUST | M4b | §2.9 | 05_B2 | O2; Q-81; Q-86 |
+| REQ-B2-21 | MUST | M4b | §2.9 | 05_B2 | Q-81; Q-86; Q-92 |
+| REQ-B2-22 | MUST | M4b | §2.9 | 05_B2 | O2; Q-81; Q-86; Q-91 |
 | REQ-B2-23 | MUST | M4c | §2.9 | 05_B2 | 15_E1 D2 |
 | REQ-B2-24 | MUST | M4b | §2.14 | 05_B2 | — |
 | REQ-B2-25 | MUST | M4b | §2.14 | 05_B2 | 16_F1 D12; 18_F3 (REQ-F3-20); Q-65; Q-72; O2 |
@@ -9244,8 +9293,8 @@ Rule text and acceptance: §3.14.
 | REQ-C1-14 | MUST | M1 | §3.6 | 06_C1 | 17_F2; O2 |
 | REQ-C1-15 | MUST | M3 | §3.9 | 06_C1 | O2 |
 | REQ-C1-16 | MUST | M3 | §3.9 | 06_C1 | 11_C6 D7; O1; O2 |
-| REQ-C1-17 | MUST | M4c | §3.11 | 06_C1 | 11_C6; 12_D1 D11; 17_F2; O2; Q-81; Q-86 |
-| REQ-C1-18 | MUST | M4c | §3.11 | 06_C1 | 11_C6 D7; O2; Q-81; Q-86 |
+| REQ-C1-17 | MUST | M4c | §3.11 | 06_C1 | 11_C6; 12_D1 D11; 17_F2; O2; Q-81; Q-86; Q-90; Q-93 |
+| REQ-C1-18 | MUST | M4c | §3.11 | 06_C1 | 11_C6 D7; O2; Q-81; Q-86; Q-90 |
 | REQ-C1-19 | MUST | M4c | §3.11 | 06_C1 | — |
 | REQ-C1-20 | MUST | M0 | §3.12 | 06_C1 | 15_E1 D2 |
 | REQ-C1-21 | MUST | M0 | §3.12 | 06_C1 | 15_E1 D2, D16 |
@@ -9482,7 +9531,7 @@ Rule text and acceptance: §8.14.
 | REQ-C6-14 | MUST | M4b | §8.4 | 11_C6 | — |
 | REQ-C6-15 | MUST | M1 | §8.4 | 11_C6 | 16_F1; 17_F2; Q-49 |
 | REQ-C6-16 | MUST | M1 | §8.5 | 16_F1 | 16_F1 D5 |
-| REQ-C6-17 | MUST | M1 | §8.5 | 11_C6 | 16_F1 D7; Q-81 |
+| REQ-C6-17 | MUST | M1 | §8.5 | 11_C6 | 16_F1 D7; O2; Q-81 |
 | REQ-C6-18 | MUST | M1 | §8.5 | 11_C6 | — |
 | REQ-C6-19 | MUST | M3 | §8.6 | 11_C6 | 16_F1; O2 |
 | REQ-C6-20 | MUST | M3 | §8.6 | 11_C6 | — |
@@ -9493,7 +9542,7 @@ Rule text and acceptance: §8.14.
 | REQ-C6-25 | MUST | M4b | §8.9 | 11_C6 | — |
 | REQ-C6-26 | MUST | M4b | §8.9 | 11_C6 | — |
 | REQ-C6-27 | MUST | M4b | §8.10 | 11_C6 | 16_F1 D12 |
-| REQ-C6-28 | MUST | M4b | §8.10 | 11_C6 | Q-81; Q-86 |
+| REQ-C6-28 | MUST | M4b | §8.10 | 11_C6 | Q-81; Q-86; Q-91 |
 | REQ-C6-29 | MUST | M4b | §8.8 | 11_C6 | — |
 | REQ-C6-30 | SHOULD | M4b | §8.8 | 11_C6 | — |
 | REQ-C6-31 | MUST | M4b | §8.12 | 11_C6 | 16_F1 D7; O2; Q-81 |
@@ -9772,6 +9821,11 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-86 | Safeguards on the Q-81 cuts | a 10 s drain; suppressions, key revocations, account deletions, rights changes and bans saved at once, other user state about hourly; e-mail legal intake with a written checklist; step 3 off by a setting with its tables kept |
 | Q-87 | Correction to the Q-80 question (56% holds only at exactly 1%) | the counts the operator reads are kept |
 | Q-88 | Three smaller fixes | ρ under 0.97 after tuning makes the gate not passable and the operator decides; the switched-off blurb stays stored, a stated departure from 05_B2 D7.3; no 12-month ban when a suspended account deletes itself |
+| Q-89 | The Q-81 cuts saved no tickets (49 to 50 seams, Q-78 adding one); keep them? | kept, for simpler operation |
+| Q-90 | Which rights changes are saved at once (Q-86)? | every change that restricts content, the global blurb switch-off included; loosening waits for the hourly copy, so a restore errs restrictive |
+| Q-91 | Proof for publisher requests | an email from the outlet's own domain that passes DMARC suffices for every scope (URL, path prefix, host, `crawl_blocked`); no written confirmation, no DNS record, no outbound mail |
+| Q-92 | Incomplete DMCA notices that carry elements (ii) to (iv) | the operator replies once with a fixed template that lists the missing elements, per §512(c)(3)(B)(ii) as applied by §512(d); it is the only outbound mail |
+| Q-93 | Three defaults from the delta review | a suspension takes effect even if its safety record cannot be uploaded, and the upload is retried; legal-intake mail is kept 3 years after a request closes; the privacy page names the mail provider, supplied at H13 |
 
 ### B.2 Contract
 
@@ -10170,9 +10224,9 @@ Q-1 to Q-21 are the brief's D1 to D21.
 
 | Id | Finding | Resolution |
 |---|---|---|
-| S-309 | The journal after Q-81 and Q-86 | Safety records (§3.11.1): five operations, uploaded before the change commits. They only restrict; a lift, a reinstatement or a loosened flag waits for the hourly copy. No trigger and no background mirror. Replaces S-140 and the journal parts of S-59, S-134 and S-272; the rules of S-199 and S-280 stand for safety records. |
-| S-310 | "Bans" saved at once (Q-86) | Banned identities and account suspensions. A suspension commits without its upload, so that keys can be stopped while the bucket is unreachable (§3.11.1, §8.12). |
-| S-311 | "Rights changes" saved at once (Q-86) | Tightening only, by a command or a registry load, one record an outlet (§3.11.1). |
+| S-309 | The journal after Q-81 and Q-86 | Safety records (§3.11.1): seven operations, uploaded before the change commits. They only restrict; a lift, a reinstatement, a loosened flag or a loosened policy value waits for the hourly copy (Q-90). No trigger and no background mirror. Replaces S-140 and the journal parts of S-59, S-134 and S-272; the rules of S-199 and S-280 stand for safety records. |
+| S-310 | "Bans" saved at once (Q-86) | Banned identities and account suspensions. A suspension commits without its upload, so that keys can be stopped while the bucket is unreachable, and the worker retries the upload (§3.11.1, §8.12). Ruled by Q-93. |
+| S-311 | "Rights changes" saved at once (Q-86) | Ruled by Q-90: every change that restricts content, namely a suppression of any effect, the automatic ones included; an AI-output purge, which removes one document's summary, in the operation `purge_output`; an outlet tightened by a registry load or by `outlet flag`, one record an outlet; and a `policy_config` change that restricts what is shown, the global blurb switch-off, a lower blurb cap or a lower `verbatim_guard_k`, in the operation `restrict_policy`. A lower `window_days` is a capacity change and writes none. Loosening waits for the hourly copy, so a restore errs restrictive (§2.3, §2.9, §3.11.1). |
 | S-312 | Restore gate | It reads safety records of the last 12 days and a clock margin of 1,000,000 (assumed); `es-restore` first loads the newest copy that the schema can hold, and sets `restored`; a database older than its newest copy without that mark stays closed, and no copy is made of it. The gate inserts under the record's own `seq`, applies every object of an absent `seq`, re-resolves every outlet's documents, and writes no record itself. Replaces S-141, S-237's replay step and S-281 (§3.11.2, §3.11.3). |
 | S-313 | Hourly copies | 17 tables and a manifest; `hourly/` 2 days, `daily/` 13 days; alert at 2 h. At most an hour of user state and of the spend ledger can be lost; Claude stays under the $22 workspace limit (§3.11.3, §9.10). Amends S-145. |
 | S-314 | One `api` service | Six services; the proxy holds requests for at most 30 s; 10 s for uvicorn within a 12 s stop, 10 s of Caddy grace; one deadline relation, without `drain_grace_s` (§3.1, §9.5). Replaces S-55 and S-262; amends S-205. |
@@ -10180,8 +10234,8 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | S-316 | A deploy login on the VM | The chain `out` lets only root reach the metadata server, so the login cannot borrow the VM's account (§9.4; REQ-F1-06). |
 | S-317 | Probe and certificate watch | The probe is a script the operator runs from the launch checklist; `cert-days-left` reads the stored certificate (§9.9, §9.11). REQ-F1-20 and REQ-F1-21 are void. |
 | S-318 | Edge tools (Q-81) | `status`, `block`, `unblock`, `shut`, `resume`; no automatic block, no allow-only mode (§9.4, §9.6). Replaces the `allow4` half of S-204. REQ-F1-18 is void. |
-| S-319 | L2 throttles after Q-81 | Q-81 cuts "extra edge tools" and names no throttle. The fold kept failed authentication and public forms, and removed the throttles on unauthenticated `/v1`, anonymous pages, `/auth/*` and 4xx answers; L1a, L1b and the shaper stay by Q-61 and Q-67 (§8.5). The removal is put to the operator (Appendix E, cuts-07). Replaces S-197's 4xx throttle and the L2 throttle of S-288; S-258 reads `/keys/report-leak` only. |
-| S-320 | Legal notices by e-mail | Entered by `es-admin` with the checklist of §2.9. A host, a prefix or `crawl_blocked` needs a written confirmation through a contact that the outlet publishes. Replaces S-289's DNS TXT, which is put to the operator (Appendix E, cuts-10). REQ-B2-21 and REQ-B2-22 stay MUST, read for email. |
+| S-319 | L2 throttles after Q-81 | Q-81 cuts "extra edge tools" and names no throttle. The fold removed the throttles on unauthenticated `/v1`, anonymous pages, `/auth/*` and 4xx answers; the coordinator restored all four, because the Q-81 option text ("Fewer incident commands too", under the backup-and-edge-tools option) never named them (Appendix E, cuts-07, changes-02). S-197 and the L2 throttle of S-288 stand. The throttle on the `/legal/*` forms went with the forms, so S-258 reads `/keys/report-leak` only; L1c flood escalation stays cut (S-318). L1a, L1b and the shaper stay by Q-61 and Q-67 (§8.5, §10.5). |
+| S-320 | Legal notices by e-mail | Entered by `es-admin` with the checklist of §2.9. A publisher request of any scope needs only an email from the outlet's own domain that passes DMARC, recorded in `verification`: no written confirmation, no DNS record and no outbound mail (Q-91). The one message sent is the template reply to an incomplete notice; no demand is acknowledged and no decision is mailed (Q-92). Replaces S-289. REQ-B2-21 and REQ-B2-22 stay MUST, read for email. |
 | S-321 | Transparency page | The fold removed it; withdrawn in review: no ruling names it, so REQ-B2-40 stands as a MAY (§2.9). |
 | S-322 | Dedup rung 3 "off by a setting with its tables kept" | Built behind `dedup.rung3_enabled`, false at launch; no sketch is written while it is off. The worksheet keeps the sketches in its sizing so that switching rung 3 on needs no new sizing; leaving them out would lower GCP high and with it Q-79's $100.61 by one cent. REQ-D3-27 becomes MAY and precedes a switch-on (§4.9, §10.7). |
 | S-323 | Parallel legs (Q-78) | The second connection is taken only when one is free; otherwise the legs run in series on one (§5.1.3). Amends REQ-C1-07. |
@@ -10297,8 +10351,9 @@ The review of row O2 raised 80 findings under five lenses, each checked by a sec
 accepted finding is fixed as proposed, an adapted one by the smaller fix that the check supported. "Ruled" names the
 operator's answer to a question that the review put or deferred. A fix to something that Q-81 later removed stands as
 history; B.19 names what replaced it. The delta round (row O3) read only the fold of Q-77 to Q-88; its 28 rows stand
-after the O2 rows, with the same words, and "Deferred" there names a question put to the operator, with nothing applied.
-Severity is the second reader's where it differs.
+after the O2 rows, with the same words. The three it deferred were settled afterwards: cuts-06 by Q-90, and cuts-07 and
+changes-02 by the coordinator, who restored the throttles (S-319). A second delta round read the fold of Q-89 to Q-93
+and the restore; its 8 rows (o3c) stand last. Severity is the second reader's where it differs.
 
 | Finding | Severity | Section | Disposition | Changed in |
 |---|---|---|---|---|
@@ -10387,20 +10442,20 @@ Severity is the second reader's where it differs.
 | cuts-03 | major | §3.11.3 | Adapted: the copy job refuses while the database is older than its copies; the gate closes `serving_gate` when it refuses; RB-4 stops the timer | §3.11.2, §3.11.3, §9.13; REQ-C1-18 |
 | cuts-04 | minor | §3.11.2 | Adapted: the record's own `seq`, the identity only raised, every object of an absent `seq` applied | §3.11.1, §3.11.2; REQ-C1-18 |
 | cuts-05 | minor | §3.5.2, §11.2 | Accepted: M1.3 joins the list, §3.5.2 and §2.4 name the record, one test per writer | §2.4, §3.5.2, §11.2; REQ-C1-17 |
-| cuts-06 | major | §3.11.1 | Deferred: the reading of "rights changes" as tightening only (S-309, S-311) is put to the operator; the design is unchanged | — |
-| cuts-07 | major | §8.5 | Deferred: the four L2 throttles of S-319 are put to the operator; the reference and the wording that were wrong either way are fixed | §1.4.6; S-319 |
+| cuts-06 | major | §3.11.1 | Ruled (Q-90): every change that restricts content writes a safety record, the global blurb switch-off included; loosening waits for the hourly copy; a test per writer | §2.3, §3.2, §3.11, §8.12, §9.10, §9.13; REQ-C1-17, REQ-C1-18; S-309, S-311 |
+| cuts-07 | major | §8.5 | Accepted: the four L2 throttles of S-319 are restored, because the Q-81 option text never named them (the coordinator's decision); the reference and the wording that were wrong either way are fixed | §1.4.6, §8.5, §10.5; REQ-C6-17; S-319 |
 | cuts-08 | major | §2.9 | Adapted: both ids are MUST again; no clause moves | REQ-B2-21, REQ-B2-22; S-320 |
 | cuts-09 | minor | §9.5, §9.9 | Accepted: 10 s for uvicorn inside a 12 s stop, and a 5 s and a 15 s request in the test | §9.5; REQ-D1-19; S-314 |
-| cuts-10 | minor | §2.9 | Adapted: the transparency half is changes-04; the DNS TXT half is put to the operator, unapplied | §2.9; REQ-B2-40; S-320, S-321 |
+| cuts-10 | minor | §2.9 | Ruled (Q-91): the transparency half is changes-04; for the DNS TXT half, an email from the outlet's own domain that passes DMARC suffices for every scope, with no written confirmation and no DNS record | §2.9, §8.10; REQ-B2-22, REQ-B2-40, REQ-C6-28; S-320, S-321 |
 | cuts-11 | minor | §9.9 | Accepted: RB-1 runs the probe when the release changes the Caddyfile or the proxy digest | §9.9, §9.13 |
 | cuts-12 | minor | §8.10, §8.12 | Accepted: `outlet flag --request`, checked like a suppression command's reference, from M4b.4 | §8.10, §8.12 |
 | cuts-13 | minor | §8.12 | Accepted: the `--mirror-later` clause leaves; REQ-C1-17 holds it | REQ-C6-31 |
 | cuts-14 | minor | §3.11.1 | Accepted: the gate's applications write no record, and a deletion is §8.11's steps 1 to 3 | §3.11.1 |
 | cuts-15 | minor | §3.2 | Adapted: two comments of 0001 and its hash; of the notes named only REQ-D1-16's changes | §3.2; 17_F2 |
 | cuts-16 | minor | §3.11.3 | Accepted: the copy chosen is one whose dump exists and matches; the manifest names its objects | §3.11.3; REQ-D1-22 |
-| cuts-17 | minor | §2.10, §2.12, §8.11 | Adapted: a retention row, a processor behind a placeholder and its disclosure; the period is a default the operator confirms | §2.10, §2.12, §2.14, §8.10, §8.11, §9.14, §11.8; REQ-B2-25 |
+| cuts-17 | minor | §2.10, §2.12, §8.11 | Ruled (Q-93): a retention row, a processor behind a placeholder and its disclosure; the operator accepted the 3-year period and the provider named on the privacy page, supplied at H13 | §2.10, §2.12, §2.14, §8.10, §8.11, §9.14, §11.8; REQ-B2-25 |
 | changes-01 | major | §5.12.2 | Adapted: the generator is specified and reports its match counts; the dense leg runs at three values of C; body lengths are cited from 07_C2 F11, where they stand | §5.12.2 |
-| changes-02 | minor | §8.5 | Deferred: as cuts-07, with the recommendation to restore the throttles unless the question's option text named them | S-319 |
+| changes-02 | minor | §8.5 | Accepted: as cuts-07; the option text did not name the throttles, so they are restored | §8.5, §10.5; S-319 |
 | changes-03 | major | §11.9 | Accepted: the gate row has one number, and the operator's acceptance is in the bullet | §11.9 |
 | changes-04 | minor | §2.9 | Accepted: REQ-B2-40 stands as a MAY at M4b | §2.9, §8.10, §11.1, §11.2, §11.10; REQ-B2-40; S-321, S-328 |
 | changes-05 | minor | §10.5 | Adapted: the stopped VM's bill is an input and `output.md` prints three more cases; the ruled figures stay, with $100.61 explained against an unrounded $100.60 | §10.1, §10.5; worksheet |
@@ -10410,6 +10465,14 @@ Severity is the second reader's where it differs.
 | changes-09 | minor | §5.12 | Adapted: S-324 states that it amends S-304 for this measurement only; S-137 and S-323 stand | S-324 |
 | changes-10 | minor | Appendix A | Accepted: three index notes | REQ-B2-36, REQ-C6-17, REQ-D1-16 |
 | changes-11 | minor | §9.9 | Adapted: the operator's account id joins the deployer's claims; no check of other workflows | §9.9; REQ-D1-17 |
+| o3c-01 | major | §3.11.1 | Accepted: `ai-output purge` writes a `purge_output` record, which the gate applies by deleting the document's summary unless it was generated later; seven operations | §2.9, §3.11.1, §8.12, §9.10; REQ-C1-17, REQ-C1-18; S-309, S-311 |
+| o3c-02 | minor | §2.3, §8.12 | Adapted: a restricting `policy set` takes the audited `--mirror-later`, and so do `outlet flag` and `ai-output purge` | §2.3, §2.9, §3.11.1, §8.12; REQ-C1-17 |
+| o3c-03 | minor | §2.3 | Adapted: a lower `verbatim_guard_k` is restricting; a lower `window_days` is stated as a capacity change that writes no record | §2.3, §3.11.1, §8.12; REQ-C1-17; S-311 |
+| o3c-04 | minor | §2.3, §3.11.1 | Accepted: the gate calls the command's write function without the ruling check or a record; the RPO row and two drill cases | §2.3, §3.2, §3.11.1, §9.10; REQ-C1-18; cuts-06 |
+| o3c-05 | minor | §2.9 | Accepted: `legal add` holds a request without a DMARC pass; a command that cites it is refused | REQ-B2-22 |
+| o3c-06 | minor | §2.9, §8.10 | Accepted: `legal add` prints the due reply, `legal replied` records it once, RB-12's text is tested; `/legal` reworded | §2.9, §8.10, §8.12; REQ-B2-21 |
+| o3c-07 | minor | §8.5 | Accepted: the acceptance covers every L2 throttle | REQ-C6-17 |
+| o3c-08 | minor | §0.3, §0.5 | Accepted: the ranges read Q-1 to Q-93, the B.19 line names the later amendments, and the part headers name the rulings they now cite | the status block, §0.3, §0.5; the headers of Parts 03, 09 and 11 |
 
 ## Appendix F — superset proof
 

@@ -1,9 +1,9 @@
 # Part 09 — Edge, deployment and operations
 
 This part states how the one VM is built, exposed, deployed, watched, backed up, upgraded and repaired. Sources: 12_D1
-and 16_F1, amended by 17_F2, 18_F3 and 15_E1 and by Q-77, Q-79, Q-81 and Q-86. "O1" marks a point no note settles,
-decided by the synthesis; "O2" one decided by the review. A value is measured, documented, derived or assumed where it
-says so; any other is a design choice.
+and 16_F1, amended by 17_F2, 18_F3 and 15_E1 and by Q-77, Q-79, Q-81, Q-86, Q-90 and Q-92. "O1" marks a point no note
+settles, decided by the synthesis; "O2" one decided by the review. A value is measured, documented, derived or assumed
+where it says so; any other is a design choice.
 
 | Term | Meaning |
 |---|---|
@@ -55,8 +55,9 @@ No staging environment exists; the local Compose stack and the drill VM take its
 - **Storage from containers (O1).** Containers cannot reach the metadata server (§9.4) and no key exists, yet the safety
   records and the restore gate (Part 03 §3.11) use Cloud Storage from containers. `es-gcp-token` therefore mints a
   one-hour token for `es-app@` by impersonation and writes it to `/run/es/gcp/token` (tmpfs, mounted read-only in `api`,
-  where `es-admin` also runs, the worker and migrate). A stale token makes an upload fail, which fails the revocation or
-  suppression that needed it (unless the operator repeats it with `--mirror-later`, Part 08 §8.12) and raises the alert.
+  where `es-admin` also runs, the worker and migrate). A stale token makes an upload fail, which fails the revocation,
+  suppression or other restriction that needed it (unless the operator repeats it with `--mirror-later`, Part 08 §8.12)
+  and raises the alert.
 - **Create and read, never delete (O1).** 12_D1 gave `es-vm@` create rights only; the restore gate, the dump-age check
   and `es-restore` also read. Neither account can delete or overwrite in the backup bucket.
 - **One replaceable object (O1).** Replacing an object needs delete rights, so `es-capper@` holds create and delete
@@ -608,7 +609,7 @@ because lifecycle runs asynchronously). Grants are in §9.1.
 
 | Path | RPO | RTO (estimates, unmeasured until the first drill) |
 |---|---|---|
-| Restore on the same VM | corpus ≤ 4 h and re-derivable; user state and the spend ledger ≤ 1 h (Q-81, Q-86); suppressions, key revocations, account deletions, bans and outlet tightenings 0, except one committed with `--mirror-later`, or a suspension, until its record is uploaded (O2) | ≤ 1 h |
+| Restore on the same VM | corpus ≤ 4 h and re-derivable; user state and the spend ledger ≤ 1 h (Q-81, Q-86); suppressions, AI-output purges, key revocations, account deletions, bans, outlet tightenings and restricting policy changes 0, except one committed with `--mirror-later`, or a suspension, until its record is uploaded (O2) | ≤ 1 h |
 | Rebuild the VM from IaC and a snapshot | same | ≤ 3 h |
 | Cold path | user state ≤ 1 h; safety records 0; corpus re-derived | search back ≤ 6 h; the window refills in about 2 days |
 
@@ -710,14 +711,14 @@ are mounted read-only in the 19 container.
 
 Runbooks are `ops/runbook/RB-01.md` to `RB-13.md` and `RB-C6-1.md`, each with Trigger, Steps and Verify. The operator is
 the only responder. "Maintenance" means `api` stopped, so the proxy gives its static 503. RB-12 carries the written
-intake checklists of Part 02 §2.9.
+intake checklists of Part 02 §2.9 and its one reply template.
 
 | Id and trigger | Steps | Verify |
 |---|---|---|
 | **RB-1 Deploy**: a merged change | start `deploy.yml` with the commit, at a quiet hour; wait for `deploy.applied`; on `deploy.failed` read the job's log, then start `rollback` (RB-2) or fix forward | `deploy.applied`; `/healthz` shows the digest; A1 stays quiet; the probe, when the release changes the Caddyfile or the proxy digest |
 | **RB-2 Roll back**: a bad release | start `deploy.yml` with `rollback` and one of the last five applied commits. If a migration damaged data: maintenance, stop the stack, swap `es-data` for a disk from `predeploy-<sha>` (RB-4, with the previous release's images, so that `migrate --migrate-only` leaves the old schema and `es-restore` takes the copy made before the migration), then `rollback`. The gate refuses a record that the old schema cannot hold (Part 03 §3.11): then fix forward | `deploy.applied`; the gate's log |
 | **RB-3 Incident**: A1–A6 or a report | acknowledge; `/healthz` by public name and on the VM over IAP SSH; errors of the last 30 min; classify: edge (DNS, certificate, host firewall, Caddy, flood), VM, database, vendor. Abuse: `es-edge status` (top sources by connections and bytes), `block`, `es-deny-incident`, ban the account; if distributed, `signup pause`, then `shut`; record bytes and cost; write an incident note (time, cause, fix, follow-up) | `/healthz` 200; counters back to normal |
-| **RB-4 Restore on the same VM**: data disk lost or corrupt | stop `es-userstate-dump.timer` and the stack; make a disk from the newest good snapshot, never one older than 11 days (safety records are read for 12; older means the cold path); attach it as `es-data`; delete the old disk within 13 days; start `db`; `migrate --migrate-only`; `es-restore` (Part 03 §3.11.3); start the rest (the gate applies the safety records), and the timer last. If the gate stops on a bad object, delete that object with the operator's own credentials and start again. Repeat what the last hour lost and the operator knows of: lifts, policy values, legal requests | a known suppression gives 404; a revoked test key gives 401; the watermark has not dropped; the month's Claude and Voyage spend compared with the vendors' reports and `committed` raised to them (Part 06 §6.13) |
+| **RB-4 Restore on the same VM**: data disk lost or corrupt | stop `es-userstate-dump.timer` and the stack; make a disk from the newest good snapshot, never one older than 11 days (safety records are read for 12; older means the cold path); attach it as `es-data`; delete the old disk within 13 days; start `db`; `migrate --migrate-only`; `es-restore` (Part 03 §3.11.3); start the rest (the gate applies the safety records), and the timer last. If the gate stops on a bad object, delete that object with the operator's own credentials and start again. Repeat what the last hour lost and the operator knows of: lifts and other loosening (Q-90), policy values, legal requests | a known suppression gives 404; a revoked test key gives 401; the watermark has not dropped; the month's Claude and Voyage spend compared with the vendors' reports and `committed` raised to them (Part 06 §6.13) |
 | **RB-5 Restore drill**: monthly | newest snapshot to `es-drill-data`; `es-drill` as §9.10, `ES_MODE=drill`; time the gate; delete VM and disk; record duration and result; delete intake mail past Part 02 §2.12's period. Quarterly also the cold path: newest `userstate/` plus a one-day CC-NEWS re-ingest. A real cold path first moves the budget (Part 10 §10.4) | RB-4's checks; the recorded times against §9.10; the monitor count and a non-default `window_days` after the cold path |
 | **RB-6 Key leak**: a secret exposed | *Anthropic, Voyage:* revoke at the vendor first; new version; `systemctl reload es-secrets`; restart api and worker; disable the old version; read vendor usage. *GitHub:* regenerate, same path. *`es-app-keys`:* by member (§9.8); a session leak is `DELETE FROM console_sessions`. *`es-db`:* `ALTER ROLE … PASSWORD`, new version, restart. *TLS key:* stop `proxy`, remove the host's files under `/var/lib/es/caddy`, start (one issuance), revoke the old certificate. *User key:* console or `es-admin key revoke`; while the bucket is unreachable, `account suspend` at once (it commits without its upload), then `key revoke --mirror-later`. *GCP identity:* disable the account, read the audit logs, rotate what it could read | the old credential fails; the probe passes |
 | **RB-7 Budget**: `llm_month` 100%, a vendor limit, `capper.stopped`, `egress-shut` | *LLM:* 503s are already served; find top accounts; tighten or ban; raising a cap is an operator ruling against K6. *GCP stop:* find the line in billing, remove the cause, start the VM. *Egress:* find the source, block it, `resume --ceiling`. Record each. Never automate a restart | `/healthz` 200; the cause is named in the note |
@@ -725,7 +726,7 @@ intake checklists of Part 02 §2.9.
 | **RB-9 Postgres major**: §9.12's trigger | build the new `db` image; rehearse on a drill VM (the two queries, the search replay of Part 10 §10.14); maintenance; stop api and worker; `predeploy-pg<major>` snapshot (the sweep deletes it); stop `db` cleanly; `initdb` with the same locale and checksums, `pg_upgrade --check`, `--link`; start; analyze; deploy the new digest; reopen. Before reopening, roll back by the snapshot; after, fix forward; delete the old cluster at 7 days | the two queries match; replay ≥ 99% identical ids, nDCG@10 within 0.005 |
 | **RB-10 OS, Docker, host files**: monthly, an advisory, or a mismatch in `deploy.applied` | unhold, upgrade, re-hold Docker; install host files from the applied release; reboot in the Sunday window, or now if critical | `/healthz`; the probe; `es-edge.service` active; table, sysctls and shaper loaded |
 | **RB-11 DNS and edge**: renewal failing, zone change | check DNS, CAA, 443 from outside and Caddy's log; try the staging CA; never loop on production. Last resort: publish port 80 for HTTP-01, then reverse it. Zone change: re-add the three records | probe checks 1 to 5 |
-| **RB-12 Takedown**: a notice by email (Part 02 §2.9) | the checklist of its kind, then `es-admin legal add`; the operator procedure and deadlines of Part 02 §2.8 and §2.9, with the admin command; if it fails on the upload, repeat it with `--mirror-later` | within 60 s: 404, absent from search and similar, summary gone |
+| **RB-12 Takedown**: a notice by email (Part 02 §2.9) | the checklist of its kind, then `es-admin legal add`; the operator procedure and deadlines of Part 02 §2.8 and §2.9, with the admin command; if it fails on the upload, repeat it with `--mirror-later`. A DMCA notice in `needs_info` that carries elements (ii) to (iv) gets the fixed reply template of Part 02 §2.9, once, sent by hand from the intake mailbox; no other mail is sent, and nothing sends mail automatically (Q-92) | within 60 s: 404, absent from search and similar, summary gone |
 | **RB-13 Attacking address** | confirm in `es-edge status` and the request log; `es-edge block`; `es-deny-incident` if it returns; remove at 30 days; unblock and note a false positive | `d_block` rises; `/healthz` stays up |
 | **RB-C6-1 Sign-up wave** | `signup pause`; lower the global budget; `es-edge block` the source /24s; raise the age gate if it persists; terminate the farm accounts (Part 08 §8.12) | sign-up rate back under its alert |
 

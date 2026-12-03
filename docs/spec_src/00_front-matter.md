@@ -2,7 +2,7 @@
 
 - **Status:** Draft for operator review · 2026-12-02
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
-- **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-88
+- **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-93
   of [research-ledger.md](research-ledger.md), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
@@ -100,15 +100,16 @@ Appendix B holds every ruling. These shape the whole document:
 | Q-74 | How many monitors may an account store? | 20 in every state together |
 | Q-77 | Who deploys? | The operator starts every deploy and rollback; credentials are bound to that workflow on `main` |
 | Q-80, Q-87, Q-88 | What do the finest gates count? | Confirmed sentences that the operator reads; a failed last funded run, or ρ under 0.97 after tuning, goes to the operator |
-| Q-81, Q-86 | What does the launch leave out? | Zero-downtime deploys, web forms for legal notices, dedup step 3, and the real-time copy of user state with the extra edge tools. What protects a person or a publisher is still saved at once |
+| Q-81, Q-86, Q-89, Q-90 | What does the launch leave out? | Zero-downtime deploys, web forms for legal notices, dedup step 3, and the real-time copy of user state with the extra edge tools, kept although they save no ticket. What protects a person or a publisher, every change that restricts content included, is still saved at once |
 | Q-82, Q-83 | Ticket size; evaluation programme | Balanced tickets with the full tail; the programme is not shrunk |
 | Q-84, Q-85 | Further cuts offered | Unanswered: nothing is applied |
+| Q-91, Q-92 | How are legal demands proved and answered? | By email: an email from the outlet's own domain that passes DMARC proves a publisher request of any scope; the one outbound mail is a fixed reply to an incomplete DMCA notice |
 | Q-62, S-36 to S-54 | Schema conflicts | 0001 as 17_F2 wrote and amended it |
 | S-43 | Stored expiry or a query-time window | No stored expiry; `search_window()` reads `window_days` |
 | S-75, S-76 | Refusal fallback; Ask deadline | Off (Q-52); 90 s |
 | S-111 to S-274 | Conflicts met while the parts were written | Appendix B, B.9 to B.17 |
 | S-275 to S-308 | Decided in review | Appendix B, B.18 |
-| S-309 to S-329 | Decided while folding Q-77 to Q-88 | Appendix B, B.19 |
+| S-309 to S-329 | Decided while folding Q-77 to Q-88; some rows amended by Q-89 to Q-93 and the coordinator's throttle restore | Appendix B, B.19 |
 
 ### 0.4 The product in short
 
@@ -154,9 +155,9 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-88, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-93, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
-| Appendix E | review dispositions: 108 findings (80 of O2, 28 of O3) |
+| Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |
 | Appendix F | superset proof against the outline trace |
 | Appendix G | open measurements, and assumptions the build verifies |

@@ -2,8 +2,8 @@
 
 This part fixes the order of the build, how each step is proved, what only the operator can do, the three gates, and
 what happens after launch when a limit is reached. Base note: 15_E1, amended by 16_F1 (D1, D9 to D12), 17_F2 (F1) and
-18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70, Q-71, Q-76 to Q-83 and Q-86
-to Q-88. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
+18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70, Q-71, Q-76 to Q-83, Q-86
+to Q-88 and Q-93. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
 
 **Owned here:** the stages, the seams, the repository layout with its import and clock rules, the test layers, fixture
 classes and fakes, the contract-test and canary rules, the CI jobs, migration ownership, the HUMAN rows, GATE-G1 to
@@ -509,7 +509,7 @@ the claim: never a failure, never an invented pass. M1.9 without H3, for example
 | H8 | the GCP project on Episteme's billing account with budget rights | HP-4; Q-25 | M4c.1 | before M4c.1; creating the project early costs nothing |
 | H11 | secret versions: the product Anthropic key (workspace limit $22), the Voyage production key, the GitHub OAuth apps (Part 08 §8.1), `es-app-keys`, `es-db` | HP-7, HP-C6-1 | H18 | M4c |
 | H12 | the alert role address and the Cloud Monitoring app | HP-11; Q-47 | H18 | M4c |
-| H13 | Episteme's entity and DMCA agent registered with alternate names, the registration date in configuration; legal, privacy and abuse addresses (mail to the legal one is the notice intake, Q-81) and the provider that receives their mail; governing law. Values stay outside the repository (Part 08 §8.10) | HP-9, HP-C6-2; Q-39 | GATE-G3 (REQ-C6-27, B2-23) | during M4b |
+| H13 | Episteme's entity and DMCA agent registered with alternate names, the registration date in configuration; legal, privacy and abuse addresses (mail to the legal one is the notice intake, Q-81) and the provider that receives their mail, which the privacy page names (Q-93); governing law. Values stay outside the repository (Part 08 §8.10) | HP-9, HP-C6-2; Q-39, Q-93 | GATE-G3 (REQ-C6-27, B2-23) | during M4b |
 | H14 | approve the rendered Terms, Acceptable Use and Privacy texts and set their effective dates | HP-14; Q-40 | GATE-G3 | after M4b.4 |
 | H15 | find the zone's host, add the three records of Part 09 §9.3, note them in Episteme's DNS plan, accept the certificate authority's subscriber agreement | HP-3, HP-F1-1 | H18 (first proxy start); GATE-G3 | before H18 |
 | H17 | GitHub secret-scanning enrolment; the feature stays behind its flag until then | HP-C6-3 | nothing | after launch, optional |

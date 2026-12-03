@@ -132,9 +132,17 @@ Volatile state lives in `instance_state` (Part 03 §3.2).
 
 The audited operator command (Part 08 §8.12) validates the key, its type and its range. In one transaction it updates
 the value, `version + 1`, `changed_by` and `changed_at`, and inserts the `audit_log` row with the old and new values
-and the reason. A change of `verbatim_guard_k` also inserts the new `guard` version row. Nothing else writes the table
-after seeding from `config/policy_defaults.toml` (Part 03 §3.2). The keys are read at request time. The other periods
-of §2.12 are reviewed code or infrastructure configuration; a change to one also changes the privacy text.
+and the reason. A change of `verbatim_guard_k` also inserts the new `guard` version row. A change that restricts what
+is shown, the global switch-off (`display_publisher_description` set to false), a lower `blurb_cap_chars` or a lower
+`verbatim_guard_k` (a stricter guard, §2.2), also saves a `restrict_policy` safety record from M4c, and a failed
+upload fails the command unless the operator repeats it with the audited `--mirror-later` (Part 03 §3.11.1, Part 08
+§8.12; Q-90). Switching the blurb on, raising the cap or `verbatim_guard_k`, and a change to any other key wait for the
+hourly copy. A lower `window_days` is among them: it is a capacity change (RB-8) that protects no person or publisher
+(Q-86, O2). Nothing else writes the table after seeding from `config/policy_defaults.toml` (Part 03 §3.2): the restore
+gate applies a `restrict_policy` record by calling this command's write function, without the ruling check and without
+a safety record, so that function stays the switch's only writer (REQ-E1-17). The keys are read at request time. The
+other periods of §2.12 are reviewed code or infrastructure configuration; a change to one also changes the privacy
+text.
 
 ## 2.4 Outlet registry, scope, admission policy
 
@@ -345,13 +353,14 @@ direction and raises `ops.alert`. A restore re-applies every suppression before 
 
 **Intake is email** (Q-81, Q-86). `/legal` publishes the designated agent, the addresses and what a demand must contain
 (Part 08 §8.10). There is no web form and no machine check of domain control. The operator reads each demand against the
-checklist of its kind, below, and enters it with `es-admin legal add`, as one `legal_requests` row. The checklists are a
-written page of the runbook (Part 09 §9.13, RB-12); `statements` and `verification` record the answers.
+checklist of its kind, below, and enters it with `es-admin legal add`, as one `legal_requests` row. The checklists and
+the reply template below are a written page of the runbook (Part 09 §9.13, RB-12); `statements` and `verification`
+record the answers. Nothing in the service sends mail (Q-91, Q-92).
 
 | `kind` | Accepted from | Checklist | Effects available |
 |---|---|---|---|
 | `dmca_notice` | anyone | the six elements below | `remove`, only for the URLs the notice lists |
-| `publisher_request` | an email from the outlet's domain that passes DMARC, for single URLs; for a path prefix, a host or `crawl_blocked`, also a written confirmation through a contact that the outlet itself publishes (O2) | `verification` records method, domain, time and the DMARC result | `remove`, `ai_off` or `blurb_off` by URL; with the confirmation also by path prefix or host, and `crawl_blocked` for the outlet |
+| `publisher_request` | an email from the outlet's own domain that passes DMARC, for every scope (Q-91) | `verification` records method, domain, time and the DMARC result | `remove`, `ai_off` or `blurb_off` by URL, path prefix or host, and `crawl_blocked` for the outlet, inside that domain |
 | `privacy_request` | a person named in an article, or their representative | case by case: personal contact data, minors, sealed records and similar; product policy | `remove` |
 | `ai_output_report` | anyone | the operator reads the output and its sources | purge the summary; `ai_off` on the document; `summary_disabled` on the outlet |
 | `other` | anyone (a legal order included) | operator | any |
@@ -360,19 +369,40 @@ A DMCA notice needs all six elements of §512(c)(3)(A), kept in `statements`: (i
 work; (iii) the material, with enough information to locate it; (iv) contact information; (v) a good-faith statement;
 (vi) a statement of accuracy under penalty of perjury and of authority to act.
 
+**The one reply** (Q-92). A DMCA notice that lacks an element but carries (ii), (iii) and (iv) gets one reply, sent
+promptly by the operator by hand from the intake mailbox: without that attempt to contact the sender, §512(c)(3)(B)(ii),
+as §512(d) applies it, would let the incomplete notice count toward knowledge of the material. The reply is this fixed
+text, with only the bracketed parts filled in; RB-12 carries the same text. `es-admin legal add` prints when it is due,
+and `legal replied` records when it was sent (Part 08 §8.10). It is the only outbound mail: no demand is acknowledged,
+no decision is announced, and a publisher request gets no reply (Q-91).
+
+```text
+Subject: Your notice <request id>: elements missing
+
+We received your notice on <date received, UTC>. It does not contain every element that 17 U.S.C. §512(c)(3)(A)
+requires. Missing:
+
+<one line for each missing element, in the words of the list (i) to (vi) on our legal page>
+
+To complete it, reply to this message with the missing elements. We take no action on the notice until then.
+
+<the designated agent's name>, designated agent for <the legal entity>
+```
+
 **States** (`closed_at` is set exactly in `closed`; transitions O1):
 
 | From | To | When |
 |---|---|---|
 | — | `received` | intake |
-| `received` | `needs_info` | any element or proof is missing; if (ii) to (iv) are present the operator contacts the sender |
+| `received` | `needs_info` | any element or proof is missing; a DMCA notice with (ii) to (iv) present gets the one reply above, and nothing else is sent |
 | `needs_info` | `received` | the missing part arrives |
 | `received`, `needs_info` | `accepted` or `rejected` | an operator decision; nothing is automatic, because false notices are an abuse channel |
 | `accepted` | `closed` | the suppressions are applied and their ids stored in `suppression_ids` |
-| `rejected` | `closed` | the sender is told |
+| `rejected` | `closed` | the decision is recorded; the sender is not told (Q-92) |
 
-Targets (policy): acknowledge within 2 business days; apply a valid notice within 1 business day; effective on every
-path within 60 s of the operator's command. A suppression covers only what the demand lists.
+Targets (policy): enter a demand, and send its reply if it gets one, within 2 business days; apply a valid notice within
+1 business day; effective on every path within 60 s of the operator's command. A suppression covers only what the
+demand lists.
 
 **The designated agent** is Episteme's, under Episteme's legal entity (Q-39), with the alternate names
 `episteme-search`, `search.episteme.live` and `episteme.live`. The Copyright Office charges $6 per designation and it
@@ -380,10 +410,12 @@ lasts three years (documented, 05_B2 F2). Registration is a human prerequisite (
 date is configuration; an ops check alerts 60 days before expiry (Part 09 §9.11). The street address stays outside the
 repository. Repeat infringers are covered by a terms clause (§2.14) and account termination (Part 08 §8.12).
 
-**AI-output reports.** The operator command that purges an output deletes the `summaries` row and can add a
-document-scope `ai_off` suppression with basis `policy`, or set `outlets.summary_disabled`, which re-resolves the
-outlet's documents (§2.5). 0001 has no document-level `summary_disabled`; the suppression is that switch. A report on
-an Ask answer leads to the same switches on its sources.
+**AI-output reports.** The operator command that purges an output deletes the `summaries` row and, in the same
+transaction from M4c, saves a `purge_output` safety record, so that a restore does not bring the summary back; a failed
+upload fails the command unless the operator repeats it with `--mirror-later` (Part 03 §3.11.1, Part 08 §8.12; Q-90).
+It can add a document-scope `ai_off` suppression with basis `policy`, or set `outlets.summary_disabled`, which
+re-resolves the outlet's documents (§2.5). 0001 has no document-level `summary_disabled`; the suppression is that
+switch. A report on an Ask answer leads to the same switches on its sources.
 
 **Audit.** `audit_log` is append-only, like `suppressions`. `new_value` carries the reason. Rows hold ids and hashes,
 never URLs of suppressed documents or article text.
@@ -422,7 +454,7 @@ the setting at each release.
 | Google Cloud Platform | hosts the service: disks, snapshots, backups, logs |
 | GitHub | the sign-in exchange (§2.11); source code and CI. The CI cache holds evaluation copies of article text (§2.12), never user data |
 | Let's Encrypt | the hostname only; certificates are public |
-| the provider of the intake mailboxes (`{{MAIL_PROVIDER}}`, Part 08 §8.10) | the intake mail of §2.9 and the operator's replies |
+| the provider of the intake mailboxes (`{{MAIL_PROVIDER}}`, Part 08 §8.10; named on the privacy page, Q-93) | the intake mail of §2.9 and the operator's template replies |
 | Common Crawl | anonymous ranged reads |
 | a monitor's webhook URL | match payloads of `DocumentCard` objects, for the account that asked; never the monitor's query or name |
 
@@ -483,7 +515,7 @@ is defined in Part 03 §3.5.
 | Suppressions | while active; a lifted row 3 years † | monthly job under the retention flag |
 | `audit_log` | 3 years † | same |
 | `legal_requests` with requester contact details | 3 years † after close | monthly |
-| Intake mail (§2.9), in the operator's mailbox | 3 years † after the request closes | the operator, monthly (RB-5) |
+| Intake mail (§2.9), in the operator's mailbox | 3 years † after the request closes (Q-93) | the operator, monthly (RB-5) |
 | Account, keys (hashes), monitors | while they exist | user action, account deletion |
 | Console sessions; rate-limit rows | 8 h; 48 h idle | every 15 minutes; hourly |
 | `banned_identities` (keyed hash) | 12 months † for abuse; until 00:00 UTC for a deletion | hourly |
@@ -612,8 +644,8 @@ a courtesy (05_B2 F1), and explain how a publisher blocks CCBot. This service ha
 | REQ-B2-18 | MUST | M1 | Suppressions are append-only records with §2.8's scope, effect, basis and audit fields. A lift is a new record naming the ids it lifts. The only change to a stored row is §2.7's audited pointer erase. | A schema test; an update or delete of a suppression row is refused outside the retention job and the erase; 17_F2 section 8's erase cases. | 05_B2 D7; Q-73; §2.7, §2.8 |
 | REQ-B2-19 | MUST | M1 | Suppressions are applied inside every candidate query before its top-k cut, and re-checked at hydration and on every cache read, on every path (search, documents, similar, Answer, summaries, Monitors, MCP). A suppressed document answers exactly like an unknown id, and HTTP 451 is never used. | A property test with random suppressions across all paths that exist at the stage. A response-shape diff between suppressed and unknown shows nothing. A suppression committed while an ingest batch is open leaves no listable document in its scope. | 05_B2 D7; S-20; §2.8 |
 | REQ-B2-20 | MUST | M1 | Within 24 h of a `remove` suppression taking effect, the document's body, vectors, description, summary and its row are deleted, and an idempotency record that cites it is refused on replay and lapses (§2.8). Only the hashed scope key, effect, basis and, except for `privacy_request` and `legal_order`, the WARC location remain, and they block re-ingest. | A purge drill: content is absent after the job, the remaining fields match the basis, and re-ingesting the same WARC record is refused. | 05_B2 D7; 17_F2; Q-69; §2.8 |
-| REQ-B2-21 | MUST | M4b | Notices arrive by email and are entered with `es-admin legal add` against the written checklist of §2.9: the command records the request and the six elements of §512(c)(3)(A), holds an incomplete notice in `needs_info`, and requires an operator decision. A decided suppression applies on every path within 60 s of the command. | A command test with and without each element; a timing test. | 05_B2 D7, D8; Q-81, Q-86; §2.9 |
-| REQ-B2-22 | MUST | M4b | A publisher can request `remove`, `ai_off` or `blurb_off` by email without DMCA formalities: by URL with mail from the domain that passes DMARC; by host or path prefix, and for `crawl_blocked`, with the written confirmation of §2.9's checklist. `es-admin` refuses a scope whose `verification` lacks it. | A command test per method and scope; a request without its proof stays in `needs_info`. | 05_B2 D7; Q-81, Q-86; §2.9 |
+| REQ-B2-21 | MUST | M4b | Notices arrive by email and are entered with `es-admin legal add` against the written checklist of §2.9: the command records the request and the six elements of §512(c)(3)(A), holds an incomplete notice in `needs_info`, and requires an operator decision. For a notice that lacks an element but carries (ii) to (iv), `legal add` prints that the one reply of §2.9 is due and its date, and `legal replied <id>` records in `statements` when it was sent, once. A decided suppression applies on every path within 60 s of the command. | A command test with and without each element: the due reply is printed when only (i), (v) or (vi) is missing and not when (ii), (iii) or (iv) is; `legal replied` is refused a second time and on a request that is not due one. A documentation test that RB-12 holds §2.9's template byte for byte. A timing test. | 05_B2 D7, D8; Q-81, Q-86, Q-92; §2.9 |
+| REQ-B2-22 | MUST | M4b | A publisher can request `remove`, `ai_off` or `blurb_off` by URL, path prefix or host, and `crawl_blocked`, by email without DMCA formalities. For every scope an email from the outlet's own domain that passes DMARC suffices, recorded in `verification`; nothing else is asked for and no mail is sent. `legal add` holds a request without a DMARC pass in `needs_info`; a suppression command or `outlet flag --request` that cites it, or that names a scope outside the domain `verification` records, is refused. | A command test per scope with only the DMARC result recorded; a request whose DMARC result fails stays in `needs_info`; a suppression or flag outside the recorded domain is refused. | 05_B2 D7; Q-81, Q-86, Q-91; §2.9 |
 | REQ-B2-23 | MUST | M4c | The DMCA designated agent is registered with the Copyright Office before public launch, and its registration date is recorded. An alert fires 60 days before the three-year expiry. | A launch checklist item (H13), and an alert test with a clock fixture. | 05_B2 D8; 15_E1 D2; Q-39; §2.9 |
 | REQ-B2-24 | MUST | M4b | The terms of service of §2.14 are published, and sign-up records the version and acceptance time. They include the repeat-infringer, outputs, eligibility and AI-notice clauses; the acceptable-use list is published with them. | A sign-up test asserts the acceptance row; a content checklist on the published pages. | 05_B2 D12; §2.14 |
 | REQ-B2-25 | MUST | M4b | The privacy policy of §2.14 is published, naming every processor (GCP, Anthropic, Voyage, GitHub, the mail provider) and the query-text flows to Voyage and Anthropic, with §2.12's retention periods. It discloses the 24-hour idempotency store, snapshots up to 14 days and the block list up to 30 days, names only the `__Host-` cookies, and states the evaluation-only vendors separately. | A content checklist; a link from sign-in and from the docs. | 05_B2 D12; 16_F1 D12; 18_F3; Q-65; Q-72; §2.14 |

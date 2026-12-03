@@ -2,8 +2,8 @@
 
 This part states which processes run, how the one database is built and kept, and the rules that every other part's code
 follows when it reads, writes, deletes or restores rows. It holds because of rulings Q-22, Q-28, Q-33 to Q-35, Q-41 to
-Q-43, Q-50, Q-51, Q-60 to Q-62, Q-65, Q-69, Q-72, Q-73, Q-78, Q-81 and Q-86. "O1" marks a point that no note settles and
-the synthesis decided; "O2" one that the review, or the fold of its rulings, decided.
+Q-43, Q-50, Q-51, Q-60 to Q-62, Q-65, Q-69, Q-72, Q-73, Q-78, Q-81, Q-86, Q-90 and Q-93. "O1" marks a point that no
+note settles and the synthesis decided; "O2" one that the review, or the fold of its rulings, decided.
 
 **Owned here:** the Compose project, the migrations and roles, `config/policy_defaults.toml`,
 `policy_config.window_days`, the `instance_state` keys `serving_gate` and `ingested_through`, the job kinds and worker
@@ -190,7 +190,8 @@ operator's value is never overwritten. Seeding before a restore loses the operat
 | `signup_open`, `signup_min_github_age_days`, `console_banner`, `terms_version`, `aup_version`, `privacy_version`, `secret_scanning_enabled` | Part 08 | Part 08 |
 | `voyage_training_opt_out_at` | none: absent until the operator records it (Q-41) | Part 02 §2.10 |
 
-Every later change goes through the audited operator command (Part 02 §2.3, Part 08 §8.12).
+Every later change goes through the audited operator command (Part 02 §2.3, Part 08 §8.12); the restore gate applies a
+`restrict_policy` record through that command's write function, without the ruling check or a new record (§3.11.1).
 
 `instance_state` is volatile: it is neither audited nor in the user-state copy.
 
@@ -825,34 +826,45 @@ SELECT purge_documents($ids);
 ## 3.11 Safety records, restore gate and backup set
 
 Corpus rows can be derived again from the archive. User state cannot, so it is copied every hour, and the changes that
-protect a person or a publisher are saved one by one before they commit (Q-81, Q-86). A restore loads the newest copy
-and applies every later safety record. From M0 to M4b the gate runs steps 1, 6 and 7 only.
+protect a person or a publisher are saved one by one before they commit (Q-81, Q-86, Q-90). A restore loads the newest
+copy and applies every later safety record. From M0 to M4b the gate runs steps 1, 6 and 7 only.
 
 ### 3.11.1 Safety records
 
 One application function writes a safety record, in the transaction of the change: it inserts the `ops_journal` row,
-uploads the record, then sets `mirrored_at` and clears `row_image`. No trigger and no background mirror exists.
+uploads the record, then sets `mirrored_at` and clears `row_image`. No trigger and no background mirror exists. Every
+change that restricts content writes one (Q-90): a document is tightened by a suppression, and its summary alone by an
+AI-output purge; an outlet by a registry load or `outlet flag`; and every document at once by a restricting
+`policy_config` change.
 
 | `op` | Written for | `row_image` (cleared once uploaded) | Applied by the gate as |
 |---|---|---|---|
 | `suppress` | every new `suppressions` row that is not a lift, the automatic ones of Part 02 §2.8 included | the row | insert the row if absent, then steps 1 to 4 of §3.6.3, the erase of Q-73 included |
+| `purge_output` | every `ai-output purge` (Part 02 §2.9) | document id | delete that document's `summaries` row unless its `generated_at` is later than the record's time |
 | `revoke_key` | every key revocation (Part 08 §8.3, §8.4) | key id, reason, time | revoke the key if it exists and is live |
 | `delete_account` | every account deletion | account id | steps 1 to 3 of Part 08 §8.11's self-deletion, if the account exists; the ban has its own record |
 | `ban` | a new or extended row of `banned_identities`, and an account suspension (O2) | the row, or the account id and reason | upsert with the later `expires_at`, or suspend the account |
-| `restrict_outlet` | each outlet that a registry load or an operator command tightens (§3.5.2) | outlet id and the tightened columns | set those columns, then §3.5.2's tightening transaction |
+| `restrict_outlet` | each outlet that a registry load or an `outlet flag` command tightens (§3.5.2, Part 02 §2.4) | outlet id and the tightened columns | set those columns, then §3.5.2's tightening transaction |
+| `restrict_policy` | a `policy_config` change that restricts what is shown: the global blurb switch-off (`display_publisher_description` set to false), a lower `blurb_cap_chars` or a lower `verbatim_guard_k` (Q-90; Part 02 §2.3) | the key and its old and new values | the write function of Part 02 §2.3's audited command with the recorded value, without its ruling check, unless the stored one already restricts as much |
 
-- **They only restrict.** A lift, a reinstatement, an unsuspension or a loosened flag writes none. A restore can lose
-  one made since the newest copy; the restriction then stands until the operator repeats it. So no record can loosen
-  anything, whoever wrote it, and a forged one does only what a container with database access can do already.
-- **The gate's applications write no safety record.**
+- **They only restrict.** A lift, a reinstatement, an unsuspension, a loosened flag or a loosened policy value (the
+  blurb switched on, a higher cap or `verbatim_guard_k`) writes none, and neither does a change to any other
+  `policy_config` key, a lower `window_days` included (a capacity change, Part 02 §2.3): these wait for the hourly copy
+  (Q-90). A restore can lose one made since the newest copy; the restriction then stands until the
+  operator repeats it, so a restore errs restrictive. No record can loosen anything, whoever wrote it, and a forged one
+  does only what a container with database access can do already.
+- **The gate's applications write no safety record**, `restrict_policy` included: the gate calls the command's write
+  function, not the command.
 - **The object** is `safety/<seq, 12 digits>-<8 hex digits of the content's SHA-256>.json`, holding `op`, `table_name`,
   `pk`, the image and the time. The hash lets a retry write again without an overwrite right, and keeps two objects with
   one `seq` apart.
 - **A failed upload** rolls the transaction back, and the request or command reports it. An operator may repeat a key
-  revocation or a suppression with the audited `--mirror-later`: it commits, the worker retries the upload, and an alert
-  stands until it is done (RB-6, RB-12). A suspension always behaves that way (O2), because it is the way to stop an
-  account's keys while the bucket is unreachable (Part 08 §8.12). If the upload succeeds and the commit fails, the next
-  start applies the record: it removes or revokes something, so the error is on the safe side.
+  revocation, a suppression, an AI-output purge, an `outlet flag` or a restricting `policy set` with the audited
+  `--mirror-later`: it commits, the worker retries the upload, and an alert stands until it is done (RB-6, RB-12), so
+  the global blurb switch-off still works while the bucket is unreachable (O2). A suspension always behaves that way
+  (O2, Q-93), because it is the way to stop an account's keys while the bucket is unreachable (Part 08 §8.12). If the
+  upload succeeds and the commit fails, the next start applies the record: it removes, revokes or restricts something,
+  so the error is on the safe side.
 - **Kept.** `retention` deletes an uploaded row after 13 days, and the gate reads no object older than 12, so a deleted
   row is never applied again. The image leaves the live table with the upload, so it reaches no disk snapshot, except
   under `--mirror-later`.
@@ -951,10 +963,10 @@ cold path
   the first, the tightened outlet and the deleted account survive, and a session whose account is gone stays until step
   5 deletes it. The whole set with real volumes is the drill of REQ-D1-22.
 - **What a restore can lose** (Q-81, Q-86). Safety records: none, apart from `--mirror-later` ones not yet uploaded.
-  Other user state (accounts, keys created, monitors, policy values, legal requests, lifts and other loosening, usage):
-  at most one hour, as long as the copies run; `userstate-age` alerts at 2 hours (Part 09 §9.11). A restore that goes back
-  over a migration (RB-2) loses what followed the copy made before it. Corpus rows: at most 4 hours, and they are
-  ingested again.
+  Other user state (accounts, keys created, monitors, policy values that restrict nothing, legal requests, lifts and
+  other loosening, usage): at most one hour, as long as the copies run; `userstate-age` alerts at 2 hours (Part 09
+  §9.11). A restore that goes back over a migration (RB-2) loses what followed the copy made before it. Corpus rows: at
+  most 4 hours, and they are ingested again.
 - **Spend.** The ledger can lose at most an hour of calls, so a cap can be passed by what was spent in that hour. Claude
   stays under the vendor's workspace limit ($22, Part 09 §9.2). RB-4 compares the month with the vendor's report and
   raises `committed` (Part 09 §9.13).
@@ -1086,8 +1098,8 @@ Columns: id, level, stage, requirement with every amendment merged, acceptance, 
 | REQ-C1-14 | MUST | M1 | `suppressions` is append-only by trigger. Effects apply in the same transaction. Ingest refuses a suppressed `url_key_hash` or host, and the rights lock of Part 02 §2.8 joins the two. `purge_documents` deletes removed documents within 24 h. | Update and delete are refused, the erase of Q-73 excepted; two sessions: a suppression committed before or after an open ingest batch commits leaves no readable document and no missed `ai_off`; remove-then-read gives 404; re-ingest is refused; after the purge, the row, text, summary and vector are gone. | 06_C1 D13; 17_F2 §4; §3.6 |
 | REQ-C1-15 | MUST | M3 | Claude spend follows §3.9.2: lock in name order, reserve all-or-nothing before dispatch, settle from usage, settle orphans at the reserved amount. | Concurrency at the cap never exceeds it; reservations against settlements show no deadlock; a call reserved at 23:59:59 UTC settles on the day it was reserved; a short count rolls back; a killed call settles as `orphaned`. | 06_C1 D12; §3.9 |
 | REQ-C1-16 | MUST | M3 | Quotas are admitted by a guarded upsert, refunded as Part 08 §8.6 states, and rebuilt nightly from `usage_events` and, for `rerank_daily`, from settled `spend_calls`, within the drift bound of Part 08 §8.6. | Counters rebuilt after a mixed workload, with Ask turns, refused Asks, reranked searches and a search that fails after its rerank settled, equal the live ones; a 4xx without a paid call leaves usage unchanged; counters survive a restart. | 06_C1 D12; 11_C6 D7; S-62, S-63; §3.9 |
-| REQ-C1-17 | MUST | M4c | Suppressions, key revocations, account deletions, bans and suspensions, and outlet tightenings are saved as the safety records of §3.11.1 before they commit; with `--mirror-later`, and for a suspension, a failed upload is retried after the commit instead. Records only restrict. The bucket deletes at 13 days. | One test per `op` and per writer (the registry load, `outlet flag`, each revocation path of Part 08 §8.4, self-deletion, terminate, suspend, an automatic suppression): with the store failing, nothing changes and the command fails; `--mirror-later` and a suspension commit, alert and are uploaded later; a lift writes no record; an uploaded row holds no image. | 06_C1 D15; 11_C6; 12_D1 D11; Q-81, Q-86; §3.11 |
-| REQ-C1-18 | MUST | M4c | `migrate` runs the restore gate of §3.11.2 on every start, including the rebuild of the current day's counters after a restore. The API serves nothing until the gate is open. | A local drill: copy the data directory, then make a user-state copy, a suppression, a revocation, an account deletion, a ban, an outlet tightening and new ingest; restore the copy, run `es-restore` and start. The removed document is 404, the revoked key 401, the account absent with its `quota_counters` rows, the outlet's documents denied (`ai_input`, with their summaries gone), the watermark not lower than before, and today's counters equal the ledger's. Further cases: the copy taken before and after each change, a `rights_class` tightening included; the copy's timer fires before `es-restore` (it writes nothing, and the load still happens); two objects with one `seq` (both are applied); a lift older than the copy is not undone by the suppression it lifts; a start without `es-restore` stays closed, with `serving_gate` closed; a session ended after the copy; a record whose column the schema lacks (the gate stays closed); a record uploaded without a commit (applied). | 06_C1 D15; 11_C6 D7; Q-81, Q-86; §3.11 |
+| REQ-C1-17 | MUST | M4c | Suppressions, key revocations, account deletions, bans and suspensions, and every other change that restricts content (an AI-output purge, an outlet tightened, the global blurb switch-off, a lower blurb cap or `verbatim_guard_k`) are saved as the safety records of §3.11.1 before they commit; with `--mirror-later`, and for a suspension, a failed upload is retried after the commit instead. Records only restrict; loosening waits for the hourly copy. The bucket deletes at 13 days. | One test per `op` and per writer (the registry load, `outlet flag`, `policy set` for the switch-off, a lower cap and a lower `verbatim_guard_k`, `ai-output purge`, each revocation path of Part 08 §8.4, self-deletion, terminate, suspend, an automatic suppression): with the store failing, nothing changes and the command fails; `--mirror-later` (on a revocation, a suppression, a purge, `outlet flag` and a restricting `policy set`) and a suspension commit, alert and are uploaded later; a lift, a cleared flag, the blurb switched on, a higher cap or `verbatim_guard_k` and a lower `window_days` write no record; an uploaded row holds no image. | 06_C1 D15; 11_C6; 12_D1 D11; Q-81, Q-86, Q-90, Q-93; §3.11 |
+| REQ-C1-18 | MUST | M4c | `migrate` runs the restore gate of §3.11.2 on every start, including the rebuild of the current day's counters after a restore. The API serves nothing until the gate is open. | A local drill: copy the data directory, then make a user-state copy, a suppression, a revocation, an account deletion, a ban, an outlet tightening and new ingest; restore the copy, run `es-restore` and start. The removed document is 404, the revoked key 401, the account absent with its `quota_counters` rows, the outlet's documents denied (`ai_input`, with their summaries gone), the watermark not lower than before, and today's counters equal the ledger's. Further cases: the copy taken before and after each change, a `rights_class` tightening included; the copy's timer fires before `es-restore` (it writes nothing, and the load still happens); a blurb switch-off after a copy that holds the switch on (it is off after the restore, Q-90); a blurb cap lowered after the copy (it is lower after the restore); a `restrict_policy` record of cap 100 over a stored 50 (50 stays); a summary purged after the snapshot (it is absent after the restore); two objects with one `seq` (both are applied); a lift older than the copy is not undone by the suppression it lifts; a start without `es-restore` stays closed, with `serving_gate` closed; a session ended after the copy; a record whose column the schema lacks (the gate stays closed); a record uploaded without a commit (applied). | 06_C1 D15; 11_C6 D7; Q-81, Q-86, Q-90; §3.11 |
 | REQ-C1-19 | MUST | M4c | One data disk holds the cluster, WAL included. It is snapshotted on a schedule (default 4 h) kept ≤ 14 days, and a restore is rehearsed monthly. | The Part 09 runbook entry, and a drill record with the restore time. | 06_C1 D15; 12_D1 D11; §3.11 |
 | REQ-C1-20 | MUST | M0 | Sources implement the `DocumentSource` of §3.12 and emit `Observation` or `Tombstone`. The cursor commits with its unit; `apply` is idempotent on `(adapter_id, origin_ref)`. | One contract suite runs the CC-NEWS adapter on a recorded WARC and a fake change-feed adapter: equal observations give identical rows, and redelivery changes nothing. | 06_C1 D16; 15_E1 D2; §3.12 |
 | REQ-C1-21 | MUST | M0 | E-1 to E-5 (§3.12) are Episteme-owned graduation items. Adapter 2 stays disabled until E-2 and E-5 exist. | Part 11 §11.12 lists them; a configuration test refuses to enable adapter 2 without E-2's contract version and E-5's fixture hash (REQ-E1-15). | 06_C1 D16; 15_E1 D2, D16; §3.12 |

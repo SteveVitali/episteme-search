@@ -293,7 +293,7 @@ signup_global_burst = 60
 | GCP budget; capper stop; workspace limit | $64; $76.80; $22 | derived; Q-46 | 09 §9.2 |
 | L1a connections | per IP 64 open, 20 new a second; total 2,000 open | assumed (16_F1; the total rate was removed, O2) | 09 §9.4 |
 | L1b `ip_rate`; `ip_inflight` | 100 per 10 s; 32, per process | assumed (16_F1) | 09 §9.6 |
-| L2 throttles, per process | failed auth 30 a minute then 429 for 60 s; form posts 5 an hour (Q-81) | assumed (11_C6 D6) | 08 §8.5 |
+| L2 throttles, per process | failed auth 30 a minute then 429 for 60 s; unauthenticated `/v1` 60 a minute; anonymous pages and static files 60 a minute (O2); `/auth/*` 20 per 10 min; form posts 5 an hour, `/keys/report-leak` only (Q-81); 4xx 120 a minute | assumed (11_C6 D6) | 08 §8.5 |
 | egress ceiling; shaper | alert 30 GiB, shut 60 GiB a month (Q-67); 20 Mbit/s | 16_F1 D9 | 09 §9.7 |
 
 **Monthly cost review.** The operator compares each billed line (GCP billing export, Anthropic Console, Voyage

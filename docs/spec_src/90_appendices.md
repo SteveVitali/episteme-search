@@ -97,8 +97,8 @@ Rule text and acceptance: §2.16.
 | REQ-B2-18 | MUST | M1 | §2.8 | 05_B2 | Q-73 |
 | REQ-B2-19 | MUST | M1 | §2.8 | 05_B2 | O2 |
 | REQ-B2-20 | MUST | M1 | §2.8 | 05_B2 | 17_F2; Q-69; Q-73; O2 |
-| REQ-B2-21 | MUST | M4b | §2.9 | 05_B2 | Q-81; Q-86 |
-| REQ-B2-22 | MUST | M4b | §2.9 | 05_B2 | O2; Q-81; Q-86 |
+| REQ-B2-21 | MUST | M4b | §2.9 | 05_B2 | Q-81; Q-86; Q-92 |
+| REQ-B2-22 | MUST | M4b | §2.9 | 05_B2 | O2; Q-81; Q-86; Q-91 |
 | REQ-B2-23 | MUST | M4c | §2.9 | 05_B2 | 15_E1 D2 |
 | REQ-B2-24 | MUST | M4b | §2.14 | 05_B2 | — |
 | REQ-B2-25 | MUST | M4b | §2.14 | 05_B2 | 16_F1 D12; 18_F3 (REQ-F3-20); Q-65; Q-72; O2 |
@@ -144,8 +144,8 @@ Rule text and acceptance: §3.14.
 | REQ-C1-14 | MUST | M1 | §3.6 | 06_C1 | 17_F2; O2 |
 | REQ-C1-15 | MUST | M3 | §3.9 | 06_C1 | O2 |
 | REQ-C1-16 | MUST | M3 | §3.9 | 06_C1 | 11_C6 D7; O1; O2 |
-| REQ-C1-17 | MUST | M4c | §3.11 | 06_C1 | 11_C6; 12_D1 D11; 17_F2; O2; Q-81; Q-86 |
-| REQ-C1-18 | MUST | M4c | §3.11 | 06_C1 | 11_C6 D7; O2; Q-81; Q-86 |
+| REQ-C1-17 | MUST | M4c | §3.11 | 06_C1 | 11_C6; 12_D1 D11; 17_F2; O2; Q-81; Q-86; Q-90; Q-93 |
+| REQ-C1-18 | MUST | M4c | §3.11 | 06_C1 | 11_C6 D7; O2; Q-81; Q-86; Q-90 |
 | REQ-C1-19 | MUST | M4c | §3.11 | 06_C1 | — |
 | REQ-C1-20 | MUST | M0 | §3.12 | 06_C1 | 15_E1 D2 |
 | REQ-C1-21 | MUST | M0 | §3.12 | 06_C1 | 15_E1 D2, D16 |
@@ -382,7 +382,7 @@ Rule text and acceptance: §8.14.
 | REQ-C6-14 | MUST | M4b | §8.4 | 11_C6 | — |
 | REQ-C6-15 | MUST | M1 | §8.4 | 11_C6 | 16_F1; 17_F2; Q-49 |
 | REQ-C6-16 | MUST | M1 | §8.5 | 16_F1 | 16_F1 D5 |
-| REQ-C6-17 | MUST | M1 | §8.5 | 11_C6 | 16_F1 D7; Q-81 |
+| REQ-C6-17 | MUST | M1 | §8.5 | 11_C6 | 16_F1 D7; O2; Q-81 |
 | REQ-C6-18 | MUST | M1 | §8.5 | 11_C6 | — |
 | REQ-C6-19 | MUST | M3 | §8.6 | 11_C6 | 16_F1; O2 |
 | REQ-C6-20 | MUST | M3 | §8.6 | 11_C6 | — |
@@ -393,7 +393,7 @@ Rule text and acceptance: §8.14.
 | REQ-C6-25 | MUST | M4b | §8.9 | 11_C6 | — |
 | REQ-C6-26 | MUST | M4b | §8.9 | 11_C6 | — |
 | REQ-C6-27 | MUST | M4b | §8.10 | 11_C6 | 16_F1 D12 |
-| REQ-C6-28 | MUST | M4b | §8.10 | 11_C6 | Q-81; Q-86 |
+| REQ-C6-28 | MUST | M4b | §8.10 | 11_C6 | Q-81; Q-86; Q-91 |
 | REQ-C6-29 | MUST | M4b | §8.8 | 11_C6 | — |
 | REQ-C6-30 | SHOULD | M4b | §8.8 | 11_C6 | — |
 | REQ-C6-31 | MUST | M4b | §8.12 | 11_C6 | 16_F1 D7; O2; Q-81 |
@@ -672,6 +672,11 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-86 | Safeguards on the Q-81 cuts | a 10 s drain; suppressions, key revocations, account deletions, rights changes and bans saved at once, other user state about hourly; e-mail legal intake with a written checklist; step 3 off by a setting with its tables kept |
 | Q-87 | Correction to the Q-80 question (56% holds only at exactly 1%) | the counts the operator reads are kept |
 | Q-88 | Three smaller fixes | ρ under 0.97 after tuning makes the gate not passable and the operator decides; the switched-off blurb stays stored, a stated departure from 05_B2 D7.3; no 12-month ban when a suspended account deletes itself |
+| Q-89 | The Q-81 cuts saved no tickets (49 to 50 seams, Q-78 adding one); keep them? | kept, for simpler operation |
+| Q-90 | Which rights changes are saved at once (Q-86)? | every change that restricts content, the global blurb switch-off included; loosening waits for the hourly copy, so a restore errs restrictive |
+| Q-91 | Proof for publisher requests | an email from the outlet's own domain that passes DMARC suffices for every scope (URL, path prefix, host, `crawl_blocked`); no written confirmation, no DNS record, no outbound mail |
+| Q-92 | Incomplete DMCA notices that carry elements (ii) to (iv) | the operator replies once with a fixed template that lists the missing elements, per §512(c)(3)(B)(ii) as applied by §512(d); it is the only outbound mail |
+| Q-93 | Three defaults from the delta review | a suspension takes effect even if its safety record cannot be uploaded, and the upload is retried; legal-intake mail is kept 3 years after a request closes; the privacy page names the mail provider, supplied at H13 |
 
 ### B.2 Contract
 
@@ -1070,9 +1075,9 @@ Q-1 to Q-21 are the brief's D1 to D21.
 
 | Id | Finding | Resolution |
 |---|---|---|
-| S-309 | The journal after Q-81 and Q-86 | Safety records (§3.11.1): five operations, uploaded before the change commits. They only restrict; a lift, a reinstatement or a loosened flag waits for the hourly copy. No trigger and no background mirror. Replaces S-140 and the journal parts of S-59, S-134 and S-272; the rules of S-199 and S-280 stand for safety records. |
-| S-310 | "Bans" saved at once (Q-86) | Banned identities and account suspensions. A suspension commits without its upload, so that keys can be stopped while the bucket is unreachable (§3.11.1, §8.12). |
-| S-311 | "Rights changes" saved at once (Q-86) | Tightening only, by a command or a registry load, one record an outlet (§3.11.1). |
+| S-309 | The journal after Q-81 and Q-86 | Safety records (§3.11.1): seven operations, uploaded before the change commits. They only restrict; a lift, a reinstatement, a loosened flag or a loosened policy value waits for the hourly copy (Q-90). No trigger and no background mirror. Replaces S-140 and the journal parts of S-59, S-134 and S-272; the rules of S-199 and S-280 stand for safety records. |
+| S-310 | "Bans" saved at once (Q-86) | Banned identities and account suspensions. A suspension commits without its upload, so that keys can be stopped while the bucket is unreachable, and the worker retries the upload (§3.11.1, §8.12). Ruled by Q-93. |
+| S-311 | "Rights changes" saved at once (Q-86) | Ruled by Q-90: every change that restricts content, namely a suppression of any effect, the automatic ones included; an AI-output purge, which removes one document's summary, in the operation `purge_output`; an outlet tightened by a registry load or by `outlet flag`, one record an outlet; and a `policy_config` change that restricts what is shown, the global blurb switch-off, a lower blurb cap or a lower `verbatim_guard_k`, in the operation `restrict_policy`. A lower `window_days` is a capacity change and writes none. Loosening waits for the hourly copy, so a restore errs restrictive (§2.3, §2.9, §3.11.1). |
 | S-312 | Restore gate | It reads safety records of the last 12 days and a clock margin of 1,000,000 (assumed); `es-restore` first loads the newest copy that the schema can hold, and sets `restored`; a database older than its newest copy without that mark stays closed, and no copy is made of it. The gate inserts under the record's own `seq`, applies every object of an absent `seq`, re-resolves every outlet's documents, and writes no record itself. Replaces S-141, S-237's replay step and S-281 (§3.11.2, §3.11.3). |
 | S-313 | Hourly copies | 17 tables and a manifest; `hourly/` 2 days, `daily/` 13 days; alert at 2 h. At most an hour of user state and of the spend ledger can be lost; Claude stays under the $22 workspace limit (§3.11.3, §9.10). Amends S-145. |
 | S-314 | One `api` service | Six services; the proxy holds requests for at most 30 s; 10 s for uvicorn within a 12 s stop, 10 s of Caddy grace; one deadline relation, without `drain_grace_s` (§3.1, §9.5). Replaces S-55 and S-262; amends S-205. |
@@ -1080,8 +1085,8 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | S-316 | A deploy login on the VM | The chain `out` lets only root reach the metadata server, so the login cannot borrow the VM's account (§9.4; REQ-F1-06). |
 | S-317 | Probe and certificate watch | The probe is a script the operator runs from the launch checklist; `cert-days-left` reads the stored certificate (§9.9, §9.11). REQ-F1-20 and REQ-F1-21 are void. |
 | S-318 | Edge tools (Q-81) | `status`, `block`, `unblock`, `shut`, `resume`; no automatic block, no allow-only mode (§9.4, §9.6). Replaces the `allow4` half of S-204. REQ-F1-18 is void. |
-| S-319 | L2 throttles after Q-81 | Q-81 cuts "extra edge tools" and names no throttle. The fold kept failed authentication and public forms, and removed the throttles on unauthenticated `/v1`, anonymous pages, `/auth/*` and 4xx answers; L1a, L1b and the shaper stay by Q-61 and Q-67 (§8.5). The removal is put to the operator (Appendix E, cuts-07). Replaces S-197's 4xx throttle and the L2 throttle of S-288; S-258 reads `/keys/report-leak` only. |
-| S-320 | Legal notices by e-mail | Entered by `es-admin` with the checklist of §2.9. A host, a prefix or `crawl_blocked` needs a written confirmation through a contact that the outlet publishes. Replaces S-289's DNS TXT, which is put to the operator (Appendix E, cuts-10). REQ-B2-21 and REQ-B2-22 stay MUST, read for email. |
+| S-319 | L2 throttles after Q-81 | Q-81 cuts "extra edge tools" and names no throttle. The fold removed the throttles on unauthenticated `/v1`, anonymous pages, `/auth/*` and 4xx answers; the coordinator restored all four, because the Q-81 option text ("Fewer incident commands too", under the backup-and-edge-tools option) never named them (Appendix E, cuts-07, changes-02). S-197 and the L2 throttle of S-288 stand. The throttle on the `/legal/*` forms went with the forms, so S-258 reads `/keys/report-leak` only; L1c flood escalation stays cut (S-318). L1a, L1b and the shaper stay by Q-61 and Q-67 (§8.5, §10.5). |
+| S-320 | Legal notices by e-mail | Entered by `es-admin` with the checklist of §2.9. A publisher request of any scope needs only an email from the outlet's own domain that passes DMARC, recorded in `verification`: no written confirmation, no DNS record and no outbound mail (Q-91). The one message sent is the template reply to an incomplete notice; no demand is acknowledged and no decision is mailed (Q-92). Replaces S-289. REQ-B2-21 and REQ-B2-22 stay MUST, read for email. |
 | S-321 | Transparency page | The fold removed it; withdrawn in review: no ruling names it, so REQ-B2-40 stands as a MAY (§2.9). |
 | S-322 | Dedup rung 3 "off by a setting with its tables kept" | Built behind `dedup.rung3_enabled`, false at launch; no sketch is written while it is off. The worksheet keeps the sketches in its sizing so that switching rung 3 on needs no new sizing; leaving them out would lower GCP high and with it Q-79's $100.61 by one cent. REQ-D3-27 becomes MAY and precedes a switch-on (§4.9, §10.7). |
 | S-323 | Parallel legs (Q-78) | The second connection is taken only when one is free; otherwise the legs run in series on one (§5.1.3). Amends REQ-C1-07. |
@@ -1197,8 +1202,9 @@ The review of row O2 raised 80 findings under five lenses, each checked by a sec
 accepted finding is fixed as proposed, an adapted one by the smaller fix that the check supported. "Ruled" names the
 operator's answer to a question that the review put or deferred. A fix to something that Q-81 later removed stands as
 history; B.19 names what replaced it. The delta round (row O3) read only the fold of Q-77 to Q-88; its 28 rows stand
-after the O2 rows, with the same words, and "Deferred" there names a question put to the operator, with nothing applied.
-Severity is the second reader's where it differs.
+after the O2 rows, with the same words. The three it deferred were settled afterwards: cuts-06 by Q-90, and cuts-07 and
+changes-02 by the coordinator, who restored the throttles (S-319). A second delta round read the fold of Q-89 to Q-93
+and the restore; its 8 rows (o3c) stand last. Severity is the second reader's where it differs.
 
 | Finding | Severity | Section | Disposition | Changed in |
 |---|---|---|---|---|
@@ -1287,20 +1293,20 @@ Severity is the second reader's where it differs.
 | cuts-03 | major | §3.11.3 | Adapted: the copy job refuses while the database is older than its copies; the gate closes `serving_gate` when it refuses; RB-4 stops the timer | §3.11.2, §3.11.3, §9.13; REQ-C1-18 |
 | cuts-04 | minor | §3.11.2 | Adapted: the record's own `seq`, the identity only raised, every object of an absent `seq` applied | §3.11.1, §3.11.2; REQ-C1-18 |
 | cuts-05 | minor | §3.5.2, §11.2 | Accepted: M1.3 joins the list, §3.5.2 and §2.4 name the record, one test per writer | §2.4, §3.5.2, §11.2; REQ-C1-17 |
-| cuts-06 | major | §3.11.1 | Deferred: the reading of "rights changes" as tightening only (S-309, S-311) is put to the operator; the design is unchanged | — |
-| cuts-07 | major | §8.5 | Deferred: the four L2 throttles of S-319 are put to the operator; the reference and the wording that were wrong either way are fixed | §1.4.6; S-319 |
+| cuts-06 | major | §3.11.1 | Ruled (Q-90): every change that restricts content writes a safety record, the global blurb switch-off included; loosening waits for the hourly copy; a test per writer | §2.3, §3.2, §3.11, §8.12, §9.10, §9.13; REQ-C1-17, REQ-C1-18; S-309, S-311 |
+| cuts-07 | major | §8.5 | Accepted: the four L2 throttles of S-319 are restored, because the Q-81 option text never named them (the coordinator's decision); the reference and the wording that were wrong either way are fixed | §1.4.6, §8.5, §10.5; REQ-C6-17; S-319 |
 | cuts-08 | major | §2.9 | Adapted: both ids are MUST again; no clause moves | REQ-B2-21, REQ-B2-22; S-320 |
 | cuts-09 | minor | §9.5, §9.9 | Accepted: 10 s for uvicorn inside a 12 s stop, and a 5 s and a 15 s request in the test | §9.5; REQ-D1-19; S-314 |
-| cuts-10 | minor | §2.9 | Adapted: the transparency half is changes-04; the DNS TXT half is put to the operator, unapplied | §2.9; REQ-B2-40; S-320, S-321 |
+| cuts-10 | minor | §2.9 | Ruled (Q-91): the transparency half is changes-04; for the DNS TXT half, an email from the outlet's own domain that passes DMARC suffices for every scope, with no written confirmation and no DNS record | §2.9, §8.10; REQ-B2-22, REQ-B2-40, REQ-C6-28; S-320, S-321 |
 | cuts-11 | minor | §9.9 | Accepted: RB-1 runs the probe when the release changes the Caddyfile or the proxy digest | §9.9, §9.13 |
 | cuts-12 | minor | §8.10, §8.12 | Accepted: `outlet flag --request`, checked like a suppression command's reference, from M4b.4 | §8.10, §8.12 |
 | cuts-13 | minor | §8.12 | Accepted: the `--mirror-later` clause leaves; REQ-C1-17 holds it | REQ-C6-31 |
 | cuts-14 | minor | §3.11.1 | Accepted: the gate's applications write no record, and a deletion is §8.11's steps 1 to 3 | §3.11.1 |
 | cuts-15 | minor | §3.2 | Adapted: two comments of 0001 and its hash; of the notes named only REQ-D1-16's changes | §3.2; 17_F2 |
 | cuts-16 | minor | §3.11.3 | Accepted: the copy chosen is one whose dump exists and matches; the manifest names its objects | §3.11.3; REQ-D1-22 |
-| cuts-17 | minor | §2.10, §2.12, §8.11 | Adapted: a retention row, a processor behind a placeholder and its disclosure; the period is a default the operator confirms | §2.10, §2.12, §2.14, §8.10, §8.11, §9.14, §11.8; REQ-B2-25 |
+| cuts-17 | minor | §2.10, §2.12, §8.11 | Ruled (Q-93): a retention row, a processor behind a placeholder and its disclosure; the operator accepted the 3-year period and the provider named on the privacy page, supplied at H13 | §2.10, §2.12, §2.14, §8.10, §8.11, §9.14, §11.8; REQ-B2-25 |
 | changes-01 | major | §5.12.2 | Adapted: the generator is specified and reports its match counts; the dense leg runs at three values of C; body lengths are cited from 07_C2 F11, where they stand | §5.12.2 |
-| changes-02 | minor | §8.5 | Deferred: as cuts-07, with the recommendation to restore the throttles unless the question's option text named them | S-319 |
+| changes-02 | minor | §8.5 | Accepted: as cuts-07; the option text did not name the throttles, so they are restored | §8.5, §10.5; S-319 |
 | changes-03 | major | §11.9 | Accepted: the gate row has one number, and the operator's acceptance is in the bullet | §11.9 |
 | changes-04 | minor | §2.9 | Accepted: REQ-B2-40 stands as a MAY at M4b | §2.9, §8.10, §11.1, §11.2, §11.10; REQ-B2-40; S-321, S-328 |
 | changes-05 | minor | §10.5 | Adapted: the stopped VM's bill is an input and `output.md` prints three more cases; the ruled figures stay, with $100.61 explained against an unrounded $100.60 | §10.1, §10.5; worksheet |
@@ -1310,6 +1316,14 @@ Severity is the second reader's where it differs.
 | changes-09 | minor | §5.12 | Adapted: S-324 states that it amends S-304 for this measurement only; S-137 and S-323 stand | S-324 |
 | changes-10 | minor | Appendix A | Accepted: three index notes | REQ-B2-36, REQ-C6-17, REQ-D1-16 |
 | changes-11 | minor | §9.9 | Adapted: the operator's account id joins the deployer's claims; no check of other workflows | §9.9; REQ-D1-17 |
+| o3c-01 | major | §3.11.1 | Accepted: `ai-output purge` writes a `purge_output` record, which the gate applies by deleting the document's summary unless it was generated later; seven operations | §2.9, §3.11.1, §8.12, §9.10; REQ-C1-17, REQ-C1-18; S-309, S-311 |
+| o3c-02 | minor | §2.3, §8.12 | Adapted: a restricting `policy set` takes the audited `--mirror-later`, and so do `outlet flag` and `ai-output purge` | §2.3, §2.9, §3.11.1, §8.12; REQ-C1-17 |
+| o3c-03 | minor | §2.3 | Adapted: a lower `verbatim_guard_k` is restricting; a lower `window_days` is stated as a capacity change that writes no record | §2.3, §3.11.1, §8.12; REQ-C1-17; S-311 |
+| o3c-04 | minor | §2.3, §3.11.1 | Accepted: the gate calls the command's write function without the ruling check or a record; the RPO row and two drill cases | §2.3, §3.2, §3.11.1, §9.10; REQ-C1-18; cuts-06 |
+| o3c-05 | minor | §2.9 | Accepted: `legal add` holds a request without a DMARC pass; a command that cites it is refused | REQ-B2-22 |
+| o3c-06 | minor | §2.9, §8.10 | Accepted: `legal add` prints the due reply, `legal replied` records it once, RB-12's text is tested; `/legal` reworded | §2.9, §8.10, §8.12; REQ-B2-21 |
+| o3c-07 | minor | §8.5 | Accepted: the acceptance covers every L2 throttle | REQ-C6-17 |
+| o3c-08 | minor | §0.3, §0.5 | Accepted: the ranges read Q-1 to Q-93, the B.19 line names the later amendments, and the part headers name the rulings they now cite | the status block, §0.3, §0.5; the headers of Parts 03, 09 and 11 |
 
 ## Appendix F — superset proof
 

@@ -26,8 +26,8 @@ documents, similar documents, Answer, Monitors, MCP) that runs on one GCP VM for
 
 ```
 projectStatus:   IN_PROGRESS        # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextUnit:        O3
-lastCompleted:   O2
+nextUnit:        O4
+lastCompleted:   O3
 blockedOn:       (nothing)
 pauseRequested:  false
 brief:           docs/brief.md
@@ -35,7 +35,7 @@ specOut:         docs/episteme-search-spec.md
 memoryRoot:      docs
 autonomy:        checkpoint
 round:           1
-updatedAt:       2026-12-03T00:16:52Z
+updatedAt:       2026-12-03T00:42:13Z
 ```
 
 ## Program shape (right-sized, K12)
@@ -183,8 +183,8 @@ Found by the design wave; O1 settles each one in the spec, and O2 checks it.
 |---|---|---|---|---|
 | O1 | Synthesize `docs/episteme-search-spec.md` from the notes: front matter, how to read it and the requirement-id convention, the decision register, the Parts, and appendices (requirement index, decisions, research index, review dispositions, capacity worksheet); discharge `OUTLINE_TRACE.md` | S | done | [episteme-search-spec.md](episteme-search-spec.md), [spec_src/](spec_src/_PLAN.md) |
 | O2 | Fresh-context adversarial review (consistency, coverage of every row, cost realism against the cap, security and abuse, decomposability); findings dispositioned in an appendix | S | done | Appendix E of [episteme-search-spec.md](episteme-search-spec.md) (80 findings) |
-| O3 | Delta round on what O2 changed (delta-only review) | S | in-progress | |
-| O4 | **G2 ratification:** present the open §Q rows, record answers, flip the spec to canonical, freeze this ledger, write `docs/decomposition-prompt.md` | S | open | |
+| O3 | Delta round on what O2 changed (delta-only review) | S | done | Appendix E of [episteme-search-spec.md](episteme-search-spec.md) (36 delta findings) |
+| O4 | **G2 ratification:** present the open §Q rows, record answers, flip the spec to canonical, freeze this ledger, write `docs/decomposition-prompt.md` | S | in-progress | |
 
 ## Q. Operator decisions register
 
@@ -281,3 +281,4 @@ Answers are recorded verbatim with the UTC date and channel. Q-1 to Q-21 are the
 - 2026-12-02T20:37:17Z — Review (row O2) returned 80 findings, all dispositioned in Appendix E. The operator ruled Q-77 to Q-83 and Q-86 to Q-88; Q-84 and Q-85 were left unanswered, so nothing is cut from them. The rulings fold into the spec next, then the delta review.
 - 2026-12-02T21:34:06Z — O2 done: findings dispositioned in Appendix E and Q-77 to Q-88 folded in. O3 delta review: 28 findings, 12 accepted, 13 adapted, 3 deferred; the open ones go to the operator. O3 stays in progress until they are settled.
 - 2026-12-03T00:16:52Z — Operator ruled Q-89 to Q-93 on the O3 questions. Coordinator decision: the four L2 throttles that the fold removed are restored, because the Q-81 option text ("Fewer incident commands too", under the backup-and-edge-tools option) never named them.
+- 2026-12-03T00:42:13Z — O3 done: Q-89 to Q-93 and the throttle restore folded in; a fresh delta check found 8 more, all applied. Appendix E holds 116 findings. Ratification (G2) begins.
