@@ -1,0 +1,50 @@
+# The committed mapping from a golden item (spec Part 10 §10.7) to Episteme's GoldenExample (REQ-D3-04).
+# es_eval.golden_example applies it; tests/unit/test_eval_golden.py checks that this file, the code and the type agree.
+
+[source]
+# Read at the commit HUMAN-H21 pins (docs/build/readouts/HUMAN-H21.md), from a fresh clone.
+repository = "Episteme-r2"
+commit = "7f69402d120c8fddb40e2c7ac20112b30aee2550"
+path = "src/main/scala/com/episteme/eval/GoldenExample.scala"
+blob = "8ca4b67f1993e1d791102c70966256cedf0c36b9"
+# GoldenExample's fields in declaration order; every one is required by its decoder.
+fields = ["item_id", "task_family", "input_ref", "label", "label_schema_version", "provenance", "adjudication", "split", "version"]
+
+# Per GoldenExample field: the item fields (item.*) and header fields (header.*) it carries, and the rule.
+[fields.item_id]
+from = ["item.item_id"]
+rule = "unchanged"
+
+[fields.task_family]
+from = ["item.set"]
+rule = "'es_search.' + the set, lower-case, '-' as '_' (GS-T -> es_search.gs_t); task_family is open and additive"
+
+[fields.input_ref]
+from = ["item.anchors", "header.manifest_sha256"]
+rule = "refs = the anchors' url_key; world_snapshot_id = 'wsn_' + the snapshot manifest's SHA-256"
+
+[fields.label]
+from = ["item.set", "item.text", "item.narrative", "item.as_of", "item.anchor_outlet", "item.anchor_scope", "item.anchor_date", "item.tags", "item.split", "item.labeler", "item.provisional", "item.labels", "item.settlement"]
+rule = "an object holding these item fields as they are (label is task-typed; absent optional fields stay absent)"
+
+[fields.label_schema_version]
+from = []
+rule = "the golden-file schema's number (es-golden/1 -> 1)"
+
+[fields.provenance]
+from = ["item.labeler", "item.labelled_at"]
+rule = """judge:<m>@<p> and reference:<m>@<p> -> llm_only, model_id <m>, model_version <p>; \
+consensus:<a>+<b> -> llm_only, model_id '<a>+<b>', model_version 'consensus'; \
+operator -> human, annotator_id 'operator'; timestamp = labelled_at; calibration_batch_id null"""
+
+[fields.adjudication]
+from = ["item.labeler", "item.settlement"]
+rule = "judge and reference -> single; consensus -> double_agree; operator -> double_disagree_adjudicated, adjudicator 'operator', rationale = settlement"
+
+[fields.split]
+from = ["item.split", "header.s1_first_day"]
+rule = "dev -> train_calib; test and reserve -> held_out_eval (the reserve stays readable as label.split); outlet_holdout = not dev; temporal_cutoff = S1 day 14"
+
+[fields.version]
+from = ["header.version"]
+rule = "the golden file's version"

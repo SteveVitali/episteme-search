@@ -22,6 +22,17 @@ for top in ("/app", sys.prefix, "/usr/local/lib", "/opt"):
             found["es_eval"].append(os.path.join(root, "es_eval"))
         if "Pulumi.yaml" in files:
             found["pulumi_yaml"].append(os.path.join(root, "Pulumi.yaml"))
+# The evaluation SDKs as files, importable or not: their package directories and their installed metadata (M0.9).
+found["sdk_files"] = []
+for top in sys.path:
+    if not os.path.isdir(top):
+        continue
+    for entry in os.listdir(top):
+        lowered = entry.lower()
+        if lowered == "openai" or lowered.startswith(("openai-", "google_genai-")):
+            found["sdk_files"].append(os.path.join(top, entry))
+    if os.path.isdir(os.path.join(top, "google", "genai")):
+        found["sdk_files"].append(os.path.join(top, "google", "genai"))
 for name in ("es_eval", "openai", "google.genai"):
     try:
         __import__(name)
@@ -61,6 +72,11 @@ def test_no_evaluation_package_or_infra_program_anywhere(app_image: str) -> None
 
 def test_evaluation_sdks_are_not_importable(app_image: str) -> None:
     assert probe(app_image).get("importable", []) == []
+
+
+def test_evaluation_sdks_are_not_installed(app_image: str) -> None:
+    """REQ-D3-08, REQ-F3-17: neither SDK's package nor its distribution metadata is anywhere on the image's path."""
+    assert probe(app_image)["sdk_files"] == []
 
 
 def test_app_runs_as_a_non_root_user(app_image: str) -> None:

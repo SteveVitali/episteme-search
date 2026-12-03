@@ -1,0 +1,83 @@
+"""``es-eval``: evaluation's commands (spec Part 10 §10.6, §10.7, §10.14). Run it as ``make es-eval ARGS=...``, which
+is ``PYTHONPATH=.:eval python -m es_eval``.
+
+At M0 it validates golden files, reports spend against the stop rule and manages the 97-day text store. Later
+tickets add ``s1 build`` (M1.8b) and the runs (M1.9, M3.9). Nothing here calls a vendor or reads a key.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+from es.clock import SYSTEM_CLOCK, Clock
+from es_eval import golden, spend, store
+
+__all__ = ["main"]
+
+GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden"
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="es-eval", description="Episteme search evaluation (offline)")
+    commands = parser.add_subparsers(dest="command", required=True)
+    validate = commands.add_parser("validate", help="validate golden files (tier 1 of §10.12)")
+    validate.add_argument("paths", nargs="*", type=Path, help="files or directories (default: eval/golden)")
+    commands.add_parser("spend", help="the ledger's total against the $19.50 stop rule")
+    cache = commands.add_parser("cache", help="the 97-day evaluation text store (§10.6)")
+    cache.add_argument("action", choices=["purge", "list"])
+    cache.add_argument("--dir", type=Path, default=None, help="the store's directory (default: the user cache)")
+    return parser
+
+
+def _validate(paths: Sequence[Path]) -> int:
+    found: dict[str, list[golden.Problem]] = {}
+    for path in paths or [GOLDEN_DIR]:
+        if path.is_dir():
+            found.update({f"{path}/{name}": problems for name, problems in golden.validate_tree(path).items()})
+        else:
+            problems = golden.validate_file(path)
+            if problems:
+                found[str(path)] = problems
+    for name, problems in found.items():
+        for problem in problems:
+            print(f"{name}: {problem}")
+    print("golden: clean" if not found else f"golden: {sum(map(len, found.values()))} problem(s)")
+    return 1 if found else 0
+
+
+def _spend() -> int:
+    spent = spend.SpendLedger().spent()
+    room = spend.CAP_USD - spend.HELD_RESERVE_USD - spent
+    print(f"spent ${spent}; held reserve ${spend.HELD_RESERVE_USD}; cap ${spend.CAP_USD}; room ${room}")
+    print(f"cut order: {', '.join(spend.CUT_ORDER)}")
+    return 0
+
+
+def _cache(action: str, directory: Path | None, clock: Clock) -> int:
+    texts = store.text_store(directory, clock)
+    if action == "purge":
+        removed = texts.purge()
+        print(f"purged {len(removed)} copy(ies) at or past 97 days from fetch")
+        return 0
+    for key in texts.keys():  # noqa: SIM118 (a CopyCache, not a dict)
+        entry = texts.entry(key)
+        state = "expired" if entry is None or texts.expired(entry) else "readable"
+        fetched = entry.fetched_at.isoformat() if entry else "unknown"
+        print(f"{key}\t{fetched}\t{state}")
+    return 0
+
+
+def main(argv: Sequence[str] | None = None, clock: Clock = SYSTEM_CLOCK) -> int:
+    args = _parser().parse_args(argv)
+    if args.command == "validate":
+        return _validate(args.paths)
+    if args.command == "spend":
+        return _spend()
+    return _cache(args.action, args.dir, clock)
+
+
+if __name__ == "__main__":  # pragma: no cover
+    sys.exit(main())

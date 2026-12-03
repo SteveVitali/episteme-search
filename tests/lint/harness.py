@@ -464,6 +464,22 @@ def check_migration_files(root: Path) -> list[Violation]:
 
 
 # --------------------------------------------------------------------------------------------------------------
+# Rules: the evaluation text bound and the key grep (REQ-D3-02, REQ-D3-08, REQ-F3-17; tests/lint/evaluation.py)
+
+
+def check_eval_text(root: Path) -> list[Violation]:
+    from tests.lint.evaluation import check_eval_text as check
+
+    return check(root)
+
+
+def check_eval_keys(root: Path) -> list[Violation]:
+    from tests.lint.evaluation import check_eval_keys as check
+
+    return check(root)
+
+
+# --------------------------------------------------------------------------------------------------------------
 # Rule: one reader per configuration file (manifest Shared decisions, M0.2: one loader, no second copy)
 
 # Each file under config/ that the product reads, and the one module that opens it. Tests may read the files.
@@ -527,6 +543,8 @@ RULES: tuple[Rule, ...] = (
     Rule("layout", "the tree of §11.3; the evaluation package is es_eval", check_layout),
     Rule("migration", "destructive statements carry contract-after; no transaction control", check_migration_files),
     Rule("config-readers", "one loader per config file; no second copy", check_config_readers),
+    Rule("eval-text", "no article text, HTML or headline under eval/ outside authored queries", check_eval_text),
+    Rule("eval-keys", "no judge or labeler key in workflows, Compose files or ops/infra/", check_eval_keys),
 )  # fmt: skip
 
 

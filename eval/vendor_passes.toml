@@ -1,0 +1,65 @@
+# The vendor record of spec Part 10 §10.15 (O1 on the name): per vendor and model, the training statement read, the
+# list prices (USD per million tokens), when they were read and the verdict. A vendor or model without a "pass" verdict
+# here is not called (REQ-F3-16, M1). Re-read every entry before each evaluation release and record the new read here.
+#
+# The entries below record the research's reads (docs/design/14_D3 F4, docs/design/18_F3 F4 and F5), as the spec
+# carries them (Part 02 §2.10, Part 10 §10.14). Statements are paraphrased, not quoted. No read has been made since.
+
+[openai]
+statement = "API data is not used to train or improve the vendor's models unless the customer opts in; abuse logs are kept up to 30 days; store: false avoids the 30-day response store; Batch files stay until deleted."
+statement_read = "2026-12-02T17:45:53Z (18_F3 F5)"
+conditions = "store: false on every request; Batch input and output files deleted after download"
+verdict = "pass"
+
+[openai.models.gpt-6-luna]
+input = 0.10
+output = 0.50
+batch_discount = 0.5
+prices_read = "2026-12-01 (14_D3 F4)"
+verdict = "pass"
+
+[openai.models."gpt-6.1-terra"]
+input = 1.00
+output = 5.00
+batch_discount = 0.5
+prices_read = "2026-12-01 (14_D3 F4)"
+verdict = "pass"
+
+[openai.models."gpt-6.2-sol"]
+input = 2.00
+output = 10.00
+batch_discount = 0.5
+prices_read = "2026-12-02T17:45:53Z (18_F3 F5)"
+verdict = "pass"
+
+[google]
+statement = "On a project with an active billing account (paid services), prompts and responses are not used to improve products; abuse-monitoring retention is 55 days. The free tier and the invite-only Contributor tier are excluded."
+statement_read = "2026-12-02T17:45:25Z (18_F3 F5)"
+conditions = "only gemini-4-carbon, only on a billed project; the client checks the recorded billing state"
+verdict = "pass"
+
+[google.models.gemini-4-carbon]
+input = 4.00
+output = 20.00
+batch_discount = 0.5
+prices_read = "2026-12-02T17:45:25Z (18_F3 F5)"
+verdict = "pass"
+
+[anthropic]
+statement = "No training on API content; inputs and outputs are deleted within 30 days, up to 2 years if flagged for a usage-policy violation (Part 02 §2.10)."
+statement_read = "2026-12-02T17:44:00Z (18_F3 F4)"
+conditions = "a separate evaluation key, never the product workspace's; LLM-eligible documents only"
+verdict = "pass"
+
+[anthropic.models.claude-opus-5-5]
+input = 4.00
+output = 20.00
+batch_discount = 0.5
+prices_read = "2026-12-02T17:44:00Z (18_F3 F4)"
+verdict = "pass"
+
+[xai]
+statement = "The documentation FAQ says API inputs and outputs are not used for training without permission; the contract page could not be read (HTTP 403 twice)."
+statement_read = "2026-12-02T17:50:00Z (18_F3 F5)"
+conditions = "none: not called"
+verdict = "not-called"
