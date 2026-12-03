@@ -1,0 +1,26 @@
+{
+ "gate_id": "extraction.sidecar_benchmark",
+ "gate_version": 1,
+ "golden_set_version": 1,
+ "metric_name_version": "extraction.benchmark_body_f1@v1",
+ "model_version_under_test": "trafilatura:2.0.0",
+ "value": 0.9575025204943414,
+ "verdict": "PASS",
+ "evaluated_at": "2026-12-03T12:41:34Z",
+ "run_id": "local-20261203T124134Z-default-v1",
+ "evaluator": "ci",
+ "notes": "{\"benchmark\": \"https://github.com/scrapinghub/article-extraction-benchmark@4a3bc979f76c0df73cb95fe272e2fc1b96f9f010\", \"benchmark_files_sha256\": \"e2ef3e6469cf6847827416ac7c701646a1eaf8a66bade08fb040f06f62111ab2\", \"bootstrap\": {\"samples\": 1000, \"seed\": 0}, \"config_params\": {\"favor_precision\": false, \"favor_recall\": false, \"include_comments\": false, \"include_tables\": true}, \"config_params_sha256\": \"172288a574aa732e262a77c175aebcbb19d7fbb1832112b791256ee6614b2537\", \"f1_bootstrap_sd\": 0.005699958912657593, \"field_agreement\": {\"author\": {\"absent\": 73, \"agree\": 0, \"disagree\": 0, \"single_source\": 108}, \"date\": {\"absent\": 53, \"agree\": 0, \"disagree\": 0, \"single_source\": 128}, \"diagnostic\": \"JSON-LD/OpenGraph vs the sidecar's metadata; never gating\", \"title\": {\"absent\": 7, \"agree\": 0, \"disagree\": 0, \"single_source\": 174}}, \"max_share_below_page_floor\": 0.02, \"mean_f1_floor\": 0.928, \"page_f1_floor\": 0.5, \"pages\": 181, \"pages_below_page_floor\": 3, \"precision\": 0.9382893160492266, \"recall\": 0.9775190256027831, \"scored_by\": \"the benchmark's own evaluate.py at that commit\", \"share_below_page_floor\": 0.016574585635359115}",
+ "provenance": {
+  "method": "extraction_benchmark_gate",
+  "retrieved_at": "2026-12-03T12:41:34Z",
+  "source_id": null,
+  "source_version": null,
+  "model_version": "trafilatura:2.0.0",
+  "prompt_version": null,
+  "tool_version": "article-extraction-benchmark/evaluate.py@4a3bc979f76c0df73cb95fe272e2fc1b96f9f010",
+  "run_id": "local-20261203T124134Z-default-v1",
+  "agent": "sidecar/extraction/benchmark_gate.py",
+  "derived_from": []
+ },
+ "parameter_id": "default-v1"
+}

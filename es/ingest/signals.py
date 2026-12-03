@@ -79,6 +79,7 @@ class Kind(enum.StrEnum):
     EXTRACTION_GUARD = "extraction_guard"  # value: "failed" (Part 04 §4.6's quality guard)
     ADAPTER_RIGHTS = "adapter_rights"  # value: "ai_input=allow|deny" (an adapter's rights block)
     ADAPTER_TEASER = "adapter_teaser"  # value: "teaser_only" (an adapter's teaser flag)
+    PUBLISHED_PRECISION = "published_precision"  # value: "naive" (Part 04 §4.7: a zone-less date-time read as UTC)
 
 
 # ---- Content-Signal and RSL tokens (ported) -------------------------------------------------------------------------

@@ -176,6 +176,38 @@ def test_images_wires_caddy_validate_and_nft_check() -> None:
     assert "hashFiles(" in by_name["nft -c"]["if"]
 
 
+def test_images_reruns_the_extract_compose_test_when_the_sandbox_changes() -> None:
+    """M0.6 AC 1: the extract container's Compose test runs in `images` (tests/images) when its code changes."""
+    paths = set(triggers(load("images.yml"))["pull_request"]["paths"])
+    assert {"es/extract/**", "es/sources/ccnews/**", "tests/images/test_extract_container.py"} <= paths
+    assert (REPO_ROOT / "tests/images/test_extract_container.py").is_file()
+
+
+# ---- extraction-gate.yml (§11.6; REQ-A3-28, REQ-C3-07) -----------------------------------------------------------
+
+
+def test_extraction_gate_runs_on_extraction_changes_weekly_and_within_its_budget() -> None:
+    workflow = load("extraction-gate.yml")
+    on = triggers(workflow)
+    paths = set(on["pull_request"]["paths"])
+    assert {
+        "es/extract/**",
+        "es/sources/ccnews/extraction.py",
+        "es/sources/ccnews/configs.json",
+        "uv.lock",
+        "ops/ci/extraction_gate/**",
+        "eval/results/extraction-gate/**",
+    } <= paths
+    assert len(on["schedule"]) == 1 and on["schedule"][0]["cron"].endswith("* * 1")  # weekly
+    job = workflow["jobs"]["extraction-gate"]
+    assert job["name"] == "extraction-gate" and job["timeout-minutes"] <= 8  # the gate itself: <= 4 min
+    runs = [s.get("run", "") for s in job["steps"]]
+    fetch = next(i for i, r in enumerate(runs) if "fetch_benchmark.sh" in r)
+    gate = next(i for i, r in enumerate(runs) if "tests/network/extraction_gate" in r)
+    assert fetch < gate  # fetched at setup, then run offline
+    assert "-m network" in runs[gate]
+
+
 # ---- nightly.yml ---------------------------------------------------------------------------------------------------
 
 

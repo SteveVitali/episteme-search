@@ -1,0 +1,58 @@
+# `extraction-gate` (spec §11.6; Part 04 §4.6 "Gate"; REQ-A3-28, REQ-C3-07). The benchmark of 181 public pages is
+# fetched at setup by commit and SHA-256 (ops/ci/extraction_gate/fetch_benchmark.sh, ported unchanged): the job's one
+# network step. The gate then runs offline under the socket guard: the ported benchmark_gate.py scores the product's
+# own extractor (es/sources/ccnews/extraction.py, through ops/ci/extraction_gate/app/extractor.py) with the
+# benchmark's own evaluate.py, requires mean body F1 >= 0.928 and at most 2% of pages under 0.5 (gate.json), and
+# requires the committed result for the extraction_vid in use (eval/results/extraction-gate/) to record the same
+# measurement. No credential.
+name: extraction-gate
+
+on:
+  pull_request:
+    paths:
+      - "es/extract/**"
+      - es/sources/ccnews/extraction.py
+      - es/sources/ccnews/configs.json
+      - es/sources/ccnews/page.py
+      - uv.lock
+      - "ops/ci/extraction_gate/**"
+      - "eval/results/extraction-gate/**"
+      - "tests/network/extraction_gate/**"
+      - .github/workflows/extraction-gate.yml
+  schedule:
+    - cron: "41 5 * * 1" # weekly, Mondays 05:41 UTC (scheduled runs use the default branch)
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  extraction-gate:
+    name: extraction-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: "0.12.6"
+          enable-cache: true
+          cache-python: true
+
+      - name: uv sync --locked
+        run: make sync
+
+      - name: Fetch the benchmark by commit and SHA-256 (the job's one network step)
+        run: bash ops/ci/extraction_gate/fetch_benchmark.sh "$RUNNER_TEMP/extraction-benchmark"
+
+      - name: The gate, offline, against the committed result
+        env:
+          ES_EXTRACTION_BENCH: ${{ runner.temp }}/extraction-benchmark
+        run: uv run --no-sync pytest -m network -s tests/network/extraction_gate

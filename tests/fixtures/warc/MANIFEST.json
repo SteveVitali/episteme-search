@@ -142,6 +142,735 @@
    "sha256": "f7d20a3f0783f5a95fb22e295bfe5d1c92c2d036c9d4965c522ca11e7341516f",
    "size": 4843
   },
+  "warc/extract.warc.gz": {
+   "archive_path": "crawl-data/CC-NEWS/2026/01/CC-NEWS-20260131235959-00106.warc.gz",
+   "records": [
+    {
+     "length": 309,
+     "offset": 0,
+     "type": "warcinfo"
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodyfd23aa95a26",
+      "DESC": "zqdesc9b34bd479b6"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 1032,
+     "offset": 309,
+     "page": "date-jsonld",
+     "payload_sha256": "eaa7d1a52a290f447dd2ac967ecc23a2b4affdd0d6e9e2099b099e74cbfb38fd",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/harbor-dredging",
+     "type": "response",
+     "words": 161
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodyb6d01f8d198",
+      "DESC": "zqdesc1c719959d87"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 902,
+     "offset": 1341,
+     "page": "date-og",
+     "payload_sha256": "1d0e8e6cd03dc55c8ba21368ec6fdd273a6e120867bdde4d8cd371da105dfc5c",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/pool",
+     "type": "response",
+     "words": 165
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodyd5ed6434681",
+      "DESC": "zqdesc04c8dd59b90"
+     },
+     "host": "tribune.test",
+     "lang": "en",
+     "length": 882,
+     "offset": 2243,
+     "page": "date-itemprop",
+     "payload_sha256": "07b371271c25adaedc38ca52353bd90f98310d59ff9e4f9ba1c1673daa96239a",
+     "prefilter": "allowlisted",
+     "target_uri": "https://tribune.test/news/library",
+     "type": "response",
+     "words": 149
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody49c2d180a61",
+      "DESC": "zqdesc16b9c7f8c25"
+     },
+     "host": "tribune.test",
+     "lang": "en",
+     "length": 934,
+     "offset": 3125,
+     "page": "date-pubdate",
+     "payload_sha256": "e01e134c42ac75a3729d1f89302a1022b38c0b9217be4646a7c66f7aa3fde881",
+     "prefilter": "allowlisted",
+     "target_uri": "https://tribune.test/news/footbridge",
+     "type": "response",
+     "words": 158
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodye2c31342899",
+      "DESC": "zqdesc120eba82521"
+     },
+     "host": "capitol-bulletin.test",
+     "lang": "en",
+     "length": 925,
+     "offset": 4059,
+     "page": "date-parsely",
+     "payload_sha256": "97bcc4b042cb1f0b3e7244a849c0fae33db944bfe6d10c430e436c77f7f2d644",
+     "prefilter": "allowlisted",
+     "target_uri": "https://capitol-bulletin.test/releases/garden",
+     "type": "response",
+     "words": 160
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody3ac6f8d8d35",
+      "DESC": "zqdesc8f05a3a1a94"
+     },
+     "host": "capitol-bulletin.test",
+     "lang": "en",
+     "length": 942,
+     "offset": 4984,
+     "page": "date-sailthru",
+     "payload_sha256": "404fb9c2504fdfc753b68a4f2a066040c51e096a9d1754eff99f24fc30b2b8d0",
+     "prefilter": "allowlisted",
+     "target_uri": "https://capitol-bulletin.test/releases/snow",
+     "type": "response",
+     "words": 157
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody3fe1521ff13",
+      "DESC": "zqdescab58c29ce18"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 879,
+     "offset": 5926,
+     "page": "date-naive",
+     "payload_sha256": "29025eb77c86d91290f751c1e2fe7ab735170475deefedf25ac8c84a22d5ee53",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/market",
+     "type": "response",
+     "words": 148
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody719fef93203",
+      "DESC": "zqdescfb0689a9e70"
+     },
+     "host": "tribune.test",
+     "lang": "en",
+     "length": 935,
+     "offset": 6805,
+     "page": "date-only",
+     "payload_sha256": "01d885332876475214fd88c025962ce601f333c8367a656f37b47c69af91de50",
+     "prefilter": "allowlisted",
+     "target_uri": "https://tribune.test/news/transit-vote",
+     "type": "response",
+     "words": 151
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodyefbf2cfcf02",
+      "DESC": "zqdesc87112ab34e8"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 963,
+     "offset": 7740,
+     "page": "date-future-skipped",
+     "payload_sha256": "7ce07d753c00fd4672ab763eff586191c484b43fa3ffb0b9122df100607d7705",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/fireworks",
+     "type": "response",
+     "words": 148
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodyf0ad607d800",
+      "DESC": "zqdesc2fc0e2e6ec2"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 948,
+     "offset": 8703,
+     "page": "date-near-future",
+     "payload_sha256": "e31c43c17be6c3a8fa7a01986eb0bc9b6f421fa51f5071503ed2182340c4ae63",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/ferry",
+     "type": "response",
+     "words": 157
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody05f5a803ed0",
+      "DESC": "zqdesc42202020af0"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 918,
+     "offset": 9651,
+     "page": "date-url-slash",
+     "payload_sha256": "150394d536f3fc032c3628d59a8a73cf297edc52eaa6c8f21dbfde97825d2654",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/2026/01/23/harbor-plan",
+     "type": "response",
+     "words": 146
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodyfe4c1466bb6",
+      "DESC": "zqdesc976d5898128"
+     },
+     "host": "tribune.test",
+     "lang": "en",
+     "length": 908,
+     "offset": 10569,
+     "page": "date-url-dash",
+     "payload_sha256": "f5882fae4f99ddd3e1a2871023a8c6aecc2789a809c717ec5783e432cbbfffde",
+     "prefilter": "allowlisted",
+     "target_uri": "https://tribune.test/news/2026-01-22-bridge-repairs",
+     "type": "response",
+     "words": 148
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody6e90f9540c9",
+      "DESC": "zqdesc866084e8e56"
+     },
+     "host": "capitol-bulletin.test",
+     "lang": "en",
+     "length": 953,
+     "offset": 11477,
+     "page": "date-url-compact",
+     "payload_sha256": "6086e2e47918e7de50747a17bf411f5cfd956efa1c75c707b1852b81eaba448c",
+     "prefilter": "allowlisted",
+     "target_uri": "https://capitol-bulletin.test/releases/20260121/grant-awarded",
+     "type": "response",
+     "words": 148
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodye8fd5ba9445",
+      "DESC": "zqdesccb7aa322fe9"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 826,
+     "offset": 12430,
+     "page": "date-url-future",
+     "payload_sha256": "a8d2e63e075e7ba06c8ebf4c7154639852d3167dcc68c459ed9b6a71a59373d5",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/2026/03/01/spring-fair",
+     "type": "response",
+     "words": 153
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodya46fc257930",
+      "DESC": "zqdesc0cec531c808"
+     },
+     "host": "tribune.test",
+     "lang": "en",
+     "length": 951,
+     "offset": 13256,
+     "page": "date-none",
+     "payload_sha256": "9943710fa7c5921cff7cef230c51f8321b5e3acf795bb22a1d63ce295042b064",
+     "prefilter": "allowlisted",
+     "target_uri": "https://tribune.test/news/no-date-story",
+     "type": "response",
+     "words": 151
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodya06e8e72399",
+      "DESC": "zqdesc22e3e283a70"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 932,
+     "offset": 14207,
+     "page": "date-backfill",
+     "payload_sha256": "eca228ba35f9dac4354bd8aecdd5abf6bb357c4b2835f4a4c1a9ed5a3595b513",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/autumn-budget",
+     "type": "response",
+     "words": 151
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodydb618707ff4",
+      "DESC": "zqdescbb7b53ac764"
+     },
+     "host": "tribune.test",
+     "lang": "en",
+     "length": 941,
+     "offset": 15139,
+     "page": "date-backfill-recent",
+     "payload_sha256": "24faf05794faf7ff94ef682a565990921eb8c3925677e3505254499c78e6cb0b",
+     "prefilter": "allowlisted",
+     "target_uri": "https://tribune.test/news/winter-plan",
+     "type": "response",
+     "words": 145
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodyf8402ee1675",
+      "DESC": "zqdesc5c76460c3b2"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 1331,
+     "offset": 16080,
+     "page": "fields-jsonld",
+     "payload_sha256": "ca1541b667452851a1c1a5d62fe9ea3a0c36df680bf6a6f11c9e8fdb4d8d67d9",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/fields-jsonld",
+     "type": "response",
+     "words": 160
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody7fdd6b78734",
+      "DESC": "zqdesc862e8b051d3"
+     },
+     "host": "tribune.test",
+     "lang": "en",
+     "length": 971,
+     "offset": 17411,
+     "page": "fields-og",
+     "payload_sha256": "f88d0bdb3da237af6f3d4b9b85d46843a63b8e65a60cfbb107c887e8cff1d0f5",
+     "prefilter": "allowlisted",
+     "target_uri": "https://tribune.test/news/fields-og",
+     "type": "response",
+     "words": 151
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodya010e4f42b6",
+      "DESC": "zqdesc53366e12296"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 952,
+     "offset": 18382,
+     "page": "fields-title-suffix",
+     "payload_sha256": "9487cf9cc044174e952ce9bba64652111b4e3829207112b32dbd8aa25c72bc95",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/fields-title",
+     "type": "response",
+     "words": 146
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody472e70a6264",
+      "DESC": "zqdesc7d257b71ed5"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 934,
+     "offset": 19334,
+     "page": "fields-no-title",
+     "payload_sha256": "d3a7c5c72e9e88789a904fe9cfbda826c28e1856d13dff02d6674e69fcdd2492",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/untitled",
+     "type": "response",
+     "words": 166
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodybef0e257228",
+      "DESC": "zqdesc6f397b482e6"
+     },
+     "host": "tribune.test",
+     "lang": "en",
+     "length": 853,
+     "offset": 20268,
+     "page": "fields-no-description",
+     "payload_sha256": "9e69079d4ba0fceaa922841d879b5aa28285de02cd1e2a5bb3ce29c807e23831",
+     "prefilter": "allowlisted",
+     "target_uri": "https://tribune.test/news/no-description",
+     "type": "response",
+     "words": 156
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody2c8d67def44",
+      "DESC": "zqdesc0475d1c19b3"
+     },
+     "host": "tribune.test",
+     "lang": "en",
+     "length": 931,
+     "offset": 21121,
+     "page": "fields-long-author",
+     "payload_sha256": "aec289f2136844d1101a6e7a553b34ca0dccd553394dd1f612fc6ec440319a74",
+     "prefilter": "allowlisted",
+     "target_uri": "https://tribune.test/news/long-author",
+     "type": "response",
+     "words": 163
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodyfd7f7afcfc1",
+      "DESC": "zqdesca28810d0930"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 863,
+     "offset": 22052,
+     "page": "snippet-nosnippet",
+     "payload_sha256": "795709969e2501b86e4e1af645d650b0ab770b8f781463b611408db5de016c8d",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/snippet-none",
+     "type": "response",
+     "words": 162
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodye0158d03db4",
+      "DESC": "zqdesc53b77fb9da5"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 890,
+     "offset": 22915,
+     "page": "snippet-max",
+     "payload_sha256": "1b2e284c919c91ba8995c8303abb740c042b864474a7e42434c8462cdbe81f94",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/snippet-max",
+     "type": "response",
+     "words": 157
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody689c7b2d124",
+      "DESC": "zqdesc8d777fa62b8"
+     },
+     "host": "tribune.test",
+     "lang": "en",
+     "length": 914,
+     "offset": 23805,
+     "page": "snippet-unlimited",
+     "payload_sha256": "086fbb29dea3bf2d08132a4f7453f506ba27ae3d912974922019d9dc26f13a2e",
+     "prefilter": "allowlisted",
+     "target_uri": "https://tribune.test/news/snippet-unlimited",
+     "type": "response",
+     "words": 145
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodyb5da9f311a1",
+      "DESC": "zqdesc180bf72c132"
+     },
+     "host": "tribune.test",
+     "lang": "en",
+     "length": 862,
+     "offset": 24719,
+     "page": "snippet-named-bot",
+     "payload_sha256": "236ba03b0834bd6a65f22aa6505c4120c054404596d9605763b1d27ca3492a2c",
+     "prefilter": "allowlisted",
+     "target_uri": "https://tribune.test/news/snippet-bot",
+     "type": "response",
+     "words": 148
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody25197e74344",
+      "DESC": "zqdesc9ee9a73d3a4"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 990,
+     "offset": 25581,
+     "page": "rights-noai-meta",
+     "payload_sha256": "723786153a13154363e6f08474f466b6bdf171e3557871aeccf800dbcd3a9484",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/noai-meta",
+     "type": "response",
+     "words": 162
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody38220658510",
+      "DESC": "zqdesc33da2c56e56"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 875,
+     "offset": 26571,
+     "page": "rights-noai-header",
+     "payload_sha256": "5062fd1a54398a392e291a823a55bea2f759a3c0be1a6ab813f563207dd821d6",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/noai-header",
+     "type": "response",
+     "words": 163
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody21dfc754853",
+      "DESC": "zqdesc927fbe4a7d5"
+     },
+     "host": "tribune.test",
+     "lang": "en",
+     "length": 875,
+     "offset": 27446,
+     "page": "rights-signal-header",
+     "payload_sha256": "cff20f505987123d9add3a53d7c255e086d4deb084b3a719dcbd6f87d8720a9e",
+     "prefilter": "allowlisted",
+     "target_uri": "https://tribune.test/news/signal-header",
+     "type": "response",
+     "words": 155
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodyce5a1634f00",
+      "DESC": "zqdesc86707015687"
+     },
+     "host": "tribune.test",
+     "lang": "en",
+     "length": 881,
+     "offset": 28321,
+     "page": "rights-signal-meta",
+     "payload_sha256": "bc797ff809742965eba262bc45d39adffd5e784e24aa0cc564644280eb4d1eb3",
+     "prefilter": "allowlisted",
+     "target_uri": "https://tribune.test/news/signal-meta",
+     "type": "response",
+     "words": 150
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodyc17472a2256",
+      "DESC": "zqdesc485a12693a8"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 926,
+     "offset": 29202,
+     "page": "rights-tdm",
+     "payload_sha256": "2d13233f0b693c778d6e58edb17cfc58a8aa57ccfa4a8fb635fbdd7434363caf",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/tdm",
+     "type": "response",
+     "words": 152
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodyff314d58e14",
+      "DESC": "zqdesc19169ac6a24"
+     },
+     "host": "wire-desk.example",
+     "lang": "en",
+     "length": 927,
+     "offset": 30128,
+     "page": "wire-jsonld",
+     "payload_sha256": "b7f074eee96375d9c801e47163fbecf8266d1a09bffaafd6211bef7bd6598797",
+     "prefilter": "allowlisted",
+     "target_uri": "https://wire-desk.example/stories/wire-jsonld",
+     "type": "response",
+     "words": 155
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody8b1239d3d61",
+      "DESC": "zqdescb7502fc64d2"
+     },
+     "host": "wire-desk.example",
+     "lang": "en",
+     "length": 916,
+     "offset": 31055,
+     "page": "wire-byline",
+     "payload_sha256": "1bfb051ecd7abb2fbac8316dba4e0cb5b3e551913a5c77399ed27250666dadc5",
+     "prefilter": "allowlisted",
+     "target_uri": "https://wire-desk.example/stories/wire-byline",
+     "type": "response",
+     "words": 154
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody4585e4f9a01",
+      "DESC": "zqdescea11077dda3"
+     },
+     "host": "wire-desk.example",
+     "lang": "en",
+     "length": 967,
+     "offset": 31971,
+     "page": "wire-dateline",
+     "payload_sha256": "9dd16e42a611fa8f2a8217fd0c721117b8b22c2e4bb43451079225d9a48a5715",
+     "prefilter": "allowlisted",
+     "target_uri": "https://wire-desk.example/stories/wire-dateline",
+     "type": "response",
+     "words": 153
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody5206bd95cf8",
+      "DESC": "zqdesc502a6d1c632"
+     },
+     "host": "wire-desk.example",
+     "lang": "en",
+     "length": 964,
+     "offset": 32938,
+     "page": "wire-footer",
+     "payload_sha256": "e0c00fa6cfab968f76262b282e29201c86362637e9e72df5c6473546d8409745",
+     "prefilter": "allowlisted",
+     "target_uri": "https://wire-desk.example/stories/wire-footer",
+     "type": "response",
+     "words": 159
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody8dc92b10db9",
+      "DESC": "zqdesc58603474d11"
+     },
+     "host": "tribune.test",
+     "lang": "en",
+     "length": 977,
+     "offset": 33902,
+     "page": "access-jsonld",
+     "payload_sha256": "91dcef40acb65745dbe2b9228241dd716fdcb302776a23ef9323c68f8f43a560",
+     "prefilter": "allowlisted",
+     "target_uri": "https://tribune.test/news/access-jsonld",
+     "type": "response",
+     "words": 163
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody00134ab1ef4",
+      "DESC": "zqdesc68917f5c884"
+     },
+     "host": "tribune.test",
+     "lang": "en",
+     "length": 985,
+     "offset": 34879,
+     "page": "access-haspart",
+     "payload_sha256": "8563f7c347ba40f789a9611cec6812798b8c255e4d841ff35864419f8bd6df11",
+     "prefilter": "allowlisted",
+     "target_uri": "https://tribune.test/news/access-haspart",
+     "type": "response",
+     "words": 153
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody1f0b19fd4e2",
+      "DESC": "zqdescd2c5d9de222"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 855,
+     "offset": 35864,
+     "page": "access-paywall",
+     "payload_sha256": "0d13a88520af36ad86c32c192182a32a962f5bfdab1abaff01ace7d966a5988d",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/access-paywall",
+     "type": "response",
+     "words": 146
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodye2dda6f4751",
+      "DESC": "zqdesc42d33475a58"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 988,
+     "offset": 36719,
+     "page": "access-metered",
+     "payload_sha256": "cea24698932326f026b4a6ade0f446cd9d23e06fbd2121b775e44bd3fc9c64d8",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/access-metered",
+     "type": "response",
+     "words": 167
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody480d573e007",
+      "DESC": "zqdesc22a2f74c247"
+     },
+     "host": "tribune.test",
+     "lang": "en",
+     "length": 970,
+     "offset": 37707,
+     "page": "access-registration",
+     "payload_sha256": "051a92ddbbc569e5189eee344af366fd562b91f78917df907e4f0ad6d5b56db1",
+     "prefilter": "allowlisted",
+     "target_uri": "https://tribune.test/news/access-registration",
+     "type": "response",
+     "words": 162
+    },
+    {
+     "canaries": {},
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 773,
+     "offset": 38677,
+     "page": "guard-menu-video",
+     "payload_sha256": "70f05c6d301ed091ac90ae0cce9f895f3972ca9ff0b9497a445c15f74a7086b5",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/video/harbor-fireworks",
+     "type": "response",
+     "words": 0
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody6a228dfacb4",
+      "DESC": "zqdesc43fa8c5a593"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 862,
+     "offset": 39450,
+     "page": "guard-article",
+     "payload_sha256": "2c5d38667b9ae11e3cbb1f594107a812ede95155994f302854c380ec00339036",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/guard-article",
+     "type": "response",
+     "words": 162
+    },
+    {
+     "canaries": {
+      "BODY": "zqbodydae6e40c5b4",
+      "DESC": "zqdesceedf33cb6e1"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 926,
+     "offset": 40312,
+     "page": "fault-loop",
+     "payload_sha256": "8bf3c35d84e206255e1e1b1d8d67bd09dc850a3d05773816dd7384982e828260",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/fault-loop",
+     "type": "response",
+     "words": 169
+    },
+    {
+     "canaries": {
+      "BODY": "zqbody4fe1ff0a432",
+      "DESC": "zqdesc8d58faec732"
+     },
+     "host": "gazette.example",
+     "lang": "en",
+     "length": 892,
+     "offset": 41238,
+     "page": "fault-crash",
+     "payload_sha256": "1e1fd35d5a77f2f1c7701a5fc2e5f89b7673d3c6235184634db97f7035598b10",
+     "prefilter": "allowlisted",
+     "target_uri": "https://gazette.example/news/fault-crash",
+     "type": "response",
+     "words": 162
+    }
+   ],
+   "sha256": "5ae9863decea00823b67002b5d58e8ff4d25b3e4b9f6763a1a9d0848b6a1a1a3",
+   "size": 42130
+  },
   "warc/mixed.warc.gz": {
    "archive_path": "crawl-data/CC-NEWS/2026/01/CC-NEWS-20260131221012-00101.warc.gz",
    "records": [
