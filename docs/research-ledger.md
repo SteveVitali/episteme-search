@@ -35,7 +35,7 @@ specOut:         docs/episteme-search-spec.md
 memoryRoot:      docs
 autonomy:        checkpoint
 round:           1
-updatedAt:       2026-12-02T21:34:06Z
+updatedAt:       2026-12-03T00:16:52Z
 ```
 
 ## Program shape (right-sized, K12)
@@ -260,6 +260,11 @@ Answers are recorded verbatim with the UTC date and channel. Q-1 to Q-21 are the
 | Q-86 | Corrections and safeguards on the Q-81 cuts | Keep all four, with: a 10 s drain (a deploy may fail or hold requests for about 10 s and cuts streams); suppressions, key revocations, account deletions, rights changes and bans still saved at once, other user state about hourly; email legal intake with a written checklist; step 3 off by a setting with its tables kept. **"Keep all four cuts (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | C1, C3, C6, D1, B2 |
 | Q-87 | Correction to the Q-80 question (the 56% figure holds only at exactly 1%) | **"Keep counts you read (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | D3 |
 | Q-88 | Three smaller fixes | A ρ under 0.97 after tuning makes the gate not passable and the operator decides; the switched-off blurb stays stored, as a stated departure from 05_B2 D7.3; no 12-month ban when a suspended account deletes itself. **"Accept all three (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | C2, B2, C6 |
+| Q-89 | The Q-81 cuts saved no tickets (49 to 50 seams, with Q-78 adding one); keep them? | Kept, for simpler operation. **"Keep the cuts (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | C1, D1, F1 |
+| Q-90 | Which rights changes are saved at once (Q-86)? | Every change that restricts content, the global blurb switch-off included, is saved at once; loosening waits for the hourly copy, so a restore errs restrictive. **"All tightening, incl. blurb off (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | C1, B2; §3.11 |
+| Q-91 | Proof for publisher requests | The operator asked: "Do we need to prove this at all? I'd rather not be sending emails". After the trade-off was explained: an email from the outlet's own domain that passes DMARC suffices for every scope (URL, path prefix, host, `crawl_blocked`); no written confirmation, no DNS record, no outbound mail. **"Sender's domain only (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | B2, C6; §2.9 |
+| Q-92 | Incomplete DMCA notices that carry elements (ii) to (iv) | The operator replies once with a fixed template listing the missing elements, per §512(c)(3)(B)(ii) as applied by §512(d). This is the only outbound mail. **"Keep it, template reply (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | B2; §2.9 |
+| Q-93 | Three defaults from the delta review | A suspension takes effect even if its safety record cannot be uploaded (it is retried); legal-intake mail is kept 3 years after a request closes; the privacy page names the mail provider, supplied at H13. **"Accept all three (Recommended)"** (operator, 2026-12-02, AskUserQuestion) | C1, C6, B2 |
 
 ## Change log
 
@@ -275,3 +280,4 @@ Answers are recorded verbatim with the UTC date and channel. Q-1 to Q-21 are the
 - 2026-12-02T19:32:05Z — Synthesis done (row O1): a draft spec of 482 requirement ids (11 withdrawn), its sources, build script and checker; migration 0001 follow-ups re-tested. The operator ruled Q-73 to Q-76. Adversarial review dispatched.
 - 2026-12-02T20:37:17Z — Review (row O2) returned 80 findings, all dispositioned in Appendix E. The operator ruled Q-77 to Q-83 and Q-86 to Q-88; Q-84 and Q-85 were left unanswered, so nothing is cut from them. The rulings fold into the spec next, then the delta review.
 - 2026-12-02T21:34:06Z — O2 done: findings dispositioned in Appendix E and Q-77 to Q-88 folded in. O3 delta review: 28 findings, 12 accepted, 13 adapted, 3 deferred; the open ones go to the operator. O3 stays in progress until they are settled.
+- 2026-12-03T00:16:52Z — Operator ruled Q-89 to Q-93 on the O3 questions. Coordinator decision: the four L2 throttles that the fold removed are restored, because the Q-81 option text ("Fewer incident commands too", under the backup-and-edge-tools option) never named them.
