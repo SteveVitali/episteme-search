@@ -228,6 +228,14 @@ class Request:
 type Item = Page | Corrupt | Request
 
 
+def _portable(member: bytes) -> bytes:
+    """The gzip member with its header's OS byte set to 255 ("unknown", as Python's ``gzip`` writes it): zlib writes
+    the build platform's code there (3 on Linux, 19 on macOS), which would make the rebuild differ by platform."""
+    if member[:3] != b"\x1f\x8b\x08":
+        raise ValueError("not a gzip member")
+    return member[:9] + b"\xff" + member[10:]
+
+
 def _member(writer_buffer: io.BytesIO, name: str, item: Page | Request) -> bytes:
     start = writer_buffer.tell()
     writer = WARCWriter(writer_buffer, gzip=True)
@@ -249,7 +257,7 @@ def _member(writer_buffer: io.BytesIO, name: str, item: Page | Request) -> bytes
         http = StatusAndHeaders(f"GET {path} HTTP/1.1", [("Host", target.host)], is_http_request=True)
         record = writer.create_warc_record(target.url, "request", http_headers=http, warc_headers_dict=headers)
     writer.write_record(record)
-    return writer_buffer.getvalue()[start:]
+    return _portable(writer_buffer.getvalue()[start:])
 
 
 def _warcinfo(name: str) -> bytes:
@@ -265,7 +273,7 @@ def _warcinfo(name: str) -> bytes:
         warc_headers_dict={"WARC-Record-ID": _record_id(f"{name}:warcinfo"), "WARC-Date": _DATE, "WARC-Filename": name},
     )
     writer.write_record(record)
-    return buffer.getvalue()
+    return _portable(buffer.getvalue())
 
 
 def _damage(member: bytes) -> bytes:

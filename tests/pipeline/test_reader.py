@@ -85,8 +85,8 @@ def no_disk_writes() -> Iterator[list[str]]:
 
 
 def test_the_write_detector_sees_a_temporary_file(no_disk_writes: list[str], tmp_path: Any) -> None:
-    (tmp_path / "x").write_bytes(b"x")
-    assert no_disk_writes and "x" in no_disk_writes[0]
+    (tmp_path / "x").write_bytes(b"x")  # pytest may first record the mkdir of tmp_path itself
+    assert any(event.startswith("open ") and str(tmp_path / "x") in event for event in no_disk_writes)
     no_disk_writes.clear()
 
 

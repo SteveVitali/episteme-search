@@ -57,7 +57,7 @@
      "type": "corrupt"
     }
    ],
-   "sha256": "e7a2f6fb25a9679f7b9ff1e7c7853eb9b7b32873f698aae909a6513bbe97e97f",
+   "sha256": "e326e70fc1b9490236605ad1cd9083d8951a47e2adcde704089d92f4a13b0e13",
    "size": 2961
   },
   "warc/corrupt.warc.gz": {
@@ -139,7 +139,7 @@
      "words": 162
     }
    ],
-   "sha256": "5ad99b081b34d5b235763f5f3d00c80b61b5814f3bd589b61aa424681c6f3c64",
+   "sha256": "f7d20a3f0783f5a95fb22e295bfe5d1c92c2d036c9d4965c522ca11e7341516f",
    "size": 4843
   },
   "warc/mixed.warc.gz": {
@@ -347,7 +347,7 @@
      "words": 158
     }
    ],
-   "sha256": "8489a3a07585117f5bd0acf13ca08297c3365be105b0ac110ec65a111edecdfe",
+   "sha256": "b2dbbb78e4cddeb483f129af7076de3415f0f2d993f662e050e36bb73657e4d9",
    "size": 11271
   },
   "warc/oversize.warc.gz": {
@@ -407,7 +407,7 @@
      "words": 153
     }
    ],
-   "sha256": "1cf6221b56d0ef91972e99ceb34a2e9dbf9784e4a0309962bfd50589986420a3",
+   "sha256": "6cf1658a0e5c7f2e08c6e3d92bdefe8ff5ad343bb387d867eb23a3b9f1851215",
    "size": 19563
   },
   "warc/segments.warc.gz": {
@@ -611,7 +611,7 @@
      "words": 159
     }
    ],
-   "sha256": "c19338b578ba8ff3ce82da0a110ff8637ba8503cce32ac5b3ca99ee3e29a2be0",
+   "sha256": "f5c44295bbea3e6eff8a7645c6442158549c52a13e2e28886ab07335af035fad",
    "size": 11219
   }
  },
