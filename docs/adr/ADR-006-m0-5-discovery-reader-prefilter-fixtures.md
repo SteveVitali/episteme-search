@@ -75,6 +75,8 @@ hook, the admission candidate), the fixture formats, and how the per-copy rule i
    `MANIFEST.json` (per file: SHA-256, size, and per record offset, length, outcome, payload SHA-256 and canaries). The
    output is byte-identical on rebuild (`make fixtures`; `--check` fails on drift). `canary(class, doc)` makes
    `zq<class><hex><digit>` words that satisfy §11.5.2's rule, and `plant` refuses any word a normaliser could split.
+   The repository's `*.warc.gz` ignore rule keeps its place; one negation admits `tests/fixtures/warc/*.warc.gz`,
+   the generator's outputs, and the scan (Decision 12) polices what that directory may hold.
 10. **The fixture server** (`tests/support/fixture_server.py`) is a loopback HTTP/1.1 server with HEAD, Range,
     If-Range, conditional GET, 416, injected faults (status, delay, kill after N bytes) and a request log timed on the
     test clock.
