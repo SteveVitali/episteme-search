@@ -155,14 +155,17 @@ def test_the_lower_bound_is_the_later_of_the_window_start_and_published_after() 
 def test_the_retriever_reads_the_reviewed_settings_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     assert SqlLexicalRetriever().settings == load_search_settings().lexical
     edited = tmp_path / "search.toml"
-    edited.write_text('[lexical]\nrelax_min_hits = 7\nrelax_fraction = "1/2"\n', encoding="utf-8")
+    edited.write_text(
+        '[lexical]\nrelax_min_hits = 7\nrelax_fraction = "1/2"\n[dense]\ncandidates = 200\n', encoding="utf-8"
+    )
     monkeypatch.setattr(lexical, "load_search_settings", lambda: load_search_settings(edited))
     assert SqlLexicalRetriever().settings == LexicalSettings(7, Fraction(1, 2))
     assert SqlLexicalRetriever(LexicalSettings()).settings == LexicalSettings()  # a test's own settings win
 
 
 def test_the_shipped_settings_are_the_spec_values() -> None:
-    assert load_search_settings() == parse_search_settings({"lexical": {"relax_min_hits": 20, "relax_fraction": "3/5"}})
+    shipped = {"lexical": {"relax_min_hits": 20, "relax_fraction": "3/5"}, "dense": {"candidates": 200}}  # M1.5: dense
+    assert load_search_settings() == parse_search_settings(shipped)
     assert load_search_settings().lexical == LexicalSettings(20, Fraction(3, 5))
 
 

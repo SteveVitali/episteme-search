@@ -491,6 +491,7 @@ CONFIG_READERS = {
     "dedup.toml": "es/config/dedup.py",
     "edge.toml": "es/config/edge.py",
     "search.toml": "es/config/search.py",
+    "prices.toml": "es/config/prices.py",
 }
 
 
@@ -607,6 +608,12 @@ def check_lexical_rank(root: Path) -> list[Violation]:
     return check(root)
 
 
+def check_host_binding(root: Path) -> list[Violation]:
+    from tests.lint.vendors import check_host_binding as check
+
+    return check(root)
+
+
 # --------------------------------------------------------------------------------------------------------------
 # The rule table
 
@@ -630,6 +637,7 @@ RULES: tuple[Rule, ...] = (
     Rule("bounded-search", "reads of the search tables carry listable and the window bound", check_bounded_search),
     Rule("mirror-writer", "sync_search_rows is the only writer of the mirrored columns", check_mirror_writer),
     Rule("lexical-rank", "no ts_rank_cd and no ranking on tsv", check_lexical_rank),
+    Rule("host-binding", "only es/vendors/pinned.py binds an HTTP client to its hosts", check_host_binding),
 )  # fmt: skip
 
 

@@ -120,6 +120,12 @@ class SecretFiles:
             return None
         return value or None
 
+    def path(self, name: str) -> Path:
+        """Where ``name``'s file is read from (the real-client rule checks that it exists; its value is not read)."""
+        if name not in SECRET_FILES:
+            raise KeyError(f"{name!r} is not a secret file of the path table (es.config.secrets.SECRET_FILES)")
+        return self.directory / name
+
     def require(self, name: str) -> bytes:
         """The secret's value; ``SecretMissingError`` when its file is absent or empty (a start-up refusal)."""
         value = self._read(name)

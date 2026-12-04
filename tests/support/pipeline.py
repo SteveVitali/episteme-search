@@ -227,10 +227,29 @@ async def run_source(dsn: str, source: DocumentSource, unit: WorkUnit) -> tuple[
         return file_id, await run_unit(ctx, source, test_pipeline(), unit, file_id)
 
 
-async def run_embeds(dsn: str, client: Any) -> int:
-    """Run every queued ``embed`` job on ``client`` (FakeVoyage), as ``es_worker``; returns how many ran."""
+OPT_OUT_AT = "2026-01-01T00:00:00Z"  # synthetic: the test's stand-in for the operator's H3 record (not a real date)
+
+
+async def record_opt_out(dsn: str, at: str = OPT_OUT_AT) -> None:
+    """The precondition of every Voyage stage (Part 02 §2.10): ``voyage_training_opt_out_at`` recorded. FakeVoyage has
+    no gate of its own (§4.12); the embed stage reads the key and makes no call while it is unset."""
+    from tests.db.jobs import connect
+
+    async with await connect(dsn) as conn:
+        await conn.execute(
+            "INSERT INTO policy_config (key, value, changed_by) "
+            "VALUES ('voyage_training_opt_out_at', to_jsonb(%s::text), 'test') ON CONFLICT (key) DO NOTHING",
+            [at],
+        )
+
+
+async def run_embeds(dsn: str, client: Any, *, opt_out: bool = True) -> int:
+    """Run every queued ``embed`` job on ``client`` (FakeVoyage), as ``es_worker``; returns how many ran. ``opt_out``
+    records the training opt-out first, as the operator does before any Voyage call (H3)."""
     from es.ingest.embed import make_embed_handler
 
+    if opt_out:
+        await record_opt_out(dsn)
     dsn = as_worker(dsn)
 
     handler = make_embed_handler(lambda: client)
