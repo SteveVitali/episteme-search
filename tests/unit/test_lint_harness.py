@@ -200,6 +200,7 @@ def minimal_tree(root: Path) -> Path:
     files["es/worker/__init__.py"] = ""
     files["es/db/__init__.py"] = ""
     files["es/db/migrations/0001_init.sql"] = ""
+    files["config/policy_defaults.toml"] = "display_publisher_description = false\n"  # the blurb-default row (M1.3)
     return plant(root, files)
 
 

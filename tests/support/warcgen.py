@@ -45,6 +45,7 @@ from tests.support.registry import RESERVED_SUFFIXES, fixture_matcher
 
 __all__ = [
     "CANARY_CLASSES",
+    "CANARY_FILES",
     "CANARY_WORD",
     "DATE",
     "DEDUP_FILES",
@@ -404,6 +405,12 @@ def _pipeline_files() -> dict[str, list[Item]]:
     return {"handoff.warc.gz": list(handoff_pages()), "pipeline.warc.gz": list(pipeline_pages())}
 
 
+def _canary_files() -> dict[str, list[Item]]:
+    from tests.support.canary_pages import canary_pages
+
+    return {"canary.warc.gz": list(canary_pages())}
+
+
 def pages() -> dict[str, Page]:
     """Every generated page by URL (a page may sit in more than one file; it is the same page)."""
     return {item.url: item for items in _files().values() for item in items if isinstance(item, Page)}
@@ -434,6 +441,12 @@ PIPELINE_FILES: dict[str, str] = {
     "pipeline.warc.gz": "crawl-data/CC-NEWS/2026/01/CC-NEWS-20260131231500-00109.warc.gz",
 }
 
+# M1.3's display and canary pages (tests/support/canary_pages.py): read by the canary suite and the K4 test, listed in
+# no listing.
+CANARY_FILES: dict[str, str] = {
+    "canary.warc.gz": "crawl-data/CC-NEWS/2026/01/CC-NEWS-20260131232000-00110.warc.gz",
+}
+
 # Listings across the January/February 2026 boundary. Each holds one bad line: a path of another month in January's,
 # a name without ``.gz`` in February's. The late January file is listed in January's listing (§4.3).
 LISTINGS: dict[str, list[str]] = {
@@ -459,8 +472,9 @@ def build() -> dict[str, bytes]:
         "registry": "tests/fixtures/registry/test-outlets.csv",
         "files": {},
     }
-    archive_paths = {**FILES, **S4_FILES, **DEDUP_FILES, **PIPELINE_FILES}
-    for name, items in {**_files(), **_s4_files(), **_dedup_files(), **_pipeline_files()}.items():
+    archive_paths = {**FILES, **S4_FILES, **DEDUP_FILES, **PIPELINE_FILES, **CANARY_FILES}
+    built = {**_files(), **_s4_files(), **_dedup_files(), **_pipeline_files(), **_canary_files()}
+    for name, items in built.items():
         data, records = build_warc(name, items)
         rel = f"warc/{name}"
         outputs[rel] = data

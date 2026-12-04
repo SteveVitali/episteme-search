@@ -1,0 +1,18 @@
+# Recorded operator rulings (spec Part 02 §2.3; ADR-015). `es-admin policy set` changes a ruled key
+# (display_publisher_description, verbatim_guard_k) only with `--ruling <id>` naming an entry here whose key is that key
+# and whose values hold the new value. The id is the decision's id in the spec's decision register (Appendix B).
+#
+# Switching the blurb on (Q-22, Q-40) needs a new ruling, added here through review with the switch-on steps of §2.3;
+# until then no ruling allows `true`, so the command refuses it.
+
+[[ruling]]
+id = "Q-22"
+key = "display_publisher_description"
+values = [false]
+summary = "the publisher's description is built with its guards and ships off; only a later operator ruling turns it on"
+
+[[ruling]]
+id = "Q-53"
+key = "verbatim_guard_k"
+values = [10]
+summary = "the verbatim guard length is 10 words"

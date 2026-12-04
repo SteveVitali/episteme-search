@@ -1,4 +1,5 @@
-"""The synthetic WARC generator (spec §11.4.4; REQ-E1-05; M0.5 AC 6) and the canary helper (§11.5.2's word rule)."""
+"""The synthetic WARC generator (spec §11.4.4; REQ-E1-05; M0.5 AC 6) and the canary helper (§11.5.2's word rule,
+which the shared normalizer keeps whole)."""
 
 from __future__ import annotations
 
@@ -12,10 +13,12 @@ from collections import Counter
 import pytest
 from warcio.archiveiterator import ArchiveIterator
 
+from es.guard.verbatim import words as words_of
 from es.registry.hosts import prefilter_outcome
 from tests.support.registry import RESERVED_SUFFIXES, fixture_matcher
 from tests.support.warcgen import (
     CANARY_CLASSES,
+    CANARY_FILES,
     CANARY_WORD,
     DEDUP_FILES,
     FILES,
@@ -69,9 +72,9 @@ def test_every_host_is_a_reserved_name_mapped_through_the_test_registry() -> Non
 def test_the_manifest_lists_every_payload_and_every_record_of_every_file() -> None:
     manifest = _manifest()
     assert {rel for rel in manifest if rel.startswith("warc/")} == {
-        f"warc/{name}" for name in {**FILES, **S4_FILES, **DEDUP_FILES, **PIPELINE_FILES}
+        f"warc/{name}" for name in {**FILES, **S4_FILES, **DEDUP_FILES, **PIPELINE_FILES, **CANARY_FILES}
     }
-    for name in {**FILES, **S4_FILES, **DEDUP_FILES, **PIPELINE_FILES}:
+    for name in {**FILES, **S4_FILES, **DEDUP_FILES, **PIPELINE_FILES, **CANARY_FILES}:
         rel = f"warc/{name}"
         data = (FIXTURES / rel).read_bytes()
         entry = manifest[rel]
@@ -119,6 +122,7 @@ def test_canary_words_follow_the_word_rule_and_are_unique_per_class_and_document
     for word in words.values():
         assert CANARY_WORD.fullmatch(word) and word == word.lower() and word.isalnum()
         assert any(c.isdigit() for c in word) and any(c.isalpha() for c in word)
+        assert words_of(f"See {word}, today.") == ["see", word, "today"]  # the shared normalizer keeps it whole
     assert canary("BODY", "a") == canary("BODY", "a")
     with pytest.raises(ValueError, match="unknown canary class"):
         canary("HEADLINE", "a")

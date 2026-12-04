@@ -1,8 +1,8 @@
 """``es-admin`` (``python -m es.ops.admin``): the operator's commands (spec Part 08 §8.12; Part 04 §4.14; ADR-009).
 
-M0.8 owns the entry and three commands; M1.2a adds ``account create`` and ``key create``, M1.3 ``outlet flag`` and
-``policy set``, M4b.4 the rest of §8.12. Each change writes one ``audit_log`` row (actor ``es-admin``) in the
-transaction that makes it, with ``--reason`` where §8.12 shows one.
+M0.8 owns the entry and three commands; M1.2a adds ``account create`` and ``key create``, M1.3 ``outlet flag``,
+``policy set`` and ``policy show``, M4b.4 the rest of §8.12. Each change writes one ``audit_log`` row (actor
+``es-admin``) in the transaction that makes it, with ``--reason`` where §8.12 shows one.
 
 - ``backfill seed``: §4.14. Every listed file whose name time lies within ``window_days`` of now gets its
   ``ingest_files`` row and an ``ingest_file`` job at priority 100, newest first; the two polled months' files outside
@@ -16,6 +16,11 @@ transaction that makes it, with ``--reason`` where §8.12 shows one.
 - ``key create --account <acc_id or login> --name <name> [--scope <scope>]… [--expires-days 30|90|365]``: §8.3
   "Before the console exists": the console's own mint function (``es.shell.keys.mint_key``); the secret is printed
   once, alone, on standard output, and the log (standard error) holds only its display prefix.
+- ``policy set <key> <value> --reason <text> [--ruling <id>]``: Part 02 §2.3's audited write (``es.ops.policy``); a
+  ruled key (the blurb switch, ``verbatim_guard_k``) cites a recorded ruling. ``policy show`` prints every key on
+  standard output, an unset one as ``unset``.
+- ``outlet flag <domain> <crawl_blocked|blurb_off|summary_disabled> <on|off> --reason <text>``: Part 02 §2.4; sets or
+  clears one flag under the rights lock and re-resolves the outlet's documents (``es.registry.flags``).
 
 It connects as ``es_api`` (Part 03 §3.2.3, §8.12; migration 0002) with ``ES_DATABASE_URL`` and, in production, the
 role's password from the ``es-db`` secret file (``es.config.secrets``). The listings are read with the real CC-NEWS
@@ -43,6 +48,8 @@ from es.config.settings import Settings, SettingsError
 from es.db.audit import write_audit
 from es.ids import IdPrefix, InvalidIdError, format_id, parse_id
 from es.ingest.admission import window_bounds
+from es.ops.policy import POLICY_KEYS, PolicyError, parse_value, set_policy, show_policy
+from es.registry.flags import OUTLET_FLAGS, FlagError, set_outlet_flag
 from es.shell.keys import ALL_SCOPES, EXPIRY_DAYS, MintedKey, MintError, mint_key
 from es.shell.redaction import install_redaction
 from es.sources.ccnews.poller import INGEST_FILE, Month, fetch_listings, listing_months, production_client
@@ -338,7 +345,54 @@ def _parser() -> argparse.ArgumentParser:
     key.add_argument("--name", required=True)
     key.add_argument("--scope", action="append", choices=ALL_SCOPES, dest="scopes", help="repeat; default all six")
     key.add_argument("--expires-days", type=int, choices=sorted(EXPIRY_DAYS))
+    policy = groups.add_parser("policy").add_subparsers(dest="command", required=True)
+    policy_set = policy.add_parser("set")
+    policy_set.add_argument("key", choices=sorted(POLICY_KEYS))
+    policy_set.add_argument("value")
+    policy_set.add_argument("--reason", required=True)
+    policy_set.add_argument("--ruling", help="the recorded operator ruling a ruled key's change cites")
+    policy.add_parser("show")
+    flag = groups.add_parser("outlet").add_subparsers(dest="command", required=True).add_parser("flag")
+    flag.add_argument("domain")
+    flag.add_argument("flag", choices=OUTLET_FLAGS)
+    flag.add_argument("state", choices=("on", "off"))
+    flag.add_argument("--reason", required=True)
     return parser
+
+
+async def _policy(conn: AsyncConn, args: argparse.Namespace) -> str:
+    if args.command == "show":
+        print("\n".join(await show_policy(conn)), flush=True)  # the policy on standard output, one key a line
+        return "policy shown"
+    if POLICY_KEYS[args.key].command != "policy set":
+        raise AdminError(f"{args.key} is set by the `{POLICY_KEYS[args.key].command}` command")
+    try:
+        change = await set_policy(
+            conn, args.key, parse_value(args.key, args.value), actor=ACTOR, reason=args.reason, ruling=args.ruling
+        )
+    except PolicyError as exc:
+        raise AdminError(str(exc)) from None
+    return f"policy {change.key} set (version {change.version})"
+
+
+async def _outlet_flag(conn: AsyncConn, args: argparse.Namespace) -> str:
+    try:
+        on = args.state == "on"
+        result = await set_outlet_flag(conn, args.domain, args.flag, on, actor=ACTOR, reason=args.reason)
+    except FlagError as exc:
+        raise AdminError(str(exc)) from None
+    return (
+        f"outlet {result.domain}: {result.flag} {args.state}; documents re-resolved: {result.documents_reresolved}; "
+        f"summaries deleted: {result.summaries_deleted}"
+    )
+
+
+async def _cancel_or_skip(conn: AsyncConn, args: argparse.Namespace) -> str:
+    if args.group == "job":
+        await job_cancel(conn, args.job_id, reason=args.reason)
+        return f"job {args.job_id} cancelled"
+    await ingest_file_skip(conn, args.path, reason=args.reason)
+    return f"{args.path} skipped"
 
 
 async def _run(args: argparse.Namespace, conninfo: str, files: SecretFiles | None = None) -> str:
@@ -355,12 +409,10 @@ async def _run(args: argparse.Namespace, conninfo: str, files: SecretFiles | Non
             )  # fmt: skip
             print(minted.key, flush=True)  # the secret, once, alone on standard output (§8.3)
             return f"key {minted.display_prefix} ({format_id(IdPrefix.KEY, minted.key_id)}) created"
-        if args.group == "job":
-            await job_cancel(conn, args.job_id, reason=args.reason)
-            return f"job {args.job_id} cancelled"
-        if args.group == "ingest-file":
-            await ingest_file_skip(conn, args.path, reason=args.reason)
-            return f"{args.path} skipped"
+        if args.group in ("policy", "outlet"):
+            return await (_policy if args.group == "policy" else _outlet_flag)(conn, args)
+        if args.group in ("job", "ingest-file"):
+            return await _cancel_or_skip(conn, args)
         if args.file:
             await backfill_file(conn, args.file, reason=args.reason)
             return f"{args.file} queued again"

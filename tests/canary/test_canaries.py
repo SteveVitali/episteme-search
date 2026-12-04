@@ -1,0 +1,246 @@
+"""The canary matrix of spec §11.5.2 at M1 (REQ-B2-02, REQ-E1-08; I-1, I-9; M1.3 AC-4, AC-9).
+
+``canary.warc.gz`` plants one invented word per class and fixture document (``tests/support/canary_pages.py``):
+``BODY`` and ``DESC`` in every full-text page, ``DENY_BODY`` in a ``noai`` page's body, ``TEASER_BODY`` in two
+paywalled bodies, ``DENY_TEASER`` in the headline and description of a paywalled page of a ``metadata_only`` outlet.
+The test also sends a ``QUERY`` canary as a query value, a ``KEY`` canary as a Bearer credential and in a URL, and runs
+the application with a ``SECRET`` canary as its ``ip_key`` file.
+
+With the blurb switch off and on, after P1 to P6 on FakeVoyage, every registry entry and the fixture document surfaces
+are called (each a case of the coverage rule, ``tests/canary/coverage.py``), then each canary is looked for in every
+response body and header, every log record of the session, the metrics registry, FakeVoyage's recorded inputs and every
+table. Each may appear only in its allowed stores; and the allowed stores do hold it, so the scan is live.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Iterable
+from typing import Any
+
+import pytest
+
+from es.api.app import create_app
+from es.api.openapi import document_violations
+from es.api.registry import REGISTRY, EndpointEntry
+from es.obs.metrics import METRICS
+from es.ops.admin import log as admin_log
+from es.ops.admin import main as admin_main
+from es.shell.keys import BODY_LENGTH, checksum
+from tests.canary.coverage import CASES, coverage_violations, surfaces
+from tests.db.jobs import connect
+from tests.fakes.voyage import FakeVoyage
+from tests.pipeline.test_extract_service import faulted, running
+from tests.support.api import client, fixture_keys, url
+from tests.support.canary import (
+    canary_records,
+    classified_strings,
+    display_entries,
+    ingest_canary_file,
+    serve_canary_file,
+    set_policy_values,
+)
+from tests.support.canary_pages import canary_pages
+from tests.support.database import Database
+from tests.support.extract_faults import FAULTY
+from tests.support.fixture_server import FixtureServer
+from tests.support.pipeline import run
+from tests.support.warcgen import canary
+
+PAGES = canary_pages()
+QUERY = canary("QUERY", "canary-request")
+KEY_WORD = canary("KEY", "canary-request")
+KEY = f"esk_{(KEY_WORD + '0' * BODY_LENGTH)[:BODY_LENGTH]}{checksum((KEY_WORD + '0' * BODY_LENGTH)[:BODY_LENGTH])}"
+SECRET = canary("SECRET", "ip-key-file")
+
+TEST_CLIENT_LOGGER = "httpx2"
+
+# §11.5.2's "may reach" over the stores this stage has: tables, FakeVoyage; every other store is "never".
+ALLOWED_TABLES = {
+    "BODY": {"document_texts", "search_text"},
+    "DENY_BODY": {"document_texts", "search_text"},
+    "DESC": {"documents", "search_text"},
+    "DENY_TEASER": {"documents", "search_text"},
+    "TEASER_BODY": set(),
+}
+REACHES_VOYAGE = {"BODY", "DENY_BODY", "DESC", "DENY_TEASER"}
+
+
+def _words(*classes: str) -> dict[str, str]:
+    """Every planted word of ``classes``, word → class."""
+    return {w: c for p in PAGES for c, w in p.canaries.items() if c in classes}
+
+
+async def _tables_holding(dsn: str, word: str) -> set[str]:
+    async with await connect(dsn) as conn:
+        listed = await conn.execute("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
+        tables = [r[0] for r in await listed.fetchall()]
+        found = set()
+        for table in tables:
+            row = await (
+                await conn.execute(f'SELECT count(*) FROM "{table}" t WHERE t::text LIKE %s', [f"%{word}%"])  # noqa: S608
+            ).fetchone()
+            if row and row[0]:
+                found.add(table)
+        return found
+
+
+async def _document_ids(dsn: str) -> list[str]:
+    async with await connect(dsn) as conn:
+        rows = await (await conn.execute("SELECT document_id FROM listable_documents ORDER BY url_key")).fetchall()
+    return [f"doc_{r[0]}" for r in rows]
+
+
+def _call_every_surface(app: Any, entries: Iterable[EndpointEntry], ids: list[str]) -> list[tuple[Any, str, str]]:
+    """Every entry, plainly, with a ``QUERY`` canary in its query and a ``KEY`` canary as credential and in its URL;
+    the document surfaces for every listable document and for all of them at once. Returns (response, operation path,
+    endpoint id)."""
+    plain, stranger = client(app), client(app, key=KEY)
+    responses = []
+    for entry in entries:
+        if entry.endpoint_id == 2:
+            responses += [(plain.get(f"/v1/documents/{i}"), entry.path, entry.ep_id) for i in ids]
+        elif entry.endpoint_id == 3:
+            responses.append((plain.get("/v1/documents", params={"ids": ",".join(ids)}), entry.path, entry.ep_id))
+        else:
+            responses.append((plain.request(entry.method, url(entry)), entry.path, entry.ep_id))
+        for other in (
+            plain.request(entry.method, url(entry), params={"q": QUERY}),
+            stranger.request(entry.method, url(entry)),
+            plain.request(entry.method, url(entry), params={"key": KEY}),
+        ):
+            responses.append((other, entry.path, entry.ep_id))
+    return responses
+
+
+# The policy states the matrix runs in (AC-4: every policy_config value at the edges of its range): the shipped
+# defaults (switch off), and the switch on with every other key at its upper, then its lower edge.
+POLICY_STATES = {
+    "defaults-switch-off": {},
+    "switch-on-upper-edges": {
+        "display_publisher_description": True, "blurb_cap_chars": 300, "verbatim_guard_k": 50, "window_days": 90,
+    },
+    "switch-on-lower-edges": {
+        "display_publisher_description": True, "blurb_cap_chars": 0, "verbatim_guard_k": 1, "window_days": 30,
+    },
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("state", POLICY_STATES)
+def test_document_canaries_reach_only_their_allowed_stores(
+    db: Database, archive: FixtureServer, client: Any, caplog: pytest.LogCaptureFixture, state: str
+) -> None:
+    serve_canary_file(archive)
+    caplog.set_level(logging.DEBUG)
+    fake, before = FakeVoyage(), METRICS.snapshot()
+    run(ingest_canary_file(db.dsn, client, fake))
+    run(set_policy_values(db.dsn, POLICY_STATES[state]))
+    switch = bool(POLICY_STATES[state].get("display_publisher_description"))
+    shows = switch and POLICY_STATES[state].get("blurb_cap_chars", 300) > 0
+    ids = run(_document_ids(db.dsn))
+    assert len(ids) == len(PAGES)
+    entries = (*REGISTRY, *display_entries(db.dsn))
+    app = create_app(registry=entries, keys=fixture_keys(), ip_key=SECRET.encode())
+    doc = app.openapi()
+    assert document_violations(doc, entries) == []  # REQ-B2-01's schema rules hold in this policy state too
+    responses = _call_every_surface(app, entries, ids)
+    served = {ep for response, _, ep in responses if response.status_code == 200}
+    assert served == {e.ep_id for e in entries}  # every registry entry and document surface answered (the cases)
+
+    # Responses: no body of any kind, no description while the switch is off (and only as the blurb while it is on),
+    # the DENY_TEASER headline only as a title; no query text, key or secret, in a body or a header.
+    shown_blurbs = 0
+    for response, path, _ in responses:
+        assert response.status_code < 500, response.text
+        wire = response.text + " ".join(f"{k}: {v}" for k, v in response.headers.items())
+        for word in (*_words("BODY", "DENY_BODY", "TEASER_BODY"), QUERY, KEY_WORD, SECRET):
+            assert word not in wire, (path, word)
+        headers = " ".join(f"{k}: {v}" for k, v in response.headers.items())
+        for word in _words("DESC", "DENY_TEASER"):
+            assert word not in headers, (path, word)  # a description or headline never rides in a header
+        if response.status_code != 200:
+            continue
+        found = list(classified_strings(doc, "GET", path, 200, response.json()))
+        for cls, where, text in found:
+            for word, planted in _words("DESC", "DENY_TEASER").items():
+                if word not in text:
+                    continue
+                as_blurb = cls == "publisher_blurb" and switch
+                as_title = planted == "DENY_TEASER" and where.endswith(".title")
+                assert as_blurb or as_title, (where, planted)
+                shown_blurbs += as_blurb
+    assert (shown_blurbs > 0) is shows  # descriptions show only with the switch on and a cap above 0
+
+    # Logs, metrics: no canary of any class.
+    # Every record but the test client's own (Starlette's TestClient logs each URL it sends through `httpx2`).
+    product = [r for r in caplog.records if not r.name.startswith(TEST_CLIENT_LOGGER)]
+    logged = " ".join(f"{r.getMessage()} {r.exc_text or ''}" for r in product)
+    assert {"es.api", "es.ingest.run"} <= {r.name for r in product}  # the application and the pipeline logged
+    metrics = repr(METRICS.snapshot()) + repr(before)
+    for word in (*_words("BODY", "DENY_BODY", "TEASER_BODY", "DESC", "DENY_TEASER"), QUERY, KEY_WORD, SECRET):
+        assert word not in logged, word
+        assert word not in metrics, word
+
+    # FakeVoyage and the tables: each class only where §11.5.2 allows it, and present there.
+    for word, cls in _words(*ALLOWED_TABLES).items():
+        assert fake.saw(word) is (cls in REACHES_VOYAGE), (cls, word)
+        assert run(_tables_holding(db.dsn, word)) == ALLOWED_TABLES[cls], (cls, word)
+    for word in (QUERY, KEY_WORD, SECRET):
+        assert run(_tables_holding(db.dsn, word)) == set(), word
+        assert not fake.saw(word)
+
+
+def test_es_admin_writes_no_canary(
+    db: Database, archive: FixtureServer, client: Any, capfd: pytest.CaptureFixture[str], monkeypatch: Any
+) -> None:
+    """es-admin's handler (its own log sink): ``policy show``, ``policy set`` and ``outlet flag`` over a database that
+    holds every document canary write names, numbers and keys only."""
+    serve_canary_file(archive)
+    run(ingest_canary_file(db.dsn, client, FakeVoyage()))
+    monkeypatch.setenv("ES_DATABASE_URL", db.dsn_as("es_api"))  # the role es-admin connects as
+    monkeypatch.setattr(admin_log, "handlers", [])  # main installs its handler on this test's standard error
+    assert admin_main(["policy", "show"]) == 0
+    assert admin_main(["policy", "set", "blurb_cap_chars", "120", "--reason", "canary run"]) == 0
+    assert admin_main(["outlet", "flag", "gazette.example", "blurb_off", "on", "--reason", "canary run"]) == 0
+    assert admin_main(["outlet", "flag", "gazette.example", "blurb_off", "off", "--reason", "canary run"]) == 0
+    out, err = capfd.readouterr()
+    assert "blurb_cap_chars" in out and "documents re-resolved" in err  # the sink wrote
+    for word in _words("BODY", "DENY_BODY", "TEASER_BODY", "DESC", "DENY_TEASER"):
+        assert word not in out + err
+
+
+def test_the_extract_service_and_its_child_log_no_canary(
+    caplog: pytest.LogCaptureFixture, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """The ``extract`` service (its own process in production, a thread here) and its sandboxed child, run for real
+    over every canary record, one of them crashing the child and one returning a result no encoder accepts, so each
+    sink writes its lines: names, offsets and exception types only."""
+    caplog.set_level(logging.DEBUG)
+    batch = canary_records()
+    with running(target=FAULTY, cpu_seconds=5) as (_service, extract):
+        result = extract.extract([*batch, faulted(batch[0], "crash"), faulted(batch[1], "unencodable")])
+    assert result.counters["extract_error"] == 2
+    out, err = capfd.readouterr()
+    logged = caplog.text + out + err
+    assert "serving" in logged and "extract_error: skipped" in logged  # the service's sink wrote
+    assert "extract_error at offset" in logged  # and the child's
+    for word in _words("BODY", "DENY_BODY", "TEASER_BODY", "DESC", "DENY_TEASER"):
+        assert word not in logged, word
+
+
+def test_every_surface_has_a_case_and_every_case_exists() -> None:
+    assert coverage_violations(surfaces()) == []
+
+
+def test_a_surface_without_a_case_fails_the_coverage_check() -> None:
+    """A planted registry entry, MCP tool, webhook event, console route and log sink without a case each fail; so
+    does a case for a surface that is gone, and a case naming a test that does not exist."""
+    planted = ["endpoint:EP-02", "mcp:search_documents", "webhook:monitor.match", "route:GET /console", "log:es/x.py"]
+    found = coverage_violations([*surfaces(), *planted])
+    assert [f"{s}: no canary case (§11.5.2)" for s in planted] == [f for f in found if "no canary case" in f]
+    stale = {**CASES, "endpoint:EP-99": CASES["endpoint:EP-16"]}
+    assert coverage_violations(surfaces(), stale) == ["endpoint:EP-99: a case for a surface that does not exist"]
+    missing = {**CASES, "endpoint:EP-16": "tests/canary/test_canaries.py::test_nothing"}
+    assert coverage_violations(surfaces(), missing) == [
+        "endpoint:EP-16: its case tests/canary/test_canaries.py::test_nothing does not exist"
+    ]

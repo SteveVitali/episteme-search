@@ -71,6 +71,7 @@ from es.sources.port import Checkpoint, RecordPointer, cursor_advances
 from es.worker.queue import FencedStep, LockStage, enqueue_embed
 
 __all__ = [
+    "ACTIVE_SUPPRESSIONS",
     "EMBED_BATCH",
     "REKEYED_METRIC",
     "BatchResult",
@@ -174,7 +175,8 @@ _OUTLETS = """
 SELECT o.*, v.loaded_at FROM outlets o JOIN outlet_registry_versions v USING (registry_version)
 """
 
-_SUPPRESSIONS = """
+# The active suppressions covering one document (§2.8 "active"); `es.registry.flags` re-reads them the same way.
+ACTIVE_SUPPRESSIONS = """
 SELECT s.suppression_id::text AS suppression_id, s.effect::text AS effect FROM suppressions s
  WHERE NOT s.is_lift AND s.effective_at <= now()
    AND NOT EXISTS (SELECT 1 FROM suppressions l WHERE l.is_lift AND s.suppression_id = ANY (l.lifts)
@@ -217,7 +219,7 @@ async def _suppressions(conn: AsyncConn, p: Prepared, document_id: UUID | None) 
     key = p.identity.canonical.url_key
     host, _, path = key.partition("/")
     params = {"hash": p.identity.canonical.url_key_hash, "id": document_id, "host": host, "path": "/" + path}
-    rows = await (await conn.execute(_SUPPRESSIONS, params)).fetchall()
+    rows = await (await conn.execute(ACTIVE_SUPPRESSIONS, params)).fetchall()
     return [ActiveSuppression(SuppressionEffect(effect), sid) for sid, effect in rows]
 
 
