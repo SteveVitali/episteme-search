@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 from es.shell import purge
 from es.sources.ccnews import adapter, poller  # the sources import the queue module, never this registry
+from es.worker import lexeme_df
 
 if TYPE_CHECKING:
     from es.worker.worker import JobContext
@@ -135,6 +136,14 @@ def _register_production(registry: Registry) -> None:
 
     # Part 03 §3.6.1, §3.8.1: hourly; rate_limits rows idle 23 hours (Part 08 §8.5). M4b.1 adds banned_identities.
     registry.add(JobKind("purge_limits", "maintenance", purge.purge_limits, schedule=Schedule(timedelta(hours=1))))
+
+    # Part 05 §5.2.5, Part 03 §3.8.1: daily; the hour is not stated, so 01:00 UTC, clear of the 00:00 budget pacing and
+    # the 02:00 to 04:00 maintenance jobs (ADR-016).
+    registry.add(
+        JobKind(
+            "lexeme_df", "maintenance", lexeme_df.lexeme_df, schedule=Schedule(timedelta(days=1), timedelta(hours=1))
+        )
+    )
 
 
 _register_production(REGISTRY)

@@ -1,0 +1,9 @@
+# Retrieval settings of spec Part 05 §5.1.4 ("Setting" rows, under `search.`; es/config/search.py is the one reader).
+# A change is a reviewed configuration change; a change to ranking updates the replay baseline (Part 10 §10.12).
+# The code constants of §5.1.4 (the `english` configuration, 200 rows a leg, the 5,000-row rank cap, at most 8 and at
+# least 3 relaxation lexemes) live in es/search/lexical.py, not here. Later tickets add their rows (M1.5 the dense
+# candidates C; M1.6a fusion, rerank and recency).
+
+[lexical]
+relax_min_hits = 20          # §5.2.4: level 2 runs when level 1 returned fewer rows than this (07_C2 F4, measured)
+relax_fraction = "3/5"       # §5.2.4: k = ceil(relax_fraction * n') of the n' rarest free lexemes (07_C2 F4, measured)

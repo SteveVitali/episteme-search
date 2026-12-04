@@ -67,6 +67,7 @@ addopts = ["-m", "not network and not image", "--strict-markers", "--strict-conf
 markers = [
     "network: needs the network; only extraction-gate, eval-replay and nightly select it (spec §11.4.3)",
     "image: needs the built app or db image and Docker; the images workflow and `make up` select it",
+    "mirror_unguarded: the test database is cloned without the one-writer guard (tests/support/mirror_guard.py); say why",
 ]
 xfail_strict = true
 # trafilatura imports urllib3's SOCKS helper with its (unused) fetch functions, which warns without PySocks; nothing

@@ -67,6 +67,12 @@ def outlet(conn: Conn, domain: str) -> UUID:
 
 
 def _insert(conn: Conn, values: dict[str, Any], body: str | None) -> tuple[UUID, bool]:
+    """One document and its search rows in one transaction, as P5 writes them (the one-writer guard, M1.4)."""
+    with conn.transaction():
+        return _insert_rows(conn, values, body)
+
+
+def _insert_rows(conn: Conn, values: dict[str, Any], body: str | None) -> tuple[UUID, bool]:
     seq = conn.execute("UPDATE ingest_clock SET seq = seq + 1 RETURNING seq").fetchone()
     assert seq is not None
     vids = {f"{c}_vid": ensure_version_sync(conn, c, "test-1") for c in ("extraction", "rights")}
@@ -84,10 +90,11 @@ def _insert(conn: Conn, values: dict[str, Any], body: str | None) -> tuple[UUID,
         extra = ", tsv_head, tsv" if table == "search_text" else ""
         vectors = ", to_tsvector('simple', title), to_tsvector('simple', title)" if extra else ""
         conn.execute(
-            f"INSERT INTO {table} (published_at, document_id, outlet_id, listable{extra}) "  # noqa: S608 -- fixed names
-            f"SELECT published_at, document_id, outlet_id, true{vectors} FROM documents WHERE document_id = %s",
+            f"INSERT INTO {table} (published_at, document_id, outlet_id{extra}) "  # noqa: S608 -- fixed names
+            f"SELECT published_at, document_id, outlet_id{vectors} FROM documents WHERE document_id = %s",
             [doc_id],
         )
+    conn.execute("SELECT sync_search_rows(%s::uuid[])", [[doc_id]])  # the one writer of the mirror (M1.4)
     return doc_id, True
 
 

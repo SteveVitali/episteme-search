@@ -237,13 +237,17 @@ def test_the_embed_stage_drops_a_document_that_turned_teaser_or_was_removed_afte
         def embed(self, texts: Any, **kwargs: Any) -> Any:  # the change commits while the client is out
             import psycopg
 
-            with psycopg.connect(db.dsn, autocommit=True) as conn:
+            with psycopg.connect(db.dsn, autocommit=True) as conn, conn.transaction():
                 conn.execute(
                     "UPDATE documents SET content_class = 'teaser_only', teaser_reason = 'paywall' "
                     "WHERE url_key LIKE %s",
                     ["%race-teaser"],
                 )
                 conn.execute("UPDATE documents SET status = 'removed' WHERE url_key LIKE %s", ["%race-removed"])
+                conn.execute(  # as every writer of a mirrored fact does (the one-writer guard, M1.4)
+                    "SELECT sync_search_rows(array_agg(document_id)) FROM documents WHERE url_key LIKE %s",
+                    ["%race-%"],
+                )
             return super().embed(texts, **kwargs)
 
     async def body() -> None:
