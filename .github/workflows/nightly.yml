@@ -1,6 +1,7 @@
 # `nightly` (spec §11.6): runs when main changed, and carries the minutes report. Above 1,800 minutes in a
 # month it runs weekly until the month ends (Q-59; ops/ci/minutes.py, the one throttle M1.10's scheduled
-# eval-replay reuses). Later owners add its steps: the locator tests, the es-deploy Compose test (REQ-D1-19),
+# eval-replay reuses). Later owners add its steps: the locator tests (M1.4: the known-item MRR of REQ-C2-04), the
+# es-deploy Compose test (REQ-D1-19),
 # the weekly `tls internal` Compose test (REQ-F1-15) and the Compose canary scans.
 name: nightly
 
@@ -53,7 +54,15 @@ jobs:
           cache-python: true
       - name: uv sync --locked
         run: make sync
+      # The locator tests index real text in the Postgres layer's server (spec §11.4.2), on loopback.
+      - name: Test database
+        run: make testdb
+      # The archive's user agent carries a contact URL: configuration (repository variable), never in the repository
+      # (Part 04 §4.3). The copy cache is the runner's own and goes with it (Q-57, the 97-day bound per copy).
       - name: Network tests of nightly
+        env:
+          ES_TEST_DSN: postgresql://es_owner@127.0.0.1:55433/postgres
+          ES_CCNEWS_CONTACT_URL: ${{ vars.ES_CCNEWS_CONTACT_URL }}
         run: |
           shopt -s nullglob
           files=(tests/network/nightly/test_*.py)

@@ -9,6 +9,7 @@ import shutil
 from pathlib import Path
 
 import psycopg
+import pytest
 
 from es.db.migrate import MIGRATIONS_DIR, migrate
 from tests.db.catalog import SNAPSHOT_FILE, catalog_snapshot, counts, diff, render
@@ -49,6 +50,7 @@ def only_0001(tmp_path: Path, edit: bytes | None = None) -> Path:
     return directory
 
 
+@pytest.mark.mirror_unguarded  # the snapshot is the migrated catalog; the test-only guard is not part of it
 def test_the_applied_catalog_is_the_committed_snapshot(conn: Conn) -> None:
     """The template is migrated through every shipped migration; its catalog renders to the committed file."""
     applied = render(catalog_snapshot(conn))

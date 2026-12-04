@@ -446,9 +446,11 @@ def test_a_rerun_leaves_a_member_where_it_is(db: Database, conn: Conn) -> None:
 
 def test_a_removed_document_is_not_a_candidate(db: Database, conn: Conn) -> None:
     gone = store_synthetic(conn, "gone", simhash64=0, published_at=T0, crawled_at=T0)
-    conn.execute(
-        "UPDATE documents SET status = 'removed', removed_at = now() WHERE document_id = %s", [gone.document_id]
-    )
+    with conn.transaction():  # the remove transition with its sync (the one-writer guard, M1.4)
+        conn.execute(
+            "UPDATE documents SET status = 'removed', removed_at = now() WHERE document_id = %s", [gone.document_id]
+        )
+        conn.execute("SELECT sync_search_rows(%s::uuid[])", [[gone.document_id]])
     newcomer = store_synthetic(conn, "after", simhash64=0, published_at=T0, crawled_at=T0, domain="tribune.test")
     assert ladder(db.dsn, newcomer).matches == []
 

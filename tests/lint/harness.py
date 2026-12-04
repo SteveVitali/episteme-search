@@ -490,6 +490,7 @@ CONFIG_READERS = {
     "url_canon.toml": "es/config/url_canon.py",
     "dedup.toml": "es/config/dedup.py",
     "edge.toml": "es/config/edge.py",
+    "search.toml": "es/config/search.py",
 }
 
 
@@ -573,6 +574,40 @@ def check_blurb_default(root: Path) -> list[Violation]:
 
 
 # --------------------------------------------------------------------------------------------------------------
+# Rules: the read lints of REQ-C1-08 and REQ-F2-16, the one mirror writer, the rank form (M1.4; tests/lint/reads.py)
+
+
+def check_read_relations(root: Path) -> list[Violation]:
+    from tests.lint.reads import check_read_relations as check
+
+    return check(root)
+
+
+def check_window_reader(root: Path) -> list[Violation]:
+    from tests.lint.reads import check_window_reader as check
+
+    return check(root)
+
+
+def check_bounded_search(root: Path) -> list[Violation]:
+    from tests.lint.reads import check_bounded_search as check
+
+    return check(root)
+
+
+def check_mirror_writer(root: Path) -> list[Violation]:
+    from tests.lint.reads import check_mirror_writer as check
+
+    return check(root)
+
+
+def check_lexical_rank(root: Path) -> list[Violation]:
+    from tests.lint.reads import check_lexical_rank as check
+
+    return check(root)
+
+
+# --------------------------------------------------------------------------------------------------------------
 # The rule table
 
 RULES: tuple[Rule, ...] = (
@@ -590,6 +625,11 @@ RULES: tuple[Rule, ...] = (
     Rule("secret-reader", "only es/config/secrets.py names the secret directory", check_secret_reader),
     Rule("policy-writer", "only the audited path, the seed and es-restore write policy_config", check_policy_writer),
     Rule("blurb-default", "the blurb switch ships off", check_blurb_default),
+    Rule("read-relations", "read and prompt modules read only the four relations of §3.5.4", check_read_relations),
+    Rule("window-reader", "search_window() alone reads window_days, as a scalar subquery", check_window_reader),
+    Rule("bounded-search", "reads of the search tables carry listable and the window bound", check_bounded_search),
+    Rule("mirror-writer", "sync_search_rows is the only writer of the mirrored columns", check_mirror_writer),
+    Rule("lexical-rank", "no ts_rank_cd and no ranking on tsv", check_lexical_rank),
 )  # fmt: skip
 
 

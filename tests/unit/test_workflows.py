@@ -232,6 +232,19 @@ def test_nightly_is_scheduled_and_carries_the_minutes_report() -> None:
     assert work.get("name", "nightly") == "nightly"  # the job minutes.py looks for
 
 
+def test_nightly_runs_its_locator_tests_against_the_test_database_with_a_configured_contact() -> None:
+    """M1.4: the known-item test (REQ-C2-04) needs the Postgres layer and the archive's contact URL, which is a
+    repository variable, never a literal in the workflow (Part 04 §4.3)."""
+    work = steps(load("nightly.yml"), "nightly")
+    names = [s.get("name") for s in work]
+    assert names.index("Test database") < names.index("Network tests of nightly")
+    assert next(s for s in work if s.get("name") == "Test database")["run"].strip() == "make testdb"
+    network = next(s for s in work if s.get("name") == "Network tests of nightly")
+    assert network["env"]["ES_CCNEWS_CONTACT_URL"] == "${{ vars.ES_CCNEWS_CONTACT_URL }}"
+    assert network["env"]["ES_TEST_DSN"].startswith("postgresql://es_owner@127.0.0.1:")
+    assert "pytest -m network tests/network/nightly" in network["run"]
+
+
 def test_worksheet_check_is_a_test_step() -> None:
     """REQ-D2-01: CI runs worksheet.py --check (through `make worksheet-check`)."""
     targets = make_targets((REPO_ROOT / "Makefile").read_text(encoding="utf-8"))

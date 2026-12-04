@@ -1,0 +1,1760 @@
+[
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 87060,
+  "length": 34578,
+  "payload_sha256": "77fc727f0288389a33b344016e156fbe2c183f58dfe31712a68c674452ad2019"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 329163,
+  "length": 134332,
+  "payload_sha256": "b8d292cee7cdfd805370c9b62af12b5d29a3c56fb7e5c58ec9d91fdbf3e5f331"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 464017,
+  "length": 21296,
+  "payload_sha256": "48d34996ae06aee18083ead10df85a7c25830b24031b89b1ab591d1110304a72"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 756250,
+  "length": 35228,
+  "payload_sha256": "ec8f5c3eaecaab7b2be9c19905c70ae110fd2d7d37778976dea81a438ed50a81"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 853857,
+  "length": 58427,
+  "payload_sha256": "956e652a9832a5292d852117c57155a2ac6e2c6b5acc0e9b18a23e353be8a531"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 1331794,
+  "length": 137140,
+  "payload_sha256": "a5f743aeb6f2687015261b63c3f076ad152b098153d90e2f50a452e9e981a246"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 1683844,
+  "length": 21865,
+  "payload_sha256": "d0ddb07942e1157c733ef4cb05e908d6b327134663b9f4f930ab1e18a2d07802"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 1827336,
+  "length": 59233,
+  "payload_sha256": "e0c18ea914ca899864e3f280bc0d1926027857b443d0d852e659708d51b8e380"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 2398811,
+  "length": 138178,
+  "payload_sha256": "28ba25fe89d1bbb7b25ff320897fbbb8acd9b720f79d121be93516835e66bf3e"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 2590116,
+  "length": 22039,
+  "payload_sha256": "5e725b6e505d4e5a3da220f4d4b4016601809f2ac6a5fc4b43a9daecd0d66001"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 2922334,
+  "length": 53359,
+  "payload_sha256": "492ba8b8f3bd0d5fae5dc5a4a8b780e32eaff2cd4abf947ee7b414c3432ab5a0"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 3341696,
+  "length": 135850,
+  "payload_sha256": "f5781fe1201acfdcee010dfa6eb1a70179bd3f36c576202d4072976115fdf4d4"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 3521778,
+  "length": 21921,
+  "payload_sha256": "666b25394776395f7e035f1260cbc3a7d067ae6da6aaf27c161c6a7c10be521f"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 3769711,
+  "length": 54892,
+  "payload_sha256": "5a63a78c5599be689a880309b16fb9fb10308a9c10e82e3e3af468b37d50e52d"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 4269184,
+  "length": 149900,
+  "payload_sha256": "3060cfd83518351f1f3e571896391ce69e59df37b72b424a9de4a2d6334afb1e"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 4422709,
+  "length": 21205,
+  "payload_sha256": "75d64516e6ccb18cf0b0cb98134943944daa86aa2c849f6df9cac307f6a115d2"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 4616889,
+  "length": 53702,
+  "payload_sha256": "4d8ca886657d3cd1e34246719471fe6ef510665f700b678f89ec0932132b16d6"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 5134488,
+  "length": 112093,
+  "payload_sha256": "9e95e7038ce02068fcdbc8c6b63207c15e4e00a63ef2ece01700d30eee9cb1d7"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 5250137,
+  "length": 21351,
+  "payload_sha256": "4445f23510c2ce5cc2989fd4d07173c9bc26b046b8f4e6a6578f0a4593c387fb"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 5288621,
+  "length": 53681,
+  "payload_sha256": "f80235c2a3a2949fff473b4c52a571443951f593cce2b2dd05486c25df6cc1b0"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 6129671,
+  "length": 21546,
+  "payload_sha256": "72173fbffedfb87a1ffd404a7736aa8a2e2a7ecce22a0e7ac0d4840e1fb93e7b"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 6200159,
+  "length": 54110,
+  "payload_sha256": "591bb255b74925ad6f05d6d53e6c69700043df7d670f75b1dc07cac69512d7b6"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 6953997,
+  "length": 48755,
+  "payload_sha256": "fa23fa1764c6697bacbfba2d171f9768712e7bd67808cc18d410f562b65b2802"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 7596268,
+  "length": 61633,
+  "payload_sha256": "b335e2b82fba81cee2589fcec3f333be46b0f20a452f6910d8052d2e4e9e5620"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 8102494,
+  "length": 59821,
+  "payload_sha256": "d8131943515c8a5b89b17b48e9e6925223f6f081cda1f60533d3d222d5e93b34"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 8684781,
+  "length": 63965,
+  "payload_sha256": "3fcf5a21ac82df87ed6768bd1f9b1eeb407dbf973b075872b8ceb5d0c960ce4d"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 8749233,
+  "length": 19960,
+  "payload_sha256": "b8dc880d476ea9f007a2d573d28dbc1263f9332db5c34f6c576e26e788ca3330"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 9230842,
+  "length": 69878,
+  "payload_sha256": "b674046e23b9abf77dd0b64479294a51f7a9b1374e452bcbbb29e9975d60b11c"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 9301215,
+  "length": 20877,
+  "payload_sha256": "43c9ab799f22a02482c76bbcf5024c8e1f71c6d07f66204244ae12d62062afcb"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 9659555,
+  "length": 61973,
+  "payload_sha256": "466cc0b267d14b85c4de9ea74e9e1a23ac5c12da389afed2547a04f8b0ef252b"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 9722044,
+  "length": 19698,
+  "payload_sha256": "3ae1b814a6f116d3b1b3d60fd9bbe8cf9c7d65cf7267e6b0e9bbf06ae5890a69"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 10162638,
+  "length": 59976,
+  "payload_sha256": "de3cf2c7d119fe0f1c21122913aee263db768322211dc039269e30a08fe2c0cd"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 10223126,
+  "length": 20304,
+  "payload_sha256": "08bc0d4d2882d6ccacb1439402b27592c5ba2901389a475c55e0bcafb5a383f6"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 10666188,
+  "length": 64765,
+  "payload_sha256": "e76892eb45dee320f70be59a2c78beb9d447f5e731200ed0ae0e62506da66d8f"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 10731460,
+  "length": 21794,
+  "payload_sha256": "70d6ea3f20054e38db31227113b8f3322b14253e4aacd26f41088ed1b86b512e"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 11162667,
+  "length": 68765,
+  "payload_sha256": "922d6827b88b5a8325dc1e70cba5e5ab55fa16f4c4ea177d7ae4f0c4735aa17f"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 11283512,
+  "length": 20441,
+  "payload_sha256": "b36d025800c5e3b4358ecd72c80b93396389b06bec13918369c984b8dfa733e5"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 11658654,
+  "length": 56341,
+  "payload_sha256": "768d30c584a409b8cfd19ac309afaffecf7d7904872a23f967f16ce813bae0ac"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 11740934,
+  "length": 21253,
+  "payload_sha256": "4f5fae2e69b7ce9d40f9930fbb61eb9ff38daf1b31bcbbf5280a8ccedfd19e51"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 12348074,
+  "length": 20399,
+  "payload_sha256": "cc732cb06e4998089eaf0d245d1efc39a1188312049e82d8f365ca769ed4155c"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 12780343,
+  "length": 22590,
+  "payload_sha256": "56ec84095a317cfda7f72190ea57e268710ffb0f586e1604906f694c9dbad116"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 13255113,
+  "length": 22381,
+  "payload_sha256": "5d1dc69781506b6813611112037d396b08905b49e84bc90d6fe2c79101b245b5"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 13677940,
+  "length": 22443,
+  "payload_sha256": "9e10d738a3e72731be61fe9d570d04644cfad6da9c99871cccb74452804f8841"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 14021833,
+  "length": 22809,
+  "payload_sha256": "3bf5fc2248d60967c51226bc0f88bbdcbbffb0508eb92b93514d060d54f4c95c"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 14266176,
+  "length": 76372,
+  "payload_sha256": "405cf6f9f6414ad85a854d86538bfdde45013091cfc3f2296fad4aad18c60630"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 14448758,
+  "length": 55368,
+  "payload_sha256": "ba0e3a6d02bbbcd3eb96e74a12e565326c62b9f2436f4c0552e5a3f0b84a336d"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 14886461,
+  "length": 21821,
+  "payload_sha256": "e7a06b8567705de05e7cc3ef7aaadba6757bc39becbfb7ab87de287af58569a5"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 14958995,
+  "length": 23971,
+  "payload_sha256": "cf34e167c844d1706f1a270575202c296d256b7499ea99d0b4429fd5d6cfce65"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 15040793,
+  "length": 72650,
+  "payload_sha256": "0dec7d4935542153d78a995ec9c5e832bbf4c97816d00e9579f5bc67989d0e99"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 15189691,
+  "length": 83159,
+  "payload_sha256": "ffaa203f741b6f4adc507716d566a2d2098a682dd2c7ebca1a8d04db5f112adb"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 15642830,
+  "length": 34447,
+  "payload_sha256": "a003136fcb7ef5708ff4d076f26a4760ce0b3d5b70f3f591f317edc9021df562"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 15677770,
+  "length": 30742,
+  "payload_sha256": "1a3941b9d9e6382d96027ae1fb4cbb861c33c40c10e11b9ee5196fe0502b5ca5"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 15748080,
+  "length": 76334,
+  "payload_sha256": "4a7c2f3949275534b28a9986b9824bc4fc82eda9f9f4bbb93e206235b7c8da03"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 15934882,
+  "length": 58998,
+  "payload_sha256": "d6e2739f9340618cbdcf088d3f4552cea428bd331fdb01ffa02831480d3c07b1"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 16526411,
+  "length": 21242,
+  "payload_sha256": "6b37251df7d4f2939b3e4a318fdc95298d2c78ecc38c20a0d673e9697100e4c3"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 16604048,
+  "length": 23061,
+  "payload_sha256": "1c6e7a64042204422810bd0088b59414016cad17036d8732c9289cbf23345fe7"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 16780664,
+  "length": 83241,
+  "payload_sha256": "1353cb23753a80ad4c4e53440028ac37b3c7140d95fdb171bce51719647c8272"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 17124071,
+  "length": 78429,
+  "payload_sha256": "603d9206449dc000df5ce32fb805c3e373b3a243b0efb3fb34ae0b3a081889a1"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 17615989,
+  "length": 152905,
+  "payload_sha256": "239af663a7fb19a834533a54bd75f32954bba5db2b8c92414f55f6fc1de753f0"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 18010320,
+  "length": 38718,
+  "payload_sha256": "0e61842ca3ff8bd2a40e2db72652e5cfbb2f49a875c69ada1f3351f068edcfe9"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 18202911,
+  "length": 55446,
+  "payload_sha256": "5b810a8fe70035e49147516f3dee08e456ff8cef629afa09d2d12de9139fb917"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 18258895,
+  "length": 31911,
+  "payload_sha256": "94b6654b676e2a562268ec14b70885b380ae8e29c7dd207fc9cbd432618dca5e"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 19432865,
+  "length": 82521,
+  "payload_sha256": "5075d87b89a3c5f276f6fecbc2d10218e1e2c1e85d781e2e0fe3bd501a268fef"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 19880771,
+  "length": 20991,
+  "payload_sha256": "4dc5e6a3fab332dfcc2c11d3c2ec73a264e552e6e4dd9aae60e8787302ea0ff0"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 19902276,
+  "length": 72759,
+  "payload_sha256": "1e6ddc7aaa5ecf3539bdc2dc802407c3411060bcfd241aaf66d41f2075a55204"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 19975525,
+  "length": 77021,
+  "payload_sha256": "5025b1ca0a980d4a6509dbd5c8fdb54722d26435dfd90bc2dee3249764dd62d6"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 20526767,
+  "length": 76124,
+  "payload_sha256": "55f31620c089a694f3e167e41b4ede369db41d9f125a7393c0c89f639fe86cf0"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 20860646,
+  "length": 57172,
+  "payload_sha256": "f5fdfc70caaf4fbb079a8a668e793673e2daec11ba2de0ec3a523abb829a88ae"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 21769548,
+  "length": 82305,
+  "payload_sha256": "dac32956dc38275dee02dd93ee27ab5958042afa7562e709ed658e0417075458"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 22116903,
+  "length": 22316,
+  "payload_sha256": "ae1d36de8beada1e5cd64a86e7defba896f4b6aa035664cf34fdcaae0fd06f32"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 22192163,
+  "length": 77285,
+  "payload_sha256": "470cb3eda163fcc4e8d9af70293afe4715cb1efe5a9991f674d967cd7010a859"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 22310641,
+  "length": 140945,
+  "payload_sha256": "8bb152c1eb1a97a0e80a43093509e8385fd4840db63e055203f3c28ded9a0328"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 22768158,
+  "length": 76912,
+  "payload_sha256": "d3781a2c4f27855ff506d92d996ada6217dca3da24dea34d53e4ba3f4bd79e79"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 23089611,
+  "length": 58037,
+  "payload_sha256": "a00afb10e2ec48b209d59167649bcbddb3c778496fcef043fc085d9e56fdcd06"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 23794046,
+  "length": 82485,
+  "payload_sha256": "39338333e5f67b5c791f3511efc6b9c1bba0640ac664016058c3f5245749a9a5"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 24122412,
+  "length": 22925,
+  "payload_sha256": "a0204a72a3b3068a935d33d9a6655472ec14f17bbac3ea07b93bc0597c6e2c2d"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 24447640,
+  "length": 76337,
+  "payload_sha256": "f33d9618c087d2ee1adb5f68a65ba4a1a5f78176e6ff4b49e4f9dc6c40805e5f"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 24817668,
+  "length": 54174,
+  "payload_sha256": "bd54c7826154600b3abeb034add77592951091094fbb4d66f673b252523e5e93"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 25389068,
+  "length": 82407,
+  "payload_sha256": "3f8571c6218e532267982d41d0df425e6186ad1ae108c1f6664a3cadfc0cd16b"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 25570855,
+  "length": 22330,
+  "payload_sha256": "2b0ee2c46bf87f18aa7586ec1a3b06f788dcea4e1b42aee0fe5ee1659e0ffd3f"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 26205298,
+  "length": 55227,
+  "payload_sha256": "83e626622de92036a75cdf4136d27a07ace04a57454c18daf4d2a968ada44434"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 26886017,
+  "length": 22442,
+  "payload_sha256": "3981b6ecac2f66cc4f0266a15f73862da5b2539c11d735cacb15867a1823b463"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 27273321,
+  "length": 38281,
+  "payload_sha256": "68dc73c918e37aa4bc79b9057571ebe1ae88d818bf9502f651c65184b1f38136"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 27649498,
+  "length": 59853,
+  "payload_sha256": "131797ccb6a06b0b4db3a71b6ab6cfe05538ea35bf1df704f17bd6f903a2e64a"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 27709831,
+  "length": 13039,
+  "payload_sha256": "39df173d7960afe9ed3cb66761f6f4be1ad48e5ab36360de382c05ffc491bfe3"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 28601362,
+  "length": 38660,
+  "payload_sha256": "c20bdcd41fa91034f7a687b4d070f994d02dc5a0dfccc4694be99ea9719be485"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 29101090,
+  "length": 50406,
+  "payload_sha256": "527b7c28e180cd5e15d6ae6502015f5131f5a9db5110f6096d39e7db60b4b7eb"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 29645401,
+  "length": 39229,
+  "payload_sha256": "2ca2ecdac710fa6c254a5a71655eeeb13eeaea19edf39c05368b5dd118236e01"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 30033034,
+  "length": 48573,
+  "payload_sha256": "e25a4c5cbc4cd8c3805106b97030e7b2514c61065c3dbdeb60826d820dccf0f4"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 30082108,
+  "length": 39568,
+  "payload_sha256": "e5ff6af078557fd609efb137d65f7ea6db0865309f864d62ad1559a6e5b5d582"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 30540375,
+  "length": 38755,
+  "payload_sha256": "ac03e93e2d64d29f4f7646197629b6696ec7c6f842b553e0e520e78901472477"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 30924923,
+  "length": 54007,
+  "payload_sha256": "06451153f024d3a6cc834bccda241736d356b592c3d25946d7d97b9d9a0164b7"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 30997340,
+  "length": 36867,
+  "payload_sha256": "369c7c5ef34548d78c288bc8e9851ff58eaa8962e7bbbfb8d3d6b891b8363765"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 31708106,
+  "length": 48266,
+  "payload_sha256": "07812455734eee6f919b3914b7afee80ec497415418a26d1bd8416dabc000162"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 32521536,
+  "length": 58761,
+  "payload_sha256": "26acd5c70a4c574ad823f71eeb0e2d586757b4a37413fd6dfa73674ad4b238ee"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 33036685,
+  "length": 48303,
+  "payload_sha256": "ea88939817aeb42d12bc71a055ce759092d95430be6099fb694ca87ba3d40821"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 33580895,
+  "length": 47302,
+  "payload_sha256": "0aa172583ebfc236ba42c49cc86480a11de8dd895d815bfb9c6d337886c51210"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 37681749,
+  "length": 15879,
+  "payload_sha256": "9373f442a5623082cc4e299f8a535f1e2973f53e3e41139da469a86ca2d78688"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 37896467,
+  "length": 26681,
+  "payload_sha256": "4894b6b571f3d09ec95611c37a554589a4a9dd707fc27aabcec7a7928e80d5b7"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 38052143,
+  "length": 15795,
+  "payload_sha256": "6b2275557a01a2d37d1a640a47f6ee7135f0b768650c97861e492a8988574e12"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 38384629,
+  "length": 15862,
+  "payload_sha256": "6a54d34d8cedbe75e3998e2072348365f52ba8f27c15cf8592c2cc577786bd78"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 38495665,
+  "length": 27298,
+  "payload_sha256": "16dd07a0608e0d57a64f318648497129d933739197dd14cb499bb88fcdae23a4"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 38625437,
+  "length": 16359,
+  "payload_sha256": "c26bafc67888853b00354ddba40455e894751061376f5dfcb3c5eef7bf52bb12"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 38919691,
+  "length": 15835,
+  "payload_sha256": "489cbc6f727df5242d0d280fa9a3a4c02e5b2d206798fc1285b879aea4d1b6e8"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 39188790,
+  "length": 15680,
+  "payload_sha256": "938ebe3c1cfc079cbb5be350ef646d20c1d4693dfbe791096e3eb66ce4049e37"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 39460836,
+  "length": 16588,
+  "payload_sha256": "6e27a25665ca9a673f4cb94e065e14e372f0506f3b8e0be6a6f2b2fb40e201a3"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 39724018,
+  "length": 37670,
+  "payload_sha256": "671a8d850952295c5e32adccf2bfb854d25661d14c0ff2e66ce7a51fc26ba5e9"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 40078719,
+  "length": 55408,
+  "payload_sha256": "1812f63a43d8223328234f18b1ab137c1257ecb670e3583d2c5e8df037f8f178"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 40134604,
+  "length": 15848,
+  "payload_sha256": "78360200c36744b3170a1674086e47a0e1d0610e98d317505fb634d6bdd58969"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 41231080,
+  "length": 15956,
+  "payload_sha256": "1b90a31acd7bb3109888db0adb456e274687cc34e6973bf253b48116bd334fca"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 41291870,
+  "length": 24671,
+  "payload_sha256": "c3c657c8061eafa0441dbcddd74f77d883291dc4084621cc2837fe9c5beb7e19"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 41859550,
+  "length": 35610,
+  "payload_sha256": "e7d68c2ad56e07fe1c0795b66f9dfee90ca9e2972f7d464524550c8ddff68424"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 42183929,
+  "length": 58172,
+  "payload_sha256": "89af5273e00ea96d3ae3ff10e038dd316606876a3c2273ffa4b7162b3b13dd94"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 42389013,
+  "length": 86725,
+  "payload_sha256": "bd399c676c37a92f00bff27003f3d020ae715a36118996b67bb273fe9e16c58c"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 42879216,
+  "length": 71764,
+  "payload_sha256": "94e23879d8988dd354bb569a31d34bd9b41003d44919fefb86eea06d0f4951b3"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 43007284,
+  "length": 16523,
+  "payload_sha256": "503dceb929d530881239dc8990655bc9d00e7dfbd0c3403b888183ed634e843b"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 43024276,
+  "length": 52619,
+  "payload_sha256": "d74c19063723695f1624b0aa0846b3104845a89e0e776a419a5017c2c2230c1f"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 43387688,
+  "length": 25943,
+  "payload_sha256": "928cd6ca1b74f9c87824efb7c1c185181a7356304cedf52a3e0efbd3a5d56b5a"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 43966871,
+  "length": 66142,
+  "payload_sha256": "1ec0843d87dced100f21c35827a0339f8d5a00f9db4282d5fb09574c8c410607"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 44366682,
+  "length": 54052,
+  "payload_sha256": "b9cf81d2222958b10534dad0f2aa60344fc6d21e7a68a18143b5010b74886092"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 44512579,
+  "length": 92847,
+  "payload_sha256": "3a6834c46573d61b5eda213e1c932b6057373b50a8553a138c90c6d83e15a603"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 44966927,
+  "length": 71081,
+  "payload_sha256": "b0a420e5c6f389cc37b6d952340b136d92cdc889bdd5aa07a4ec865f45794e39"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 45128722,
+  "length": 16192,
+  "payload_sha256": "f94e09a89456287de2bafda8d623893a84addaf375e86045dad3b0c100c2a59a"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 45145383,
+  "length": 51462,
+  "payload_sha256": "068cc089098ff76a0949cdbe4eb5a27d2c4974dde245947b0a8b5fccf2025787"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 45270381,
+  "length": 24939,
+  "payload_sha256": "7f46288a8a5c0cf07fc89860d24bb12d9ce3cb549bb53de5dd38bfde80f76ea6"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 45543410,
+  "length": 50380,
+  "payload_sha256": "3068098fd20d6fa4491427c23ad18fe9836405c64158b7e8093eb81b70a81d7b"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 45765542,
+  "length": 74697,
+  "payload_sha256": "624acba6c78a16e8fb004200be697978bbd2a04b333523980e547e0a02b06956"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 46166735,
+  "length": 66008,
+  "payload_sha256": "c37b4124661a4cc6c3d34a22566231b8b0e50cbd8761032caf26909a9b8442c6"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 46431592,
+  "length": 92181,
+  "payload_sha256": "194785e37d578c86bbd41faaa8cad088c3dd91058863dbc1b7c0cae460507b0c"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 46636571,
+  "length": 74914,
+  "payload_sha256": "a3192956647edd57576b6402824b44919607a8066e916e2199522f2a7cb4308c"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 46739872,
+  "length": 15606,
+  "payload_sha256": "f49cfb09c82be62b0a7c9367d0f2aec9d507a2ad6963453d02e0c0f7d1ee89e8"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 46837956,
+  "length": 27303,
+  "payload_sha256": "df5856bcca09cc1cd2b3736f42ae100c499e117dcdf7af4e203dfaa88a0fad36"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 46890275,
+  "length": 424691,
+  "payload_sha256": "05155031f04cf925ff354e8550b6f3f629d7089c1f273bb116744d0efbc1625b"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 47318558,
+  "length": 58056,
+  "payload_sha256": "90ccbd5ba1efa5af55ca12385af4095f79650c2a99a1c2ce774d53b456685ddf"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 47978032,
+  "length": 65541,
+  "payload_sha256": "c08059925e9988dbc32581c5cba745c48af637fbfa20ed7653c605541a1fb381"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 48119188,
+  "length": 73466,
+  "payload_sha256": "f8db8c0d7822153131fe473863c050b55d68f55614aced972aa844b3a3cc0e08"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 48233566,
+  "length": 15866,
+  "payload_sha256": "83447194795dfb2857f5705241fa9b35cfad4e5c51eb99b780bd38671df49582"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 48293218,
+  "length": 26808,
+  "payload_sha256": "db89852a23e02e983ca33108fc98c880ccb73d01cca57c9c0ce858d80d046ff0"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 48403297,
+  "length": 60560,
+  "payload_sha256": "ef8adb83ffa9025a92a7ca86f0c7c88b6bb26e44249af0ff1ac2c1ed5f552362"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 49218222,
+  "length": 72324,
+  "payload_sha256": "3348471d5f740a01705d23bb5ceca1f5482972542fb84ace8a0144496ba19357"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 49300974,
+  "length": 65442,
+  "payload_sha256": "08cf4c129251a2bfbfeac742b72f624f8f7c5a7cdf8bd6b94beb76a1891b2d52"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 49437556,
+  "length": 26795,
+  "payload_sha256": "6a6309a7a0b3d2080bebcc49642ea5ad7ded588772e19daf08442f94113990e9"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 49464831,
+  "length": 15379,
+  "payload_sha256": "4b344ce8ad65463d7d5d8711145b87491c6018491b2e5d68fbdd2abde5335d3b"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 49534170,
+  "length": 73963,
+  "payload_sha256": "cd8ee1428de6e85068c52e34090ed2f98e0651086fcc6a1ab5c01d5943a1fb8b"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 50351649,
+  "length": 75722,
+  "payload_sha256": "201cddbbd3bb3a5a275e5b923d835b626e21ebc4aa8b31d459fd961c586dc64e"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 50472177,
+  "length": 24100,
+  "payload_sha256": "781c03820fb515719f2724292c0b50c565f9885758682b38e06c2b17bb574b9e"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 50496798,
+  "length": 66006,
+  "payload_sha256": "76019db5e345740b3be9c814e48651bd432f6812c335f8d27656a4dc8cb10ada"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 50585850,
+  "length": 15996,
+  "payload_sha256": "ab39c24ebc16c9d1021427ed963ea565714020db6f62ef3679f3240b145204d0"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 51245149,
+  "length": 73600,
+  "payload_sha256": "872661922353c4e99aa077c83d8196afe76ffcc2839e6f236d88eb0fc662fc3c"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 51496625,
+  "length": 24580,
+  "payload_sha256": "2d56de22290071a93f856afb79f4f0fd68a16ab9384715786fa5f8b16f1ea2c1"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 51557773,
+  "length": 15486,
+  "payload_sha256": "570b39553dc6462515cfe8e123dd4bd927602adb91a2a5ab2f4d09214fc80421"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 51598946,
+  "length": 65994,
+  "payload_sha256": "40e26fe95326d7b91b491381201b3efbf3e3111a2cdd465460825ad4aedd2af5"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 52516264,
+  "length": 61499,
+  "payload_sha256": "166ab76ef6ff8523697a16ff7eb777a78612cffb47a68eea9a993e7e929f601c"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 52578291,
+  "length": 14214,
+  "payload_sha256": "6c4f93e555c527b6f5929bc524a7ff43270b6bef2e17f1989d22221ec877fe85"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 52602146,
+  "length": 75268,
+  "payload_sha256": "4fcf2fa79889c284973c2c489b1e548de8fb5c84b446b967d7d375b13f56624e"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 52711135,
+  "length": 24776,
+  "payload_sha256": "0f9742c8e9599a4952925c5b86d60e6f4d21f10fedacda9e92e4eaf5eddf7281"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 52798818,
+  "length": 16200,
+  "payload_sha256": "441a1bb6335fc8f3fa9a50a3246ceccc5239f93f190967772512f5a4073d062f"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 52973444,
+  "length": 65649,
+  "payload_sha256": "3c9f9488c8649faebfb3acfef96b9a320ce7dcf8bb38c50574a87574c712cdde"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 53497341,
+  "length": 66077,
+  "payload_sha256": "9b19545130ac15d249f4e58516ea50e681b97c6346f191a2968167055167d928"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 53572229,
+  "length": 66694,
+  "payload_sha256": "3678a958ffdd6fcb12eb8d8c9509efeb31cb859685214bf59c0652faa602282f"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 53639443,
+  "length": 14349,
+  "payload_sha256": "4e8e0c134faee8166629a0918c89b1044184fb50d1f5556f82a3405e6857c0de"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 53687375,
+  "length": 23878,
+  "payload_sha256": "c15d82a8f09fa62b5405c415341e07e844d2bc7bb43b0158a861c5b0c6cf6b37"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 53745079,
+  "length": 15877,
+  "payload_sha256": "97cbfa8a6a623149ddadad59cedd9e746e36eb68395470645ec8821ccc06ba49"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 53959125,
+  "length": 64779,
+  "payload_sha256": "bca556f4638d53d4bde9271bc76079077b047c0a249a5ae76cf897e6efc0842e"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 54387026,
+  "length": 64406,
+  "payload_sha256": "81c248911a8ece21ae1e50d32e8705f9a885d1623e8d9aa07b440893a745183d"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 54478809,
+  "length": 71395,
+  "payload_sha256": "549bcf6d6d998cfff251c97b304e27e45bdeb52aa048178b540f02198d059299"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 54626532,
+  "length": 24606,
+  "payload_sha256": "93c7f342b2482bc1997ce5ec9551f3a57922bb28e633529156b45a58246992ee"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 54691088,
+  "length": 17462,
+  "payload_sha256": "0b5f8cb5305ba540f2d03d9ee01edb3d9952aad9aa17fac398b0d685f1f5b670"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 54709037,
+  "length": 15977,
+  "payload_sha256": "7eb109d44d9bb7b1a89d41e157840e70f6da0bbf7c732862629978e7245df745"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 55414293,
+  "length": 66443,
+  "payload_sha256": "d76c3237f6c11b3a5d2b0baebb5395bfd4fc19aa6bc7103263321ee655a703de"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 55512975,
+  "length": 63778,
+  "payload_sha256": "a5d55aae80eccc2beac1c26b57abad71c6bf26f026f1d68da800a56e9f47da4d"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 55587154,
+  "length": 78930,
+  "payload_sha256": "3a46673c1c6691c95bd439ad091ea029f2796eba847d5af285e532bb55802147"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 55666597,
+  "length": 29026,
+  "payload_sha256": "f3b1ea80608da71ef54b5d61326a12e1127fdf1a982736de77d0f6ee3df5103a"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 55729180,
+  "length": 25138,
+  "payload_sha256": "eb16f84f1e237db1c1d0069039cddad0c7b28e5c122469606fea830fd6ca931f"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 55797484,
+  "length": 14894,
+  "payload_sha256": "7cf19181a6ded3eb9103388822618fc0d1849c4e218b3bc51ab19d5e7e8a6417"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 55812866,
+  "length": 15655,
+  "payload_sha256": "13e2ef8c8d615e446cebc98694bc66096387e7dd78b017e0d81fdaba43152a82"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 56297937,
+  "length": 70643,
+  "payload_sha256": "ddd569762fd1c1542e4d1221f56f2601d7c61cbc388e15c003a51a6ad27112f6"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 56419037,
+  "length": 68312,
+  "payload_sha256": "04cc4ef170d10f18c09af40de126de4fd059b34996596198a468f256ab5971d5"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 56487873,
+  "length": 25286,
+  "payload_sha256": "3159f759844c63b61cee0f07a4a900947c5b04c7a859dfb2a23fa7cd85a51cbc"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 56589161,
+  "length": 14302,
+  "payload_sha256": "4bac96aa5c1924fc8da2b9408588e193709eaa0467e6fc5c3a1d0031851b5b32"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 56603957,
+  "length": 15948,
+  "payload_sha256": "9eb84de1115d97bce60e5dcb85c2f65ca9d5a8142ef7df37ef47e415fd353554"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 57008585,
+  "length": 70338,
+  "payload_sha256": "d4ba00deeb954a394e349080f25b22d18587d6e3c94f6c09286ec295eff195be"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 57158582,
+  "length": 24231,
+  "payload_sha256": "159e3c66192be73e6dbd4c0e1f6a796cf5da27ffa83e7da98ff955bb046cb64f"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 57205112,
+  "length": 65264,
+  "payload_sha256": "b2267214c173075d091e8e96a92af1daa58bdcac74b45db6a4c09fc15d1d3ae9"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 57313463,
+  "length": 16291,
+  "payload_sha256": "ac27ff0a6633a5a502c904390a698ec33603a630e468ba675c92476824bcbe1d"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 57330266,
+  "length": 13988,
+  "payload_sha256": "900b6cb753cb38161465392ccbfcf3be9262e520897b99ee62ead1beaf1ad93a"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 57692848,
+  "length": 24004,
+  "payload_sha256": "2f0f89954c8cdcea798f26d5497d99a961bbfe4c882c4ab0be39ee6b7de128fc"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 57835754,
+  "length": 64961,
+  "payload_sha256": "5d71e17c65d60121fc2ac578b0208a13991768b0d61f6e70ccc6869cbfa8f723"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 57901200,
+  "length": 16793,
+  "payload_sha256": "d4d1c1963ca30e842c266b4938b123648e9e02e19158e398753d1142da5c20d3"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 58007072,
+  "length": 14552,
+  "payload_sha256": "a1fa1fa8a217647fa8493a82401f258039f84fd6987f48f034c52c34b8a7a249"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 58390179,
+  "length": 15881,
+  "payload_sha256": "f72a9720cbb31c1fce1cb679531da3e4afa5b9419d7ece7d177f3dd1ea49f178"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 58499129,
+  "length": 66602,
+  "payload_sha256": "29e3a2f3581ab8169be23cc6e1e326cdc5cab066cf9f99797cf3770703c929d7"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 58566243,
+  "length": 14991,
+  "payload_sha256": "a6640d07ce75a521738d24ef264e5ba4b6318be4c4cafb4cf9bdc52e8b3dee24"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 58710215,
+  "length": 26772,
+  "payload_sha256": "e48a4fbc20a30b786b3e7a56412b52e1b2e7c2b7f2d782ebf221d5fd73726330"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 58919064,
+  "length": 16756,
+  "payload_sha256": "6e666de61896c5eb6041d068b2bf7aee6d488bb6f6d8baf82f738d079ee75e60"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 59180844,
+  "length": 18636,
+  "payload_sha256": "6690a357294c5f388fd6c9875c962889e6d252560433d9eecc3880d4ea6a60d6"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 59436836,
+  "length": 16236,
+  "payload_sha256": "6fbb831da19cc36bded11b12fc2ee8baf7438bc7df4aedaa40d412cad3f3c319"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 59634636,
+  "length": 23584,
+  "payload_sha256": "d465ed377286d3c14c1c1e9b6fe83cd7decff066c306bbd836369d0769538499"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 59658725,
+  "length": 19165,
+  "payload_sha256": "9164024d0359be3666a788d8051ebbf0f0d51f02844b10664654e672f1704d04"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 59813905,
+  "length": 16824,
+  "payload_sha256": "c4fe8f7f710bc975465ff0ed06fc904a8b3dc554e8b395210c629de22b2c99d0"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 60081784,
+  "length": 25692,
+  "payload_sha256": "0fbd4f0d9c6065d70f43a454c13d249bb7957bd51236eca3f09b7133e713115d"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 60107975,
+  "length": 14862,
+  "payload_sha256": "e32c7de7dc91101e42d4363a76e3b9c75224b7a4c9d546e6828e0350fe40fba1"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 60228460,
+  "length": 15693,
+  "payload_sha256": "fb466f22497b1e12dd7e954f11f44cd73c2b8dbeef1c43cb287b946b4fadc818"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 60507103,
+  "length": 27231,
+  "payload_sha256": "f0bb9f2990633bca5c4c3ff6cb01ee5bbffb94e12e025ede98598ec0b8118afa"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 60538263,
+  "length": 14929,
+  "payload_sha256": "13394033f94f559a960fb1af32f2178b0d70f98bab88e7077b51d3a359355fbc"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 60661626,
+  "length": 16480,
+  "payload_sha256": "95faf570e9174c0c26ab019a8d14e76b53ab117d41c7a9bb2a9bfe8f251a0b36"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 60953711,
+  "length": 24999,
+  "payload_sha256": "68a22339006f1232d338a65e2a8014de0bbc630c698df0ab621a8dd55773a41d"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 60982601,
+  "length": 14090,
+  "payload_sha256": "5dbc943c851ada5d8a809eb0b8aaaaf9b13b2963c9d21d122cd308a518ead4a0"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 61108753,
+  "length": 15678,
+  "payload_sha256": "4242f32da556ca0725a23d69d676ada4e329326394d4cc63a033325092c8b81c"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 61309209,
+  "length": 24856,
+  "payload_sha256": "14360ec493b6d6f71855df7efe710b6667e0bb93203bad470dd6e12fa32810a1"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 61442969,
+  "length": 14268,
+  "payload_sha256": "0aa67f8f835394f41f555b3a63c3413e046b114030ce98f89e55a7d5f0445b3b"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 61536861,
+  "length": 15410,
+  "payload_sha256": "8da280555215e7812b4e52faa820b131c9dad511abeeea95032dbe1e2236b946"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 61780370,
+  "length": 23967,
+  "payload_sha256": "c541d37bcf94552dde22bbe333545c596fa3ea72902a6943b9bc7d36bbe1cbfa"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 61913923,
+  "length": 17219,
+  "payload_sha256": "d03786988a81e59737fc9cff805e3ae3169151dcdee2a434a1c4bbde3ab8f5a9"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 61979543,
+  "length": 15130,
+  "payload_sha256": "c8668fb0b79c75c84adc346bf5f87fae3f62271a733651592f999d9f47fbae97"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 62133255,
+  "length": 23455,
+  "payload_sha256": "61d5e584df4f7af8c44ad95cc9b7a005bcb9e8121a85a0d2502f1f7a7859b0b4"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 62398058,
+  "length": 15058,
+  "payload_sha256": "90ef9a06ffe0dd7fef91e59c535f20ea46fd20ff74d84d1ab89d3101e9f392d6"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 62515938,
+  "length": 23132,
+  "payload_sha256": "9b6f3d1a4e405827dead118bda93780361d32db112667528b56440fe1cefdca8"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 63319439,
+  "length": 16883,
+  "payload_sha256": "062c872c226b9af9afe583cba1276b1c56495c765e9945b67341e280f7aaf73c"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 63703463,
+  "length": 16524,
+  "payload_sha256": "0ba2756f6dbe439817a5d873939dc777e1136218661486d19d4e60bf3e83c4f9"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 63779330,
+  "length": 19740,
+  "payload_sha256": "214f00309524743e8d93a7987e1db18c481a2b2ee5868f3a8a06a87e8a59e3f1"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 64047838,
+  "length": 51267,
+  "payload_sha256": "0381c28cf2d4e9757aaf7623c4071a4d24b1b1a10243e959c981b5db52c9c41a"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 64512463,
+  "length": 16144,
+  "payload_sha256": "99690e789866e6a354d1fb1be6e6b8f255b4140bba1b24bdb5f61196d7e7e625"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 64666034,
+  "length": 19651,
+  "payload_sha256": "cf7421d3ca6930beb42ff718036f11647c4eefe470bcac1bfeeb4d31f060a0fb"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 64757357,
+  "length": 444527,
+  "payload_sha256": "18f23d86febca99e5bbb79998bd452c27cb7572dc3c03671310a50aa810943f3"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 65202426,
+  "length": 29912,
+  "payload_sha256": "fe9944046f314a1ae3041e9362f93233a763669c54f6624a025695a05e296d8f"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 65582814,
+  "length": 50057,
+  "payload_sha256": "39f099b73bd98ac7b24e00e891c6aa48db9eebac60010f3e3fe4cf592141f454"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 66044320,
+  "length": 15912,
+  "payload_sha256": "cb197507b26ee15c0ff48d5c7f15c832b8548565d6fb704bae5ccea32a8e5421"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 66105451,
+  "length": 64173,
+  "payload_sha256": "a79a3e42d326e7d4ec86f2dc707afa7550f167ef0c1a4538be067cd9def70660"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 66355846,
+  "length": 444628,
+  "payload_sha256": "ed01ccb78eaa1aae530ab74624997881b19945db6717bbc45b490a973721e513"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 66801012,
+  "length": 29713,
+  "payload_sha256": "5f9deb8b2c89d9d9c1b18230f4643f71884a1841b3698f734eb376e83435ef4d"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 67227049,
+  "length": 38182,
+  "payload_sha256": "556eb525bdf051493be69403da75e71b27420a43a32a355e087a3becacd7fccd"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 67466707,
+  "length": 34091,
+  "payload_sha256": "663e6a0774794dd6d6e8719a4ae1c61217fcbc1f98a365b2c87ddf422e939ecb"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 68438918,
+  "length": 53116,
+  "payload_sha256": "db3834deaaef607377b1b0c00bb8f89825d64e6074462b5d7af619ec0fe9beea"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 68527911,
+  "length": 20286,
+  "payload_sha256": "63951510d9cbe8e9d8f78fe0623274e882aa345ca750bad3792a625b5fae9885"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 68632736,
+  "length": 50645,
+  "payload_sha256": "c0ae7a160eed4402accce8910b1f145b1e3d327f1c6f405f3929996df9cf6d3f"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 68941090,
+  "length": 16521,
+  "payload_sha256": "a278daf14c22fa306d06dc919c0b8b7b35bd98e529a5476ba56cfbc7391ca1a8"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 69075062,
+  "length": 34471,
+  "payload_sha256": "903bfb259d59f41db03253a640fae92e29b06aa0fc0e2521d819eb82f3844fde"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 69206193,
+  "length": 35838,
+  "payload_sha256": "faad13f169f04039100aaa9f5bdb729ba291d04c27aabe605709b4d590222fa4"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 69579395,
+  "length": 34213,
+  "payload_sha256": "8bcab806fe0435e260d7fd62cf897b1d9a4743e6a8e852960da4c77519929627"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 70780350,
+  "length": 20852,
+  "payload_sha256": "63c172dc5b19606fb834be27807fc12b28f92d5e689ee526da9b69c7f577121b"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 70842938,
+  "length": 51416,
+  "payload_sha256": "fce516f0af7780fb9b5c17cfc4a9eac8efff21d787c1a21f55f048b84522eccd"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 70894922,
+  "length": 51353,
+  "payload_sha256": "935601788070b8f2d63bfe7cc4f7b3208d17e9b26bde6276b9779f9167b518ba"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 71245484,
+  "length": 16808,
+  "payload_sha256": "4c92a69d8ada4273d05f35ab50e0165f430a5d4b2b512b52e8b9fdad7b670de8"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 71305340,
+  "length": 37010,
+  "payload_sha256": "e8b9216888a33adcb682e4c3d38e05fb9b63a95714b6bea80fa5175cbce5d10e"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 71342886,
+  "length": 76585,
+  "payload_sha256": "377187e316573203c987fcedaaff96d864632d3e755f0ba08e41779e61f50d30"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 71578835,
+  "length": 35003,
+  "payload_sha256": "d679539c4a72b2e7b32e0e5801366c780095d3f64efca9d041dd1d564fde701d"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 71935392,
+  "length": 34868,
+  "payload_sha256": "55a08050a81d16c4b5ddf5ce31ccc6d38b611d9d39038a97ad7748e769cfbc47"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 72996743,
+  "length": 20423,
+  "payload_sha256": "7416eed7319e375407a66bac45fc2df5e194415c8790579013518b472bebd93c"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 73144863,
+  "length": 54315,
+  "payload_sha256": "9e20959bbbd8f7c637fe1a4432bac2e1222d4808d44e0446048f8b72797fc092"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 73303784,
+  "length": 16204,
+  "payload_sha256": "4037932fc8c3458312db40c5af559bc9058e5e6d6159771c9bdd51c85fbe51b6"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 73416977,
+  "length": 97970,
+  "payload_sha256": "3a2addb32ae9621346b200e968b8d0229db5320ba41314815fa0f07203483207"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 73538607,
+  "length": 32572,
+  "payload_sha256": "0d08e352bc2504fa5608dcd68889ce2663c176a8b4652e92a9fd96642cf22a7e"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 73879833,
+  "length": 34445,
+  "payload_sha256": "09b2a0bfe80772c41e71164ff503f70743aad7c6c7ae0f98dee78f1a926f9b60"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 75033317,
+  "length": 20421,
+  "payload_sha256": "23c64612818fac86427777364a300a2f3811eeae2e1fc5f06b136ad16484b686"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 75151343,
+  "length": 49664,
+  "payload_sha256": "b9837ae95ba3018681e76f6b07eb59786165cb2d40568abd4b0f2b6c35783f0b"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 75298814,
+  "length": 16556,
+  "payload_sha256": "667f8653bc5c5c7b24804d699553db82c7fb43359171f99c899d4831e98882f5"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 75409575,
+  "length": 33005,
+  "payload_sha256": "a3292f0b2df4714c85a6e72da4992b9cb62340137228480d71a64a0267b7af3d"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 75828428,
+  "length": 38064,
+  "payload_sha256": "db61f51620d46a07389a8efccfc8be964eefa7a2c317968e101994abb285b08f"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 76746917,
+  "length": 22240,
+  "payload_sha256": "faa1dc69e3f4301be9196e124ad03dbc103108aa47ed1b43a3a5a97505f5ce35"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 77178143,
+  "length": 17153,
+  "payload_sha256": "ddfd96eb83657e320ebb1a4b5443e735be48b21e4323d1752819b8cebbcbbb59"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 77195831,
+  "length": 41318,
+  "payload_sha256": "a38d29f4e4fe339b15ddf2948a528967725c88624028ef131e67e155ff27694d"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 77237614,
+  "length": 49918,
+  "payload_sha256": "227c68bc13de71be95401546fef14021b2ddd55f0179b8932dd22e12c3285ea0"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 77304119,
+  "length": 33904,
+  "payload_sha256": "956ba0f9d78a048c885002d92c42a5706a4e1cf437db0e30719dfff40bd36798"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 77506921,
+  "length": 22309,
+  "payload_sha256": "cda82b0a0c2481f61b8ec02c798389930bde4c8656f1d1e5d5761bb72e75f609"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 77597855,
+  "length": 27846,
+  "payload_sha256": "a0f7ebb04dc36186b654c5228b725c11604a65b9e8fdd5dec935a612042806ff"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 78075269,
+  "length": 21168,
+  "payload_sha256": "914b4a1f6e83676938fcc4122313fc5377cfc286f1449c0092e6b1fb4ae3d8a6"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 78877666,
+  "length": 16504,
+  "payload_sha256": "1484b03aa1a6135f2581d13c66c81972886f1fe1c63d87c2972e33c2c9fa106e"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 78976840,
+  "length": 41908,
+  "payload_sha256": "0b6c011a7530aed28fcbf4310b995375a84a37dbd0e66c3a3cfc07dc57690ae0"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 79152553,
+  "length": 29641,
+  "payload_sha256": "6a2f5c271869c0e281d89a75220d5e8ab665f4952901a3d3f78f8b27d54816df"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 79182668,
+  "length": 54573,
+  "payload_sha256": "a80a3488d050aae48f0eef3ef7098a85fd6188b31f4e8eb86efaa9e2e03d3eb0"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 79237727,
+  "length": 34969,
+  "payload_sha256": "841d711c2dbd75d02f9eaab8620901bb506067f9f12a2308b48f33b5beb17414"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 80500458,
+  "length": 34448,
+  "payload_sha256": "1b0aded10cb30f851de0407203098955b0a07ca1abe6b2cf35ffe8661815cbf1"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 80756776,
+  "length": 35169,
+  "payload_sha256": "46bd8e61cda1a48a58521875d86b595f212abd4cef21aded9ee6e4e0fe84d3ba"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 80883170,
+  "length": 50355,
+  "payload_sha256": "a10a299275764d0e92a2308b7bbeaecaf6a03df8ba93143888b82bf3472f8029"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 81927839,
+  "length": 35748,
+  "payload_sha256": "9cf8cf93a0df239af5f86fb843402469ccd625dca80d2176b6b08132629d8087"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 82231323,
+  "length": 36073,
+  "payload_sha256": "88665706ef57f1b979c0a737ebd31a9f166033d0668b3cd64504e9df22b4a929"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 82358935,
+  "length": 51348,
+  "payload_sha256": "10f2e748fed71b4ec4372fba8f1f599d00b1d8e2367fcdd147b0793b91ff9cee"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 83704666,
+  "length": 38960,
+  "payload_sha256": "705cdabe8965691bf0061d8674fc7f79ca38972d1c2895522421381ffd272762"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 83829299,
+  "length": 48230,
+  "payload_sha256": "33921180ee65685a4bcd290e991c1208f28026358aa95997473e38968270aff7"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 84842216,
+  "length": 38651,
+  "payload_sha256": "646e0f953825c21307412c547085dd0a3ad6b705d0c9f755ce3d19b7f89e4fbf"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 85530589,
+  "length": 52437,
+  "payload_sha256": "a46712f1157109cf58c2a1b33d705af959c82e897e1ceff7b5c495953c55ca79"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 85811601,
+  "length": 40288,
+  "payload_sha256": "8cfe2a2d7294dcb2285e1321ceee4155da5515356972f9fe0cdcaf7c87b23f14"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 86887452,
+  "length": 53883,
+  "payload_sha256": "f520ea55d94763dbd68a414480f79a286f484686094c478036c88a078605ad7d"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 87124072,
+  "length": 34572,
+  "payload_sha256": "3a92ec6f5187ed17c9f87e3f0a05b8eae0b8fe47b02ebd4ccd58e04009218079"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 88415542,
+  "length": 53223,
+  "payload_sha256": "2b772ddd87c6cac7f7c3b65389993990d42e6fb052bd33383f6fe508d29494c8"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 88595457,
+  "length": 37924,
+  "payload_sha256": "f24cf79fd4a17c5090183005c1a9b60d1097dd1fd9a6ec7a9f8e9b23dfdbfdfd"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 89862641,
+  "length": 38182,
+  "payload_sha256": "4ed7fe4fc4d1b33b431c4f6bd9bb099acfdda44ba00196f1b68a9587a43be5a8"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 91159645,
+  "length": 38138,
+  "payload_sha256": "5d0cf3e5c9f2962478c2903de73c72b54e08eaf8e4cf476991afef1883a45639"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 91286013,
+  "length": 45876,
+  "payload_sha256": "1725231183aeb2c41554fb6cfefff9d138facd63ef09a8d9ea34c2e2ab2a2b9e"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 92376456,
+  "length": 42941,
+  "payload_sha256": "a039649b4f6e8a03c731c5600414f3d6063875acbe275b0ff0e3ea6103b6a36b"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 93021735,
+  "length": 46945,
+  "payload_sha256": "8361216a108e54df1ab5a1d375f5ec1f283e18ec949a81efa0358a54a12ff61b"
+ },
+ {
+  "path": "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz",
+  "offset": 93675631,
+  "length": 38554,
+  "payload_sha256": "d7462fbf877ba9ea90b8060bb9ccd751bc407951b281bcff9afcb70a714e383d"
+ }
+]
