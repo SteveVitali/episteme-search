@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import subprocess
 import sys
 from collections.abc import MutableMapping
@@ -292,8 +293,11 @@ def test_an_unexpected_error_is_the_internal_problem() -> None:
 
 
 def test_the_api_service_entry_builds_the_app() -> None:
+    # From M1.2a the entry reads ES_DATABASE_URL (its key store's pool, opened only when the app starts serving) and
+    # ip_key through the secret-file reader (the test-mode stand-in here; tests/unit/test_secrets.py covers the rest).
     code = "import es.api, fastapi; assert isinstance(es.api.app, fastapi.FastAPI); print('ok')"
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True, timeout=60)
+    env = {**os.environ, "ES_MODE": "test", "ES_DATABASE_URL": "postgresql://es_api@127.0.0.1:1/es"}
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True, timeout=60, env=env)
     assert out.stdout.strip() == "ok"
 
 

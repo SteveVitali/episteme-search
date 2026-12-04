@@ -1,7 +1,8 @@
 """``es-admin`` (``python -m es.ops.admin``): the operator's commands (spec Part 08 §8.12; Part 04 §4.14; ADR-009).
 
-M0.8 owns the entry and three commands; M1.3 adds ``outlet flag`` and ``policy set``, M4b.4 the rest of §8.12. Each
-change takes ``--reason`` and writes one ``audit_log`` row (actor ``es-admin``) in the transaction that makes it.
+M0.8 owns the entry and three commands; M1.2a adds ``account create`` and ``key create``, M1.3 ``outlet flag`` and
+``policy set``, M4b.4 the rest of §8.12. Each change writes one ``audit_log`` row (actor ``es-admin``) in the
+transaction that makes it, with ``--reason`` where §8.12 shows one.
 
 - ``backfill seed``: §4.14. Every listed file whose name time lies within ``window_days`` of now gets its
   ``ingest_files`` row and an ``ingest_file`` job at priority 100, newest first; the two polled months' files outside
@@ -10,40 +11,66 @@ change takes ``--reason`` and writes one ``audit_log`` row (actor ``es-admin``) 
   counters, its job queued again.
 - ``ingest-file skip <path>``: records the file ``skipped`` (``operator``) and cancels its open job.
 - ``job cancel <id>``: sets the job ``cancelled`` (Part 03 §3.8).
+- ``account create --github-id <n> --login <name> [--plan <plan>]``: §8.3 "The operator's account" (S-64): the
+  ``accounts`` row with ``tos_version = 'pre-launch'``, so the acceptance page appears at the first console sign-in.
+- ``key create --account <acc_id or login> --name <name> [--scope <scope>]… [--expires-days 30|90|365]``: §8.3
+  "Before the console exists": the console's own mint function (``es.shell.keys.mint_key``); the secret is printed
+  once, alone, on standard output, and the log (standard error) holds only its display prefix.
 
-It connects with ``ES_DATABASE_URL`` (``es_api`` from migration 0002; the M0 stack's owner until then). The listings
-are read with the real CC-NEWS client, which test and drill modes refuse (§11.4.5); tests call the functions below.
+It connects as ``es_api`` (Part 03 §3.2.3, §8.12; migration 0002) with ``ES_DATABASE_URL`` and, in production, the
+role's password from the ``es-db`` secret file (``es.config.secrets``). The listings are read with the real CC-NEWS
+client, which test and drill modes refuse (§11.4.5); tests call the functions below.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import logging
 import re
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from uuid import UUID
 
 import psycopg
 
+from es.config.quotas import Quotas, QuotasError, load_quotas
+from es.config.secrets import SecretMissingError, database_conninfo
 from es.config.settings import Settings, SettingsError
 from es.db.audit import write_audit
+from es.ids import IdPrefix, InvalidIdError, format_id, parse_id
 from es.ingest.admission import window_bounds
+from es.shell.keys import ALL_SCOPES, EXPIRY_DAYS, MintedKey, MintError, mint_key
 from es.sources.ccnews.poller import INGEST_FILE, Month, fetch_listings, listing_months, production_client
 from es.vendors.factory import RealClientRefusedError
 from es.worker import schedules
 from es.worker.kinds import REGISTRY
 from es.worker.queue import cancel, enqueue
 
-__all__ = ["ACTOR", "BACKFILL_PRIORITY", "SeedResult", "backfill_seed", "ingest_file_skip", "job_cancel", "main"]
+__all__ = [
+    "ACTOR",
+    "BACKFILL_PRIORITY",
+    "SeedResult",
+    "account_create",
+    "backfill_seed",
+    "ingest_file_skip",
+    "job_cancel",
+    "key_create",
+    "main",
+]
+
+log = logging.getLogger("es.ops.admin")
 
 type AsyncConn = psycopg.AsyncConnection[Any]
 
 ACTOR = "es-admin"
 BACKFILL_PRIORITY = 100
 _NAME_TIME = re.compile(r"CC-NEWS-([0-9]{14})-[0-9]{5}\.warc\.gz$")
+_LOGIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$")  # GitHub's login form
+PRE_LAUNCH_TOS = "pre-launch"
 
 
 class AdminError(ValueError):
@@ -205,6 +232,88 @@ async def job_cancel(conn: AsyncConn, job_id: int, *, reason: str) -> None:
         )
 
 
+async def account_create(
+    conn: AsyncConn, *, github_id: int, login: str, plan: str = "free", quotas: Quotas | None = None
+) -> UUID:
+    """§8.3 "The operator's account": insert the ``accounts`` row (``tos_version = 'pre-launch'``); returns its id."""
+    if github_id <= 0:
+        raise AdminError("--github-id is a positive GitHub user id")
+    if not _LOGIN.match(login):
+        raise AdminError("--login is a GitHub login (letters, digits and single hyphens, at most 39)")
+    try:
+        (quotas or load_quotas()).plan(plan)
+    except QuotasError as exc:
+        raise AdminError(str(exc)) from None
+    async with conn.transaction():
+        try:
+            row = await (
+                await conn.execute(
+                    "INSERT INTO accounts (account_id, github_user_id, github_login, plan, tos_version, "
+                    "tos_accepted_at, eligibility_affirmed_at) VALUES (uuidv7(), %s, %s, %s, %s, now(), now()) "
+                    "RETURNING account_id",
+                    [github_id, login, plan, PRE_LAUNCH_TOS],
+                )
+            ).fetchone()
+        except psycopg.errors.UniqueViolation:
+            raise AdminError("an account with this GitHub id exists") from None
+        if row is None:  # pragma: no cover - RETURNING of a successful INSERT always has a row
+            raise RuntimeError("accounts insert returned no row")
+        account_id: UUID = row[0]
+        # No login or GitHub id in the audit row: it outlives the account (§8.11), and those identify a person.
+        await write_audit(
+            conn, actor=ACTOR, action="account_create", object_kind="account",
+            object_id=format_id(IdPrefix.ACCOUNT, account_id), new={"plan": plan, "tos_version": PRE_LAUNCH_TOS},
+        )  # fmt: skip
+    return account_id
+
+
+async def _account_id(conn: AsyncConn, account: str) -> UUID:
+    """An ``acc_`` id, or a GitHub login naming exactly one account."""
+    if account.startswith(f"{IdPrefix.ACCOUNT.value}_"):
+        try:
+            return parse_id(account, IdPrefix.ACCOUNT)
+        except InvalidIdError as exc:
+            raise AdminError(str(exc)) from None
+    rows = await (
+        await conn.execute("SELECT account_id FROM accounts WHERE lower(github_login) = lower(%s)", [account])
+    ).fetchall()
+    if len(rows) != 1:
+        raise AdminError(f"--account {account!r} names {len(rows)} accounts; give its acc_ id")
+    return UUID(str(rows[0][0]))
+
+
+async def key_create(
+    conn: AsyncConn,
+    *,
+    account: str,
+    name: str,
+    scopes: Sequence[str] | None = None,
+    expires_days: int | None = None,
+    quotas: Quotas | None = None,
+) -> MintedKey:
+    """§8.3 "Before the console exists": the console's mint function, with its audit row (the prefix, never the
+    secret). The caller shows ``MintedKey.key`` once."""
+    async with conn.transaction():
+        account_id = await _account_id(conn, account)
+        try:
+            minted = await mint_key(
+                conn, account_id=account_id, name=name, scopes=scopes or ALL_SCOPES, expires_days=expires_days,
+                quotas=quotas,
+            )  # fmt: skip
+        except MintError as exc:
+            raise AdminError(str(exc)) from None
+        await write_audit(
+            conn, actor=ACTOR, action="key_create", object_kind="api_key",
+            object_id=format_id(IdPrefix.KEY, minted.key_id),
+            new={
+                "account": format_id(IdPrefix.ACCOUNT, account_id), "display_prefix": minted.display_prefix,
+                "scopes": list(minted.scopes),
+                "expires_at": minted.expires_at.isoformat() if minted.expires_at else None,
+            },
+        )  # fmt: skip
+    return minted
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="es-admin")
     groups = parser.add_subparsers(dest="group", required=True)
@@ -218,11 +327,29 @@ def _parser() -> argparse.ArgumentParser:
     job = groups.add_parser("job").add_subparsers(dest="command", required=True).add_parser("cancel")
     job.add_argument("job_id", type=int)
     job.add_argument("--reason", required=True)
+    account = groups.add_parser("account").add_subparsers(dest="command", required=True).add_parser("create")
+    account.add_argument("--github-id", type=int, required=True)
+    account.add_argument("--login", required=True)
+    account.add_argument("--plan", default="free")
+    key = groups.add_parser("key").add_subparsers(dest="command", required=True).add_parser("create")
+    key.add_argument("--account", required=True, help="acc_ id or GitHub login")
+    key.add_argument("--name", required=True)
+    key.add_argument("--scope", action="append", choices=ALL_SCOPES, dest="scopes", help="repeat; default all six")
+    key.add_argument("--expires-days", type=int, choices=sorted(EXPIRY_DAYS))
     return parser
 
 
-async def _run(args: argparse.Namespace, database_url: str) -> str:
-    async with await psycopg.AsyncConnection.connect(database_url, application_name="es-admin") as conn:
+async def _run(args: argparse.Namespace, conninfo: str) -> str:
+    async with await psycopg.AsyncConnection.connect(conninfo, application_name="es-admin") as conn:
+        if args.group == "account":
+            account_id = await account_create(conn, github_id=args.github_id, login=args.login, plan=args.plan)
+            return f"account {format_id(IdPrefix.ACCOUNT, account_id)} created"
+        if args.group == "key":
+            minted = await key_create(
+                conn, account=args.account, name=args.name, scopes=args.scopes, expires_days=args.expires_days
+            )
+            print(minted.key, flush=True)  # the secret, once, alone on standard output (§8.3)
+            return f"key {minted.display_prefix} ({format_id(IdPrefix.KEY, minted.key_id)}) created"
         if args.group == "job":
             await job_cancel(conn, args.job_id, reason=args.reason)
             return f"job {args.job_id} cancelled"
@@ -244,11 +371,19 @@ async def _run(args: argparse.Namespace, database_url: str) -> str:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Run one command. Outcomes go to the log (standard error); only ``key create`` writes standard output: the
+    new key, once."""
+    if not log.handlers:
+        handler = logging.StreamHandler(sys.stderr)
+        handler.setFormatter(logging.Formatter("es-admin: %(message)s"))
+        log.addHandler(handler)
+        log.setLevel(logging.INFO)
+        log.propagate = False
     args = _parser().parse_args(argv)
     try:
-        print(f"es-admin: {asyncio.run(_run(args, Settings.from_env().database_url))}")
-    except (SettingsError, AdminError, RealClientRefusedError, psycopg.Error) as exc:
-        print(f"es-admin: {exc}", file=sys.stderr)
+        log.info("%s", asyncio.run(_run(args, database_conninfo(Settings.from_env()))))
+    except (SettingsError, SecretMissingError, AdminError, RealClientRefusedError, psycopg.Error) as exc:
+        log.error("%s", exc)
         return 1
     return 0
 

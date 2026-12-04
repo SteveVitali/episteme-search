@@ -18,6 +18,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import psycopg
+from psycopg.conninfo import make_conninfo
 from psycopg_pool import AsyncConnectionPool
 
 from es.config.dedup import DEDUP_1
@@ -206,11 +207,19 @@ def ccnews_source(client: Any, *, delta: timedelta, fail_after: int | None = Non
     return Aged(source, delta, fail_after)
 
 
+def as_worker(dsn: str) -> str:
+    """``dsn`` as ``es_worker``: the pipeline runs inside the worker, which connects as that role from M1.2a
+    (migration 0002), so the runs below have its rights, not the owner's."""
+    return make_conninfo(dsn, user="es_worker")
+
+
 async def run_source(dsn: str, source: DocumentSource, unit: WorkUnit) -> tuple[int, Any]:
-    """``unit`` through the pipeline on a fresh ``ingest_file``-shaped job. Returns (file_id, the run)."""
+    """``unit`` through the pipeline on a fresh ``ingest_file``-shaped job, as ``es_worker``. Returns (file_id, the
+    run)."""
     from es.ingest.run import register_units, run_unit
     from tests.db.jobs import connect
 
+    dsn = as_worker(dsn)
     async with await connect(dsn) as conn:
         file_id = (await register_units(conn, [unit]))[unit.unit_key]
     key = f"{unit.unit_key}#{next(_RUNS)}"  # a run of its own: a unit may be run again (redelivery)
@@ -219,8 +228,10 @@ async def run_source(dsn: str, source: DocumentSource, unit: WorkUnit) -> tuple[
 
 
 async def run_embeds(dsn: str, client: Any) -> int:
-    """Run every queued ``embed`` job on ``client`` (FakeVoyage); returns how many ran."""
+    """Run every queued ``embed`` job on ``client`` (FakeVoyage), as ``es_worker``; returns how many ran."""
     from es.ingest.embed import make_embed_handler
+
+    dsn = as_worker(dsn)
 
     handler = make_embed_handler(lambda: client)
     ran = 0

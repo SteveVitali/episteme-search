@@ -110,6 +110,12 @@ class Database:
     def dsn(self) -> str:
         return self.server.dsn_for(self.name)
 
+    def dsn_as(self, role: str) -> str:
+        """This database as an application role of migration 0002 (``es_api``, ``es_worker``): code under test runs
+        with its deployed rights, while setup and inspection stay on the owner's ``dsn`` (the server trusts loopback,
+        as the local stack's database trusts its network)."""
+        return make_conninfo(self.dsn, user=role)
+
     def connect(self, *, autocommit: bool = True) -> Conn:
         return self.server.connect(self.name, autocommit=autocommit)
 

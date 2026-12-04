@@ -177,6 +177,12 @@ def test_images_wires_caddy_validate_and_nft_check() -> None:
     assert "hashFiles(" in by_name["nft -c"]["if"]
 
 
+def test_images_reruns_the_migrated_db_check_when_a_migration_changes() -> None:
+    """M1.2a AC-10 (Appendix G "M1.2, M4c.5"): a migration runs as code on the pinned image before it lands."""
+    paths = set(triggers(load("images.yml"))["pull_request"]["paths"])
+    assert {"es/db/migrations/**", "tests/images/test_migrated_db.py"} <= paths
+
+
 def test_images_reruns_the_extract_compose_test_when_the_sandbox_changes() -> None:
     """M0.6 AC 1: the extract container's Compose test runs in `images` (tests/images) when its code changes."""
     paths = set(triggers(load("images.yml"))["pull_request"]["paths"])

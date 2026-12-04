@@ -10,6 +10,8 @@ node_modules/
 *.key
 # local scratch and large downloads never enter the repository
 scratch/
+# the local stack's generated app keys (make local-secrets; compose.yaml mounts them as file secrets)
+.secrets/
 *.warc
 *.warc.gz
 # except the synthetic WARC generator's committed outputs (tests/support/warcgen.py; reserved names only, every

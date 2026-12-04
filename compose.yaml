@@ -1,9 +1,11 @@
 # The local stack (spec Part 03 §3.1, §11.3): the same six services, built from this tree, with no cloud
-# credential and no secret. One api. db listens on loopback only; `make up` starts it, runs `migrate` and the
-# startup test. Differences from compose.prod.yaml: images are built locally (their bases are pinned by digest in
-# the Dockerfiles), Docker's default log driver (journald is the VM's), and db trusts every connection it receives:
-# it is reachable only on the local `data` network and on a port published to 127.0.0.1. Its superuser is
-# es_owner, the owner that runs the migrations (Part 03 §3.2.3); until migration 0002 the M0 stack connects as it.
+# credential. One api. db listens on loopback only; `make up` starts it, runs `migrate` and the startup test.
+# Differences from compose.prod.yaml: images are built locally (their bases are pinned by digest in the
+# Dockerfiles), Docker's default log driver (journald is the VM's), db trusts every connection it receives (it is
+# reachable only on the local `data` network and on a port published to 127.0.0.1), and the app keys are random
+# values `make local-secrets` writes under the git-ignored .secrets/local/ (never built into an image). Its superuser
+# is es_owner, the owner that runs the migrations; from migration 0002 api connects as es_api and worker as
+# es_worker (Part 03 §3.2.3).
 
 name: episteme-search
 
@@ -52,7 +54,13 @@ services:
 
   api:
     <<: *app
-    command: ["uvicorn", "es.api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--loop", "uvloop", "--no-access-log"]
+    # python -m es.api: uvicorn with two workers, uvloop, no access log, and --proxy-headers trusting only
+    # config/edge.toml's forwarded_allow_ips (the proxy's address below; Part 09 §9.6).
+    command: ["python", "-m", "es.api"]
+    environment:
+      ES_DATABASE_URL: postgresql://es_api@db:5432/es
+    secrets:
+      - es-app-keys.ip_key
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -63,7 +71,7 @@ services:
     <<: *app
     command: ["python", "-m", "es.worker"]
     environment:
-      ES_DATABASE_URL: postgresql://es_owner@db:5432/es
+      ES_DATABASE_URL: postgresql://es_worker@db:5432/es
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -114,3 +122,9 @@ volumes:
       device: tmpfs
       o: "size=1m,mode=1777"
   caddy-data: {}
+
+# Local stand-ins for the app keys of Part 09 §9.8, mounted at /run/secrets/<name> as in production; `make up`
+# creates them (make local-secrets). Never committed (.gitignore) and outside the image's build context.
+secrets:
+  es-app-keys.ip_key:
+    file: ./.secrets/local/es-app-keys.ip_key
