@@ -1,4 +1,4 @@
-# Make targets of spec §11.3. Later targets (canary, eval-replay, s1) arrive with their owners.
+# Make targets of spec §11.3. Later targets (eval-replay, s1) arrive with their owners.
 # `make test` runs the `test` job's list locally, so a red build is reproducible without CI minutes (§11.4.1);
 # .github/workflows/ci.yml runs the same targets, one step each.
 
@@ -21,7 +21,7 @@ ES_TEST_DSN ?= postgresql://es_owner@127.0.0.1:$(ES_TEST_DB_PORT)/postgres
 export ES_TEST_DSN
 
 .PHONY: sync lock-check ruff mypy lint-harness lint migrations worksheet-check testdb testdb-down pytest \
-	contract openapi schema-snapshot test up down fixtures es-eval local-secrets
+	contract canary openapi schema-snapshot test up down fixtures es-eval local-secrets
 
 sync:
 	$(UV) sync --locked --extra dev
@@ -81,9 +81,9 @@ testdb:
 testdb-down:
 	docker stop $(TESTDB) >/dev/null 2>&1 || true
 
-# The default selection less the contract suite, which runs as its own step (`contract`).
+# The default selection less the contract and canary suites, which run as their own steps (`contract`, `canary`).
 pytest:
-	$(RUN) pytest --ignore=tests/contract
+	$(RUN) pytest --ignore=tests/contract --ignore=tests/canary
 
 # The contract suite of §11.5.1 (tests/contract/) and the wire-shape snapshot checks (REQ-B1-07). WIRE_BASE is the
 # commit the change is compared with (CI passes the pull request's base); unset, the history leg is skipped.
@@ -91,6 +91,13 @@ WIRE_BASE ?=
 contract:
 	$(RUN) pytest tests/contract
 	$(RUN) python -m tests.contract.shapes check --base "$(WIRE_BASE)"
+
+# The canary suite of §11.5.2 (tests/canary/): the matrix over every surface, with the blurb switch off and on, and the
+# coverage check. It writes the coverage and the result to CANARY_REPORT (git-ignored), which a stage's exit report
+# quotes.
+CANARY_REPORT ?= build/canary/report.json
+canary:
+	$(RUN) pytest tests/canary --canary-report "$(CANARY_REPORT)"
 
 # Record the current OpenAPI document as the current version's snapshot, docs/api/openapi-<version>.json (refused on
 # a breaking change, which needs a new dated version first).
@@ -102,7 +109,7 @@ schema-snapshot: testdb
 	$(RUN) python -m tests.db.catalog --write
 
 # The `test` job's list (spec §11.6), in its order.
-test: sync lock-check lint migrations worksheet-check testdb pytest contract
+test: sync lock-check lint migrations worksheet-check testdb pytest contract canary
 
 # Start the local stack's db, run `migrate` (the migrations, then the policy seed) to completion, then the db startup
 # test and the migrated-database check against it (M0 exit (1)). A volume initialised before M0.2 has no es_owner

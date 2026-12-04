@@ -43,6 +43,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from es.api.envelope import envelope_violations
 from es.api.openapi import build_document, document_violations
 from es.api.problems import PROBLEM_MEDIA_TYPE, PROBLEMS, ProblemError, invalid_request, not_found, render_problem
+from es.api.projection import display_check
 from es.api.registry import (
     MCP_TOOLS,
     REGISTRY,
@@ -105,8 +106,9 @@ def install_log_context() -> None:
     logging.setLogRecordFactory(factory)
 
 
-# A response check (the contract-violation hook): the entry and the rendered body in, its violations out. M1.3 adds
-# the verbatim-class and rights checks of §1.9.
+# A response check (the contract-violation hook): the entry and the rendered body in, its violations out. Every
+# application runs the display check of Part 02 §2.1 (``es.api.projection.display_check``: the blurb switch and the
+# derived summary members of §1.9.2).
 ResponseCheck = Callable[[EndpointEntry, dict[str, Any]], list[str]]
 
 
@@ -487,6 +489,7 @@ def create_app(
         clock, versions, registry, chain, matchers=[(_matcher(e.path), e) for e in registry],
         mode=mode, edge=edge, ip_key=ip_key, keys=keys,
         per_ip=per_ip or PerIpLayer(edge.l1b, edge.l2, clock), leaks=LeakGuard(revoker),
+        response_checks=[display_check],
     )  # fmt: skip
     chain.install(Step.TRANSPORT, transport_checks(state))
     chain.install(Step.TRANSPORT, state.leaks.detect, first=True)

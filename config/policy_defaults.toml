@@ -8,3 +8,6 @@
 # voyage_training_opt_out_at is never seeded: it stays absent until the operator records it (Q-41).
 
 window_days = 90 # the searchable window in days (§3.5; Q-43); admission reads search_window() from M0.5 on
+display_publisher_description = false # the blurb switch ships off (Part 02 §2.3; Q-22, Q-40); only `policy set` changes it
+blurb_cap_chars = 300 # the blurb's cap in characters, 0 to 300 (Part 02 §2.3)
+verbatim_guard_k = 10 # the verbatim guard's run length in words (Part 02 §2.2; Q-53)

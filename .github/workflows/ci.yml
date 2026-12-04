@@ -92,3 +92,8 @@ jobs:
         env:
           WIRE_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: make contract
+
+      # §11.5.2: the canary suite, on every push; it writes the coverage and the result (build/canary/report.json).
+      - name: Canary suite
+        if: steps.scope.outputs.docs_only != 'true'
+        run: make canary

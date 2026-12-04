@@ -17,3 +17,5 @@ scratch/
 # except the synthetic WARC generator's committed outputs (tests/support/warcgen.py; reserved names only, every
 # payload in MANIFEST.json, and tests/unit/test_fixture_scan.py refuses any other WARC payload under tests/ or eval/)
 !tests/fixtures/warc/*.warc.gz
+# the canary suite's report (make canary), quoted by a stage's exit report
+/build/

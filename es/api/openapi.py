@@ -9,7 +9,9 @@ declarations (``es.api.wire``), so a member that declares nothing is visible to 
 
 ``document_violations`` is the lint the application runs at start-up and the contract suite runs in CI (§11.5.1): a
 structural validator, the extension and registry-coverage lint, the verbatim-class rule (row 4's declaration half),
-the timestamp rules of §1.5.2, the error rule and the ``sections`` rule of §5.10.
+the timestamp rules of §1.5.2, the error rule, the ``sections`` rule of §5.10 and the display rules of Part 02 §2.1
+(row 4's content half: no member fed from the body, no float array, no image URL, nothing outside §2.1's table;
+``es.api.projection``).
 """
 
 from __future__ import annotations
@@ -27,6 +29,7 @@ from pydantic import BaseModel
 from pydantic.json_schema import JsonSchemaMode
 
 from es.api.problems import PROBLEM_MEDIA_TYPE, Problem
+from es.api.projection import display_schema_violations
 from es.api.registry import EndpointEntry, openapi_members
 from es.api.strict import part_model
 from es.api.wire import (
@@ -546,7 +549,7 @@ def _open_sets(node: Any, where: str = "") -> Iterator[str]:
 
 
 def document_violations(doc: dict[str, Any], registry: Sequence[EndpointEntry]) -> list[str]:
-    """Every rule of §1.4.6, §1.5.2 and §5.10 the document breaks; empty when it is the contract."""
+    """Every rule of §1.4.6, §1.5.2, §5.10 and §2.1 the document breaks; empty when it is the contract."""
     found = structural_violations(doc) + _operation_lint(doc, registry)
     checks: tuple[Callable[[str, str, dict[str, Any]], list[str]], ...] = (_verbatim, _timestamp)
     for owner, name, member in response_fields(doc):
@@ -554,4 +557,5 @@ def document_violations(doc: dict[str, Any], registry: Sequence[EndpointEntry]) 
             found += check(owner, name, member)
     for where, node in response_schema_nodes(doc):
         found += _clock(where, node)
+    found += display_schema_violations(response_fields(doc), response_schema_nodes(doc))  # §11.5.1 row 4, §2.1
     return found + list(_open_sets(doc)) + sections_violations(doc)

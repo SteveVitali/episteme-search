@@ -1,5 +1,6 @@
 """§11.5.1 row 4, its declaration half (Part 01 §1.9.3; REQ-E1-07): every response field declares exactly one verbatim
-class. The body, float-array and image-URL cases of the row are M1.3's, with the display projection.
+class. The body, float-array and image-URL cases of the row are M1.3's, with the display projection
+(``test_display.py``).
 """
 
 from __future__ import annotations

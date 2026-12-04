@@ -1,0 +1,225 @@
+"""The audited policy write path (spec Part 02 §2.3, Part 08 §8.12, Part 03 §3.2.4, §3.11.1; REQ-E1-17; I-15; ADR-015).
+
+``set_policy`` is the only writer of ``policy_config`` after the seed (the ``policy-writer`` lint, ``tests/lint``): the
+operator's ``es-admin policy set``, M1.7a's window command and, from M4c.5b, the restore gate (``restore=True``: no
+ruling check) all call it. It validates the key, its type and its range, then, in one transaction, updates the value,
+``version + 1``, ``changed_by`` and ``changed_at`` (or inserts an unset key at version 1) and inserts the ``audit_log``
+row with the old and new values and the reason; a change of ``verbatim_guard_k`` also registers its ``guard`` version
+(§2.2 "Versioning"). Any failure rolls the whole change back, so no value commits without its audit row.
+
+``POLICY_KEYS`` is the key registry of §2.3's table. ``display_publisher_description`` and ``verbatim_guard_k`` change
+only after a recorded operator ruling: ``ruling`` names an entry of ``config/policy_rulings.toml``
+(``es.config.policy``) that rules on the key and allows the new value. ``voyage_training_opt_out_at`` has no seed: it
+is absent until the operator records the time Voyage's training opt-out took effect (§2.10, Q-41), in UTC, never
+later than now.
+
+A restricting change's ``restrict_policy`` safety record and ``--mirror-later`` are M4c.5a's (Q-90); REQ-B2-05's
+cross-key versioning proof is M3.7's; the rest of §8.12's keys arrive with M4b.4.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from enum import StrEnum
+from typing import Any
+
+import psycopg
+from psycopg.types.json import Jsonb
+
+from es.clock import SYSTEM_CLOCK, Clock
+from es.config.policy import Ruling, load_policy_rulings
+from es.db.audit import write_audit
+from es.db.versions import ensure_version
+from es.guard.verbatim import guard_version_string
+
+__all__ = [
+    "GUARD_COMPONENT",
+    "POLICY_KEYS",
+    "KeyKind",
+    "PolicyChange",
+    "PolicyError",
+    "PolicyKey",
+    "parse_value",
+    "set_policy",
+    "show_policy",
+    "validate_value",
+]
+
+GUARD_COMPONENT = "guard"
+_TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")  # §1.5.2's form: UTC, Z, seconds
+
+
+class PolicyError(ValueError):
+    """A policy change refused: nothing was written."""
+
+
+class KeyKind(StrEnum):
+    BOOLEAN = "boolean"
+    INTEGER = "integer"
+    TIMESTAMP = "timestamp"
+
+
+@dataclass(frozen=True)
+class PolicyKey:
+    """One key of §2.3's table: its type, its inclusive range, whether a change cites a ruling, and the command that
+    sets it."""
+
+    name: str
+    kind: KeyKind
+    minimum: int | None = None
+    maximum: int | None = None
+    ruled: bool = False
+    command: str = "policy set"
+
+
+# §2.3's table. `verbatim_guard_k`'s range is ours (ADR-015): at least 1 word (the set form needs a window), at most 50.
+# `window_days` is §3.5's (0001's CHECK); M1.7a's window command writes it through `set_policy` and refreshes the views.
+POLICY_KEYS: Mapping[str, PolicyKey] = {
+    key.name: key
+    for key in (
+        PolicyKey("display_publisher_description", KeyKind.BOOLEAN, ruled=True),
+        PolicyKey("blurb_cap_chars", KeyKind.INTEGER, 0, 300),
+        PolicyKey("verbatim_guard_k", KeyKind.INTEGER, 1, 50, ruled=True),
+        PolicyKey("voyage_training_opt_out_at", KeyKind.TIMESTAMP),
+        PolicyKey("window_days", KeyKind.INTEGER, 30, 90, command="window"),
+    )
+}
+
+
+@dataclass(frozen=True)
+class PolicyChange:
+    key: str
+    old: Any  # None when the key was unset
+    new: Any
+    version: int
+
+
+def _key(name: str) -> PolicyKey:
+    key = POLICY_KEYS.get(name)
+    if key is None:
+        raise PolicyError(f"unknown policy key {name!r}; known: {', '.join(sorted(POLICY_KEYS))}")
+    return key
+
+
+def parse_value(name: str, text: str) -> Any:
+    """The command line's text as the key's JSON value: ``true``/``false``, a decimal integer, or a UTC timestamp."""
+    key = _key(name)
+    if key.kind is KeyKind.BOOLEAN:
+        if text not in ("true", "false"):
+            raise PolicyError(f"{name} is a boolean: true or false")
+        return text == "true"
+    if key.kind is KeyKind.INTEGER:
+        if not re.fullmatch(r"-?[0-9]+", text):
+            raise PolicyError(f"{name} is an integer")
+        return int(text)
+    return text
+
+
+def validate_value(name: str, value: Any, *, now: datetime) -> None:
+    """The key's type and range (§2.3). A timestamp is RFC 3339 in UTC with ``Z`` and seconds, and not later than
+    ``now``."""
+    key = _key(name)
+    if key.kind is KeyKind.BOOLEAN:
+        if not isinstance(value, bool):
+            raise PolicyError(f"{name} is a boolean")
+        return
+    if key.kind is KeyKind.INTEGER:
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise PolicyError(f"{name} is an integer")
+        if (key.minimum is not None and value < key.minimum) or (key.maximum is not None and value > key.maximum):
+            raise PolicyError(f"{name} must lie in {key.minimum} to {key.maximum}, not {value}")
+        return
+    if not isinstance(value, str) or not _TIMESTAMP.match(value):
+        raise PolicyError(f"{name} is a UTC timestamp, YYYY-MM-DDTHH:MM:SSZ")
+    try:
+        at = datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    except ValueError:
+        raise PolicyError(f"{name}: {value} is not a valid time") from None
+    if at > now:
+        raise PolicyError(f"{name}: {value} is later than now; record the time the opt-out took effect")
+
+
+def _check_ruling(key: PolicyKey, value: Any, ruling: str | None, rulings: Mapping[str, Ruling]) -> None:
+    if ruling is None:
+        raise PolicyError(f"{key.name} changes only after a recorded operator ruling: pass --ruling <id>")
+    found = rulings.get(ruling)
+    if found is None:
+        raise PolicyError(f"ruling {ruling} is not in the recorded rulings register")
+    if found.key != key.name or not any(type(v) is type(value) and v == value for v in found.values):
+        raise PolicyError(f"ruling {ruling} does not allow {key.name} = {json.dumps(value)}")
+
+
+async def set_policy(
+    conn: psycopg.AsyncConnection[Any],
+    name: str,
+    value: Any,
+    *,
+    actor: str,
+    reason: str,
+    ruling: str | None = None,
+    restore: bool = False,
+    rulings: Mapping[str, Ruling] | None = None,
+    clock: Clock = SYSTEM_CLOCK,
+) -> PolicyChange:
+    """The audited change of one key, in one transaction (the caller's connection must be idle: this opens it).
+    ``restore`` is the restore gate's call (§3.11.1): no ruling check."""
+    key = _key(name)
+    validate_value(name, value, now=clock.now())
+    if not reason or not reason.strip():
+        raise PolicyError("a policy change needs --reason")
+    if key.ruled and not restore:
+        _check_ruling(key, value, ruling, load_policy_rulings() if rulings is None else rulings)
+    async with conn.transaction():
+        row = await (
+            await conn.execute("SELECT value, version FROM policy_config WHERE key = %s FOR UPDATE", [name])
+        ).fetchone()
+        if row is not None and type(row[0]) is type(value) and row[0] == value:
+            raise PolicyError(f"{name} is already {json.dumps(value)}")
+        if row is None:
+            written = await (
+                await conn.execute(
+                    "INSERT INTO policy_config (key, value, version, changed_by) VALUES (%s, %s, 1, %s) "
+                    "RETURNING version",
+                    [name, Jsonb(value), actor],
+                )
+            ).fetchone()
+        else:
+            written = await (
+                await conn.execute(
+                    "UPDATE policy_config SET value = %s, version = version + 1, changed_by = %s, changed_at = now() "
+                    "WHERE key = %s RETURNING version",
+                    [Jsonb(value), actor, name],
+                )
+            ).fetchone()
+        if written is None:  # pragma: no cover - the row was read under FOR UPDATE, or inserted
+            raise RuntimeError(f"policy_config {name} was not written")
+        old = None if row is None else {"value": row[0], "version": row[1]}
+        new = {"value": value, "version": written[0], "reason": reason.strip(), "ruling": ruling, "restore": restore}
+        await write_audit(
+            conn, actor=actor, action="policy.set", object_kind="policy_config", object_id=name, old=old, new=new
+        )
+        if name == "verbatim_guard_k":
+            await ensure_version(conn, GUARD_COMPONENT, guard_version_string(value))
+    return PolicyChange(name, None if row is None else row[0], value, int(written[0]))
+
+
+async def show_policy(conn: psycopg.AsyncConnection[Any]) -> list[str]:
+    """One line per key of the registry and per other stored key: value, version, who changed it and when; an unset
+    key reads ``unset``."""
+    rows = await (
+        await conn.execute("SELECT key, value, version, changed_by, changed_at FROM policy_config ORDER BY key")
+    ).fetchall()
+    stored = {r[0]: r for r in rows}
+    lines = []
+    for name in sorted(set(POLICY_KEYS) | set(stored)):
+        if name not in stored:
+            lines.append(f"{name} = unset")
+            continue
+        _, value, version, changed_by, changed_at = stored[name]
+        at = changed_at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        lines.append(f"{name} = {json.dumps(value)} (version {version}, {changed_by}, {at})")
+    return lines
