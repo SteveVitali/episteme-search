@@ -2,11 +2,16 @@
 admission chain; every response carries a minted request id and the version it was served under; every non-2xx
 response is a problem document.
 
-Step 2 (``transport_checks``) runs in ``ApiMiddleware`` before routing, because it decides 404 and 405: URL length
-(4 KiB, 400), path (404), method (405 with ``Allow``), body size (16 KiB, 413) and media type (``application/json``,
-UTF-8, 415). Steps 3 to 11 and settlement run in the route (``_endpoint``); steps 4 to 7 are authentication,
-suspension and scopes (``es.shell.auth``, M1.2a); step 8 (``validate``) negotiates the version and parses the request
-strictly. Every request, inside ``/v1`` or not, has its client address resolved once by ``es.shell.client_ip`` into
+Step 2 runs in ``ApiMiddleware`` before routing, because it decides 404 and 405: first the leak detection of M1.2b
+(plain HTTP, a credential in the URL; ``es.shell.leaks``), then ``transport_checks``: URL length (4 KiB, 400), path
+(404), method (405 with ``Allow``), body size (16 KiB, 413) and media type (``application/json``, UTF-8, 415). Step 3
+runs next in the middleware, whether step 2 admitted the request or refused it (the refusal is held): L1b and L2
+(``es.shell.limits.PerIpLayer``), then a detected leak's revocation. Outside ``/v1`` the middleware runs the plain-HTTP
+rule and the per-IP layer the same way (a per-IP refusal there is a plain page). The per-IP layer's ``finish`` runs
+once every response is known. Steps 4 to 11 and settlement run in the route (``_endpoint``); steps 4 to 7 are
+authentication, suspension and scopes (``es.shell.auth``, M1.2a); step 8 (``validate``) negotiates the version and
+parses the request strictly; step 9 is ``api_rate`` (``es.shell.limits.ApiRate``, on the production pool). Every
+request, inside ``/v1`` or not, has its client address resolved once by ``es.shell.client_ip`` into
 ``ctx.extras["client_ip"]`` (``None`` for a non-global peer, which logs ``client-ip-lost`` in production). A response
 is validated against its schema, its envelope rules and the installed response checks before it is sent; a failure
 withholds it as 500 ``contract-violation`` (never trimmed and sent).
@@ -51,10 +56,12 @@ from es.clock import SYSTEM_CLOCK, Clock
 from es.config.edge import EdgeSettings, load_edge
 from es.config.secrets import SecretFiles, database_conninfo
 from es.config.settings import Settings
-from es.shell.admission import DB_UNAVAILABLE_RETRY_AFTER_S, AdmissionChain, AdmissionContext, Step
+from es.shell.admission import DB_UNAVAILABLE_RETRY_AFTER_S, AdmissionChain, AdmissionContext, Hook, Step
 from es.shell.auth import install_authentication
 from es.shell.client_ip import resolve_client
 from es.shell.keys import KeyStore, PgKeyStore
+from es.shell.leaks import LeakGuard, PgRevoker, Revoker
+from es.shell.limits import ApiRate, PerIpLayer, PerIpRefusal
 
 __all__ = [
     "API_POOL_MAX",
@@ -116,6 +123,8 @@ class ApiState:
     edge: EdgeSettings | None = None
     ip_key: bytes | None = None  # the HMAC key of per-IP subjects (M1.2b's layers read it here)
     keys: KeyStore | None = None  # step 5's store (None: the fail-closed stand-in of an OpenAPI-only application)
+    per_ip: PerIpLayer | None = None  # step 3: L1b and L2, in process (set by create_app)
+    leaks: LeakGuard = field(default_factory=LeakGuard)  # step 2's detection and step 3's revocation
 
 
 def _matcher(path: str) -> re.Pattern[str]:
@@ -257,6 +266,17 @@ def _problem_for_http_exception(request: Request, exc: Exception) -> Response:
     return Response(content, problem.status, headers=problem.headers, media_type=PROBLEM_MEDIA_TYPE)
 
 
+async def _plain_refusal(refusal: PerIpRefusal, send: Send) -> None:
+    """A per-IP 429 outside ``/v1``: a plain page with ``Retry-After`` (§8.5)."""
+    content = b"Too many requests from this address; retry later.\n"
+    headers = [
+        (b"content-type", b"text/plain; charset=utf-8"), (b"content-length", str(len(content)).encode()),
+        (b"retry-after", str(refusal.retry_after).encode()),
+    ]  # fmt: skip
+    await send({"type": "http.response.start", "status": 429, "headers": headers})
+    await send({"type": "http.response.body", "body": content})
+
+
 class ApiMiddleware:
     """Mints the request id for every response. On ``/v1`` it runs step 2, renders every refusal as a problem and
     sets the headers of §1.4.2; other paths (health, console, legal: Parts 08 and 09) pass through to their routes."""
@@ -272,18 +292,7 @@ class ApiMiddleware:
         request_id = mint_request_id()
         token = request_id_var.set(request_id)
         started = time.monotonic()
-        headers: dict[str, str] = {}
-        for name, value in scope["headers"]:
-            key = name.decode("latin-1").lower()
-            text = value.decode("latin-1")
-            headers[key] = f"{headers[key]}, {text}" if key in headers else text
-        ctx = AdmissionContext(request_id, scope["method"], scope["path"], scope.get("query_string", b""), headers)
-        ctx.extras.update(
-            receive=receive, versions=self.state.versions, clock=self.state.clock, openapi=self.state.openapi,
-            raw_path=scope.get("raw_path") or scope["path"].encode("utf-8"),
-        )  # fmt: skip
-        quiet = self.state.edge.client_ip.quiet_paths if self.state.edge else frozenset()
-        ctx.extras["client_ip"] = resolve_client(scope, mode=self.state.mode, quiet_paths=quiet)
+        ctx = self._context(request_id, scope, receive)
         sent: dict[str, Any] = {"status": None}
         scope.setdefault("state", {})["es_ctx"] = ctx
         if not _is_v1(ctx.path):
@@ -300,7 +309,7 @@ class ApiMiddleware:
             await send(message)
 
         try:
-            await self.state.chain.run_transport(ctx)
+            await self._steps_2_and_3(ctx)
             body, replayed = ctx.body, False
 
             async def replay() -> Message:
@@ -324,8 +333,41 @@ class ApiMiddleware:
             log.error("internal error on %s: %s", ctx.entry.ep_id if ctx.entry else "-", type(exc).__name__)
             await self._problem(ctx, ProblemError("internal", "An unexpected error occurred."), sent, send_with_headers)
         finally:
+            self._finish_per_ip(ctx, sent["status"])
             self._log(ctx, ctx.entry.path if ctx.entry else "-", sent["status"], started)
             request_id_var.reset(token)
+
+    def _context(self, request_id: str, scope: Scope, receive: Receive) -> AdmissionContext:
+        headers: dict[str, str] = {}
+        for name, value in scope["headers"]:
+            key = name.decode("latin-1").lower()
+            text = value.decode("latin-1")
+            headers[key] = f"{headers[key]}, {text}" if key in headers else text
+        ctx = AdmissionContext(request_id, scope["method"], scope["path"], scope.get("query_string", b""), headers)
+        ctx.extras.update(
+            receive=receive, versions=self.state.versions, clock=self.state.clock, openapi=self.state.openapi,
+            raw_path=scope.get("raw_path") or scope["path"].encode("utf-8"),
+        )  # fmt: skip
+        quiet = self.state.edge.client_ip.quiet_paths if self.state.edge else frozenset()
+        ctx.extras["client_ip"] = resolve_client(scope, mode=self.state.mode, quiet_paths=quiet)
+        ctx.extras["scheme"] = scope.get("scheme", "http")  # https behind the proxy (X-Forwarded-Proto, trusted)
+        return ctx
+
+    async def _steps_2_and_3(self, ctx: AdmissionContext) -> None:
+        """Step 2, then step 3 whether step 2 admitted the request or not: a step-2 refusal is held until step 3 has
+        run (a per-IP 429 replaces it; a detected leak is revoked, then refused), then raised (§8.4, §8.6)."""
+        held: ProblemError | None = None
+        try:
+            await self.state.chain.run_transport(ctx)
+        except ProblemError as problem:
+            held = problem
+        await self.state.chain.run_per_ip(ctx)
+        if held is not None:
+            raise held
+
+    def _finish_per_ip(self, ctx: AdmissionContext, status: int | None) -> None:
+        if self.state.per_ip is not None:
+            self.state.per_ip.finish(ctx, status)
 
     @staticmethod
     def _log(ctx: AdmissionContext, path: str, status: int | None, started: float) -> None:
@@ -350,8 +392,25 @@ class ApiMiddleware:
             await send(message)
 
         try:
+            held: ProblemError | None = None
+            try:
+                await self.state.leaks.detect_plain_http(ctx)
+            except ProblemError as problem:
+                held = problem
+            refusal = self.state.per_ip.admit(ctx) if self.state.per_ip is not None else None
+            if refusal is not None:
+                await _plain_refusal(refusal, send_with_id)
+                return
+            if held is not None:
+                try:
+                    await self.state.leaks.revoke(ctx)
+                except ProblemError as problem:
+                    held = problem
+                await self._problem(ctx, held, sent, send_with_id)
+                return
             await self.app(scope, receive, send_with_id)
         finally:
+            self._finish_per_ip(ctx, sent["status"])
             route = scope.get("route")
             self._log(ctx, getattr(route, "path", "-"), sent["status"], started)
 
@@ -359,7 +418,7 @@ class ApiMiddleware:
         if sent["status"] is not None:  # the response already started: nothing more can be said
             log.error("a refusal after the response started: %s", problem.spec.slug)
             return
-        if ctx.entry is not None and not ctx.extras.get("settled"):
+        if ctx.entry is not None and not ctx.extras.get("settled") and not PerIpLayer.refused(ctx):
             await self.state.chain.settle(ctx, problem.status)
         version = (ctx.api_version or current_version(self.state.versions)).version
         body = render_problem(problem, instance=ctx.path, request_id=ctx.request_id, api_version=version)
@@ -402,12 +461,19 @@ def create_app(
     mode: str = "production",
     edge: EdgeSettings | None = None,
     ip_key: bytes | None = None,
+    per_ip: PerIpLayer | None = None,
+    revoker: Revoker | None = None,
+    api_rate: Hook | None = None,
     lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]] | None = None,
 ) -> FastAPI:
-    """The application: one route per registry entry, the admission chain with steps 2, 4 to 7 and 8 installed, and
-    the registry check and the OpenAPI lint run once at start-up (an application that fails either does not start).
+    """The application: one route per registry entry, the admission chain with steps 2 to 9 installed, and the
+    registry check and the OpenAPI lint run once at start-up (an application that fails either does not start).
     ``keys`` is the key store of step 5. Without one (an application built only for its OpenAPI document) the steps
-    are installed all the same and step 5 fails closed: a well-formed key gets 500 ``internal``, never a response."""
+    are installed all the same and step 5 fails closed: a well-formed key gets 500 ``internal``, never a response.
+    ``per_ip`` defaults to L1b and L2 from ``config/edge.toml`` on ``clock``. ``revoker`` revokes a leaked key and
+    ``api_rate`` is step 9; both need the database, so ``production_app`` passes them on its pool. Without a revoker a
+    leak is refused and no revocation is claimed; without ``api_rate`` step 9 has no hook (an application without a
+    database, as the framework's tests build)."""
     install_log_context()
     problems = registry_violations(registry)
     if problems:
@@ -416,13 +482,21 @@ def create_app(
     if broken:
         raise RuntimeError("the version table breaks §1.4.4's policy: " + "; ".join(broken))
     chain = chain or AdmissionChain()
+    edge = edge or load_edge()
     state = ApiState(
         clock, versions, registry, chain, matchers=[(_matcher(e.path), e) for e in registry],
-        mode=mode, edge=edge or load_edge(), ip_key=ip_key, keys=keys,
+        mode=mode, edge=edge, ip_key=ip_key, keys=keys,
+        per_ip=per_ip or PerIpLayer(edge.l1b, edge.l2, clock), leaks=LeakGuard(revoker),
     )  # fmt: skip
     chain.install(Step.TRANSPORT, transport_checks(state))
+    chain.install(Step.TRANSPORT, state.leaks.detect, first=True)
+    assert state.per_ip is not None  # noqa: S101 -- set just above
+    chain.install(Step.PER_IP, state.per_ip.step)
+    chain.install(Step.PER_IP, state.leaks.revoke)
     install_authentication(chain, keys or _NoKeyStore(), clock)
     chain.install(Step.VALIDATION, validate(state))
+    if api_rate is not None:
+        chain.install(Step.API_RATE, api_rate)
     app = FastAPI(
         title="Episteme search", version=current_version(versions).version,
         openapi_url=None, docs_url=None, redoc_url=None, lifespan=lifespan,
@@ -478,8 +552,9 @@ def start_inputs(settings: Settings | None = None, files: SecretFiles | None = N
 
 def production_app(settings: Settings | None = None, files: SecretFiles | None = None) -> FastAPI:
     """The ``api`` service's application: settings from the environment, ``ip_key`` through the secret-file reader
-    (refused at start-up when absent outside ``ES_MODE=test``), and the key store on a pool of at most
-    ``API_POOL_MAX`` autocommit connections as ``es_api``, opened and closed with the application."""
+    (refused at start-up when absent outside ``ES_MODE=test``), and the key store, the leak revoker and step 9's
+    ``api_rate`` on a pool of at most ``API_POOL_MAX`` autocommit connections as ``es_api``, opened and closed with the
+    application."""
     settings, files = start_inputs(settings, files)
     ip_key = files.require("es-app-keys.ip_key")
     pool: AsyncConnectionPool[Any] = AsyncConnectionPool(
@@ -495,4 +570,7 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
         finally:
             await pool.close()
 
-    return create_app(keys=PgKeyStore(pool), mode=settings.mode, ip_key=ip_key, lifespan=lifespan)
+    return create_app(
+        keys=PgKeyStore(pool), mode=settings.mode, ip_key=ip_key, revoker=PgRevoker(pool),
+        api_rate=ApiRate(pool, ip_key), lifespan=lifespan,
+    )  # fmt: skip

@@ -28,7 +28,7 @@ from es.clock import Clock
 from es.shell.admission import AdmissionChain, AdmissionContext, Hook, Step
 from es.shell.keys import KeyRecord, KeyStore, secret_sha256, well_formed
 
-__all__ = ["AUTH", "WWW_AUTHENTICATE", "AuthOutcome", "install_authentication", "outcome"]
+__all__ = ["AUTH", "WWW_AUTHENTICATE", "AuthOutcome", "bearer_token", "install_authentication", "outcome"]
 
 AUTH = "auth"  # the ctx.extras key of the outcome
 WWW_AUTHENTICATE = {"WWW-Authenticate": 'Bearer realm="episteme-search"'}
@@ -62,7 +62,7 @@ def _refuse(result: AuthOutcome, slug: str, detail: str, **kwargs: object) -> Pr
     return ProblemError(slug, detail, headers=headers, **kwargs)  # type: ignore[arg-type]
 
 
-def _bearer_token(header: str | None) -> str | None:
+def bearer_token(header: str | None) -> str | None:
     """The credential of a ``Bearer`` header (RFC 6750 §2.1; the scheme is case-insensitive), or ``None`` when the
     header is absent or names another scheme. An empty or space-holding credential comes back as given, to fail the
     format check."""
@@ -77,7 +77,7 @@ def _bearer_token(header: str | None) -> str | None:
 async def _bearer(ctx: AdmissionContext) -> None:
     """Step 4: a Bearer credential that is a well-formed key with a valid checksum; no database read."""
     result = outcome(ctx)
-    token = _bearer_token(ctx.headers.get("authorization"))
+    token = bearer_token(ctx.headers.get("authorization"))
     if token is None:
         raise _refuse(result, "unauthenticated", "This endpoint needs an API key: Authorization: Bearer esk_….")
     result.credential = True

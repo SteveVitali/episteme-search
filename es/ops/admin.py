@@ -38,12 +38,13 @@ from uuid import UUID
 import psycopg
 
 from es.config.quotas import Quotas, QuotasError, load_quotas
-from es.config.secrets import SecretMissingError, database_conninfo
+from es.config.secrets import SecretFiles, SecretMissingError, database_conninfo
 from es.config.settings import Settings, SettingsError
 from es.db.audit import write_audit
 from es.ids import IdPrefix, InvalidIdError, format_id, parse_id
 from es.ingest.admission import window_bounds
 from es.shell.keys import ALL_SCOPES, EXPIRY_DAYS, MintedKey, MintError, mint_key
+from es.shell.redaction import install_redaction
 from es.sources.ccnews.poller import INGEST_FILE, Month, fetch_listings, listing_months, production_client
 from es.vendors.factory import RealClientRefusedError
 from es.worker import schedules
@@ -290,15 +291,16 @@ async def key_create(
     scopes: Sequence[str] | None = None,
     expires_days: int | None = None,
     quotas: Quotas | None = None,
+    ip_key: bytes,
 ) -> MintedKey:
     """§8.3 "Before the console exists": the console's mint function, with its audit row (the prefix, never the
-    secret). The caller shows ``MintedKey.key`` once."""
+    secret). The caller shows ``MintedKey.key`` once. ``ip_key`` keys the account's ``key_mint`` row."""
     async with conn.transaction():
         account_id = await _account_id(conn, account)
         try:
             minted = await mint_key(
                 conn, account_id=account_id, name=name, scopes=scopes or ALL_SCOPES, expires_days=expires_days,
-                quotas=quotas,
+                quotas=quotas, ip_key=ip_key,
             )  # fmt: skip
         except MintError as exc:
             raise AdminError(str(exc)) from None
@@ -339,15 +341,18 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-async def _run(args: argparse.Namespace, conninfo: str) -> str:
+async def _run(args: argparse.Namespace, conninfo: str, files: SecretFiles | None = None) -> str:
     async with await psycopg.AsyncConnection.connect(conninfo, application_name="es-admin") as conn:
         if args.group == "account":
             account_id = await account_create(conn, github_id=args.github_id, login=args.login, plan=args.plan)
             return f"account {format_id(IdPrefix.ACCOUNT, account_id)} created"
         if args.group == "key":
+            if files is None:
+                raise AdminError("key create reads es-app-keys.ip_key; no secret files were given")
             minted = await key_create(
-                conn, account=args.account, name=args.name, scopes=args.scopes, expires_days=args.expires_days
-            )
+                conn, account=args.account, name=args.name, scopes=args.scopes, expires_days=args.expires_days,
+                ip_key=files.require("es-app-keys.ip_key"),
+            )  # fmt: skip
             print(minted.key, flush=True)  # the secret, once, alone on standard output (§8.3)
             return f"key {minted.display_prefix} ({format_id(IdPrefix.KEY, minted.key_id)}) created"
         if args.group == "job":
@@ -374,14 +379,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run one command. Outcomes go to the log (standard error); only ``key create`` writes standard output: the
     new key, once."""
     if not log.handlers:
-        handler = logging.StreamHandler(sys.stderr)
+        handler = install_redaction(logging.StreamHandler(sys.stderr))  # §8.4: no key or credential in a log line
         handler.setFormatter(logging.Formatter("es-admin: %(message)s"))
         log.addHandler(handler)
         log.setLevel(logging.INFO)
         log.propagate = False
     args = _parser().parse_args(argv)
     try:
-        log.info("%s", asyncio.run(_run(args, database_conninfo(Settings.from_env()))))
+        settings = Settings.from_env()
+        files = SecretFiles.from_settings(settings)
+        log.info("%s", asyncio.run(_run(args, database_conninfo(settings, files), files)))
     except (SettingsError, SecretMissingError, AdminError, RealClientRefusedError, psycopg.Error) as exc:
         log.error("%s", exc)
         return 1

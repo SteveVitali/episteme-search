@@ -113,7 +113,9 @@ def _seen(peer: str, headers: dict[str, str]) -> tuple[ClientAddress | None, str
 
     proxy = ProxyHeadersMiddleware(capture, trusted_hosts=options["forwarded_allow_ips"])  # type: ignore[arg-type]
     with TestClient(proxy, client=(peer, 40000), base_url="http://edge.test") as test_client:  # type: ignore[arg-type]
-        assert test_client.get("/v1/versions", headers=headers).status_code == 200
+        status = test_client.get("/v1/versions", headers=headers).status_code
+    # §9.6 (M1.2b): a global client whose scheme is not https is refused 403; the proxy's X-Forwarded-Proto makes it so.
+    assert status == (403 if seen["client"] is not None and seen["scheme"] != "https" else 200)
     return seen["client"], seen["scheme"]
 
 
@@ -168,7 +170,7 @@ def test_client_sent_forwarding_headers_change_nothing_without_a_proxy() -> None
         if scope["type"] == "http":
             seen.append(scope["state"]["es_ctx"].extras["client_ip"])
 
-    with TestClient(capture, client=(V4, 1234)) as test_client:
+    with TestClient(capture, client=(V4, 1234), base_url="https://testserver") as test_client:
         headers = {"X-Forwarded-For": V4_OTHER, "X-Forwarded-Proto": "https", **SPOOFS}
         assert test_client.get("/v1/versions", headers=headers).status_code == 200
     assert seen == [ClientAddress(ipaddress.ip_address(V4))]

@@ -240,11 +240,16 @@ def _against_the_contract(app: FastAPI) -> Any:
     return check
 
 
-def client(app: FastAPI | None = None, *, key: str | None = FIXTURE_KEY) -> TestClient:
-    """A test client of ``app`` that sends ``key`` as its Bearer credential (none when ``key`` is None)."""
+def client(
+    app: FastAPI | None = None, *, key: str | None = FIXTURE_KEY, address: str | None = None, scheme: str = "http"
+) -> TestClient:
+    """A test client of ``app`` that sends ``key`` as its Bearer credential (none when ``key`` is None). By default
+    its peer is Starlette's ``testclient``, which is no address, so the per-IP layers and the plain-HTTP rule skip it;
+    ``address`` and ``scheme`` make it a client at that address over that scheme (M1.2b)."""
     app = app or create_app(clock=FakeClock(NOW))
     headers = {"Authorization": f"Bearer {key}"} if key is not None else None
-    c = TestClient(app, raise_server_exceptions=False, headers=headers)
+    peer = (address, 40000) if address is not None else ("testclient", 50000)  # Starlette's default peer
+    c = TestClient(app, raise_server_exceptions=False, headers=headers, base_url=f"{scheme}://testserver", client=peer)
     c.event_hooks = {"request": [], "response": [_every_error_is_a_problem, _against_the_contract(app)]}
     return c
 

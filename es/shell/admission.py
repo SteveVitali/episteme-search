@@ -7,7 +7,7 @@ in it is charged. Each step holds a list of hooks a ticket installs:
 |---|---|---|
 | 1 | L1a host firewall | outside the application (M4c.4a); never run here |
 | 2 | size, method, media type; credential in the URL | M1.1a (transport checks); M1.2b (credential, plain HTTP) |
-| 3 | L1b and L2 per-IP | M1.2b |
+| 3 | L1b and L2 per-IP; then a detected leak's revocation | M1.2b |
 | 4 to 7 | Bearer, key and account, suspension, scope | M1.2a |
 | 8 | validation | M1.1a (version negotiation, strict input) |
 | 9 | ``api_rate`` | M1.2b |
@@ -18,6 +18,10 @@ in it is charged. Each step holds a list of hooks a ticket installs:
 Steps 4 to 7, 9 to 11 and 13 concern authenticated requests and are skipped for a public entry (EP-16, EP-17). A
 database error in steps 5, 9, 10 or 11 answers 503 ``service-unavailable`` and the handler does not run. Step 13
 fails open: an error is logged as ``usage-write-failed`` and the response is still sent.
+
+Steps 2 and 3 run in the middleware, before routing; a refusal at step 2 is held while step 3 runs, so the per-IP
+layers count every request and a refused one still meets them first, and a leak detected at step 2 is revoked only
+once step 3 has admitted the request (Part 08 §8.4, O1). Steps 4 to 11 run in the route.
 
 Step 13 runs after the handler and also after any refusal that came once step 2 had matched the entry, so M3.1 can
 refund what earlier steps charged. Its hooks read ``ctx.extras["status"]`` and must tolerate a context without an
@@ -143,10 +147,14 @@ class AdmissionChain:
         """Step 2, which runs before the request reaches a route (it decides 404 and 405)."""
         await self._run_step(Step.TRANSPORT, ctx)
 
+    async def run_per_ip(self, ctx: AdmissionContext) -> None:
+        """Step 3, after step 2 whether it admitted or refused the request."""
+        await self._run_step(Step.PER_IP, ctx)
+
     async def run_after_transport(self, ctx: AdmissionContext) -> None:
-        """Steps 3 to 11, in order, before the handler."""
+        """Steps 4 to 11, in order, before the handler."""
         for step in _BEFORE_HANDLER:
-            if step != Step.TRANSPORT:
+            if step > Step.PER_IP:
                 await self._run_step(step, ctx)
 
     async def settle(self, ctx: AdmissionContext, status: int) -> None:
