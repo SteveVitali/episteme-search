@@ -15,6 +15,7 @@ import sys
 
 from es.config.settings import Settings, SettingsError
 from es.config.sources import SourcesConfigError, check_sources, load_sources
+from es.shell.redaction import configure_logging
 from es.worker.worker import Worker
 
 
@@ -26,7 +27,7 @@ async def _serve(worker: Worker) -> None:
 
 
 def main() -> int:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s", stream=sys.stderr)
+    configure_logging("%(asctime)s %(levelname)s %(name)s %(message)s", level=logging.INFO)  # §8.4 redaction
     try:
         settings = Settings.from_env()
         check_sources(load_sources())  # §11.12: adapter 2 is refused until E-2 and E-5 exist

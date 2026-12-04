@@ -15,7 +15,8 @@ database: a malformed key or a wrong checksum never costs a statement.
 a name of 1 to 40 characters, a non-empty subset of the six scopes (all six by default), an optional expiry of 30, 90
 or 365 days, refused at the account's ``keys_active`` keys in ``active`` (read through M0.2's ``config/quotas.toml``
 loader, by ``accounts.plan``) under ``SELECT … FOR UPDATE`` on the account row, so two concurrent creations cannot
-pass the cap together. M1.2b wires the ``key_mint`` GCRA class into it.
+pass the cap together. A creation that passes the cap is charged to the account's ``key_mint`` GCRA class (§8.3, §8.5
+class 2; M1.2b) inside the same transaction, so a creation refused or rolled back later gives its charge back.
 """
 
 from __future__ import annotations
@@ -217,8 +218,12 @@ async def mint_key(
     scopes: Sequence[str] = ALL_SCOPES,
     expires_days: int | None = None,
     quotas: Quotas | None = None,
+    ip_key: bytes,
 ) -> MintedKey:
-    """Create a key in one transaction (a savepoint inside the caller's). Returns the secret once."""
+    """Create a key in one transaction (a savepoint inside the caller's). Returns the secret once. ``ip_key`` keys the
+    account's ``key_mint`` row (``es-app-keys.ip_key``, through the secret-file reader)."""
+    from es.shell.limits import KeyMintRefused, charge_key_mint  # noqa: PLC0415 -- es.shell.limits imports this module
+
     chosen = _checked(name, scopes, expires_days)
     quotas = quotas or load_quotas()
     async with conn.transaction():
@@ -235,6 +240,10 @@ async def mint_key(
         ).fetchone()
         if count is not None and int(count[0]) >= cap:
             raise MintError(f"the account already has {cap} active keys (keys_active)")
+        try:
+            await charge_key_mint(conn, ip_key, account_id, quotas)
+        except KeyMintRefused as exc:
+            raise MintError(str(exc)) from None
         key = generate_key()
         inserted = await (
             await conn.execute(

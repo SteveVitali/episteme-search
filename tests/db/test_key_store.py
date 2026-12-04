@@ -47,6 +47,7 @@ from tests.support.api import assert_problem, client, fixture_entries
 from tests.support.database import Database
 
 DOC_URL = "/v1/documents/doc_01900000-0000-7000-8000-000000000000"
+IP_KEY = b"fixture-ip-key-not-a-secret-0000"  # synthetic; keys the key_mint rows
 type AsyncConn = psycopg.AsyncConnection[Any]
 
 
@@ -132,7 +133,7 @@ def test_each_authentication_case_against_postgres_and_no_plaintext_is_stored(db
             for n, label in enumerate(labels):
                 scopes = ("write:monitors",) if label == "scope missing" else ALL_SCOPES
                 account = await _account(conn, 101 + n)
-                keys[label] = (await mint_key(conn, account_id=account, name=label, scopes=scopes)).key
+                keys[label] = (await mint_key(conn, account_id=account, name=label, scopes=scopes, ip_key=IP_KEY)).key
             return keys
 
     keys = asyncio.run(setup())
@@ -192,7 +193,7 @@ def test_a_one_character_mutation_is_refused_with_zero_sql_statements(db: Databa
 
     async def mint() -> str:
         async with await _connect(api_dsn(db)) as conn:
-            return (await mint_key(conn, account_id=await _account(conn, 201), name="m")).key
+            return (await mint_key(conn, account_id=await _account(conn, 201), name="m", ip_key=IP_KEY)).key
 
     key = asyncio.run(mint())
     position = 30
@@ -307,22 +308,23 @@ def test_a_mint_past_keys_active_is_refused_and_a_race_cannot_pass_it(db: Databa
             account = await _account(conn, 401)
             acc = format_id(IdPrefix.ACCOUNT, account)
             for n in range(3):
-                await admin.key_create(conn, account=acc, name=f"k{n}")
+                await admin.key_create(conn, account=acc, name=f"k{n}", ip_key=IP_KEY)
             with pytest.raises(admin.AdminError, match="keys_active"):
-                await admin.key_create(conn, account=acc, name="fourth")
+                await admin.key_create(conn, account=acc, name="fourth", ip_key=IP_KEY)
             _owner(db, "UPDATE api_keys SET status = 'revoked' WHERE account_id = %s AND name = 'k0'", [account])
             # one slot free: two concurrent mints, one wins (the account row is locked FOR UPDATE)
             results = await asyncio.gather(
-                mint_key(conn, account_id=account, name="a"), mint_key(other, account_id=account, name="b"),
+                mint_key(conn, account_id=account, name="a", ip_key=IP_KEY),
+                mint_key(other, account_id=account, name="b", ip_key=IP_KEY),
                 return_exceptions=True,
             )  # fmt: skip
             assert sorted(type(r).__name__ for r in results) == ["MintError", "MintedKey"]
             for bad in ({"name": ""}, {"name": "k", "scopes": ()}, {"name": "k", "scopes": ("read:everything",)},
                         {"name": "k", "expires_days": 31}):  # fmt: skip
                 with pytest.raises(MintError):
-                    await mint_key(conn, account_id=account, **bad)
+                    await mint_key(conn, account_id=account, ip_key=IP_KEY, **bad)
             with pytest.raises(MintError, match="no such account"):
-                await mint_key(conn, account_id=UUID(int=7), name="k")
+                await mint_key(conn, account_id=UUID(int=7), name="k", ip_key=IP_KEY)
 
     asyncio.run(body())
     with psycopg.connect(db.dsn, autocommit=True) as conn:

@@ -54,11 +54,13 @@ def test_a_refusal_charges_nothing_later_in_the_chain() -> None:
     assert trail == [2, 3, 4, 13]  # settlement still sees the refusal (it refunds; M3.1)
 
 
-def test_step_2_refuses_before_any_later_step_runs() -> None:
+def test_a_step_2_refusal_is_held_through_step_3_and_nothing_later_runs() -> None:
+    """M1.2b: step 3 (the per-IP layers, then a detected leak's revocation) runs after a step-2 refusal too, so every
+    request meets L1b and L2 and a spent 4xx budget answers 429 first (§8.4, §8.5; ADR-014); nothing later runs."""
     trail: list[int] = []
     response = client(fixture_app(chain=_recording_chain(trail))).delete(DOC_URL)
     assert_problem(response, "method-not-allowed")
-    assert trail == [2]
+    assert trail == [2, 3]
 
 
 @pytest.mark.parametrize("step", [Step.KEY, Step.API_RATE, Step.IDEMPOTENCY, Step.DAILY_QUOTA])
@@ -142,9 +144,9 @@ def test_a_hook_installed_first_runs_before_the_routing_checks() -> None:
 
     app = fixture_app(chain=chain)  # step 2's routing checks are installed by create_app
     chain.install(Step.TRANSPORT, credential_in_url, first=True)
-    response = client(app).get("/v1/nope?api_key=x")  # unknown path: 404, but detection ran first
+    response = client(app).get("/v1/nope?q=x")  # unknown path: 404, but the hook ran first
     assert_problem(response, "not-found")
-    assert seen == ["api_key=x"]
+    assert seen == ["q=x"]  # M1.2b's own detection (a credential in the URL) is tests/db/test_leaks.py
 
 
 def test_settlement_fails_open(caplog: pytest.LogCaptureFixture) -> None:

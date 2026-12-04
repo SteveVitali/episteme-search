@@ -15,6 +15,7 @@ from datetime import timedelta
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
+from es.shell import purge
 from es.sources.ccnews import adapter, poller  # the sources import the queue module, never this registry
 
 if TYPE_CHECKING:
@@ -131,6 +132,9 @@ def _register_production(registry: Registry) -> None:
     # Part 04 §4.2: natural key the WARC path; priority 10 live, 100 backfill (set by the enqueuer). The `embed` kind
     # joins with M1.5's real client and opt-out gate; until then its jobs stay queued and documents pending (ADR-009).
     registry.add(JobKind("ingest_file", "ingest", adapter.ingest_file_handler(), priority=10))
+
+    # Part 03 §3.6.1, §3.8.1: hourly; rate_limits rows idle 23 hours (Part 08 §8.5). M4b.1 adds banned_identities.
+    registry.add(JobKind("purge_limits", "maintenance", purge.purge_limits, schedule=Schedule(timedelta(hours=1))))
 
 
 _register_production(REGISTRY)

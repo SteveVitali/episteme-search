@@ -18,7 +18,8 @@ from tests.support.database import Database
 def test_the_ccnews_list_row_is_created_once_at_twenty_past_the_next_hour(db: Database) -> None:
     async def body() -> None:
         async with await connect(db.dsn) as conn:
-            assert await schedules.ensure(conn, REGISTRY) == ["ccnews_list"]
+            created = await schedules.ensure(conn, REGISTRY)
+            assert created == [k.name for k in REGISTRY if k.schedule is not None] and "ccnews_list" in created
             row = await (
                 await conn.execute(
                     "SELECT kind, every, enabled, next_run_at > now(), next_run_at <= now() + interval '1 hour',"

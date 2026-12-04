@@ -9,3 +9,46 @@ forwarded_allow_ips = ["172.30.0.2"]
 # Paths whose callers come from private addresses on purpose: a non-global caller there does not fire
 # `client-ip-lost` (§9.6 item 3: health checks). The deploy smoke test's marker joins with M4c.4b.
 quiet_paths = ["/healthz"]
+
+[l1b]
+# L1b: per process, before any SQL (Part 09 §9.6; 16_F1 D7, assumed). `ip_rate` requests per `ip_rate_window_s`
+# seconds as a token bucket (capacity = `ip_rate`), and `ip_inflight` requests in flight, per client address (IPv4) or
+# /64 (IPv6). An address inside `shared_egress_cidrs` gets `shared_egress_factor` × both: users of one hosted client
+# share its addresses (seeded with Anthropic's documented ranges, 16_F1). Nothing blocks an address by itself (Q-81).
+ip_rate = 100
+ip_rate_window_s = 10
+ip_inflight = 32
+shared_egress_cidrs = ["160.79.104.0/21", "153.61.208.0/20"]
+shared_egress_factor = 4
+
+[l2]
+# L2: coarse per-IP throttles in process (Part 08 §8.5; 11_C6 D6, assumed), token buckets with capacity = `limit`
+# refilled over `window_s`. Each map holds at most `max_entries` addresses and drops the least recently seen (O1).
+# A key that authenticated from an address in the last `exemption_s` seconds skips the failed-auth throttle.
+max_entries = 50000
+exemption_s = 600
+
+[l2.failed_auth]          # every 401 with a credential; once spent, 429 for `block_s`
+limit = 30
+window_s = 60
+block_s = 60
+
+[l2.unauthenticated]      # /v1 requests with no credential, EP-16 and EP-17 included
+limit = 60
+window_s = 60
+
+[l2.anonymous_pages]      # requests without a session for HTML, feeds and static files (O2)
+limit = 60
+window_s = 60
+
+[l2.auth]                 # every /auth/* request
+limit = 20
+window_s = 600
+
+[l2.public_forms]         # public form POSTs: /keys/report-leak (Q-81); session forms are bounded by key_mint
+limit = 5
+window_s = 3600
+
+[l2.client_errors]        # every 4xx except a 429 made by L1b or L2 (O1)
+limit = 120
+window_s = 60
