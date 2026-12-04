@@ -103,6 +103,8 @@ def store(conn: Conn, outlet_id: UUID, docs: Sequence[Doc], *, live: bool = True
             ).fetchone()
             assert row is not None
             document_id: UUID = row[0]
+            if doc.body is not None:  # a full-text document's body (the embedding stage reads it)
+                conn.execute("INSERT INTO document_texts (document_id, body) VALUES (%s, %s)", [document_id, doc.body])
             head, full = lexical_parts(text, head=True), lexical_parts(text, head=False)
             conn.execute(_SEARCH_TEXT, [*head.params(), *full.params(), document_id])
             conn.execute(_SEARCH_DOCS, [document_id])

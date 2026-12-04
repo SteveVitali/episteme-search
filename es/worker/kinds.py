@@ -15,8 +15,12 @@ from datetime import timedelta
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
+from es.config.settings import Settings
+from es.ingest import embed
+from es.search import budget
 from es.shell import purge
 from es.sources.ccnews import adapter, poller  # the sources import the queue module, never this registry
+from es.vendors.voyage import voyage_client
 from es.worker import lexeme_df
 
 if TYPE_CHECKING:
@@ -130,9 +134,17 @@ def _register_production(registry: Registry) -> None:
         )
     )
 
-    # Part 04 §4.2: natural key the WARC path; priority 10 live, 100 backfill (set by the enqueuer). The `embed` kind
-    # joins with M1.5's real client and opt-out gate; until then its jobs stay queued and documents pending (ADR-009).
+    # Part 04 §4.2: natural key the WARC path; priority 10 live, 100 backfill (set by the enqueuer).
     registry.add(JobKind("ingest_file", "ingest", adapter.ingest_file_handler(), priority=10))
+
+    # Part 04 §4.12 (M1.5): the embed stage on the real Voyage client, built lazily, at the first batch that needs a
+    # call, so no client exists while the opt-out is unset; the real-client rule refuses one in test and drill modes.
+    stage = embed.EmbedStage(lambda: voyage_client(Settings.from_env(), stage.gate))
+    registry.add(JobKind("embed", "embed", embed.make_embed_handler(stage.client_factory, stage=stage)))
+    # Part 03 §3.5.1, §3.8.1: the 6-hour sweep, every 15 minutes (assumed).
+    registry.add(JobKind("embed_stall", "embed", embed.embed_stall, schedule=Schedule(timedelta(minutes=15))))
+    # Part 06 §6.10, Part 05 §5.11, Part 10 §10.4: 00:00 UTC daily; a cap change applies at its first reader.
+    registry.add(JobKind("budget_pacing", "maintenance", budget.budget_pacing, schedule=Schedule(timedelta(days=1))))
 
     # Part 03 §3.6.1, §3.8.1: hourly; rate_limits rows idle 23 hours (Part 08 §8.5). M4b.1 adds banned_identities.
     registry.add(JobKind("purge_limits", "maintenance", purge.purge_limits, schedule=Schedule(timedelta(hours=1))))

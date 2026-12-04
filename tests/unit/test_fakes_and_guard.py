@@ -13,7 +13,11 @@ from es.vendors.factory import RealClientRefusedError, require_real_client
 from es.vendors.voyage import (
     DIMENSION,
     MODEL,
+    RERANK_MODEL,
+    HttpVoyageClient,
+    OptOutGate,
     VoyageBadRequestError,
+    VoyageOptOutUnsetError,
     VoyageRateLimitedError,
     VoyageServerError,
     VoyageTimeoutError,
@@ -81,11 +85,9 @@ def test_the_faults(fault: str, error: type[Exception], retryable: bool) -> None
 
 def test_rerank_scores_by_lexical_overlap_and_is_recorded() -> None:
     fake = FakeVoyage()
-    assert fake.rerank("harbor ferry", ["the harbor ferry", "the harbor", "a school"], model="rerank-2.5-lite") == [
-        1.0,
-        0.5,
-        0.0,
-    ]
+    result = fake.rerank("harbor ferry", ["the harbor ferry", "the harbor", "a school"], model=RERANK_MODEL)
+    assert result.scores == (1.0, 0.5, 0.0)
+    assert result.total_tokens > 0
     assert fake.calls_to("rerank")[0].inputs["documents"][2] == "a school"
 
 
@@ -94,7 +96,7 @@ def test_a_real_client_in_a_test_fails() -> None:
     with pytest.raises(RealClientRefusedError, match="ES_MODE=test"):
         require_real_client(SETTINGS, service="voyage", secret_file=None)
     with pytest.raises(RealClientRefusedError):
-        voyage_client(SETTINGS)
+        voyage_client(SETTINGS, OptOutGate())
     with pytest.raises(ClientDisabledError):
         client_from_settings(SETTINGS)
 
@@ -115,7 +117,20 @@ def test_the_rule_needs_both_a_production_mode_and_the_secret_file(tmp_path: Pat
             )
 
 
-def test_past_the_rule_the_real_voyage_client_is_not_built_in_this_build(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_past_the_mode_rule_the_real_voyage_client_needs_its_secret_file_and_then_the_gate(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """M1.5 AC-1 (REQ-B2-26): outside test mode the factory refuses without ``es-voyage``; with it, the client it builds
+    refuses to send while the opt-out gate holds no date (so this test opens no socket)."""
     monkeypatch.setenv("ES_MODE", "production")
-    with pytest.raises(RealClientRefusedError, match=r"M1\.5"):
-        voyage_client(SETTINGS)
+    monkeypatch.setenv("ES_SECRETS_DIR", str(tmp_path))
+    with pytest.raises(RealClientRefusedError, match="secret file"):
+        voyage_client(SETTINGS, OptOutGate())
+    (tmp_path / "es-voyage").write_text("synthetic-not-a-key\n")
+    client = voyage_client(SETTINGS, OptOutGate())
+    assert isinstance(client, HttpVoyageClient)
+    with pytest.raises(VoyageOptOutUnsetError):
+        client.embed(["text"], **ARGS)
+    with pytest.raises(VoyageOptOutUnsetError):
+        client.rerank("q", ["d"], model=RERANK_MODEL)
+    client.close()

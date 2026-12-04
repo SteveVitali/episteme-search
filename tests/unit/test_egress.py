@@ -14,6 +14,8 @@ from pathlib import Path
 
 from es.sources.ccnews.client import CCNEWS_HOST, CcNewsClient
 from es.vendors.pinned import Origin
+from es.vendors.voyage import HOST as VOYAGE_HOST
+from es.vendors.voyage import VOYAGE
 
 ROOT = Path(__file__).resolve().parents[2]
 PRIMITIVE = "es/vendors/pinned.py"
@@ -45,7 +47,11 @@ OUTBOUND = frozenset(
 FORBIDDEN_MODULES = frozenset({"requests", "aiohttp", "urllib3", "http.client", "urllib.request", "pycurl"})
 
 # Each pin site of the product and the hosts §9.7 gives it.
-PIN_SITES = {"es/sources/ccnews/client.py": {CCNEWS_HOST}}
+PIN_SITES: dict[str, set[str]] = {
+    "es/sources/ccnews/client.py": {CCNEWS_HOST},
+    "es/vendors/voyage.py": {VOYAGE_HOST},  # M1.5
+    "es/vendors/client.py": set(),  # M1.5's vendor-client pattern: carries a vendor's pin (VendorSpec), declares none
+}
 
 
 def _modules() -> list[tuple[str, ast.Module]]:
@@ -143,7 +149,7 @@ def test_every_pin_is_declared_at_a_known_site() -> None:
     assert sites == set(PIN_SITES)
 
 
-def test_the_product_reaches_common_crawl_only_today() -> None:
+def test_the_product_reaches_common_crawl_and_voyage_only_today() -> None:
     client = CcNewsClient.production("https://contact.invalid/")
     try:
         transport = client.http._transport
@@ -151,4 +157,5 @@ def test_the_product_reaches_common_crawl_only_today() -> None:
         assert pin.origins == frozenset({Origin("https", CCNEWS_HOST, 443)})
     finally:
         client.close()
-    assert set().union(*PIN_SITES.values()) == {CCNEWS_HOST}
+    assert VOYAGE.pin.origins == frozenset({Origin("https", VOYAGE_HOST, 443)})
+    assert set().union(*PIN_SITES.values()) == {CCNEWS_HOST, VOYAGE_HOST}

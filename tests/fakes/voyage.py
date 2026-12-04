@@ -6,7 +6,10 @@
 - **replay**: strict. A call's key is ``sha256(model, dims, input_type, text)``; a text with no recorded vector fails
   ``unrecorded-call``.
 - **faults**: ``timeout``, ``429``, ``5xx`` and a batch answered ``400``, queued with ``fail_next`` and raised by the
-  next calls in order.
+  next calls in order; ``fail_texts`` answers ``400`` to any batch holding one of its texts (the embed stage's bisection
+  finds the one document that fails alone).
+- **before_call**: a hook run at the start of every call, before it answers; ``tests/support/xact.py`` uses it to fail
+  a test when a database transaction is open around a Voyage call (§5.1.3; M1.6a reuses it).
 
 Usage is the batch's token count by the model tokenizer (``es.ingest.tokenizer``), which is what the provider reports
 for a cut input. Every call is recorded before it answers or fails (``tests/fakes/recording.py``), with each text's
@@ -19,7 +22,7 @@ import hashlib
 import math
 import re
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import cache
 from typing import ClassVar
@@ -30,7 +33,9 @@ from es.ingest.tokenizer import VoyageTokenizer, voyage_tokenizer
 from es.vendors.voyage import (
     DIMENSION,
     EmbedResult,
+    RerankResult,
     VoyageBadRequestError,
+    VoyageMalformedAnswerError,
     VoyageRateLimitedError,
     VoyageServerError,
     VoyageTimeoutError,
@@ -45,6 +50,7 @@ FAULTS = {
     "429": VoyageRateLimitedError,
     "5xx": VoyageServerError,
     "400": VoyageBadRequestError,
+    "malformed": VoyageMalformedAnswerError,  # a 2xx that does not cover the inputs, usage unreadable
 }
 _WORD = re.compile(r"\w+")
 
@@ -91,6 +97,8 @@ class FakeVoyage(Recording):
     tokenizer: VoyageTokenizer = field(default_factory=voyage_tokenizer)
     faults: list[str] = field(default_factory=list)
     token_counts: list[int] = field(default_factory=list)
+    fail_texts: set[str] = field(default_factory=set)
+    before_call: Callable[[], None] | None = None
 
     def __post_init__(self) -> None:
         if self.mode not in ("projection", "replay"):
@@ -103,8 +111,17 @@ class FakeVoyage(Recording):
         self.faults.extend(faults)
 
     def embed(
-        self, texts: Sequence[str], *, model: str, input_type: str, output_dimension: int, output_dtype: str
+        self,
+        texts: Sequence[str],
+        *,
+        model: str,
+        input_type: str,
+        output_dimension: int,
+        output_dtype: str,
+        timeout: float | None = None,
     ) -> EmbedResult:
+        if self.before_call is not None:
+            self.before_call()
         counts = self.tokenizer.counts(list(texts))
         self.record(
             "embed",
@@ -114,22 +131,29 @@ class FakeVoyage(Recording):
             output_dimension=output_dimension,
             output_dtype=output_dtype,
             token_counts=counts,
+            timeout=timeout,
         )
         self.token_counts.extend(counts)
         if self.faults:
             raise FAULTS[self.faults.pop(0)]()
-        if output_dimension != DIMENSION:
+        if output_dimension != DIMENSION or self.fail_texts.intersection(texts):
             raise VoyageBadRequestError()
         vectors = [self._vector(t, model, output_dimension, input_type) for t in texts]
         return EmbedResult(tuple(vectors), sum(counts))
 
-    def rerank(self, query: str, documents: Sequence[str], *, model: str) -> list[float]:
-        """Lexical overlap: the share of the query's words a document holds."""
-        self.record("rerank", query=query, documents=list(documents), model=model)
+    def rerank(self, query: str, documents: Sequence[str], *, model: str, timeout: float | None = None) -> RerankResult:
+        """Lexical overlap: the share of the query's words a document holds; usage is the query's tokens counted once
+        per document plus the documents' own."""
+        if self.before_call is not None:
+            self.before_call()
+        self.record("rerank", query=query, documents=list(documents), model=model, timeout=timeout)
         if self.faults:
             raise FAULTS[self.faults.pop(0)]()
         words = {w.lower() for w in _WORD.findall(query)}
-        return [len(words & {w.lower() for w in _WORD.findall(d)}) / (len(words) or 1) for d in documents]
+        scores = [len(words & {w.lower() for w in _WORD.findall(d)}) / (len(words) or 1) for d in documents]
+        query_tokens = self.tokenizer.counts([query])[0]
+        tokens = sum(self.tokenizer.counts(list(documents))) + query_tokens * len(documents)
+        return RerankResult(tuple(scores), tokens)
 
     def _vector(self, text: str, model: str, dims: int, input_type: str) -> tuple[float, ...]:
         if self.mode == "projection":

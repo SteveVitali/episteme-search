@@ -1,0 +1,14 @@
+# config/prices.toml: the price table of spec Part 06 §6.1 ("versioned and keyed by model id"), read only through
+# es/config/prices.py. Values are USD per million tokens, which equals micro-USD per token. Voyage's rows serve Part 05
+# §5.11 (a call's cost is tokens x price, rounded up to a micro-dollar); Claude's row joins with M3.3. A change of any
+# value is a new `version`.
+
+version = 1
+
+[model."voyage-4-lite"]        # document and query embeddings (Part 05 §5.3)
+provider = "voyage"
+input = 0.02                   # Part 10 §10.4; vendor price page (13_D2 F2)
+
+[model."rerank-3-lite"]        # rerank (Part 05 §5.6.3)
+provider = "voyage"
+input = 0.02                   # Part 10 §10.4; vendor price page (13_D2 F2)
