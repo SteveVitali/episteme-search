@@ -15,7 +15,7 @@ __all__ = ["app"]
 def __getattr__(name: str) -> Any:
     if name != "app":
         raise AttributeError(name)
-    from es.api.app import create_app  # noqa: PLC0415 -- built on first access, not on import
+    from es.api.app import production_app  # noqa: PLC0415 -- built on first access, not on import
 
     # The api process's logging: warnings from every library, INFO from this service's own loggers (a library's INFO
     # can name request URLs). Every record carries `request_id`; one built elsewhere without it prints "-".
@@ -27,6 +27,6 @@ def __getattr__(name: str) -> Any:
     )
     logging.basicConfig(level=logging.WARNING, handlers=[handler])
     logging.getLogger("es").setLevel(logging.INFO)
-    application = create_app()
+    application = production_app()
     globals()["app"] = application
     return application

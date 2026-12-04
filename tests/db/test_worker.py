@@ -1,6 +1,7 @@
 """The worker process of spec Part 03 §3.8 and §3.8.1 over a migrated clone (REQ-C1-11, REQ-A3-17; M0.3 AC 2, 5, 7,
 8): real worker processes killed mid-job and run two at once, and the in-process worker's error, cancel and wake-up
-paths. The test kinds are ``tests/fakes/queue_kinds.py``."""
+paths. The test kinds are ``tests/fakes/queue_kinds.py``. The workers run as ``es_worker``, the role the service
+connects as from M1.2a (migration 0002); setup and checks stay on the owner's connection."""
 
 from __future__ import annotations
 
@@ -89,7 +90,7 @@ def test_a_worker_killed_mid_job_has_the_job_reclaimed_and_committed_once(db: Da
             return (await (await conn.execute("SELECT is_called FROM test_progress")).fetchone()) == (True,)
 
     job_id = asyncio.run(setup())
-    with worker_process(db.dsn, tmp_path / "worker.log") as proc:
+    with worker_process(db.dsn_as("es_worker"), tmp_path / "worker.log") as proc:
         asyncio.run(wait_for(reached_effect, what="the handler to reach its uncommitted effect"))
         proc.send_signal(signal.SIGKILL)
         proc.wait(timeout=10)
@@ -102,7 +103,7 @@ def test_a_worker_killed_mid_job_has_the_job_reclaimed_and_committed_once(db: Da
             await age(conn, job_id, lease=True)  # its lease lapses
             assert await queue.reap(conn) == 1
             await age(conn, job_id, run_after=True)  # past the reaper's backoff
-        async with running(Worker(db.dsn, registry(), FAST)):
+        async with running(Worker(db.dsn_as("es_worker"), registry(), FAST)):
             await wait_for(lambda: _is(db.dsn, job_id, "succeeded"), what="the reclaimed job to succeed")
         async with await connect(db.dsn) as conn:
             row = await job_row(conn, job_id)
@@ -158,7 +159,8 @@ def test_two_worker_processes_over_one_queue_commit_every_effect_once(db: Databa
             await asyncio.sleep(3.5)  # the first holder wakes and tries its second step
             return steal, ids
 
-    with worker_process(db.dsn, logs[0], 600) as first, worker_process(db.dsn, logs[1], 600) as second:
+    role = db.dsn_as("es_worker")
+    with worker_process(role, logs[0], 600) as first, worker_process(role, logs[1], 600) as second:
         steal, ids = asyncio.run(run())
         for proc in (first, second):
             proc.send_signal(signal.SIGTERM)
@@ -212,7 +214,7 @@ def test_a_running_job_cancelled_between_steps_commits_no_further_effect(
             async def stopped() -> bool:
                 return any(log_line in r.getMessage() for r in caplog.records)
 
-            worker = Worker(db.dsn, registry(), replace(FAST, lease=timedelta(seconds=lease)))
+            worker = Worker(db.dsn_as("es_worker"), registry(), replace(FAST, lease=timedelta(seconds=lease)))
             async with running(worker) as task:
                 await wait_for(first_step_committed, what="the first step's commit")
                 assert await queue.cancel(conn, job_id)
@@ -294,7 +296,7 @@ def test_a_heartbeat_after_the_finishing_step_does_not_stop_the_handler(db: Data
                 return (await (await conn.execute("SELECT is_called FROM test_progress")).fetchone()) == (True,)
 
             # Heartbeats every 0.1 s land while the handler works on after its job succeeded.
-            async with running(Worker(db.dsn, registry(), replace(FAST, lease=timedelta(seconds=0.3)))):
+            async with running(Worker(db.dsn_as("es_worker"), registry(), replace(FAST, lease=timedelta(seconds=0.3)))):
                 await wait_for(reached_the_end, timeout=10, what="the handler to finish its work")
             assert (await job_row(conn, job_id))["state"] == "succeeded"
 
@@ -310,7 +312,7 @@ def test_a_step_left_idle_past_the_longest_lease_is_ended_by_the_server(db: Data
             await conn.execute(EFFECTS_DDL)
             job_id = await queue.enqueue(conn, "test_effect", "k1", payload={"hang": 3, "hang_generations": [1]})
             assert job_id is not None
-            async with running(Worker(db.dsn, registry(), replace(FAST, lease=timedelta(seconds=1)))):
+            async with running(Worker(db.dsn_as("es_worker"), registry(), replace(FAST, lease=timedelta(seconds=1)))):
                 await wait_for(partial(_settled, db.dsn, job_id, "queued"), timeout=15, what="the idle step's retry")
             row = await job_row(conn, job_id)
             assert row["generation"] == 1 and str(row["last_error"]).startswith("psycopg.")
@@ -334,7 +336,7 @@ def test_errors_reach_last_error_and_logs_as_class_and_code_only(
                 job_id = await queue.enqueue(conn, kind, f"{kind}:{CANARY}")
                 assert job_id is not None
                 ids[kind] = job_id
-            async with running(Worker(db.dsn, registry(), FAST)):
+            async with running(Worker(db.dsn_as("es_worker"), registry(), FAST)):
                 for kind, job_id in ids.items():
                     settled = "failed" if kind == "test_permanent" else "queued"
                     await wait_for(partial(_settled, db.dsn, job_id, settled), what=f"{kind} to settle")
@@ -367,7 +369,7 @@ def test_an_enqueue_wakes_the_worker_without_waiting_for_the_poll(db: Database) 
         async with await connect(db.dsn) as conn:
             await conn.execute(EFFECTS_DDL)
             slow_poll = replace(FAST, poll_interval=timedelta(minutes=10))
-            async with running(Worker(db.dsn, registry(), slow_poll)):
+            async with running(Worker(db.dsn_as("es_worker"), registry(), slow_poll)):
                 await asyncio.sleep(0.5)  # the worker is listening and idle
                 job_id = await queue.enqueue(conn, "test_effect", "k1")
                 assert job_id is not None
@@ -388,7 +390,7 @@ def test_the_worker_reaps_lapsed_leases_and_fires_schedules(db: Database) -> Non
                 "INSERT INTO schedules (name, kind, every, next_run_at) VALUES"
                 " ('tick', 'test_effect', interval '1 hour', now() - interval '1 minute')"
             )
-            async with running(Worker(db.dsn, registry(), FAST)):
+            async with running(Worker(db.dsn_as("es_worker"), registry(), FAST)):
                 await wait_for(lambda: _is(db.dsn, lapsed, "queued"), what="the reaper")
 
                 async def scheduled_job_succeeded() -> bool:
@@ -406,7 +408,7 @@ def test_the_worker_reaps_lapsed_leases_and_fires_schedules(db: Database) -> Non
 
 
 def test_python_m_es_worker_runs_and_stops_cleanly_on_sigterm(db: Database) -> None:
-    env = {**os.environ, "ES_DATABASE_URL": db.dsn}
+    env = {**os.environ, "ES_DATABASE_URL": db.dsn_as("es_worker")}
     proc = subprocess.Popen(
         [sys.executable, "-m", "es.worker"], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
     )

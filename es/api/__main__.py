@@ -1,0 +1,57 @@
+"""``python -m es.api``: the ``api`` service's start command (spec Part 03 §3.1; Part 09 §9.6; 16_F1 D5).
+
+uvicorn serves ``es.api:app`` with two workers on uvloop, without its access log (the line would hold the query
+string, I-9; the application logs the route template only, ADR-011), and with ``--proxy-headers`` trusting
+``X-Forwarded-For`` and ``X-Forwarded-Proto`` only from ``config/edge.toml``'s ``forwarded_allow_ips``: the proxy's
+fixed address, so the TCP peer Caddy saw becomes the client and any other peer is itself the client (F5). The
+addresses are read from the one file rather than repeated in the Compose files, so the trust setting has one source.
+
+The settings and the required secret files are checked here, before uvicorn forks: its supervisor restarts a worker
+whose import fails, so a missing secret found only in the workers would loop instead of refusing the start.
+"""
+
+from __future__ import annotations
+
+import sys
+
+import uvicorn
+
+from es.config.edge import EdgeConfigError, load_edge
+from es.config.secrets import SecretMissingError
+from es.config.settings import SettingsError
+
+__all__ = ["HOST", "PORT", "WORKERS", "main", "uvicorn_options"]
+
+HOST = "0.0.0.0"  # noqa: S104 -- inside the container; the `edge` network and the proxy bound what reaches it
+PORT = 8000
+WORKERS = 2
+
+
+def uvicorn_options() -> dict[str, object]:
+    edge = load_edge()
+    return {
+        "host": HOST,
+        "port": PORT,
+        "workers": WORKERS,
+        "loop": "uvloop",
+        "access_log": False,
+        "proxy_headers": True,
+        "forwarded_allow_ips": list(edge.client_ip.forwarded_allow_ips),
+    }
+
+
+def main() -> int:
+    from es.api.app import start_inputs  # noqa: PLC0415 -- the application's modules load only when starting
+
+    try:
+        options = uvicorn_options()
+        start_inputs()
+    except (EdgeConfigError, OSError, SettingsError, SecretMissingError) as exc:
+        print(f"api: {exc}", file=sys.stderr)
+        return 2
+    uvicorn.run("es.api:app", **options)  # type: ignore[arg-type]
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

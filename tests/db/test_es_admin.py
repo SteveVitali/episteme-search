@@ -1,6 +1,7 @@
 """``es-admin``'s M0.8 commands (spec Part 08 §8.12, Part 04 §4.14; M0.8 AC 15): ``backfill seed [--file]``,
 ``ingest-file skip`` and ``job cancel``, each with its audit row and reason. File names are CC-NEWS-shaped and dated
-relative to the database's ``now()`` (rows are aged, the clock is not moved)."""
+relative to the database's ``now()`` (rows are aged, the clock is not moved). The commands run as ``es_api``, the
+role ``es-admin`` connects as from M1.2a; the checks read as the owner."""
 
 from __future__ import annotations
 
@@ -34,7 +35,7 @@ def test_backfill_seed_writes_the_window_newest_first_skips_older_polled_files_a
     db: Database,
 ) -> None:
     async def body() -> None:
-        async with await connect(db.dsn) as conn:
+        async with await connect(db.dsn_as("es_api")) as conn:
             await conn.execute("UPDATE policy_config SET value = '30' WHERE key = 'window_days'")
             await conn.execute("UPDATE schedules SET enabled = false")
             now = (await _now(conn)).replace(microsecond=0)
@@ -66,7 +67,7 @@ def test_backfill_seed_writes_the_window_newest_first_skips_older_polled_files_a
 
 def test_backfill_seed_file_reruns_a_failed_file_only(db: Database) -> None:
     async def body() -> None:
-        async with await connect(db.dsn) as conn:
+        async with await connect(db.dsn_as("es_api")) as conn:
             path = _path(await _now(conn), 1)
             await admin.backfill_seed(conn, [path])
             with pytest.raises(admin.AdminError, match="not a failed file"):
@@ -92,7 +93,7 @@ def test_backfill_seed_file_reruns_a_failed_file_only(db: Database) -> None:
 
 def test_ingest_file_skip_records_skipped_and_cancels_the_open_job(db: Database) -> None:
     async def body() -> None:
-        async with await connect(db.dsn) as conn:
+        async with await connect(db.dsn_as("es_api")) as conn:
             path = _path(await _now(conn), 2)
             await admin.backfill_seed(conn, [path])
             await admin.ingest_file_skip(conn, path, reason="truncated upstream")
@@ -112,7 +113,7 @@ def test_ingest_file_skip_records_skipped_and_cancels_the_open_job(db: Database)
 
 def test_job_cancel_cancels_with_a_reason_and_refuses_a_finished_job(db: Database) -> None:
     async def body() -> None:
-        async with await connect(db.dsn) as conn:
+        async with await connect(db.dsn_as("es_api")) as conn:
             row = await (
                 await conn.execute(
                     "INSERT INTO jobs (kind, natural_key) VALUES ('embed', 'embed:x:0') RETURNING job_id"

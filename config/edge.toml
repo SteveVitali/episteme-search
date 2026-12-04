@@ -1,0 +1,11 @@
+# The application's edge settings (spec Part 08 §8.5, Part 09 §9.6; es/config/edge.py is the one reader). M1.2a owns
+# the file; M1.2b adds the throttle keys (L1b, L2, shared_egress_cidrs) and M3.6 `proxy_write_s`.
+
+[client_ip]
+# The proxy's fixed address on the `edge` Compose network (compose.yaml and compose.prod.yaml pin it). uvicorn runs
+# with --proxy-headers and trusts X-Forwarded-For and X-Forwarded-Proto from these addresses only (16_F1 D5, F5);
+# any other peer is the client itself.
+forwarded_allow_ips = ["172.30.0.2"]
+# Paths whose callers come from private addresses on purpose: a non-global caller there does not fire
+# `client-ip-lost` (§9.6 item 3: health checks). The deploy smoke test's marker joins with M4c.4b.
+quiet_paths = ["/healthz"]

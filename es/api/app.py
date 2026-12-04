@@ -4,9 +4,12 @@ response is a problem document.
 
 Step 2 (``transport_checks``) runs in ``ApiMiddleware`` before routing, because it decides 404 and 405: URL length
 (4 KiB, 400), path (404), method (405 with ``Allow``), body size (16 KiB, 413) and media type (``application/json``,
-UTF-8, 415). Steps 3 to 11 and settlement run in the route (``_endpoint``); step 8 (``validate``) negotiates the version
-and parses the request strictly. A response is validated against its schema, its envelope rules and the installed
-response checks before it is sent; a failure withholds it as 500 ``contract-violation`` (never trimmed and sent).
+UTF-8, 415). Steps 3 to 11 and settlement run in the route (``_endpoint``); steps 4 to 7 are authentication,
+suspension and scopes (``es.shell.auth``, M1.2a); step 8 (``validate``) negotiates the version and parses the request
+strictly. Every request, inside ``/v1`` or not, has its client address resolved once by ``es.shell.client_ip`` into
+``ctx.extras["client_ip"]`` (``None`` for a non-global peer, which logs ``client-ip-lost`` in production). A response
+is validated against its schema, its envelope rules and the installed response checks before it is sent; a failure
+withholds it as 500 ``contract-violation`` (never trimmed and sent).
 """
 
 from __future__ import annotations
@@ -16,7 +19,8 @@ import logging
 import re
 import secrets
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import AsyncIterator, Callable, Sequence
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
@@ -24,6 +28,7 @@ from urllib.parse import parse_qsl
 
 import psycopg
 from fastapi import FastAPI
+from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel, ValidationError
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
@@ -43,9 +48,16 @@ from es.api.registry import (
 from es.api.strict import parse_request
 from es.api.versioning import VERSIONS, ApiVersion, check_policy, current_version, negotiate
 from es.clock import SYSTEM_CLOCK, Clock
+from es.config.edge import EdgeSettings, load_edge
+from es.config.secrets import SecretFiles, database_conninfo
+from es.config.settings import Settings
 from es.shell.admission import DB_UNAVAILABLE_RETRY_AFTER_S, AdmissionChain, AdmissionContext, Step
+from es.shell.auth import install_authentication
+from es.shell.client_ip import resolve_client
+from es.shell.keys import KeyStore, PgKeyStore
 
 __all__ = [
+    "API_POOL_MAX",
     "MAX_BODY_BYTES",
     "MAX_URL_BYTES",
     "ApiState",
@@ -53,6 +65,7 @@ __all__ = [
     "create_app",
     "install_log_context",
     "mint_request_id",
+    "production_app",
     "request_id_var",
 ]
 
@@ -60,6 +73,7 @@ log = logging.getLogger("es.api")
 
 MAX_BODY_BYTES = 16 * 1024  # §1.3.1
 MAX_URL_BYTES = 4 * 1024  # §1.3.1
+API_POOL_MAX = 8  # Part 03 §3.1: 8 pooled connections at most in each of the 2 API workers
 
 request_id_var: ContextVar[str | None] = ContextVar("es_request_id", default=None)
 
@@ -98,6 +112,10 @@ class ApiState:
     response_checks: list[ResponseCheck] = field(default_factory=list)
     matchers: list[tuple[re.Pattern[str], EndpointEntry]] = field(default_factory=list)
     openapi: Callable[[], dict[str, Any]] | None = None  # the application's document (EP-17 serves it)
+    mode: str = "production"  # Settings.mode: client-ip-lost fires in production only
+    edge: EdgeSettings | None = None
+    ip_key: bytes | None = None  # the HMAC key of per-IP subjects (M1.2b's layers read it here)
+    keys: KeyStore | None = None  # step 5's store (None: the fail-closed stand-in of an OpenAPI-only application)
 
 
 def _matcher(path: str) -> re.Pattern[str]:
@@ -133,6 +151,13 @@ async def _read_body(ctx: AdmissionContext, receive: Receive) -> bytes:
         if not message.get("more_body", False):
             break
     return b"".join(chunks)
+
+
+class _NoKeyStore:
+    """The key store of an application built without one: every lookup fails, so nothing authenticates."""
+
+    async def lookup(self, secret_hash: bytes) -> None:
+        raise RuntimeError("this application has no key store")
 
 
 def transport_checks(state: ApiState) -> Callable[[AdmissionContext], Any]:
@@ -257,6 +282,8 @@ class ApiMiddleware:
             receive=receive, versions=self.state.versions, clock=self.state.clock, openapi=self.state.openapi,
             raw_path=scope.get("raw_path") or scope["path"].encode("utf-8"),
         )  # fmt: skip
+        quiet = self.state.edge.client_ip.quiet_paths if self.state.edge else frozenset()
+        ctx.extras["client_ip"] = resolve_client(scope, mode=self.state.mode, quiet_paths=quiet)
         sent: dict[str, Any] = {"status": None}
         scope.setdefault("state", {})["es_ctx"] = ctx
         if not _is_v1(ctx.path):
@@ -371,9 +398,16 @@ def create_app(
     registry: Sequence[EndpointEntry] = REGISTRY,
     mcp_tools: dict[str, int] | None = None,
     chain: AdmissionChain | None = None,
+    keys: KeyStore | None = None,
+    mode: str = "production",
+    edge: EdgeSettings | None = None,
+    ip_key: bytes | None = None,
+    lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]] | None = None,
 ) -> FastAPI:
-    """The application: one route per registry entry, the admission chain with steps 2 and 8 installed, and the
-    registry check and the OpenAPI lint run once at start-up (an application that fails either does not start)."""
+    """The application: one route per registry entry, the admission chain with steps 2, 4 to 7 and 8 installed, and
+    the registry check and the OpenAPI lint run once at start-up (an application that fails either does not start).
+    ``keys`` is the key store of step 5. Without one (an application built only for its OpenAPI document) the steps
+    are installed all the same and step 5 fails closed: a well-formed key gets 500 ``internal``, never a response."""
     install_log_context()
     problems = registry_violations(registry)
     if problems:
@@ -382,12 +416,16 @@ def create_app(
     if broken:
         raise RuntimeError("the version table breaks §1.4.4's policy: " + "; ".join(broken))
     chain = chain or AdmissionChain()
-    state = ApiState(clock, versions, registry, chain, matchers=[(_matcher(e.path), e) for e in registry])
+    state = ApiState(
+        clock, versions, registry, chain, matchers=[(_matcher(e.path), e) for e in registry],
+        mode=mode, edge=edge or load_edge(), ip_key=ip_key, keys=keys,
+    )  # fmt: skip
     chain.install(Step.TRANSPORT, transport_checks(state))
+    install_authentication(chain, keys or _NoKeyStore(), clock)
     chain.install(Step.VALIDATION, validate(state))
     app = FastAPI(
         title="Episteme search", version=current_version(versions).version,
-        openapi_url=None, docs_url=None, redoc_url=None,
+        openapi_url=None, docs_url=None, redoc_url=None, lifespan=lifespan,
     )  # fmt: skip
     for entry in registry:
         responses: dict[int | str, dict[str, Any]] = {}
@@ -422,3 +460,39 @@ def _install_openapi(app: FastAPI, registry: Sequence[EndpointEntry], version: s
         return app.openapi_schema
 
     app.openapi = openapi  # type: ignore[method-assign]
+
+
+API_SECRETS = ("es-app-keys.ip_key",)  # the files the api refuses to start without (its other §9.8 files join later)
+
+
+def start_inputs(settings: Settings | None = None, files: SecretFiles | None = None) -> tuple[Settings, SecretFiles]:
+    """The api's settings and secret files, checked: raises ``SettingsError`` or ``SecretMissingError`` when one is
+    missing outside ``ES_MODE=test``. ``python -m es.api`` calls it before uvicorn starts its workers (a worker
+    failing its import would be restarted forever, never refusing the start), and ``production_app`` again."""
+    settings = settings or Settings.from_env()
+    files = files or SecretFiles.from_settings(settings)
+    for name in API_SECRETS:
+        files.require(name)
+    return settings, files
+
+
+def production_app(settings: Settings | None = None, files: SecretFiles | None = None) -> FastAPI:
+    """The ``api`` service's application: settings from the environment, ``ip_key`` through the secret-file reader
+    (refused at start-up when absent outside ``ES_MODE=test``), and the key store on a pool of at most
+    ``API_POOL_MAX`` autocommit connections as ``es_api``, opened and closed with the application."""
+    settings, files = start_inputs(settings, files)
+    ip_key = files.require("es-app-keys.ip_key")
+    pool: AsyncConnectionPool[Any] = AsyncConnectionPool(
+        database_conninfo(settings, files), min_size=1, max_size=API_POOL_MAX, open=False, name="es.api",
+        kwargs={"autocommit": True, "application_name": "es-api"},
+    )  # fmt: skip
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        await pool.open()
+        try:
+            yield
+        finally:
+            await pool.close()
+
+    return create_app(keys=PgKeyStore(pool), mode=settings.mode, ip_key=ip_key, lifespan=lifespan)

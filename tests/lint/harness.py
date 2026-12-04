@@ -488,6 +488,7 @@ CONFIG_READERS = {
     "policy_defaults.toml": "es/config/policy.py",
     "url_canon.toml": "es/config/url_canon.py",
     "dedup.toml": "es/config/dedup.py",
+    "edge.toml": "es/config/edge.py",
 }
 
 
@@ -533,6 +534,28 @@ def check_config_readers(root: Path) -> list[Violation]:
 
 
 # --------------------------------------------------------------------------------------------------------------
+# Rules: forwarding headers, secrets from the environment, one secret reader (M1.2a; tests/lint/shell.py)
+
+
+def check_forwarding_headers(root: Path) -> list[Violation]:
+    from tests.lint.shell import check_forwarding_headers as check
+
+    return check(root)
+
+
+def check_secret_env(root: Path) -> list[Violation]:
+    from tests.lint.shell import check_secret_env as check
+
+    return check(root)
+
+
+def check_secret_reader(root: Path) -> list[Violation]:
+    from tests.lint.shell import check_secret_reader as check
+
+    return check(root)
+
+
+# --------------------------------------------------------------------------------------------------------------
 # The rule table
 
 RULES: tuple[Rule, ...] = (
@@ -545,6 +568,9 @@ RULES: tuple[Rule, ...] = (
     Rule("config-readers", "one loader per config file; no second copy", check_config_readers),
     Rule("eval-text", "no article text, HTML or headline under eval/ outside authored queries", check_eval_text),
     Rule("eval-keys", "no judge or labeler key in workflows, Compose files or ops/infra/", check_eval_keys),
+    Rule("forwarding-headers", "only es/shell/client_ip.py reads the client address", check_forwarding_headers),
+    Rule("secret-env", "no secret-shaped name is read from the environment in es/", check_secret_env),
+    Rule("secret-reader", "only es/config/secrets.py names the secret directory", check_secret_reader),
 )  # fmt: skip
 
 

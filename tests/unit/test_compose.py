@@ -73,13 +73,9 @@ def test_service_commands(name: str) -> None:
     assert services["migrate"]["command"] == ["python", "-m", "es.ops.migrate_and_gate"]
     assert services["worker"]["command"] == ["python", "-m", "es.worker"]
     assert services["extract"]["command"] == ["python", "-m", "es.extract"]
-    api = services["api"]["command"]
-    assert api[:2] == ["uvicorn", "es.api:app"]
-    assert api[api.index("--workers") + 1] == "2"
-    assert api[api.index("--loop") + 1] == "uvloop"
-    assert api[api.index("--port") + 1] == "8000"
-    # uvicorn's access line holds the query string (query text, I-9); the application logs the path only (ADR-011).
-    assert "--no-access-log" in api
+    # From M1.2a the api starts through es.api's entry, which reads --forwarded-allow-ips from config/edge.toml (one
+    # source for the proxy trust setting); its uvicorn options are tested in tests/unit/test_client_ip.py.
+    assert services["api"]["command"] == ["python", "-m", "es.api"]
 
 
 @BOTH
@@ -197,28 +193,40 @@ def test_prod_logs_through_journald_and_uses_file_secrets() -> None:
             assert "PASSWORD=" not in str(value)
 
 
-def test_local_stack_has_no_secret_and_no_cloud_credential() -> None:
+def test_local_stack_has_no_cloud_credential_and_only_generated_app_keys() -> None:
+    """§3.1: compose.yaml carries no cloud credential (15_E1 D4). From M1.2a its only file secrets are the local
+    stand-ins of §9.8's app keys that `make local-secrets` generates under the git-ignored .secrets/local/ (ADR-013);
+    no secret travels in the environment (I-8)."""
     config = compose_config("compose.yaml")
-    assert "secrets" not in config
-    banned = re.compile(r"GOOGLE_|GCLOUD|CLOUDSDK|AWS_|AZURE_|_KEY$|_TOKEN$|PASSWORD")
+    banned = re.compile(r"GOOGLE_|GCLOUD|CLOUDSDK|AWS_|AZURE_|_KEY$|_TOKEN$|PASSWORD|SECRET")
     for service, spec in config["services"].items():
-        assert "secrets" not in spec, service
         for key in spec.get("environment") or {}:
             assert not banned.search(key), (service, key)
+    local = REPO_ROOT / ".secrets" / "local"
+    for name, secret in config.get("secrets", {}).items():
+        assert name.startswith("es-app-keys."), name
+        assert Path(secret["file"]).parent == local, name
+    ignored = subprocess.run(["git", "check-ignore", "-q", ".secrets/local/x"], cwd=REPO_ROOT, check=False)
+    assert ignored.returncode == 0  # never committed
+    assert ".secrets" not in (REPO_ROOT / ".dockerignore").read_text()  # the build context is an allow-list
+    makefile = (REPO_ROOT / "Makefile").read_text()
+    names = re.search(r"^LOCAL_SECRET_NAMES := (.*)$", makefile, re.MULTILINE)
+    assert names is not None and set(names[1].split()) == set(config.get("secrets", {}))
 
 
-def test_local_db_superuser_is_the_owner_and_migrate_connects_as_it() -> None:
-    """Until migration 0002 the M0 stack (migrate, and the worker from M0.3) connects as es_owner, the superuser owner
-    (Part 03 §3.2.3), without a password (I-8): the local db trusts connections on its private network and loopback
-    port."""
+def test_local_db_superuser_is_the_owner_and_each_service_connects_as_its_role() -> None:
+    """migrate connects as es_owner, the superuser owner; from migration 0002 api connects as es_api and worker as
+    es_worker (Part 03 §3.2.3), each without a password (I-8): the local db trusts connections on its private network
+    and loopback port. extract has no database."""
     services = compose_config("compose.yaml")["services"]
     assert services["db"]["environment"]["POSTGRES_USER"] == "es_owner"
     assert services["db"]["environment"]["POSTGRES_DB"] == "es"
     assert services["db"]["healthcheck"]["test"][-4:] == ["-U", "es_owner", "-d", "es"]
-    for service in ("migrate", "worker"):  # the worker joined at M0.3
-        assert services[service]["environment"]["ES_DATABASE_URL"] == "postgresql://es_owner@db:5432/es", service
-    for service in ("api", "extract"):
-        assert "ES_DATABASE_URL" not in (services[service].get("environment") or {}), service  # they join later
+    roles = {"migrate": "es_owner", "api": "es_api", "worker": "es_worker"}
+    for service, role in roles.items():
+        assert services[service]["environment"]["ES_DATABASE_URL"] == f"postgresql://{role}@db:5432/es", service
+    assert "ES_DATABASE_URL" not in (services["extract"].get("environment") or {})
+    assert [s["source"] for s in services["api"]["secrets"]] == ["es-app-keys.ip_key"]
 
 
 def test_local_builds_from_this_tree_and_proxy_matches_prod() -> None:

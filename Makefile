@@ -10,7 +10,8 @@ ES_DB_PORT ?= 55432
 export ES_DB_PORT
 COMPOSE := docker compose -f compose.yaml
 # Services `make up` starts (worker waits for `migrate` to exit 0). The rest of compose.yaml joins as its modules land
-# (api at M1.1a, the proxy's Caddyfile at M4c.4a; extract joined at M0.6).
+# (api and the proxy's Caddyfile at M4c.4a, with the edge network; extract joined at M0.6). `docker compose up api`
+# runs the api now: its ip_key comes from `make local-secrets`.
 UP_SERVICES ?= db worker extract
 # The Postgres layer's server (spec §11.4.2): the db base image that docker/db/Dockerfile pins, read from that file,
 # with durability off and the superuser named es_owner (Part 03 §3.2.3), on loopback. `make testdb-down` stops it.
@@ -20,7 +21,7 @@ ES_TEST_DSN ?= postgresql://es_owner@127.0.0.1:$(ES_TEST_DB_PORT)/postgres
 export ES_TEST_DSN
 
 .PHONY: sync lock-check ruff mypy lint-harness lint migrations worksheet-check testdb testdb-down pytest \
-	contract openapi schema-snapshot test up down fixtures es-eval
+	contract openapi schema-snapshot test up down fixtures es-eval local-secrets
 
 sync:
 	$(UV) sync --locked --extra dev
@@ -108,7 +109,7 @@ test: sync lock-check lint migrations worksheet-check testdb pytest contract
 # role: run `docker compose -f compose.yaml down -v` first.
 # migrate, worker (and later api, extract) share the es-app:local image: it is built once, through migrate, because
 # `up --build` would build it once per service in parallel and the second export collides with the first.
-up: sync
+up: sync local-secrets
 	$(COMPOSE) build db migrate
 	$(COMPOSE) up --no-build --detach --wait --wait-timeout 180 $(UP_SERVICES)
 	# worker's depends_on already ran migrate; this second run is a no-op that prints the schema state.
@@ -118,3 +119,15 @@ up: sync
 
 down:
 	$(COMPOSE) down
+
+# The local stack's app keys (Part 09 §9.8's es-app-keys members it mounts): random values, created once under the
+# git-ignored .secrets/local/ and kept. The directory is 0700 (other host users stay out); each file is 0644 so the
+# container user reads it through the bind mount. Production's come from Secret Manager (M4c.3a, HUMAN-H11).
+LOCAL_SECRETS := .secrets/local
+LOCAL_SECRET_NAMES := es-app-keys.ip_key
+local-secrets:
+	@umask 077 && mkdir -p $(LOCAL_SECRETS)
+	@for name in $(LOCAL_SECRET_NAMES); do \
+	  file="$(LOCAL_SECRETS)/$$name"; \
+	  if [ ! -s "$$file" ]; then openssl rand -hex 32 > "$$file" && chmod 0644 "$$file"; fi; \
+	done

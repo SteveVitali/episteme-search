@@ -4,13 +4,17 @@ need them exist. Fixture entries never enter ``es.api.registry.REGISTRY``.
 
 ``client()`` is §11.5.1 row 2: every response the API tests receive is validated against the application's own
 OpenAPI document (JSON Schema 2020-12): a success against its operation's schema for that status, an error against the
-shared Problem."""
+shared Problem. It sends ``FIXTURE_KEY`` as its Bearer credential unless told otherwise; ``fixture_app`` answers that
+key from an in-memory ``FixtureKeyStore`` (all six scopes, an active account), so the framework's tests pass steps 4 to
+7 as an authenticated client would. The key store the product uses is ``es.shell.keys.PgKeyStore``."""
 
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from typing import Any
+from uuid import UUID
 
 import jsonschema
 from fastapi import FastAPI
@@ -28,6 +32,7 @@ from es.api.wire import NEVER, USER
 from es.clock import FakeClock
 from es.ids import IdPrefix
 from es.shell.admission import AdmissionContext
+from es.shell.keys import ALL_SCOPES, KeyRecord, checksum, secret_sha256
 
 PROBLEM_SCHEMA = Problem.model_json_schema()
 NOW = datetime(2026, 12, 3, 12, tzinfo=UTC)  # synthetic: after the real table's only version
@@ -41,6 +46,46 @@ FIXTURE_VERSIONS = (
 
 
 HEX32 = re.compile(r"^[0-9a-f]{32}$")
+
+
+def fixture_key(n: int) -> str:
+    """A well-formed synthetic key (never issued: its body is a counter, not 256 random bits)."""
+    body = f"Fixture{n:036d}"
+    return f"esk_{body}{checksum(body)}"
+
+
+FIXTURE_KEY = fixture_key(1)
+FIXTURE_ACCOUNT = UUID("01900000-0000-7000-8000-00000000a001")
+
+
+class FixtureKeyStore:
+    """An in-memory ``KeyStore`` for API tests: hash → record; counts its lookups."""
+
+    def __init__(self) -> None:
+        self.records: dict[bytes, KeyRecord] = {}
+        self.lookups = 0
+
+    def add(self, key: str, **changes: Any) -> KeyRecord:
+        n = len(self.records) + 1
+        record = KeyRecord(
+            key_id=UUID(f"01900000-0000-7000-8000-{n:012x}"), account_id=FIXTURE_ACCOUNT, status="active",
+            scopes=frozenset(ALL_SCOPES), name=f"fixture {n}", display_prefix=key[:12], created_at=NOW,
+            last_used_at=None, expires_at=None, grace_until=None, successor_prefix=None, account_status="active",
+            plan="free", tos_version="pre-launch",
+        )  # fmt: skip
+        record = replace(record, **changes)
+        self.records[secret_sha256(key)] = record
+        return record
+
+    async def lookup(self, secret_hash: bytes) -> KeyRecord | None:
+        self.lookups += 1
+        return self.records.get(secret_hash)
+
+
+def fixture_keys() -> FixtureKeyStore:
+    store = FixtureKeyStore()
+    store.add(FIXTURE_KEY)
+    return store
 
 
 def data_headers_hold(entry: EndpointEntry, headers: Any) -> None:
@@ -137,6 +182,7 @@ def fixture_entries() -> tuple[EndpointEntry, ...]:
 def fixture_app(**kwargs: Any) -> FastAPI:
     kwargs.setdefault("clock", FakeClock(NOW))
     kwargs.setdefault("registry", fixture_entries())
+    kwargs.setdefault("keys", fixture_keys())
     return create_app(**kwargs)
 
 
@@ -194,9 +240,11 @@ def _against_the_contract(app: FastAPI) -> Any:
     return check
 
 
-def client(app: FastAPI | None = None) -> TestClient:
+def client(app: FastAPI | None = None, *, key: str | None = FIXTURE_KEY) -> TestClient:
+    """A test client of ``app`` that sends ``key`` as its Bearer credential (none when ``key`` is None)."""
     app = app or create_app(clock=FakeClock(NOW))
-    c = TestClient(app, raise_server_exceptions=False)
+    headers = {"Authorization": f"Bearer {key}"} if key is not None else None
+    c = TestClient(app, raise_server_exceptions=False, headers=headers)
     c.event_hooks = {"request": [], "response": [_every_error_is_a_problem, _against_the_contract(app)]}
     return c
 
