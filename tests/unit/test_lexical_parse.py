@@ -156,7 +156,10 @@ def test_the_retriever_reads_the_reviewed_settings_file(monkeypatch: pytest.Monk
     assert SqlLexicalRetriever().settings == load_search_settings().lexical
     edited = tmp_path / "search.toml"
     edited.write_text(
-        '[lexical]\nrelax_min_hits = 7\nrelax_fraction = "1/2"\n[dense]\ncandidates = 200\n', encoding="utf-8"
+        '[lexical]\nrelax_min_hits = 7\nrelax_fraction = "1/2"\n[dense]\ncandidates = 200\n'
+        "[fusion]\nrrf_weights = [1, 1]\n[rerank]\nrerank_enabled = true\nrerank_window = 50\n"
+        "[recency]\nrecency_floor = 0.75\nrecency_half_life_h = 72\n",
+        encoding="utf-8",
     )
     monkeypatch.setattr(lexical, "load_search_settings", lambda: load_search_settings(edited))
     assert SqlLexicalRetriever().settings == LexicalSettings(7, Fraction(1, 2))
@@ -164,7 +167,13 @@ def test_the_retriever_reads_the_reviewed_settings_file(monkeypatch: pytest.Monk
 
 
 def test_the_shipped_settings_are_the_spec_values() -> None:
-    shipped = {"lexical": {"relax_min_hits": 20, "relax_fraction": "3/5"}, "dense": {"candidates": 200}}  # M1.5: dense
+    shipped = {
+        "lexical": {"relax_min_hits": 20, "relax_fraction": "3/5"},
+        "dense": {"candidates": 200},  # M1.5
+        "fusion": {"rrf_weights": [1, 1]},  # M1.6a: §5.1.4's launch values
+        "rerank": {"rerank_enabled": True, "rerank_window": 50},
+        "recency": {"recency_floor": 0.75, "recency_half_life_h": 72},
+    }
     assert load_search_settings() == parse_search_settings(shipped)
     assert load_search_settings().lexical == LexicalSettings(20, Fraction(3, 5))
 

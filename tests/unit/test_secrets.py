@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from es.api.app import production_app
+from es.api.app import API_POOL_MAX, API_POOL_MIN, production_app
 from es.config.secrets import (
     CONTAINER_SECRETS_DIR,
     SECRET_FILES,
@@ -66,6 +66,8 @@ def test_the_api_refuses_to_start_without_ip_key_outside_test_mode(tmp_path: Pat
     (tmp_path / IP_KEY).write_bytes(b"k" * 32)
     app = production_app(_settings("production"), SecretFiles("production", tmp_path))
     assert app.state.es.ip_key == b"k" * 32
+    pool = app.state.es.keys.pool  # two kept open: a hybrid search's legs run in parallel on a quiet worker (M1.6a)
+    assert (pool.min_size, pool.max_size) == (API_POOL_MIN, API_POOL_MAX) and API_POOL_MIN >= 2
 
 
 def test_the_api_entry_refuses_to_start_without_its_secret(tmp_path: Path) -> None:

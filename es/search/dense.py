@@ -13,7 +13,7 @@
 A document without a vector is not in this leg (it stays findable lexically). The query vector must belong to the
 active space read in the request's snapshot: any other is refused (``SpaceRefusedError``), so a query never compares
 vectors of two spaces. The caller owns the transaction (§5.1.3 step 5: the snapshot, imported on a second connection
-by M1.6a's pipeline).
+by M1.6a's pipeline, ``es.search.pipeline``).
 """
 
 from __future__ import annotations
@@ -30,7 +30,16 @@ from es.config.search import DenseSettings, load_search_settings
 from es.search.lexical import LIST_LENGTH, LexicalFilters
 from es.search.query_embedding import QueryVector
 
-__all__ = ["DenseHit", "DenseResult", "DenseRetriever", "RescoreTrace", "SpaceRefusedError", "SqlDenseRetriever"]
+__all__ = [
+    "DenseHit",
+    "DenseResult",
+    "DenseRetriever",
+    "RescoreTrace",
+    "SpaceRefusedError",
+    "SqlDenseRetriever",
+    "scan_sql",
+    "search_docs_predicates",
+]
 
 type AsyncConn = psycopg.AsyncConnection[Any]
 
@@ -59,9 +68,10 @@ ORDER BY e.emb <=> %(qv)s::halfvec(1024), c.document_id LIMIT {length}
 """
 
 
-def scan_sql(filters: LexicalFilters) -> str:
-    """The statement with exactly the predicates in use."""
-    predicates = "".join(
+def search_docs_predicates(filters: LexicalFilters) -> str:
+    """§5.4's predicates on ``search_docs`` beyond ``listable``, the space and the lower bound, exactly those in use
+    (bind names ``hi``, ``src``, ``ex``). The dense scan and collapse's canonical query (M1.6a) share them."""
+    return "".join(
         fragment
         for fragment, used in (
             (_HI, filters.published_before is not None),
@@ -71,7 +81,11 @@ def scan_sql(filters: LexicalFilters) -> str:
         )
         if used
     )
-    return _SCAN.format(predicates=predicates, length=LIST_LENGTH)
+
+
+def scan_sql(filters: LexicalFilters) -> str:
+    """The statement with exactly the predicates in use."""
+    return _SCAN.format(predicates=search_docs_predicates(filters), length=LIST_LENGTH)
 
 
 @dataclass(frozen=True, slots=True)
