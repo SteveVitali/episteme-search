@@ -66,6 +66,7 @@ from es.shell.limits import ApiRate, PerIpLayer, PerIpRefusal
 
 __all__ = [
     "API_POOL_MAX",
+    "API_POOL_MIN",
     "MAX_BODY_BYTES",
     "MAX_URL_BYTES",
     "ApiState",
@@ -82,6 +83,9 @@ log = logging.getLogger("es.api")
 MAX_BODY_BYTES = 16 * 1024  # §1.3.1
 MAX_URL_BYTES = 4 * 1024  # §1.3.1
 API_POOL_MAX = 8  # Part 03 §3.1: 8 pooled connections at most in each of the 2 API workers
+# Kept open while idle: a hybrid search's dense leg takes a second connection only when one is free at once (Part 05
+# §5.1.3), so with one the legs of every search on a quiet worker would run in series (ADR-018 §2).
+API_POOL_MIN = 2
 
 request_id_var: ContextVar[str | None] = ContextVar("es_request_id", default=None)
 
@@ -561,7 +565,7 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
     settings, files = start_inputs(settings, files)
     ip_key = files.require("es-app-keys.ip_key")
     pool: AsyncConnectionPool[Any] = AsyncConnectionPool(
-        database_conninfo(settings, files), min_size=1, max_size=API_POOL_MAX, open=False, name="es.api",
+        database_conninfo(settings, files), min_size=API_POOL_MIN, max_size=API_POOL_MAX, open=False, name="es.api",
         kwargs={"autocommit": True, "application_name": "es-api"},
     )  # fmt: skip
 

@@ -7,7 +7,8 @@ search_window())``, §3.4) and bound into every query on ``search_docs`` or ``se
 a document just outside the window that it must not return. The lexical shapes run the shipped statement
 (``es.search.lexical.level_sql``) and the ``lexeme_df`` rebuild runs the job's; the dense, similar and frozen-set shapes
 are §5.3.5's, §5.8's and §5.7's published text until their owners (M1.5, M1.6a, M2) ship their modules, which then take
-these tests over. The monitor shapes join at M4a.2 (Part 11 §11.1).
+these tests over. M1.6a's are taken over: the copies count, §5.5's canonicals and the rerank input run the shipped
+statements. The monitor shapes join at M4a.2 (Part 11 §11.1).
 """
 
 from __future__ import annotations
@@ -25,7 +26,9 @@ import psycopg
 import pytest
 
 from es.ingest.embed import seed_space_sync
+from es.search.collapse import COPY_COUNT_SQL, canonicals_sql
 from es.search.lexical import LexicalFilters, level_sql
+from es.search.rerank import INPUT_SQL as RERANK_INPUT_SQL
 from es.worker.lexeme_df import _DELETE as LEXEME_DF_DELETE
 from es.worker.lexeme_df import _INSERT as LEXEME_DF_INSERT
 from tests.db.search_rows import Doc, outlet, store
@@ -229,19 +232,20 @@ SHAPES = [
                     "%(group)s AND document_id <> %(self)s ORDER BY published_at, document_id LIMIT 20",
           lambda c: {"group": c.group, "self": c.docs["copy_c"]},
           lambda c, r: _assert([x[0] for x in r] == [c.docs["copy_b"], c.docs["copy_a"]])),
-    Shape("copy_count",
-          lambda c: "SELECT syndication_group_id, count(*) FROM search_docs WHERE listable AND published_at > now() - "
-                    "(SELECT search_window()) AND syndication_group_id = ANY (%(groups)s::uuid[]) GROUP BY 1",
+    Shape("copy_count", lambda c: COPY_COUNT_SQL,  # M1.6a's shipped statement (es.search.collapse)
           lambda c: {"groups": [c.group]}, lambda c, r: _assert(r == [(c.group, 3)])),
+    Shape("collapse canonicals", lambda c: canonicals_sql(LexicalFilters(_T)),  # §5.5's query (es.search.collapse)
+          lambda c: {"groups": [c.group], "hi": None, "src": [], "ex": []},
+          lambda c, r: _assert([(x[0], x[1]) for x in r] == [(c.group, c.docs["copy_c"])])),
+    Shape("collapse canonicals filtered", lambda c: canonicals_sql(LexicalFilters(_T, sources=(UUID(int=1),))),
+          lambda c: {"groups": [c.group], "hi": None, "src": [c.outlets["small1"]], "ex": []},
+          lambda c, r: _assert(r == [])),  # the canonical (small2's copy) fails a filter to small1
     Shape("LLM hydration",
           lambda c: "SELECT document_id, title, publisher_description, body FROM llm_eligible_documents "
                     "WHERE document_id = ANY (%(ids)s::uuid[])",
           lambda c: {"ids": list(c.docs.values())},
           lambda c, r: _assert(not {c.docs["denied"], c.docs["teaser"]} & _excludes_outside(c, r) and len(r) == 6)),
-    Shape("rerank input",
-          lambda c: "SELECT d.document_id, d.title, d.publisher_description, left(t.body, 4000) "
-                    "FROM listable_documents d "
-                    "LEFT JOIN document_texts t USING (document_id) WHERE d.document_id = ANY (%(ids)s::uuid[])",
+    Shape("rerank input", lambda c: RERANK_INPUT_SQL,  # M1.6a's shipped statement (es.search.rerank)
           lambda c: {"ids": list(c.docs.values())},
           lambda c, r: _assert(len(_excludes_outside(c, r)) == 8 and {x[3] for x in r if x[0] == c.docs["teaser"]}
                                == {None})),

@@ -1,8 +1,8 @@
 # Retrieval settings of spec Part 05 §5.1.4 ("Setting" rows, under `search.`; es/config/search.py is the one reader).
 # A change is a reviewed configuration change; a change to ranking updates the replay baseline (Part 10 §10.12).
 # The code constants of §5.1.4 (the `english` configuration, 200 rows a leg, the 5,000-row rank cap, at most 8 and at
-# least 3 relaxation lexemes) live in es/search/lexical.py, not here; the dense leg's in es/search/dense.py. M1.6a adds
-# fusion, rerank and recency.
+# least 3 relaxation lexemes) live in es/search/lexical.py, not here; the dense leg's in es/search/dense.py; fusion's,
+# rerank's and recency's in es/search/fuse.py, rerank.py and recency.py.
 
 [lexical]
 relax_min_hits = 20          # §5.2.4: level 2 runs when level 1 returned fewer rows than this (07_C2 F4, measured)
@@ -11,3 +11,16 @@ relax_fraction = "3/5"       # §5.2.4: k = ceil(relax_fraction * n') of the n' 
 [dense]
 candidates = 200             # §5.3.5: C, the exact Hamming top C rescored by cosine; only 200, 400, 600, 800 or 1,000 (the
                              # ρ ladder, REQ-C2-09; ρ unmeasured until M1.9); above 200 re-runs the latency check
+
+[fusion]
+rrf_weights = [1, 1]         # §5.6.1: w of the lexical and the dense list, integers (07_C2 D7); RRF k = 60 and the 10
+                             # reserved per list are code constants (es/search/fuse.py)
+
+[rerank]
+rerank_enabled = true        # §5.6.3: Q-50 sets it on; REQ-C2-28 keeps it on only on Part 10 §10.9's evidence (M3.9)
+rerank_window = 50           # §5.6.2: W, from 20 to 100 (07_C2 D9); the 256-token cut and the 1.0 s deadline are code
+                             # constants (es/search/rerank.py)
+
+[recency]
+recency_floor = 0.75         # §5.6.4: m's floor (07_C2 D8, assumed until tuned at M1.9)
+recency_half_life_h = 72     # §5.6.4: m's half-life in hours (07_C2 D8, assumed until tuned at M1.9)
