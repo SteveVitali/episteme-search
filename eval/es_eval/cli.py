@@ -2,7 +2,8 @@
 is ``PYTHONPATH=.:eval python -m es_eval``.
 
 At M0 it validates golden files, reports spend against the stop rule and manages the 97-day text store. Later
-tickets add ``s1 build`` (M1.8b) and the runs (M1.9, M3.9). Nothing here calls a vendor or reads a key.
+tickets add ``s1 build`` (M1.8b) and the runs (M1.9, M3.9). ``early-vm`` is M1.11's early measurement
+(``es_eval.early_vm``). Nothing here calls a vendor or reads a key.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from es.clock import SYSTEM_CLOCK, Clock
-from es_eval import golden, spend, store
+from es_eval import early_vm, golden, spend, store
 
 __all__ = ["main"]
 
@@ -29,6 +30,7 @@ def _parser() -> argparse.ArgumentParser:
     cache = commands.add_parser("cache", help="the 97-day evaluation text store (§10.6)")
     cache.add_argument("action", choices=["purge", "list"])
     cache.add_argument("--dir", type=Path, default=None, help="the store's directory (default: the user cache)")
+    early_vm.add_commands(commands)
     return parser
 
 
@@ -76,6 +78,8 @@ def main(argv: Sequence[str] | None = None, clock: Clock = SYSTEM_CLOCK) -> int:
         return _validate(args.paths)
     if args.command == "spend":
         return _spend()
+    if args.command == "early-vm":
+        return early_vm.command(args, clock)
     return _cache(args.action, args.dir, clock)
 
 
