@@ -345,10 +345,11 @@ def command(args: Any, clock: Clock = SYSTEM_CLOCK) -> int:
     try:
         record = lifecycle.run(raw)
     except GateError as exc:
-        print(f"early-vm: refused: {exc}")
+        print(f"early-vm: refused before any change: {exc}")
+        print(json.dumps(lifecycle.record))
         return 2
     finally:
-        if lifecycle.record:
+        if "pre" in lifecycle.record:  # past the gate: the project was read and a VM may exist; keep the record
             path = ROOT / "eval" / "results" / f"early-vm-{date}.json"
             path.write_text(json.dumps(lifecycle.record, indent=1) + "\n", encoding="utf-8")
     results = json.loads((raw / "results.json").read_text(encoding="utf-8"))
