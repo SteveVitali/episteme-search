@@ -25,15 +25,20 @@ from typing import Any
 
 __all__ = [
     "BANNER",
+    "FAMILIES",
     "SCHEMA",
     "SETS",
+    "SIZES",
     "GoldenFile",
     "Problem",
     "SetRule",
+    "composition_problems",
     "is_model_label",
     "parse_labeler",
+    "plan",
     "read_golden_file",
     "report_banner",
+    "split_shares",
     "validate_file",
     "validate_golden_file",
     "validate_tree",
@@ -81,6 +86,23 @@ SETS: Mapping[str, SetRule] = {
     "GA-X": SetRule("optional", "optional", True),
     "GSum": SetRule("forbidden", "optional", True),
 }
+# §10.7's composition, checked on a frozen set (REQ-D3-03): each set's planned size (GS-T may grow to the derived n,
+# never shrink), the 60/20/20 shares of the sets the "Shares" row names (O1: GS-T 72/24/24, GA 30/10/10, GSum 24/8/8),
+# one tag of a family on every item with its counts (GS-T's query styles, GA-U's and GA-X's kinds), the scope
+# stratification of the anchors (local at least 30%) and the topic cap (no ``topic:`` tag on more than 25% of a set).
+SIZES: Mapping[str, int] = {
+    "GS-T": 120, "GS-K": 400, "GS-U": 24, "GS-M": 30, "GA": 50, "GA-U": 16, "GA-N": 4, "GA-X": 6, "GSum": 40,
+}  # fmt: skip
+GROWS = frozenset({"GS-T"})  # §10.7 "Power": GS-T grows to the derived n when sigma passes 0.13
+SHARED_SPLITS = frozenset({"GS-T", "GA", "GSum"})
+FAMILIES: Mapping[str, Mapping[str, int]] = {
+    "GS-T": {"style:keyword": 35, "style:entity": 35, "style:question": 30, "style:agent": 20},
+    "GA-U": {"kind:absent": 8, "kind:near-miss": 8},
+    "GA-X": {"kind:injected": 3, "kind:attack": 3},
+}
+STRATIFIED = frozenset({"GS-T", "GS-K", "GS-M", "GA", "GSum"})
+LOCAL_SHARE = 0.30
+TOPIC_CAP = 0.25
 KNOWN_ITEM_MODES = ("headline", "rare-keywords")  # §10.7 GS-K: the anchor's headline, or its 3 rarest keywords
 
 _REQUIRED = (
@@ -403,6 +425,59 @@ def _check_frozen(golden: GoldenFile, rule: SetRule) -> list[Problem]:
     return found
 
 
+def split_shares(n: int) -> dict[str, int]:
+    """60% dev, 20% test, 20% reserve of ``n`` items (§10.7 "Shares")."""
+    dev, test = round(n * 0.6), round(n * 0.2)
+    return {"dev": dev, "test": test, "reserve": n - dev - test}
+
+
+def _check_composition(golden: GoldenFile, set_name: str) -> list[Problem]:
+    items = golden.items
+    n = len(items)
+    found: list[Problem] = []
+    size = SIZES[set_name]
+    if n < size or (n != size and set_name not in GROWS):
+        planned = f"at least {size}" if set_name in GROWS else str(size)
+        found.append(Problem(1, "composition", f"{set_name} holds {n} items; §10.7 plans {planned}"))
+    if set_name in SHARED_SPLITS:
+        held = Counter(item["split"] for item in items)
+        want = split_shares(n)
+        if {split: held[split] for split in SPLITS} != want:
+            got = "/".join(str(held[split]) for split in SPLITS)
+            found.append(
+                Problem(1, "composition", f"splits {got}; 60/20/20 of {n} is {'/'.join(map(str, want.values()))}")
+            )
+    family = FAMILIES.get(set_name, {})
+    if family:
+        prefix = next(iter(family)).split(":", 1)[0] + ":"
+        for item in items:
+            own = [tag for tag in item["tags"] if tag.startswith(prefix)]
+            if len(own) != 1 or own[0] not in family:
+                found.append(Problem(1, "composition", f"{item['item_id']}: exactly one of {sorted(family)}"))
+        counts = Counter(tag for item in items for tag in item["tags"] if tag in family)
+        found += [
+            Problem(1, "composition", f"{tag}: {counts[tag]} items, at least {minimum}")
+            for tag, minimum in family.items()
+            if counts[tag] < minimum
+        ]
+    if set_name in STRATIFIED and n:
+        local = sum(item["anchor_scope"] == "local" for item in items)
+        if local < LOCAL_SHARE * n:
+            found.append(Problem(1, "composition", f"local anchors {local} of {n}; at least 30%"))
+    topics = Counter(tag for item in items for tag in item["tags"] if tag.startswith("topic:"))
+    found += [
+        Problem(1, "composition", f"{topic}: {count} of {n} items; no topic passes 25% of a set")
+        for topic, count in sorted(topics.items())
+        if count > TOPIC_CAP * n
+    ]
+    return found
+
+
+def composition_problems(golden: GoldenFile, set_name: str) -> list[str]:
+    """§10.7's composition problems of ``golden``'s items as a frozen ``set_name`` (empty when it is met)."""
+    return [problem.message for problem in _check_composition(golden, set_name)]
+
+
 def validate_golden_file(golden: GoldenFile) -> list[Problem]:
     """Every problem of one golden file (empty when it is valid)."""
     found = _check_header(golden.header)
@@ -432,6 +507,7 @@ def validate_golden_file(golden: GoldenFile) -> list[Problem]:
     found += _check_splits(golden, rule, lines)
     if golden.header["stage"] == "frozen":
         found += _check_frozen(golden, rule)
+        found += _check_composition(golden, str(header_set))
     model_labelled = any(is_model_label(item["labeler"]) for item in golden.items)
     if model_labelled and golden.header.get("banner") != BANNER:
         found.append(Problem(1, "banner", f'a file with model labels carries "banner": "{BANNER}"'))
@@ -467,3 +543,26 @@ def temporal_cutoff(golden: GoldenFile) -> date:
 
 def labelers_of(items: Sequence[Mapping[str, Any]]) -> list[str]:
     return [str(item["labeler"]) for item in items]
+
+
+def plan(golden: GoldenFile) -> dict[str, Any]:
+    """The evaluation plan of one golden file (REQ-A3-26): its split fields item by item (split, S1 day, outlet,
+    scope), the counts by split, the held-out outlets by scope class, the tag counts and the validator's problems."""
+    first = golden.first_day
+    fields = ("item_id", "split", "anchor_date", "anchor_outlet", "anchor_scope", "tags")
+    items = [
+        {**{key: item[key] for key in fields}, "s1_day": (date.fromisoformat(item["anchor_date"]) - first).days + 1}
+        for item in golden.items
+    ]
+    held: dict[str, set[str]] = defaultdict(set)
+    for item in golden.items:
+        if item["split"] != "dev":
+            held[item["anchor_scope"]].add(item["anchor_outlet"])
+    return {
+        "set": golden.header.get("set"), "stage": golden.header.get("stage"), "items": len(golden.items),
+        "splits": dict(Counter(item["split"] for item in golden.items)),
+        "held_out_outlets": {scope: sorted(outlets) for scope, outlets in sorted(held.items())},
+        "tags": dict(sorted(Counter(tag for item in golden.items for tag in item["tags"]).items())),
+        "problems": [str(problem) for problem in validate_golden_file(golden)],
+        "split_fields": items,
+    }  # fmt: skip

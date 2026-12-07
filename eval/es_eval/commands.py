@@ -1,0 +1,173 @@
+"""M1.8b's ``es-eval`` commands (spec Part 10 §10.6 to §10.8): ``s1 create|build|manifest|rematerialize``, ``plan``,
+``export``, ``label`` and ``import``. The tools behind them are ``es_eval.s1``, ``es_eval.golden``,
+``es_eval.reference``; M1.9 runs them. ``s1 create``, ``plan`` and ``import`` are offline; ``s1 build`` and
+``s1 rematerialize`` read the archive, and ``s1 build`` embeds, only on the build machine (§11.4.6), with the
+operator's evaluation environment file; ``label`` starts the operator's Claude Code sessions (HUMAN-H5).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from datetime import date
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+import psycopg
+
+from es.clock import Clock
+from es_eval import golden, reference, s1, store
+from es_eval.audit import Purpose, read_documents
+from es_eval.fingerprint import Prompt
+from es_eval.keys import read_environment_file
+from es_eval.s1 import Pins
+
+__all__ = ["add_commands", "command"]
+
+REPO = Path(__file__).resolve().parents[2]
+MANIFEST = REPO / "eval" / "manifests" / "s1.jsonl"
+
+
+def add_commands(commands: Any) -> None:
+    sone = commands.add_parser("s1", help="snapshot S1: the evaluation database, its build and manifest (§10.6)")
+    steps = sone.add_subparsers(dest="s1_command", required=True)
+    create = steps.add_parser("create", help="create, migrate and seed the evaluation database; then stop")
+    create.add_argument("--dsn", required=True, help="the evaluation database's connection string (dbname included)")
+    create.add_argument("--first-day", required=True, type=date.fromisoformat, help="S1's first UTC day")
+    build = steps.add_parser("build", help="the product's ingest and embed stage into the evaluation database")
+    build.add_argument("--dsn", required=True)
+    build.add_argument("--files", required=True, type=Path, help="a file listing S1's CC-NEWS WARC paths, one a line")
+    build.add_argument("--env-file", required=True, type=Path, help="the operator's evaluation environment file")
+    build.add_argument("--work", type=Path, default=None, help="pins and payload digests (default: the user cache)")
+    for name in ("--commit", "--extraction-vid"):
+        build.add_argument(name, required=True)
+    for name in ("--registry-version", "--space-id"):
+        build.add_argument(name, required=True, type=int)
+    manifest = steps.add_parser("manifest", help="write the text-free manifest (git: eval/manifests/)")
+    manifest.add_argument("--dsn", required=True)
+    manifest.add_argument("--work", type=Path, default=None)
+    manifest.add_argument("--out", type=Path, default=MANIFEST)
+    remat = steps.add_parser("rematerialize", help="read the manifest's records again and compare (REQ-D3-01)")
+    remat.add_argument("--manifest", type=Path, default=MANIFEST)
+    remat.add_argument("--dir", type=Path, default=None, help="the 97-day text store (default: the user cache)")
+
+    planned = commands.add_parser("plan", help="the evaluation plan of golden files: split fields and counts")
+    planned.add_argument("paths", nargs="+", type=Path)
+
+    export = commands.add_parser("export", help="write reference packets (no run, rank, score or judge data)")
+    export.add_argument("--dsn", required=True)
+    export.add_argument("--golden", required=True, type=Path, help="the golden file holding the queries")
+    export.add_argument("--pool", required=True, type=Path, help="JSON: query id -> url_keys to label")
+    export.add_argument("--watermark", required=True, type=int)
+    export.add_argument("--prompt", required=True, type=Path, help="the reference prompt's text")
+    export.add_argument("--prompt-version", required=True)
+    export.add_argument("--seed", required=True, type=int)
+    export.add_argument("--out", required=True, type=Path, help="the packets' directory (outside git)")
+    export.add_argument("--prefix", default="ref", help="the packets' name prefix (``retest`` for the retest)")
+
+    label = commands.add_parser("label", help="one fresh Opus session per packet (HUMAN-H5); resumable, stoppable")
+    label.add_argument("--packets", required=True, type=Path)
+    label.add_argument("--results", required=True, type=Path)
+    label.add_argument("--marker", type=Path, default=reference.MARKER)
+    label.add_argument("--limit", type=int, default=None)
+
+    imported = commands.add_parser("import", help="read schema-valid session results; write labels and the record")
+    imported.add_argument("--packets", required=True, type=Path)
+    imported.add_argument("--results", required=True, type=Path)
+    imported.add_argument("--labels", required=True, type=Path, help="JSONL of reference labels (no text)")
+    imported.add_argument("--record", required=True, type=Path, help="JSONL run record: model, effort, packet hash")
+    imported.add_argument("--reviews", action="store_true", help="draft-review packets: write the reviews by draft id")
+
+
+def _work(args: argparse.Namespace) -> Path:
+    return args.work or s1.default_work_dir()
+
+
+def _s1(args: argparse.Namespace) -> int:
+    if args.s1_command == "create":
+        for line in s1.create(args.dsn, args.first_day):
+            print(f"s1 create: {line}")
+        return 0
+    if args.s1_command == "manifest":
+        work = _work(args)
+        pins = Pins(**json.loads((work / "pins.json").read_text(encoding="utf-8")))
+        with psycopg.connect(args.dsn) as conn:
+            header = s1.write_manifest(conn, work / "digests.jsonl", args.out, pins)
+        print(f"s1 manifest: {header['documents']} documents, watermark {header['read_model_watermark']} -> {args.out}")
+        return 0
+    if args.s1_command == "build":  # pragma: no cover -- the archive, the extract service and Voyage: M1.9
+        pins = Pins(args.commit, args.extraction_vid, args.registry_version, args.space_id)
+        work = _work(args)
+        work.mkdir(parents=True, exist_ok=True)
+        (work / "pins.json").write_text(json.dumps(pins.__dict__, sort_keys=True), encoding="utf-8")
+        environment = read_environment_file(args.env_file)
+        files = [line.strip() for line in args.files.read_text(encoding="utf-8").splitlines() if line.strip()]
+        result = s1.build(
+            args.dsn, files, pins, commit=s1.current_commit(REPO), digests=work / "digests.jsonl",
+            **s1.production_inputs(lambda gate: s1.voyage_eval_client(environment, gate)),
+        )  # fmt: skip
+        print(f"s1 build: {len(result.files_run)} file(s) run, {len(result.files_skipped)} already done, "
+              f"{result.embed_jobs} embed job(s), {result.documents} listable documents")  # fmt: skip
+        return 0
+    header, rows = s1.read_manifest(args.manifest)  # pragma: no cover -- reads the archive
+    inputs = s1.production_inputs(None)  # pragma: no cover
+    done = s1.rematerialize(rows, inputs["client"], store.text_store(args.dir), inputs["extract"],
+                            inputs["pipeline"]())  # pragma: no cover  # fmt: skip
+    print(f"s1 rematerialize: {done.checked} of {header['documents']} records; reproduced: {done.reproduced}; "
+          f"missing {len(done.url_keys_missing)}, extra {len(done.url_keys_extra)}, "
+          f"body mismatch {len(done.body_mismatch)}")  # pragma: no cover  # fmt: skip
+    return 0 if done.reproduced else 1  # pragma: no cover
+
+
+def _plan(paths: list[Path]) -> int:
+    plans = {str(path): golden.plan(golden.read_golden_file(path)) for path in paths}
+    print(json.dumps(plans, indent=2, sort_keys=True))
+    return 1 if any(p["problems"] for p in plans.values()) else 0
+
+
+def _export(args: argparse.Namespace) -> int:
+    queries = {item["item_id"]: item for item in golden.read_golden_file(args.golden).items}
+    pool: dict[str, list[str]] = json.loads(args.pool.read_text(encoding="utf-8"))
+    prompt = Prompt(args.prompt_version, args.prompt.read_text(encoding="utf-8"))
+    batches = []
+    with psycopg.connect(args.dsn) as conn:
+        for query_id, url_keys in sorted(pool.items()):
+            rows = conn.execute(
+                "SELECT document_id, url_key FROM listable_documents WHERE url_key = ANY (%s)", [url_keys]
+            ).fetchall()
+            keys: dict[UUID, str] = {row[0]: row[1] for row in rows}
+            views = read_documents(conn, list(keys), args.watermark, Purpose.RELEVANCE)  # denied: never read
+            item = queries[query_id]
+            query = reference.Query(query_id, item["text"], item["narrative"])
+            batches.append((query, list(views.values()), keys))
+    written = reference.export(batches, prompt, args.out, seed=args.seed, prefix=args.prefix)
+    print(f"export: {len(written)} packet(s) -> {args.out}")
+    return 0
+
+
+def command(args: argparse.Namespace, clock: Clock) -> int:
+    if args.command == "s1":
+        return _s1(args)
+    if args.command == "plan":
+        return _plan(args.paths)
+    if args.command == "export":
+        return _export(args)
+    if args.command == "label":
+        run = reference.label(args.packets, args.results, marker=args.marker, limit=args.limit, clock=clock)
+        print(f"label: {len(run.labelled)} labelled, {len(run.skipped)} already done, {len(run.failed)} kept aside "
+              f"(.err, run again next pass), stopped: {run.stopped}")  # fmt: skip
+        return 1 if run.failed else 0
+    args.labels.parent.mkdir(parents=True, exist_ok=True)
+    if args.reviews:
+        reviews, records = reference.import_reviews(args.packets, args.results)
+        args.labels.write_text(json.dumps(reviews, sort_keys=True, indent=1) + "\n", encoding="utf-8")
+        reference.write_records(args.record, records)
+        print(f"import: {len(reviews)} review(s) from {len(records)} packet(s)")
+        return 0
+    labels, records = reference.import_results(args.packets, args.results)
+    args.labels.write_text("".join(json.dumps(label.__dict__, sort_keys=True) + "\n" for label in labels),
+                           encoding="utf-8")  # fmt: skip
+    reference.write_records(args.record, records)
+    print(f"import: {len(labels)} label(s) from {len(records)} packet(s)")
+    return 0

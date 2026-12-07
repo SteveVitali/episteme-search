@@ -204,8 +204,15 @@ def test_a_header_is_checked() -> None:
 # ---- frozen sets: tag minimums and a held-out outlet per scope class ---------------------------------------------
 
 
+def _style(n: int) -> str:
+    """GS-T's query style of item ``n``: 35 keyword, 35 entity, 30 question, 20 agent (§10.7 "GS-T styles")."""
+    bounds = [(35, "style:keyword"), (70, "style:entity"), (100, "style:question"), (120, "style:agent")]
+    return next(style for bound, style in bounds if n <= bound)
+
+
 def _frozen_gs_t(tag_counts: dict[str, int]) -> GoldenFile:
-    """A 120-item GS-T (72 dev, 24 test, 24 reserve) whose items carry the tags in ``tag_counts``."""
+    """A 120-item GS-T (72 dev, 24 test, 24 reserve) whose items carry the tags in ``tag_counts`` and one query style
+    each, in §10.7's composition (M1.8b's validator counts it)."""
     valid = _load("valid_gs_t")
     template = valid.items[0]
     items: list[dict[str, Any]] = []
@@ -226,7 +233,7 @@ def _frozen_gs_t(tag_counts: dict[str, int]) -> GoldenFile:
                 anchor_scope=scope,
                 anchor_date=f"2026-09-{day:02d}",
                 split=split,
-                tags=[tag for tag, k in tag_counts.items() if n <= k],
+                tags=[tag for tag, k in tag_counts.items() if n <= k] + [_style(n)],
             )
             items.append(item)
     return GoldenFile({**valid.header, "stage": "frozen"}, items)
@@ -339,3 +346,59 @@ def test_the_check_refuses_what_the_golden_example_type_refuses() -> None:
     assert golden_example.golden_example_problems({k: v for k, v in good.items() if k != "label"}) == [
         "missing fields ['label']"
     ]
+
+
+# ---- M1.8b AC-1: §10.7's composition on a frozen set, and the evaluation plan ------------------------------------
+
+
+def _composition(golden_file: GoldenFile) -> list[str]:
+    return [p.message for p in validate_golden_file(golden_file) if p.rule == "composition"]
+
+
+def test_the_frozen_composition_is_checked_size_splits_styles_scope_and_topic() -> None:
+    """REQ-D3-03: sizes, the 60/20/20 shares, GS-T's styles, local at least 30% and the 25% topic cap."""
+    base = _frozen_gs_t(MINIMUMS)
+    assert golden.split_shares(120) == {"dev": 72, "test": 24, "reserve": 24}
+    assert golden.split_shares(50) == {"dev": 30, "test": 10, "reserve": 10}
+    short = GoldenFile(base.header, base.items[:72] + base.items[73:])  # 119 with a test item gone: 72/23/24
+    assert "GS-T holds 119 items; §10.7 plans at least 120" in _composition(short)
+    assert "splits 72/23/24; 60/20/20 of 119 is 71/24/24" in _composition(short)
+    restyled = copy.deepcopy(base)
+    restyled.items[0]["tags"] = [t for t in restyled.items[0]["tags"] if not t.startswith("style:")]
+    restyled.items[1]["tags"].append("style:agent")  # two styles on one item
+    found = _composition(restyled)
+    assert "gst-001: exactly one of ['style:agent', 'style:entity', 'style:keyword', 'style:question']" in found
+    assert any(m.startswith("gst-002: exactly one") for m in found) and "style:keyword: 34 items, at least 35" in found
+    national = copy.deepcopy(base)
+    for item in national.items:
+        if item["anchor_scope"] == "local" and item["split"] == "dev":
+            item["anchor_scope"], item["anchor_outlet"] = "national", "d-national.example"
+            item["anchors"] = [f"d-national.example/a/{item['item_id']}"]
+    assert _composition(national) == ["local anchors 16 of 120; at least 30%"]
+    topical = copy.deepcopy(base)
+    for item in topical.items[:31]:
+        item["tags"].append("topic:elections")
+    assert _composition(topical) == ["topic:elections: 31 of 120 items; no topic passes 25% of a set"]
+    topical.items[30]["tags"].remove("topic:elections")
+    assert _composition(topical) == []  # 30 of 120 is exactly 25%
+
+
+def test_a_draft_set_is_not_held_to_the_composition() -> None:
+    base = _frozen_gs_t(MINIMUMS)
+    draft = GoldenFile({**base.header, "stage": "draft"}, base.items[:10])
+    assert _composition(draft) == []
+
+
+def test_the_plan_prints_the_split_fields_and_counts() -> None:
+    """REQ-A3-26: the evaluation plan names each item's split, its S1 day and the held-out outlets."""
+    planned = golden.plan(_frozen_gs_t(MINIMUMS))
+    assert planned["items"] == 120 and planned["splits"] == {"dev": 72, "test": 24, "reserve": 24}
+    assert planned["held_out_outlets"] == {s: [f"h-{s}.example"] for s in ("local", "national", "state")}
+    assert planned["problems"] == [] and planned["tags"]["style:agent"] == 20
+    first = planned["split_fields"][0]
+    assert first == {
+        "item_id": "gst-001", "split": "dev", "anchor_date": "2026-09-01", "anchor_outlet": "d-local.example",
+        "anchor_scope": "local", "tags": first["tags"], "s1_day": 1,
+    }  # fmt: skip
+    assert {f["s1_day"] for f in planned["split_fields"] if f["split"] != "dev"} == set(range(15, 22))
+    assert "text" not in first and "narrative" not in first  # the plan prints no query text
