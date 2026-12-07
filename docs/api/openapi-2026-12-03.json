@@ -51,6 +51,123 @@
       }
     },
     "schemas": {
+      "Connection_Source_": {
+        "additionalProperties": false,
+        "properties": {
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/Edge_Source_"
+            },
+            "title": "Edges",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Freshness"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "title": "Notices",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "page_info": {
+            "$ref": "#/components/schemas/PageInfo",
+            "x-episteme-verbatim": "never"
+          },
+          "read_model_watermark": {
+            "minimum": 0.0,
+            "title": "Read Model Watermark",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "edges",
+          "page_info",
+          "read_model_watermark",
+          "notices"
+        ],
+        "title": "Connection[Source]",
+        "type": "object"
+      },
+      "Edge_SearchHit_": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "title": "Cursor",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "node": {
+            "$ref": "#/components/schemas/SearchHit",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "node",
+          "cursor"
+        ],
+        "title": "Edge[SearchHit]",
+        "type": "object"
+      },
+      "Edge_Source_": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "title": "Cursor",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "node": {
+            "$ref": "#/components/schemas/Source",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "node",
+          "cursor"
+        ],
+        "title": "Edge[Source]",
+        "type": "object"
+      },
+      "Freshness": {
+        "additionalProperties": false,
+        "properties": {
+          "ingested_through": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Ingested Through",
+            "type": "string",
+            "x-episteme-clock": "crawl",
+            "x-episteme-verbatim": "never"
+          },
+          "window_start": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Window Start",
+            "type": "string",
+            "x-episteme-clock": "window",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "ingested_through",
+          "window_start"
+        ],
+        "title": "Freshness",
+        "type": "object"
+      },
       "InvalidParam": {
         "additionalProperties": false,
         "properties": {
@@ -70,6 +187,117 @@
           "reason"
         ],
         "title": "InvalidParam",
+        "type": "object"
+      },
+      "Jurisdiction": {
+        "additionalProperties": false,
+        "properties": {
+          "country": {
+            "const": "US",
+            "title": "Country",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "level": {
+            "enum": [
+              "federal",
+              "state",
+              "local"
+            ],
+            "title": "Level",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "subdivision": {
+            "title": "Subdivision",
+            "type": "null",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "country",
+          "level",
+          "subdivision"
+        ],
+        "title": "Jurisdiction",
+        "type": "object"
+      },
+      "LogicalRef": {
+        "additionalProperties": false,
+        "properties": {
+          "logical_id": {
+            "title": "Logical Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "logical_id"
+        ],
+        "title": "LogicalRef",
+        "type": "object"
+      },
+      "Notice": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "retrieval-degraded",
+              "rerank-skipped",
+              "unknown-source",
+              "window-clamped",
+              "ids-not-found",
+              "document-merged",
+              "ai-input-excluded",
+              "teaser-only-excluded",
+              "monitor-preview",
+              "monitor-match-cap-reached",
+              "credential-rotating",
+              "credential-expiring",
+              "terms-update",
+              "service-notice"
+            ],
+            "title": "Code",
+            "type": "string",
+            "x-episteme-open-set": true,
+            "x-episteme-verbatim": "never"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details",
+            "x-episteme-verbatim": "never"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "Notice",
         "type": "object"
       },
       "OpenApiDocument": {
@@ -116,6 +344,53 @@
           "components"
         ],
         "title": "OpenApiDocument",
+        "type": "object"
+      },
+      "PageInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "end_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Cursor",
+            "x-episteme-verbatim": "never"
+          },
+          "has_next_page": {
+            "title": "Has Next Page",
+            "type": "boolean",
+            "x-episteme-verbatim": "never"
+          },
+          "has_previous_page": {
+            "title": "Has Previous Page",
+            "type": "boolean",
+            "x-episteme-verbatim": "never"
+          },
+          "start_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Cursor",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "has_next_page",
+          "has_previous_page",
+          "start_cursor",
+          "end_cursor"
+        ],
+        "title": "PageInfo",
         "type": "object"
       },
       "Problem": {
@@ -237,6 +512,105 @@
         "title": "Problem",
         "type": "object"
       },
+      "Provenance": {
+        "additionalProperties": false,
+        "properties": {
+          "citation_verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Citation Verdict",
+            "x-episteme-verbatim": "never"
+          },
+          "derivation": {
+            "enum": [
+              "observed",
+              "extracted",
+              "resolved",
+              "inferred",
+              "generated"
+            ],
+            "title": "Derivation",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "derived_from": {
+            "items": {
+              "$ref": "#/components/schemas/LogicalRef"
+            },
+            "title": "Derived From",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "method_kind": {
+            "enum": [
+              "llm",
+              "deterministic",
+              "classical_ml",
+              "human",
+              "statistical"
+            ],
+            "title": "Method Kind",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "retrieved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "type": "string",
+                "x-episteme-clock": "crawl"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retrieved At",
+            "x-episteme-verbatim": "never"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id",
+            "x-episteme-verbatim": "never"
+          },
+          "source_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Version",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "source_id",
+          "source_version",
+          "derivation",
+          "method_kind",
+          "derived_from",
+          "citation_verdict",
+          "retrieved_at"
+        ],
+        "title": "Provenance",
+        "type": "object"
+      },
       "PublicEnvelope_VersionsData_": {
         "additionalProperties": false,
         "properties": {
@@ -249,6 +623,563 @@
           "data"
         ],
         "title": "PublicEnvelope[VersionsData]",
+        "type": "object"
+      },
+      "Rights": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_input": {
+            "enum": [
+              "allow",
+              "deny"
+            ],
+            "title": "Ai Input",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "ai_input"
+        ],
+        "title": "Rights",
+        "type": "object"
+      },
+      "SearchHit": {
+        "additionalProperties": false,
+        "properties": {
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Authors",
+            "type": "array",
+            "x-episteme-verbatim": "metadata"
+          },
+          "crawled_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Crawled At",
+            "type": "string",
+            "x-episteme-clock": "crawl",
+            "x-episteme-verbatim": "never"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance",
+            "x-episteme-verbatim": "never"
+          },
+          "published_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Published At",
+            "type": "string",
+            "x-episteme-clock": "publisher",
+            "x-episteme-verbatim": "never"
+          },
+          "published_at_basis": {
+            "enum": [
+              "metadata",
+              "url",
+              "crawl"
+            ],
+            "title": "Published At Basis",
+            "type": "string",
+            "x-episteme-open-set": true,
+            "x-episteme-verbatim": "never"
+          },
+          "publisher_blurb": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher Blurb",
+            "x-episteme-verbatim": "publisher_blurb"
+          },
+          "rank": {
+            "minimum": 1.0,
+            "title": "Rank",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          },
+          "rights": {
+            "$ref": "#/components/schemas/Rights",
+            "x-episteme-verbatim": "never"
+          },
+          "score": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
+            "title": "Score",
+            "type": "number",
+            "x-episteme-verbatim": "never"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section",
+            "x-episteme-verbatim": "metadata"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceRef",
+            "x-episteme-verbatim": "never"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Summary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "summary_status": {
+            "enum": [
+              "available",
+              "not_generated",
+              "ai_input_denied",
+              "text_unavailable"
+            ],
+            "title": "Summary Status",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "syndication": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Syndication"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "title": {
+            "maxLength": 300,
+            "title": "Title",
+            "type": "string",
+            "x-episteme-verbatim": "metadata"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string",
+            "x-episteme-verbatim": "link"
+          }
+        },
+        "required": [
+          "document_id",
+          "url",
+          "title",
+          "source",
+          "published_at",
+          "published_at_basis",
+          "crawled_at",
+          "authors",
+          "section",
+          "language",
+          "publisher_blurb",
+          "summary",
+          "summary_status",
+          "syndication",
+          "rights",
+          "provenance",
+          "rank",
+          "score"
+        ],
+        "title": "SearchHit",
+        "type": "object"
+      },
+      "SearchMeta": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Expires At",
+            "type": "string",
+            "x-episteme-clock": "service",
+            "x-episteme-verbatim": "never"
+          },
+          "retrieval": {
+            "enum": [
+              "hybrid",
+              "lexical",
+              "semantic"
+            ],
+            "title": "Retrieval",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "sort": {
+            "enum": [
+              "relevance",
+              "newest"
+            ],
+            "title": "Sort",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "total_results": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Total Results",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "retrieval",
+          "sort",
+          "total_results",
+          "expires_at"
+        ],
+        "title": "SearchMeta",
+        "type": "object"
+      },
+      "SearchPage": {
+        "additionalProperties": false,
+        "properties": {
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/Edge_SearchHit_"
+            },
+            "title": "Edges",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Freshness"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "title": "Notices",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "page_info": {
+            "$ref": "#/components/schemas/PageInfo",
+            "x-episteme-verbatim": "never"
+          },
+          "read_model_watermark": {
+            "minimum": 0.0,
+            "title": "Read Model Watermark",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          },
+          "search": {
+            "$ref": "#/components/schemas/SearchMeta",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "edges",
+          "page_info",
+          "read_model_watermark",
+          "notices",
+          "search"
+        ],
+        "title": "SearchPage",
+        "type": "object"
+      },
+      "Source": {
+        "additionalProperties": false,
+        "properties": {
+          "document_count": {
+            "minimum": 0.0,
+            "title": "Document Count",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "home_jurisdiction": {
+            "$ref": "#/components/schemas/Jurisdiction",
+            "x-episteme-verbatim": "never"
+          },
+          "language": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Language",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string",
+            "x-episteme-verbatim": "metadata"
+          },
+          "newest_published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "type": "string",
+                "x-episteme-clock": "publisher"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newest Published At",
+            "x-episteme-verbatim": "never"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance",
+            "x-episteme-verbatim": "never"
+          },
+          "rights": {
+            "$ref": "#/components/schemas/Rights",
+            "x-episteme-verbatim": "never"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "source_key": {
+            "title": "Source Key",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "source_id",
+          "source_key",
+          "name",
+          "domain",
+          "home_jurisdiction",
+          "language",
+          "document_count",
+          "newest_published_at",
+          "rights",
+          "provenance"
+        ],
+        "title": "Source",
+        "type": "object"
+      },
+      "SourceRef": {
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "title": "Domain",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string",
+            "x-episteme-verbatim": "metadata"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "source_id",
+          "name",
+          "domain"
+        ],
+        "title": "SourceRef",
+        "type": "object"
+      },
+      "Summary": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_generated": {
+            "const": true,
+            "title": "Ai Generated",
+            "type": "boolean",
+            "x-episteme-verbatim": "never"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Generated At",
+            "type": "string",
+            "x-episteme-clock": "generation",
+            "x-episteme-verbatim": "never"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/SummaryProvenance",
+            "x-episteme-verbatim": "never"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string",
+            "x-episteme-verbatim": "generated"
+          }
+        },
+        "required": [
+          "text",
+          "generated_at",
+          "ai_generated",
+          "model",
+          "provenance"
+        ],
+        "title": "Summary",
+        "type": "object"
+      },
+      "SummaryProvenance": {
+        "additionalProperties": false,
+        "properties": {
+          "citation_verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Citation Verdict",
+            "x-episteme-verbatim": "never"
+          },
+          "derivation": {
+            "enum": [
+              "observed",
+              "extracted",
+              "resolved",
+              "inferred",
+              "generated"
+            ],
+            "title": "Derivation",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "derived_from": {
+            "items": {
+              "$ref": "#/components/schemas/LogicalRef"
+            },
+            "title": "Derived From",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "method_kind": {
+            "enum": [
+              "llm",
+              "deterministic",
+              "classical_ml",
+              "human",
+              "statistical"
+            ],
+            "title": "Method Kind",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "retrieved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "type": "string",
+                "x-episteme-clock": "generation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retrieved At",
+            "x-episteme-verbatim": "never"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id",
+            "x-episteme-verbatim": "never"
+          },
+          "source_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Version",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "source_id",
+          "source_version",
+          "derivation",
+          "method_kind",
+          "derived_from",
+          "citation_verdict",
+          "retrieved_at"
+        ],
+        "title": "SummaryProvenance",
+        "type": "object"
+      },
+      "Syndication": {
+        "additionalProperties": false,
+        "properties": {
+          "copy_count": {
+            "minimum": 1.0,
+            "title": "Copy Count",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          },
+          "group_id": {
+            "title": "Group Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "group_id",
+          "copy_count"
+        ],
+        "title": "Syndication",
         "type": "object"
       },
       "VersionItem": {
@@ -389,6 +1320,328 @@
         "x-episteme-endpoint-class": "unmetered",
         "x-episteme-quota": "none",
         "x-episteme-scope": "public"
+      }
+    },
+    "/v1/search": {
+      "get": {
+        "operationId": "ep_01",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 500,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "retrieval",
+            "required": false,
+            "schema": {
+              "default": "hybrid",
+              "enum": [
+                "hybrid",
+                "lexical",
+                "semantic"
+              ],
+              "title": "Retrieval",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "published_after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "description": "RFC 3339 date-time, or YYYY-MM-DD (T00:00:00Z)",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Published After"
+            }
+          },
+          {
+            "in": "query",
+            "name": "published_before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "description": "RFC 3339 date-time, or YYYY-MM-DD (T00:00:00Z)",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Published Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sources",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 25,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Sources"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exclude_sources",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 25,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Exclude Sources"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "relevance",
+              "enum": [
+                "relevance",
+                "newest"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "collapse_syndicated",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Collapse Syndicated",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "first",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 25,
+              "minimum": 1,
+              "title": "First",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 1024,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "After"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Episteme-Api-Version"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchPage"
+                }
+              }
+            },
+            "description": "Success",
+            "headers": {
+              "Episteme-Api-Version": {
+                "$ref": "#/components/headers/Episteme-Api-Version"
+              },
+              "Episteme-Request-Id": {
+                "$ref": "#/components/headers/Episteme-Request-Id"
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Search news documents",
+        "x-episteme-endpoint-class": {
+          "first_page": "live_read",
+          "later_page": "list_page"
+        },
+        "x-episteme-quota": {
+          "first_page": "search_daily",
+          "later_page": "read_daily"
+        },
+        "x-episteme-scope": "read:documents"
+      }
+    },
+    "/v1/sources": {
+      "get": {
+        "operationId": "ep_07",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Domain"
+            }
+          },
+          {
+            "in": "query",
+            "name": "first",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "First",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 1024,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "After"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Episteme-Api-Version"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Connection_Source_"
+                }
+              }
+            },
+            "description": "Success",
+            "headers": {
+              "Episteme-Api-Version": {
+                "$ref": "#/components/headers/Episteme-Api-Version"
+              },
+              "Episteme-Request-Id": {
+                "$ref": "#/components/headers/Episteme-Request-Id"
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the in-scope sources",
+        "x-episteme-endpoint-class": "list_page",
+        "x-episteme-quota": "read_daily",
+        "x-episteme-scope": "read:documents"
       }
     },
     "/v1/versions": {

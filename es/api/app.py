@@ -51,6 +51,7 @@ from es.api.registry import (
     check_registry,
     registry_violations,
 )
+from es.api.services import SERVICES, ApiServices, production_services
 from es.api.strict import parse_request
 from es.api.versioning import VERSIONS, ApiVersion, check_policy, current_version, negotiate
 from es.clock import SYSTEM_CLOCK, Clock
@@ -131,6 +132,7 @@ class ApiState:
     keys: KeyStore | None = None  # step 5's store (None: the fail-closed stand-in of an OpenAPI-only application)
     per_ip: PerIpLayer | None = None  # step 3: L1b and L2, in process (set by create_app)
     leaks: LeakGuard = field(default_factory=LeakGuard)  # step 2's detection and step 3's revocation
+    services: ApiServices | None = None  # the database-backed endpoints' (EP-01, EP-07; es.api.services)
 
 
 def _matcher(path: str) -> re.Pattern[str]:
@@ -354,6 +356,8 @@ class ApiMiddleware:
             receive=receive, versions=self.state.versions, clock=self.state.clock, openapi=self.state.openapi,
             raw_path=scope.get("raw_path") or scope["path"].encode("utf-8"),
         )  # fmt: skip
+        if self.state.services is not None:
+            ctx.extras[SERVICES] = self.state.services
         quiet = self.state.edge.client_ip.quiet_paths if self.state.edge else frozenset()
         ctx.extras["client_ip"] = resolve_client(scope, mode=self.state.mode, quiet_paths=quiet)
         ctx.extras["scheme"] = scope.get("scheme", "http")  # https behind the proxy (X-Forwarded-Proto, trusted)
@@ -471,6 +475,7 @@ def create_app(
     revoker: Revoker | None = None,
     api_rate: Hook | None = None,
     lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]] | None = None,
+    services: ApiServices | None = None,
 ) -> FastAPI:
     """The application: one route per registry entry, the admission chain with steps 2 to 9 installed, and the
     registry check and the OpenAPI lint run once at start-up (an application that fails either does not start).
@@ -479,7 +484,8 @@ def create_app(
     ``per_ip`` defaults to L1b and L2 from ``config/edge.toml`` on ``clock``. ``revoker`` revokes a leaked key and
     ``api_rate`` is step 9; both need the database, so ``production_app`` passes them on its pool. Without a revoker a
     leak is refused and no revocation is claimed; without ``api_rate`` step 9 has no hook (an application without a
-    database, as the framework's tests build)."""
+    database, as the framework's tests build). ``services`` are the database-backed endpoints' (``es.api.services``,
+    EP-01 and EP-07); without them those endpoints answer 503 ``service-unavailable``."""
     install_log_context()
     problems = registry_violations(registry)
     if problems:
@@ -493,7 +499,7 @@ def create_app(
         clock, versions, registry, chain, matchers=[(_matcher(e.path), e) for e in registry],
         mode=mode, edge=edge, ip_key=ip_key, keys=keys,
         per_ip=per_ip or PerIpLayer(edge.l1b, edge.l2, clock), leaks=LeakGuard(revoker),
-        response_checks=[display_check],
+        response_checks=[display_check], services=services,
     )  # fmt: skip
     chain.install(Step.TRANSPORT, transport_checks(state))
     chain.install(Step.TRANSPORT, state.leaks.detect, first=True)
@@ -561,7 +567,7 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
     """The ``api`` service's application: settings from the environment, ``ip_key`` through the secret-file reader
     (refused at start-up when absent outside ``ES_MODE=test``), and the key store, the leak revoker and step 9's
     ``api_rate`` on a pool of at most ``API_POOL_MAX`` autocommit connections as ``es_api``, opened and closed with the
-    application."""
+    application, and the search services on the same pool (``es.api.services.production_services``)."""
     settings, files = start_inputs(settings, files)
     ip_key = files.require("es-app-keys.ip_key")
     pool: AsyncConnectionPool[Any] = AsyncConnectionPool(
@@ -569,15 +575,19 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
         kwargs={"autocommit": True, "application_name": "es-api"},
     )  # fmt: skip
 
+    services = production_services(pool, settings)
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         await pool.open()
         try:
             yield
         finally:
+            if services.spend is not None:
+                await services.spend.aclose()
             await pool.close()
 
     return create_app(
         keys=PgKeyStore(pool), mode=settings.mode, ip_key=ip_key, revoker=PgRevoker(pool),
-        api_rate=ApiRate(pool, ip_key), lifespan=lifespan,
+        api_rate=ApiRate(pool, ip_key), lifespan=lifespan, services=services,
     )  # fmt: skip

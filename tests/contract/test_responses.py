@@ -14,15 +14,18 @@ import pytest
 
 from es.api.app import create_app
 from es.api.registry import EndpointEntry
-from tests.support.api import client, contract_violations, registered, url
+from tests.support.api import client, contract_violations, db_app, registered, url, valid_params
+from tests.support.database import Database
 
 
 @pytest.mark.parametrize("entry", registered(), ids=lambda e: e.ep_id)
-def test_every_registered_endpoint_answers_inside_its_contract(entry: EndpointEntry) -> None:
-    c = client()  # the response hook validates each response against the document
-    assert c.request(entry.method, url(entry)).status_code == entry.success_status
-    assert c.request(entry.method, url(entry), params={"unknown": "1"}).status_code == 400
-    assert c.request(entry.method, url(entry), headers={"Episteme-Api-Version": "1999-01-01"}).status_code == 400
+def test_every_registered_endpoint_answers_inside_its_contract(entry: EndpointEntry, db: Database) -> None:
+    c = client(db_app(db.dsn))  # the response hook validates each response against the document
+    params = valid_params(entry)
+    assert c.request(entry.method, url(entry), params=params).status_code == entry.success_status
+    assert c.request(entry.method, url(entry), params={**params, "unknown": "1"}).status_code == 400
+    assert c.request(entry.method, url(entry), params=params,
+                     headers={"Episteme-Api-Version": "1999-01-01"}).status_code == 400  # fmt: skip
 
 
 def _versions_body() -> dict[str, Any]:

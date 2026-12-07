@@ -76,6 +76,7 @@ __all__ = [
     "SnapshotView",
     "order",
     "snapshot",
+    "stored_instant",
 ]
 
 type AsyncConn = psycopg.AsyncConnection[Any]
@@ -154,7 +155,7 @@ class SnapshotView:
     snapshot_id: str | None = None
 
 
-def _instant(value: object) -> datetime | None:
+def stored_instant(value: object) -> datetime | None:
     """``instance_state.ingested_through``: an ISO-8601 instant (UTC when it names no offset); anything else is
     absent (§5.6.4: m is then 1)."""
     if not isinstance(value, str):
@@ -178,7 +179,7 @@ async def snapshot(conn: AsyncConn, *, export: bool = False) -> AsyncIterator[Sn
         if row is None:
             raise psycopg.DataError("ingest_clock has no row (0001 inserts it)")
         seq, window_start, ingested, space_id, snapshot_id = row
-        yield SnapshotView(int(seq), window_start, _instant(ingested), space_id, snapshot_id)
+        yield SnapshotView(int(seq), window_start, stored_instant(ingested), space_id, snapshot_id)
     except BaseException:
         await _rollback(conn)
         raise
@@ -388,8 +389,9 @@ class SearchPipeline:
         try:
             async with self.connections.connection() as first:
                 got = await self._retrieve(first, request, prep, embedding)  # steps 4 to 7, then commit
-        except psycopg.Error as exc:
-            raise RetrievalUnavailableError(type(exc).__name__) from exc
+        except psycopg.Error as exc:  # the embedding call was made and billed: it is still metered (step 11)
+            made = embedding.calls if embedding is not None else ()
+            raise RetrievalUnavailableError(type(exc).__name__, calls=made) from exc
         outcome = got.planned  # step 8, no transaction open
         if outcome is None:
             window = [f.representative.document_id for f in got.selection.window]

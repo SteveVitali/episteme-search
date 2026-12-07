@@ -199,6 +199,14 @@ DISPLAY_MEMBERS: Mapping[str, frozenset[str]] = {
             "provenance", "modified_at", "indexed_at", "window_expires_at", "word_count",
         }
     ),
+    # EP-01's hit (M1.6b): DocumentCard & {rank, score} (§1.9.1).
+    "SearchHit": frozenset(
+        {
+            "document_id", "url", "title", "source", "published_at", "published_at_basis", "crawled_at", "authors",
+            "section", "language", "publisher_blurb", "summary", "summary_status", "syndication", "rights",
+            "provenance", "rank", "score",
+        }
+    ),
 }  # fmt: skip
 
 

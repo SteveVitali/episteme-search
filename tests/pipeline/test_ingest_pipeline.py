@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import datetime
 from typing import Any
 
 import pytest
@@ -101,6 +102,10 @@ def test_p1_to_p6_on_the_handoff_file_index_only_the_listed_english_page(
         assert {k: v for k, v in exported.items() if v} == counters
         file_row = (await _rows(db.dsn, "SELECT state::text, resume_offset, size_bytes FROM ingest_files"))[0]
         assert file_row["state"] == "done" and file_row["resume_offset"] == file_row["size_bytes"]
+        # The file finished, so freshness moved to its last WARC-Date (es.ingest.run's hook, REQ-C3-20).
+        through = await _rows(db.dsn, "SELECT value, (SELECT max(crawled_at) FROM documents) AS last "
+                                      "FROM instance_state WHERE key = 'ingested_through'")  # fmt: skip
+        assert len(through) == 1 and datetime.fromisoformat(through[0]["value"]) == through[0]["last"]
 
     run(body())
     logged = [r.getMessage() for r in caplog.records if "done:" in r.getMessage()]
