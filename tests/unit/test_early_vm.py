@@ -87,9 +87,11 @@ class FakeRunner:
         return [c for c in self.commands if c[0] == "gcloud"]
 
 
+MORNING = FakeClock(datetime(2026, 12, 7, 9, 0, tzinfo=UTC))  # synthetic: early in a UTC day
+
+
 def _lifecycle(root: Path, runner: FakeRunner) -> Lifecycle:
-    clock = FakeClock(datetime(2026, 12, 7, 9, 0, tzinfo=UTC))
-    return Lifecycle("synthetic-project", runner=runner, clock=clock, sleep=lambda _: None, root=root)
+    return Lifecycle("synthetic-project", runner=runner, clock=MORNING, sleep=lambda _: None, root=root)
 
 
 @pytest.mark.parametrize(
@@ -169,7 +171,7 @@ def test_a_failed_create_whose_instance_came_up_is_still_deleted(tmp_path: Path)
             raise subprocess.CalledProcessError(1, list(command))
         return out
 
-    life = Lifecycle("synthetic-project", runner=flaky, sleep=lambda _: None, root=_plant(tmp_path))
+    life = Lifecycle("synthetic-project", runner=flaky, sleep=lambda _: None, root=_plant(tmp_path), clock=MORNING)
     with pytest.raises(subprocess.CalledProcessError):
         life.run(tmp_path / "raw")
     assert any("instances delete" in " ".join(c) for c in runner.gcloud())
@@ -184,7 +186,7 @@ def test_a_failed_create_with_no_instance_deletes_nothing(tmp_path: Path) -> Non
             raise subprocess.CalledProcessError(1, list(command))
         return runner(command)
 
-    life = Lifecycle("synthetic-project", runner=refused, sleep=lambda _: None, root=_plant(tmp_path))
+    life = Lifecycle("synthetic-project", runner=refused, sleep=lambda _: None, root=_plant(tmp_path), clock=MORNING)
     with pytest.raises(subprocess.CalledProcessError):
         life.run(tmp_path / "raw")
     assert not any("instances delete" in " ".join(c) for c in runner.gcloud())
@@ -208,7 +210,7 @@ def test_a_dropped_poll_is_retried_and_a_hung_run_ends_in_the_delete(tmp_path: P
             raise subprocess.CalledProcessError(255, list(command))
         return runner(command)
 
-    life = Lifecycle("synthetic-project", runner=dropping, sleep=lambda _: None, root=_plant(tmp_path))
+    life = Lifecycle("synthetic-project", runner=dropping, sleep=lambda _: None, root=_plant(tmp_path), clock=MORNING)
     assert life.run(tmp_path / "raw")["deleted"] is True
 
     hung = FakeRunner()
@@ -229,7 +231,9 @@ def test_a_failed_delete_is_retried_then_names_the_instance(tmp_path: Path, caps
             raise subprocess.CalledProcessError(1, list(command))
         return runner(command)
 
-    life = Lifecycle("synthetic-project", runner=undeletable, sleep=lambda _: None, root=_plant(tmp_path))
+    life = Lifecycle(
+        "synthetic-project", runner=undeletable, sleep=lambda _: None, root=_plant(tmp_path), clock=MORNING
+    )
     with pytest.raises(subprocess.CalledProcessError):
         life.run(tmp_path / "raw")
     assert sum("delete" in c for c in runner.commands) == early_vm.DELETE_TRIES
@@ -283,7 +287,7 @@ def test_an_ssh_failure_still_deletes_the_vm(tmp_path: Path) -> None:
             raise subprocess.CalledProcessError(1, list(command))
         return runner(command)
 
-    life = Lifecycle("synthetic-project", runner=failing, sleep=lambda _: None, root=_plant(tmp_path))
+    life = Lifecycle("synthetic-project", runner=failing, sleep=lambda _: None, root=_plant(tmp_path), clock=MORNING)
     with pytest.raises(subprocess.CalledProcessError):
         life.run(tmp_path / "raw")
     assert life.record["deleted"] is True
@@ -310,3 +314,94 @@ def test_the_remote_script_runs_the_production_database_settings_and_no_key() ->
     assert "docker/db/Dockerfile" in script and "migrate_and_gate" in script
     assert "--documents 1060000 --seed 1" in script and "drop_caches" in script
     assert not any(word in script.lower() for word in ("api_key", "secret", "token", "password"))
+
+
+# ---- M1.11a deliverable 5 and AC-6: the leave's cap, its expiry, the UTC day, no overwrite ----------------------
+
+
+def _record(root: Path, name: str, **fields: Any) -> Path:
+    path = root / "eval" / "results" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(fields), encoding="utf-8")
+    return path
+
+
+def test_the_gate_reads_m1_11as_gate_status_and_the_leave() -> None:
+    assert TICKET.startswith("docs/tickets/26b_M1.11a__") and early_vm.LEAVE_RUNS == 2
+    assert early_vm.LEAVE_AT == "2026-12-07T17:34:54Z"  # GATE DECISIONS, the pre-authorization's row
+
+
+def test_a_third_vm_under_the_leave_is_refused_before_any_command(tmp_path: Path) -> None:
+    root = _plant(tmp_path)
+    _record(root, "early-vm-2026-12-07.json", started_at="2026-12-07T16:05:00Z", created_at="2026-12-07T16:05:21Z")
+    _record(root, "early-vm-2026-12-08.json", started_at="2026-12-08T01:00:00Z", created_at="2026-12-08T01:00:20Z")
+    assert gate_problems(root) == []  # one VM before the leave, one under it
+    _record(root, "early-vm-2026-12-08-2.json", started_at="2026-12-08T09:00:00Z", deleted_at="2026-12-08T09:01:00Z")
+    assert any("allows 2 VMs and 2 were created" in p for p in gate_problems(root))
+    runner = FakeRunner()
+    with pytest.raises(GateError, match="allows 2 VMs"):
+        _lifecycle(root, runner).run(tmp_path / "raw")
+    assert runner.commands == []
+
+
+def test_a_committed_vm_report_after_the_leave_expires_it(tmp_path: Path) -> None:
+    root = _plant(tmp_path)
+    reports = root / "eval" / "reports"
+    reports.mkdir(parents=True)
+    local = {"vm": {"class": "local Compose stack (not the VM class)"}}
+    (reports / "early-vm-2026-12-08.json").write_text(json.dumps(local), encoding="utf-8")
+    before = {"vm": {"class": "e2-standard-2", "created_at": "2026-12-07T16:05:21Z"}}
+    (reports / "early-vm-2026-12-07.json").write_text(json.dumps(before), encoding="utf-8")
+    assert gate_problems(root) == []  # a local report, and a VM report from before the leave
+    after = {"vm": {"class": "e2-standard-2", "created_at": "2026-12-08T01:00:20Z"}}
+    (reports / "early-vm-2026-12-08-2.json").write_text(json.dumps(after), encoding="utf-8")
+    assert any("expired" in p for p in gate_problems(root))
+
+
+@pytest.mark.parametrize(("hour", "minute", "refused"), [(9, 0, False), (16, 59, False), (17, 1, True), (23, 0, True)])
+def test_a_vm_too_late_in_the_utc_day_is_refused(tmp_path: Path, hour: int, minute: int, refused: bool) -> None:
+    """DEADLINE_S (6 h) plus DAY_MARGIN_S (1 h) must remain before midnight UTC: no VM outlives its creation day."""
+    assert early_vm.DEADLINE_S + early_vm.DAY_MARGIN_S == 7 * 3600
+    root = _plant(tmp_path)
+    now = datetime(2026, 12, 8, hour, minute, tzinfo=UTC)
+    assert bool(gate_problems(root, now)) is refused
+    if refused:
+        runner = FakeRunner()
+        life = Lifecycle("synthetic-project", runner=runner, clock=FakeClock(now), sleep=lambda _: None, root=root)
+        with pytest.raises(GateError, match="outlive its creation day"):
+            life.run(tmp_path / "raw")
+        assert runner.commands == []
+
+
+def test_no_record_or_report_is_ever_replaced(tmp_path: Path) -> None:
+    results = tmp_path / "eval" / "results"
+    assert early_vm.free_stem(results, "2026-12-08", (".json",)).name == "early-vm-2026-12-08"
+    _record(tmp_path, "early-vm-2026-12-08.json", deleted=True)
+    _record(tmp_path, "early-vm-2026-12-08-2.json", deleted=True)
+    assert early_vm.free_stem(results, "2026-12-08", (".json",)).name == "early-vm-2026-12-08-3"
+    reports = tmp_path / "eval" / "reports"
+    reports.mkdir(parents=True)
+    (reports / "early-vm-2026-12-08.md").write_text("earlier", encoding="utf-8")  # one file of the pair is enough
+    assert early_vm.free_stem(reports, "2026-12-08", (".json", ".md")).name == "early-vm-2026-12-08-2"
+    with pytest.raises(FileExistsError):
+        early_vm.write_new(reports / "early-vm-2026-12-08.md", "later")
+    assert (reports / "early-vm-2026-12-08.md").read_text(encoding="utf-8") == "earlier"
+
+
+def test_the_command_keeps_the_earlier_record_and_writes_the_next_name(tmp_path: Path) -> None:
+    clock = FakeClock(datetime(2026, 12, 7, 9, 0, tzinfo=UTC))
+    root = _plant(tmp_path)
+    earlier = _record(root, "early-vm-2026-12-07.json", started_at="2026-12-07T08:00:00Z", deleted=True)
+    text = earlier.read_text(encoding="utf-8")
+    with pytest.raises(RuntimeError, match="remote run exited 1"):
+        early_vm.command(_args(), clock, sleep=lambda _: None, root=root, runner=FakeRunner(remote_status="1"))
+    assert earlier.read_text(encoding="utf-8") == text
+    kept = json.loads((root / "eval" / "results" / "early-vm-2026-12-07-2.json").read_text(encoding="utf-8"))
+    assert kept["deleted"] is True and "commit" in kept  # the archived commit is recorded
+
+
+def test_the_vm_is_labelled_with_this_ticket(tmp_path: Path) -> None:
+    runner = FakeRunner()
+    _lifecycle(_plant(tmp_path), runner).run(tmp_path / "raw")
+    create = next(" ".join(c) for c in runner.gcloud() if "instances create" in " ".join(c))
+    assert "ticket=m1-11a" in create

@@ -12,16 +12,22 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import numpy as np
+import psycopg
 import pytest
 from es_eval import bench
 from es_eval.synthetic import CHUNK, FUNCTION_WORDS, Corpus, corpus_hash, load, vocabulary
+from psycopg.conninfo import make_conninfo
 
 from es.ingest.texts import TSVECTOR_SQL, DocumentText, lexical_parts
+from es.search import pipeline
+from es.search.lexical import SqlLexicalRetriever, level_sql
 from tests.support.database import Database
 from tests.support.search import scalar
 
 CORPUS = Corpus(documents=CHUNK + 1_200, seed=3)
-ANCHOR = datetime(2026, 12, 7, 12, 0, tzinfo=UTC)  # synthetic: the instant the ages count back from
+# the instant the ages count back from: now, since the search window is the database clock's (90 days), so a fixed
+# date would empty the window as the calendar moves on (the corpus hash does not depend on it)
+ANCHOR = datetime.now(UTC).replace(microsecond=0)
 
 
 @pytest.fixture
@@ -118,7 +124,7 @@ def test_the_parallel_row_runs_the_legs_at_once_on_two_connections(db: Database,
         seen[name + "_snapshot"] = (await (await conn.execute("SELECT pg_current_snapshot()::text")).fetchone())[0]
         await asyncio.sleep(0.1)
 
-    async def run() -> tuple[float, float]:
+    async def run() -> tuple[bench.Timed, bench.Timed]:
         async with await bench._conn(db.dsn_as("es_api")) as conn, await bench._conn(db.dsn_as("es_api")) as second:
             legs = bench._Legs(conn, second)
             legs.lexical.retrieve = lambda c, *_: leg("lexical", c)  # type: ignore[method-assign,assignment]
@@ -131,4 +137,111 @@ def test_the_parallel_row_runs_the_legs_at_once_on_two_connections(db: Database,
             return together, apart
 
     together, apart = asyncio.run(run())
-    assert 100 <= together < 180 and apart >= 200
+    assert together.outcome == apart.outcome == "ok"
+    assert 100 <= together.ms < 180 and apart.ms >= 200
+
+
+def test_the_parallel_row_runs_the_products_leg_runner(db: Database, loaded: Any, monkeypatch: Any) -> None:
+    """M1.11a AC-3: the row measures what a request does, through ``es.search.pipeline.parallel_legs`` (its import,
+    its early end of the second transaction, its wait in a statement), never an import-gather-commit of its own."""
+    calls: list[str] = []
+    real = pipeline.parallel_legs
+
+    async def spy(first: Any, second: Any, snapshot_id: str, lexical: Any, dense: Any) -> Any:
+        calls.append(snapshot_id)
+        return await real(first, second, snapshot_id, lexical, dense)
+
+    monkeypatch.setattr(bench, "parallel_legs", spy)
+
+    async def run() -> bench.Timed:
+        async with await bench._conn(db.dsn_as("es_api")) as conn, await bench._conn(db.dsn_as("es_api")) as second:
+            timed = await bench._Legs(conn, second).both(CORPUS.queries(1, 1)[0], parallel=True)
+            assert second.info.transaction_status == conn.info.transaction_status == psycopg.pq.TransactionStatus.IDLE
+            return timed
+
+    assert asyncio.run(run()).outcome == "ok" and len(calls) == 1
+
+
+class Faults:
+    """Chosen requests fail as a real run's could (M1.11a AC-1): a statement timeout raised by the server in the lexical
+    leg (a ``QueryCanceled`` directly in the leg rows, wrapped in ``RetrievalUnavailableError`` by the pipeline rows),
+    a connection the server ends (``pg_terminate_backend`` of the leg's own session), and, in the pipeline rows, a
+    query the recorded fake cannot embed, which the pipeline serves ``lexical`` instead of ``hybrid``."""
+
+    def __init__(self, timeout: str, ended: str) -> None:
+        self.timeout, self.ended = timeout, ended
+        self.real = SqlLexicalRetriever.retrieve
+
+    async def retrieve(self, retriever: Any, conn: Any, q: str, filters: Any) -> Any:
+        if q == self.timeout:
+            await conn.execute("SET LOCAL statement_timeout = 50")
+            await conn.execute("SELECT pg_sleep(1)")
+        if q == self.ended:
+            await conn.execute("SELECT pg_terminate_backend(pg_backend_pid())")
+        return await self.real(retriever, conn, q, filters)
+
+
+def test_measure_records_every_failure_as_an_outcome_and_replaces_an_ended_connection(
+    db: Database, loaded: Any, monkeypatch: Any
+) -> None:
+    """Every row completes; each request is classified by its cause and counted with its share; the percentiles are
+    given over the ok requests and over all; the ended connection is replaced, so the requests after it are ok; the
+    report's JSON and Markdown carry the counts and the recommendations name the rows."""
+    one = CORPUS.queries(1, 4)
+    faults = Faults(timeout=one[0].text, ended=one[1].text)
+
+    async def faulty(retriever: Any, *args: Any) -> Any:
+        return await faults.retrieve(retriever, *args)
+
+    monkeypatch.setattr(SqlLexicalRetriever, "retrieve", faulty)
+    unembedded = CORPUS.queries(3, 4)[2].text
+    real_replay = bench._replay
+
+    def replay(queries: Any) -> Any:  # the recorded fake lacks one query: the pipeline serves it lexical
+        return real_replay([q for q in queries if q.text != unembedded])
+
+    monkeypatch.setattr(bench, "_replay", replay)
+    measured = asyncio.run(
+        bench.measure(db.dsn_as("es_api"), db.dsn, CORPUS, per_class=4, cold=2, evict=None, log=lambda _: None)
+    )
+    rows = {(r["name"], r["pass"]): r for r in measured["rows"]}
+    for pass_no in (1, 2):
+        lexical = rows[("lexical leg, 1-keyword", pass_no)]
+        assert lexical["outcomes"] == {"ok": 2, "timeout": 1, "unavailable": 1, "refused": 0}
+        assert lexical["causes"] == {"AdminShutdown": 1, "QueryCanceled": 1}
+        assert lexical["shares"]["timeout"] == 0.25 and lexical["p95_ms"] is not None
+        assert lexical["p95_all_ms"] >= lexical["p95_ms"]
+        assert rows[("lexical leg, 2-keyword", pass_no)]["outcomes"]["ok"] == 4  # after the ended connection
+        parallel = rows[("both legs in parallel", pass_no)]
+        assert parallel["outcomes"] == {"ok": 10, "timeout": 1, "unavailable": 1, "refused": 0}
+        for spare in ("second connection free", "no free connection"):
+            hybrid = rows[(f"hybrid steps 2-9, {spare}", pass_no)]
+            assert hybrid["outcomes"] == {"ok": 9, "timeout": 1, "unavailable": 1, "refused": 1}
+            assert hybrid["causes"] == {"AdminShutdown": 1, "NotServed": 1, "QueryCanceled": 1}
+    assert measured["replaced_connections"] >= 2  # the leg rows' first connection, at least once a pass
+    assert {k: len(v) for k, v in measured["matched"].items()} == {"1": 2, "2": 4, "3": 4}
+    assert len(measured["plans"]) >= 2 and all(p["outcome"] in bench.OUTCOMES for p in measured["plans"])
+    report = bench.build_report("2026-12-08", {"class": "test"}, {"documents": CORPUS.documents}, measured)
+    named = {(r["row"], r["pass"]) for r in report["recommendations"]["non_ok"]}
+    assert ("lexical leg, 1-keyword", 1) in named and ("hybrid steps 2-9, no free connection", 2) in named
+    markdown = bench.render_markdown(
+        report | {"corpus": {"documents": CORPUS.documents, "seed": 3, "corpus_hash": loaded.corpus_hash}}
+    )
+    assert "| lexical leg, 1-keyword | 1 | 4 | 2 / 1 / 1 / 0 |" in markdown
+
+
+def test_a_plan_that_outlives_the_statement_timeout_still_records_its_shape(
+    db: Database, loaded: Any, monkeypatch: Any
+) -> None:
+    """The VM's capture runs as ``es_api``, whose statement timeout cancels an ``EXPLAIN ANALYZE`` of a level that
+    runs past it; the plan chosen is then read with a plain ``EXPLAIN``, which does not execute it."""
+    real = level_sql
+
+    def slow(*args: Any, **kwargs: Any) -> str:  # 2 s when executed, nothing when only planned
+        return real(*args, **kwargs).replace("WHERE tsv @@", "WHERE (SELECT true FROM pg_sleep(2)) AND tsv @@", 1)
+
+    monkeypatch.setattr(bench, "level_sql", slow)
+    dsn = make_conninfo(db.dsn_as("es_api"), options="-c statement_timeout=1000")
+    [plan] = asyncio.run(bench._plans(dsn, [CORPUS.queries(1, 1)[0].text]))
+    assert plan["outcome"] == "timeout" and plan["cause"] == "QueryCanceled"
+    assert "Bitmap Index Scan:search_text_tsv" in plan["scans"]
