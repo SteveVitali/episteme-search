@@ -19,8 +19,8 @@
 
 ## Checklist
 <!-- tick with `date -u +%F` + evidence pointer (readout line) when done; never ticked by an agent on its own -->
-- [ ] The GCP project of H8 is created now, early (§11.8 H20).
-- [ ] Leave to create one e2-standard-2 VM and its disk, and to delete them the same day, under the operator's own login (§11.8 H20; §11.4.6; Part 05 §5.12.2). About $2 to $4, once, at build time (§11.8).
+- [x] 2026-12-07 (readout HUMAN-H20; GATE DECISIONS 2026-12-07T08:10:34Z, operator-performed) The GCP project of H8 is created now, early (§11.8 H20).
+- [x] 2026-12-07 (readout HUMAN-H20; GATE DECISIONS 2026-12-07T07:34:25Z, "Yes, approved") Leave to create one e2-standard-2 VM and its disk, and to delete them the same day, under the operator's own login (§11.8 H20; §11.4.6; Part 05 §5.12.2). About $2 to $4, once, at build time (§11.8).
 - [ ] After M1.11's run: the VM and its disk deleted the same day they were created, recorded in the readout.
 
 ## Exit criterion

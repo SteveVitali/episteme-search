@@ -20,3 +20,9 @@ What the operator does, for M1.11 to run: (1) create the GCP project of H8 now, 
 <!-- agent-drafted:end -->
 
 ## Signature
+Item 1 evidence: operator-performed. The operator ran `gcloud projects create episteme-search-prod --name=episteme-search` and `gcloud billing projects link` under their own login, in chat; read back 2026-12-07T08:10:34Z: project `episteme-search-prod` ACTIVE, created 2026-12-07T08:10:06Z, billingEnabled true. Layer: live (read by the recording session; the billing account id is deliberately not recorded). This project is H8's too.
+Operator decision (verbatim, received 2026-12-07T07:34:25Z via chat), item 1, answering which GCP project episteme-search uses: "New dedicated project (Recommended)"
+Operator decision (verbatim, received 2026-12-07T07:34:25Z via chat), item 2, answering whether M1.11 may create one e2-standard-2 VM and its disk in that project with the operator's gcloud login on the build machine and delete both the same day (about $2 to $4, once): "Yes, approved"
+GATE DECISIONS rows: 2026-12-07T07:34:25Z | H20 (items 1 and 2); 2026-12-07T08:10:34Z | H20 (item 1, project created)
+Items 1 and 2 met 2026-12-07; M1.11 may run. Item 3 (the VM and its disk deleted the same day) stays open until M1.11 records the deletion here, before GATE-G1; Status stays PENDING until then.
+Items 1 and 2 signed by: the operator, in the words above. Recorded 2026-12-07T08:12:16Z by claude-code/claude-opus-5-5/headless, which does not sign.
