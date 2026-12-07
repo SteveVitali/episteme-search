@@ -29,6 +29,7 @@ def enum_labels(name: str) -> list[str]:
         (rights.AiInput, "ai_input_value"),
         (rights.AiInputBasis, "ai_input_basis"),
         (rights.RightsClass, "rights_class"),
+        (rights.SuppressionScope, "supp_scope"),
         (rights.SuppressionEffect, "supp_effect"),
         (rights.SuppressionBasis, "supp_basis"),
         (OutletScope, "outlet_scope"),

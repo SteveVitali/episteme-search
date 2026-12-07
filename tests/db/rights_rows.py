@@ -19,13 +19,16 @@ from tests.conftest import TEST_EPOCH
 type Conn = psycopg.Connection[Any]
 
 
-def store_document(conn: Conn, outlet_domain: str, record: RightsRecord, key: str, *, summary: bool = True) -> UUID:
+def store_document(
+    conn: Conn, outlet_domain: str, record: RightsRecord, key: str, *, summary: bool = True, url_key: str | None = None
+) -> UUID:
     """Insert one live document of ``outlet_domain`` with ``record``'s rights columns, its two search rows (listable)
-    and, when ``summary``, a ready summary. Returns the document id."""
+    and, when ``summary``, a ready summary. ``url_key`` defaults to ``<outlet_domain>/<key>``. Returns the document
+    id."""
     vids = [ensure_version_sync(conn, c, "test-1") for c in ("url_canon", "extraction")]
     seq = conn.execute("UPDATE ingest_clock SET seq = seq + 1 RETURNING seq").fetchone()
     assert seq is not None
-    url_key = f"{outlet_domain}/{key}"
+    url_key = url_key or f"{outlet_domain}/{key}"
     doc_id = ids.document_id(url_key, TEST_EPOCH)
     cols = record.columns()
     conn.execute(

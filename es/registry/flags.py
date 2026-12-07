@@ -26,21 +26,12 @@ from uuid import UUID
 import psycopg
 from psycopg import sql
 from psycopg.rows import dict_row
-from psycopg.types.json import Jsonb
 
 from es.db.audit import write_audit
 from es.db.rights_lock import take_rights_lock
+from es.db.suppressions import fresh_records, write_records
 from es.db.versions import ensure_version
-from es.domain.rights import AiInput, SuppressionEffect
-from es.ingest.rights import (
-    RIGHTS_COMPONENT,
-    RIGHTS_VERSION,
-    ActiveSuppression,
-    OutletRights,
-    record_from_columns,
-    resolve,
-)
-from es.ingest.write import ACTIVE_SUPPRESSIONS
+from es.ingest.rights import RIGHTS_COMPONENT, RIGHTS_VERSION, OutletRights
 from es.registry.loader import outlet_rights_from_row, reresolve_outlet
 
 __all__ = ["OUTLET_FLAGS", "FlagError", "FlagResult", "set_outlet_flag"]
@@ -73,21 +64,6 @@ SELECT document_id, url_key, url_key_hash, content_class::text AS content_class,
        rights_signals, registry_version, rights_vid
   FROM documents WHERE outlet_id = %s ORDER BY document_id FOR UPDATE
 """
-_REWRITE = """
-UPDATE documents SET content_class = %(content_class)s::content_class,
-       teaser_reason = %(teaser_reason)s::teaser_reason, ai_input = %(ai_input)s::ai_input_value,
-       ai_input_basis = %(ai_input_basis)s::ai_input_basis, blurb_allowed = %(blurb_allowed)s,
-       blurb_max_chars = %(blurb_max_chars)s, rights_signals = %(rights_signals)s,
-       registry_version = %(registry_version)s, rights_vid = %(rights_vid)s
- WHERE document_id = %(document_id)s
-"""
-
-
-async def _suppressions(conn: AsyncConn, doc: dict[str, Any]) -> list[ActiveSuppression]:
-    host, _, path = doc["url_key"].partition("/")
-    params = {"hash": doc["url_key_hash"], "id": doc["document_id"], "host": host, "path": "/" + path}
-    rows = await (await conn.execute(ACTIVE_SUPPRESSIONS, params)).fetchall()
-    return [ActiveSuppression(SuppressionEffect(effect), sid) for sid, effect in rows]
 
 
 async def _resolve_afresh(conn: AsyncConn, outlet: OutletRights, outlet_id: UUID, rights_vid: int) -> tuple[int, int]:
@@ -97,22 +73,8 @@ async def _resolve_afresh(conn: AsyncConn, outlet: OutletRights, outlet_id: UUID
     (documents re-resolved, summaries deleted)."""
     async with conn.cursor(row_factory=dict_row) as cur:
         docs = await (await cur.execute(_DOCUMENTS, [outlet_id])).fetchall()
-    denied = []
-    for doc in docs:
-        stored = record_from_columns(doc)
-        fresh = resolve(
-            outlet, stored.rights_signals, rights_vid=rights_vid, suppressions=await _suppressions(conn, doc),
-            blurb_max_chars=stored.blurb_max_chars,
-        )  # fmt: skip
-        cols = fresh.columns()
-        cols["rights_signals"] = Jsonb(cols["rights_signals"])
-        await conn.execute(_REWRITE, cols | {"document_id": doc["document_id"]})
-        if fresh.ai_input is AiInput.DENY:
-            denied.append(doc["document_id"])
-    if docs:
-        await conn.execute("SELECT sync_search_rows(%s)", [[d["document_id"] for d in docs]])
-    deleted = await conn.execute("DELETE FROM summaries WHERE document_id = ANY (%s)", [denied]) if denied else None
-    return len(docs), (deleted.rowcount if deleted is not None else 0)
+    records = await fresh_records(conn, docs, lambda _doc: outlet, rights_vid)
+    return len(docs), await write_records(conn, records)
 
 
 async def set_outlet_flag(conn: AsyncConn, domain: str, flag: str, on: bool, *, actor: str, reason: str) -> FlagResult:

@@ -5,8 +5,10 @@
 (M0.7's ``sketch_text``: the transient body, or title plus description for a guard-failed or bodiless capture).
 ``write_batch`` is §4.13's batch transaction, in its order:
 
-1. the fence (the caller's ``FencedStep``); the rights lock **shared**, then the outlets' flags and the active
-   suppressions re-read, so P2 and P3 decide on what they say now;
+1. the fence (the caller's ``FencedStep``); the rights lock, then the outlets' flags and the active suppressions
+   re-read, so P2 and P3 decide on what they say now. The lock is **shared**, or **exclusive** when the batch may write
+   a suppression (§2.8: such a transaction takes it exclusively, first): it carries a tombstone, or a capture whose own
+   signals say ``search=no`` or ``index=no`` (M1.7b; ADR-022);
 2. the clock (§3.4's one order: fence, rights, clock, rows), ``n`` values for the stored live or pending documents
    the batch may republish (an upper bound; unused values are allowed); taken even for 0, so ladders run one at a
    time;
@@ -16,12 +18,17 @@
    document (§3.5.1's first transition: ``documents``, ``document_texts`` for full text only, ``search_text``,
    ``search_docs`` unlisted), then P4's ladder; a stored one is rung 0 (M0.7's classifier; a later material capture
    replaces text, fields, fingerprints, ``origin_*`` and ``crawled_at``, rebuilds ``search_text``, deletes the summary
-   and clears the vector), or the §3.3 merge when an Episteme observation meets a CC-NEWS document;
+   and clears the vector), or the §3.3 merge when an Episteme observation meets a CC-NEWS document. A stored document
+   whose capture opts out of the index gets §2.8's automatic ``remove`` (basis ``signal_optout``, actor
+   ``system:ingest``), and a tombstone (§4.2) a ``remove`` with the source's stated basis, both through
+   ``es.db.suppressions.write_suppression``, in source order with the observations;
 4. ``embed`` jobs for the documents that need a vector, at most 128 each, in ``first_seen_at`` order; the counters
    added to the file's (never replaced); the resume offset; at the unit's end the state and its cursor.
 
 Rights never loosen: a stored record and a new one combine through ``rights.merge``. Nothing here logs a body, and no
-HTML or WARC byte reaches the database (the adapter hands over text; §4.11).
+HTML or WARC byte reaches the database (the adapter hands over text; §4.11). A single-record unit (put-back, §4.11)
+applies its one record whatever the file's resume point, keeps the document id it names, and leaves the file's row,
+counters and cursor as they are.
 """
 
 from __future__ import annotations
@@ -42,11 +49,20 @@ from es import ids
 from es.config.dedup import DedupConfig
 from es.db.dedup import LadderDocument, recapture_reference, register_dedup_vid, run_ladder
 from es.db.rights_lock import take_rights_lock
+from es.db.suppressions import (
+    ACTIVE,
+    ACTIVE_SUPPRESSIONS,
+    SYSTEM_INGEST,
+    Scope,
+    Suppression,
+    active_suppressions,
+    write_suppression,
+)
 from es.db.versions import ensure_version
 from es.domain.observation import Observation, Tombstone
-from es.domain.rights import AiInput, ContentClass, SuppressionEffect
+from es.domain.rights import AiInput, ContentClass, SuppressionBasis, SuppressionEffect
 from es.extract.client import register_extraction_vid
-from es.ingest.admission import Candidate, WindowBounds, first_failure, window_bounds
+from es.ingest.admission import Candidate, Reason, WindowBounds, first_failure, window_bounds
 from es.ingest.canon import CanonError, Identity, UrlCanonicalizer, register_url_canon_vid
 from es.ingest.counters import Counts
 from es.ingest.dedup import Fingerprints, RecaptureAction, classify_recapture, fingerprints, sketch_text
@@ -59,6 +75,7 @@ from es.ingest.rights import (
     RightsRecord,
     adapter_signals,
     merge,
+    page_index_optout,
     record_from_columns,
     resolve,
 )
@@ -74,6 +91,8 @@ __all__ = [
     "ACTIVE_SUPPRESSIONS",
     "EMBED_BATCH",
     "REKEYED_METRIC",
+    "TOMBSTONE_METRIC",
+    "TOMBSTONE_REASON",
     "BatchResult",
     "Outlet",
     "Pipeline",
@@ -92,6 +111,9 @@ EMBED_BATCH = 128  # §4.12: embed jobs of 128 documents at most
 EPISTEME_EXTRACTION = "episteme-supplied/1"  # adapter 2's text is Episteme's extraction, recorded under this version
 REKEYED_METRIC = "episteme_url_key_changed"
 METRICS.declare(REKEYED_METRIC, "Episteme observations set aside: their id is stored under another url_key (D-M0.8-4)")
+TOMBSTONE_METRIC = "tombstones_applied"
+METRICS.declare(TOMBSTONE_METRIC, "source tombstones written as remove suppressions (Part 04 §4.2)")
+UNSUPPRESSED_EVENT = "ingest_optout_unsuppressed"
 
 
 @dataclass
@@ -126,13 +148,16 @@ class Pipeline:
 @dataclass(frozen=True)
 class Unit:
     """The unit a batch belongs to: its ``ingest_files`` row (both adapters keep one), adapter, scope, the cursor its
-    last batch commits and the priority its ``embed`` jobs inherit (§4.2)."""
+    last batch commits and the priority its ``embed`` jobs inherit (§4.2). ``single_record`` is put-back's one record
+    (§4.11), which may carry the ``document_id`` the removed document had."""
 
     file_id: int
     adapter_id: int
     scope: str
     cursor_after: Mapping[str, Any]
     priority: int = 100
+    single_record: bool = False
+    document_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -175,18 +200,6 @@ _OUTLETS = """
 SELECT o.*, v.loaded_at FROM outlets o JOIN outlet_registry_versions v USING (registry_version)
 """
 
-# The active suppressions covering one document (§2.8 "active"); `es.registry.flags` re-reads them the same way.
-ACTIVE_SUPPRESSIONS = """
-SELECT s.suppression_id::text AS suppression_id, s.effect::text AS effect FROM suppressions s
- WHERE NOT s.is_lift AND s.effective_at <= now()
-   AND NOT EXISTS (SELECT 1 FROM suppressions l WHERE l.is_lift AND s.suppression_id = ANY (l.lifts)
-                                                 AND l.effective_at <= now())
-   AND ((s.scope IN ('document', 'url_key') AND s.scope_hash = %(hash)s)
-        OR (s.scope = 'document' AND s.scope_document_id = %(id)s)
-        OR (s.scope = 'host' AND s.scope_host = %(host)s)
-        OR (s.scope = 'host_prefix' AND s.scope_host = %(host)s AND starts_with(%(path)s, s.scope_path_prefix)))
-"""
-
 _STORED = """
 SELECT document_id, adapter_id, status::text AS status, origin_file_id, origin_offset, origin_version, crawled_at,
        first_seen_at, syndication_group_id, is_group_canonical, content_class::text AS content_class,
@@ -216,11 +229,8 @@ async def read_outlets(conn: AsyncConn) -> dict[str, Outlet]:
 
 
 async def _suppressions(conn: AsyncConn, p: Prepared, document_id: UUID | None) -> list[ActiveSuppression]:
-    key = p.identity.canonical.url_key
-    host, _, path = key.partition("/")
-    params = {"hash": p.identity.canonical.url_key_hash, "id": document_id, "host": host, "path": "/" + path}
-    rows = await (await conn.execute(ACTIVE_SUPPRESSIONS, params)).fetchall()
-    return [ActiveSuppression(SuppressionEffect(effect), sid) for sid, effect in rows]
+    canon = p.identity.canonical
+    return await active_suppressions(conn, canon.url_key, canon.url_key_hash, document_id)
 
 
 def _outlet_for(
@@ -309,6 +319,7 @@ class _Batch:
     result: BatchResult
     rights_vid: int
     extraction_vid: int
+    exclusive: bool = False  # the rights lock is held exclusively: the batch may write a suppression
     needs_vector: list[UUID] = field(default_factory=list)
     republish: list[UUID] = field(default_factory=list)
 
@@ -412,8 +423,14 @@ async def _apply(batch: _Batch, p: Prepared) -> None:
     suppressions = await _suppressions(conn, p, stored_id or obs.supplied_document_id)
     candidate = Candidate(obs, outlet.rights, obs.published_at or obs.crawled_at, suppressions)
     reason = first_failure(candidate, batch.bounds)
-    if reason is not None:  # a stored document's search=no or tombstone removal is M1.7b's (D-M0.8-1)
+    if reason is not None:
         counts.add({reason.value: 1})
+        opted_out = reason is Reason.INDEX_NO or page_index_optout(obs.page_signals) is not None
+        removed = any(x.effect is SuppressionEffect.REMOVE for x in suppressions)
+        if stored is not None and opted_out and not removed:
+            # §2.8 "Automatic rows": the signal was observed on a capture of a stored document, whichever check the
+            # capture failed first (REQ-B2-12: purged within 24 h of the signal being observed).
+            await _optout(batch, stored["document_id"])
         return
     signals = [*obs.page_signals, *adapter_signals(obs.supplied_rights)]
     record = resolve(
@@ -431,6 +448,68 @@ async def _apply(batch: _Batch, p: Prepared) -> None:
         await _merge(batch, p, record, outlet, stored)
     else:
         await _recapture(batch, p, record, outlet, stored)
+
+
+async def _optout(batch: _Batch, document_id: UUID) -> None:
+    """§2.8 "Automatic rows": ``search=no`` or ``index=no`` seen on a capture of a stored document (check 5 passed, so
+    no active ``remove`` covers it) writes a ``remove``, basis ``signal_optout``, actor ``system:ingest``. A batch holds
+    the lock exclusively when a capture's own signals opt out; an outlet's opt-out was applied by the registry load that
+    set it (a host-scope row, ``es.registry.loader``), so a stored document it leaves uncovered here is an alert."""
+    if not batch.exclusive:
+        log.error(
+            "ALERT %s: stored document %s opted out by its outlet, no remove row", UNSUPPRESSED_EVENT, document_id
+        )
+        return
+    request = Suppression(
+        Scope.document(document_id), SuppressionEffect.REMOVE, SuppressionBasis.SIGNAL_OPTOUT, SYSTEM_INGEST,
+        reason="Content-Signal search=no or index=no on a capture",
+    )  # fmt: skip
+    await write_suppression(batch.conn, request)
+
+
+def tombstone_basis(reason: str) -> SuppressionBasis:
+    """§4.2: a tombstone's ``remove`` carries Episteme's stated basis; a reason that is not one of 0001's bases is
+    recorded as ``policy`` (the row still removes; the source's text is not stored, §2.8)."""
+    try:
+        return SuppressionBasis(reason.strip().lower())
+    except ValueError:
+        return SuppressionBasis.POLICY
+
+
+TOMBSTONE_REASON = "source tombstone"
+# The source's own active row for this key: only that makes a tombstone a redelivery. Another row covering the document
+# (an operator's, a host's) may be lifted later, and the source's demand must outlive it.
+_TOMBSTONED = f"""
+SELECT EXISTS (SELECT 1 FROM suppressions s WHERE {ACTIVE} AND s.effect = 'remove'
+                 AND s.scope IN ('document', 'url_key') AND s.scope_hash = %s AND s.actor = %s AND s.reason = %s)
+"""  # noqa: S608 -- ACTIVE is a constant fragment
+
+
+async def _tombstone(batch: _Batch, tombstone: Tombstone) -> None:
+    """§4.2 "Tombstones": a ``remove`` of the stored document (document scope), or of its ``url_key`` when it is not
+    stored, so a later capture is refused; nothing when the source's own row for the key is active (a redelivery)."""
+    conn = batch.conn
+    key_hash = ids.url_key_hash(tombstone.url_key) if tombstone.url_key else None
+    row = await (
+        await conn.execute(
+            "SELECT document_id, url_key, url_key_hash FROM documents WHERE document_id = %s OR url_key_hash = %s "
+            "ORDER BY document_id = %s DESC LIMIT 1 FOR UPDATE",
+            [tombstone.document_id, key_hash, tombstone.document_id],
+        )
+    ).fetchone()
+    if row is not None:
+        scope, key_hash = Scope.document(row[0]), bytes(row[2])
+    elif tombstone.url_key and key_hash is not None:
+        scope = Scope.url(tombstone.url_key)
+    else:
+        log.warning("tombstone of unknown document %s without a url_key: nothing to suppress", tombstone.document_id)
+        return
+    tombstoned = await (await conn.execute(_TOMBSTONED, [key_hash, SYSTEM_INGEST, TOMBSTONE_REASON])).fetchone()
+    if tombstoned and tombstoned[0]:  # this source's own row: the tombstone delivered again
+        return
+    basis = tombstone_basis(tombstone.reason)
+    await write_suppression(conn, Suppression(scope, SuppressionEffect.REMOVE, basis, SYSTEM_INGEST, TOMBSTONE_REASON))
+    METRICS.add(TOMBSTONE_METRIC, 1)
 
 
 async def _rekeyed(conn: AsyncConn, document_id: UUID) -> bool:
@@ -452,7 +531,7 @@ def _redelivered(batch: _Batch, obs: Observation, stored: Mapping[str, Any]) -> 
 
 async def _insert(batch: _Batch, p: Prepared, record: RightsRecord, outlet: Outlet) -> None:
     obs, canon = p.observation, p.identity.canonical
-    document_id = obs.supplied_document_id or ids.document_id(canon.url_key, obs.crawled_at)
+    document_id = obs.supplied_document_id or batch.unit.document_id or ids.document_id(canon.url_key, obs.crawled_at)
     cols = await batch.columns(p, record, outlet, obs.crawled_at)
     cols |= {"id": document_id, "group": None, "is_group_canonical": True}
     cur = await batch.conn.execute(_INSERT, cols)
@@ -617,14 +696,14 @@ async def write_batch(
     conn = step.conn
     counts = Counts(checkpoint.counters)
     tombstones = [i for i in items if isinstance(i, Tombstone)]
-    if tombstones:  # §4.2 "Tombstones": a remove suppression is M1.7b's (D-M0.8-1); recorded by id only
-        log.info("unit %s: %d tombstone(s) left for M1.7b", unit.file_id, len(tombstones))
     prepared = prepare(pipeline, [i for i in items if isinstance(i, Observation)], counts)
     rights_vid = await pipeline.vid(conn, RIGHTS_COMPONENT, RIGHTS_VERSION)
     extraction = checkpoint.extraction_vid or EPISTEME_EXTRACTION
     extraction_vid = await pipeline.vid(conn, "extraction", extraction)
 
-    await take_rights_lock(conn, exclusive=False, step=step)
+    # Exclusive when the batch may write a suppression (§2.8); decided from the items alone, before the lock.
+    exclusive = bool(tombstones) or any(page_index_optout(p.observation.page_signals) for p in prepared)
+    await take_rights_lock(conn, exclusive=exclusive, step=step)
     outlets = await read_outlets(conn)
     matcher = HostMatcher(outlets, pipeline.suffixes)
     bounds = await pipeline.window(conn)
@@ -646,18 +725,23 @@ async def write_batch(
     ).fetchone()
     if row is None:
         raise LookupError(f"ingest_files row {unit.file_id} is missing")
-    applied, stored_counts = int(row[0]), Counts(row[1])
+    applied, stored_counts = (0 if unit.single_record else int(row[0])), Counts(row[1])
     result = BatchResult(counts)
     batch = _Batch(
-        pipeline, unit, step, bounds, clock, checkpoint, outlets, matcher, result, rights_vid, extraction_vid
+        pipeline, unit, step, bounds, clock, checkpoint, outlets, matcher, result, rights_vid, extraction_vid, exclusive
     )
-    for p in prepared:
-        if p.observation.origin.source_seq < applied:  # an applied source sequence (§4.2 "Adapter contract")
+    ordered: list[Prepared | Tombstone] = sorted([*prepared, *tombstones], key=_source_seq)
+    for item in ordered:
+        if _source_seq(item) < applied:  # an applied source sequence (§4.2 "Adapter contract")
             result.dropped += 1
-            continue
-        await _apply(batch, p)
+        elif isinstance(item, Tombstone):
+            await _tombstone(batch, item)
+        else:
+            await _apply(batch, item)
     await publish(conn, batch.republish, clock)
     await _enqueue_embeds(batch)
+    if unit.single_record:  # put-back: the file's row, counters and cursor are not this record's (§4.11)
+        return result
 
     token = checkpoint.resume_token
     if 0 < int(token.get("next_seq", 0)) <= applied:  # a batch delivered again whole: applied and counted before
@@ -685,6 +769,10 @@ async def write_batch(
     if checkpoint.done:
         await _advance_cursor(conn, unit)
     return result
+
+
+def _source_seq(item: Prepared | Tombstone) -> int:
+    return item.origin.source_seq if isinstance(item, Tombstone) else item.observation.origin.source_seq
 
 
 async def _advance_cursor(conn: AsyncConn, unit: Unit) -> None:

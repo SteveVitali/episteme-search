@@ -10,6 +10,14 @@ only, I-1) and the job is finished in its last batch's transaction.
 
 A killed worker loses at most the batch in flight: the job is reclaimed at generation + 1 and resumes at the
 committed resume point, so a resumed unit applies and counts each record once.
+
+**``reingest_record``** (put-back, Part 04 §4.11, Part 02 §2.8; REQ-C3-24): the lift of a ``remove`` whose document
+was purged queues one job per lifted row that kept its pointer. The handler reads the location §4.11's table gives
+(``es.db.suppressions.putback_location``: a stored document's own pointer, else the suppression row's), reads that one
+record through the source (S2's ranged read, S4), and applies it as a single-record unit in one fenced batch: P1 to
+P6 again, P2's admission against the registry now (no late admission of an unlisted domain, Q-51), the window and the
+suppressions now, and the document id the row names (§3.3). A stored document, a missing pointer or a file row gone
+(older than any window) ends the job with no effect.
 """
 
 from __future__ import annotations
@@ -19,9 +27,11 @@ import logging
 from collections.abc import Awaitable, Callable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
+from uuid import UUID
 
 import psycopg
 
+from es.db.suppressions import putback_location
 from es.domain.observation import Observation, Tombstone
 from es.ingest.counters import Counts
 from es.ingest.freshness import after_progress
@@ -34,12 +44,15 @@ if TYPE_CHECKING:
     from es.worker.kinds import Handler
     from es.worker.worker import JobContext
 
-__all__ = ["UnitRun", "make_ingest_handler", "register_units", "run_unit"]
+__all__ = ["RecordReader", "UnitRun", "make_ingest_handler", "make_reingest_handler", "register_units", "run_unit"]
 
 log = logging.getLogger(__name__)
 
 type AsyncConn = psycopg.AsyncConnection[Any]
 type Batch = tuple[list[Observation | Tombstone], Checkpoint]
+# Put-back's single read: (path, offset, length) → the record's observation and a checkpoint carrying its pointer and
+# extraction version, or None when the record holds no capture.
+type RecordReader = Callable[[str, int, int], tuple[Observation, Checkpoint] | None]
 
 
 @dataclass
@@ -160,5 +173,52 @@ def make_ingest_handler(
             close = getattr(source, "close", None)
             if callable(close):
                 close()
+
+    return handle
+
+
+_POINTER_ROW = "SELECT scope_hash, scope_document_id FROM suppressions WHERE suppression_id = %s"
+
+
+def make_reingest_handler(
+    reader_factory: Callable[[AsyncConn], Awaitable[RecordReader]],
+    pipeline_factory: Callable[[], Pipeline],
+    *,
+    adapter_id: int = 1,
+) -> Handler:
+    """The ``reingest_record`` handler (payload ``{"suppression_id"}``, natural key the suppression id, §3.8.1)."""
+
+    async def handle(ctx: JobContext) -> None:
+        try:
+            suppression_id = UUID(str(ctx.job.payload["suppression_id"]))
+        except KeyError, TypeError, ValueError:
+            raise InvalidPayloadError() from None
+        async with ctx.pool.connection() as conn:
+            row = await (await conn.execute(_POINTER_ROW, [suppression_id])).fetchone()
+            location = await putback_location(conn, bytes(row[0])) if row and row[0] is not None else None
+            file_row = None
+            if location is not None and not location.stored and location.length is not None:
+                file_row = await (
+                    await conn.execute("SELECT file_id FROM ingest_files WHERE path = %s", [location.path])
+                ).fetchone()
+            reader = await reader_factory(conn) if file_row else None
+        if row is None or location is None or location.stored or location.length is None or not file_row or not reader:
+            why = "stored" if location and location.stored else "no pointer or file row"
+            log.info("reingest_record %s: nothing to put back (%s)", suppression_id, why)
+            return
+        read = await asyncio.to_thread(reader, location.path, location.offset, location.length)
+        if read is None:
+            log.warning("reingest_record %s: the record holds no capture", suppression_id)
+            return
+        observation, checkpoint = read
+        unit = Unit(int(file_row[0]), adapter_id, "", {}, single_record=True, document_id=row[1])
+        async with ctx.step() as step:
+            result = await write_batch(step, pipeline_factory(), unit, [observation], checkpoint)
+            await step.finish()
+        log.info(
+            "reingest_record %s: %s",
+            suppression_id,
+            " ".join(f"{k}={v}" for k, v in result.counts.as_json().items() if not k.startswith("cpu_")),
+        )
 
     return handle

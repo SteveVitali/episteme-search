@@ -24,16 +24,17 @@ import psycopg
 
 from es.clock import SYSTEM_CLOCK, Clock
 from es.config.dedup import load_dedup_config
+from es.domain.observation import Observation
 from es.extract.client import ExtractBatch, ExtractClient
 from es.ingest.canon import default_canonicalizer
 from es.ingest.rights import OutletRights
-from es.ingest.run import make_ingest_handler
+from es.ingest.run import RecordReader, make_ingest_handler, make_reingest_handler
 from es.ingest.write import Pipeline, read_outlets
 from es.registry.hosts import HostMatcher, PrefilterOutcome, RegistryRowLike
 from es.sources.ccnews.client import CcNewsClient
 from es.sources.ccnews.poller import fetch_listings, listing_months, production_client
 from es.sources.ccnews.prefilter import Prefilter
-from es.sources.ccnews.reader import ObjectChangedError, ReaderLimits, SegmentReader
+from es.sources.ccnews.reader import ObjectChangedError, ReaderLimits, SegmentReader, parse_member, read_record
 from es.sources.ccnews.records import CCNEWS_ADAPTER_ID, Extracted, RecordInput, from_capture
 from es.sources.port import Checkpoint, Discovered, Item, RecordPointer, WorkUnit, next_seq
 from es.worker.queue import RetryableJobError
@@ -49,6 +50,8 @@ __all__ = [
     "month_of",
     "production_pipeline",
     "production_source",
+    "reingest_record_handler",
+    "single_record_reader",
     "unit_of",
 ]
 
@@ -175,3 +178,30 @@ def production_pipeline() -> Pipeline:
 def ingest_file_handler() -> Handler:
     """The production ``ingest_file`` handler (§4.2: natural key the path; priority 10 live, 100 backfill)."""
     return make_ingest_handler(production_source, production_pipeline, unit_of)
+
+
+def single_record_reader(client: CcNewsClient, extract: Extractor) -> RecordReader:
+    """§4.11's single-record read for put-back: one gzip member by ``Range`` (S2), parsed, extracted (S4); the
+    checkpoint carries the record's pointer and extraction version for P5."""
+
+    def read(path: str, offset: int, length: int) -> tuple[Observation, Checkpoint] | None:
+        capture = parse_member(path, offset, read_record(client, path, offset, length))
+        if capture is None:
+            return None
+        batch = extract([from_capture(capture, capture.offset)])
+        observed = [r.observation for r in batch.results if isinstance(r, Extracted)]
+        if not observed:
+            return None
+        pointer = RecordPointer(capture.length, capture.record_id)
+        return observed[0], Checkpoint({}, extraction_vid=batch.extraction_vid, records={capture.offset: pointer})
+
+    return read
+
+
+async def _production_reader(_conn: psycopg.AsyncConnection[Any]) -> RecordReader:
+    return single_record_reader(production_client(), ExtractClient().extract)
+
+
+def reingest_record_handler() -> Handler:
+    """The production ``reingest_record`` handler (put-back; §3.8.1, §4.11)."""
+    return make_reingest_handler(_production_reader, production_pipeline)
