@@ -59,8 +59,10 @@ def test_a_v1_route_outside_the_registry_fails() -> None:
 
 
 def test_an_mcp_tool_mapped_outside_the_catalog_fails() -> None:
-    found = check_registry(create_app(), REGISTRY, {"search_news": 1})
-    assert found == ["MCP tool search_news maps to EP-01, which is not in the registry"]
+    found = check_registry(create_app(), REGISTRY, {"some_tool": 99})
+    assert found == ["MCP tool some_tool maps to EP-99, which is not in the registry"]
+    found = check_registry(create_app(), REGISTRY, {"search_news": 1})  # EP-01 is registered (M1.6b) without a tool
+    assert found == ["MCP tool search_news maps to EP-01, whose entry names another tool"]
     named = replace(EP_16, mcp_tool="list_versions")  # an entry naming a tool the map lacks
     assert "EP-16: its MCP tool list_versions is not in the tool map" in check_registry(create_app(), (named,), {})
 

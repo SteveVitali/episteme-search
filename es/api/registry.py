@@ -2,7 +2,7 @@
 
 Routes, the OpenAPI operations and their ``x-episteme-*`` members, the MCP tool map, the ledger's ``endpoint_id``,
 class and units, and the registry-driven tests all read ``REGISTRY``. A ticket adds an endpoint by adding one entry
-here with its models and handler (ADR-011). EP-16 and EP-17 are registered; M1.6b adds EP-01 and EP-07, M2.1 EP-02 to
+here with its models and handler (ADR-011). EP-01, EP-07 (M1.6b), EP-16 and EP-17 are registered; M2.1 adds EP-02 to
 EP-04, M3.2 EP-15, M3.5 EP-06, M3.7 EP-05, M4a.1 EP-08 to EP-14, M4a.5 EP-18 and ``MCP_TOOLS``.
 
 ``check_registry`` is §11.5.1 row 1: every entry has its route and its OpenAPI operation with the registry's
@@ -26,6 +26,7 @@ from es.api.strict import EndpointRequest
 __all__ = [
     "IDEMPOTENT_POSTS",
     "MCP_TOOLS",
+    "METERING_VARIANT",
     "PER_TOOL_SCOPE",
     "PUBLIC_ENDPOINTS",
     "REGISTRY",
@@ -81,6 +82,11 @@ UNITS: Mapping[EndpointClass, int] = {
 IDEMPOTENT_POSTS = frozenset({5, 6, 8, 14})  # §1.2.3, §1.8
 PUBLIC_ENDPOINTS = frozenset({16, 17})  # §1.2.1: no key, no scope, no quota, no event
 PER_TOOL_SCOPE = frozenset({18})  # §1.2.3: "EP-18 resolves it per tool"; authenticated, but no single scope
+
+
+# The ``ctx.extras`` key a handler of an entry with more than one metering variant sets to the variant that served the
+# request (EP-01: ``first_page`` or ``later_page``), for step 13 to meter; M3.1's settlement reads it.
+METERING_VARIANT = "metering_variant"
 
 
 @dataclass(frozen=True)
@@ -275,9 +281,11 @@ MCP_TOOLS: Mapping[str, int] = {}
 def _build() -> tuple[EndpointEntry, ...]:
     # The routes import this module's types, so they are imported here, once the types exist.
     from es.api.routes.openapi import ENTRY as EP_17  # noqa: PLC0415
+    from es.api.routes.search import ENTRY as EP_01  # noqa: PLC0415
+    from es.api.routes.sources import ENTRY as EP_07  # noqa: PLC0415
     from es.api.routes.versions import ENTRY as EP_16  # noqa: PLC0415
 
-    return (EP_16, EP_17)
+    return (EP_01, EP_07, EP_16, EP_17)
 
 
 REGISTRY: tuple[EndpointEntry, ...] = _build()

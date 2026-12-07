@@ -24,6 +24,7 @@ import psycopg
 
 from es.domain.observation import Observation, Tombstone
 from es.ingest.counters import Counts
+from es.ingest.freshness import after_progress
 from es.ingest.write import Pipeline, Unit, write_batch
 from es.obs.metrics import METRICS
 from es.sources.port import Checkpoint, DocumentSource, Item, WorkUnit
@@ -109,6 +110,7 @@ async def run_unit(
         if checkpoint.done:
             run.done = True
             await _log_totals(ctx, file_id, unit.unit_key)
+            await after_progress(ctx.pool)  # the file finished: freshness may move (REQ-C3-20)
             break
     if not run.done:
         raise RuntimeError(f"{unit.unit_key}: the source ended before its last checkpoint")

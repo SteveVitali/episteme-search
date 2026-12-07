@@ -82,7 +82,12 @@ LAUNCH_SPACE_ID = 1  # §5.3.1
 
 
 class RetrievalUnavailableError(Exception):
-    """No mode can be served (a database error in the preparation or a leg): 503 ``service-unavailable``."""
+    """No mode can be served (a database error in the preparation or a leg): 503 ``service-unavailable``. ``calls``
+    holds the Voyage calls already made (a leg failing after the query embedding), which step 11 still meters."""
+
+    def __init__(self, *args: object, calls: tuple[VoyageCall, ...] = ()) -> None:
+        super().__init__(*args)
+        self.calls = calls
 
     def problem(self) -> ProblemError:
         return ProblemError(

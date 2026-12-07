@@ -33,6 +33,7 @@ from es.clock import FakeClock
 from es.ids import IdPrefix
 from es.shell.admission import AdmissionContext
 from es.shell.keys import ALL_SCOPES, KeyRecord, checksum, secret_sha256
+from tests.support.search import search_services
 
 PROBLEM_SCHEMA = Problem.model_json_schema()
 NOW = datetime(2026, 12, 3, 12, tzinfo=UTC)  # synthetic: after the real table's only version
@@ -257,6 +258,24 @@ def client(
 def registered() -> tuple[EndpointEntry, ...]:
     """The production registry, as the registry-driven tests iterate it (later entries inherit the tests)."""
     return REGISTRY
+
+
+# The parameters an entry requires, so the registry-driven tests can call it into its success leg (M1.6b: EP-01's
+# ``q``). An entry absent here requires none.
+VALID_PARAMS: dict[int, dict[str, str]] = {1: {"q": "harbor ferry"}}
+
+
+def valid_params(entry: EndpointEntry, **overrides: str) -> dict[str, str]:
+    """``entry``'s required parameters (``VALID_PARAMS``), with ``overrides``."""
+    return {**VALID_PARAMS.get(entry.endpoint_id, {}), **overrides}
+
+
+def db_app(dsn: str, **kwargs: Any) -> FastAPI:
+    """The production registry over the database ``dsn``: EP-01 and EP-07 served by ``search_services`` (M1.6b)."""
+    kwargs.setdefault("clock", FakeClock(NOW))
+    kwargs.setdefault("keys", fixture_keys())
+    kwargs.setdefault("services", search_services(dsn))
+    return create_app(**kwargs)
 
 
 def url(entry: EndpointEntry) -> str:

@@ -31,6 +31,7 @@ from psycopg.types.json import Jsonb
 
 from es.clock import SYSTEM_CLOCK, Clock
 from es.config.settings import Settings
+from es.ingest import freshness
 from es.sources.ccnews.client import CcNewsClient, client_from_settings
 from es.worker.queue import LockStage, PermanentJobError, RetryableJobError, enqueue
 
@@ -237,6 +238,7 @@ async def record_listings(conn: AsyncConn, listings: Sequence[Listing]) -> PollR
             file_id = int(row[0])
             await enqueue(conn, INGEST_FILE, path, priority=LIVE_PRIORITY, payload={"file_id": file_id, "path": path})
             result.new_files.append(file_id)
+            await freshness.note_new_path(conn)  # the stall's clock (§4.3)
         validators = {k: v for k, v in (("etag", listing.etag), ("last_modified", listing.last_modified)) if v}
         await conn.execute(_SAVE_VALIDATORS, (listing.month.state_key, Jsonb(validators)))
     return result
@@ -249,6 +251,12 @@ def make_handler(
     thread between steps, never inside a transaction; the one fenced step records every new path."""
 
     async def handle(ctx: JobContext) -> None:
+        try:
+            await _poll(ctx)
+        finally:  # §4.3: freshness and the stall, after a failed poll too (REQ-C3-20)
+            await freshness.after_progress(ctx.pool, clock, stall=True)
+
+    async def _poll(ctx: JobContext) -> None:
         months = listing_months(clock.now())
         async with ctx.pool.connection() as conn:
             validators = await read_validators(conn, months)

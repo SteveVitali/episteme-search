@@ -1,0 +1,89 @@
+"""What the database-backed endpoints share (EP-01 and EP-07 from M1.6b; EP-02 to EP-04 reuse it at M2.1).
+
+``ApiServices`` is built once per application and reaches a handler as ``ctx.extras["services"]``: the connections
+(the API's pool in production, ``es.search.pipeline.PoolConnections``), the search pipeline of M1.6a, the process's
+Voyage spend writer (step 11 of Part 05 §5.1.3), the frozen-set lifetime (Part 10 §10.5) and the clock (I-12). An
+application built without them (one built only for its OpenAPI document, or a framework test) answers a database-backed
+endpoint with 503 ``service-unavailable``, never a response.
+
+``production_services`` wires the API's pool to the real Voyage client behind the real-client rule, the opt-out gate
+shared by the query encoder and the reranker, and one ``SpendLedger`` whose lost-write rule closes both Voyage stages
+(§5.11.2).
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import timedelta
+from typing import Any
+
+from psycopg_pool import AsyncConnectionPool
+
+from es.api.problems import ProblemError
+from es.clock import SYSTEM_CLOCK, Clock
+from es.config.settings import Settings
+from es.search.budget import SpendLedger, VoyageCall
+from es.search.frozen import set_lifetime
+from es.search.pipeline import Connections, PoolConnections, SearchPipeline
+from es.search.query_embedding import QueryEmbedder
+from es.search.rerank import Reranker
+from es.shell.admission import DB_UNAVAILABLE_RETRY_AFTER_S, AdmissionContext
+from es.vendors.voyage import OptOutGate, voyage_client
+
+__all__ = ["SERVICES", "ApiServices", "production_services", "services", "unavailable"]
+
+log = logging.getLogger("es.api")
+
+SERVICES = "services"  # the ctx.extras key
+
+
+@dataclass
+class ApiServices:
+    connections: Connections
+    pipeline: SearchPipeline
+    spend: SpendLedger | None = None
+    lifetime: timedelta = field(default_factory=set_lifetime)
+    clock: Clock = SYSTEM_CLOCK
+
+    async def meter(self, calls: Sequence[VoyageCall]) -> None:
+        """Step 11's Voyage leg: a metering failure is logged and never fails the search; a lost row closes the
+        Voyage line in this process (the ledger's rule, §5.11.2)."""
+        if not calls or self.spend is None:
+            return
+        try:
+            await self.spend.record(self.connections.connection, calls)
+        except Exception as exc:  # the ledger keeps the row and alerts on a database error; anything else is logged
+            log.error("voyage metering failed: %s", type(exc).__name__)
+
+
+def unavailable() -> ProblemError:
+    """503 ``service-unavailable``: a leg, freezing or hydration failed on the database (§5.11.3)."""
+    return ProblemError(
+        "service-unavailable", "The service is briefly unavailable.", retry_after=DB_UNAVAILABLE_RETRY_AFTER_S
+    )
+
+
+def services(ctx: AdmissionContext) -> ApiServices:
+    found = ctx.extras.get(SERVICES)
+    if not isinstance(found, ApiServices):
+        log.error("%s needs the database services, which this application was built without", ctx.path)
+        raise unavailable()
+    return found
+
+
+def production_services(pool: AsyncConnectionPool[Any], settings: Settings) -> ApiServices:
+    """The API process's services on its pool. The Voyage client is built lazily, at the first call that needs it,
+    behind the real-client rule (``es.vendors.voyage.voyage_client``), so none exists in test or drill modes."""
+
+    gate = OptOutGate()
+    spend = SpendLedger()
+    connections = PoolConnections(pool)
+    pipeline = SearchPipeline(
+        connections,
+        QueryEmbedder(lambda: voyage_client(settings, gate), gate=gate),
+        Reranker(lambda: voyage_client(settings, gate), gate=gate),
+        line_closed=lambda: spend.closed,
+    )
+    return ApiServices(connections, pipeline, spend)

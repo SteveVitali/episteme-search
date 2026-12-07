@@ -31,7 +31,7 @@ from tests.canary.coverage import CASES, coverage_violations, surfaces
 from tests.db.jobs import connect
 from tests.fakes.voyage import FakeVoyage
 from tests.pipeline.test_extract_service import faulted, running
-from tests.support.api import client, fixture_keys, url
+from tests.support.api import client, fixture_keys, url, valid_params
 from tests.support.canary import (
     canary_records,
     classified_strings,
@@ -45,6 +45,7 @@ from tests.support.database import Database
 from tests.support.extract_faults import FAULTY
 from tests.support.fixture_server import FixtureServer
 from tests.support.pipeline import run
+from tests.support.search import search_services
 from tests.support.warcgen import canary
 
 PAGES = canary_pages()
@@ -103,9 +104,10 @@ def _call_every_surface(app: Any, entries: Iterable[EndpointEntry], ids: list[st
         elif entry.endpoint_id == 3:
             responses.append((plain.get("/v1/documents", params={"ids": ",".join(ids)}), entry.path, entry.ep_id))
         else:
-            responses.append((plain.request(entry.method, url(entry)), entry.path, entry.ep_id))
+            responses.append((plain.request(entry.method, url(entry), params=valid_params(entry)), entry.path,
+                              entry.ep_id))  # fmt: skip
         for other in (
-            plain.request(entry.method, url(entry), params={"q": QUERY}),
+            plain.request(entry.method, url(entry), params={"q": QUERY}),  # EP-01 (M1.6b): a search for it
             stranger.request(entry.method, url(entry)),
             plain.request(entry.method, url(entry), params={"key": KEY}),
         ):
@@ -140,7 +142,9 @@ def test_document_canaries_reach_only_their_allowed_stores(
     ids = run(_document_ids(db.dsn))
     assert len(ids) == len(PAGES)
     entries = (*REGISTRY, *display_entries(db.dsn))
-    app = create_app(registry=entries, keys=fixture_keys(), ip_key=SECRET.encode())
+    search_embed, search_rerank = FakeVoyage(), FakeVoyage()  # EP-01's query embedding and rerank (M1.6b)
+    services = search_services(db.dsn, embed=search_embed, rerank=search_rerank)
+    app = create_app(registry=entries, keys=fixture_keys(), ip_key=SECRET.encode(), services=services)
     doc = app.openapi()
     assert document_violations(doc, entries) == []  # REQ-B2-01's schema rules hold in this policy state too
     responses = _call_every_surface(app, entries, ids)
@@ -186,8 +190,12 @@ def test_document_canaries_reach_only_their_allowed_stores(
         assert fake.saw(word) is (cls in REACHES_VOYAGE), (cls, word)
         assert run(_tables_holding(db.dsn, word)) == ALLOWED_TABLES[cls], (cls, word)
     for word in (QUERY, KEY_WORD, SECRET):
-        assert run(_tables_holding(db.dsn, word)) == set(), word
+        assert run(_tables_holding(db.dsn, word)) == set(), word  # search_sets and spend_calls hold no query text
         assert not fake.saw(word)
+    # I-9: the query text reaches Voyage (EP-01's query embedding), and nothing else above; no key or secret does.
+    assert search_embed.saw(QUERY) and not search_embed.saw(KEY_WORD) and not search_rerank.saw(SECRET)
+    for word in _words("TEASER_BODY"):
+        assert not search_rerank.saw(word), word  # a teaser body is never stored, so never reranked
 
 
 def test_es_admin_writes_no_canary(

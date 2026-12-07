@@ -2,7 +2,9 @@
 M1.2a AC-5, AC-6).
 
 Both matrices iterate the production registry (``registered()``), so every endpoint a later ticket registers inherits
-them with no edit here; at M1.2a the registry holds EP-16 and EP-17, both public. The same generator runs over the
+them with no edit here; at M1.2a the registry holds EP-16 and EP-17, both public (M1.6b adds EP-01 and EP-07, both
+``read:documents``; an admitted row reaches their handlers, which read a test database). The same generator runs over
+the
 fixture entries (a ``write:monitors`` POST shaped as EP-08 and a ``read:documents`` GET shaped as EP-02), which is how
 the authenticated rows are exercised before their real endpoints exist. Every response is checked against the
 application's OpenAPI document by the test client (§11.5.1 row 2), so the 401 and 403 problems validate. MCP tools
@@ -29,7 +31,10 @@ from tests.support.api import (
     fixture_key,
     registered,
     url,
+    valid_params,
 )
+from tests.support.database import Database
+from tests.support.search import search_services
 
 
 @dataclass(frozen=True)
@@ -65,7 +70,11 @@ def scope_matrix(entries: Sequence[EndpointEntry]) -> Iterator[Row]:
 
 
 def _call(
-    entry: EndpointEntry, key: str | None, store: FixtureKeyStore, registry: Sequence[EndpointEntry]
+    entry: EndpointEntry,
+    key: str | None,
+    store: FixtureKeyStore,
+    registry: Sequence[EndpointEntry],
+    dsn: str | None = None,
 ) -> tuple[Any, bool]:
     """(the response, whether the request reached step 8): a hook at the head of step 8 records that steps 4 to 7 let
     it through, whatever the entry's own validation then makes of the (empty) request."""
@@ -76,17 +85,20 @@ def _call(
 
     chain = AdmissionChain()
     chain.install(Step.VALIDATION, at_validation)
-    app = fixture_app(keys=store, registry=tuple(registry), chain=chain)
-    response = client(app, key=key).request(entry.method, url(entry), json={} if entry.method == "POST" else None)
+    services = search_services(dsn) if dsn is not None else None  # the handlers of EP-01 and EP-07 read a database
+    app = fixture_app(keys=store, registry=tuple(registry), chain=chain, services=services)
+    response = client(app, key=key).request(
+        entry.method, url(entry), params=valid_params(entry), json={} if entry.method == "POST" else None
+    )
     return response, bool(reached)
 
 
-def _run(rows: Sequence[Row], registry: Sequence[EndpointEntry]) -> None:
+def _run(rows: Sequence[Row], registry: Sequence[EndpointEntry], dsn: str | None = None) -> None:
     for row in rows:
         store = FixtureKeyStore()
         key = fixture_key(1)
         store.add(key, scopes=row.scopes)
-        response, admitted = _call(row.entry, key, store, registry)
+        response, admitted = _call(row.entry, key, store, registry, dsn)
         assert admitted is row.admitted, (row.id, response.status_code, response.text)
         if row.admitted:
             assert response.status_code < 500, (row.id, response.text)
@@ -102,10 +114,10 @@ def test_the_scope_list_is_closed_and_has_no_wildcard() -> None:
     assert not any("*" in s for s in ALL_SCOPES)
 
 
-def test_the_scope_matrix_over_every_registered_entry() -> None:
+def test_the_scope_matrix_over_every_registered_entry(db: Database) -> None:
     rows = list(scope_matrix(registered()))
     assert {r.entry.endpoint_id for r in rows} >= {e.endpoint_id for e in registered() if e.endpoint_id != 18}
-    _run(rows, registered())
+    _run(rows, registered(), db.dsn)
 
 
 def test_the_scope_matrix_over_the_fixture_entries() -> None:

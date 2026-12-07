@@ -38,6 +38,8 @@ _API_PROCESS = (
 
 CASES: Mapping[str, str] = {
     # Every registry entry, called with every canary class planted (the matrix asserts it called each one).
+    "endpoint:EP-01": _MATRIX,
+    "endpoint:EP-07": _MATRIX,
     "endpoint:EP-16": _MATRIX,
     "endpoint:EP-17": _MATRIX,
     # Log sinks: the records the worker writes are captured in process by the matrix (the pipeline and the worker's

@@ -30,6 +30,7 @@ from es.sources.ccnews.poller import (
 from es.worker.kinds import REGISTRY, Registry, Schedule
 from es.worker.worker import Worker
 from tests.db.jobs import connect, wait_for
+from tests.db.search_rows import Doc, outlet, store
 from tests.fakes.queue_kinds import FAST
 from tests.pipeline.conftest import LAST_MODIFIED, Sleeps, listing_path, make_client
 from tests.support.database import Database
@@ -224,6 +225,17 @@ def test_the_ccnews_list_job_runs_hourly_at_twenty_past_on_the_scheduler(
     handler = make_handler(lambda: make_client(archive, test_clock, sleeps), test_clock)
     registry.add(replace(production, handler=handler))  # ingest_file has no handler yet (M0.8): its jobs wait
 
+    finished_at = datetime(2026, 2, 27, 23, 59, 30, tzinfo=UTC)  # synthetic WARC-Date of an earlier, finished file
+    with db.connect() as sync:
+        file_id = sync.execute(
+            "INSERT INTO ingest_files (path, state) VALUES ('crawl-data/CC-NEWS/2000/01/early.warc.gz', 'done') "
+            "RETURNING file_id"
+        ).fetchone()[0]  # type: ignore[index]
+        o = outlet(sync, "early.example")
+        [doc] = store(sync, o, [Doc("Early story", finished_at - timedelta(hours=1), "Body of the early story.")])
+        sync.execute("UPDATE documents SET origin_file_id = %s, crawled_at = %s WHERE document_id = %s",
+                     [file_id, finished_at, doc])  # fmt: skip
+
     async def body() -> None:
         async with await connect(db.dsn) as conn:
             worker = Worker(db.dsn, registry, FAST)
@@ -244,10 +256,15 @@ def test_the_ccnews_list_job_runs_hourly_at_twenty_past_on_the_scheduler(
             async def recorded() -> bool:
                 n = await (await conn.execute("SELECT count(*) FROM ingest_files")).fetchone()
                 done = await (await conn.execute("SELECT state::text FROM jobs WHERE kind = 'ccnews_list'")).fetchall()
-                return n is not None and n[0] == 5 and [d[0] for d in done] == ["succeeded"]
+                return n is not None and n[0] == 5 + 1 and [d[0] for d in done] == ["succeeded"]  # + the early file
 
             await wait_for(recorded, what="the poll's rows")
             worker.stop()
             await task
+            # The handler's hook (REQ-C3-20): the five new files are queued live jobs, later than the finished one.
+            row = await (
+                await conn.execute("SELECT value FROM instance_state WHERE key = 'ingested_through'")
+            ).fetchone()
+            assert row is not None and datetime.fromisoformat(row[0]) == finished_at
 
     asyncio.run(body())
