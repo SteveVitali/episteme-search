@@ -1,9 +1,9 @@
 """Metadata and named clocks (spec Part 04 §4.7; Part 02 §2.7; REQ-A1-03, REQ-A3-25, REQ-C3-10).
 
-Field precedence is ported from Episteme-r2's ``extraction/MetadataExtractor.scala`` at the commit HUMAN-H21 pins
-(the JSON-LD article object, its type set, the ``meta`` selectors, the date parser that reads an offset without its
-colon), with this service's additions from §4.7: two named-meta date rungs, the 24-hour skip, the URL and crawl rungs,
-the ``naive`` flag, the title, byline, section and description rules. The first present source wins.
+Field precedence is ported, values unchanged, from the source HUMAN-H21 pins (the JSON-LD article object, its type set,
+the ``meta`` selectors, the date parser that reads an offset without its colon), with this service's additions from
+§4.7: two named-meta date rungs, the 24-hour skip, the URL and crawl rungs, the ``naive`` flag, the title, byline,
+section and description rules. The first present source wins.
 
 Clocks: ``published_at`` is the window date and is never null (the crawl date is the last rung); ``crawled_at`` is the
 record's WARC-Date (Common Crawl's clock); ``modified_at`` may be null. HTTP ``Last-Modified``, bylines, ``time``
@@ -35,7 +35,7 @@ __all__ = [
     "read_metadata",
 ]
 
-# schema.org Article and its news subtypes, and the live blog (Episteme-r2's classification rules, the `article` and
+# schema.org Article and its news subtypes, and the live blog (the ported classification rules, the `article` and
 # `live_blog` rows of `jsonld_content_types`); `webpage` only when no article-family object exists.
 ARTICLE_TYPES = frozenset(
     (

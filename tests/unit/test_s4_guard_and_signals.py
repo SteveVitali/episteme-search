@@ -1,6 +1,6 @@
 """The content-quality guard and the detector feed (spec Part 04 §4.6, §4.10; REQ-C3-08; M0.6 AC 5 and 8).
 
-Guard cases are the ported ``ContentQualityGuard`` rule on synthetic pages; detector cases check that S4 fills
+Guard cases are the ported content-quality guard rule on synthetic pages; detector cases check that S4 fills
 ``page_signals``, ``wire_markers`` and ``access`` with exactly what M0.4's detectors and parsers return for the same
 inputs, authored here from the page rather than read back from S4's own parse.
 """

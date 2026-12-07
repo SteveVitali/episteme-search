@@ -1,0 +1,44 @@
+# gitleaks configuration (OSS.1; ADR-025). The default rules, plus a per-fixture allowlist: each entry names one file
+# and a regular expression for its known, harmless line. No directory is allowlisted. The public-safety lint
+# (tests/lint/public.py) runs in CI on every change; this file serves a local `gitleaks dir .` (GitHub's
+# own secret scanning does not read it).
+
+title = "episteme-search"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "the pinned SHA-256 digests of the committed tokenizer (es/ingest/tokenizer.py), not secrets"
+condition = "AND"
+paths = ['''(^|/)es/ingest/tokenizer\.py$''']
+regexTarget = "line"
+regexes = ['''^TOKENIZER_(GZ|JSON)_SHA256 = "[0-9a-f]{64}"$''']
+
+[[allowlists]]
+description = "example Idempotency-Key request headers in the API contract note"
+condition = "AND"
+paths = ['''(^|/)docs/design/04_B1_api-contract\.md$''']
+regexTarget = "line"
+regexes = ['''^Idempotency-Key: (9b6f0e1c-sum-1|mon-create-farm-bill)$''']
+
+[[allowlists]]
+description = "dummy key-shaped fixtures the reference labeler must refuse (tests/db/test_eval_tools.py)"
+condition = "AND"
+paths = ['''(^|/)tests/db/test_eval_tools\.py$''']
+regexTarget = "line"
+regexes = ['''sk-ant-api03-(abcdefghijk|planted-in-the-shell)''']
+
+[[allowlists]]
+description = "planted credential lines the cloud-credentials lint must catch (no key material)"
+condition = "AND"
+paths = ['''(^|/)tests/unit/test_cloud_credentials_lint\.py$''']
+regexTarget = "line"
+regexes = ['''(BEGIN PRIVATE KEY-----'|AWS_SECRET_ACCESS_KEY: x|secrets\.GCP_SA_KEY)''']
+
+[[allowlists]]
+description = "placeholder DSNs of the settings tests (a fake password the loader must refuse)"
+condition = "AND"
+paths = ['''(^|/)tests/unit/test_config\.py$''']
+regexTarget = "line"
+regexes = ['''postgresql://es_owner(:hunter2)?@db''']

@@ -1,0 +1,52 @@
+# Per-occurrence allowlist of the public-safety lint (tests/lint/public.py; OSS.1, ADR-025). Each entry: one exact
+# path, one rule, a regular expression the line must match, and a one-line reason. No globs. An entry that matches no
+# finding fails the lint (stale-allowlist), so an entry is removed with the line it allowed. Regexes match a
+# distinctive part of the line, never the flagged text itself, so this file stays clean under its own lint.
+
+[[allow]]
+path = "docs/build/LEDGER.md"
+rule = "home-path"
+line = '^\| 2026-12-07T16:09:49Z \| HUMAN-H3 \|.*ES_EVAL_VOYAGE_API_KEY'
+reason = "the operator's verbatim words in an append-only gate record (BM-HIST-01); names a local file, not a path to publish"
+
+[[allow]]
+path = "docs/build/readouts/HUMAN-H3.md"
+rule = "home-path"
+line = '^Operator words \(verbatim, received 2026-12-07T16:09:49Z via chat\)'
+reason = "the same verbatim operator words in the append-only H3 readout (BM-HIST-01)"
+
+[[allow]]
+path = "docs/build/readouts/HUMAN-H21.md"
+rule = "home-path"
+line = '^Operator decision \(verbatim, received 2026-12-03 via chat\)'
+reason = "the operator's verbatim words in the append-only H21 readout (BM-HIST-01)"
+
+[[allow]]
+path = "tests/unit/test_canon.py"
+rule = "name-token"
+line = '^\s+"https://\w+ \w+\.com/a",$'
+reason = "a URL fixture with a space inside the host (the canonicalizer refuses it); the split word is incidental"
+
+[[allow]]
+path = "docs/research/02_A2_us-outlet-scope.md"
+rule = "legal-posture"
+line = '^- "CC strongly recommends that you obtain the advice of legal '
+reason = "a quotation of Common Crawl's terms of use (third-party words), not this project's legal posture"
+
+[[allow]]
+path = "tests/db/test_eval_tools.py"
+rule = "secret"
+line = 'for leaked in \(\{"ANTHROPIC_API_KEY": "x"\}'
+reason = "a dummy, key-shaped fixture the reference labeler must refuse; never a real key"
+
+[[allow]]
+path = "tests/db/test_eval_tools.py"
+rule = "secret"
+line = 'monkeypatch\.setenv\("ANTHROPIC_API_KEY", "sk-ant-api03-planted'
+reason = "a dummy, key-shaped fixture planted to prove the session environment is built, not inherited"
+
+[[allow]]
+path = "tests/unit/test_cloud_credentials_lint.py"
+rule = "secret"
+line = "^\\s+\"      - run: echo '-----BEGIN PRIVATE"
+reason = "a planted key header the cloud-credentials lint must catch; no key material follows it"

@@ -12,14 +12,13 @@ micro-scale verdicts, which are engineering judgement that rows C1–C6 and D3 m
 
 Two private inputs were read with targeted greps and section reads, never in full:
 
-- **The prior private design input**: a web-scale design specification of a search and retrieval API (its
-  digest, then the Parts on processing, indexing, retrieval and serving, agentic products, the platform shell and the
-  cross-cutting planes, and a handful of its decision records). Under K10 it is never named or linked here; it is
-  cited as "prior private design input" with the topic it covers. Its external API contract is **not** restated:
+- **A private input** (its digest, then the Parts on processing, indexing, retrieval and serving, agentic products,
+  the platform shell and the cross-cutting planes, and a handful of its decision records). Under K10 it is never named
+  or linked here; it is cited as "the private input" with the topic it covers. Its external API contract is **not** restated:
   episteme-search designs its own contract (K1, K10, row B1). What is restated are mechanisms.
 - **Episteme-r2**, read at commit `e1a536ed` (2026-12-01), cited by repository-relative path.
 
-Part A lists the prior design input's ideas that survive at one-VM scale (F1–F12) and the ones dropped (one table,
+Part A lists the private input's ideas that survive at one-VM scale (F1–F12) and the ones dropped (one table,
 F13). Part B restates what Episteme-r2 already decided or built for the same problems (F14–F25). Part C lists where
 the two inputs disagree with each other or with the brief (F26–F29). Every finding ends with what the spec must do.
 
@@ -28,17 +27,17 @@ All reads happened in one session; the retrieval time given on each finding is t
 
 ---
 
-## Part A — Prior private design input: what survives and what is dropped
+## Part A — The private input: what survives and what is dropped
 
 ### F1 — Hybrid retrieval: lexical plus dense, fused by rank, with reserved slots
 
-**Claim:** The prior design fuses a lexical list and a dense list by weighted reciprocal-rank fusion (k = 60) in
+**Claim:** The private input fuses a lexical list and a dense list by weighted reciprocal-rank fusion (k = 60) in
 fixed point with a total-order tie-break, compares raw scores only *inside* one generator and ranks *across*
 generators, and reserves the top q slots of each generator in the rerank window, because at k = 60 two-list agreement
 dominates and a rare identifier that only lexical search finds (lexical rank 3, absent from dense) can land at fused
 rank ≈ 70, outside the rerank window.
 **Status:** VERIFIED (read)
-**Evidence:** prior private design input, retrieval-and-serving Part, fusion section (high-level design, deep dives
+**Evidence:** the private input, retrieval-and-serving Part, fusion section (high-level design, deep dives
 "score where comparable, rank where not" and "RRF, k and the rerank window: why reserved slots", trade-off table:
 convex combination needs every candidate's missing score; per-query min-max or z-score normalisation rejected as
 unstable on short or skewed lists).
@@ -50,12 +49,12 @@ rerank window before the fused fill. Convex combination is dropped until an eval
 
 ### F2 — Filters and removals before any top-k cut; re-check at hydration and at every cache read
 
-**Claim:** In the prior design, hard filters and the removal deny set are correctness nodes that never degrade: they
+**Claim:** In the private input, hard filters and the removal deny set are correctness nodes that never degrade: they
 run in-scan before each list's top-k, again before fusion assigns any rank ("filter, then collapse, then rank"), and
 once more at hydration, because a removal can land mid-request; a cached result is re-filtered against the current
 deny set at every hit, and the deny epoch is never part of the cache key.
 **Status:** VERIFIED (read)
-**Evidence:** prior private design input, retrieval-and-serving Part: the request-runtime deep dive "correctness never
+**Evidence:** the private input, retrieval-and-serving Part: the request-runtime deep dive "correctness never
 degrades; quality degrades loudly" (template checker rule: hard filter before any top-k, deny filter before the first
 cut and after hydration); the fusion requirements (hard filters and deny applied to every merged list before rank
 assignment, collapse or any cut; acceptance by a remove-then-read fixture and a property test on random lists with
@@ -69,12 +68,12 @@ removal table; any cache (query-embedding cache, summary cache, Answer cache) is
 
 ### F3 — Compressed vectors with rescoring: keep the rule, defer the mechanism
 
-**Claim:** The prior design keeps float vectors as the stored truth, derives int8 rescoring vectors and binary codes
+**Claim:** The private input keeps float vectors as the stored truth, derives int8 rescoring vectors and binary codes
 from them, never returns a candidate on its compressed score alone, and gates any quantisation on a retention ratio
 ρ = recall@k(codes + rescoring) ÷ recall@k(float) ≥ 0.97 per evaluation slice; its own first build stage serves every
 tier with a flat exact int8 scan and turns the binary-code index on only at scale.
 **Status:** VERIFIED (read)
-**Evidence:** prior private design input, indexing Part: embeddings section (representation ladder, "a candidate is
+**Evidence:** the private input, indexing Part: embeddings section (representation ladder, "a candidate is
 never returned on its code score alone", retention-ratio gate), vector-index requirements (staged prefix → full code
 → int8 rescoring; the first-stage requirement that the vector view is "a flat exact int8 scan" until the scale stage).
 **Retrieved:** 2026-12-01T17:31:40Z
@@ -87,11 +86,11 @@ precedes any returned score, and a quantised path ships only after the ρ gate o
 
 ### F4 — Embedding-space identity and model migration
 
-**Claim:** The prior design treats a model name as insufficient identity: a vector's space is the digest of every
+**Claim:** The private input treats a model name as insufficient identity: a vector's space is the digest of every
 field that shapes the function (model, version, dimension, output type, input template); a request uses exactly one
 space; a model change is a migration (dual-write, resumable backfill, atomic switch), never an in-place rewrite.
 **Status:** VERIFIED (read)
-**Evidence:** prior private design input, indexing Part, embeddings section (space identity and numerical
+**Evidence:** the private input, indexing Part, embeddings section (space identity and numerical
 equivalence; migration procedure).
 **Retrieved:** 2026-12-01T17:31:40Z
 **Implication for the spec:** **Keep the identity, drop the machinery.** Each stored vector carries a `space_id`
@@ -101,13 +100,13 @@ batch job, not a migration programme. Runtime equivalence certificates are dropp
 
 ### F5 — Re-embed only on material change, measured against the embedded source
 
-**Claim:** The prior design classifies a new observation of a document against a named reference as identical
+**Claim:** The private input classifies a new observation of a document against a named reference as identical
 (projection hash equal), cosmetic (hash differs, 64-bit Simhash Hamming ≤ 3) or material (otherwise); embeddings
 re-derive only on material change; the reference for a consumer is the observation its current output was derived
 from ("source", not "previous"), so small edits cannot accumulate past the threshold across carries; a carry-forward
 has a maximum age (proposed 90 days).
 **Status:** VERIFIED (read)
-**Evidence:** prior private design input, processing Part (IR projections and change classes) and the decision record
+**Evidence:** the private input, processing Part (IR projections and change classes) and the decision record
 on the materiality vocabulary (three relations, one owner, two named references, one consumer map).
 **Retrieved:** 2026-12-01T17:31:40Z
 **Implication for the spec:** **Keep.** News articles are updated after publication and CC-NEWS may capture a URL
@@ -119,7 +118,7 @@ so it needs no separate rule. REQ-A3-08.
 
 ### F6 — Simhash near-duplicates with verification and star clusters
 
-**Claim:** The prior design keeps four separate dedup questions (URL seen; exact text across URLs by a 128-bit hash
+**Claim:** The private input keeps four separate dedup questions (URL seen; exact text across URLs by a 128-bit hash
 of the main-text projection; near-duplicate by 64-bit Simhash candidates within Hamming 3, verified by MinHash
 resemblance ≥ 0.80 or containment ≥ 0.90 with the shorter text ≥ 30% of the longer; per-URL change), pins the Simhash
 features (word unigrams minus a stop-list plus all bigrams, weight 1 + ln tf, no idf so fingerprints never depend on
@@ -127,7 +126,7 @@ corpus statistics, fixed seed), forms star clusters around an elected canonical 
 collapses copies after filters rather than dropping them, because an index that keeps only the canonical silently
 fails a query restricted to the syndicating outlet.
 **Status:** VERIFIED (read)
-**Evidence:** prior private design input, processing Part, the dedup deep dives ("four dedup decisions and the
+**Evidence:** the private input, processing Part, the dedup deep dives ("four dedup decisions and the
 near-duplicate index"; "collapse, not drop: election, secondaries and filter-before-collapse") and the Simhash feature
 requirement.
 **Retrieved:** 2026-12-01T17:31:40Z
@@ -139,12 +138,12 @@ flip between requests) and collapse-after-filter (REQ-A3-03).
 
 ### F7 — No hedging at one node; deadlines, one fallback, and loud degradation
 
-**Claim:** The prior design hedges idempotent shard reads at the sliding p95 only to replicas holding the same
+**Claim:** The private input hedges idempotent shard reads at the sliding p95 only to replicas holding the same
 release, under a token budget, and states that hedging needs more than one replica; it keeps per-call deadlines,
 lets only the client retry whole requests, and discloses every degradation (for example a skipped dense generator
 yields lexical-only results with a reason code).
 **Status:** VERIFIED (read)
-**Evidence:** prior private design input, retrieval-and-serving Part, request-runtime requirements (hedging "needs
+**Evidence:** the private input, retrieval-and-serving Part, request-runtime requirements (hedging "needs
 N > 1 replicas"; "only the SDK retries whole requests"; the executor does not retry shard or model calls) and the
 fusion failure table ("dense generator times out → lexical-only with disclosure").
 **Retrieved:** 2026-12-01T17:31:40Z
@@ -155,13 +154,13 @@ makes at most one bounded retry per external call. REQ-A3-24.
 
 ### F8 — Idempotent jobs, fenced steps and cancellation
 
-**Claim:** The prior design runs every long-running product on one job model: a job-creating request carries an
+**Claim:** The private input runs every long-running product on one job model: a job-creating request carries an
 idempotency key (same key and same body hash → the original response; a different body → a conflict; first request
 still running → a conflict with a retry hint; keys kept 24 h, proposed); each step's reserve, settle and post are
 conditional on the job's state, its `state_version` and the current lease generation, so an appended cancel or stop
 fences every later step; billing follows commit order; replay comes from state, not transcripts.
 **Status:** VERIFIED (read)
-**Evidence:** prior private design input: charter Part, idempotency-and-retries section; agentic-products Part,
+**Evidence:** the private input: charter Part, idempotency-and-retries section; agentic-products Part,
 "ten shared patterns"; the decision record on cancellation across the job runtime (one-transaction fan-out, the fence
 condition).
 **Retrieved:** 2026-12-01T17:31:40Z
@@ -171,16 +170,16 @@ natural key (WARC file name and record offset; document id plus content hash plu
 sequence; event id), runs from a Postgres-backed queue with a lease and a generation number, and a step that commits
 re-checks the generation (a worker that lost its lease cannot write). Cancellation is a state change the next step
 reads; a client disconnect on a streaming Answer aborts the Claude call. The idempotency-key wire behaviour follows
-Episteme-r2 (F21), not the prior design. REQ-A3-16, REQ-A3-17.
+Episteme-r2 (F21), not the private input. REQ-A3-16, REQ-A3-17.
 
 ### F9 — Metering, quotas and reserve-before-spend
 
-**Claim:** The prior design emits one metering event per billable effect with a deterministic id, delivered at least
+**Claim:** The private input emits one metering event per billable effect with a deterministic id, delivered at least
 once and deduplicated on that id, carrying no request content; never bills a non-2xx response or a request shed
 before work; checks spend limits against committed **plus reserved** spend; and in its job products reserves an upper
 bound before each paid step and settles the actual cost afterwards (settled ≤ reserved).
 **Status:** VERIFIED (read)
-**Evidence:** prior private design input: charter Part, cost-reporting-and-metering section (metering event, billing
+**Evidence:** the private input: charter Part, cost-reporting-and-metering section (metering event, billing
 rules (i) and the shed rule) and admission-control section; agentic-products Part, shared patterns ("reserve before
 you spend, bill once").
 **Retrieved:** 2026-12-01T17:31:40Z
@@ -195,14 +194,14 @@ paid plans. REQ-A3-14, REQ-A3-15.
 
 ### F10 — Grounded answers that do not fabricate
 
-**Claim:** In the prior design, citations are server-resolved ids into the context pack the server built (the model
+**Claim:** In the private input, citations are server-resolved ids into the context pack the server built (the model
 cannot introduce a source); deterministic checks run first and reject fabricated citation markers and swapped
 numbers, which a natural-language-inference model can miss; abstention is a first-class outcome (no grounding → no
 LLM call); article text is untrusted data (delimited and marked, the policy prompt precedes any caller prompt, the
 verifier never sees the policy, links that do not resolve to a cited result are stripped); a model-based per-sentence
 verifier gates the stream; no generative response cache is shared across tenants.
 **Status:** VERIFIED (read)
-**Evidence:** prior private design input, agentic-products Part, Answer deep dives ("sentence-gated streaming", "a
+**Evidence:** the private input, agentic-products Part, Answer deep dives ("sentence-gated streaming", "a
 cost-ordered grounding cascade", "caching and untrusted text") and the shared patterns.
 **Retrieved:** 2026-12-01T17:31:40Z
 **Implication for the spec:** **Keep everything except the model-based verifier.** C4 builds the context pack from
@@ -216,7 +215,7 @@ saver; it is invalidated by material change (F5) and by removal. REQ-A3-12, REQ-
 
 ### F11 — Evaluation: frozen frames, paired per-slice comparison, judges calibrated on human labels
 
-**Claim:** The prior design evaluates on retained frames over a closed corpus read as-of, not on the live index;
+**Claim:** The private input evaluates on retained frames over a closed corpus read as-of, not on the live index;
 compares systems per query and per slice and reports the worst slice; sizes slices by n = ((z_α + z_β)·σ_d / δ)²;
 uses LLM judges for breadth and human labels as anchors (prompt wording alone moved judge–assessor κ from 0.20 to
 0.64 in its research); lets a judge gate only after a per-slice calibration report; forbids a judge from evaluating a
@@ -224,7 +223,7 @@ system that uses a model from the judge's excluded families (its own provider fa
 serves a product role); and requires human labels (≥ 50 per slice) for any release that adds or changes an LLM in
 ranking, selection or verification.
 **Status:** VERIFIED (read)
-**Evidence:** prior private design input, cross-cutting Part, evaluation deep dives ("statistics designed for
+**Evidence:** the private input, cross-cutting Part, evaluation deep dives ("statistics designed for
 multiplicity", "judges for breadth, humans as anchors", "frozen frames, privacy and spend") and the decision records
 on judges and on evaluation-gate evidence.
 **Retrieved:** 2026-12-01T17:31:40Z
@@ -237,7 +236,7 @@ inference, gate classes and the activation compare-and-swap.
 
 ### F12 — Smaller rules worth keeping
 
-**Claim:** Several cross-cutting rules of the prior design carry over unchanged:
+**Claim:** Several cross-cutting rules of the private input carry over unchanged:
 (a) every date names its clock; the publication date comes from ranked evidence families (typed structured data
 `datePublished`, then OpenGraph `article:published_time`, then named meta, byline text, `time` elements, the URL path
 date) and HTTP `Last-Modified` or sitemap `lastmod` is **never** the publication date; unknown stays unknown;
@@ -247,7 +246,7 @@ and never relax or add a filter;
 (d) a backup restore re-applies the removal set before the restored copy serves anything;
 (e) every capacity number comes from one regenerable worksheet (assumptions file → script → generated output).
 **Status:** VERIFIED (read)
-**Evidence:** prior private design input: processing Part, dates deep dive (precedence table and rules); invariant
+**Evidence:** the private input: processing Part, dates deep dive (precedence table and rules); invariant
 register lines on inference never relaxing a hard constraint, fail loud, and "tested restores, deny set first"; the
 requirements-and-capacity Part on the worksheet.
 **Retrieved:** 2026-12-01T17:31:40Z
@@ -256,10 +255,10 @@ clock (REQ-A3-25); (b) and (c) are C2 and B1 rules; (d) is D1's restore runbook 
 
 ### F13 — Dropped at one-VM scale, with the reason
 
-**Claim:** Most of the prior design's machinery exists for a scale (10¹¹ served documents, thousands of requests per
+**Claim:** Most of the private input's machinery exists for a scale (10¹¹ served documents, thousands of requests per
 second, two regions) that episteme-search does not have, or for products it does not offer.
 **Status:** VERIFIED (read; the verdicts are this note's judgement)
-**Evidence:** prior private design input, digest and Parts as listed above.
+**Evidence:** the private input, digest and Parts as listed above.
 **Retrieved:** 2026-12-01T17:31:40Z
 **Implication for the spec:** Do not carry any of the following into the spec. Each can return through E1's
 graduation map when its trigger fires.
@@ -273,7 +272,7 @@ graduation map when its trigger fires.
 | Light → heavy cross-encoder cascade, feature blend | one hosted rerank call on a small window | evaluation shows a second stage pays |
 | Per-sentence cross-encoder grounding verifier | needs a GPU or a second Claude call per answer (F10) | faithfulness slice fails |
 | LLM query routing and query-class taxonomy | adds Claude cost to every search | never under K6 |
-| Passage highlights and verbatim excerpts | K4 forbids verbatim article text in outputs | counsel signs a ceiling (F23) |
+| Passage highlights and verbatim excerpts | K4 forbids verbatim article text in outputs | a signed ceiling record (F23) |
 | Knowledge engine, entity pages, claim extraction | not in K1's surfaces | Episteme merge |
 | Deep research agents, verified collections, enrichments, batch | not in K1's surfaces | none planned |
 | Tenant-private corpora, compliance profiles, zero-retention tenants | public free tier only (K2) | paid tier |
@@ -327,7 +326,7 @@ human review, never linked. All values are marked `unvalidated_fallback` until a
 **Retrieved:** 2026-12-01T17:31:40Z
 **Implication for the spec:** C3 implements this ladder and these seeds in Python (MinHash and Simhash are a few dozen
 lines with a fixed seed), with the band keys in a Postgres table that the 90-day retention job prunes. With no human
-reviewer, the review band is recorded with its measures and not linked (open question 6). The prior design's
+reviewer, the review band is recorded with its measures and not linked (open question 6). The private input's
 verification thresholds (0.80 / 0.90) are not adopted: matching Episteme matters more than either set, and both are
 unvalidated. A2 or C3 measures them on A1's sample. REQ-A3-02.
 
@@ -350,7 +349,7 @@ re-checked weekly for reference-tier sources and monthly otherwise.
 so the robots *stop* rules do not apply, but the per-outlet signals do, and the worker can fetch an outlet's
 robots.txt and `tdmrep.json` once a week as Episteme does). Per-page signals that CC-NEWS HTML carries (A1 measures
 which) compose with the outlet's, most-restrictive. Whether a TDM reservation alone excludes a document from LLM input
-is open: Episteme says no, the prior design said yes (F26, open question 1). REQ-A3-09.
+is open: Episteme says no, the private input said yes (F26, open question 1). REQ-A3-09.
 
 ### F17 — The effective permission is resolved fail-closed
 
@@ -479,12 +478,12 @@ table in the same form (search, documents, similar, Answer and summary as the `s
 Cloudflare (Q-24) the client-IP rule becomes "the address Cloudflare reports, trusted only from Cloudflare's published
 ranges"; C6 specifies it. REQ-A3-15, REQ-A3-23.
 
-### F23 — Content display: store aggressively, display conservatively, zero verbatim until counsel signs
+### F23 — Content display: store aggressively, display conservatively, zero verbatim until a signed ceiling
 
 **Claim:** Episteme-r2 stores full text internally and displays a summary plus a deep link, with no substantial
 verbatim reproduction (ADR-0008). Its display boundary clamps the verbatim ceiling to **0 characters** for every
 publisher rights class (including `rss_summary`, `crawled_fulltext` and `syndicated_wire`) until a versioned ceiling
-record carries an operator and counsel sign-off and a separately tracked human decision is recorded as provided; a
+record carries its required sign-offs and a separately tracked human decision is recorded as provided; a
 blank or placeholder sign-off, a sign-off dated after the record took effect, or a missing record fails a deploy
 check; the ceiling only ever tightens the per-class caps (effective cap = min(class cap, ceiling)); the rendered card
 never exposes the rights class; the status that unlocks the ceiling cannot be constructed outside its package, and a
@@ -517,7 +516,7 @@ definitions), `V1ProductServices.scala` (watchlist and alert services, `V1Hmac`,
 **Implication for the spec:** Monitors follow this resource shape (B1, C5): a Monitor is a key-owned resource holding a
 saved search, with webhook delivery signed per Monitor and the secret shown once, and a pollable list of matches keyed
 by ingest sequence (Q-23: webhooks and polling, no email). The SSRF check runs at creation **and** after resolution at
-send time (Episteme deferred the second check; episteme-search should not). The prior design adds two rules: evaluate
+send time (Episteme deferred the second check; episteme-search should not). The private input adds two rules: evaluate
 on the ingest clock, not wall-clock windows, so late-ingested documents are not missed, and keep a seen-set so a
 document is never delivered twice for one Monitor. REQ-A3-18, REQ-A3-19.
 
@@ -546,12 +545,12 @@ question 3. REQ-A3-22.
 
 ### F26 — Does a TDM reservation exclude a document from LLM input?
 
-**Claim:** The prior design treats an AI-use reservation, `Content-Signal ai-input=no` and an express machine-readable
+**Claim:** The private input treats an AI-use reservation, `Content-Signal ai-input=no` and an express machine-readable
 TDM reservation alike as a usage gate: the page stays searchable but is never an input to any generative stage.
 Episteme-r2 maps a TDMRep reservation to the aiTrain axis only, so it does not block prompt input; only an explicit
 ai-input signal (or an RSL prohibit on that axis) does.
 **Status:** VERIFIED (both read)
-**Evidence:** prior private design input, decision record on suppression lifecycle and usage preferences (per-surface
+**Evidence:** the private input, decision record on suppression lifecycle and usage preferences (per-surface
 mapping table); Episteme-r2 `src/main/scala/com/episteme/rights/RightsSignalParser.scala` (`tdmFlags`) and
 `docs/adr/ADR-0525-acquisition-access-floor.md` decision 4(b).
 **Retrieved:** 2026-12-01T17:31:40Z
@@ -573,13 +572,13 @@ names this dependency, and E1's graduation map lists it as an Episteme-side prer
 
 ### F28 — The judge-independence rule meets a single-provider constraint
 
-**Claim:** The prior design forbids a judge from evaluating a system that uses a model from the judge's own provider
+**Claim:** The private input forbids a judge from evaluating a system that uses a model from the judge's own provider
 family; K5 allows only Claude (Opus 5.5) as the LLM, so any LLM judge of Answer faithfulness would be Claude judging
 Claude. Episteme-r2 separately requires a pre-registered human-equivalence test (Krippendorff's α with a paired
 bootstrap, TOST, n ≥ 100 or power-derived) before an LLM may label a task family, and mandates outlet-holdout plus
 chronological splits with a ≥ 20% never-tuned reserve for every golden set.
 **Status:** VERIFIED (read)
-**Evidence:** prior private design input, decision record on judges (independence item); Episteme-r2
+**Evidence:** the private input, decision record on judges (independence item); Episteme-r2
 `docs/adr/ADR-0015-golden-set-labeling-methodology.md`, `docs/adr/ADR-0016-leakage-discipline.md`.
 **Retrieved:** 2026-12-01T17:31:40Z
 **Implication for the spec:** For search relevance a Claude judge is acceptable (no Claude model ranks results; Voyage
@@ -589,12 +588,12 @@ for evaluation only (open question 2). D3 adopts the outlet-holdout and chronolo
 
 ### F29 — Small contract differences resolved in Episteme's favour
 
-**Claim:** The prior design answers a reused idempotency key with a different body as a 409 conflict and pages lists
+**Claim:** The private input answers a reused idempotency key with a different body as a 409 conflict and pages lists
 with a flat `{data, hasMore, nextCursor}` envelope; Episteme-r2 answers 422 (`idempotency-key-reuse`) and pages with
-Relay connections (F21). The prior design collapses or expands syndicated copies per response profile; Episteme has no
+Relay connections (F21). The private input collapses or expands syndicated copies per response profile; Episteme has no
 document search and so no precedent.
 **Status:** VERIFIED (read)
-**Evidence:** prior private design input, charter Part (idempotency section, lists section); Episteme-r2 as F21.
+**Evidence:** the private input, charter Part (idempotency section, lists section); Episteme-r2 as F21.
 **Retrieved:** 2026-12-01T17:31:40Z
 **Implication for the spec:** Under K1 the Episteme convention wins wherever Episteme has one. How syndicated copies
 appear in results (one result with alternates, or separate results) has no Episteme precedent and is B1's and C2's
@@ -605,8 +604,8 @@ call (open question 5).
 ## Open questions
 
 1. **(operator)** Does a TDMRep (or other machine-readable TDM) reservation, on its own, exclude a document from LLM
-   input (Answer and summaries)? Matching Episteme-r2 means **no** (it maps to the training axis only); the prior
-   design treated it as yes. K4's wording "explicit AI-use opt-out signals" fits Episteme's reading. (F16, F26)
+   input (Answer and summaries)? Matching Episteme-r2 means **no** (it maps to the training axis only); the private
+   input treated it as yes. K4's wording "explicit AI-use opt-out signals" fits Episteme's reading. (F16, F26)
 2. **(operator)** Answer faithfulness cannot be judged by an independent LLM family under K5. Accept a human-labelled
    slice as the only gate (Claude judge for triage), or approve a non-Claude model for offline evaluation only within
    Q-27's $20? (F11, F28)
@@ -638,7 +637,7 @@ call (open question 5).
 | REQ-A3-08 | SHOULD | M0 | A new capture of a known `url_key` is classified identical, cosmetic (Simhash Hamming ≤ 3) or material against the capture last embedded; only material change re-embeds and invalidates the summary cache. | Fixtures for each class; the Voyage call count stays flat on a cosmetic re-capture. |
 | REQ-A3-09 | MUST | M0 | Rights signals (Content-Signal, TDMRep with meta > header > file, RSL) are parsed per outlet and per page and composed most-restrictive per axis, each axis from its own signals; named AI-crawler robots groups are recorded only; the effective permission resolves document → outlet → rights-class default, fail-closed. | Episteme-r2's parser cases, ported; an unclassified outlet resolves aiInput to deny. |
 | REQ-A3-10 | MUST | M3 | The one function that calls Claude requires a `prompt_rights` argument (per-block attributions or an explicit no-document declaration) and refuses before any budget reservation if it is missing, empty or contains a deny. | A CI check fails on a call path without it; a fixture with one opted-out document is refused with no provider call. |
-| REQ-A3-11 | MUST | M2 | The display boundary emits verbatim article text only up to an effective ceiling that ships at 0 and can be raised only by a versioned record with operator and counsel sign-off. | A test shows no response field carries article text; a placeholder sign-off fails the deploy check. |
+| REQ-A3-11 | MUST | M2 | The display boundary emits verbatim article text only up to an effective ceiling that ships at 0 and can be raised only by a versioned record with its required sign-offs. | A test shows no response field carries article text; a placeholder sign-off fails the deploy check. |
 | REQ-A3-12 | MUST | M3 | Answer citations resolve to server-issued context-pack ids; unresolvable markers and links are removed; with no usable evidence the server answers "insufficient evidence" without calling Claude. | Fixtures: a fabricated marker is stripped; an empty retrieval makes no Claude call. |
 | REQ-A3-13 | MUST | M3 | Article text in prompts is delimited untrusted data under a policy prompt that precedes any caller text. | A prompt-injection fixture in an article does not change the system behaviour or the cited set. |
 | REQ-A3-14 | MUST | M3 | Before each Claude call the worst-case cost (including thinking as output) is reserved against the key's quota, the global monthly LLM budget and the overall cap in one transaction; the call is refused if any would be exceeded; the reservation settles from reported usage. | A concurrency test at the cap boundary never exceeds it; settled ≤ reserved on every call. |
@@ -665,7 +664,7 @@ call (open question 5).
 differs and Simhash Hamming > 3 against the embedded source); *star cluster* (near-duplicate cluster of members around
 one elected canonical); *deny before cut* (eligibility applied before any top-k); *prompt rights* (the required
 attribution of every document-derived block in an LLM call); *reserve before spend*; *seen-set* (per-Monitor record of
-delivered documents); *effective ceiling* (verbatim characters allowed at display, 0 until counsel signs).
+delivered documents); *effective ceiling* (verbatim characters allowed at display, 0 until a signed ceiling record raises it).
 
 **Sources indexed:** Episteme-r2 at commit `e1a536ed`: `pipeline/frontier/UrlCanonicalizer.scala`,
 `pipeline/dedup/{DedupStage,NearDupDecision,BandIndex}.scala`, `extraction/ExtractionConfig.scala`,
@@ -673,7 +672,7 @@ delivered documents); *effective ceiling* (verbatim characters allowed at displa
 `change/{ChangeFeed,ChangeRecord}.scala`, `api/v1/{ApiVersioning,Problems,V1Paging,V1WireShapes,V1OpenApi,V1Projection,
 V1Mcp,V1Endpoints,V1ProductServices,V1ChangesService}.scala`, `identity/Metering.scala`,
 `costaccounting/CostModels.scala`, `news/trust/SnippetCeiling.scala`, `sidecar/extraction/*`, ADR-0008, -0015, -0016,
--0081, -0277, -0281, -0282, -0283, -0456, -0525, -0561, -0657. Prior private design input (unnamed under K10).
+-0081, -0277, -0281, -0282, -0283, -0456, -0525, -0561, -0657. A private input (unnamed under K10).
 
 **Risks:**
 - RK-A3-1: the TDM-reservation mapping (F26) is a legal-posture choice; getting it wrong either feeds reserved text to

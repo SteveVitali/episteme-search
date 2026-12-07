@@ -27,7 +27,7 @@ LEVELS = {"MUST", "SHOULD", "MAY"}
 CLOSING_IDS = 105   # ids in §11.1's "Clauses that close later": 46 at ratification, 59 more by Q-97
 HUMAN_ROWS = 17     # scheduled HUMAN rows of §11.8: H2 to H8, H11 to H15, H17 to H21 (H21 by Q-99)
 
-# The prior design input may not be named (brief K10), so its name tokens are compared by SHA-256.
+# A private input may not be named (brief K10), so its name tokens are compared by SHA-256.
 TOKEN_HASHES = {
     "4968d0cf3b24d26d1d37f6f9a34aa0aa8ce76a5ca80fe9b63d7e7ca51c884417",
     "736a5b48782eaae2065673cac7497fae468804d5c61d09a7b2c7521aed893a8f",
@@ -288,7 +288,7 @@ def check_refs(lines, heads, reqs):
 
 
 def check_registers(lines):
-    for name, pattern, width in (("Q", r"Q-(\d+)", 102), ("S", r"S-(\d{2,3})", None)):
+    for name, pattern, width in (("Q", r"Q-(\d+)", 103), ("S", r"S-(\d{2,3})", None)):
         rows_ = Counter()
         for ln in lines:
             if ln.appendix == "B":
@@ -325,7 +325,7 @@ def check_strings(text, lines):
                     fail("strings", f"{name}:{no}: {label}: {m.group(0)[:40]}")
             for token in re.findall(r"[a-z0-9]+", raw.lower()):
                 if hashlib.sha256(token.encode()).hexdigest() in TOKEN_HASHES:
-                    fail("strings", f"{name}:{no}: names the prior design input")
+                    fail("strings", f"{name}:{no}: names a private input")
     for ln in lines:
         if EDGE_NAME.search(ln.text) and ln.part != "02" and ln.appendix != "B":
             fail("strings", f"line {ln.no}: names an edge vendor outside the decision register and Part 02 (REQ-F1-26)")

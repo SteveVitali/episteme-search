@@ -277,8 +277,7 @@ days)
 **Evidence:**
 - **Method.** The exact key is SHA-1 of the lower-cased word sequence. The near-duplicate key is a 64-bit simhash
   over word unigrams minus stop-words plus all bigrams, weighted 1 + ln(tf); pairs at Hamming distance ≤ 3 were
-  found by 4 × 16-bit banding and joined by union-find. This feature definition restates the prior private design
-  input.
+  found by 4 × 16-bit banding and joined by union-find. This feature definition restates a private input.
 - **All articles (50,251):** canonical URL (query removed) repeated 3.4%; exact text beyond first 5.5%; exact
   text on more than one domain 2.4%; simhash beyond first 2.6% of distinct texts; cross-domain near-duplicate
   clusters 1.3%.
@@ -353,7 +352,7 @@ They set no rate limit beyond not disrupting the service.
 **Retrieved:** 2026-12-01T17:28Z (terms, announcement), 2026-12-01T18:04Z (CCBot, get-started)
 **Implication for the spec:** Downloading and processing CC-NEWS is permitted. Using the article text, and
 especially sending it to an LLM, rests on our own copyright posture, not on Common Crawl's terms. K4 (no verbatim
-output) and the opt-out exclusion are the right controls, and B2 and counsel should note the indemnity clause.
+output) and the opt-out exclusion are the right controls, and B2 should note the indemnity clause.
 The opt-out registry was not read in this row.
 
 ## Open questions

@@ -645,7 +645,7 @@ assuming a US zone for naive times (the registry has no zones).
 
 **Alternatives rejected:**
 - *A second link bar:* there is no data to set it, and it would add a handful of links.
-- *The prior private design input's 0.80 / 0.90:* matching Episteme matters more (A3 F15).
+- *The private input's 0.80 / 0.90:* matching Episteme matters more (A3 F15).
 - *A1's unigram-plus-bigram Simhash:* Episteme's prose shingles keep the two systems clustering alike.
 - *Episteme's exact MurmurHash MinHash family:* the systems never share a band index. This service uses a fixed-seed
   multiply-shift family with the same shingles, bands and thresholds.

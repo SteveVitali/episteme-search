@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pydantic.json_schema import SkipJsonSchema
 
 from es.api.wire import NEVER, USER, ServiceTime, open_set
+from es.config.brand import BRAND, Brand
 
 __all__ = [
     "PROBLEMS",
@@ -31,7 +32,7 @@ __all__ = [
     "render_problem",
 ]
 
-PROBLEM_TYPE_PREFIX = "https://episteme.live/problems/"  # Appendix D.2
+PROBLEM_TYPE_PREFIX = BRAND.problem_type_base  # Appendix D.2 (config/brand.toml)
 PROBLEM_MEDIA_TYPE = "application/problem+json"
 
 
@@ -190,11 +191,14 @@ def not_found() -> ProblemError:
     return ProblemError("not-found", "No resource exists at this path.")
 
 
-def render_problem(error: ProblemError, *, instance: str, request_id: str, api_version: str) -> dict[str, Any]:
+def render_problem(
+    error: ProblemError, *, instance: str, request_id: str, api_version: str, brand: Brand = BRAND
+) -> dict[str, Any]:
     """The problem document for ``error``; ``instance`` is the request path (never its query, which may hold query
-    text). Validated against the Problem schema, so a malformed render fails loudly in tests."""
+    text); ``type`` is ``brand``'s problem-type base + the slug. Validated against the Problem schema, so a malformed
+    render fails loudly in tests."""
     body: dict[str, Any] = {
-        "type": PROBLEM_TYPE_PREFIX + error.spec.slug,
+        "type": brand.problem_type_base + error.spec.slug,
         "title": error.spec.title,
         "status": error.status,
         "detail": error.detail,

@@ -149,6 +149,6 @@ class CopyCache:
 
 
 def default_cache_dir(name: str) -> Path:
-    """``$XDG_CACHE_HOME/episteme-search/<name>`` (or ``~/.cache/...``): outside the repository."""
+    """``$XDG_CACHE_HOME/episteme-search/<name>`` (or ``$HOME/.cache/...``): outside the repository."""
     base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
     return Path(base) / "episteme-search" / name

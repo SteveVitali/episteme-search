@@ -1,6 +1,6 @@
 """Wire and access detection (es.ingest.detect; M0.4 AC 11; REQ-A2-03, REQ-B2-15).
 
-The cases follow Episteme-r2's ``AccessRouting`` at the commit HUMAN-H21 pins: the 14 agencies, the byline split,
+The cases follow the ported access rules (the source HUMAN-H21 pins): the 14 agencies, the byline split,
 the dateline pattern, the marker token rule and the decision order. All text is synthetic (I-6).
 """
 

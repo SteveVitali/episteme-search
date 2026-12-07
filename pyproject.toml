@@ -3,6 +3,7 @@ name = "episteme-search"
 version = "0.0.0"
 description = "Episteme search: a rights-aware news search and answer service"
 readme = "README.md"
+license = "Apache-2.0"
 requires-python = "==3.14.*"
 # The product set (spec §11.3 "Lock baseline"). Direct dependencies are pinned exactly; uv.lock pins
 # every transitive dependency with hashes. Where another part of the spec pins a version (Part 04 §4.6,
@@ -80,6 +81,8 @@ line-length = 120
 # The extraction gate's runner is ported byte for byte and pinned by its SHA-256 (tests/unit/test_extraction_vid.py):
 # neither formatted nor linted here (ADR-007).
 extend-exclude = ["docs", "ops/ci/extraction_gate/benchmark_gate.py"]
+# CI runs these with the runner's system Python (3.12) before uv is set up (spec §11.6; OSS.1, ADR-025).
+per-file-target-version = { "tests/lint/public.py" = "py312", "ops/ci/docs_only.py" = "py312" }
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "PT", "SIM", "RUF", "DTZ", "PL"]

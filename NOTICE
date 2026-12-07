@@ -1,0 +1,13 @@
+episteme-search
+Copyright 2026 The episteme-search Authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party components
+----------------------
+
+data/tokenizers/voyage-4-lite/tokenizer.json.gz
+  The voyage-4-lite model tokenizer, distributed unchanged (gzip-compressed) under the
+  Apache License, Version 2.0. Its source, revision and hashes are recorded in
+  data/tokenizers/voyage-4-lite/NOTICE.md, and its license text is
+  data/tokenizers/voyage-4-lite/LICENSE-2.0.txt.

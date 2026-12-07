@@ -2,10 +2,8 @@
 # es_eval.golden_example applies it; tests/unit/test_eval_golden.py checks that this file, the code and the type agree.
 
 [source]
-# Read at the commit HUMAN-H21 pins (docs/build/readouts/HUMAN-H21.md), from a fresh clone.
-repository = "Episteme-r2"
-commit = "7f69402d120c8fddb40e2c7ac20112b30aee2550"
-path = "src/main/scala/com/episteme/eval/GoldenExample.scala"
+# Read at the source HUMAN-H21 pins (its readout names the pinned commit), from a fresh clone.
+pin = "HUMAN-H21"
 blob = "8ca4b67f1993e1d791102c70966256cedf0c36b9"
 # GoldenExample's fields in declaration order; every one is required by its decoder.
 fields = ["item_id", "task_family", "input_ref", "label", "label_schema_version", "provenance", "adjudication", "split", "version"]

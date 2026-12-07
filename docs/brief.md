@@ -2,20 +2,17 @@
 
 Frozen at program start (2026-12-01). It records the operator's founding request and the decisions the operator
 made interactively before the program began. Square brackets mark an editorial redaction or a clarification; the
-quoted text is otherwise verbatim.
+quoted text is otherwise verbatim, except where marked "[reworded for publication, OSS.1, 2026-12-07]": that text is a neutral paraphrase
+made before the repository was published, not the operator's words.
 
 ## The request (operator, 2026-12-01, chat)
 
-> If we were to decompose the final prod [prior exa-scale design] spec into tickets and try to implement it, we
-> would be on the hook for millions in GCP spend, and we'd be starting out with highly optimized complex systems
-> even before achieving any amount of scale, right? Basically, I'm wondering if we can think about how to translate
-> our final rigorous canonical production-grade exa-scale spec into a much simpler, maximally-cheap, micro-scale
-> live production POC, of sorts. Do some reasoning and critical thinking on this, and let's reason through it
-> together, with you raising questions/clarifications/judgement calls and so on to me interactively as we go. The
-> goal is to produce a spec that we can plausibly run through [agent-skills] orchestrate-build program to produce a
-> live, small-scale clone of Exa's core functionality, but without boiling the ocean on implementation complexity,
-> and while ideally keeping costs under $100/mo, or on the order of 100s of dollars per month, basically as low as
-> possible
+> [reworded for publication, OSS.1, 2026-12-07] Design a much simpler, maximally cheap, micro-scale live production service for
+> search and retrieval over recent news, rather than starting out with highly optimised, complex systems, and cloud
+> spend in the millions, before any scale exists. Reason through it together, raising questions, clarifications and
+> judgement calls interactively as we go. The goal is a spec that the agent-skills orchestrate-build program can
+> plausibly turn into a live, small-scale service without boiling the ocean on implementation complexity, ideally
+> keeping costs under $100 a month, or on the order of hundreds of dollars a month: as low as possible.
 
 ## Decisions made before the program (operator, 2026-12-01, AskUserQuestion unless noted)
 
@@ -31,7 +28,7 @@ Each row gives the question in brief and the operator's answer verbatim. Later r
 | D6 | Which surfaces in the first live release? | "Search + Contents + Find Similar, Answer, Monitors, MCP server" |
 | D7 | Hard spending ceiling? | "~$100/mo total (Recommended)" |
 | D8 | How to use Episteme-r2, given it has no live corpus yet? | "hmm, not even in staging? we may consider just seeding our initial corpus with some cheap / readily available data and swap in the episteme corpus later when it's ready?" |
-| D9 | What counts as an opt-out, given full text? | "Match Episteme" [Episteme's posture: store full text internally; display only a summary plus a link; zero verbatim text until counsel signs off] |
+| D9 | What counts as an opt-out, given full text? | "Match Episteme" [Episteme's posture: store full text internally; display only a summary plus a link; zero verbatim text] [reworded for publication, OSS.1, 2026-12-07] |
 | D10 | Language and stack? | "Python (Recommended)" |
 | D11 | Where the spec and code live? | "New repo for spec + code (Recommended)", then "Under the Episteme name", then "episteme-search at [the local episteme-search folder] (Recommended)" |
 | D12 | Seed corpus? | "CC-NEWS only (Recommended)" |
@@ -42,7 +39,7 @@ Each row gives the question in brief and the operator's answer verbatim. Later r
 | D17 | How to produce the spec? | "probably somewhere between Lean draft + review and full synthesize-spec program. I'm leaning towards full synthesize-spec program, though. I want to actually productionize this demo", then "Right-sized program (Recommended)" |
 | D18 | Service name and host? | "let's host it at an episteme.live subdomain", then "search.episteme.live (Recommended)" |
 | D19 | Opus 5.5 under the budget? | "Tight quotas, keep $100 cap (Recommended)" |
-| D20 | May this project cite the prior design spec publicly? | "No, keep them unlinked" |
+| D20 | May this project cite its private inputs publicly? [reworded for publication, OSS.1, 2026-12-07] | "No, keep them unlinked" |
 | D21 | API shape under the Episteme brand? | "Episteme-native API (Recommended)" |
 
 Context the operator was given before answering (coordinator's notes, not decisions):
@@ -69,7 +66,7 @@ Context the operator was given before answering (coordinator's notes, not decisi
 | K7 ⚑ | **Hosting:** one GCP VM (us-central1 unless a row finds a reason otherwise), at `search.episteme.live` (D4, D18). |
 | K8 ⚑ | **Stack:** Python (D10). |
 | K9 ⚑ | **Repository:** `episteme-search`, private (D11). |
-| K10 ⚑ | **Unlinked:** the program may read the prior exa-scale design spec as a private input, but nothing it writes names or links that spec or its repository; whatever this project needs from it is restated (D20). Contracts are designed for Episteme, not copied from any other vendor's API documentation. |
+| K10 ⚑ | **Unlinked:** the program may read private inputs, but nothing it writes names or links them or their repositories; whatever this project needs from them is restated (D20) [reworded for publication, OSS.1, 2026-12-07]. Contracts are designed for Episteme, not copied from any other vendor's API documentation. |
 | K11 ⚑ | **Production-grade:** the demo is meant to be productionized (D17): tests, CI, observability, backups, security, abuse controls and an operations runbook are in scope; scale machinery is not. |
 | K12 ⚑ | **Process:** a right-sized synthesize-spec program (about 12–15 rows, three gates, one adversarial review plus a delta round) that ends in a spec `decompose-spec` can turn into an `orchestrate-build` run (D17). |
 | K13 | **Privacy:** nothing in this repository carries personal data, local machine paths, secrets or API keys; dates are UTC. |

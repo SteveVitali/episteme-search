@@ -604,7 +604,7 @@ a courtesy (05_B2 F1), and explain how a publisher blocks CCBot. This service ha
 | C-4 | Reach of §512 beyond result links | register the agent, validate notices, state the repeat-infringer policy |
 | C-5 | Defamation and Section 230 for AI text | assume no immunity: attribution, labels, corrections (§2.13) |
 | C-6 | Common Crawl's terms; publishers' website terms | accepted, as in Episteme: terms signals are recorded, not blocking |
-| C-7 | Vendor warranties of rights in submitted text | accepted risk; denied text never goes to Claude; Voyage receives every admitted document (Q-35) |
+| C-7 | Vendor warranties of rights in submitted text | denied text never goes to Claude; Voyage receives every admitted document (Q-35) |
 | C-8 | Is Ask resale of a model? | no: question-only retrieval product (§2.13) |
 | C-9 | AI-use signals | Q-34, Q-35, Q-63: §2.5 |
 | C-10 | Terms: entity, age, disclaimers | Episteme's entity (Q-39); at least 18; as is |

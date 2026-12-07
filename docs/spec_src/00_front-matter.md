@@ -1,6 +1,6 @@
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.1 · 2026-12-03 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-102;
+- **Status:** canonical · v1.2 · 2026-12-07 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-103;
   every Q row is answered
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
@@ -10,8 +10,13 @@
   one Voyage project serve evaluation and production (§9.2, §9.8, §9.13, §11.8). Q-101 confirms Q-97 with its count
   stated (61 rows, 105 ids). Q-102 makes H21 block M3.5 too and gives production a second key in the one project
   (§9.2, §9.8, §9.13, §11.8). No id is added or withdrawn.
+- **v1.1 → v1.2 delta (2026-12-07), one paragraph:** a wording-only amendment for publishing the repository (Q-103),
+  recorded under the manifest's `## Spec amendments applied`. §2.15's C-7 default and Appendix B's Q-20, Q-40 and S-33
+  lose their legal-review framing and keep their substance; Appendix F's OL-9 names a private input in K10's own
+  words; §4.6 says the ported extraction gate keeps its logic and outputs while its header comment is neutralised;
+  §11.6 says the public-safety lint still runs on a docs-only change. No requirement is added, withdrawn or changed.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-102 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-103 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -163,7 +168,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-102, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-103, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |

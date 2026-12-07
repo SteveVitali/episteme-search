@@ -47,7 +47,7 @@ and settles the cost from reported usage. Teaser-only and opted-out documents ne
 | **Q-35** | Every admitted document is embedded (and, per C2, reranked). The AI-use gate in this note applies to **Claude** input only. |
 | **Q-22** | The blurb is not displayed. The declared description **is** Claude input for eligible documents, so the verbatim guard covers it (D6). |
 | **Q-37** | Answer faithfulness is graded offline by a non-Claude judge (D3). Nothing in the product path judges with an LLM. |
-| **Q-40** | B2's working defaults hold by operator ruling: the guard's k = 10 (counsel item C-3), the labelling and the accuracy notice. Changing k is an operator ruling. |
+| **Q-40** | B2's working defaults hold by operator ruling: the guard's k = 10 (default C-3), the labelling and the accuracy notice. Changing k is an operator ruling. |
 | **Q-41** | This row's Claude sample (§8). No Voyage call: retrieval in the measurement is a lexical stand-in. |
 | **K5, D16** | The model is `claude-opus-5-5`. A fallback to another Claude model is an operator decision (D15). |
 | **K6, D19** | Hard cap, tight per-user LLM quotas, and a global monthly LLM budget with automatic shut-off (D12–D14). |
@@ -934,7 +934,7 @@ written.
    - a new UNLOGGED `inflight_leases` table.
 
    **C2 D13 and B2 D6 amendment:** teaser-only documents are out of the pack (Q-33).
-4. **(operator, only if prompt tuning fails)** Keep the verbatim guard at k = 10? B2's counsel item C-3 is ruled by
+4. **(operator, only if prompt tuning fails)** Keep the verbatim guard at k = 10? B2's default C-3 is ruled by
    Q-40. The sample dropped 6.6% of answer sentences, all at runs of 11. At k = 12 none would have dropped. The
    recommendation is to keep 10 and tune the prompt in M3 (REQ-C4-27). Ask the operator only if D3's set still
    exceeds 2% after prompt version 2.

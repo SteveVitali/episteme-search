@@ -1,9 +1,9 @@
 """P4's pure half: fingerprints, rung 3's exact decision and rung 0's recapture classifier (spec Part 04 §4.9;
 REQ-A1-06, REQ-A3-02, REQ-A3-08, REQ-C3-12; ADR-008).
 
-The ladder is ``dedup@1``: the rules of the port's ``DedupStage`` and ``NearDupDecision`` with the seeds of its
-``ExtractionConfig``, held as versioned configuration (``es.config.dedup``). The database half (candidates through the
-block indexes, sketches, review pairs, stars and the election) is ``es.db.dedup``.
+The ladder is ``dedup@1``: the ported dedup stage and near-duplicate decision rules with the ported seeds, values
+unchanged, held as versioned configuration (``es.config.dedup``). The database half (candidates through the block
+indexes, sketches, review pairs, stars and the election) is ``es.db.dedup``.
 
 Every fingerprint is a pure function of the normalized text (NFC, whitespace collapsed, lower case):
 
@@ -92,7 +92,7 @@ def _quote_patterns(max_chars: int) -> tuple[re.Pattern[str], re.Pattern[str]]:
 
 def quote_spans(text: str, max_chars: int) -> list[str]:
     """The inner texts of the double-quoted spans of 1 to ``max_chars`` characters, straight then curly, in order of
-    their start (the port's ``QuoteExtractor``)."""
+    their start (the ported quote-extraction rule)."""
     found: list[tuple[int, str]] = []
     for pattern in _quote_patterns(max_chars):
         found.extend((m.start(), m.group(1).strip()) for m in pattern.finditer(text))

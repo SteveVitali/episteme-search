@@ -2,7 +2,7 @@
 
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.1 · 2026-12-03 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-102;
+- **Status:** canonical · v1.2 · 2026-12-07 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-103;
   every Q row is answered
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
@@ -12,8 +12,13 @@
   one Voyage project serve evaluation and production (§9.2, §9.8, §9.13, §11.8). Q-101 confirms Q-97 with its count
   stated (61 rows, 105 ids). Q-102 makes H21 block M3.5 too and gives production a second key in the one project
   (§9.2, §9.8, §9.13, §11.8). No id is added or withdrawn.
+- **v1.1 → v1.2 delta (2026-12-07), one paragraph:** a wording-only amendment for publishing the repository (Q-103),
+  recorded under the manifest's `## Spec amendments applied`. §2.15's C-7 default and Appendix B's Q-20, Q-40 and S-33
+  lose their legal-review framing and keep their substance; Appendix F's OL-9 names a private input in K10's own
+  words; §4.6 says the ported extraction gate keeps its logic and outputs while its header comment is neutralised;
+  §11.6 says the public-safety lint still runs on a docs-only change. No requirement is added, withdrawn or changed.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-102 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-103 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -165,7 +170,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-102, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-103, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |
@@ -1889,7 +1894,7 @@ a courtesy (05_B2 F1), and explain how a publisher blocks CCBot. This service ha
 | C-4 | Reach of §512 beyond result links | register the agent, validate notices, state the repeat-infringer policy |
 | C-5 | Defamation and Section 230 for AI text | assume no immunity: attribution, labels, corrections (§2.13) |
 | C-6 | Common Crawl's terms; publishers' website terms | accepted, as in Episteme: terms signals are recorded, not blocking |
-| C-7 | Vendor warranties of rights in submitted text | accepted risk; denied text never goes to Claude; Voyage receives every admitted document (Q-35) |
+| C-7 | Vendor warranties of rights in submitted text | denied text never goes to Claude; Voyage receives every admitted document (Q-35) |
 | C-8 | Is Ask resale of a model? | no: question-only retrieval product (§2.13) |
 | C-9 | AI-use signals | Q-34, Q-35, Q-63: §2.5 |
 | C-10 | Terms: entity, age, disclaimers | Episteme's entity (Q-39); at least 18; as is |
@@ -3295,7 +3300,8 @@ favor_recall=False)`. The recorded version is `trafilatura-2.0.0/default-v1` (`e
 the head parser of 4.7; leaving trafilatura's metadata off saves about a third of the extraction CPU (measured).
 
 **Gate.** CI job `extraction-gate` (11 §11.6) ports Episteme-r2's `sidecar/extraction/benchmark_gate.py` and
-`gate.json` unchanged. It fetches the pinned 181-page benchmark by commit and SHA-256 and requires mean body F1 ≥ 0.928
+`gate.json` with their logic and outputs unchanged; the gate's header comment is neutralised and the pin records the
+edited file. It fetches the pinned 181-page benchmark by commit and SHA-256 and requires mean body F1 ≥ 0.928
 and at most 2% of pages under 0.5. It runs on changes to extraction or the lock file, and weekly.
 
 | Change | Consequence |
@@ -8382,7 +8388,7 @@ model-label banner. They carry no article text.
 This part fixes the order of the build, how each step is proved, what only the operator can do, the three gates, and
 what happens after launch when a limit is reached. Base note: 15_E1, amended by 16_F1 (D1, D9 to D12), 17_F2 (F1) and
 18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70, Q-71, Q-76 to Q-83, Q-86
-to Q-88, Q-93 and, after ratification, Q-97 to Q-102. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
+to Q-88, Q-93 and, after ratification, Q-97 to Q-103. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
 
 **Owned here:** the stages, the seams, the repository layout with its import and clock rules, the test layers, fixture
 classes and fakes, the contract-test and canary rules, the CI jobs, migration ownership, the HUMAN rows, GATE-G1 to
@@ -8899,7 +8905,8 @@ merges without a green `test` (H2's branch protection).
 
 - **Docs-only changes skip `test`.** "Docs" is `docs/` without `docs/api/`, `docs/site/`, `docs/design/schema/`,
   `docs/design/capacity/` and `docs/research/data/`, whose files are inputs of the build (the last three O1). A skipped
-  `test` reports success, so that branch protection does not block ledger and ticket commits.
+  `test` reports success, so that branch protection does not block ledger and ticket commits. The public-safety lint
+  (`tests/lint/public.py`) still runs on a docs-only change, before the classification.
 - **`images` is path-filtered** on pull requests, so that the image content test of M0.1 and M0.9 runs before a merge
   (O2), and runs on every merge from M4c.4 (O1). The note's minutes do not count it.
 - **No cloud credential** exists in CI before M4c (REQ-E1-20), and none ever in `test`.
@@ -9814,8 +9821,8 @@ Rule text and acceptance: §11.14.
 ## Appendix B — decision register
 
 The operator's rulings are binding; a later one beats an earlier one. Full wording, dates and channels are in
-`docs/research-ledger.md`, except for Q-97 to Q-102: the operator gave them on 2026-12-03, after ratification and the
-decomposition, by answers to multiple-choice questions, and the research ledger was frozen by then, so this register
+`docs/research-ledger.md`, except for Q-97 to Q-103: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07), after
+ratification and the decomposition, by answers to multiple-choice questions, and the research ledger was frozen by then, so this register
 holds them, with the chosen option in quotes, and the manifest's `## Spec amendments applied` names their edits. The synthesis rulings resolve conflicts between notes, by the authority order: operator
 rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note
 settles that the synthesis decided; "O2" one that the review decided.
@@ -9845,7 +9852,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-17 | How the spec is produced (D17) | a right-sized spec program, to be productionized |
 | Q-18 | Service name and host (D18) | `search.episteme.live` |
 | Q-19 | Opus 5.5 under the budget (D19) | tight quotas, the $100 cap kept |
-| Q-20 | Citing the prior design input (D20) | never; they stay unlinked (K10) |
+| Q-20 | Citing a private input (D20) | never; private inputs stay unlinked (K10) |
 | Q-21 | API shape (D21) | Episteme-native |
 | Q-22 | Publisher's own description in results | field built with 05_B2's guards; ships off; with Q-40, only a later operator ruling turns it on |
 | Q-23 | Monitor delivery | signed webhooks and polling; no email |
@@ -9865,7 +9872,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-37 | Answer-faithfulness judge | a non-Claude judge, offline evaluation only, within Q-27 |
 | Q-38 | GitHub sign-in scope | no scope, no stored email; notices by dashboard and changelog |
 | Q-39 | Operating entity and DMCA agent | Episteme's; the address stays outside the repository |
-| Q-40 | Counsel review of C-1 to C-15 | none: 05_B2's working defaults stand by operator ruling |
+| Q-40 | The operating defaults C-1 to C-15 | 05_B2's working defaults stand by operator ruling |
 | Q-41 | Paid samples in the spec program | a small Claude sample; no Voyage call until training on inputs is switched off |
 | Q-42 | Feed polling and publisher fetching | none in this product |
 | Q-43 | Corpus larger than the VM | keep the 8 GB VM; shorten the window |
@@ -9928,6 +9935,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-100 | Does production use H3's Voyage project (H3's "dedicated project" against HP-7)? | **"One project for both"**: evaluation and production use H3's project, training switched off; H11 supplies its production key; the lowered limits after the backfill cover evaluation too (§9.2, §9.13, §11.8) |
 | Q-101 | Q-97 was relayed as 46 clauses plus 15 found by the planner; the planner in fact found 61 rows, all new, and §11.1 now lists 105 ids | **"Approval stands (Recommended)"**: Q-97's approval covers the 61 rows as applied |
 | Q-102 | Does H21 also block M3.5's port of the normative cue list (§6.5)? Does production use the evaluation key or its own? | **"H21 blocks M3.5; second key (Recommended)"**: H21 blocks M3.5 too; production uses a second API key in the one Voyage project, so a leaked evaluation key is revoked without stopping production (§9.2, §9.8, §9.13, §11.8) |
+| Q-103 | Publishing the repository: may its current files carry legal-review framing, name a private input, or hold the public host and brand as literals in code? | **"Yes, that's the plan"** and **"Yes, Apache-2.0 (Recommended)"** (2026-12-07): no. The operating defaults of §2.15 keep their substance and lose their framing; private inputs stay unnamed (K10); the public base URL, registrable domain, API title and problem-type base come from `config/brand.toml`; the ported gate keeps its logic and outputs and loses its origin comment (§4.6); a public-safety lint runs on every change (§11.6). Wording only: no requirement is added, withdrawn or changed |
 
 ### B.2 Contract
 
@@ -9970,7 +9978,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | S-30 | Privacy processors and edge cookies | GCP, Anthropic, Voyage, GitHub; only the `__Host-` cookies; block list at most 30 days; evaluation vendors stated separately (16_F1 D12, REQ-F3-20). |
 | S-31 | Literal "90 days" in legal and coverage text | Renders `window_days`. |
 | S-32 | Matches already delivered for a document removed later (10_C5 open question 3) | The terms ask receivers to drop a match whose document answers 404; no recall event. Approved with the legal texts (H14) (O1). |
-| S-33 | Counsel items C-1 to C-15 | Working defaults by ruling (Q-40). |
+| S-33 | Defaults C-1 to C-15 | Working defaults by ruling (Q-40). |
 | S-34 | Registry frozen (Q-51) against version 2's denylist row (REQ-C3-21) and tightening | 426 in-scope rows never grow; a version may only deny or tighten. |
 | S-35 | Egress allow-list: VM firewall (05_B2) or pinned clients (12_D1) | Pinned clients. |
 
@@ -10590,7 +10598,7 @@ Every obligation of [OUTLINE_TRACE.md](OUTLINE_TRACE.md) is discharged; none is 
 | OL-6 | a public free tier with GitHub sign-up | §8.1 to §8.3, §8.6; §10.5 | scope-free GitHub sign-in, sign-up gates, keys, per-account quotas |
 | OL-7 | US news, a 90-day window, CC-NEWS seed, Episteme later | §2.4; Part 04; §3.5 (`window_days`, default 90), §3.12; §10.2 (Q-43); §11.12 | the window is one value, 90 by default; the source port and the five switch-on steps |
 | OL-8 | no verbatim article text in outputs | §2.1 to §2.3, §2.5, §2.6; §1.9; §6.5; §10.11; §11.5 | one projection, verbatim classes, the guard, the canary suite |
-| OL-9 | an Episteme-native API at `search.episteme.live`, unlinked | §1.4 to §1.7, §1.15; §8.13; §9.3 | Episteme's conventions and slugs; the checker refuses the prior input's name |
+| OL-9 | an Episteme-native API at `search.episteme.live`, unlinked | §1.4 to §1.7, §1.15; §8.13; §9.3 | Episteme's conventions and slugs; the checker refuses a private input's name |
 | OL-10 | tests, CI, observability, backups, security, runbook | §11.4 to §11.9; §9.4 to §9.13; §3.11; §8.4, §8.5, §8.12; §7.6; §10.6 to §10.15 | layers, jobs, alerts, drills, limits and thirteen runbooks |
 
 **Where a ruling narrowed the brief.** Each is the operator's and stands in Appendix B.

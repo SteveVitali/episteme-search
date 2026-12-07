@@ -43,6 +43,7 @@ from es.api.wire import (
     Verbatim,
     WireClock,
 )
+from es.config.brand import BRAND, Brand
 
 __all__ = [
     "BEARER",
@@ -56,7 +57,7 @@ __all__ = [
     "structural_violations",
 ]
 
-SERVER_URL = "https://search.episteme.live"  # §1.2.1's base URL; the paths carry `/v1`
+SERVER_URL = BRAND.public_base_url  # §1.2.1's base URL (config/brand.toml); the paths carry `/v1`
 BEARER = "bearer"
 REF = "#/components/schemas/{model}"
 _PROBLEM_REF = {"$ref": "#/components/responses/Problem"}
@@ -92,10 +93,13 @@ _VERSION_PARAMETER = {
 }
 
 
-def build_document(routes: Sequence[Any], registry: Sequence[EndpointEntry], version: str) -> dict[str, Any]:
-    """The document of ``version``: FastAPI's, over the application's routes, then post-processed."""
-    generated = get_openapi(title="Episteme search", version=version, openapi_version="3.1.0", routes=list(routes))
-    return postprocess(generated, registry, version)
+def build_document(
+    routes: Sequence[Any], registry: Sequence[EndpointEntry], version: str, brand: Brand = BRAND
+) -> dict[str, Any]:
+    """The document of ``version``: FastAPI's, over the application's routes, then post-processed. ``brand`` is
+    ``config/brand.toml``'s public names (the title, the description and the server URL)."""
+    generated = get_openapi(title=brand.api_title, version=version, openapi_version="3.1.0", routes=list(routes))
+    return postprocess(generated, registry, version, brand)
 
 
 def _add_schema(schemas: dict[str, Any], name: str, schema: dict[str, Any]) -> None:
@@ -140,17 +144,19 @@ def _request_body(entry: EndpointEntry, schemas: dict[str, Any]) -> dict[str, An
     return {"required": field.is_required(), "content": content}
 
 
-def postprocess(generated: dict[str, Any], registry: Sequence[EndpointEntry], version: str) -> dict[str, Any]:
+def postprocess(
+    generated: dict[str, Any], registry: Sequence[EndpointEntry], version: str, brand: Brand = BRAND
+) -> dict[str, Any]:
     """Complete FastAPI's document from the registry (§1.4.6). Paths outside ``/v1`` are left out (§1.2.1: health,
     console and legal routes are outside the document). An operation without an entry is left as generated, so the
     registry check reports it."""
     doc = copy.deepcopy(generated)
     doc["info"] = {
-        "title": "Episteme search",
+        "title": brand.api_title,
         "version": version,
-        "description": "The Episteme search API. Every error is a problem document (RFC 9457).",
+        "description": brand.api_description,
     }
-    doc["servers"] = [{"url": SERVER_URL}]
+    doc["servers"] = [{"url": brand.public_base_url}]
     doc["paths"] = {p: item for p, item in doc.get("paths", {}).items() if p == "/v1" or p.startswith("/v1/")}
     components = doc.setdefault("components", {})
     schemas = components.setdefault("schemas", {})

@@ -445,7 +445,7 @@ The register now lives in Appendix B (`90_appendices.md`), which carries it on t
 | S-30 | Privacy processors and edge cookies | GCP, Anthropic, Voyage, GitHub; only the `__Host-` cookies; block list at most 30 days; evaluation vendors stated separately (16_F1 D12, REQ-F3-20). |
 | S-31 | Literal "90 days" in legal and coverage text | Renders `window_days`. |
 | S-32 | Matches already delivered for a document removed later (10_C5 open question 3) | The terms ask receivers to drop a match whose document answers 404; no recall event. Approved with the legal texts (H14) (O1). |
-| S-33 | Counsel items C-1 to C-15 | Working defaults by ruling (Q-40). |
+| S-33 | Defaults C-1 to C-15 | Working defaults by ruling (Q-40). |
 | S-34 | Registry frozen (Q-51) against version 2's denylist row (REQ-C3-21) and tightening | 426 in-scope rows never grow; a version may only deny or tighten. |
 | S-35 | Egress allow-list: VM firewall (05_B2) or pinned clients (12_D1) | Pinned clients. |
 

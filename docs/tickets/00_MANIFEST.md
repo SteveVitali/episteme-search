@@ -67,6 +67,7 @@ operator's words (DEFERRALS rule 5). Not scheduled: H1, H9, H10 and H16 (§11.8 
 | HUMAN-H21 | the build agents' read access to Episteme-r2 confirmed, and the commit to port from named and pinned (§11.12 cites `7f69402d`; the research read `e1a536ed`) (Q-99) | the operator | trigger: before M0.4 starts (spec §11.1 M0 entry: "H21 before M0.4") | M0.4, M0.6, M0.7, M0.9; M3.5's cue-list port (Q-102) |
 | HUMAN-H20 | the GCP project of H8 created early, with leave to create and same-day delete one e2-standard-2 VM under the operator's own login | the operator | trigger: before M1.11 (after M1.6b lands, §11.2 row order) | M1.11; GATE-G1 |
 | HUMAN-H3 | Voyage payment method, training opt-out with its date in `voyage_training_opt_out_at` of the evaluation database, the one Voyage project for evaluation and production (Q-100) with Part 09 §9.2's limits, its evaluation key in the local environment file | the operator | trigger: after M1.3 lands (its audited `es-admin policy set` writes the date, §11.2 "Decisions that sit in an earlier seam") and M1.8b lands (its `es-eval s1 create` makes the evaluation database), and before M1.9's first Voyage call (§11.1 M1 entry) | M1.9 (the first real Voyage call); GATE-G1; GATE-G3 |
+| HUMAN-H22 | run-time insert, not a §11.8 row (operator decisions 2026-12-07T17:59:51Z): repository made public with history as it is; secret scanning, push protection and Dependabot alerts enabled; optionally the noreply commit email and its push block | the operator | trigger: after OSS.1 is merged to `main` (row 26c, after M1.11a by the operator's order) | nothing (standing rule: the public-safety lint stays green) |
 | HUMAN-H4 | OpenAI and Gemini evaluation keys in the local environment file only; vendor terms re-read and the pass recorded; `store: false` and batch deletion confirmed | the operator | trigger: before M1.9, after H3 (§11.1 M1 entry: "H3 before the first real Voyage call, then H4 and H5") | M1.9; GATE-G1 |
 | HUMAN-H5 | Opus reference labeling sessions (model-improvement off, no Anthropic API key in the environment), started with one loop command; a retest sitting a day later; done during M1.9 | the operator | trigger: M1.9 pass 1 (packets exported; M1.9 listed under RETURN PASS, §11.2 "Two passes"); the retest sitting at least a day after the first | M1.9's second pass; GATE-G1 |
 | HUMAN-H6 | an evaluation Anthropic key in a workspace separate from the product's, local environment file only | the operator | trigger: before M3.9 (§11.1 M3 entry) | M3.9; GATE-G2; M4c.7 (R6) |
@@ -120,6 +121,9 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 24 | `24_M1.8a__evaluation-vendor-layer-and-guards.md` | M1 | ticket | §11.2 M1.8, first half (split at the ceiling): Evaluation vendor layer and guards: judge clients, payload audit, vendor-pass gate, fingerprint refusal (d) | — |
 | 25 | `25_M1.8b__evaluation-s1-golden-pool-metric-tools.md` | M1 | ticket | §11.2 M1.8, second half (split at the ceiling): Evaluation tools: evaluation database and S1, golden sets, pools, reference labeling, calibration, metrics (d) | — |
 | 26 | `26_HUMAN-H3__voyage-account-and-training-opt-out.md` | M1 | human | §11.8 H3: Voyage payment method, training opt-out with its date in `voyage_training_opt_out_at` of the evaluation database, the one Voyage project for evaluation and production (Q-100) with Part 09 §9.2's limits, its evaluation key in the local environment file | operator act · blocks M1.9; GATE-G1; GATE-G3 |
+| 26a | `26a_OSS.1__public-release-readiness.md` | M1 | ticket | run-time insert (operator decisions 2026-12-07T17:59:51Z, "OSS"): the current tree made fit to publish — counsel posture and the prior project's and prior input's mentions removed (a wording-only v1.2 amendment), brand and domain into `config/brand.toml`, ported-code provenance neutralised, LICENSE (Apache-2.0), NOTICE, SECURITY, CONTRIBUTING, `.gitleaks.toml`, the public-safety lint in `make lint` and CI (d) | Gate status: the three OSS decisions (copied) · offline · no history rewrite, no visibility change |
+| 26b | `26b_M1.11a__benchmark-outcomes-lexical-tail-idle-snapshot-vm-rerun.md` | M1 | ticket | run-time insert (operator decision 2026-12-07T17:34:54Z): the benchmark records refused, timed-out and unavailable requests as outcomes; the one-keyword lexical tail and the idle second connection root-caused and fixed within the spec; M1.11's live VM measurement re-run (ag (H20), at most two VMs under the 2026-12-07T17:34:54Z pre-authorization); closes D-M1.11-1 | Gate status: the operator decision and the pre-authorization (copied) · operator-gated · stop and ask on a spec change |
+| 26c | `26c_HUMAN-H22__make-repository-public.md` | M1 | human | run-time insert (operator decisions 2026-12-07T17:59:51Z, "OSS"): the operator makes SteveVitali/episteme-search public with its history as it is and enables secret scanning, push protection and Dependabot alerts; optional noreply commit email; the orchestrator then reads back visibility and the public-safety lint on a fresh clone | operator act · after OSS.1 is merged to `main` · blocks nothing |
 | 27 | `27_HUMAN-H4__evaluation-vendor-keys.md` | M1 | human | §11.8 H4: OpenAI and Gemini evaluation keys in the local environment file only; vendor terms re-read and the pass recorded; `store: false` and batch deletion confirmed | operator act · blocks M1.9; GATE-G1 |
 | 28 | `28_HUMAN-H5__opus-reference-labeling.md` | M1 | human | §11.8 H5: Opus reference labeling sessions (model-improvement off, no Anthropic API key in the environment), started with one loop command; a retest sitting a day later; done during M1.9 | operator act · blocks M1.9's second pass; GATE-G1 |
 | 29 | `29_M1.9__search-evaluation-run.md` | M1 | ticket | §11.2 M1.9: Search evaluation run: S1, Opus reference sessions (H5), ρ, baseline, recordings (ag (H3–H5), two passes ⊕ M1.10) | Gate status: HUMAN-H3, H4, H5 · two passes (RETURN PASS between them) |
@@ -513,6 +517,7 @@ secrets or keys; dates UTC). Reserved strings are Appendix D.
 - **Privacy (K10, K13, I-8).** No personal data, local machine paths, secrets or keys in any file or log; nothing names or links a prior design; repository ids, billing ids and addresses are operator-supplied configuration, never committed.
 - **Stage exits.** The last row of each stage writes its exit report (`## Phase gates & ownership notes`); the readouts carry the guard sentence.
 - **Size and splits.** A ticket over its `Size budget` or the ceiling (Decomposition decisions, Ceiling and run-time cuts) is split before it starts, only through `decompose-spec mode=extend`, recorded under `## Plan extensions`; never silently. Anchors in contracts are re-confirmed at build time.
+- **Public safety (OSS.1, HUMAN-H22; operator decisions 2026-12-07T17:59:51Z).** From OSS.1's landing, every ticket keeps `make lint`'s `public` rule green (`tests/lint/public.py`, also run by CI on docs-only changes); reads the public host, registrable domain, API title and problem-type base from `config/brand.toml` (one reader, `es/config/brand.py`; a later key is added there, never a literal, including the MCP allowed hosts, the OAuth callback, the CORS origin, the webhook `User-Agent`, §7.6's host rule and the Caddyfile, which is rendered from it or carries an allowlist entry with its reason); adds a public-lint allowlist entry only per occurrence and with a reason; and never names the prior project or private inputs, or restores counsel-posture text. Contracts written before OSS.1 that carry the host literal (M4a.3, HUMAN-H15, M4c.10) follow this rule when they run. Append-only build records are excluded from the lint's current-content rules, never from its secret, email and path rules.
 
 ## Out of scope
 No ticket builds these; CAP.1 verifies none crept in. Quoted verbatim from spec §11.10:
@@ -1052,6 +1057,20 @@ ledger is frozen and was not edited.
   without stopping production. Tickets updated: markers H21, H11, H3; M3.5; M4c.6 (deliverable 2); chain cells
   of rows 4a and 37 · approver: the operator, **"H21 blocks M3.5; second key (Recommended)"** · Q-102 · ADR:
   addendum to `docs/adr/ADR-001-one-voyage-project.md`.
+- 2026-12-07 · Part 02 §2.15 (C-7); Part 04 §4.6 (the gate sentence); Part 11 §11.6 (the docs-only bullet);
+  Appendix B (Q-20, Q-40, S-33; new row Q-103; the register's preamble); Appendix F (OL-9); the status block (v1.2 and
+  its delta) and the Q ranges of Part 0, Part 11 and Appendix B; `docs/spec_src/_PLAN.md` (S-33);
+  `docs/spec_src/check_spec.py` (its comment and failure text, the Q pin 102 → 103; the hashes unchanged) · before:
+  legal-review framing in C-7, Q-40 and S-33, an earlier design named as such in Q-20 and OL-9, the gate "ported
+  unchanged" → after: wording only; no requirement added, withdrawn or changed; every operating default keeps its
+  substance; removed text not kept. Frozen inputs edited on the same authority, wording only: the research ledger
+  (its §Q rows Q-22 and Q-40, the mid-design gate line, rows A3 and B2 and the private-inputs rule; no row added),
+  `docs/research/**` (01_A1, 02_A2, 03_A3, CONVENTIONS, `_meta/briefs/_COMMON.md`), `docs/design/**` (04_B1, 05_B2,
+  07_C2, 08_C3, 09_C4, 11_C6, 15_E1), `docs/brief.md` (the opening request, D9, D20, K10),
+  `docs/decomposition-prompt.md` (K10), `docs/OUTLINE_TRACE.md` (OL-1, OL-9) and `AGENTS.md` (K10); operator words
+  that changed carry "[reworded for publication, OSS.1, 2026-12-07]" · approver: the operator, **"Yes, that's the
+  plan"** (with **"Yes, Apache-2.0 (Recommended)"**; GATE DECISIONS 2026-12-07T17:59:51Z) · Q-103 · ADR:
+  `docs/adr/ADR-025-oss-1-public-release-readiness.md`.
 
 ## Decomposition decisions
 
@@ -1402,3 +1421,54 @@ Each is also recorded in the named contract, which stops and asks rather than gu
   with the 1M context window, at effort xhigh for M0.2, M1.6a, M1.7b, M3.3, M3.6, M4a.3, M4c.2 and M4c.5b and
   at high for every other unit, through `docs/build/tools/headless-agent.sh` (drive-build.sh `--agent-cmd`).
   No row added, moved or changed.
+- 2026-12-07 · Round 1 · insert `26b_M1.11a__benchmark-outcomes-lexical-tail-idle-snapshot-vm-rerun.md` (M1.11a,
+  Sequence 26b of 86) after HUMAN-H3 and before HUMAN-H4, on the operator's decision (ledger GATE DECISIONS
+  2026-12-07T17:34:54Z, "Unblock + insert a fix ticket (Recommended)") and within the pre-authorization of the same
+  time (at most two more throwaway VMs). Authored by `decompose-spec mode=extend` scoped to this insert (Phase 3
+  contract, Phase 4 fresh-context review). Suffix 26a is left free for a later insert. Scope: benchmark outcomes
+  instead of aborts; the one-keyword lexical tail and the idle-in-transaction second connection root-caused and fixed
+  within the spec (stop and ask on any spec change); the live re-run, its report, D-M1.11-1 closed, H20 item 3's
+  evidence; dense-leg and other budget misses kept as findings. Depends on M1.11 and HUMAN-H20 (H3 precedes it by
+  placement only). REQ-C2-29 stays indexed to M1.11 (this row completes its live stage); no row moved, no file
+  renamed; `nextTicket` unchanged (HUMAN-H3). Size: 1,100 changed lines, working set ≈ 77k of 90k; not split (one
+  decision set; the VM measures the committed fix). Phase-4 review (fresh-context subagent, 14 findings): 3 blockers
+  fixed (a new index is stop-and-ask because REQ-F2-02 pins 98 indexes; the fixes are committed before any VM since
+  the lifecycle archives the committed tree; "success" defined and a second VM only when the first left no report,
+  with the gate refusing after a committed report), 8 should-fix fixed (same-UTC-day start guard on `DEADLINE_S`;
+  `statement_timeout` of Part 03 §3.1.1 applied by default via `test_roles`; percentiles also over all requests,
+  a non-`ok` share is a finding; the benchmark's parallel row shares the fix; both idle directions tested; query
+  bands not narrowable; AC-2 without wall-clock, a lasting reference, a runtime cap and a stop if not reproducible;
+  per-transaction planner overrides are stop-and-ask), 3 nits fixed (outcome by underlying cause and the
+  mode-mismatch abort; VM plan capture and budget proposals as findings; coordinator owns `returnPass` and OPEN
+  FINDINGS, budget 800 → 1,100).
+- 2026-12-07 · Round 1 · insert `26a_OSS.1__public-release-readiness.md` (OSS.1, Sequence 26a of 86) after HUMAN-H3
+  and before M1.11a, on the operator's decisions (ledger GATE DECISIONS 2026-12-07T17:59:51Z, ticket column "OSS":
+  "Yes, that's the plan", "Yes, Apache-2.0 (Recommended)", "OSS.1 first, then the fix (Recommended)") and the
+  operator's insert brief of the same day (PHASE LOG). Authored by `decompose-spec mode=extend` scoped to the two OSS
+  inserts (Phase 3 contracts, one Phase 4 fresh-context review covering both). Scope: counsel posture and the prior
+  project's and prior input's mentions out of the current files by a wording-only v1.2 amendment (no requirement row
+  changed; §4.6 and §11.6 sentences reworded with it); brand and domain into `config/brand.toml` with byte-identical
+  wire output; ported-code provenance neutralised (two pins converted); LICENSE, NOTICE, SECURITY, CONTRIBUTING,
+  `.gitleaks.toml`; the public-safety lint (`tests/lint/public.py`, rule `public`, CI before the docs-only split);
+  the README rewritten. Depends on M1.8b only. Owns no requirement id. Size: 1,900 changed lines, working set ≈ 68k of
+  90k; not split (the cleaning and the lint share one definition of clean); pre-declared run-time cut OSS.1a
+  (cleaning, brand, README, ADR) → OSS.1b (lint, public files). Standing rule added to § Operating rules ("Public
+  safety"). No row moved, no file renamed; `nextTicket` unchanged (HUMAN-H3).
+- 2026-12-07 · Round 1 · insert `26c_HUMAN-H22__make-repository-public.md` (HUMAN-H22, Sequence 26c of 86) after
+  M1.11a and before HUMAN-H4, on the same decisions: the operator makes the repository public with its history as it
+  is, enables secret scanning, push protection and Dependabot alerts (optional: noreply commit email); the
+  orchestrator reads back visibility and the public-safety lint on a fresh clone. A marker from the build-memory HUMAN
+  template, not a contract; trigger: OSS.1 merged to `main`; blocks nothing; added to § Human prerequisites as a
+  run-time row (not a §11.8 row). Phase-4 review of both inserts (fresh-context subagent, 26 findings: 4 blockers,
+  13 should-fix, 9 nits): applied — the contract and the lint hold no literal of what the lint seeks (hashed name
+  tokens as `check_spec.py` does, joined pieces); the golden mapping's provenance data keys become a converted pin;
+  `benchmark_gate.py`'s edit carries a §4.6 wording amendment; ACs use the lint instead of platform-dependent greps;
+  `ALLOWED_TOP_LEVEL`; a self-contained stdlib lint (not the workflow-name patterns), lazily wrapped by the harness;
+  token-start home-path rule (M1.11a's remote paths); §11.6 wording, CI step before `scope`, not a make target; AC-2
+  scoped to the spec's requirement tables; marked paraphrase for verbatim operator words; frozen inputs listed in the
+  amendment entry on the decisions' authority; the neutral form "a private input" with the extra anchors; disclaimers
+  kept; the standing rule and a `registrable_domain` key; the builders take an optional brand; budget 1,500 → 1,900
+  with a cut; §2.15 targets narrowed to C-7, Q-40, S-33; `check_spec.py` and OL-9 anchors; Appendix D.2 reserved
+  strings; rule-class names; SECURITY fallback; a read-only pre-flip history scan in H22's readout. Kept against the
+  review: the README framing and the CONTRIBUTING policy (the operator's insert brief) and Dependabot alerts in H22
+  item 2 (the same brief).

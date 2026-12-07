@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -272,10 +273,11 @@ def test_every_committed_golden_file_validates() -> None:
 # ---- AC 1: the field mapping to GoldenExample ---------------------------------------------------------------------
 
 
-def test_the_mapping_file_names_the_type_read_at_the_h21_pin() -> None:
+def test_the_mapping_file_cites_the_h21_pin_and_its_readout_names_a_pinned_commit() -> None:
     mapping = golden_example.read_mapping()
+    assert mapping["source"]["pin"] == "HUMAN-H21"
     readout = (ROOT / "docs" / "build" / "readouts" / "HUMAN-H21.md").read_text(encoding="utf-8")
-    assert mapping["source"]["commit"] in readout
+    assert re.search(r"Pinned commit: [0-9a-f]{40}\b", readout)
     assert tuple(mapping["source"]["fields"]) == golden_example.GOLDEN_EXAMPLE_FIELDS
     assert tuple(mapping["fields"]) == golden_example.GOLDEN_EXAMPLE_FIELDS
 

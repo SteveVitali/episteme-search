@@ -5,7 +5,7 @@ HUMAN-H21's pin and, per ``GoldenExample`` field, the item and header fields it 
 applies it and :func:`from_golden_example` inverts it, so nothing an item holds is lost. :func:`golden_example_problems`
 restates the type's decoder and ``validate`` (snake_case wire form, every field required, the labeling-provenance and
 adjudication rules, a held-out item held out by outlet, the ``wsn_`` snapshot id) so the field-mapping test can check
-an exported item without Scala.
+an exported item without the original type's code.
 """
 
 from __future__ import annotations

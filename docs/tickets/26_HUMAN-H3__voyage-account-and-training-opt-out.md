@@ -19,11 +19,11 @@
 
 ## Checklist
 <!-- tick with `date -u +%F` + evidence pointer (readout line) when done; never ticked by an agent on its own -->
-- [ ] A Voyage payment method is on file (Part 02 §2.10).
-- [ ] Training on API data is switched off; the observed default toggle state is recorded in the readout (Part 02 §2.16 open item: the default is UNVERIFIED).
+- [x] 2026-12-07 (readout HUMAN-H3; GATE DECISIONS 2026-12-07T16:09:49Z, operator-reported) A Voyage payment method is on file (Part 02 §2.10).
+- [x] 2026-12-07 (readout HUMAN-H3; GATE DECISIONS 2026-12-07T16:16:28Z, on the operator's words; found "Opted In", opted out 2026-12-07T16:16:28Z) Training on API data is switched off; the observed default toggle state is recorded in the readout (Part 02 §2.16 open item: the default is UNVERIFIED).
 - [ ] The **evaluation** database exists: created and migrated with M1.8b's `es-eval s1 create` (by the operator, or as M1.9 pass 1's first step before any embedding; a rerun never resets `policy_config`). Then the opt-out date is written to its `voyage_training_opt_out_at` through the audited `es-admin policy set` (Part 02 §2.3, §2.10; M1.3's key row). M1.9 embeds only after this item.
-- [ ] The one Voyage project exists, with the limits of Part 09 §9.2 (the backfill values until M4c.7 lowers them). It serves evaluation and production alike (Q-100; ADR-001): no second project is made, and its training switch-off above covers both.
-- [ ] The project's evaluation key is in the operator's local environment file only, outside the repository (I-8; §11.4.6).
+- [x] 2026-12-07 (readout HUMAN-H3; GATE DECISIONS 2026-12-07T16:14:41Z, waiver: Voyage's default limits in place of the §9.2 caps, "Yes, keep defaults (Recommended)"; one project read 16:16Z) The one Voyage project exists, with the limits of Part 09 §9.2 (the backfill values until M4c.7 lowers them). It serves evaluation and production alike (Q-100; ADR-001): no second project is made, and its training switch-off above covers both.
+- [x] 2026-12-07 (readout HUMAN-H3; GATE DECISIONS 2026-12-07T16:09:49Z, provided: yes) The project's evaluation key is in the operator's local environment file only, outside the repository (I-8; §11.4.6).
 
 ## Exit criterion
 All five items ticked. Until then every real Voyage client refuses to send (REQ-B2-26), and M1.9 reports no ρ.

@@ -3,7 +3,8 @@
 
 "Docs" is ``docs/`` without ``docs/api/``, ``docs/site/``, ``docs/design/schema/``, ``docs/design/capacity/`` and
 ``docs/research/data/``, whose files are inputs of the build. Anything else, an empty change list, or a diff that
-cannot be computed means "not docs-only": the job runs.
+cannot be computed means "not docs-only": the job runs. The public-safety lint (``tests/lint/public.py``) is not
+skipped: it runs before this classification, on every change (§11.6; OSS.1).
 
     python3 ops/ci/docs_only.py --base <sha> --head <sha>    prints docs_only=true|false (GITHUB_OUTPUT format)
 

@@ -20,8 +20,8 @@ https://github.com/SteveVitali/agent-skills). There is no source code yet.
 - **One writer.** Only the coordinating session edits `CURRENT STATE`, row statuses, §Q and the change log. Row
   workers write only their own note (see `docs/research/_meta/briefs/_COMMON.md`).
 - Notes follow `docs/research/CONVENTIONS.md`. **Nothing cited that was not read.**
-- **Unlinked (brief K10).** Never name or link any prior design spec this project drew on, or its repository, in
-  anything written here; restate what is needed.
+- **Unlinked (brief K10).** Never name or link a private input this project drew on, or its repository, in anything
+  written here; restate what is needed.
 - No personal data, local paths, secrets or API keys in the repository. Every timestamp is `date -u`.
 - Freshness check before and after each wave:
   `bash <agent-skills>/skills/build-memory/scripts/check-build-memory.sh . --planning docs/research-ledger.md`

@@ -3,7 +3,7 @@
 This part fixes the order of the build, how each step is proved, what only the operator can do, the three gates, and
 what happens after launch when a limit is reached. Base note: 15_E1, amended by 16_F1 (D1, D9 to D12), 17_F2 (F1) and
 18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70, Q-71, Q-76 to Q-83, Q-86
-to Q-88, Q-93 and, after ratification, Q-97 to Q-102. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
+to Q-88, Q-93 and, after ratification, Q-97 to Q-103. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
 
 **Owned here:** the stages, the seams, the repository layout with its import and clock rules, the test layers, fixture
 classes and fakes, the contract-test and canary rules, the CI jobs, migration ownership, the HUMAN rows, GATE-G1 to
@@ -520,7 +520,8 @@ merges without a green `test` (H2's branch protection).
 
 - **Docs-only changes skip `test`.** "Docs" is `docs/` without `docs/api/`, `docs/site/`, `docs/design/schema/`,
   `docs/design/capacity/` and `docs/research/data/`, whose files are inputs of the build (the last three O1). A skipped
-  `test` reports success, so that branch protection does not block ledger and ticket commits.
+  `test` reports success, so that branch protection does not block ledger and ticket commits. The public-safety lint
+  (`tests/lint/public.py`) still runs on a docs-only change, before the classification.
 - **`images` is path-filtered** on pull requests, so that the image content test of M0.1 and M0.9 runs before a merge
   (O2), and runs on every merge from M4c.4 (O1). The note's minutes do not count it.
 - **No cloud credential** exists in CI before M4c (REQ-E1-20), and none ever in `test`.
