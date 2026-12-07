@@ -1,26 +1,38 @@
-"""A passing copy of the vendor record for the evaluation tests (spec Part 10 §10.15; M1.8a).
+"""A passing vendor record for the evaluation tests (spec Part 10 §10.14, §10.15; M1.8a).
 
-The committed ``eval/vendor_passes.toml`` is a living record: its verdicts are the operator's (HUMAN-H4) and change
-over the build, so no test reads them. Tests that need passing vendors write this copy instead: the committed record's
-statements and prices, with every verdict but xAI's recorded as ``pass`` and Gemini's billing as billed, as a
-stand-in. Nothing here calls a vendor.
+The committed ``eval/vendor_passes.toml`` is a living record: its verdicts are the operator's (HUMAN-H4) and its
+prices are re-read before each release, so no test reads either. Tests that need passing vendors write this record
+instead: the models §2.10 and §10.15 name, at §10.14's list prices (USD per million tokens, Batch at half), every
+verdict ``pass``, Gemini's billing state billed, xAI not called. Read dates are stand-ins, not dates.
 """
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
-from es_eval import spend
+__all__ = ["SPEC_PRICES", "write_passing_record"]
 
-__all__ = ["write_passing_record"]
+# §10.14 "List prices": Luna 0.10 / 0.50, Terra 1 / 5, Sol 2 / 10, Carbon 4 / 20, Opus 5.5 4 / 20.
+SPEC_PRICES: dict[tuple[str, str], tuple[str, str]] = {
+    ("openai", "gpt-6-luna"): ("0.10", "0.50"),
+    ("openai", "gpt-6.1-terra"): ("1.00", "5.00"),
+    ("openai", "gpt-6.2-sol"): ("2.00", "10.00"),
+    ("google", "gemini-4-carbon"): ("4.00", "20.00"),
+    ("anthropic", "claude-opus-5-5"): ("4.00", "20.00"),
+}
 
 
 def write_passing_record(directory: Path) -> Path:
-    text = spend.VENDOR_FILE.read_text(encoding="utf-8")
-    text = re.sub(r'(?m)^verdict = "(pending|pass)"$', 'verdict = "pass"', text)
-    text = re.sub(r'(?m)^billing = ".*"$', 'billing = "billed"', text)
-    text = re.sub(r'(?m)^billing_read = ".*"$', 'billing_read = "stand-in (fixture)"', text)
+    lines: list[str] = []
+    for provider in dict.fromkeys(p for p, _ in SPEC_PRICES):
+        lines += [f"[{provider}]", 'statement = "stand-in"', 'statement_read = "stand-in"', 'verdict = "pass"']
+        if provider == "google":
+            lines += ['billing = "billed"', 'billing_read = "stand-in"']
+        for (owner, model), (price_in, price_out) in SPEC_PRICES.items():
+            if owner == provider:
+                lines += [f'[{provider}.models."{model}"]', f"input = {price_in}", f"output = {price_out}",
+                          "batch_discount = 0.5", 'prices_read = "stand-in"', 'verdict = "pass"']  # fmt: skip
+    lines += ["[xai]", 'statement = "stand-in"', 'statement_read = "stand-in"', 'verdict = "not-called"']
     path = directory / "vendor_passes.toml"
-    path.write_text(text, encoding="utf-8")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path

@@ -19,7 +19,7 @@ from tests.support.eval_record import write_passing_record
 
 
 def _passing_prices() -> dict[tuple[str, str], spend.Price]:
-    """Prices from a passing copy of the record: the committed verdicts are the operator's and no test reads them."""
+    """Prices of a passing stand-in record (§10.14's list prices): the committed verdicts are the operator's."""
     with tempfile.TemporaryDirectory() as directory:
         return spend.read_prices(write_passing_record(Path(directory)))
 
@@ -148,7 +148,7 @@ def test_the_vendor_record_lists_only_models_the_spec_names() -> None:
     assert listed <= allowed
     assert record["xai"]["verdict"] != "pass" and not record["xai"].get("models")
     assert all(m["batch_discount"] == 0.5 for e in record.values() for m in e.get("models", {}).values())  # §10.14
-    assert set(PRICES) == listed  # the passing copy prices every listed model
+    assert set(PRICES) == listed  # the passing stand-in prices every model the record lists
 
 
 def test_only_entries_passed_at_both_levels_are_priced(tmp_path: Path) -> None:
