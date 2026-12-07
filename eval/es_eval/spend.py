@@ -14,7 +14,6 @@ Nothing here calls a vendor or reads a key.
 from __future__ import annotations
 
 import json
-import tomllib
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass
 from decimal import ROUND_CEILING, Decimal
@@ -22,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from es.clock import Clock
+from es_eval.vendors import VENDOR_FILE, load_record
 
 __all__ = [
     "CAP_USD",
@@ -44,7 +44,6 @@ __all__ = [
 
 EVAL_ROOT = Path(__file__).resolve().parents[1]
 LEDGER_FILE = EVAL_ROOT / "ledger.jsonl"
-VENDOR_FILE = EVAL_ROOT / "vendor_passes.toml"
 CAP_USD = Decimal("19.50")
 HELD_RESERVE_USD = Decimal("3.25")
 _MILLION = Decimal(1_000_000)
@@ -98,8 +97,7 @@ class Price:
 
 def read_prices(path: Path = VENDOR_FILE) -> dict[tuple[str, str], Price]:
     """List prices of every model the vendor record passes, keyed by (provider, model)."""
-    with path.open("rb") as handle:
-        record = tomllib.load(handle)
+    record = load_record(path)
     prices: dict[tuple[str, str], Price] = {}
     for provider, entry in record.items():
         if entry.get("verdict") != "pass":

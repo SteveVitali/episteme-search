@@ -620,6 +620,12 @@ def check_host_binding(root: Path) -> list[Violation]:
     return check(root)
 
 
+def check_cloud_credentials(root: Path) -> list[Violation]:
+    from tests.lint.workflows import check_cloud_credentials as check
+
+    return check(root)
+
+
 # --------------------------------------------------------------------------------------------------------------
 # The rule table
 
@@ -645,6 +651,7 @@ RULES: tuple[Rule, ...] = (
     Rule("lexical-rank", "no ts_rank_cd and no ranking on tsv", check_lexical_rank),
     Rule("window-expiry", "no migration fixes an expiry with a literal day-scale interval", check_window_expiry),
     Rule("host-binding", "only es/vendors/pinned.py binds an HTTP client to its hosts", check_host_binding),
+    Rule("cloud-credentials", "no workflow uses a cloud credential before M4c", check_cloud_credentials),
 )  # fmt: skip
 
 
