@@ -131,7 +131,7 @@ Only one file is in the sample, from the US evening (18:38–21:30 US Eastern). 
   - Cloudflare's Content Signals Policy (https://blog.cloudflare.com/content-signals-policy/, dated 2025-09-24, read 2026-12-01T17:31Z) defines `ai-input` as "inputting content into one or more AI models … retrieval augmented generation, grounding, or other real-time taking of content for generative AI search answers".
   - It defines `search` as "building a search index and providing search results … Search does not include providing AI-generated search summaries".
   - On an absent signal, it says the site owner "neither grants nor restricts permission".
-- **Prior private design input.** It treats an "express machine-readable TDM reservation" like `ai-input=no`: excluded from generative inputs, kept in search. It differs from Episteme on that one point.
+- **A private input.** It treats an "express machine-readable TDM reservation" like `ai-input=no`: excluded from generative inputs, kept in search. It differs from Episteme on that one point.
 **Retrieved:** 2026-12-01T17:31Z (web); repository reads 2026-12-01T17:20–17:30Z
 **Implication for the spec:**
 - `metadata_only` here means **excluded from every LLM prompt** (Answer, on-demand summaries, MCP tools that call the model). The document stays searchable from its stored text and its Voyage embedding. That matches Episteme's "storage and the local embedding are unaffected" and the Content Signals definition of `search`.
@@ -239,7 +239,7 @@ Only one file is in the sample, from the US evening (18:38–21:30 US Eastern). 
 1. **(operator)** Episteme stores no body for wire copy or paywalled pages, and embeds only the headline and dek. K4 says full text is stored internally for indexing. Which applies here?
    - *Working default:* match Episteme. Wire and non-free pages keep metadata, headline and dek only, which is about 6.7% of in-scope US-news pages.
 2. **(operator)** Should a TDMRep `tdm-reservation: 1` exclude a document from LLM input?
-   - Episteme maps it to training only. The prior private design input treated it as an AI-use reservation.
+   - Episteme maps it to training only. A private input treated it as an AI-use reservation.
    - *Working default:* match Episteme (record only). Measured impact: 1 outlet, 4 of 3,103 US-news pages.
 3. **(operator)** Should US non-English outlets be in scope? These are Spanish- and Chinese-language outlets: worldjournal.com, americateve.com, laopinion.com and elnuevodia.com, plus the pilot's univision.com and telemundo.com.
    - *Working default:* English only at launch. These outlets are 65 pages (2.1% of US-news pages). The CSV keeps them with `in_scope=no`.

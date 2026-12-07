@@ -1,8 +1,8 @@
 """The rights-signal parsers (es.ingest.signals; M0.4 AC 6, 7, 8; REQ-A1-07, REQ-A2-05, REQ-A3-09, REQ-B2-14).
 
-The "ported" tests are the cases of Episteme-r2's ``RightsSpec`` ("RightsSignalParser" and "TdmChannels" blocks) at the
-commit HUMAN-H21 pins, restated over this module's names. The file channel of TDMRep (``tdmrep.json``) is never read
-here (Q-42), so the channel-order cases are the header/meta pairs.
+The "ported" tests are the ported cases of the signal parser and of TDMRep's channels (the source HUMAN-H21 pins),
+restated over this module's names. The file channel of TDMRep (``tdmrep.json``) is never read here (Q-42), so the
+channel-order cases are the header/meta pairs.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ def tdm(value: str, channel: Channel) -> RightsSignal:
 AI_GROUPS = ("gptbot", "claudebot", "ccbot", "google-extended")
 
 
-# ---- ported: RightsSignalParser ------------------------------------------------------------------------------------
+# ---- ported: the signal parser -------------------------------------------------------------------------------------
 
 
 def test_ported_cross_protocol_most_restrictive_and_named_crawler_maps_no_axis() -> None:

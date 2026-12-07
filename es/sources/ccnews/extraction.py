@@ -2,11 +2,11 @@
 
 ``trafilatura==2.0.0`` (hash-locked in ``uv.lock``) called with the immutable parameter set ``default-v1``:
 ``bare_extraction(tree, url, with_metadata=False, include_comments=False, include_tables=True, favor_precision=False,
-favor_recall=False)``. The parameter sets are ``configs.json``, ported unchanged from Episteme-r2's
-``sidecar/extraction/configs.json`` at the commit HUMAN-H21 pins; a set is never edited. A new trafilatura version,
-a changed parameter or a per-host ``prune_xpath`` profile is a new ``extraction_vid`` (a new ``config_id`` or a new
-version), shipped only with a committed PASS of ``extraction-gate`` (``eval/results/extraction-gate/``).
-Field values come from the head parser (``es.sources.ccnews.metadata``), so trafilatura's metadata stays off.
+favor_recall=False)``. The parameter sets are ``configs.json``, ported unchanged from the source HUMAN-H21 pins; a set
+is never edited. A new trafilatura version, a changed parameter or a per-host ``prune_xpath`` profile is a new
+``extraction_vid`` (a new ``config_id`` or a new version), shipped only with a committed PASS of ``extraction-gate``
+(``eval/results/extraction-gate/``). Field values come from the head parser (``es.sources.ccnews.metadata``), so
+trafilatura's metadata stays off.
 """
 
 from __future__ import annotations

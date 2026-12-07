@@ -5,11 +5,11 @@ They import neither ``warcio`` nor ``lxml`` and read nothing from the network: n
 publisher URL is ever fetched (I-14, Q-42). Each signal keeps its channel and observation time (I-12: the time comes
 from the record, never from a clock read here).
 
-The protocol rules are ported from Episteme-r2's ``rights/RightsSignalParser.scala`` at the pinned commit (HUMAN-H21):
-the token → axis map, the ``Content-Signal`` value words, most-restrictive composition per axis (deny over allow over
-unspecified, each axis from its own signals only) and TDMRep's channel order (a later channel supersedes an earlier
-one; one without a value never resets one). What a signal *does* to a document is this service's table (§2.5), applied
-in ``es.ingest.rights``: most signals are recorded only.
+The protocol rules are ported, values unchanged (the source HUMAN-H21 pins): the token → axis map, the
+``Content-Signal`` value words, most-restrictive composition per axis (deny over allow over unspecified, each axis from
+its own signals only) and TDMRep's channel order (a later channel supersedes an earlier one; one without a value never
+resets one). What a signal *does* to a document is this service's table (§2.5), applied in ``es.ingest.rights``: most
+signals are recorded only.
 """
 
 from __future__ import annotations

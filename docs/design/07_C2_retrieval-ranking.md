@@ -458,7 +458,7 @@ three are configuration.
 - No index build: a model change recomputes one column (70 s per million).
 - 182 MB of RAM per million documents.
 - Linear, predictable latency.
-- It is the prior private design input's "flat exact scan" first stage (A3 F3).
+- It is the private input's "flat exact scan" first stage (A3 F3).
 
 **Revisit when:** the dense p95 on the VM exceeds 350 ms, or the corpus passes 1.5 M. Then graduate to REQ-C2-26 (HNSW
 on `(subvector(emb, 1, 512)::halfvec(512)) halfvec_cosine_ops`). If ρ fails (REQ-C2-09), raise C to 400–1,000 before

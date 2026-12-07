@@ -55,6 +55,7 @@ from es.api.services import SERVICES, ApiServices, production_services
 from es.api.strict import parse_request
 from es.api.versioning import VERSIONS, ApiVersion, check_policy, current_version, negotiate
 from es.clock import SYSTEM_CLOCK, Clock
+from es.config.brand import BRAND, Brand
 from es.config.edge import EdgeSettings, load_edge
 from es.config.secrets import SecretFiles, database_conninfo
 from es.config.settings import Settings
@@ -149,6 +150,7 @@ class ApiState:
     per_ip: PerIpLayer | None = None  # step 3: L1b and L2, in process (set by create_app)
     leaks: LeakGuard = field(default_factory=LeakGuard)  # step 2's detection and step 3's revocation
     services: ApiServices | None = None  # the database-backed endpoints' (EP-01, EP-07; es.api.services)
+    brand: Brand = BRAND  # config/brand.toml: the problem-type base and the deprecation link
 
 
 def _matcher(path: str) -> re.Pattern[str]:
@@ -226,7 +228,9 @@ def validate(state: ApiState) -> Callable[[AdmissionContext], Any]:
     """Step 8: the dated version (§1.4.4), then strict input (§1.5.3)."""
 
     async def check(ctx: AdmissionContext) -> None:
-        resolution = negotiate(ctx.headers.get("episteme-api-version"), state.versions, state.clock.today())
+        resolution = negotiate(
+            ctx.headers.get("episteme-api-version"), state.versions, state.clock.today(), state.brand
+        )
         ctx.api_version, ctx.version_headers = resolution.version, resolution.headers
         try:
             query = parse_qsl(ctx.raw_query.decode("ascii"), keep_blank_values=True, errors="strict")
@@ -285,7 +289,8 @@ def _problem_for_http_exception(request: Request, exc: Exception) -> Response:
     )
     problem = ProblemError(slug, PROBLEMS[slug].title + ".", headers=dict(exc.headers or {}))
     version = current_version(ctx.extras["versions"]).version
-    body = render_problem(problem, instance=ctx.path, request_id=ctx.request_id, api_version=version)
+    brand = request.app.state.es.brand
+    body = render_problem(problem, instance=ctx.path, request_id=ctx.request_id, api_version=version, brand=brand)
     content = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     return Response(content, problem.status, headers=problem.headers, media_type=PROBLEM_MEDIA_TYPE)
 
@@ -447,7 +452,9 @@ class ApiMiddleware:
         if ctx.entry is not None and not ctx.extras.get("settled") and not PerIpLayer.refused(ctx):
             await self.state.chain.settle(ctx, problem.status)
         version = (ctx.api_version or current_version(self.state.versions)).version
-        body = render_problem(problem, instance=ctx.path, request_id=ctx.request_id, api_version=version)
+        body = render_problem(
+            problem, instance=ctx.path, request_id=ctx.request_id, api_version=version, brand=self.state.brand
+        )
         content = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         raw = [(b"content-type", PROBLEM_MEDIA_TYPE.encode()), (b"content-length", str(len(content)).encode())]
         raw += [(k.lower().encode("latin-1"), v.encode("latin-1")) for k, v in problem.headers.items()]
@@ -492,6 +499,7 @@ def create_app(
     api_rate: Hook | None = None,
     lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]] | None = None,
     services: ApiServices | None = None,
+    brand: Brand = BRAND,
 ) -> FastAPI:
     """The application: one route per registry entry, the admission chain with steps 2 to 9 installed, and the
     registry check and the OpenAPI lint run once at start-up (an application that fails either does not start).
@@ -501,7 +509,9 @@ def create_app(
     ``api_rate`` is step 9; both need the database, so ``production_app`` passes them on its pool. Without a revoker a
     leak is refused and no revocation is claimed; without ``api_rate`` step 9 has no hook (an application without a
     database, as the framework's tests build). ``services`` are the database-backed endpoints' (``es.api.services``,
-    EP-01 and EP-07); without them those endpoints answer 503 ``service-unavailable``."""
+    EP-01 and EP-07); without them those endpoints answer 503 ``service-unavailable``. ``brand`` is
+    ``config/brand.toml``'s public names: the title, the OpenAPI document's server URL, the problem-type base and
+    the deprecation link."""
     install_log_context()
     problems = registry_violations(registry)
     if problems:
@@ -515,7 +525,7 @@ def create_app(
         clock, versions, registry, chain, matchers=[(_matcher(e.path), e) for e in registry],
         mode=mode, edge=edge, ip_key=ip_key, keys=keys,
         per_ip=per_ip or PerIpLayer(edge.l1b, edge.l2, clock), leaks=LeakGuard(revoker),
-        response_checks=[display_check], services=services,
+        response_checks=[display_check], services=services, brand=brand,
     )  # fmt: skip
     chain.install(Step.TRANSPORT, transport_checks(state))
     chain.install(Step.TRANSPORT, state.leaks.detect, first=True)
@@ -527,7 +537,7 @@ def create_app(
     if api_rate is not None:
         chain.install(Step.API_RATE, api_rate)
     app = FastAPI(
-        title="Episteme search", version=current_version(versions).version,
+        title=brand.api_title, version=current_version(versions).version,
         openapi_url=None, docs_url=None, redoc_url=None, lifespan=lifespan,
     )  # fmt: skip
     for entry in registry:
@@ -539,7 +549,7 @@ def create_app(
             status_code=entry.success_status, summary=entry.summary or None, responses=responses,
             response_model=None,
         )  # fmt: skip
-    _install_openapi(app, registry, current_version(versions).version)
+    _install_openapi(app, registry, current_version(versions).version, brand)
     state.openapi = app.openapi
     app.state.es = state
     app.add_exception_handler(HTTPException, _problem_for_http_exception)
@@ -553,13 +563,13 @@ def create_app(
     return app
 
 
-def _install_openapi(app: FastAPI, registry: Sequence[EndpointEntry], version: str) -> None:
+def _install_openapi(app: FastAPI, registry: Sequence[EndpointEntry], version: str, brand: Brand = BRAND) -> None:
     """``app.openapi()`` is the post-processed document (§1.4.6), built once from the application's routes and kept
     in ``app.openapi_schema`` (FastAPI's cache: clearing it rebuilds from the routes as they are then)."""
 
     def openapi() -> dict[str, Any]:
         if not app.openapi_schema:
-            app.openapi_schema = build_document(app.routes, registry, version)
+            app.openapi_schema = build_document(app.routes, registry, version, brand)
         return app.openapi_schema
 
     app.openapi = openapi  # type: ignore[method-assign]

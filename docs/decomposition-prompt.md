@@ -74,7 +74,7 @@ register is Appendix B of the spec.
 | K7 ⚑ | **Hosting:** one GCP VM (us-central1 unless a row finds a reason otherwise), at `search.episteme.live` (D4, D18). |
 | K8 ⚑ | **Stack:** Python (D10). |
 | K9 ⚑ | **Repository:** `episteme-search`, private (D11). |
-| K10 ⚑ | **Unlinked:** nothing the build writes names or links any prior design this project drew on; what it needs is restated in the spec. Contracts are designed for Episteme. |
+| K10 ⚑ | **Unlinked:** nothing the build writes names or links a private input this project drew on; what it needs is restated in the spec. Contracts are designed for Episteme. |
 | K11 ⚑ | **Production-grade:** the demo is meant to be productionized (D17): tests, CI, observability, backups, security, abuse controls and an operations runbook are in scope; scale machinery is not. |
 | K12 ⚑ | **Process:** a right-sized synthesize-spec program (about 12–15 rows, three gates, one adversarial review plus a delta round) that ends in a spec `decompose-spec` can turn into an `orchestrate-build` run (D17). |
 | K13 | **Privacy:** nothing in this repository carries personal data, local machine paths, secrets or API keys; dates are UTC. |

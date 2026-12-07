@@ -163,7 +163,8 @@ favor_recall=False)`. The recorded version is `trafilatura-2.0.0/default-v1` (`e
 the head parser of 4.7; leaving trafilatura's metadata off saves about a third of the extraction CPU (measured).
 
 **Gate.** CI job `extraction-gate` (11 §11.6) ports Episteme-r2's `sidecar/extraction/benchmark_gate.py` and
-`gate.json` unchanged. It fetches the pinned 181-page benchmark by commit and SHA-256 and requires mean body F1 ≥ 0.928
+`gate.json` with their logic and outputs unchanged; the gate's header comment is neutralised and the pin records the
+edited file. It fetches the pinned 181-page benchmark by commit and SHA-256 and requires mean body F1 ≥ 0.928
 and at most 2% of pages under 0.5. It runs on changes to extraction or the lock file, and weekly.
 
 | Change | Consequence |

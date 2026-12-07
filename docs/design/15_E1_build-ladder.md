@@ -763,7 +763,7 @@ Items 1–5 block M0 (F2).
   - The product and dev sets were installed into 3.14.10 and imported with `-I`.
 - **Reads:**
   - Notes 06–14 and `capacity/output.md`: summaries, decisions, open questions and requirements.
-  - 04_B1 §5, §13 and its requirements; 05_B2 D11, its counsel items and requirements.
+  - 04_B1 §5, §13 and its requirements; 05_B2 D11, its operating defaults and requirements.
   - 03_A3 F13, F20, F25, F27, F28 and its requirements; 01_A1's requirements.
   - The ledger, with Q-43 to Q-56 as registered at 2026-12-01T21:27:40Z.
 - **Paid calls:** none ($0).

@@ -1,12 +1,11 @@
 """S4's one parse of a captured page (spec Part 04 §4.6, §4.7, §4.10).
 
-The payload is parsed once, by trafilatura's own loader (``load_html``: its encoding detection and its lxml parser),
-and every reader works on that tree: the head parser (``metadata``), the detector feed, the quality guard, and last
-the body extractor, which cleans a copy. The readers follow the selection idiom of Episteme-r2's jsoup code at the
-commit HUMAN-H21 pins (``MetadataExtractor.scala``, ``ContentQualityGuard.scala``, ``AccessRouting.scala``): a
-``meta`` attribute value matches case-insensitively, element text skips script and style and separates block
-elements by a space, and every JSON-LD object of the page is read (array members and ``@graph`` members included).
-Nothing here fetches anything; a URL on the page is only read as a string.
+The payload is parsed once, by trafilatura's own loader (``load_html``: its encoding detection and its lxml parser), and
+every reader works on that tree: the head parser (``metadata``), the detector feed, the quality guard, and last the body
+extractor, which cleans a copy. The readers follow the selection idiom of the ported rules (the source HUMAN-H21 pins,
+written against jsoup): a ``meta`` attribute value matches case-insensitively, element text skips script and style and
+separates block elements by a space, and every JSON-LD object of the page is read (array members and ``@graph`` members
+included). Nothing here fetches anything; a URL on the page is only read as a string.
 """
 
 from __future__ import annotations

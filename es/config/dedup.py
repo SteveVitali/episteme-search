@@ -82,7 +82,7 @@ class DedupConfig:
         return self.minhash_values // self.minhash_bands
 
 
-# The port's seeds (§4.9 tables; extraction/ExtractionConfig.scala and NearDup.scala at the H21 commit).
+# The port's seeds (§4.9 tables; ported values, unchanged, from the source HUMAN-H21 pins).
 DEDUP_1 = DedupConfig(
     version="dedup@1",
     rung3_enabled=False,

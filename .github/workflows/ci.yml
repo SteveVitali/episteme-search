@@ -27,6 +27,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # The public-safety lint (OSS.1; ADR-025) runs on every change, docs-only included, on the runner's system
+      # Python before uv: no secret, personal path or address, private name or legal posture in the tree.
+      - name: Public-safety lint
+        run: python3 tests/lint/public.py
+
       # Docs-only changes skip the work and report success, so branch protection does not block ledger and
       # ticket commits. "Docs" excludes the build's inputs under docs/ (ops/ci/docs_only.py).
       - name: Classify the change

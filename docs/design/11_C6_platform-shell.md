@@ -41,7 +41,7 @@ The shell is the part of the FastAPI app (C1 D3) that decides who a caller is an
 
 - **Notes:**
   - 04_B1: D7–D9, §4, §5, EP-07, EP-15, key management, §9–§12, the requirements;
-  - 05_B2: F7, D7–D13, the policy table, the counsel items, the requirements;
+  - 05_B2: F7, D7–D13, the policy table, the operating defaults, the requirements;
   - 06_C1 in full, Appendix A included;
   - 03_A3: F9, F13, F22;
   - 12_D1: D5–D9, D12, the human prerequisites, the open questions;
@@ -697,7 +697,7 @@ rows back EP-07. It says plainly:
 **Decision:** Legal texts are versioned Markdown files (`legal/<doc>/<YYYY-MM-DD>.md`). Current versions are named in
 `policy_config` (audited, REQ-B2-05). Each page shows its effective date and links to earlier versions.
 
-**Clauses** follow B2 D12 and D13, with counsel items C-1 to C-15 at their working defaults (Q-40).
+**Clauses** follow B2 D12 and D13, with defaults C-1 to C-15 at their working values (Q-40).
 
 **Placeholders** block launch while unset (REQ-C6-27):
 - `{{ENTITY_NAME}}` (Q-39);
@@ -740,7 +740,7 @@ rows back EP-07. It says plainly:
 - **Retention:** 3 years after close (C-12). The table joins C1's journal.
 
 **Why:** Q-39, Q-40, B2 D7, D8, D12 and D13, REQ-B2-21 to -25 and -36, D1 HP-14.
-**Revisit when:** counsel reviews, or requests exceed about 20 a month (B2 D7).
+**Revisit when:** the operator rules again, or requests exceed about 20 a month (B2 D7).
 
 ### D12 — What is stored about users
 

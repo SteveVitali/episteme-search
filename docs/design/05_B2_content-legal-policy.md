@@ -8,12 +8,11 @@
 measurement or a field name belongs to them. It answers open question 1 of `03_A3` (TDM reservations).
 **Confidence overall:** medium. The vendor terms, the Copyright Office registry facts and the GitHub OAuth facts come
 from primary pages read today, and the Episteme-r2 posture comes from its ADRs and code. Every legal reading here is an
-engineering working reading for counsel. Q-22 needs an operator ruling.
+engineering working reading. Q-22 needs an operator ruling.
 
-> **Not legal advice.** This note turns K4 ("match Episteme") and K2 (a public free tier) into engineering
-> requirements: what the system stores, displays, refuses, logs and deletes. Wherever a question needs a lawyer, it
-> is listed under [Counsel items](#counsel-items) and the design uses a conservative working default until someone
-> rules on it.
+> **Engineering policy, not legal advice.** This note turns K4 ("match Episteme") and K2 (a public free tier) into
+> engineering requirements: what the system stores, displays, refuses, logs and deletes. Where a question has no
+> settled answer, the design uses a conservative operating default.
 
 ## Summary
 
@@ -53,7 +52,7 @@ engineering working reading for counsel. Q-22 needs an operator ruling.
   and never stores the GitHub token. Request logs, which include IP and query text, are kept 30 days (Q-28). Query
   text never enters longer-lived aggregates. Documents leave the system 90 days after their window date, and backups
   are kept for at most 14 days.
-- **Counts.** 15 counsel items, 9 open questions (7 for the operator) and 44 requirements.
+- **Counts.** 15 operating defaults, 9 open questions (7 for the operator) and 44 requirements.
 
 ## Method and sources
 
@@ -64,8 +63,8 @@ engineering working reading for counsel. Q-22 needs an operator ruling.
     `docs/spec_src/05a_intelligence_source_acquisition_extraction.md` (the rights section);
     `docs/build/planning/2026-10-01_CP-F-decision-packet.md` (the rulings table); and
     `docs/build/reports/RS3.71-vendor-data-handling.md`.
-  - **The prior private design input**: its digest, its legal-obligation and privacy decision record, its
-    removal-reach decision record, and its legal-bases section.
+  - **A private input**: its digest, its legal-obligation and privacy decision record, its removal-reach decision
+    record, and its legal-bases section.
 - **Public sources** were fetched on 2026-12-01 between 17:28:39Z and 17:38:35Z (`date -u` before and after the
   fetches). Pages were read through a fetch tool that extracts quotations with a small model, so the short quotations
   below come from that extractor. The Copyright Office Circular 33 PDF was downloaded to the scratch area and its text
@@ -98,7 +97,7 @@ artificial intelligence, machine learning, or other similar technologies". The t
 **Retrieved:** 2026-12-01T17:28:39Z–17:38:35Z
 **Implication for the spec:**
 - Common Crawl's terms neither license nor clear the articles. Whether episteme-search may use them is the
-  publishers' question (counsel items C-2 and C-6).
+  publishers' question (defaults C-2 and C-6).
 - Engineering follows from §2(j) and §2(l):
   - keep every document's provenance (WARC file, record offset, crawl id) and never alter or mask its origin
     (REQ-B2-17);
@@ -163,9 +162,9 @@ registration unless renewed.
 **Implication for the spec:**
 - episteme-search hosts no user uploads, so §512(c) and (g) put-back do not fit its content. §512(d) does fit its
   result links.
-- Whether any safe harbor covers its **own** stored copies, AI summaries or Answers is doubtful and is a counsel item
-  (C-4).
-- Engineering follows the prior private design input:
+- Whether any safe harbor covers its **own** stored copies, AI summaries or Answers is doubtful; the design takes the
+  operating default C-4.
+- Engineering follows the private input:
   - validate the six elements, with a `needs_info` state;
   - suppress only the references the notice lists;
   - put no purge hold on crawled content (a "put-back" is a lift plus re-ingest);
@@ -176,7 +175,7 @@ registration unless renewed.
 **Claim:** The Copyright Office treats "names, titles, and slogans" and "brief combinations of words" as
 uncopyrightable. Its exclusion does not reach a one- or two-sentence description, which may carry enough original
 authorship to be protected.
-**Status:** VERIFIED (exclusion); the second sentence is an inference from the exclusion's scope, for counsel (C-1).
+**Status:** VERIFIED (exclusion); the second sentence is an inference from the exclusion's scope (C-1).
 **Evidence:** <https://www.copyright.gov/circs/circ33.pdf> ("Circular 33 Works Not Protected by Copyright", PDF
 revision 2021-03-26; text extracted locally):
 - "Words and short phrases, such as names, titles, and slogans, are uncopyrightable because they contain an
@@ -304,7 +303,7 @@ intellectual property.
 - Answer takes a question, not an arbitrary prompt (REQ-B2-34). This keeps the service a product built on Claude
   rather than resale, and bounds cost.
 - The privacy policy states the 30-day vendor retention.
-- The §L.1 warranty over third-party articles is counsel item C-7.
+- The §L.1 warranty over third-party articles is covered by operating default C-7.
 
 ### F9 — Voyage AI (MongoDB) trains on self-serve inputs unless the account opts out
 
@@ -335,14 +334,14 @@ assumes "on".
   with publishers' `ai-train=no`, with Episteme's "trains no models" posture, and with user privacy.
 - The opt-out must be on, with its date recorded, **before the first Voyage call of any kind**, including the
   program's own measured samples in wave 2 (REQ-B2-26; open question 6).
-- The §8 warranty is counsel item C-7.
+- The §8 warranty is covered by operating default C-7.
 
 ### F10 — Episteme-r2's posture, which K4 tells this service to match
 
 **Claim:** Episteme stores full text and displays conservatively:
 - **Two boundaries.** Rights are enforced at two places: display, and the prompt-construction gate.
 - **Zero verbatim today.** The verbatim ceiling ships clamped to zero characters for every publisher class while the
-  counsel or operator sign-off is pending.
+  required sign-off is pending.
 - **Explicit signals.** An explicit `ai-input=no` blocks LLM input only. A TDMRep reservation maps to `aiTrain` only.
 - **AI-crawler groups.** Robots groups that name AI crawlers are recorded, under "full use" by operator ruling.
 - **Wire copy.** Wire copy gets "link, headline, teaser" with no stored full text, and paywalled or metered pages
@@ -365,13 +364,13 @@ assumes "on".
 - `docs/adr/ADR-0525-acquisition-access-floor.md`:
   - decision 4 (a)–(c): AI-crawler groups are a signal only; explicit Content-Signal, TDMRep and RSL use
     most-restrictive composition; `LLM-Policy` is recorded only;
-  - decision 9: the display is unchanged, and the operator's signed cap is accepted in place of counsel (CP-2 A8);
+  - decision 9: the display is unchanged (CP-2 A8);
   - "Episteme trains no models".
 - `src/main/scala/com/episteme/rights/RightsSignalParser.scala`: "TDMRep reservation is a TDM (training) opt-out →
   aiTrain=deny (its own axis only)".
 - `docs/build/planning/2026-10-01_CP-F-decision-packet.md`, rulings 5 and 11: "`syndicated_wire` default |
-  Accepted default: link/headline/teaser, no stored full text, until a licence exists"; "Operator accepts
-  conservative defaults; no counsel gate requested. Display ceiling (ADR-0110) still honoured".
+  Accepted default: link/headline/teaser, no stored full text, until a licence exists"; and the operator accepts the
+  conservative defaults, the display ceiling (ADR-0110) still honoured.
 - `docs/adr/ADR-0600-jvm-extraction-tier-routing-guard-paywall-language.md`: a paywalled, metered or wire page
   "keeps metadata and the teaser only".
 - `src/main/scala/com/episteme/extraction/MetadataExtractor.scala`: `dek` = JSON-LD `description`, then
@@ -394,9 +393,9 @@ That is why Q-22 has two readings. Two differences need deliberate handling:
 - **Where wire and paywall rules apply.** episteme-search acquires through Common Crawl rather than its own crawler,
   so Episteme's wire and paywall rules apply at ingest, not at fetch (D6).
 
-### F11 — What the prior private design input contributes
+### F11 — What a private input contributes
 
-**Claim:** The prior private design input settled removal mechanics that carry over unchanged at micro scale:
+**Claim:** A private input settled removal mechanics that carry over unchanged at micro scale:
 - removal dominates every read path, enforced at read time against current state, never served from a cache;
 - a suppressed item is reported exactly like an unavailable one, never with HTTP 451 and never disclosed item by
   item;
@@ -409,10 +408,9 @@ That is why Q-22 has two readings. Two differences need deliberate handling:
 - telemetry carries no query text.
 
 **Status:** VERIFIED (read)
-**Evidence:** prior private design input: the digest's cross-cutting part; its legal-obligation and privacy-defaults
-decision record (items 1, 6, 8 and 9); its removal-reach decision record; and its legal-bases section ("an
-engineering design, not legal advice; each statutory reading below is the design's working reading, for counsel to
-confirm").
+**Evidence:** the private input: the digest's cross-cutting part; its legal-obligation and privacy-defaults decision
+record (items 1, 6, 8 and 9); its removal-reach decision record; and its legal-bases section (an engineering design,
+not legal advice).
 **Retrieved:** 2026-12-01T17:28:39Z–17:38:35Z (repository files)
 **Implication for the spec:** D7's removal flow is that design reduced to one Postgres: one suppression table, one
 read-time predicate and one purge job. No quorum, no regions and no epochs.
@@ -428,7 +426,7 @@ fetch tool and to a plain HTTPS download.
 **Retrieved:** INACCESSIBLE
 **Implication for the spec:** A privacy policy is required here as **product policy** regardless (REQ-B2-25; Episteme's
 CP-F ruling 12 treats a privacy notice as an operator action). The statutory duty and its contents, including the
-do-not-track disclosure, are counsel item C-11.
+do-not-track disclosure, are covered by operating default C-11.
 
 ## Q-22 — Is the publisher's og/meta description verbatim text?
 
@@ -463,7 +461,7 @@ Arguments:
    descriptions (F4).
 2. Episteme's shipped display clamps verbatim text to **0 characters for every publisher class, `headline_teaser` and
    `rss_summary` included**, while sign-off is pending. It also treats the `dek` as a body-text field whose value is
-   never shown in diffs (F10). D9's bracket says "zero verbatim text until counsel signs off".
+   never shown in diffs (F10). D9's bracket says "zero verbatim text".
 3. Some blurbs *are* the article's opening sentence, so Reading A would sometimes display article text.
 
 ### Recommendation: Reading A, guarded (for the operator to rule at G1)
@@ -489,8 +487,8 @@ Show the blurb, with guards that answer Reading B's strongest points:
 - Reading B leaves free-tier results as title plus outlet, unless the LLM budget pays for summaries.
 
 **Why not unconditional A.** Episteme's display boundary today shows zero characters, so showing anything is a
-departure that someone must own. Episteme's precedent lets that owner be the operator: the operator's signed cap was
-accepted in place of counsel (ADR-0525 decision 9; CP-F ruling 11). Counsel confirmation stays listed (C-1).
+departure that someone must own. Episteme's precedent lets that owner be the operator, by ruling
+(ADR-0525 decision 9; CP-F ruling 11); the default stays listed (C-1).
 
 **What each ruling changes downstream.**
 - **A or A′:** B1 adds the field (nullable); C3 extracts the three tags and the snippet directives; the projection
@@ -549,15 +547,15 @@ the projection, never a field opened globally.
 
 **Why:** Episteme's zero is a display ceiling on quotes. Generated prose needs a measurable test of "no verbatim". Ten
 words is longer than titles, names and most proper nouns (F4) and shorter than a copied sentence. The number is
-PROPOSED, an assumed value for counsel (C-3) and for D3 to measure (the hit rate on the golden set).
+PROPOSED, an assumed value (C-3) for D3 to measure (the hit rate on the golden set).
 
-**Revisit when:** D3 measures a hit rate above 2% of calls, which means the prompt needs work, or counsel sets a
-number.
+**Revisit when:** D3 measures a hit rate above 2% of calls, which means the prompt needs work, or the operator sets
+a number.
 
 ### D3 — Q-22: Reading A, guarded, off until G1 rules
 
 This is the recommendation in [Q-22](#q-22--is-the-publishers-ogmeta-description-verbatim-text) above.
-**Alternatives rejected:** unconditional A, and B, with the reasons given there. **Revisit when:** counsel rules (C-1),
+**Alternatives rejected:** unconditional A, and B, with the reasons given there. **Revisit when:** the operator rules again (C-1),
 or a publisher objects at scale (more than 5 host-level blurb opt-outs a quarter).
 
 ### D4 — The LLM-input gate and what counts as "AI input"
@@ -605,7 +603,7 @@ Three rules follow:
 - A1 or A2 measures more than 10% of admitted documents denied by one signal; the operator then weighs that signal's
   cost.
 - A standard (the IETF AI preferences vocabulary) replaces these signals.
-- Counsel rules on C-9.
+- The operator rules again on C-9.
 
 ### D5 — Listing exclusion and the `crawl_blocked` state
 
@@ -814,8 +812,8 @@ Under this schedule no article text lives anywhere longer than 97 days plus 14 d
 
 ### D12 — Terms of service, acceptable use and privacy policy: the clauses the system depends on
 
-**Decision:** Before the public tier opens (M4), three documents are published. Counsel drafts or reviews them (C-10,
-C-11). Each clause listed here is one the engineering relies on.
+**Decision:** Before the public tier opens (M4), three documents are published. Their contents follow the operating
+defaults C-10 and C-11. Each clause listed here is one the engineering relies on.
 
 **Terms of service:**
 - a free, as-is service with no SLA;
@@ -830,7 +828,7 @@ C-11). Each clause listed here is one the engineering relies on.
 - **outputs:** users must keep the source link and must not present summaries or Answers as the publisher's text;
 - the right to suspend or terminate;
 - disclaimers and a liability cap;
-- governing law (counsel).
+- governing law (C-10).
 
 **Acceptable use:**
 - no unlawful use;
@@ -884,7 +882,7 @@ defaults AI-disclosure to true (ADR-0113).
 - Episteme's reading that its own AI content has no Section 230 immunity (ADR-0115). episteme-search's summaries are
   its own content, so they get Episteme's caution (C-5).
 
-**Revisit when:** counsel rules on C-5, or D3 shows a faithfulness rate below its gate.
+**Revisit when:** the operator rules again on C-5, or D3 shows a faithfulness rate below its gate.
 
 ## The policy as engineering: what the system stores, displays, refuses, logs and deletes
 
@@ -896,28 +894,10 @@ defaults AI-disclosure to true (ADR-0113).
 | **Logs** | Request logs for 30 days, the only place query text lives (REQ-B2-31). The LLM call ledger with document ids and their `ai_input` at call time, without prompt text (REQ-B2-38). An append-only audit of rights-signal changes, suppressions, lifts and policy-config changes (REQ-B2-39). Never: body text, keys or tokens. |
 | **Deletes** | Documents within 97 days of their window date (REQ-B2-30). Suppressed content within 24 h (REQ-B2-20). Request logs at 30 days. Backups at 14 days, with restores re-applying suppressions first (REQ-B2-32). Accounts on request (REQ-B2-29). |
 
-## Counsel items
+## Operating defaults
 
-The design runs on the working default shown until counsel, or the operator by an explicit ruling as Episteme's CP-F
-ruling 11 allows, decides otherwise.
-
-| id | Question for counsel | Working default in this design |
-|---|---|---|
-| C-1 | Is displaying the publisher's declared og/meta description (at most 300 characters, attributed, linked, snippet directives honoured) a lawful use? (Q-22) | off until the G1 ruling; Reading A recommended |
-| C-2 | Storing the full text of CC-NEWS articles for 90 days, and generating AI summaries and Answers from it: fair use, and the derivative-work or abridgement risk. Episteme-r2 records the live cases (CNN v. Perplexity, NYT v. OpenAI, Thomson Reuters v. ROSS, in ADR-0110); they were not read here. | Episteme's posture: store internally, summary plus link, zero verbatim |
-| C-3 | The incidental-overlap threshold k for generated prose (D2): Episteme's counsel-set ceiling in another form | k = 10 normalized words (PROPOSED) |
-| C-4 | Does §512 protect anything beyond the result links (stored copies, AI summaries, Answers)? Is a repeat-infringer policy meaningful for a service with no user-hosted content? | register the agent anyway; validate notices; state the policy |
-| C-5 | Defamation, and Section 230's reach, for AI summaries and Answers about named people | Episteme's reading: no immunity; attribution framing, labelling and a corrections path |
-| C-6 | Common Crawl's terms: the AI-use indemnity, the PII clause, and whether publishers' own website terms bind a downstream user of crawled copies | accepted, matching Episteme's ruling that ToS signals are recorded, not blocking (ADR-0525 decision 3) |
-| C-7 | The vendor warranties that episteme-search has the rights to submit third-party articles (Anthropic §L.1, Voyage §8) | accepted risk; only `ai_input = allow` text is sent |
-| C-8 | Anthropic §D.4 "resell the Services": is a free public Answer API or MCP tool resale? | Answer is a retrieval product, not a prompt proxy (REQ-B2-34) |
-| C-9 | The readings of AI-use signals: does a TDMRep reservation, a named-AI-crawler group (for example Google-Extended) or the `use` extension exclude LLM input? Is embedding through a third-party API "AI input"? | D4: TDMRep, `noai` and `use=` deny; AI-crawler groups are signal-only; denied documents are never sent to a vendor |
-| C-10 | Terms of service: the contracting entity, governing law, liability cap, disclaimers, minimum age | at least 18; disclaimers as is; entity per operator question 5 |
-| C-11 | Privacy law: CalOPPA's posting and do-not-track duties (F12, INACCESSIBLE here), CCPA applicability (Episteme ADR-0117 records the thresholds), GDPR for non-US sign-ups, children's privacy | publish a privacy policy covering D12's list; the same deletion rights for everyone; no users under 18 |
-| C-12 | Retention of takedown notices and the requester's personal data | 3 years after close (PROPOSED) |
-| C-13 | Returning publisher image or thumbnail URLs (in-line linking) | never at launch |
-| C-14 | Privacy-based removal requests about people named in public news | product policy, case by case (D7.6) |
-| C-15 | The DMCA designation's service-provider street address when the operator is an individual or small entity (a P.O. box needs a Copyright Office waiver) | operator question 5 |
+The design runs on the operating defaults C-1 to C-15 of the spec's Part 02 §2.15, accepted by operator ruling (Q-40).
+The ids are stable labels; the spec holds each default.
 
 ## Open questions
 
@@ -936,8 +916,8 @@ ruling 11 allows, decides otherwise.
 6. **(operator, time-critical)** Before **any** Voyage call, including wave-2 measured samples (C2, C4) and the eval
    runs under Q-27: put a payment method on the account and switch *Help Improve Voyage AI Models* to Off. The opt-out
    does not reach content sent before it (F9). Who records the date?
-7. **(operator)** Engage counsel before public launch (M4) on C-1 to C-15, or accept the working defaults by ruling,
-   as Episteme's CP-F ruling 11 did?
+7. **(operator)** Accept the working defaults C-1 to C-15 by ruling before public launch (M4), as Episteme's CP-F
+   ruling 11 did?
 8. A1 to measure on its sample:
    - how often the blurb is present, its length distribution and how often it overlaps the lede;
    - the prevalence of `nosnippet`, `max-snippet` and page `noai`;

@@ -41,7 +41,7 @@ and 11 open questions, 3 of them for the operator.
 | Episteme-r2 `/v1` code | `src/main/scala/com/episteme/api/v1/` — `V1Endpoints.scala`, `V1WireShapes.scala`, `Problems.scala`, `V1Paging.scala`, `ApiVersioning.scala`, `V1Mcp.scala`, `V1OpenApi.scala`, `V1Pricing.scala`, `V1AskService.scala`, `V1Rights.scala`, parts of `V1Engine.scala`, `V1ProductServices.scala`, `model/Operational.scala`; `src/main/scala/com/episteme/server/routes/v1/V1HttpApi.scala`; `src/main/scala/com/episteme/identity/ApiKeys.scala`, `Metering.scala`, `Plans.scala` (grep); `src/main/scala/com/episteme/source/RightsUsage.scala`, `SourceRecord.scala`; `src/main/scala/com/episteme/ask/RefusalReason.scala`, `AskContract.scala`; `src/main/scala/com/episteme/domain/canonical/Traceability.scala`; `src/main/scala/com/episteme/domain/readmodel/CacheDirective.scala` | repository-relative paths |
 | Episteme-r2 ADRs | ADR-0008 (store aggressively, display conservatively), ADR-0030 (id scheme), ADR-0127 (SSE), ADR-0190 (institutional API boundary), ADR-0235 (Ask refusal taxonomy), ADR-0249 (Ask sentence-granular streaming), ADR-0277 (API keys and metering), ADR-0279 (API projection duality), ADR-0280 (provenance envelope), ADR-0281 (versioning, errors, pagination, idempotency), ADR-0282 (MCP surface), ADR-0283 (scopes and metering unit), ADR-0284 (rights disclosure gate), ADR-0459 (I17 build realization) | `docs/adr/ADR-nnnn-*.md` |
 | Episteme-r2 policy and data | `docs/research/R2-F10_legal-posture.md` (lines on the display ceiling), `docs/tickets/175_RS3.2__corpus-document-rights-block.md`, `docs/build/reports/R2-source-pilot.csv` (header and first rows) | repository-relative paths |
-| Prior private design input | its specification digest (orientation and Part I) and Part I's cross-surface conventions (admission, idempotency, determinism, freshness and clocks, lists, warnings and notices, streaming) | "prior private design input"; only general principles are restated (§F18), never its external wire contract (K10) |
+| A private input | its specification digest (orientation and Part I) and Part I's cross-surface conventions (admission, idempotency, determinism, freshness and clocks, lists, warnings and notices, streaming) | "a private input"; only general principles are restated (§F18), never its external wire contract (K10) |
 | Web | MCP versioning page, MCP 2026-07-28 authorization, Streamable HTTP and tools pages; IETF draft-ietf-httpapi-ratelimit-headers-12 (datatracker page, HTML and plain text) | URLs in the findings |
 
 No paid API calls were made. Cost: $0.
@@ -124,9 +124,9 @@ No paid API calls were made. Cost: $0.
 
 ### F10 — Rights shape the projection, and the display posture is zero verbatim
 
-**Claim:** Episteme's usage axes are `crawl`, `index`, `aiInput`, `aiTrain` and `redistributeVerbatim`, each `allow | deny | unspecified`. An object whose `index` is denied is never returned, not even as a bare id, and a direct lookup is a 404. When `redistributeVerbatim` is denied, the object is returned as metadata, a rights-safe snippet and a link-out. The display ceiling is zero verbatim until counsel and the operator set one; wire copy defaults to "link, headline and teaser".
+**Claim:** Episteme's usage axes are `crawl`, `index`, `aiInput`, `aiTrain` and `redistributeVerbatim`, each `allow | deny | unspecified`. An object whose `index` is denied is never returned, not even as a bare id, and a direct lookup is a 404. When `redistributeVerbatim` is denied, the object is returned as metadata, a rights-safe snippet and a link-out. The display ceiling is zero verbatim until the operator sets one; wire copy defaults to "link, headline and teaser".
 **Status:** VERIFIED
-**Evidence:** Episteme-r2 `source/RightsUsage.scala` (`UsagePermissionSet`, `PermissionAxis` wire names); `api/v1/V1Rights.scala` (`RightsDecision{listable, redistribute, attributeSource}`, fail-closed); `docs/adr/ADR-0284-api-rights-disclosure-gate.md`; `docs/adr/ADR-0008-...md`; `docs/research/R2-F10_legal-posture.md` line 140 ("The display ceiling stays at zero verbatim until counsel and the operator set it") and line 27 (wire copy: "link, headline and teaser").
+**Evidence:** Episteme-r2 `source/RightsUsage.scala` (`UsagePermissionSet`, `PermissionAxis` wire names); `api/v1/V1Rights.scala` (`RightsDecision{listable, redistribute, attributeSource}`, fail-closed); `docs/adr/ADR-0284-api-rights-disclosure-gate.md`; `docs/adr/ADR-0008-...md`; `docs/research/R2-F10_legal-posture.md` line 140 (the display ceiling stays at zero verbatim until it is set) and line 27 (wire copy: "link, headline and teaser").
 **Retrieved:** 2026-12-01T17:33Z
 **Implication for the spec:** brief K4 is stricter than Episteme's snippet path: episteme-search has **no** snippet field at all. The headline (title) is shown as metadata, consistent with Episteme's "headline" allowance. The teaser, which is the publisher blurb, waits on Q-22. A document removed from the index is a 404 everywhere (REQ-B1-15, REQ-B1-19).
 
@@ -186,9 +186,9 @@ No paid API calls were made. Cost: $0.
 **Retrieved:** 2026-12-01T17:39Z
 **Implication for the spec:** the `Source` card exposes `source_key` and borrows Episteme's field names, so an Episteme-adapter source can be joined without re-minting (EP-07; A2 assigns the `src_` ids).
 
-### F18 — General principles carried over from the prior private design input
+### F18 — General principles carried over from a private input
 
-**Claim:** The prior private design input states these cross-surface principles, restated here in Episteme's terms without its wire text:
+**Claim:** A private input states these cross-surface principles, restated here in Episteme's terms without its wire text:
 1. One request id names one admitted or rejected request across logs, metering and support.
 2. Every date field names its clock.
 3. Fail loud: every degradation, relaxation, alias or omission that changes what the caller receives is disclosed in a notice that never changes the status code.
@@ -203,7 +203,7 @@ No paid API calls were made. Cost: $0.
 12. Admission headers report the caller's limits.
 
 **Status:** VERIFIED (read in its Part I, §I.3.2–§I.3.10)
-**Evidence:** prior private design input, Part I cross-surface conventions.
+**Evidence:** a private input, Part I cross-surface conventions.
 **Retrieved:** 2026-12-01T17:30Z
 **Implication for the spec:** each principle becomes a requirement below. Episteme-r2 already holds 1, 4, 5, 7 and 8 (F3, F4, F7, F8, F10). Principles 2, 3, 6, 9, 10, 11 and 12 are additions (REQ-B1-09, -10, -21, -22, -27, -34, -35).
 
@@ -319,7 +319,7 @@ No paid API calls were made. Cost: $0.
 **Decision:** Each response field has exactly one class (§7): `never`, `link`, `metadata`, `publisher_blurb`, `generated` or `user`. No field exists for body text, snippets, highlights or quotations. Generated text must pass a verbatim-run guard: no run of at least N consecutive normalized tokens may be shared with the body of any source document. N is a B2 value; 12 is assumed until then. Metadata fields are copied from stored metadata and never come from the body. The OpenAPI document annotates each field with `x-episteme-verbatim`, and a conformance test checks every surface: REST, SSE, MCP and webhooks.
 **Alternatives rejected:** A short snippet behind a flag invites the slow creep K4 forbids. Relying on prompt instructions alone leaves nothing that can be checked.
 **Why:** brief K4, D9 and D13; F10.
-**Revisit when:** counsel and the operator set a display ceiling above zero (B2).
+**Revisit when:** the operator sets a display ceiling above zero (B2).
 
 ### D16 — Monitor writes stay in REST; MCP gets reads, summaries and Ask
 
@@ -1437,8 +1437,8 @@ Notes:
 
 1. **(operator) Q-22: may results show the publisher blurb (og or meta description)?** The contract reserves
    `publisher_blurb` behind a configuration flag that is off by default, so either answer needs no change to the
-   contract. This row recommends keeping it off until counsel rules. Episteme's own display ceiling is zero
-   verbatim until counsel signs off (F10).
+   contract. This row recommends keeping it off until a later operator ruling. Episteme's own display ceiling is
+   zero verbatim (F10).
 2. **(operator) Does an AI-use opt-out also exclude a document from Voyage embedding, or only from Claude input?**
    K4 says "LLM input". If embedding counts as AI input, opted-out documents are found only lexically and EP-04
    returns `similar-not-available` for them. This interprets a fixed constraint (K4), so it needs the operator,
@@ -1451,7 +1451,7 @@ Notes:
 5. Is 12 tokens the right threshold for the verbatim-run guard on summaries and Ask sentences? It is too loose for
    headline-length runs and too strict for names and titles of laws. B2 decides; C4 tunes it on fixtures.
 6. Should Ask allow short quotations, for example an official's words in quotation marks? Under "match Episteme"
-   the answer is no until counsel rules. B2 owns this.
+   the answer is no until a later operator ruling. B2 owns this.
 7. If A1 finds `section` on fewer than about 50% of documents, drop the `sections` filter from v1 (an additive
    re-addition later is cheap), or keep it with a documented partial coverage?
 8. At merge, how does a GitHub-user account map to an Episteme org, and do `esk_` keys become Episteme `ek_` keys?
@@ -1729,7 +1729,7 @@ M3 Answer, summaries and quotas; M4 Monitors, MCP, the public shell and deploy.
   - **R-B1-1:** MCP revisions churn. 2026-07-28 removed sessions, so clients may lag and a second revision may need
     serving (D10).
   - **R-B1-2:** MCP clients that only speak OAuth cannot connect while authentication is API-key only (Q-3).
-  - **R-B1-3:** the publisher blurb carries legal risk if Q-22 is answered "yes" without counsel.
+  - **R-B1-3:** the publisher blurb carries risk if Q-22 is answered "yes".
   - **R-B1-4:** the IETF RateLimit draft is unstable, so the namespaced header must be kept until an RFC exists.
   - **R-B1-5:** the edge proxy may time out a long non-streaming Ask (Q-11).
   - **R-B1-6:** query text in GET URLs reaches edge and access logs (D2, REQ-B1-45).

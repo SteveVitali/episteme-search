@@ -346,6 +346,10 @@ ALLOWED_TOP_LEVEL = frozenset(
         "AGENTS.md",
         "CLAUDE.md",
         "LICENSE",
+        "NOTICE",
+        "SECURITY.md",
+        "CONTRIBUTING.md",
+        ".gitleaks.toml",
     }
 )
 
@@ -492,6 +496,7 @@ CONFIG_READERS = {
     "edge.toml": "es/config/edge.py",
     "search.toml": "es/config/search.py",
     "prices.toml": "es/config/prices.py",
+    "brand.toml": "es/config/brand.py",
 }
 
 
@@ -627,6 +632,16 @@ def check_cloud_credentials(root: Path) -> list[Violation]:
 
 
 # --------------------------------------------------------------------------------------------------------------
+# Rule: the public-safety lint (OSS.1; tests/lint/public.py, standalone so CI also runs it before uv)
+
+
+def check_public(root: Path) -> list[Violation]:
+    from tests.lint.public import scan
+
+    return [Violation(f.path, f.line, "public", f"{f.rule}: {f.message}") for f in scan(root)]
+
+
+# --------------------------------------------------------------------------------------------------------------
 # The rule table
 
 RULES: tuple[Rule, ...] = (
@@ -652,6 +667,7 @@ RULES: tuple[Rule, ...] = (
     Rule("window-expiry", "no migration fixes an expiry with a literal day-scale interval", check_window_expiry),
     Rule("host-binding", "only es/vendors/pinned.py binds an HTTP client to its hosts", check_host_binding),
     Rule("cloud-credentials", "no workflow uses a cloud credential before M4c", check_cloud_credentials),
+    Rule("public", "no secret, personal path or address, private name or legal posture in the tree", check_public),
 )  # fmt: skip
 
 

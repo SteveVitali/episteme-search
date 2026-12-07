@@ -19,6 +19,7 @@ from datetime import UTC, date, datetime, timedelta
 from email.utils import format_datetime
 
 from es.api.problems import ProblemError
+from es.config.brand import BRAND, Brand
 
 __all__ = [
     "MIN_DEPRECATION_TO_SUNSET",
@@ -33,7 +34,7 @@ __all__ = [
 ]
 
 MIN_DEPRECATION_TO_SUNSET = timedelta(days=180)  # §1.4.4: "At least 180 days separate deprecation and sunset."
-VERSIONS_URL = "https://search.episteme.live/v1/versions"  # §1.2.1's base URL and EP-16: where the notes live
+VERSIONS_URL = BRAND.versions_url  # §1.2.1's base URL (config/brand.toml) and EP-16: where the notes live
 _FORMAT = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -115,21 +116,23 @@ def _midnight(day: date) -> datetime:
     return datetime(day.year, day.month, day.day, tzinfo=UTC)
 
 
-def deprecation_headers(version: ApiVersion) -> dict[str, str]:
-    """RFC 9745 ``Deprecation: @<unix seconds>``, RFC 8594 ``Sunset: <HTTP-date>`` and the deprecation link."""
+def deprecation_headers(version: ApiVersion, brand: Brand = BRAND) -> dict[str, str]:
+    """RFC 9745 ``Deprecation: @<unix seconds>``, RFC 8594 ``Sunset: <HTTP-date>`` and the deprecation link (to
+    ``brand``'s versions URL)."""
     if version.deprecated_on is None:
         raise ValueError(f"{version.version} is not deprecated")
     headers = {
         "Deprecation": f"@{int(_midnight(version.deprecated_on).timestamp())}",
-        "Link": f'<{VERSIONS_URL}>; rel="deprecation"; type="application/json"',
+        "Link": f'<{brand.versions_url}>; rel="deprecation"; type="application/json"',
     }
     if version.sunset_on is not None:
         headers["Sunset"] = format_datetime(_midnight(version.sunset_on), usegmt=True)
     return headers
 
 
-def negotiate(header: str | None, versions: Sequence[ApiVersion], today: date) -> Resolution:
-    """§1.4.4's table. Raises ``ProblemError`` for the two refusals, each listing the versions served today."""
+def negotiate(header: str | None, versions: Sequence[ApiVersion], today: date, brand: Brand = BRAND) -> Resolution:
+    """§1.4.4's table. Raises ``ProblemError`` for the two refusals, each listing the versions served today; a
+    deprecated version's headers link to ``brand``'s versions URL."""
     if header is None:
         return Resolution(current_version(versions), {})
     supported = [v.version for v in served_versions(versions, today)]
@@ -146,4 +149,4 @@ def negotiate(header: str | None, versions: Sequence[ApiVersion], today: date) -
             f"API version {match.version} is past its sunset.",
             extensions={"supported_versions": supported},
         )
-    return Resolution(match, deprecation_headers(match) if match.deprecated(today) else {})
+    return Resolution(match, deprecation_headers(match, brand) if match.deprecated(today) else {})

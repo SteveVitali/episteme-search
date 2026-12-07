@@ -52,9 +52,9 @@ Design notes may also use a decision format:
 1. Nothing cited that was not read. Every external claim carries the URL actually fetched and the retrieval time;
    every measurement states its sample, method and cost.
 2. `UNVERIFIED` and `INACCESSIBLE` are honest outcomes, not gaps to paper over.
-3. Under brief K10, never name or link the prior exa-scale design spec or its repository. Cite it only as "prior
-   private design input" and restate what you take from it. Episteme-r2 may be cited by repository-relative path.
-4. No personal data, no local machine paths, no secrets or API keys, no claude.ai links. Times are UTC.
+3. Under brief K10, never name or link a private input or its repository. Cite it only as "a private input" and
+   restate what you take from it. Episteme-r2 may be cited by repository-relative path.
+4. No personal data, no local machine paths, no secrets or API keys, no private chat links. Times are UTC.
 5. Contracts are designed for Episteme. Do not copy another vendor's API documentation; name other products only as
    market comparisons, with public sources.
 6. Numbers that the capacity worksheet will carry are stated with their unit and evidence class (measured,

@@ -1,10 +1,10 @@
 """``url_canon/1`` (spec Part 04 §4.8; REQ-A3-01, REQ-C3-11, REQ-A1-04; M0.7 AC 1).
 
-The first group is the port's ``UrlCanonicalizerSpec`` at the commit HUMAN-H21 pins, case for case, with the port's
-inputs and expected outputs (38 assertions). Its six redirect-chain assertions have no counterpart: §4.8 "Redirects"
-— CC-NEWS stores final responses and nothing is fetched, so no redirect arises (ADR-008). The port's ``source_key``
-assertion reads the registrable domain the key is computed from (the outlet's ``source_key`` is M0.4's registry
-column). The rest covers what the port's spec left implicit: the version on every key, ``identity``, and the
+The first group is the ported canonicalizer's conformance cases (the source HUMAN-H21 pins), case for case, with the
+port's inputs and expected outputs (38 assertions). Its six redirect-chain assertions have no counterpart: §4.8
+"Redirects" — CC-NEWS stores final responses and nothing is fetched, so no redirect arises (ADR-008). The port's
+``source_key`` assertion reads the registrable domain the key is computed from (the outlet's ``source_key`` is M0.4's
+registry column). The rest covers what the port's spec left implicit: the version on every key, ``identity``, and the
 ``id_params`` configuration.
 """
 

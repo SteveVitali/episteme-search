@@ -1057,6 +1057,20 @@ ledger is frozen and was not edited.
   without stopping production. Tickets updated: markers H21, H11, H3; M3.5; M4c.6 (deliverable 2); chain cells
   of rows 4a and 37 · approver: the operator, **"H21 blocks M3.5; second key (Recommended)"** · Q-102 · ADR:
   addendum to `docs/adr/ADR-001-one-voyage-project.md`.
+- 2026-12-07 · Part 02 §2.15 (C-7); Part 04 §4.6 (the gate sentence); Part 11 §11.6 (the docs-only bullet);
+  Appendix B (Q-20, Q-40, S-33; new row Q-103; the register's preamble); Appendix F (OL-9); the status block (v1.2 and
+  its delta) and the Q ranges of Part 0, Part 11 and Appendix B; `docs/spec_src/_PLAN.md` (S-33);
+  `docs/spec_src/check_spec.py` (its comment and failure text, the Q pin 102 → 103; the hashes unchanged) · before:
+  legal-review framing in C-7, Q-40 and S-33, an earlier design named as such in Q-20 and OL-9, the gate "ported
+  unchanged" → after: wording only; no requirement added, withdrawn or changed; every operating default keeps its
+  substance; removed text not kept. Frozen inputs edited on the same authority, wording only: the research ledger
+  (its §Q rows Q-22 and Q-40, the mid-design gate line, rows A3 and B2 and the private-inputs rule; no row added),
+  `docs/research/**` (01_A1, 02_A2, 03_A3, CONVENTIONS, `_meta/briefs/_COMMON.md`), `docs/design/**` (04_B1, 05_B2,
+  07_C2, 08_C3, 09_C4, 11_C6, 15_E1), `docs/brief.md` (the opening request, D9, D20, K10),
+  `docs/decomposition-prompt.md` (K10), `docs/OUTLINE_TRACE.md` (OL-1, OL-9) and `AGENTS.md` (K10); operator words
+  that changed carry "[reworded for publication, OSS.1, 2026-12-07]" · approver: the operator, **"Yes, that's the
+  plan"** (with **"Yes, Apache-2.0 (Recommended)"**; GATE DECISIONS 2026-12-07T17:59:51Z) · Q-103 · ADR:
+  `docs/adr/ADR-025-oss-1-public-release-readiness.md`.
 
 ## Decomposition decisions
 

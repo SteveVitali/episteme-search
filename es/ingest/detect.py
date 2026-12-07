@@ -5,11 +5,10 @@ bylines, the start of the extracted body, the page footer's text, the ``class`` 
 visible text) and re-implements no rule (the detector-input boundary, ADR-005). Nothing here parses HTML or imports
 ``warcio`` or ``lxml``.
 
-Ported from Episteme-r2's ``extraction/AccessRouting.scala`` at the pinned commit (HUMAN-H21): the 14 wire agencies
-and the names that identify them, the byline split, the dateline pattern, the access markers (first match wins) and
-the decision order (declared JSON-LD access first, then DOM markers). ``ContentQualityGuard.classTokens`` gives the
-marker token rule. The AP copyright footer, which the spec adds to the port (§4.10, REQ-A2-03), is the one rule not
-in that file (ADR-005).
+Ported rules, values unchanged (the source HUMAN-H21 pins): the 14 wire agencies and the names that identify them, the
+byline split, the dateline pattern, the access markers (first match wins) and the decision order (declared JSON-LD
+access first, then DOM markers). The content-quality guard's class-token rule gives the marker token rule. The AP
+copyright footer, which the spec adds to the port (§4.10, REQ-A2-03), is the one rule not in the ported rules (ADR-005).
 """
 
 from __future__ import annotations
@@ -39,7 +38,7 @@ __all__ = [
 
 # ---- wire -----------------------------------------------------------------------------------------------------------
 
-# Wire services by the names a byline, credit or dateline carries (AccessRouting.Wires).
+# Wire services by the names a byline, credit or dateline carries (ported table; values unchanged).
 WIRE_AGENCIES: dict[str, tuple[str, ...]] = {
     "AP": ("associated press", "ap"),
     "Reuters": ("reuters", "thomson reuters"),
@@ -153,7 +152,7 @@ class AccessBasis(enum.StrEnum):
     NO_MARKER = "no_marker"
 
 
-# (access, class-token prefixes, visible-text phrases), first match wins (AccessRouting.Markers).
+# (access, class-token prefixes, visible-text phrases), first match wins (ported table; values unchanged).
 _MARKERS: tuple[tuple[str, str, str], ...] = (
     ("metered", "metered|tp-modal", r"free articles? (remaining|left)|article limit"),
     ("registration", "regwall|registration-wall", r"register to continue reading"),

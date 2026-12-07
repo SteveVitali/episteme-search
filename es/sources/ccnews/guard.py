@@ -1,7 +1,7 @@
 """The content-quality guard (spec Part 04 §4.6 "Content-quality guard"; REQ-C3-08).
 
-A port of Episteme-r2's ``extraction/ContentQualityGuard.scala`` at the commit HUMAN-H21 pins: its three checks, their
-measures and thresholds, and the verdict rule.
+A port, values unchanged, of the guard in the source HUMAN-H21 pins: its three checks, their measures and thresholds,
+and the verdict rule.
 
 | Check | Passes when |
 |---|---|

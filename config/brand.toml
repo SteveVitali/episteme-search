@@ -1,0 +1,10 @@
+# The public names of the deployment (es/config/brand.py is the one reader). The host and the problem-type base are
+# reserved strings of the spec (Appendix D.2; §1.2.1's base URL, §1.7's problem types, §7.6's host rule), so a change
+# to them is a spec amendment, not a configuration tweak. The title and description are part of the published
+# contract: the dated OpenAPI snapshot under docs/api/ records them, and the contract suite refuses a change to it.
+
+public_base_url = "https://search.episteme.live"           # §1.2.1: the API's base URL; the paths carry `/v1`
+registrable_domain = "episteme.live"                        # §7.6: the host rule's registrable domain
+api_title = "Episteme search"                               # the OpenAPI `info.title` and the application's title
+api_description = "The Episteme search API. Every error is a problem document (RFC 9457)."
+problem_type_base = "https://episteme.live/problems/"       # Appendix D.2: a problem's `type` is this + its slug
