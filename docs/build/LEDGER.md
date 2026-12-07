@@ -16,11 +16,11 @@
 
 ```
 projectStatus:   IN_PROGRESS        # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M1.11
-lastCompleted:   M1.6b
+nextTicket:      M1.7a
+lastCompleted:   M1.11
 blockedOn:       (nothing)          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
-returnPass:      (none)             # comma-separated ticket ids only
+returnPass:      M1.11              # comma-separated ticket ids only
 manifest:        docs/tickets/00_MANIFEST.md
 canonicalSpec:   docs/episteme-search-spec.md
 memoryRoot:      docs/build
@@ -28,18 +28,19 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m1.6b-frozen-sets-cursors-search-sources
+chainTip:        build/m1.11-early-measurement-throwaway-vm
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-07T08:12:27Z
+updatedAt:       2026-12-07T09:19:35Z
 ```
 
 ## OPEN FINDINGS
 
 (none — carry cross-ticket findings here; not per-ticket blocks)
+- 2026-12-07 — M1.11 (observed; not M1.11's files): `tests/pipeline/test_poller.py::test_the_ccnews_list_job_runs_hourly_at_twenty_past_on_the_scheduler` failed once in a full local `make test` (`ingested_through` absent right after the `ccnews_list` job read `succeeded`) and passed in the full runs before and after and 6 of 6 alone: a load-dependent race in that test's wait (it waits on the job state, then reads the hook's row). Owner: the next ticket that touches the poller or `ingested_through`; proxy: CI's runs (green on #19).
 
 ## GATE DECISIONS
 
@@ -64,6 +65,10 @@ updatedAt:       2026-12-07T08:12:27Z
 | HUMAN-H20 | H20 items 1–2 (operator act) | create the GCP project of H8 under your own login and name its id; give leave, in words, for one e2-standard-2 VM and its disk created and deleted the same day (about $2 to $4, once); readout `docs/build/readouts/HUMAN-H20.md` (agent-drafted sha256 173d257f0fd6) | answer in chat or GATE DECISIONS, then re-run `drive-build.sh --ledger docs/build/LEDGER.md --yolo` (H20 is recorded and the chain moves to M1.11) |
 
 - 2026-12-07T08:12:27Z — HUMAN-H20 answered: items 1 and 2 met on the operator's words (GATE DECISIONS 2026-12-07T07:34:25Z and 08:10:34Z); the row above is closed and `returnPass` reads (none). Item 3 is M1.11's to record, before GATE-G1.
+
+| ticket | gates | what the operator must do | re-run line |
+|---|---|---|---|
+| M1.11 | D-M1.11-1 (operator act; before GATE-G1) | enable the Compute Engine API on the H20 project (`gcloud services enable compute.googleapis.com --project <the H20 project>`; it creates the default network, its firewall rules and the default compute service account), or give words for the agent to do it; H20's leave (one e2-standard-2 VM and its disk, deleted the same day) is unchanged | then re-run M1.11's live stage: `make es-eval ARGS="early-vm run --project <the H20 project>"` under your login on the build machine; it commits `eval/results/early-vm-<date>.json` and `eval/reports/early-vm-<date>.{json,md}`, closes D-M1.11-1 and lets H20's item 3 be recorded |
 
 ## PHASE LOG — Round 1
 
@@ -101,3 +106,4 @@ updatedAt:       2026-12-07T08:12:27Z
 - 2026-12-07 — M1.6b done — branch build/m1.6b-frozen-sets-cursors-search-sources · PR #18 · base main (= build/m1.6a-search-pipeline-fusion-rerank @ 5ba671b; PR #17 merged as aea17be) · frozen sets (`es/search/frozen.py`: UNLOGGED `search_sets`, lifetime from `config/quotas.toml`, `es.clock` expiry, `expire_short` every 5 min); the `v1s:` frozen-set and `v1k:` keyset cursor codecs and the parameter hash (`es/api/cursors.py`); EP-01 `GET /v1/search` (strict model, sources and notices, step 10 in one READ COMMITTED transaction, hydration through `listable_documents` with rank gaps, metering on every path, the step-13 variant); EP-07 `GET /v1/sources` (C-collation keyset, outlet-default rights, no profile route); `ingested_through` and the 6-hour `ccnews_stalled` event (`es/ingest/freshness.py`); the 200-query replay · **Verify:** make test before the review 2280 passed (1 macOS skip), contract 217, canary 7; after the fixes 2286 passed, contract 221, canary 7; live uvicorn drive; review 2 bugs + 5 risks fixed with tests; 41 mutations, all caught · **Deferrals:** none opened or closed; REQ-C3-20's alert policy is a §11.1 late clause (M4c.3b, Q-97) · **Discharged:** REQ-A3-04, REQ-C2-11, REQ-A3-24, REQ-B1-22 · **Deviations:** the auth import in the search route is lazy (import cycle; ADR-019 §10); ~1,265 product lines vs the 1,500 budget, tests ~1,753 · chainTip → build/m1.6b-frozen-sets-cursors-search-sources · next → HUMAN-H20 (operator act; pause) · ci: pass #18@c980152 (test 47768893414) · layer: fixture-only · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-07 — HUMAN-H20 pause — no branch · no PR · base: none · operator act pending: no operator record of the GCP project or of leave for the throwaway VM (GATE DECISIONS, chat); readout `docs/build/readouts/HUMAN-H20.md` written Status: PENDING with an agent-drafted block (sha256 173d257f0fd6) naming what the operator does; no cloud account probed (§11.4.6); RETURN PASS row added, returnPass: HUMAN-H20; a pending gate, not a block; PR #18 merged by the operator 2026-12-07T07:24:00Z as d0ca7b8, tree-identical to 4d3b5aa (the digest's "descends: NO" is that merge commit, as after earlier merges) · **Verify:** PR #18 CI pass @4d3b5aa (images 47769926004; test 47769926021); check-build-memory --planning exit 0 · **Deferrals:** none opened or closed; none cite H20 · **Deviations:** none · chainTip → build/m1.6b-frozen-sets-cursors-search-sources (unchanged) · next → HUMAN-H20 (awaits the operator; then M1.11) · ci: pass #18@4d3b5aa · layer: none · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-07 — HUMAN-H20 gate — no branch · no PR · base: none · H20 items 1 and 2 met on the operator's words (readout HUMAN-H20, Signature appended; Status stays PENDING for item 3): item 1 operator-performed, project `episteme-search-prod` created and billing-linked under the operator's own login, read back 2026-12-07T08:10:34Z ACTIVE, billingEnabled true (GATE DECISIONS 08:10:34Z; it is H8's project too); item 2 "Yes, approved" (07:34:25Z): one e2-standard-2 VM and its disk for M1.11 only, deleted the same day; marker items 1–2 ticked with those pointers; item 3 open until M1.11 records the deletion, before GATE-G1; RETURN PASS row closed by an appended note, returnPass (none); no cloud account probed by this session (§11.4.6) · **Verify:** ci-boundary M1.6b: pass #18@4d3b5aa (images 47769926004; test 47769926021); origin/main d0ca7b8 (PR #18 merged by the operator 2026-12-07T07:24:00Z) is tree-identical to 4d3b5aa, an ancestor of the chain tip; no open PRs; check-build-memory --planning exit 0 · **Deferrals:** none opened or closed; none cite H20 · **Deviations:** none · M1.11's own Gate status (H20 ticked; the operator's login active on the build machine for that run only) is copied by its worker from GATE DECISIONS · chainTip → build/m1.6b-frozen-sets-cursors-search-sources (unchanged) · next → M1.11 · ci: pass #18@4d3b5aa · layer: human-completed · harness: claude-code/claude-opus-5-5/headless
+- 2026-12-07 — M1.11 done — branch build/m1.11-early-measurement-throwaway-vm · PR #19 · base main (= build/m1.6b-frozen-sets-cursors-search-sources @ c12c882; PR #18 merged as d0ca7b8, plus the HUMAN-H20 records) · the seeded synthetic corpus at the design point (pseudo-word Zipf vocabulary + function words, F11 lengths, F8 vectors, query bands near F5), its loader under the one-writer guard, the benchmark of every §5.12.2 measurement, the report (passes no gate), the throwaway-VM lifecycle (`es-eval early-vm`); live preflight 08:42:18Z under H20's leave: gate passed, one read, refused: the H20 project has no Compute Engine API (enabling it is outside the leave), no VM, no change · **Verify:** make test green (2,327 + contract 221 + canary 7); ruff, mypy, tests.lint clean; 100,000-document Compose proxy twice (one hash; every leg far inside §5.12.1; hybrid with rerank sum 773 of 1,200 ms); band check over 200 queries (two-keyword p50 3,810, 35% capped, F5 3,007 and 36%); independent review: 2 bugs and 4 risks fixed with tests (c463cd3) · **Deferrals:** opened D-M1.11-1 (P, AC-4 to AC-7, the VM run); closed none · **Deviations:** 2,185 changed lines vs the 900 budget, not split; OPEN FINDINGS: a load-dependent race in M0.5/M1.6b's poller test · chainTip → build/m1.11-early-measurement-throwaway-vm · next → M1.7a · returnPass M1.11 (gate pending, not blocked) · ci: pass #19@17044d4 (test 47787270018) · layer: engineered · harness: claude-code/claude-opus-5-5/headless
