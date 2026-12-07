@@ -27,6 +27,13 @@ it is added there.
   assigns a mirrored column is refused, because its table cannot be read.
 - ``lexical-rank`` (REQ-C2-03; §5.2.3): no SQL in product code uses ``ts_rank_cd`` or ranks on ``tsv`` (with or
   without a weights array); ranking reads ``tsv_head``.
+- ``window-expiry`` (REQ-F3-03, REQ-C1-13; §3.5.3 "No expiry is stored on any row"; M1.7a): no migration writes a
+  literal interval longer than a day, in any spelling Postgres reads: ``interval '90 days'``, ``interval '90' day``,
+  ``'60 days'::interval``, ``CAST('90 days' AS interval)``, ISO ``'P3M'``, ``'2160 hours'``, ``'36:00:00'``,
+  ``make_interval(days => 90)``, ``make_interval(hours => 24 * 90)`` or positional ``make_interval(0, 0, 0, 90)``.
+  The window is ``window_days``, read through ``search_window()`` (``make_interval(hours => 24 * value::integer)``,
+  not a literal), and nothing else fixes an expiry. A bound of a day or less (Q-65's 24-hour idempotency CHECK) is
+  not a window.
 
 Scanned text: the string literals of Python files (docstrings left out, an f-string read whole with ``{}`` for its
 fields, so a statement built around a constant fragment keeps its table and its clauses together), and SQL files with
@@ -53,6 +60,7 @@ __all__ = [
     "check_lexical_rank",
     "check_mirror_writer",
     "check_read_relations",
+    "check_window_expiry",
     "check_window_reader",
     "sql_texts",
 ]
@@ -507,4 +515,97 @@ def check_lexical_rank(root: Path) -> list[Violation]:
                             f"{what}: the lexical leg ranks with ts_rank(tsv_head, q, 1) (REQ-C2-03)",
                         )
                     )
+    return found
+
+
+# --------------------------------------------------------------------------------------------------------------
+# window-expiry (REQ-F3-03)
+
+_MIGRATIONS = "es/db/migrations/"
+_DAY_HOURS = 24
+# A quoted interval: interval '…' (with an optional trailing field, interval '90' day), '…'::interval, CAST('…' AS
+# interval).
+_INTERVAL_TEXT = re.compile(
+    r"\binterval\s*'([^']*)'(\s*(?:years?|months?|weeks?|days?|hours?)\b)?"
+    r"|'([^']*)'\s*::\s*interval\b"
+    r"|\bcast\s*\(\s*'([^']*)'\s*as\s+interval\b",
+    re.I,
+)
+_DAY_UNIT = re.compile(r"\d\s*(?:years?|y|mons?|months?|weeks?|w|days?|d)\b", re.I)
+_ISO_DAYS = re.compile(r"^\s*P\d+(?:\.\d+)?[YMWD]", re.I)
+_ISO_HOURS = re.compile(r"^\s*P[^T']*T(\d+(?:\.\d+)?)H", re.I)
+_HOURS = re.compile(r"(\d+(?:\.\d+)?)\s*(?:hours?|h)\b", re.I)
+_CLOCK = re.compile(r"(?:^|\s)(\d+):\d{2}(?::\d{2})?")
+_MAKE_INTERVAL = re.compile(r"\bmake_interval\s*\(((?:[^()]|\([^()]*\))*)\)", re.I)
+_MAKE_FIELDS = ("years", "months", "weeks", "days", "hours", "mins", "secs")
+_FIELD_HOURS = {"years": 24 * 365, "months": 24 * 28, "weeks": 24 * 7, "days": 24, "hours": 1, "mins": 1 / 60,
+                "secs": 1 / 3600}  # fmt: skip
+
+
+def _literal_hours(text: str) -> float:
+    """The length of an interval's text, in hours, as far as it can be over a day (a calendar field counts as more)."""
+    if _DAY_UNIT.search(text) or _ISO_DAYS.match(text):
+        return float("inf")
+    hours = sum(float(h) for h in _HOURS.findall(text))
+    hours += sum(float(h) for h in _ISO_HOURS.findall(text))
+    hours += sum(float(h) for h in _CLOCK.findall(text))
+    return hours
+
+
+def _constant(expr: str) -> float | None:
+    """The value of a numeric literal expression (``24 * 90``), or None when it reads anything else."""
+    try:
+        tree = ast.parse(expr.strip(), mode="eval")
+    except SyntaxError:
+        return None
+    allowed = (ast.Expression, ast.BinOp, ast.UnaryOp, ast.Constant, ast.operator, ast.unaryop)
+    if not all(isinstance(node, allowed) for node in ast.walk(tree)):
+        return None
+    if not all(isinstance(n.value, int | float) for n in ast.walk(tree) if isinstance(n, ast.Constant)):
+        return None
+    try:
+        value = eval(compile(tree, "<interval>", "eval"), {"__builtins__": {}})  # noqa: S307 -- numeric literals only
+    except ArithmeticError:
+        return None
+    return float(value)
+
+
+def _make_interval_hours(args: str) -> float:
+    """The literal part of a ``make_interval`` call, in hours (named or positional arguments)."""
+    hours = 0.0
+    for position, arg in enumerate(a for a in args.split(",") if a.strip()):
+        name, sep, expr = arg.partition("=>")
+        field = name.strip().lower() if sep else (_MAKE_FIELDS[position] if position < len(_MAKE_FIELDS) else "")
+        value = _constant(expr if sep else arg)
+        if field in _FIELD_HOURS and value:
+            hours += abs(value) * _FIELD_HOURS[field]
+    return hours
+
+
+def _expiry_literals(text: str) -> Iterator[int]:
+    """Offsets of the literal intervals longer than a day in one statement."""
+    for match in _INTERVAL_TEXT.finditer(text):
+        literal = (match.group(1) or "") + (match.group(2) or "") or match.group(3) or match.group(4) or ""
+        if _literal_hours(literal) > _DAY_HOURS:
+            yield match.start()
+    for match in _MAKE_INTERVAL.finditer(text):
+        if _make_interval_hours(match.group(1)) > _DAY_HOURS:
+            yield match.start()
+
+
+def check_window_expiry(root: Path) -> list[Violation]:
+    found: list[Violation] = []
+    for path, rel in _files(root, (_MIGRATIONS,)):
+        if path.suffix != ".sql":
+            continue
+        for first, text in sql_texts(root, path):
+            for offset in _expiry_literals(text):
+                found.append(
+                    Violation(
+                        rel,
+                        _line(first, text, offset),
+                        "window-expiry",
+                        "a literal interval over a day: the window is window_days through search_window() (REQ-F3-03)",
+                    )
+                )
     return found

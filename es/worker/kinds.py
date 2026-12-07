@@ -13,7 +13,7 @@ from collections.abc import Callable, Coroutine, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final, Literal
 
 from es.config.settings import Settings
 from es.ingest import embed
@@ -21,12 +21,12 @@ from es.search import budget, frozen
 from es.shell import purge
 from es.sources.ccnews import adapter, poller  # the sources import the queue module, never this registry
 from es.vendors.voyage import voyage_client
-from es.worker import lexeme_df
+from es.worker import lexeme_df, retention
 
 if TYPE_CHECKING:
     from es.worker.worker import JobContext
 
-__all__ = ["REGISTRY", "SLOTS", "Handler", "JobKind", "Registry", "Schedule", "Slot"]
+__all__ = ["MONTH", "REGISTRY", "SLOTS", "Handler", "JobKind", "Registry", "Schedule", "Slot"]
 
 type Handler = Callable[["JobContext"], Coroutine[Any, Any, None]]
 
@@ -50,18 +50,24 @@ SLOTS: Mapping[str, Slot] = MappingProxyType(
 )
 
 
+MONTH: Final = "month"  # a calendar month in UTC: ``retention_monthly`` runs on the 1st (§3.8.1)
+_SHORTEST_MONTH = timedelta(days=28)
+
+
 @dataclass(frozen=True)
 class Schedule:
     """A kind's cadence in §3.8.1: every ``every``, at ``offset`` into each period (hourly at :20 is one hour at 20
-    minutes). The worker inserts the ``schedules`` row named after the kind when it is missing, and never changes an
-    existing row (an operator may have disabled it)."""
+    minutes); ``every = MONTH`` is the calendar month in UTC, at ``offset`` from its first midnight. The worker inserts
+    the ``schedules`` row named after the kind when it is missing, and never changes an existing row (an operator may
+    have disabled it)."""
 
-    every: timedelta
+    every: timedelta | Literal["month"]
     offset: timedelta = timedelta(0)
 
     def __post_init__(self) -> None:
-        if self.every <= timedelta(0) or not timedelta(0) <= self.offset < self.every:
-            raise ValueError("a schedule needs a positive period and an offset inside it")
+        period = _SHORTEST_MONTH if self.every == MONTH else self.every
+        if not isinstance(period, timedelta) or period <= timedelta(0) or not timedelta(0) <= self.offset < period:
+            raise ValueError("a schedule needs a positive period (or MONTH) and an offset inside it")
 
 
 @dataclass(frozen=True)
@@ -159,6 +165,21 @@ def _register_production(registry: Registry) -> None:
             "lexeme_df", "maintenance", lexeme_df.lexeme_df, schedule=Schedule(timedelta(days=1), timedelta(hours=1))
         )
     )
+
+    # Part 03 §3.6.1, §3.8.1 (M1.7a): retention daily at 03:00 UTC with a 15-minute lease; retention_monthly on the
+    # 1st at 04:00 UTC; outlet_stats hourly (assumed), the scheduled refresh of the window's stored count (§3.5.3).
+    registry.add(
+        JobKind(
+            "retention",
+            "maintenance",
+            retention.retention,
+            lease=timedelta(minutes=15),
+            schedule=Schedule(timedelta(days=1), timedelta(hours=3)),
+        )
+    )
+    monthly = Schedule(MONTH, timedelta(hours=4))
+    registry.add(JobKind("retention_monthly", "maintenance", retention.retention_monthly, schedule=monthly))
+    registry.add(JobKind("outlet_stats", "maintenance", retention.outlet_stats, schedule=Schedule(timedelta(hours=1))))
 
 
 _register_production(REGISTRY)

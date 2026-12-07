@@ -5,7 +5,10 @@ The entry runs its steps in order and stops at the first failure with a non-zero
 
 1. ``migrate`` — the runner of ``es.db.migrate`` (advisory lock, one transaction per pending file);
 2. ``seed`` — ``config/policy_defaults.toml`` into ``policy_config`` (never overwriting an operator's value), and the
-   launch embedding space of Part 05 §5.3.1 (``space_id`` 1, ``active``; a stored row with another digest fails).
+   launch embedding space of Part 05 §5.3.1 (``space_id`` 1, ``active``; a stored row with another digest fails);
+3. ``window`` — ``search_window()`` is not NULL (REQ-F2-17, §3.5.3; ``es.db.window``): with ``window_days`` missing
+   after the seed, reads would show nothing and retention would delete nothing, so the entry fails and the API and
+   worker do not start.
 
 M4c.5b inserts the restore gate of §3.11 between them: the seed runs after any user-state restore, because seeding
 before a restore loses the operator's policy (§3.2.4). It connects with ``Settings.database_url`` as the superuser
@@ -25,6 +28,7 @@ import psycopg
 from es.config.policy import POLICY_DEFAULTS, load_policy_defaults, seed_policy
 from es.config.settings import Settings, SettingsError
 from es.db.migrate import MIGRATIONS_DIR, MigrationError, migrate
+from es.db.window import require_window_sync
 from es.ingest.embed import seed_space_sync
 
 __all__ = ["STEPS", "Inputs", "main", "prepare"]
@@ -55,8 +59,18 @@ def _seed(conn: Conn, inputs: Inputs) -> str:
     return f"{policy}; {seed_space_sync(conn)}"
 
 
+def _window(conn: Conn, inputs: Inputs) -> str:
+    del inputs
+    window = require_window_sync(conn)
+    return f"search_window() is {window.days} days"
+
+
 # The entry's steps, in order. M4c.5b adds ("gate", ...) before "seed".
-STEPS: tuple[tuple[str, Callable[[Conn, Inputs], str]], ...] = (("migrate", _migrate), ("seed", _seed))
+STEPS: tuple[tuple[str, Callable[[Conn, Inputs], str]], ...] = (
+    ("migrate", _migrate),
+    ("seed", _seed),
+    ("window", _window),
+)
 
 
 def prepare(conn: Conn, inputs: Inputs = Inputs()) -> Iterator[tuple[str, str]]:

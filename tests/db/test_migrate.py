@@ -240,16 +240,18 @@ def test_the_entry_migrates_then_seeds_and_a_rerun_is_a_no_op(
     empty_db: Database, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("ES_DATABASE_URL", empty_db.dsn)
-    assert [name for name, _ in migrate_and_gate.STEPS] == ["migrate", "seed"]
+    assert [name for name, _ in migrate_and_gate.STEPS] == ["migrate", "seed", "window"]  # window: M1.7a, REQ-F2-17
     assert migrate_and_gate.main() == 0
     assert capsys.readouterr().out.splitlines() == [
         f"migrate_and_gate: migrate: applied {', '.join(f'{v:04d}' for v in SHIPPED)}; schema at {NEWEST:04d}",
         f"migrate_and_gate: seed: seeded {', '.join(sorted(load_policy_defaults()))}; space 1 active",
+        "migrate_and_gate: window: search_window() is 90 days",
     ]
     assert migrate_and_gate.main() == 0
     assert capsys.readouterr().out.splitlines() == [
         f"migrate_and_gate: migrate: applied none pending; schema at {NEWEST:04d}",
         "migrate_and_gate: seed: every key already present; space 1 active",
+        "migrate_and_gate: window: search_window() is 90 days",
     ]
 
 
