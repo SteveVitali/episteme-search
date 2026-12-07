@@ -20,6 +20,7 @@ __all__ = [
     "RightsSignal",
     "SuppressionBasis",
     "SuppressionEffect",
+    "SuppressionScope",
     "TeaserReason",
 ]
 
@@ -66,6 +67,16 @@ class RightsClass(enum.StrEnum):
 
     LLM_INPUT_OK = "llm_input_ok"
     METADATA_ONLY = "metadata_only"
+
+
+class SuppressionScope(enum.StrEnum):
+    """0001 ``supp_scope`` (M1.7b): ``document`` and ``url_key`` match by ``scope_hash``; ``host`` is the host and its
+    subdomains; ``host_prefix`` a host plus a path prefix at a ``/`` boundary (Part 02 §2.8)."""
+
+    DOCUMENT = "document"
+    URL_KEY = "url_key"
+    HOST = "host"
+    HOST_PREFIX = "host_prefix"
 
 
 class SuppressionEffect(enum.StrEnum):

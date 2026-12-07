@@ -27,3 +27,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-019](ADR-019-m1-6b-cursors-frozen-sets-hydration-freshness-ep07.md) | M1.6b: the cursor codecs and parameter hash, frozen-set expiry, hydration, EP-01's notices and freshness, `ingested_through` and the stall, EP-07's rows, and the services seam | M1.6b | Accepted |
 | [ADR-020](ADR-020-m1-11-synthetic-corpus-benchmark-throwaway-vm-lifecycle.md) | M1.11: the synthetic corpus, its load path, the benchmark's order and the throwaway VM's lifecycle | M1.11 | Accepted |
 | [ADR-021](ADR-021-m1-7a-window-command-start-refusal-purge-pattern-retention-steps.md) | M1.7a: the window command, the start refusal, the purge call pattern and the retention step list | M1.7a | Accepted |
+| [ADR-022](ADR-022-m1-7b-suppression-writer-lift-purge-removed-put-back.md) | M1.7b: the suppression writer, the lift, `purge_removed` and put-back | M1.7b | Accepted |

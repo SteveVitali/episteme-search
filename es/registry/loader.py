@@ -12,7 +12,12 @@ One transaction, which takes the rights lock exclusively first (§2.8), then:
    ``in_scope = false``) re-resolves its stored documents through the resolver (most restrictive with what they had,
    so nothing loosens), runs ``sync_search_rows`` over them and deletes their summaries. The documents stay listable:
    their ``status`` is untouched;
-5. writes one ``audit_log`` row per inserted or changed outlet.
+5. writes one ``audit_log`` row per inserted or changed outlet;
+6. for every stored outlet the version newly opts out of the index (a ``Content-Signal`` ``search=no`` or ``index=no``
+   on its row, or an RSL term denying it), writes a host-scope ``remove`` suppression, basis ``signal_optout``, through
+   ``es.db.suppressions.write_suppression`` under the same lock: its stored documents are ``removed`` in this
+   transaction and purged within 24 h by ``purge_removed`` (§2.5, §2.8; REQ-B2-12; D-M0.4-1). The row stays until an
+   operator lifts it (§2.8 "Automatic rows").
 
 From M4c, step 4 also saves one ``restrict_outlet`` safety record per tightened outlet (M4c.5a). Loading a version
 already stored with the same SHA-256 changes nothing; a different file under a stored number, or a number below the
@@ -23,7 +28,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -35,11 +40,12 @@ from es import ids
 from es.db.audit import write_audit
 from es.db.rights_lock import take_rights_lock
 from es.db.versions import ensure_version
-from es.domain.rights import RightsClass
+from es.domain.rights import RightsClass, SuppressionBasis, SuppressionEffect
 from es.ingest.rights import (
     RIGHTS_COMPONENT,
     RIGHTS_VERSION,
     OutletRights,
+    index_optout,
     merge,
     record_from_columns,
     resolve,
@@ -87,6 +93,8 @@ class LoadResult:
     tightened: list[str] = field(default_factory=list)
     documents_reresolved: int = 0
     summaries_deleted: int = 0
+    opted_out: list[str] = field(default_factory=list)
+    documents_removed: int = 0
 
 
 def _row_values(row: Row, current: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -301,6 +309,8 @@ async def load_registry(conn: AsyncConn, registry: RegistryFile, *, actor: str, 
             if old is not None and _tightens(old, new):
                 result.tightened.append(row.domain)
                 tightened.append((row.domain, outlet_id))
+            if old is not None and _opts_out(new | {"domain": row.domain}) and not _opts_out(old):
+                result.opted_out.append(row.domain)
 
         if tightened:
             async with conn.cursor(row_factory=dict_row) as cur:
@@ -313,7 +323,28 @@ async def load_registry(conn: AsyncConn, registry: RegistryFile, *, actor: str, 
                 n_docs, n_summaries = await reresolve_outlet(conn, outlet, outlet_id, rights_vid)
                 result.documents_reresolved += n_docs
                 result.summaries_deleted += n_summaries
+        result.documents_removed = await _remove_opted_out(conn, result.opted_out, registry.version, actor)
     return result
+
+
+def _opts_out(row: Mapping[str, Any]) -> bool:
+    """The row's registry evidence denies the index axis (``search=no``, ``index=no``; §2.5)."""
+    return index_optout(outlet_rights_from_row(row, 0, datetime.min.replace(tzinfo=UTC)), ()) is not None
+
+
+async def _remove_opted_out(conn: AsyncConn, domains: Sequence[str], version: int, actor: str) -> int:
+    """Step 6: one host-scope ``signal_optout`` ``remove`` per outlet the version newly opts out; returns the stored
+    documents it removed."""
+    from es.db.suppressions import Scope, Suppression, write_suppression  # noqa: PLC0415 -- it imports this module
+
+    removed = 0
+    for domain in domains:
+        request = Suppression(
+            Scope.host(domain), SuppressionEffect.REMOVE, SuppressionBasis.SIGNAL_OPTOUT, actor,
+            reason=f"registry version {version}: Content-Signal search=no or index=no",
+        )  # fmt: skip
+        removed += len((await write_suppression(conn, request)).documents)
+    return removed
 
 
 def summary(result: LoadResult) -> Sequence[str]:
@@ -324,4 +355,5 @@ def summary(result: LoadResult) -> Sequence[str]:
         f"registry version {result.version}: {len(result.inserted)} inserted, {len(result.changed)} changed, "
         f"{len(result.tightened)} tightened",
         f"documents re-resolved: {result.documents_reresolved}; summaries deleted: {result.summaries_deleted}",
+        f"opted out of the index: {len(result.opted_out)}; documents removed: {result.documents_removed}",
     ]

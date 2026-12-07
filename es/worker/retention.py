@@ -20,9 +20,10 @@ fenced transaction of its own, so a killed run resumes where it stopped and a se
    pairs at 30 (REQ-C1-26's sketches), finished jobs at 7 days after ``finished_at`` (§3.8). Usage, quota, spend,
    idempotency, monitor and session rows, ``legal_requests`` and ``ops_journal`` arrive with their writers.
 
-**``retention_monthly``** (the 1st, 04:00 UTC) deletes ``audit_log`` rows older than 3 years under the retention flag
-(``SET LOCAL app.retention_purge = 'on'``, which 0001's ``forbid_mutation`` lets through for a DELETE). M1.7b adds
-lifted suppressions with their lifts, M4b.4 closed ``legal_requests``.
+**``retention_monthly``** (the 1st, 04:00 UTC) deletes, under the retention flag (``SET LOCAL app.retention_purge =
+'on'``, which 0001's ``forbid_mutation`` lets through for a DELETE), ``audit_log`` rows older than 3 years and (M1.7b)
+lifted suppressions with their lifts, 3 years after the lift took effect: the lift row and every row it names. An
+active row is never deleted, so what blocks re-ingest stays. M4b.4 adds closed ``legal_requests``.
 
 **``outlet_stats``** (hourly) refreshes ``outlet_window_stats``, the one stored count of the window (§3.5.3); the
 window command refreshes it too, in its own transaction (``es.ops.policy.set_window``).
@@ -55,6 +56,7 @@ __all__ = [
     "OVERDUE_EVENT",
     "REVIEW_PAIR_HOURS",
     "SKETCH_HOURS",
+    "SUPPRESSION_YEARS",
     "RetentionOverdueError",
     "RetentionReport",
     "WindowMissingError",
@@ -244,16 +246,26 @@ retention = make_retention_handler()
 # ---- retention_monthly (§3.6.1: the 1st, 04:00 UTC, under the retention flag) --------------------------------
 
 _AUDIT = "DELETE FROM audit_log WHERE at <= now() - make_interval(years => %s)"
+# §3.6.1: lifted suppressions with their lifts, 3 years (§2.12). A lift whose effect is that old goes with the rows it
+# names; a row lifted by it is no longer active, so nothing that blocks re-ingest leaves.
+_LIFTED_SUPPRESSIONS = """
+WITH old AS (SELECT suppression_id, lifts FROM suppressions
+              WHERE is_lift AND effective_at <= now() - make_interval(years => %s))
+DELETE FROM suppressions
+ WHERE suppression_id IN (SELECT suppression_id FROM old UNION SELECT unnest(lifts) FROM old)
+"""
+SUPPRESSION_YEARS = 3  # §2.12 / §3.6.1: lifted suppressions with their lifts
 
 
 async def retention_monthly(job: JobContext) -> None:
-    """``audit_log`` rows older than 3 years, under the retention flag, in one fenced step with the job's finish.
-    M1.7b adds lifted suppressions with their lifts, M4b.4 closed ``legal_requests``."""
+    """``audit_log`` rows older than 3 years and lifted suppressions with their lifts, under the retention flag, in one
+    fenced step with the job's finish. M4b.4 adds closed ``legal_requests``."""
     async with job.step() as step:
         await step.conn.execute("SET LOCAL app.retention_purge = 'on'")
-        cur = await step.conn.execute(_AUDIT, [AUDIT_YEARS])
+        audit = await step.conn.execute(_AUDIT, [AUDIT_YEARS])
+        lifted = await step.conn.execute(_LIFTED_SUPPRESSIONS, [SUPPRESSION_YEARS])
         await step.finish()
-    log.info("retention_monthly: audit_log=%d", max(cur.rowcount, 0))
+    log.info("retention_monthly: audit_log=%d suppressions=%d", max(audit.rowcount, 0), max(lifted.rowcount, 0))
 
 
 # ---- outlet_stats (§3.5.3, §3.8.1: hourly) -------------------------------------------------------------------

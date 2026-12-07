@@ -61,6 +61,7 @@ __all__ = [
     "adapter_signals",
     "index_optout",
     "merge",
+    "page_index_optout",
     "record_from_columns",
     "replay",
     "resolve",
@@ -242,6 +243,12 @@ def _check_snippet(blurb_max_chars: int | None) -> None:
 
 def _index_optouts(outlet: OutletRights, own: Sequence[RightsSignal]) -> list[RightsSignal]:
     return [s for s in (*outlet.signals, *own) if _denies(s, Axis.INDEX)]
+
+
+def page_index_optout(signals: Sequence[RightsSignal]) -> RightsSignal | None:
+    """The first of the capture's own signals (registry ones left out) denying the index axis, or None: what the batch
+    reads before its rights lock to know whether it may write a ``signal_optout`` row (M1.7b)."""
+    return _first(s for s in signals if s.channel is not Channel.REGISTRY and _denies(s, Axis.INDEX))
 
 
 def index_optout(outlet: OutletRights, signals: Sequence[RightsSignal]) -> RightsSignal | None:

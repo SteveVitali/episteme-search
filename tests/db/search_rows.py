@@ -37,6 +37,7 @@ class Doc:
     description: str | None = None
     ai_input: str = "allow"
     document_id: UUID | None = None  # None: uuidv7(), rising in insertion order
+    url_key: str | None = None  # None: search.example/<n>
 
 
 def outlet(conn: Conn, domain: str) -> UUID:
@@ -82,7 +83,7 @@ def store(conn: Conn, outlet_id: UUID, docs: Sequence[Doc], *, live: bool = True
     ids: list[UUID] = []
     with conn.transaction():
         for doc in docs:
-            key = f"search.example/{next(_KEYS)}"
+            key = doc.url_key or f"search.example/{next(_KEYS)}"
             text = DocumentText(doc.title, doc.description, doc.body, doc.body is None)
             row = conn.execute(
                 _INSERT,

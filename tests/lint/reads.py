@@ -71,8 +71,9 @@ ARTICLE_WRITERS = {
     "es/ingest/": "P1 to P6 and the embed stage (the late-vector backlog)",
     "es/registry/": "the registry load and outlet flags re-resolve rights",
     "es/db/dedup.py": "the dedup ladder",
+    "es/db/suppressions.py": "suppressions: the write function, scope resolution, the lift and put-back (M1.7b)",
     "es/db/migrations/": "the schema",
-    "es/worker/": "maintenance jobs: retention, the lexeme_df rebuild",
+    "es/worker/": "maintenance jobs: retention, purge_removed, suppression_check, the lexeme_df rebuild",
     "es/ops/": "the gate and the operator's commands",
     "es/shell/purge.py": "purge",
 }

@@ -21,7 +21,7 @@ from es.search import budget, frozen
 from es.shell import purge
 from es.sources.ccnews import adapter, poller  # the sources import the queue module, never this registry
 from es.vendors.voyage import voyage_client
-from es.worker import lexeme_df, retention
+from es.worker import lexeme_df, removal, retention
 
 if TYPE_CHECKING:
     from es.worker.worker import JobContext
@@ -180,6 +180,15 @@ def _register_production(registry: Registry) -> None:
     monthly = Schedule(MONTH, timedelta(hours=4))
     registry.add(JobKind("retention_monthly", "maintenance", retention.retention_monthly, schedule=monthly))
     registry.add(JobKind("outlet_stats", "maintenance", retention.outlet_stats, schedule=Schedule(timedelta(hours=1))))
+
+    # Part 03 §3.6.1, §3.6.3, §3.8.1 (M1.7b): purge_removed every 15 minutes; suppression_check nightly at 02:00 UTC
+    # (assumed); reingest_record, put-back's one record, in the ingest slot, natural key the suppression id.
+    registry.add(
+        JobKind("purge_removed", "maintenance", removal.purge_removed, schedule=Schedule(timedelta(minutes=15)))
+    )
+    nightly = Schedule(timedelta(days=1), timedelta(hours=2))
+    registry.add(JobKind("suppression_check", "maintenance", removal.suppression_check, schedule=nightly))
+    registry.add(JobKind("reingest_record", "ingest", adapter.reingest_record_handler()))
 
 
 _register_production(REGISTRY)
