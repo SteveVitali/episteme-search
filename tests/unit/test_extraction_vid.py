@@ -3,7 +3,7 @@ AC 3 and 4).
 
 A trafilatura version or a parameter change without a new ``extraction_vid`` fails here: the vid names the installed
 version, the parameter set is the ported, immutable ``configs.json``, and the committed gate result of the vid in use
-records that version and those parameters. The ported gate files are byte for byte the files read at the pin.
+records that version and those parameters. The ported gate files are byte for byte the pinned files.
 """
 
 from __future__ import annotations
@@ -66,8 +66,8 @@ def test_every_observation_carries_the_vid(key: str) -> None:
 
 @pytest.mark.parametrize("path", sorted(PORTED_SHA256))
 def test_ported_files_are_unchanged(path: str) -> None:
-    """benchmark_gate.py, gate.json, fetch_benchmark.sh and configs.json as read at the HUMAN-H21 pin (§4.6:
-    "ported unchanged"; a parameter set is never edited)."""
+    """benchmark_gate.py, gate.json, fetch_benchmark.sh and configs.json byte-identical to their pins (§4.6: ported
+    with logic and outputs unchanged; a parameter set is never edited)."""
     assert hashlib.sha256((REPO_ROOT / path).read_bytes()).hexdigest() == PORTED_SHA256[path]
 
 

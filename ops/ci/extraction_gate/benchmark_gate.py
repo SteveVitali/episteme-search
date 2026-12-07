@@ -6,7 +6,7 @@ For every config_id in configs.json, the image's own `extractor.extract` runs ov
 with its ground-truth url, as the processor passes the canonical url) and the benchmark's own evaluate.py scores the
 bodies (its bootstrap seeded from gate.json). PASS needs mean F1 >= mean_f1_floor AND at most
 max_share_below_page_floor of the pages under page_f1_floor (gate.json; fixed before any run). One P7 GateResult per
-config_id (com.episteme.eval.GateResult's JSON, `parameter_id` = the config_id) is written to --out and printed, with
+config_id (the GateResult JSON shape, `parameter_id` = the config_id) is written to --out and printed, with
 the benchmark commit, the extractor version and the JSON-LD/OpenGraph field-agreement diagnostic in its notes. With
 --committed, each declared config_id also needs exactly one committed result recording the same measurement.
 Exit 0: every config passes (and matches) · 1: a floor or a match fails · 2: an error. CI runs it in the image with

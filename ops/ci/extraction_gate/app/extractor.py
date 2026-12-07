@@ -1,8 +1,8 @@
 """The product's body extractor as the ported gate calls it (spec Part 04 §4.6 "Gate"; REQ-A3-28, REQ-C3-07).
 
-``benchmark_gate.py`` is Episteme-r2's file, unchanged: it imports a module named ``extractor`` from ``APP_DIR`` and
-calls ``extract({html, url, config_id})``. This module answers through the same code the ``extract`` service runs:
-the page is parsed by ``es.sources.ccnews.page.parse_page`` and its body extracted by
+``benchmark_gate.py`` is a ported file, kept byte-identical to its pin: it imports a module named ``extractor`` from
+``APP_DIR`` and calls ``extract({html, url, config_id})``. This module answers through the same code the ``extract``
+service runs: the page is parsed by ``es.sources.ccnews.page.parse_page`` and its body extracted by
 ``es.sources.ccnews.extraction.extract_body`` with the declared parameter set. The head parser, not trafilatura,
 supplies metadata in this service (§4.6), so ``title``, ``author`` and ``date`` are null (the gate's field-agreement
 diagnostic is never gating).
