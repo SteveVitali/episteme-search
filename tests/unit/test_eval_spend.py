@@ -4,6 +4,8 @@ Tier 1: no network, no vendor, no key."""
 from __future__ import annotations
 
 import json
+import tempfile
+import tomllib
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -13,8 +15,16 @@ from es_eval import spend
 from es_eval.spend import CAP_USD, HELD_RESERVE_USD, PlannedCall, SpendLedger, SpendRefusedError, authorize
 
 from es.clock import FakeClock
+from tests.support.eval_record import write_passing_record
 
-PRICES = spend.read_prices()
+
+def _passing_prices() -> dict[tuple[str, str], spend.Price]:
+    """Prices from a passing copy of the record: the committed verdicts are the operator's and no test reads them."""
+    with tempfile.TemporaryDirectory() as directory:
+        return spend.read_prices(write_passing_record(Path(directory)))
+
+
+PRICES = _passing_prices()
 CLOCK = FakeClock(datetime(2026, 9, 25, 12, 0, tzinfo=UTC))
 
 
@@ -126,12 +136,28 @@ def test_the_committed_ledger_is_well_formed() -> None:
     assert SpendLedger().spent() <= CAP_USD
 
 
-def test_the_vendor_record_passes_only_models_the_spec_names() -> None:
-    """§2.10 and §10.15: OpenAI's three models, Gemini only gemini-4-carbon, Claude by the evaluation key; never xAI."""
+def test_the_vendor_record_lists_only_models_the_spec_names() -> None:
+    """§2.10 and §10.15: OpenAI's three models, Gemini only gemini-4-carbon, Claude by the evaluation key; xAI never
+    passes. An invariant of the record whatever its verdicts, which are the operator's (HUMAN-H4)."""
     allowed = {
         ("openai", "gpt-6-luna"), ("openai", "gpt-6.1-terra"), ("openai", "gpt-6.2-sol"),
         ("google", "gemini-4-carbon"), ("anthropic", "claude-opus-5-5"),
     }  # fmt: skip
-    assert PRICES and set(PRICES) <= allowed
-    assert all(provider != "xai" for provider, _ in PRICES)
-    assert all(price.batch_discount == Decimal("0.5") for price in PRICES.values())  # §10.14: Batch is half
+    record = tomllib.loads(spend.VENDOR_FILE.read_text(encoding="utf-8"))
+    listed = {(provider, model) for provider, entry in record.items() for model in entry.get("models", {})}
+    assert listed <= allowed
+    assert record["xai"]["verdict"] != "pass" and not record["xai"].get("models")
+    assert all(m["batch_discount"] == 0.5 for e in record.values() for m in e.get("models", {}).values())  # §10.14
+    assert set(PRICES) == listed  # the passing copy prices every listed model
+
+
+def test_only_entries_passed_at_both_levels_are_priced(tmp_path: Path) -> None:
+    path = tmp_path / "vendor_passes.toml"
+    model = 'input = 1.0\noutput = 2.0\nbatch_discount = 0.5\nprices_read = "stand-in"\n'
+    path.write_text(
+        '[a]\nverdict = "pass"\n[a.models.m1]\nverdict = "pass"\n' + model
+        + '[a.models.m2]\nverdict = "pending"\n' + model
+        + '[b]\nverdict = "pending"\n[b.models.m3]\nverdict = "pass"\n' + model,
+        encoding="utf-8",
+    )  # fmt: skip
+    assert set(spend.read_prices(path)) == {("a", "m1")}
