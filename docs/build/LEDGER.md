@@ -15,7 +15,7 @@
 ## CURRENT STATE
 
 ```
-projectStatus:   BLOCKED            # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
+projectStatus:   IN_PROGRESS            # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
 nextTicket:      HUMAN-H3
 lastCompleted:   M1.8b
 blockedOn:       (nothing)          # REAL blocks only; a pending gate is a RETURN PASS row
