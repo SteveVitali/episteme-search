@@ -7,14 +7,28 @@ living ones (BM-TEST-01).
 
 from __future__ import annotations
 
+import argparse
 import json
 import subprocess
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
-from es_eval.early_vm import BUNDLE, MARKER, TICKET, GateError, Lifecycle, bundle_files, gate_problems, remote_script
+from es_eval import early_vm
+from es_eval.early_vm import (
+    BUNDLE,
+    DETACHED,
+    MARKER,
+    TICKET,
+    GateError,
+    Lifecycle,
+    bundle_files,
+    gate_problems,
+    remote_script,
+    vm_fields,
+)
 
 from es.clock import FakeClock
 
@@ -134,6 +148,122 @@ def test_the_run_creates_one_hardened_vm_and_deletes_it_with_its_disk(tmp_path: 
     assert record["post"] == {"instances": ["other-vm"], "disks": ["other-vm"]}
     assert record["deleted"] is True and record["created_at"][:10] == record["deleted_at"][:10]
     assert record["bundle"] == ["es/clock.py", "uv.lock"]
+    assert not any("/" + "tmp" in c or str(tmp_path) in c for c in record["commands"])  # no local path is recorded
+    ssh = [c for c in calls if "compute ssh" in c or "compute scp" in c]
+    assert all("--quiet" in c for c in ssh)  # never a key-generation prompt while the VM bills
+    assert DETACHED in calls[calls.index(next(c for c in calls if "tar -xzf" in c)) + 1]
+
+
+def test_the_detached_run_survives_its_ssh_session() -> None:
+    assert DETACHED.startswith("nohup setsid ") and DETACHED.endswith("< /dev/null > /dev/null 2>&1 &")
+    assert "echo $? > done" in DETACHED
+
+
+def test_a_failed_create_whose_instance_came_up_is_still_deleted(tmp_path: Path) -> None:
+    """gcloud can fail (a timeout, an interrupt) while the instance still comes up: the finally finds and deletes it."""
+    runner = FakeRunner()
+
+    def flaky(command: Sequence[str]) -> str:
+        out = runner(command)
+        if "create" in command:
+            raise subprocess.CalledProcessError(1, list(command))
+        return out
+
+    life = Lifecycle("synthetic-project", runner=flaky, sleep=lambda _: None, root=_plant(tmp_path))
+    with pytest.raises(subprocess.CalledProcessError):
+        life.run(tmp_path / "raw")
+    assert any("instances delete" in " ".join(c) for c in runner.gcloud())
+    assert life.record["deleted"] is True and runner.instances == ["other-vm"]
+
+
+def test_a_failed_create_with_no_instance_deletes_nothing(tmp_path: Path) -> None:
+    runner = FakeRunner()
+
+    def refused(command: Sequence[str]) -> str:
+        if "create" in command:
+            raise subprocess.CalledProcessError(1, list(command))
+        return runner(command)
+
+    life = Lifecycle("synthetic-project", runner=refused, sleep=lambda _: None, root=_plant(tmp_path))
+    with pytest.raises(subprocess.CalledProcessError):
+        life.run(tmp_path / "raw")
+    assert not any("instances delete" in " ".join(c) for c in runner.gcloud())
+    assert life.record["deleted"] is True and "post" in life.record
+
+
+def test_an_instance_of_the_same_name_refuses_the_run(tmp_path: Path) -> None:
+    runner = FakeRunner()
+    runner.instances.append("es-early-vm-2026-12-07")
+    with pytest.raises(GateError, match="already exists"):
+        _lifecycle(_plant(tmp_path), runner).run(tmp_path / "raw")
+    assert not any("create" in c or "delete" in c for c in runner.gcloud())
+
+
+def test_a_dropped_poll_is_retried_and_a_hung_run_ends_in_the_delete(tmp_path: Path, monkeypatch: Any) -> None:
+    runner = FakeRunner()
+    drops = iter([True, True])
+
+    def dropping(command: Sequence[str]) -> str:
+        if "test -f done" in " ".join(command) and next(drops, False):
+            raise subprocess.CalledProcessError(255, list(command))
+        return runner(command)
+
+    life = Lifecycle("synthetic-project", runner=dropping, sleep=lambda _: None, root=_plant(tmp_path))
+    assert life.run(tmp_path / "raw")["deleted"] is True
+
+    hung = FakeRunner()
+    hung.polls = -(10**9)  # never done
+    monkeypatch.setattr(early_vm, "DEADLINE_S", 5 * early_vm.POLL_S)
+    life = _lifecycle(_plant(tmp_path / "again"), hung)
+    with pytest.raises(RuntimeError, match="did not finish"):
+        life.run(tmp_path / "raw")
+    assert hung.polls == -(10**9) + 5 and life.record["deleted"] is True
+
+
+def test_a_failed_delete_is_retried_then_names_the_instance(tmp_path: Path, capsys: Any) -> None:
+    runner = FakeRunner()
+
+    def undeletable(command: Sequence[str]) -> str:
+        if "delete" in command:
+            runner.commands.append(list(command))
+            raise subprocess.CalledProcessError(1, list(command))
+        return runner(command)
+
+    life = Lifecycle("synthetic-project", runner=undeletable, sleep=lambda _: None, root=_plant(tmp_path))
+    with pytest.raises(subprocess.CalledProcessError):
+        life.run(tmp_path / "raw")
+    assert sum("delete" in c for c in runner.commands) == early_vm.DELETE_TRIES
+    assert life.record["deleted"] is False
+    assert "es-early-vm-2026-12-07 in us-central1-a may still exist" in capsys.readouterr().out
+
+
+def _args(**extra: Any) -> Any:
+    return argparse.Namespace(
+        vm_command="run", project="synthetic-project", zone="us-central1-a", documents=10, seed=1, **extra
+    )
+
+
+def test_the_command_keeps_a_record_only_past_the_gate(tmp_path: Path) -> None:
+    clock = FakeClock(datetime(2026, 12, 7, 9, 0, tzinfo=UTC))
+    record = tmp_path / "eval" / "results" / "early-vm-2026-12-07.json"
+    unticked = _plant(tmp_path / "a", ticket=(" ", "x"))
+    assert early_vm.command(_args(), clock, sleep=lambda _: None, root=unticked, runner=FakeRunner()) == 2
+    no_api = _plant(tmp_path / "b")
+    assert early_vm.command(_args(), clock, sleep=lambda _: None, root=no_api, runner=FakeRunner(compute=False)) == 2
+    assert not (unticked / "eval" / "results").exists() and not (no_api / "eval" / "results").exists()
+    failed = _plant(tmp_path)
+    with pytest.raises(RuntimeError, match="remote run exited 1"):
+        early_vm.command(_args(), clock, sleep=lambda _: None, root=failed, runner=FakeRunner(remote_status="1"))
+    kept = json.loads(record.read_text(encoding="utf-8"))
+    assert kept["deleted"] is True and kept["pre"] and kept["post"]
+
+
+def test_the_report_says_same_day_only_for_a_deleted_vm() -> None:
+    record = {"created_at": "2026-12-07T09:00:00Z", "deleted_at": "2026-12-07T11:00:00Z", "deleted": True}
+    assert vm_fields(record)["deleted_same_day"] is True
+    assert vm_fields(record | {"deleted_at": "2026-12-08T00:00:05Z"})["deleted_same_day"] is False
+    assert vm_fields(record | {"deleted": False})["deleted_same_day"] is False
+    assert vm_fields(None)["deleted_same_day"] == "n/a"
 
 
 def test_a_failed_remote_run_still_deletes_the_vm(tmp_path: Path) -> None:

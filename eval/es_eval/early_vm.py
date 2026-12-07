@@ -14,16 +14,23 @@
    path).
 5. **Run** ``remote`` on the VM: the db image of ``docker/db/Dockerfile`` with ``ops/postgresql.conf`` on the disk,
    ``migrate``, ``synthetic.load`` at the design point, ``bench.measure`` with the cold-cache eviction; results fetched.
-6. **Delete** the instance and its disk, always (a ``finally``), then the post-delete lists must show neither.
+6. **Delete** the instance and its disk, always (a ``finally``, also when the create command itself failed but the
+   instance exists), retried; then the post-delete lists must show neither. A delete that still fails prints the
+   instance's name and the command that deletes it.
 
-The lifecycle record (``eval/results/early-vm/<date>.json``) and the report (``eval/reports/early-vm-<date>.json``
-with its Markdown summary) are written from what happened, with every time from ``es.clock``.
+The run on the VM is detached from the SSH session (``setsid``), so a dropped connection never stops it; polling retries
+a failed SSH call and gives up after ``DEADLINE_S``, which deletes the VM like any other failure.
+
+The lifecycle record (``eval/results/early-vm-<date>.json``; commands with local paths reduced to their file
+names) and the report (``eval/reports/early-vm-<date>.json`` with its Markdown summary) are written from what
+happened, with every time from ``es.clock``.
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import platform
 import re
 import shlex
 import subprocess
@@ -33,6 +40,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
+
+import numpy as np
 
 from es.clock import SYSTEM_CLOCK, Clock
 from es_eval.bench import build_report, measure, render_markdown
@@ -63,6 +72,8 @@ MACHINE, DISK_TYPE, DISK_GB, IMAGE = "e2-standard-2", "pd-balanced", 60, ("debia
 DB = "es-bench-db"
 EVICT = f"sudo docker restart {DB} && sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'"
 POLL_S = 60
+DEADLINE_S = 6 * 3600  # the remote run: the load and both passes take about 2 h on the class (estimate)
+DELETE_TRIES = 3
 
 type Runner = Callable[[Sequence[str]], str]
 
@@ -132,6 +143,15 @@ def remote_script(documents: int, seed: int) -> str:
     )
 
 
+# The run outlives the SSH session: its own session, no inherited stdin, stdout or stderr
+DETACHED = "nohup setsid bash -c 'bash run.sh > run.log 2>&1; echo $? > done' < /dev/null > /dev/null 2>&1 &"
+
+
+def _local_names(command: Sequence[str]) -> list[str]:
+    """A command as the record keeps it: a local absolute path becomes its file name (no home directory committed)."""
+    return [Path(a).name if a.startswith("/") else a for a in command]
+
+
 def _run(command: Sequence[str]) -> str:
     # gcloud and git with arguments this module builds; nothing comes from a request or a document
     return subprocess.run(list(command), check=True, capture_output=True, text=True).stdout  # noqa: S603
@@ -158,7 +178,7 @@ class Lifecycle:
 
     def _gcloud(self, *args: str) -> str:
         command = ["gcloud", *args, "--project", self.project]
-        self.record.setdefault("commands", []).append(" ".join(command))
+        self.record.setdefault("commands", []).append(" ".join(_local_names(command)))
         return self.runner(command)
 
     def _lists(self) -> dict[str, list[str]]:
@@ -188,9 +208,12 @@ class Lifecycle:
         self.record = {"started_at": self._now(), "project_recorded": "yes", "zone": self.zone}
         self.preflight()
         self.record["bundle"] = files = bundle_files(self.root, self.runner)
-        self.record["pre"] = self._lists()
-        created = False
+        self.record["pre"] = pre = self._lists()
+        if self.name in pre["instances"] + pre["disks"]:
+            raise GateError(f"{self.name} already exists in the project: delete it, or run on another UTC day")
+        created = attempted = False
         try:
+            attempted = True
             self._gcloud(
                 "compute",
                 "instances",
@@ -223,17 +246,59 @@ class Lifecycle:
             self.record["created_at"] = self._now()
             self._remote(files, out_dir)
         finally:
-            if created:
-                self._gcloud(
-                    "compute", "instances", "delete", self.name, "--zone", self.zone, "--quiet", "--delete-disks=all"
-                )
-                self.record["deleted_at"] = self._now()
-            self.record["post"] = post = self._lists()
-            self.record["deleted"] = created and self.name not in post["instances"] + post["disks"]
+            if attempted:
+                self._delete(created)
         return self.record
 
+    def _delete(self, created: bool) -> None:
+        """Delete the instance and its disk (retried), then take the post-delete lists. A create that failed is
+        checked against the instance list first: gcloud can fail while the instance still comes up."""
+        try:
+            exists = created or self.name in self._lists()["instances"]
+            for attempt in range(1, DELETE_TRIES + 1):
+                if not exists:
+                    break
+                try:
+                    self._gcloud(
+                        "compute",
+                        "instances",
+                        "delete",
+                        self.name,
+                        "--zone",
+                        self.zone,
+                        "--quiet",
+                        "--delete-disks=all",
+                    )
+                    self.record["deleted_at"] = self._now()
+                    break
+                except subprocess.CalledProcessError:
+                    if attempt == DELETE_TRIES:
+                        raise
+                    self.sleep(30)
+            self.record["post"] = post = self._lists()
+            self.record["deleted"] = self.name not in post["instances"] + post["disks"]
+        except Exception:
+            self.record["deleted"] = False
+            print(
+                f"early-vm: {self.name} in {self.zone} may still exist and bill; delete it with: gcloud compute "
+                f"instances delete {self.name} --zone {self.zone} --delete-disks=all --project <the H20 project>"
+            )
+            raise
+
     def _ssh(self, command: str) -> str:
-        return self._gcloud("compute", "ssh", self.name, "--zone", self.zone, "--command", command)
+        return self._gcloud("compute", "ssh", self.name, "--zone", self.zone, "--quiet", "--command", command)
+
+    def _poll(self) -> str:
+        """The remote run's exit status, polled; an SSH failure is retried until ``DEADLINE_S``."""
+        for _ in range(DEADLINE_S // POLL_S):
+            try:
+                state = self._ssh("test -f done && cat done || echo running").strip()
+            except subprocess.CalledProcessError:
+                state = "running"
+            if state != "running":
+                return state
+            self.sleep(POLL_S)
+        raise RuntimeError(f"the remote run did not finish within {DEADLINE_S} s")
 
     def _remote(self, files: Sequence[str], out_dir: Path) -> None:
         for _ in range(20):  # the instance takes a minute to accept SSH
@@ -248,18 +313,25 @@ class Lifecycle:
                 ["git", "-C", str(self.root), "archive", "--prefix=es/", "-o", str(bundle), "HEAD", "--", *BUNDLE]
             )
             script.write_text(remote_script(self.documents, self.seed), encoding="utf-8")
-            self._gcloud("compute", "scp", str(bundle), str(script), f"{self.name}:~", "--zone", self.zone)
+            self._gcloud("compute", "scp", str(bundle), str(script), f"{self.name}:~", "--zone", self.zone, "--quiet")
         self.record["copied"] = {"archive": "es.tar.gz", "files": len(files), "script": "run.sh"}
-        self._ssh("tar -xzf es.tar.gz && rm es.tar.gz && (nohup bash run.sh > run.log 2>&1; echo $? > done) &")
-        while self._ssh("test -f done && cat done || echo running").strip() == "running":
-            self.sleep(POLL_S)
-        status = self._ssh("cat done").strip()
+        self._ssh("tar -xzf es.tar.gz && rm es.tar.gz")
+        self._ssh(DETACHED)
+        status = self._poll()
         out_dir.mkdir(parents=True, exist_ok=True)
-        self._gcloud("compute", "scp", f"{self.name}:~/run.log", str(out_dir / "run.log"), "--zone", self.zone)
+        self._gcloud(
+            "compute", "scp", f"{self.name}:~/run.log", str(out_dir / "run.log"), "--zone", self.zone, "--quiet"
+        )
         if status != "0":
             raise RuntimeError(f"the remote run exited {status}: see {out_dir / 'run.log'}")
         self._gcloud(
-            "compute", "scp", f"{self.name}:~/results.json", str(out_dir / "results.json"), "--zone", self.zone
+            "compute",
+            "scp",
+            f"{self.name}:~/results.json",
+            str(out_dir / "results.json"),
+            "--zone",
+            self.zone,
+            "--quiet",
         )
         self.record["finished_at"] = self._now()
 
@@ -267,7 +339,6 @@ class Lifecycle:
 # ---- the commands ----------------------------------------------------------------------------------------------
 
 VM_OWNER, VM_API = "postgresql://es_owner@127.0.0.1:55432/es", "postgresql://es_api@127.0.0.1:55432/es"
-RAW = ROOT / "build" / "early-vm"  # git-ignored: the remote log and the fetched results
 
 
 def add_commands(commands: Any) -> None:
@@ -314,6 +385,7 @@ def vm_fields(record: dict[str, Any] | None) -> dict[str, Any]:
 def write_report(results: dict[str, Any], record: dict[str, Any] | None, out: Path | None, date: str) -> Path:
     load = results["load"]
     corpus = {key: load[key] for key in ("documents", "seed", "corpus_hash", "seconds", "sizes")}
+    corpus["platform"] = results.get("platform")
     report = build_report(date, vm_fields(record), corpus, results["measured"])
     path = out or ROOT / "eval" / "reports" / f"early-vm-{date}"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -322,7 +394,14 @@ def write_report(results: dict[str, Any], record: dict[str, Any] | None, out: Pa
     return path
 
 
-def command(args: Any, clock: Clock = SYSTEM_CLOCK) -> int:
+def command(
+    args: Any,
+    clock: Clock = SYSTEM_CLOCK,
+    *,
+    root: Path = ROOT,
+    runner: Runner = _run,
+    sleep: Callable[[float], None] = time.sleep,
+) -> int:
     date = clock.now().strftime("%Y-%m-%d")
     if args.vm_command == "hash":
         print(corpus_hash(Corpus(args.documents, args.seed)))
@@ -333,15 +412,20 @@ def command(args: Any, clock: Clock = SYSTEM_CLOCK) -> int:
         measured = asyncio.run(
             measure(args.api, args.owner, corpus, per_class=args.per_class, cold=args.cold, evict=args.evict)
         )
-        args.out.write_text(json.dumps({"load": asdict(loaded), "measured": measured}, default=str), encoding="utf-8")
+        machine = {
+            "machine": platform.machine(),
+            "numpy": np.__version__,
+        }  # the hash's platform, to compare with ``hash``
+        results = {"load": asdict(loaded), "platform": machine, "measured": measured}
+        args.out.write_text(json.dumps(results, default=str), encoding="utf-8")
         return 0
     if args.vm_command == "report":
         results = json.loads(args.results.read_text(encoding="utf-8"))
         record = json.loads(args.record.read_text(encoding="utf-8")) if args.record else None
         print(write_report(results, record, args.out, date))
         return 0
-    lifecycle = Lifecycle(args.project, args.zone, args.documents, args.seed, clock=clock)
-    raw = RAW / date
+    lifecycle = Lifecycle(args.project, args.zone, args.documents, args.seed, runner, clock, sleep, root)
+    raw = root / "build" / "early-vm" / date
     try:
         record = lifecycle.run(raw)
     except GateError as exc:
@@ -350,8 +434,9 @@ def command(args: Any, clock: Clock = SYSTEM_CLOCK) -> int:
         return 2
     finally:
         if "pre" in lifecycle.record:  # past the gate: the project was read and a VM may exist; keep the record
-            path = ROOT / "eval" / "results" / f"early-vm-{date}.json"
+            path = root / "eval" / "results" / f"early-vm-{date}.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(lifecycle.record, indent=1) + "\n", encoding="utf-8")
     results = json.loads((raw / "results.json").read_text(encoding="utf-8"))
-    print(write_report(results, record, None, date))
+    print(write_report(results, record, root / "eval" / "reports" / f"early-vm-{date}", date))
     return 0

@@ -74,7 +74,9 @@ def test_the_english_configuration_keeps_every_pseudo_word_and_drops_every_funct
 
 def test_the_benchmark_runs_end_to_end_and_fills_the_report(db: Database, loaded: Any) -> None:
     """AC-2: every row of §5.12.2's "Measured" list, both passes, the match counts, the fallback counted."""
-    measured = asyncio.run(bench.measure(db.dsn_as("es_api"), db.dsn, CORPUS, per_class=3, cold=3, log=lambda _: None))
+    measured = asyncio.run(
+        bench.measure(db.dsn_as("es_api"), db.dsn, CORPUS, per_class=3, cold=3, evict="true", log=lambda _: None)
+    )
     names = {(r["name"], r["pass"]) for r in measured["rows"]}
     for name in (
         "lexical leg, all classes",
@@ -91,10 +93,11 @@ def test_the_benchmark_runs_end_to_end_and_fills_the_report(db: Database, loaded
     ):
         assert {(name, 1), (name, 2)} <= names
     rows = {r["name"]: r for r in measured["rows"] if r["pass"] == 2}
-    assert rows["hybrid steps 2-9, no free connection"]["serial_count"] == 6  # every request took the fallback
+    assert rows["hybrid steps 2-9, no free connection"]["serial_count"] == 9  # every request took the fallback
+    assert rows["both legs in parallel"]["n"] == 9  # every class, the one-keyword queries too
     assert rows["hybrid steps 2-9, second connection free"]["serial_count"] == 0
     assert all(r["p95_ms"] >= r["p50_ms"] > 0 for r in rows.values())
-    assert measured["cold"]["evicted"] is False and measured["cold"]["n"] == 3
+    assert measured["cold"]["evicted"] is True and measured["cold"]["n"] == 3  # the eviction command ran, then _ready
     assert {k: len(v) for k, v in measured["matched"].items()} == {"1": 3, "2": 3, "3": 3}
     assert all(m > 0 for values in measured["matched"].values() for m in values)  # every query matches something
     assert "search_docs" in measured["prewarmed"] and "search_text_tsv" in measured["prewarmed"]
@@ -103,3 +106,29 @@ def test_the_benchmark_runs_end_to_end_and_fills_the_report(db: Database, loaded
     assert "passes no gate" in bench.render_markdown(
         report | {"corpus": {"documents": CORPUS.documents, "seed": 3, "corpus_hash": loaded.corpus_hash}}
     )
+
+
+def test_the_parallel_row_runs_the_legs_at_once_on_two_connections(db: Database, loaded: Any) -> None:
+    """Each fake leg takes 100 ms: in parallel the pair takes about 100 ms, and the dense leg runs on the second
+    connection under the first one's imported snapshot; in series the times add."""
+    seen: dict[str, Any] = {}
+
+    async def leg(name: str, conn: Any) -> None:
+        seen[name] = conn
+        seen[name + "_snapshot"] = (await (await conn.execute("SELECT pg_current_snapshot()::text")).fetchone())[0]
+        await asyncio.sleep(0.1)
+
+    async def run() -> tuple[float, float]:
+        async with await bench._conn(db.dsn_as("es_api")) as conn, await bench._conn(db.dsn_as("es_api")) as second:
+            legs = bench._Legs(conn, second)
+            legs.lexical.retrieve = lambda c, *_: leg("lexical", c)  # type: ignore[method-assign,assignment]
+            legs.dense[200].retrieve = lambda c, *_, **__: leg("dense", c)  # type: ignore[method-assign,assignment]
+            q = CORPUS.queries(2, 1)[0]
+            together = await legs.both(q, parallel=True)
+            assert seen["lexical"] is conn and seen["dense"] is second
+            assert seen["lexical_snapshot"] == seen["dense_snapshot"]
+            apart = await legs.both(q, parallel=False)
+            return together, apart
+
+    together, apart = asyncio.run(run())
+    assert 100 <= together < 180 and apart >= 200

@@ -153,13 +153,15 @@ class _Legs:
                 ms_l, _ = await _timed(lexical)
                 ms_d, _ = await _timed(dense)
                 return ms_l + ms_d
-            await _import(self.second, str(view.snapshot_id))
-            ms, _ = await _timed(
-                lambda: asyncio.gather(
+
+            async def legs() -> Any:  # the pipeline pays the second connection's snapshot import too
+                await _import(self.second, str(view.snapshot_id))
+                return await asyncio.gather(
                     self.lexical.retrieve(self.conn, q.text, filters),
                     self.dense[200].retrieve(self.second, vector, filters, active_space_id=space),
                 )
-            )
+
+            ms, _ = await _timed(legs)
             await self.second.execute("COMMIT")
         return ms
 
@@ -250,7 +252,7 @@ async def measure(
     """Every measurement of §5.12.2's "Measured" row (see the module docstring); returns the report's fields."""
     await _record_opt_out(dsn_owner)
     classes = {k: corpus.queries(k, per_class) for k in (1, 2, 3)}
-    hybrid = classes[2] + classes[3]
+    hybrid = classes[1] + classes[2] + classes[3]  # every class: the broad one-keyword queries are the slowest (F5)
     out: dict[str, Any] = {"queries": {str(k): len(v) for k, v in classes.items()}, "rows": [], "cold": {}}
     if evict:
         log(f"bench: evicting caches: {evict}")
@@ -261,6 +263,7 @@ async def measure(
         legs = _Legs(conn, second)
         before = await (await conn.execute(_EMB_READS, ["doc_embeddings"])).fetchone()
         cold_times = [await legs.dense_alone(q, 200) for q in corpus.queries(2, cold, stream=1)]
+        await conn.execute("SELECT pg_stat_force_next_flush()")  # this backend's pending block counts
         after = await (await conn.execute(_EMB_READS, ["doc_embeddings"])).fetchone()
         if before is None or after is None:
             raise RuntimeError("pg_statio_user_tables has no doc_embeddings row")
@@ -397,8 +400,11 @@ def recommendations(measured: dict[str, Any]) -> dict[str, list[dict[str, Any]]]
     due = [
         ("w30-then-gate-g3", rerank["sum_ms"] > rerank["target_ms"]),
         ("dense-graduation", p95["dense, C = 200"] > BUDGETS["dense"]),
-        ("cold-rescoring", p95["dense, doc_embeddings out of cache"] > BUDGETS["dense"]),
-        ("lexical-spike", max(p95["lexical"], p95["lexical, 2-keyword"]) > BUDGETS["lexical"]),
+        (  # only a reading taken after the eviction says anything about the cold table
+            "cold-rescoring",
+            bool(measured["cold"].get("evicted")) and p95["dense, doc_embeddings out of cache"] > BUDGETS["dense"],
+        ),
+        ("lexical-spike", p95["lexical"] > BUDGETS["lexical"]),  # §5.12.3: the leg's p95; 2-keyword is a reading
         ("lexical-page-risk", sums["lexical first page"]["sum_ms"] > PAGE_TARGETS["lexical"]),
     ]
     fixes = [{"fix": code} for code, hit in due if hit] or [{"fix": "none-due"}]
@@ -438,6 +444,9 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"deleted {vm.get('deleted_at', '?')} with its disk (same UTC day: {vm.get('deleted_same_day', '?')})",
         f"- Corpus: {corpus['documents']:,} synthetic documents, seed {corpus['seed']}, "
         f"hash {corpus['corpus_hash'][:16]}",
+        "- Layout: the search tables are freshly packed (`VACUUM FULL`, GIN built once), tighter than production's "
+        "after months of updates; the readings carry no bloat.",
+        "- Each pass runs the same queries, and C = 400 and 1,000 follow C = 200 on them, so later rows start warmer.",
         "",
         "## Achieved match counts (matches ranked, capped at 5,001; 07_C2 F5 in brackets)",
         "",
