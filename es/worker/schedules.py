@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from es.worker.kinds import Registry
+from es.worker.kinds import MONTH, Registry
 from es.worker.queue import AsyncConn, enqueue
 
 __all__ = ["Fired", "ensure", "period_key", "tick"]
@@ -44,7 +44,16 @@ RETURNING latest.start
 
 
 # A kind's missing row: next_run_at is the first period start (origin 2000-01-01 00:00 UTC plus the offset) after now().
-# date_bin takes no month stride; a monthly kind gives its row another way when it lands.
+# date_bin takes no month stride, so a monthly kind has its own statement: the offset from this month's first UTC
+# midnight, or from next month's once that has passed.
+_ENSURE_MONTHLY = """
+INSERT INTO schedules (name, kind, every, next_run_at)
+SELECT %(name)s, %(name)s, interval '1 month',
+       CASE WHEN first > now() THEN first ELSE first + interval '1 month' END
+FROM (SELECT (date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') + %(offset)s AS first) AS m
+ON CONFLICT (name) DO NOTHING
+RETURNING name
+"""
 _ENSURE = """
 INSERT INTO schedules (name, kind, every, next_run_at)
 VALUES (%(name)s, %(name)s, %(every)s,
@@ -59,11 +68,13 @@ async def ensure(conn: AsyncConn, registry: Registry) -> list[str]:
     (an operator's ``enabled = false`` included) is left as it is. Returns the names inserted."""
     created: list[str] = []
     async with conn.transaction():
+        await conn.execute("SET LOCAL TimeZone = 'UTC'")  # a month's length is the UTC calendar's
         for kind in registry:
             if kind.schedule is None:
                 continue
             params = {"name": kind.name, "every": kind.schedule.every, "offset": kind.schedule.offset}
-            if await (await conn.execute(_ENSURE, params)).fetchone() is not None:
+            statement = _ENSURE_MONTHLY if kind.schedule.every == MONTH else _ENSURE
+            if await (await conn.execute(statement, params)).fetchone() is not None:
                 created.append(kind.name)
     return created
 

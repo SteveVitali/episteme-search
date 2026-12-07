@@ -58,6 +58,7 @@ from es.clock import SYSTEM_CLOCK, Clock
 from es.config.edge import EdgeSettings, load_edge
 from es.config.secrets import SecretFiles, database_conninfo
 from es.config.settings import Settings
+from es.db.window import require_window
 from es.shell.admission import DB_UNAVAILABLE_RETRY_AFTER_S, AdmissionChain, AdmissionContext, Hook, Step
 from es.shell.auth import install_authentication
 from es.shell.client_ip import resolve_client
@@ -70,8 +71,10 @@ __all__ = [
     "API_POOL_MIN",
     "MAX_BODY_BYTES",
     "MAX_URL_BYTES",
+    "START_CHECK_TIMEOUT_S",
     "ApiState",
     "ResponseCheck",
+    "check_window_at_open",
     "create_app",
     "install_log_context",
     "mint_request_id",
@@ -87,6 +90,19 @@ API_POOL_MAX = 8  # Part 03 §3.1: 8 pooled connections at most in each of the 2
 # Kept open while idle: a hybrid search's dense leg takes a second connection only when one is free at once (Part 05
 # §5.1.3), so with one the legs of every search on a quiet worker would run in series (ADR-018 §2).
 API_POOL_MIN = 2
+START_CHECK_TIMEOUT_S = 10.0  # the window check at pool open waits this long for a connection
+
+
+async def check_window_at_open(pool: AsyncConnectionPool[Any]) -> None:
+    """REQ-F2-17 in each worker: a NULL ``search_window()`` refuses the start (``WindowUnsetError``). A database not
+    answering is not a refusal: the worker starts and answers 503 until it does, as before the check, so a worker
+    respawned during an outage does not fail its start in a loop (``python -m es.api`` checked once before forking)."""
+    try:
+        async with pool.connection(timeout=START_CHECK_TIMEOUT_S) as conn:
+            await require_window(conn)
+    except psycopg.Error as exc:  # a PoolTimeout is an OperationalError
+        log.warning("window check at start skipped: database unavailable (%s)", type(exc).__name__)
+
 
 request_id_var: ContextVar[str | None] = ContextVar("es_request_id", default=None)
 
@@ -581,6 +597,7 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         await pool.open()
         try:
+            await check_window_at_open(pool)  # REQ-F2-17: no start while window_days is missing
             yield
         finally:
             if services.spend is not None:

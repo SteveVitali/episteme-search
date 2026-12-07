@@ -1,11 +1,13 @@
 """The audited policy write path (spec Part 02 §2.3, Part 08 §8.12, Part 03 §3.2.4, §3.11.1; REQ-E1-17; I-15; ADR-015).
 
 ``set_policy`` is the only writer of ``policy_config`` after the seed (the ``policy-writer`` lint, ``tests/lint``): the
-operator's ``es-admin policy set``, M1.7a's window command and, from M4c.5b, the restore gate (``restore=True``: no
-ruling check) all call it. It validates the key, its type and its range, then, in one transaction, updates the value,
-``version + 1``, ``changed_by`` and ``changed_at`` (or inserts an unset key at version 1) and inserts the ``audit_log``
-row with the old and new values and the reason; a change of ``verbatim_guard_k`` also registers its ``guard`` version
-(§2.2 "Versioning"). Any failure rolls the whole change back, so no value commits without its audit row.
+operator's ``es-admin policy set``, the window command (``set_window``, ``es-admin window set``; M1.7a) and, from
+M4c.5b, the restore gate (``restore=True``: no ruling check) all call it. It validates the key, its type and its range,
+then, in one transaction, updates the value, ``version + 1``, ``changed_by`` and ``changed_at`` (or inserts an unset
+key at version 1) and inserts the ``audit_log`` row with the old and new values and the reason; a change of
+``verbatim_guard_k`` also registers its ``guard`` version (§2.2 "Versioning"), and a change of ``window_days`` refreshes
+``outlet_window_stats`` concurrently (Part 03 §3.5.3). Any failure rolls the whole change back, so no value commits
+without its audit row.
 
 ``POLICY_KEYS`` is the key registry of §2.3's table. ``display_publisher_description`` and ``verbatim_guard_k`` change
 only after a recorded operator ruling: ``ruling`` names an entry of ``config/policy_rulings.toml``
@@ -39,17 +41,21 @@ from es.guard.verbatim import guard_version_string
 __all__ = [
     "GUARD_COMPONENT",
     "POLICY_KEYS",
+    "WINDOW_KEY",
     "KeyKind",
     "PolicyChange",
     "PolicyError",
     "PolicyKey",
     "parse_value",
     "set_policy",
+    "set_window",
     "show_policy",
     "validate_value",
 ]
 
 GUARD_COMPONENT = "guard"
+WINDOW_KEY = "window_days"  # §3.5.3: read only through search_window(); written only through set_window
+_REFRESH_WINDOW_STATS = "REFRESH MATERIALIZED VIEW CONCURRENTLY outlet_window_stats"
 _TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")  # §1.5.2's form: UTC, Z, seconds
 
 
@@ -77,7 +83,8 @@ class PolicyKey:
 
 
 # §2.3's table. `verbatim_guard_k`'s range is ours (ADR-015): at least 1 word (the set form needs a window), at most 50.
-# `window_days` is §3.5's (0001's CHECK); M1.7a's window command writes it through `set_policy` and refreshes the views.
+# `window_days` is §3.5's (0001's CHECK); the window command (`set_window`, M1.7a) writes it through `set_policy`, which
+# refreshes `outlet_window_stats` in the same transaction.
 POLICY_KEYS: Mapping[str, PolicyKey] = {
     key.name: key
     for key in (
@@ -204,7 +211,19 @@ async def set_policy(
         )
         if name == "verbatim_guard_k":
             await ensure_version(conn, GUARD_COMPONENT, guard_version_string(value))
+        if name == WINDOW_KEY:  # §3.5.3: the one stored count follows the window in the same transaction
+            await conn.execute(_REFRESH_WINDOW_STATS)
     return PolicyChange(name, None if row is None else row[0], value, int(written[0]))
+
+
+async def set_window(
+    conn: psycopg.AsyncConnection[Any], days: int, *, actor: str, reason: str, clock: Clock = SYSTEM_CLOCK
+) -> PolicyChange:
+    """The window command (§3.5.3; REQ-F2-16): ``window_days`` through ``set_policy``, so the value, its version, its
+    ``audit_log`` row and the concurrent refresh of ``outlet_window_stats`` commit together or not at all. The CHECK and
+    the registry hold it to 30 to 90. A shorter window hides the documents past it on every read path in the next
+    transaction, with no row rewritten, and ``retention`` deletes them within a day: that deletion cannot be undone."""
+    return await set_policy(conn, WINDOW_KEY, days, actor=actor, reason=reason, clock=clock)
 
 
 async def show_policy(conn: psycopg.AsyncConnection[Any]) -> list[str]:

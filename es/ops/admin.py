@@ -1,8 +1,8 @@
 """``es-admin`` (``python -m es.ops.admin``): the operator's commands (spec Part 08 §8.12; Part 04 §4.14; ADR-009).
 
 M0.8 owns the entry and three commands; M1.2a adds ``account create`` and ``key create``, M1.3 ``outlet flag``,
-``policy set`` and ``policy show``, M4b.4 the rest of §8.12. Each change writes one ``audit_log`` row (actor
-``es-admin``) in the transaction that makes it, with ``--reason`` where §8.12 shows one.
+``policy set`` and ``policy show``, M1.7a ``window set``, M4b.4 the rest of §8.12. Each change writes one ``audit_log``
+row (actor ``es-admin``) in the transaction that makes it, with ``--reason`` where §8.12 shows one.
 
 - ``backfill seed``: §4.14. Every listed file whose name time lies within ``window_days`` of now gets its
   ``ingest_files`` row and an ``ingest_file`` job at priority 100, newest first; the two polled months' files outside
@@ -21,6 +21,9 @@ M0.8 owns the entry and three commands; M1.2a adds ``account create`` and ``key 
   standard output, an unset one as ``unset``.
 - ``outlet flag <domain> <crawl_blocked|blurb_off|summary_disabled> <on|off> --reason <text>``: Part 02 §2.4; sets or
   clears one flag under the rights lock and re-resolves the outlet's documents (``es.registry.flags``).
+- ``window set <days> --reason <text>``: Part 03 §3.5.3 (M1.7a): the searchable window, 30 to 90 days, through the
+  audited write (``es.ops.policy.set_window``), which refreshes ``outlet_window_stats`` in the same transaction. A
+  shorter window hides older documents at once, and the daily ``retention`` deletes them: not undone by lengthening.
 
 It connects as ``es_api`` (Part 03 §3.2.3, §8.12; migration 0002) with ``ES_DATABASE_URL`` and, in production, the
 role's password from the ``es-db`` secret file (``es.config.secrets``). The listings are read with the real CC-NEWS
@@ -48,7 +51,7 @@ from es.config.settings import Settings, SettingsError
 from es.db.audit import write_audit
 from es.ids import IdPrefix, InvalidIdError, format_id, parse_id
 from es.ingest.admission import window_bounds
-from es.ops.policy import POLICY_KEYS, PolicyError, parse_value, set_policy, show_policy
+from es.ops.policy import POLICY_KEYS, PolicyError, parse_value, set_policy, set_window, show_policy
 from es.registry.flags import OUTLET_FLAGS, FlagError, set_outlet_flag
 from es.shell.keys import ALL_SCOPES, EXPIRY_DAYS, MintedKey, MintError, mint_key
 from es.shell.redaction import install_redaction
@@ -352,6 +355,9 @@ def _parser() -> argparse.ArgumentParser:
     policy_set.add_argument("--reason", required=True)
     policy_set.add_argument("--ruling", help="the recorded operator ruling a ruled key's change cites")
     policy.add_parser("show")
+    window = groups.add_parser("window").add_subparsers(dest="command", required=True).add_parser("set")
+    window.add_argument("days", type=int, help="30 to 90")
+    window.add_argument("--reason", required=True)
     flag = groups.add_parser("outlet").add_subparsers(dest="command", required=True).add_parser("flag")
     flag.add_argument("domain")
     flag.add_argument("flag", choices=OUTLET_FLAGS)
@@ -373,6 +379,16 @@ async def _policy(conn: AsyncConn, args: argparse.Namespace) -> str:
     except PolicyError as exc:
         raise AdminError(str(exc)) from None
     return f"policy {change.key} set (version {change.version})"
+
+
+async def _window(conn: AsyncConn, args: argparse.Namespace) -> str:
+    try:
+        change = await set_window(conn, args.days, actor=ACTOR, reason=args.reason)
+    except PolicyError as exc:
+        raise AdminError(str(exc)) from None
+    return (
+        f"window set to {change.new} days (was {change.old}; version {change.version}); outlet_window_stats refreshed"
+    )
 
 
 async def _outlet_flag(conn: AsyncConn, args: argparse.Namespace) -> str:
@@ -409,8 +425,8 @@ async def _run(args: argparse.Namespace, conninfo: str, files: SecretFiles | Non
             )  # fmt: skip
             print(minted.key, flush=True)  # the secret, once, alone on standard output (§8.3)
             return f"key {minted.display_prefix} ({format_id(IdPrefix.KEY, minted.key_id)}) created"
-        if args.group in ("policy", "outlet"):
-            return await (_policy if args.group == "policy" else _outlet_flag)(conn, args)
+        if args.group in ("policy", "outlet", "window"):
+            return await {"policy": _policy, "outlet": _outlet_flag, "window": _window}[args.group](conn, args)
         if args.group in ("job", "ingest-file"):
             return await _cancel_or_skip(conn, args)
         if args.file:

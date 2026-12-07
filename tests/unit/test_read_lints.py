@@ -15,6 +15,7 @@ from tests.lint.reads import (
     check_lexical_rank,
     check_mirror_writer,
     check_read_relations,
+    check_window_expiry,
     check_window_reader,
 )
 from tests.support.pins import REPO_ROOT
@@ -25,6 +26,7 @@ ROWS = {
     "bounded-search": check_bounded_search,
     "mirror-writer": check_mirror_writer,
     "lexical-rank": check_lexical_rank,
+    "window-expiry": check_window_expiry,
 }
 
 
@@ -109,6 +111,30 @@ PLANTED = [
     ("mirror-writer", "es/ingest/w.py",
      'SQL = "UPDATE search_docs SET space_id = (SELECT s FROM spaces WHERE active), listable = true"\n'),
     ("mirror-writer", "es/ops/r.py", 'T = "search_docs"\nSQL = f"UPDATE {T} SET listable = true"\n'),
+    # REQ-F3-03 (M1.7a): a migration that fixes an expiry with a literal interval of days or more.
+    ("window-expiry", "es/db/migrations/0099_x.sql",
+     "ALTER TABLE documents ADD COLUMN expires_at timestamptz GENERATED ALWAYS AS (published_at + interval '90 days') "
+     "STORED;\n"),
+    ("window-expiry", "es/db/migrations/0099_y.sql",
+     "CREATE VIEW v AS SELECT * FROM documents WHERE published_at > now() - '60 days'::interval;\n"),
+    ("window-expiry", "es/db/migrations/0099_z.sql",
+     "CREATE INDEX i ON documents (published_at) WHERE published_at > now() - make_interval(days => 90);\n"),
+    ("window-expiry", "es/db/migrations/0099_w.sql",
+     "CREATE FUNCTION f() RETURNS interval LANGUAGE sql RETURN INTERVAL '3 mons';\n"),
+    ("window-expiry", "es/db/migrations/0099_v.sql",
+     "CREATE VIEW v AS SELECT * FROM documents WHERE published_at > now() - interval '90' day;\n"),
+    ("window-expiry", "es/db/migrations/0099_u.sql",
+     "CREATE VIEW v AS SELECT * FROM documents WHERE published_at > now() - CAST('90 days' AS interval);\n"),
+    ("window-expiry", "es/db/migrations/0099_t.sql",
+     "CREATE VIEW v AS SELECT * FROM documents WHERE published_at > now() - make_interval(0, 0, 0, 90);\n"),
+    ("window-expiry", "es/db/migrations/0099_s.sql",
+     "CREATE VIEW v AS SELECT * FROM documents WHERE published_at > now() - interval '2160 hours';\n"),
+    ("window-expiry", "es/db/migrations/0099_r.sql",
+     "CREATE FUNCTION w() RETURNS interval LANGUAGE sql RETURN (SELECT make_interval(hours => 24 * 90));\n"),
+    ("window-expiry", "es/db/migrations/0099_q.sql",
+     "CREATE VIEW v AS SELECT * FROM documents WHERE published_at > now() - interval 'P3M';\n"),
+    ("window-expiry", "es/db/migrations/0099_p.sql",
+     "CREATE VIEW v AS SELECT * FROM documents WHERE published_at > now() - '36:00:00'::interval;\n"),
     # REQ-C2-03: ts_rank_cd, or ranking on tsv.
     ("lexical-rank", "es/search/x.py", 'SQL = "SELECT ts_rank_cd(tsv_head, q) FROM search_text"\n'),
     ("lexical-rank", "es/search/y.py", 'SQL = "SELECT ts_rank(t.tsv, %s::tsquery, 1) FROM search_text t"\n'),
@@ -171,6 +197,16 @@ ALLOWED = [
     ("mirror-writer", "es/ingest/w.py",
      'SQL = "UPDATE search_docs SET space_id = (SELECT s FROM spaces WHERE active) WHERE document_id = %s"\n'),
     ("mirror-writer", "es/ops/r.py", 'T = "search_docs"\nSQL = f"UPDATE {T} SET space_id = %s"\n'),
+    # REQ-F3-03: hours through window_days, Q-65's 24-hour CHECK, an interval column, a comment, and Python's own SQL
+    # (the retention job's day-scale periods are code, not a migration).
+    ("window-expiry", "es/db/migrations/0099_x.sql",
+     "CREATE FUNCTION w() RETURNS interval LANGUAGE sql\n"
+     "  RETURN (SELECT make_interval(hours => 24 * value::integer) FROM policy_config WHERE key = 'window_days');\n"
+     "CREATE TABLE t (created_at timestamptz, expires_at timestamptz, every interval NOT NULL,\n"
+     "  CHECK (expires_at - created_at <= interval '24 hours'), CHECK (every >= '00:30:00'::interval),\n"
+     "  CHECK (every <= make_interval(mins => 30)));\n"
+     "-- documents leave after interval '97 days', by the retention job\n"),
+    ("window-expiry", "es/worker/x.py", 'SQL = "DELETE FROM jobs WHERE finished_at <= now() - interval \'7 days\'"\n'),
 ]  # fmt: skip
 
 
