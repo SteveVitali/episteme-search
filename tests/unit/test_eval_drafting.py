@@ -1,0 +1,131 @@
+"""The anchor draw and the kept items of drafting (spec Part 10 §10.7 "Drafting", "Shares", "Chronological", "Scope";
+REQ-D3-03; M1.8b AC-2), and the operator's environment file (§10.15 "Keys"). Tier 1: no database, no vendor."""
+
+from __future__ import annotations
+
+from collections import Counter
+from datetime import date
+from pathlib import Path
+
+import pytest
+from es_eval import drafting, golden
+from es_eval.drafting import Anchor, Draft, drafts_needed, draw_anchors, kept_items
+from es_eval.keys import read_environment_file
+
+SCOPES = {"local": 6, "state": 3, "national": 4}  # outlets per scope class
+
+
+def _candidates(per_day: int = 3) -> list[Anchor]:
+    """Synthetic candidates: every outlet publishes ``per_day`` documents on each of S1's 21 days, over 8 topics."""
+    found: list[Anchor] = []
+    for scope, outlets in SCOPES.items():
+        for o in range(outlets):
+            for day in range(1, 22):
+                for k in range(per_day):
+                    n = len(found)
+                    found.append(Anchor(f"{scope}{o}.example/{day}/{k}", f"{scope}{o}.example", scope, day,
+                                        f"topic:t{n % 8}", eligible=(n % 17 != 0)))  # fmt: skip
+    return found
+
+
+def test_drafts_needed_is_about_1_6_a_kept_item() -> None:
+    assert drafts_needed("GS-T") == 192 and drafts_needed("GA") == 80 and drafts_needed("GA-N") == 7  # ≈ 280 in all
+
+
+def test_the_draw_follows_shares_days_holdout_scope_and_topic_cap() -> None:
+    drawn = draw_anchors(_candidates(), "GS-T", seed=7)
+    splits = Counter(split for _a, split in drawn)
+    assert splits == {"dev": 72, "test": 24, "reserve": 24}  # 60/20/20 of 120
+    assert len({a.url_key for a, _s in drawn}) == 120 and all(a.eligible for a, _s in drawn)
+    dev = [a for a, s in drawn if s == "dev"]
+    held = [a for a, s in drawn if s != "dev"]
+    assert all(a.day <= 14 for a in dev) and all(a.day >= 15 for a in held)  # chronological
+    assert not {a.outlet for a in dev} & {a.outlet for a in held}  # held-out outlets: never in dev
+    assert {a.scope for a in held} == set(SCOPES)  # a held-out outlet in every scope class
+    assert sum(a.scope == "local" for a, _s in drawn) >= 0.30 * 120
+    assert max(Counter(a.topic for a, _s in drawn).values()) <= 0.25 * 120
+    assert draw_anchors(_candidates(), "GS-T", seed=7) == drawn and draw_anchors(_candidates(), "GS-T", seed=8) != drawn
+
+
+def test_the_draw_refuses_when_the_rules_cannot_be_met() -> None:
+    with pytest.raises(ValueError, match="anchors can be drawn"):
+        draw_anchors(_candidates()[:40], "GS-T", seed=1)
+
+
+def test_the_scope_quotas_keep_local_at_least_30_percent() -> None:
+    quotas = drafting._quotas(120)
+    assert sum(quotas.values()) == 120 and quotas["local"] >= 36
+    assert drafting._quotas(10)["local"] >= 3
+
+
+def test_kept_items_drop_rejects_apply_edits_and_validate() -> None:
+    anchor = Anchor("local0.example/3/0", "local0.example", "local", 3, "topic:t1")
+    out = {"query": "harbor ferry schedule", "narrative": "Relevant: the schedule.", "as_of": "2026-09-04",
+           "style": "keyword", "tags": ["local"]}  # fmt: skip
+    drafts = [Draft(f"gs-t-d00{i}", "GS-T", anchor, "dev", out, "judge:gpt-6-luna@draft-1") for i in (1, 2, 3, 4)]
+    reviews = {
+        "gs-t-d001": {"verdict": "accept"},
+        "gs-t-d002": {"verdict": "reject"},
+        "gs-t-d003": {"verdict": "edit", "text": "harbor ferry winter schedule", "narrative": "Edited."},
+    }
+    items = kept_items(drafts, reviews, date(2026, 9, 1), "2026-09-25T12:00:00Z")  # fmt: skip
+    assert [i["item_id"] for i in items] == ["gs-t-001", "gs-t-003"]  # rejected and unreviewed: dropped
+    assert (items[1]["text"], items[1]["narrative"]) == ("harbor ferry winter schedule", "Edited.")
+    assert items[0]["provisional"] and items[0]["labels"] == {} and items[0]["anchor_date"] == "2026-09-03"
+    header = {"kind": "header", "schema": golden.SCHEMA, "set": "GS-T", "version": 1, "snapshot": "S1-fixture",
+              "manifest_sha256": "0" * 63 + "1", "s1_first_day": "2026-09-01", "stage": "draft",
+              "banner": golden.BANNER}  # fmt: skip
+    problems = golden.validate_golden_file(golden.GoldenFile(header, items))
+    assert [p.rule for p in problems] == ["reserve-share"]  # items schema-valid; two dev items hold no reserve yet
+
+
+def test_the_environment_file_is_read_and_nothing_else(tmp_path: Path) -> None:
+    path = tmp_path / "eval.env"
+    path.write_text(
+        "# evaluation keys\n\nexport ES_EVAL_OPENAI_API_KEY='sk-test-one'\nES_EVAL_VOYAGE_API_KEY = \"pa-two\"\n"
+        "MALFORMED LINE\nEMPTY=\n",
+        encoding="utf-8",
+    )
+    assert read_environment_file(path) == {
+        "ES_EVAL_OPENAI_API_KEY": "sk-test-one", "ES_EVAL_VOYAGE_API_KEY": "pa-two", "EMPTY": "",
+    }  # fmt: skip
+
+
+def test_the_draw_keeps_a_dominant_topic_under_the_cap() -> None:
+    """Half the candidates share one topic; the draw still holds it to 25% of the set."""
+    skewed = [Anchor(a.url_key, a.outlet, a.scope, a.day, "topic:t0" if i % 2 else a.topic, a.eligible)
+              for i, a in enumerate(_candidates(per_day=6))]  # fmt: skip
+    drawn = draw_anchors(skewed, "GS-T", seed=3)
+    assert Counter(a.topic for a, _s in drawn)["topic:t0"] == 30  # exactly the cap: 25% of 120
+
+
+def test_styles_are_planned_per_split_in_the_style_proportions() -> None:
+    drawn = draw_anchors(_candidates(), "GS-T", seed=7, n=drafts_needed("GS-T"))
+    planned = drafting.assign_styles(drawn, seed=1)
+    assert [(a, s) for a, s, _style in planned] == sorted(drawn, key=lambda d: ("dev", "test", "reserve").index(d[1]))
+    styles = Counter(style for _a, _s, style in planned)
+    assert sum(styles.values()) == 192 and abs(styles["keyword"] - styles["entity"]) <= 2  # rounding per split
+    assert min(styles["keyword"], styles["entity"]) > styles["question"] > styles["agent"]
+    dev = Counter(style for _a, s, style in planned if s == "dev")
+    assert dev == {"keyword": 33, "entity": 34, "question": 29, "agent": 19}  # 115 dev anchors at 35:35:30:20
+
+
+def _kept(n_per: int) -> list[dict[str, object]]:
+    """Kept items: ``n_per`` of each style in each split, half of them local."""
+    items: list[dict[str, object]] = []
+    for split in ("dev", "test", "reserve"):
+        for style in ("keyword", "entity", "question", "agent"):
+            for i in range(n_per):
+                items.append({"item_id": f"gs-t-{split}-{style}-{i}", "split": split, "tags": [f"style:{style}"],
+                              "anchor_scope": "local" if i % 2 else "national"})  # fmt: skip
+    return items
+
+
+def test_the_selector_meets_the_shares_and_the_styles_or_names_the_shortfall() -> None:
+    chosen = drafting.select_items(_kept(30), "GS-T", seed=4)
+    assert Counter(item["split"] for item in chosen) == {"dev": 72, "test": 24, "reserve": 24}
+    styles = Counter(t for item in chosen for t in item["tags"])
+    assert styles == {"style:keyword": 35, "style:entity": 35, "style:question": 30, "style:agent": 20}
+    assert drafting.select_items(_kept(30), "GS-T", seed=4) == chosen
+    with pytest.raises(ValueError, match="cannot make the frozen set"):
+        drafting.select_items(_kept(5), "GS-T", seed=4)  # too few kept: draft more

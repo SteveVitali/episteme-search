@@ -10,8 +10,9 @@ VM or the repository, and nothing at M0 reads one: the clients arrive with M1.8a
 from __future__ import annotations
 
 from collections.abc import Mapping
+from pathlib import Path
 
-__all__ = ["EVAL_KEY_NAMES", "MissingEvaluationKeyError", "eval_key"]
+__all__ = ["EVAL_KEY_NAMES", "MissingEvaluationKeyError", "eval_key", "read_environment_file"]
 
 EVAL_KEY_NAMES: Mapping[str, str] = {
     "openai": "ES_EVAL_OPENAI_API_KEY",
@@ -35,3 +36,19 @@ def eval_key(vendor: str, environment: Mapping[str, str]) -> str:
     if not value:
         raise MissingEvaluationKeyError(f"{name} is not set in the operator's evaluation environment file")
     return value
+
+
+def read_environment_file(path: Path) -> dict[str, str]:
+    """The operator's local environment file (``NAME=value`` lines; ``#`` comments, blank lines and an ``export``
+    prefix ignored; one pair of surrounding quotes removed). Nothing else is read: evaluation never reads the
+    process's environment for a key."""
+    found: dict[str, str] = {}
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip().removeprefix("export ").strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, value = (part.strip() for part in line.split("=", 1))
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        found[name] = value
+    return found

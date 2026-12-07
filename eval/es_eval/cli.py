@@ -1,8 +1,9 @@
 """``es-eval``: evaluation's commands (spec Part 10 §10.6, §10.7, §10.14). Run it as ``make es-eval ARGS=...``, which
 is ``PYTHONPATH=.:eval python -m es_eval``.
 
-At M0 it validates golden files, reports spend against the stop rule and manages the 97-day text store. Later
-tickets add ``s1 build`` (M1.8b) and the runs (M1.9, M3.9). ``early-vm`` is M1.11's early measurement
+At M0 it validates golden files, reports spend against the stop rule and manages the 97-day text store. M1.8b adds
+``s1 create|build|manifest|rematerialize``, ``plan``, ``export``, ``label`` and ``import`` (``es_eval.commands``);
+the runs are M1.9's and M3.9's. ``early-vm`` is M1.11's early measurement
 (``es_eval.early_vm``). Nothing here calls a vendor or reads a key.
 """
 
@@ -14,6 +15,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from es.clock import SYSTEM_CLOCK, Clock
+from es_eval import commands as tools
 from es_eval import early_vm, golden, spend, store
 
 __all__ = ["main"]
@@ -31,6 +33,7 @@ def _parser() -> argparse.ArgumentParser:
     cache.add_argument("action", choices=["purge", "list"])
     cache.add_argument("--dir", type=Path, default=None, help="the store's directory (default: the user cache)")
     early_vm.add_commands(commands)
+    tools.add_commands(commands)
     return parser
 
 
@@ -80,6 +83,8 @@ def main(argv: Sequence[str] | None = None, clock: Clock = SYSTEM_CLOCK) -> int:
         return _spend()
     if args.command == "early-vm":
         return early_vm.command(args, clock)
+    if args.command in ("s1", "plan", "export", "label", "import"):
+        return tools.command(args, clock)
     return _cache(args.action, args.dir, clock)
 
 
