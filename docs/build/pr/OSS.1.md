@@ -83,8 +83,13 @@ tree apart from the later ledger commits). `Live stage: none`; `Production mutat
 
 ## Verification
 
-- **`make test`:** see the run ledger `docs/build/runs/OSS.1.md` (Evidence report) for the final run and its one
-  environment-only failure.
+- **`make test`** (after the review fixes):
+  - The lock check, ruff, format, mypy strict, the lint harness (including `public`) and the migration lint are clean.
+  - pytest: 2,760 passed, 2 skipped, 1 failed. The failure, `tests/unit/test_compose.py::
+    test_the_db_digest_lives_in_one_file`, comes from this machine's environment: it reads a gitignored M1.11 VM log
+    under `build/`, which CI does not have.
+  - `make contract`: 220 passed, 1 failed (the pre-existing case below). `shapes check --base c3c2c36`: ok.
+  - `make canary`: 7 passed.
 - **`python3 tests/lint/public.py`:** clean.
 - **`BUILD.sh --check`:** passed (483 ids, Q 103 rows, 0 failures).
 - **`gitleaks dir . --config .gitleaks.toml`** (gitleaks 8.30.1): no leaks found.
@@ -100,8 +105,9 @@ tree apart from the later ledger commits). `Live stage: none`; `Production mutat
   where testable.
 - **Pre-existing, not this PR's:** `tests/contract/test_endpoints.py::test_fuzzed_parameters_per_registered_endpoint`
   `[EP-01]` fails locally on the Hypothesis example `params=[('q','harbor ferry'),('KEY','')]`: the problem for an
-  unknown empty parameter does not name it in `invalid_params`. It reproduces at c3c2c36 in a clean worktree and is
-  recorded in OPEN FINDINGS.
+  unknown empty parameter does not name it in `invalid_params`. It shrinks to `params=[('KEY','')]`, reproduces at
+  c3c2c36 in a clean worktree, and is recorded in OPEN FINDINGS. Hypothesis uses its default profile (a random seed),
+  so CI may or may not draw this case.
 
 **Deviations:**
 - The contract calls one rule the "counsel rule". The lint names it `legal-posture`, and another `earlier-design`,

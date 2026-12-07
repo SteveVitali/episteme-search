@@ -9,7 +9,7 @@
 - **Harness:** claude-code/claude-opus-5-5/headless
 - **Skills:** ca89962
 - **Started:** 2026-12-07T18:25:59Z (orient began 2026-12-07T18:25:42Z)
-- **Closed:** (at close)
+- **Closed:** 2026-12-07T19:04:53Z
 
 ## Deferrals read
 
@@ -187,6 +187,6 @@ one example header, now allowlisted per file and line).
 All nine ACs and the universal phase-gate AC are met at the engineered layer (gap table above). Live verification:
 n-a (offline ticket; no vendor, cloud, network, visibility or settings call). The final local `make test` is green
 apart from one environment-only failure (gitignored M1.11 VM artifacts) and one pre-existing contract fuzz case that
-reproduces at c3c2c36 (raised in OPEN FINDINGS); CI's read is recorded at close. 1,881 changed lines against the
+reproduces at c3c2c36 (raised in OPEN FINDINGS); CI at the boundary: `ci: pass #24@e38eae4 (test 47896385666; extraction-gate 47896385801; images 47896385862)`; the `Public-safety lint` step ran on the runner's system Python and passed. 1,881 changed lines against the
 1,900 budget (generated files, `LICENSE` and the README's deleted lines excluded). Deferrals: none opened or closed.
 Decisions: ADR-025.
