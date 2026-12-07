@@ -120,6 +120,7 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 24 | `24_M1.8a__evaluation-vendor-layer-and-guards.md` | M1 | ticket | §11.2 M1.8, first half (split at the ceiling): Evaluation vendor layer and guards: judge clients, payload audit, vendor-pass gate, fingerprint refusal (d) | — |
 | 25 | `25_M1.8b__evaluation-s1-golden-pool-metric-tools.md` | M1 | ticket | §11.2 M1.8, second half (split at the ceiling): Evaluation tools: evaluation database and S1, golden sets, pools, reference labeling, calibration, metrics (d) | — |
 | 26 | `26_HUMAN-H3__voyage-account-and-training-opt-out.md` | M1 | human | §11.8 H3: Voyage payment method, training opt-out with its date in `voyage_training_opt_out_at` of the evaluation database, the one Voyage project for evaluation and production (Q-100) with Part 09 §9.2's limits, its evaluation key in the local environment file | operator act · blocks M1.9; GATE-G1; GATE-G3 |
+| 26b | `26b_M1.11a__benchmark-outcomes-lexical-tail-idle-snapshot-vm-rerun.md` | M1 | ticket | run-time insert (operator decision 2026-12-07T17:34:54Z): the benchmark records refused, timed-out and unavailable requests as outcomes; the one-keyword lexical tail and the idle second connection root-caused and fixed within the spec; M1.11's live VM measurement re-run (ag (H20), at most two VMs under the 2026-12-07T17:34:54Z pre-authorization); closes D-M1.11-1 | Gate status: the operator decision and the pre-authorization (copied) · operator-gated · stop and ask on a spec change |
 | 27 | `27_HUMAN-H4__evaluation-vendor-keys.md` | M1 | human | §11.8 H4: OpenAI and Gemini evaluation keys in the local environment file only; vendor terms re-read and the pass recorded; `store: false` and batch deletion confirmed | operator act · blocks M1.9; GATE-G1 |
 | 28 | `28_HUMAN-H5__opus-reference-labeling.md` | M1 | human | §11.8 H5: Opus reference labeling sessions (model-improvement off, no Anthropic API key in the environment), started with one loop command; a retest sitting a day later; done during M1.9 | operator act · blocks M1.9's second pass; GATE-G1 |
 | 29 | `29_M1.9__search-evaluation-run.md` | M1 | ticket | §11.2 M1.9: Search evaluation run: S1, Opus reference sessions (H5), ρ, baseline, recordings (ag (H3–H5), two passes ⊕ M1.10) | Gate status: HUMAN-H3, H4, H5 · two passes (RETURN PASS between them) |
@@ -1402,3 +1403,23 @@ Each is also recorded in the named contract, which stops and asks rather than gu
   with the 1M context window, at effort xhigh for M0.2, M1.6a, M1.7b, M3.3, M3.6, M4a.3, M4c.2 and M4c.5b and
   at high for every other unit, through `docs/build/tools/headless-agent.sh` (drive-build.sh `--agent-cmd`).
   No row added, moved or changed.
+- 2026-12-07 · Round 1 · insert `26b_M1.11a__benchmark-outcomes-lexical-tail-idle-snapshot-vm-rerun.md` (M1.11a,
+  Sequence 26b of 86) after HUMAN-H3 and before HUMAN-H4, on the operator's decision (ledger GATE DECISIONS
+  2026-12-07T17:34:54Z, "Unblock + insert a fix ticket (Recommended)") and within the pre-authorization of the same
+  time (at most two more throwaway VMs). Authored by `decompose-spec mode=extend` scoped to this insert (Phase 3
+  contract, Phase 4 fresh-context review). Suffix 26a is left free for a later insert. Scope: benchmark outcomes
+  instead of aborts; the one-keyword lexical tail and the idle-in-transaction second connection root-caused and fixed
+  within the spec (stop and ask on any spec change); the live re-run, its report, D-M1.11-1 closed, H20 item 3's
+  evidence; dense-leg and other budget misses kept as findings. Depends on M1.11 and HUMAN-H20 (H3 precedes it by
+  placement only). REQ-C2-29 stays indexed to M1.11 (this row completes its live stage); no row moved, no file
+  renamed; `nextTicket` unchanged (HUMAN-H3). Size: 1,100 changed lines, working set ≈ 77k of 90k; not split (one
+  decision set; the VM measures the committed fix). Phase-4 review (fresh-context subagent, 14 findings): 3 blockers
+  fixed (a new index is stop-and-ask because REQ-F2-02 pins 98 indexes; the fixes are committed before any VM since
+  the lifecycle archives the committed tree; "success" defined and a second VM only when the first left no report,
+  with the gate refusing after a committed report), 8 should-fix fixed (same-UTC-day start guard on `DEADLINE_S`;
+  `statement_timeout` of Part 03 §3.1.1 applied by default via `test_roles`; percentiles also over all requests,
+  a non-`ok` share is a finding; the benchmark's parallel row shares the fix; both idle directions tested; query
+  bands not narrowable; AC-2 without wall-clock, a lasting reference, a runtime cap and a stop if not reproducible;
+  per-transaction planner overrides are stop-and-ask), 3 nits fixed (outcome by underlying cause and the
+  mode-mismatch abort; VM plan capture and budget proposals as findings; coordinator owns `returnPass` and OPEN
+  FINDINGS, budget 800 → 1,100).
