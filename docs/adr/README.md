@@ -33,3 +33,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-025](ADR-025-oss-1-public-release-readiness.md) | OSS.1: public names in one config file, the public-safety lint, and a wording-only v1.2 amendment | OSS.1 | Accepted |
 | [ADR-026](ADR-026-m1-11a-benchmark-outcomes-lexical-plan-idle-legs.md) | M1.11a — benchmark outcomes, no statistics on `search_text.tsv`, legs that never idle, the API role's timeout | M1.11a | Accepted |
 | [ADR-027](ADR-027-m1-8c-drop-gemini-two-openai-labelers.md) | M1.8c: Google leaves evaluation; Astra becomes the second answer labeler and the GA/GA-N reviewer; the cap rises by Δ (Q-104, spec v1.3) | M1.8c | Accepted |
+| [ADR-028](ADR-028-m1-9-s1-on-the-build-machine-pass-1-ends-at-the-draft-review.md) | M1.9: S1 on the build machine, its anchors, and pass 1 ending at the GS-T draft review | M1.9 | Accepted |

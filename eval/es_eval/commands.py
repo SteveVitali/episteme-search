@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -18,16 +19,21 @@ import psycopg
 
 from es.clock import Clock
 from es.extract.service import DEFAULT_SOCKET
-from es_eval import golden, reference, s1, store
+from es_eval import drafting, golden, judges, reference, s1, searcheval, store
 from es_eval.audit import Purpose, read_documents
 from es_eval.fingerprint import Prompt
 from es_eval.keys import read_environment_file
 from es_eval.s1 import Pins
+from es_eval.spend import PlannedCall
 
 __all__ = ["add_commands", "command"]
 
 REPO = Path(__file__).resolve().parents[2]
 MANIFEST = REPO / "eval" / "manifests" / "s1.jsonl"
+# A drafting call's worst case (the stop rule prices it): the prompt and one 600-word judge view, and the strict JSON
+# answer with Luna's low-effort reasoning (§10.14 line 1).
+DRAFT_MAX_INPUT = 6_000
+DRAFT_MAX_OUTPUT = 4_000
 
 
 def add_commands(commands: Any) -> None:
@@ -83,6 +89,34 @@ def add_commands(commands: Any) -> None:
     imported.add_argument("--labels", required=True, type=Path, help="JSONL of reference labels (no text)")
     imported.add_argument("--record", required=True, type=Path, help="JSONL run record: model, effort, packet hash")
     imported.add_argument("--reviews", action="store_true", help="draft-review packets: write the reviews by draft id")
+    _add_run_commands(commands)
+
+
+def _add_run_commands(commands: Any) -> None:
+    """M1.9's steps on S1 (``es_eval.searcheval``): GS-T drafting, the review packets and the determinism check."""
+    drafted = commands.add_parser("draft", help="GS-T drafts by Luna from S1's anchors (paid; M1.9)")
+    drafted.add_argument("set", choices=["gs-t"])
+    drafted.add_argument("--dsn", required=True)
+    drafted.add_argument("--env-file", required=True, type=Path, help="the operator's evaluation environment file")
+    drafted.add_argument("--manifest", type=Path, default=MANIFEST)
+    drafted.add_argument("--seed", required=True, type=int)
+    drafted.add_argument("--out", type=Path, default=REPO / "eval" / "golden" / "drafts" / "gs-t.jsonl")
+    drafted.add_argument("--report", type=Path, default=REPO / "eval" / "reports" / "m1.9-drafting-gs-t.json")
+
+    review = commands.add_parser("review", help="export the GS-T draft-review packets for `es-eval label` (M1.9)")
+    review.add_argument("--dsn", required=True)
+    review.add_argument("--drafts", type=Path, default=REPO / "eval" / "golden" / "drafts" / "gs-t.jsonl")
+    review.add_argument("--manifest", type=Path, default=MANIFEST)
+    review.add_argument("--out", required=True, type=Path, help="the packets' directory (outside git)")
+
+    det = commands.add_parser("determinism", help="S1 headlines through the pipeline twice (REQ-D3-01; M1.9)")
+    det.add_argument("--dsn", required=True, help="the evaluation database as es_owner (reads the sample)")
+    det.add_argument("--dsn-api", required=True, help="the evaluation database as es_api (the pipeline's role)")
+    det.add_argument("--env-file", required=True, type=Path)
+    det.add_argument("--manifest", type=Path, default=MANIFEST)
+    det.add_argument("--n", type=int, default=100)
+    det.add_argument("--seed", required=True, type=int)
+    det.add_argument("--out", type=Path, default=REPO / "eval" / "reports" / "m1.9-determinism.json")
 
 
 def _work(args: argparse.Namespace) -> Path:
@@ -151,6 +185,105 @@ def _export(args: argparse.Namespace) -> int:
     written = reference.export(batches, prompt, args.out, seed=args.seed, prefix=args.prefix)
     print(f"export: {len(written)} packet(s) -> {args.out}")
     return 0
+
+
+def _manifest_pins(path: Path) -> tuple[date, int, str]:
+    header, _rows = s1.read_manifest(path)
+    return (
+        date.fromisoformat(header["first_day"]),
+        int(header["read_model_watermark"]),
+        searcheval.manifest_digest(path),
+    )
+
+
+def _draft(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- Luna: M1.9's run
+    first_day, watermark, digest = _manifest_pins(args.manifest)
+    environment = read_environment_file(args.env_file)
+    with psycopg.connect(args.dsn) as conn:
+        candidates, ids = searcheval.anchor_candidates(conn, first_day, watermark)
+        drawn = drafting.draw_anchors(candidates, "GS-T", seed=args.seed, n=drafting.drafts_needed("GS-T"))
+        planned = drafting.assign_styles(drawn, seed=args.seed)
+        views = read_documents(conn, [ids[a.url_key] for a, _s, _t in planned], watermark, Purpose.DRAFTING)
+    done = {}
+    if args.out.exists():
+        done = {d.draft_id: d for d in searcheval.drafts_from_items(golden.read_golden_file(args.out).items, first_day)}
+    reports = []
+    for style in searcheval.GS_T_STYLES:
+        todo = [(a, split, views[ids[a.url_key]]) for a, split, st in planned
+                if st == style and drafting.draft_id("GS-T", a) not in done]  # fmt: skip
+        if not todo:
+            continue
+        version = searcheval.DRAFT_PROMPTS[style]
+        prompt = Prompt(version, (searcheval.PROMPTS / f"{version}.md").read_text(encoding="utf-8"))
+        plan = PlannedCall("1", "openai", "gpt-6-luna", DRAFT_MAX_INPUT, DRAFT_MAX_OUTPUT, count=len(todo))
+        session = judges.open_session(
+            run_id=f"m1.9-draft-gs-t-{style}", role="drafting", prompt=prompt, schema_name="gs_t_draft",
+            schema=drafting.DRAFT_SCHEMAS["GS-T"], plan=plan, connect=lambda: judges.openai_transport(environment),
+            watermark=watermark, clock=clock,
+        )  # fmt: skip
+        for d in drafting.draft(session, "GS-T", todo, style=style):
+            done[d.draft_id] = d
+        reports.append({**session.report(), "style": style, "anchors": len(todo)})
+        stamp = clock.now().strftime("%Y-%m-%dT%H:%M:%SZ")
+        items = searcheval.draft_items(list(done.values()), first_day, stamp)
+        header = searcheval.golden_header("GS-T", "draft", digest, first_day, labelled=True)
+        searcheval.write_golden(args.out, header, items)
+        print(f"draft: {style}: {len(session.calls)} drafted, {len(session.failed)} failed; {len(done)} in all")
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(json.dumps({"set": "GS-T", "seed": args.seed, "drawn": len(planned), "drafts": len(done),
+                                       "watermark": watermark, "sessions": reports}, indent=1, sort_keys=True) + "\n",
+                           encoding="utf-8")  # fmt: skip
+    return 0
+
+
+def _review(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no cover -- reads S1: M1.9's run
+    first_day, watermark, _digest = _manifest_pins(args.manifest)
+    drafts = searcheval.drafts_from_items(golden.read_golden_file(args.drafts).items, first_day)
+    keys = [d.anchor.url_key for d in drafts]
+    with psycopg.connect(args.dsn) as conn:
+        rows = conn.execute("SELECT document_id, url_key FROM listable_documents WHERE url_key = ANY (%s)", [keys])
+        by_id = {row[0]: row[1] for row in rows.fetchall()}
+        views = read_documents(conn, list(by_id), watermark, Purpose.RELEVANCE)
+    by_key = {by_id[i]: view for i, view in views.items()}
+    version = searcheval.REVIEW_PROMPT
+    prompt = Prompt(version, (searcheval.PROMPTS / f"{version}.md").read_text(encoding="utf-8"))
+    written = drafting.review_packets(drafts, by_key, prompt, directory=args.out)
+    print(f"review: {len(written)} packet(s) for {len(drafts)} draft(s) -> {args.out}")
+    return 0
+
+
+def _determinism(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no cover -- Voyage: M1.9's run
+    from es.search.pipeline import SearchPipeline  # noqa: PLC0415
+    from es.search.query_embedding import QueryEmbedder  # noqa: PLC0415
+    from es.search.rerank import Reranker  # noqa: PLC0415
+    from es.vendors.voyage import OptOutGate  # noqa: PLC0415
+
+    _first_day, watermark, digest = _manifest_pins(args.manifest)
+    environment = read_environment_file(args.env_file)
+    with psycopg.connect(args.dsn) as conn:
+        queries = searcheval.headline_sample(conn, watermark, args.n, args.seed)
+
+    def factory(connections: Any, settings: Any) -> Any:
+        gate = OptOutGate()
+        client = s1.voyage_eval_client(environment, gate)
+        reranker = Reranker(lambda: client, gate=gate, settings=settings.rerank)
+        return SearchPipeline(connections, QueryEmbedder(lambda: client, gate=gate), reranker, settings=settings)
+
+    runs = [searcheval.determinism(args.dsn_api, queries, factory, mode=mode, rerank=rerank)
+            for mode, rerank in (("lexical", False), ("hybrid", False), ("hybrid", True))]  # fmt: skip
+    report = {"snapshot": "S1", "manifest_sha256": digest, "watermark": watermark, "seed": args.seed,
+              "queries": len(queries), "query_source": "S1 headlines, seeded, read at run time (not stored)",
+              "runs": [{**r.__dict__, "holds": r.holds} for r in runs]}  # fmt: skip
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(report, indent=1, sort_keys=True, default=dict) + "\n", encoding="utf-8")
+    for r in runs:
+        print(f"determinism: {r.mode} rerank={r.rerank}: {r.identical} of {r.queries} identical; served {r.served}")
+    return 0 if all(r.holds for r in runs[:2]) else 1
+
+
+RUN_STEPS: dict[str, Callable[[argparse.Namespace, Clock], int]] = {
+    "draft": _draft, "review": _review, "determinism": _determinism,
+}  # fmt: skip
 
 
 def command(args: argparse.Namespace, clock: Clock) -> int:
