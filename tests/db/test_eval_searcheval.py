@@ -118,8 +118,10 @@ def test_drafts_are_a_valid_draft_golden_file_and_read_back(tmp_path: Path) -> N
     reviews = {d.draft_id: {"verdict": "accept"} for d in drafts}
     stamp = "2026-12-09T00:00:00Z"
     fixed = [replace(d, output={**d.output, "as_of": items_by_id[d.draft_id]["as_of"]}) for d in drafts]
-    by_id = lambda items: sorted(items, key=lambda item: item["item_id"])  # noqa: E731
-    assert by_id(kept_items(back, reviews, first, stamp)) == by_id(kept_items(fixed, reviews, first, stamp))
+    ordered = [
+        sorted(kept_items(ds, reviews, first, stamp), key=lambda item: str(item["item_id"])) for ds in (back, fixed)
+    ]
+    assert ordered[0] == ordered[1]
     unlabelled = searcheval.golden_header("GS-T", "draft", "0" * 64, first, labelled=False)
     searcheval.write_golden(path, unlabelled, items)
     assert any(p.rule == "banner" for p in golden.validate_file(path))  # model labels carry the banner
