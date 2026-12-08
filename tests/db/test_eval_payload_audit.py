@@ -1,5 +1,6 @@
 """The payload audit on Postgres, with canaries (spec Part 10 §10.8 "Judge view", §10.15 "Inputs"; Part 02 §2.10;
-Part 11 §11.5.2's ``DENY_BODY`` and ``DENY_TEASER`` rows; REQ-D3-09, REQ-F3-16; M1.8a AC-2 and AC-4).
+Part 11 §11.5.2's ``DENY_BODY`` and ``DENY_TEASER`` rows; REQ-D3-09, REQ-F3-16; M1.8a AC-2 and AC-4; M1.8c: both
+labelers, Sol and Astra, on ``FakeOpenAI``).
 
 One corpus holds a canary per class: an allowed full-text document (the positive control), a denied full-text document
 (``DENY_BODY`` in its body, headline and description), an allowed teaser-only document (its headline and teaser), a
@@ -35,7 +36,7 @@ from es_eval.audit import (
     read_documents,
     relevance_payload,
 )
-from es_eval.fakes import FakeGemini, FakeOpenAI
+from es_eval.fakes import FakeOpenAI
 from es_eval.fingerprint import CalibrationBook, JudgeKey, Prompt
 from es_eval.judges import ROLES, open_session
 from es_eval.spend import PlannedCall, SpendLedger
@@ -118,14 +119,11 @@ class Judges:
         self.prices = spend.read_prices(write_passing_record(tmp_path))
         self.ledger = SpendLedger(tmp_path / "ledger.jsonl")
         self.book = CalibrationBook(tmp_path / "calibration.jsonl")
-        self.fakes: dict[str, FakeOpenAI | FakeGemini] = {}
+        self.fakes: dict[str, FakeOpenAI] = {}
 
-    def run(self, role: str, prompt: Prompt, payloads: list[Any]) -> FakeOpenAI | FakeGemini:
+    def run(self, role: str, prompt: Prompt, payloads: list[Any]) -> FakeOpenAI:
         the_role = ROLES[role]
-        fake: FakeOpenAI | FakeGemini = (
-            FakeGemini(answer=lambda _r: {"ok": True}) if the_role.provider == "google"
-            else FakeOpenAI(returned=the_role.model, answer=lambda _r: {"ok": True})
-        )  # fmt: skip
+        fake = FakeOpenAI(returned=the_role.model, answer=lambda _r: {"ok": True})
         if the_role.calibrated:
             key = JudgeKey.of(role, the_role.model, prompt, the_role.efforts[0])
             self.book.append(_CLOCK, key, model_returned=the_role.model, verdict="pass", run_id="cal")
@@ -159,7 +157,7 @@ def test_only_eligible_text_and_relevance_teasers_reach_any_evaluation_vendor(co
         "drafting": judges.run("drafting", DRAFT, [drafting_payload(DRAFT, cited)]),
         "faithfulness": judges.run("faithfulness", FAITH, [faithfulness_payload(FAITH, QUERY, ANSWER, cited)]),
         "label-sol": judges.run("label-sol", LABEL, [answer_label_payload(LABEL, QUERY, ANSWER, cited)]),
-        "label-carbon": judges.run("label-carbon", LABEL, [answer_label_payload(LABEL, QUERY, ANSWER, cited)]),
+        "label-astra": judges.run("label-astra", LABEL, [answer_label_payload(LABEL, QUERY, ANSWER, cited)]),
     }
     for role, fake in runs.items():
         assert fake.requests, role

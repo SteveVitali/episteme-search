@@ -19,8 +19,8 @@
 
 ## Checklist
 <!-- tick with `date -u +%F` + evidence pointer (readout line) when done; never ticked by an agent on its own -->
-- [ ] The operator changes SteveVitali/episteme-search's visibility to public (GitHub repository settings, Danger Zone), with git history as it is: no rewrite, no force-push.
-- [ ] The operator enables, in the repository's security settings, secret scanning, push protection and Dependabot alerts.
+- [x] 2026-12-08 (readout HUMAN-H22 Signature; GATE DECISIONS 2026-12-08T07:37:50Z) The operator changes SteveVitali/episteme-search's visibility to public (GitHub repository settings, Danger Zone), with git history as it is: no rewrite, no force-push.
+- [x] 2026-12-08 (readout HUMAN-H22 Signature; GATE DECISIONS 2026-12-08T07:37:50Z; enabled by the recorder on the operator's words) The operator enables, in the repository's security settings, secret scanning, push protection and Dependabot alerts.
 - [ ] (optional) The operator sets the GitHub account's commit email to the noreply address and turns on "Block command line pushes that expose my email".
 
 ## Exit criterion

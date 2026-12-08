@@ -5,7 +5,6 @@ from __future__ import annotations
 import re
 import sys
 import tomllib
-from pathlib import Path
 from typing import Any
 
 from tests.support.pins import REPO_ROOT
@@ -93,10 +92,12 @@ def test_lock_holds_the_spec_baseline() -> None:
     assert not mismatched
 
 
-def test_google_genai_is_locked_with_a_wheel_for_3_14() -> None:
-    """Appendix G's M0.1 item: the evaluation set's google-genai resolves to a wheel CPython 3.14 installs."""
-    package = next(p for p in _lock()["package"] if p["name"] == "google-genai")
-    tags = [Path(w["url"]).name for w in package["wheels"]]
-    assert any(t.endswith("-py3-none-any.whl") or "-cp314-" in t for t in tags), tags
-    eval_extra = _pyproject()["project"]["optional-dependencies"]["eval"]
-    assert any(r.startswith("google-genai==") for r in eval_extra)
+def test_google_genai_is_in_no_dependency_set_and_not_locked() -> None:
+    """Q-104 (§10.15, §11.3; Appendix G's M0.1 wheel item is void): Google's SDK left evaluation, so neither the
+    project's dependency sets nor the lock hold it, or the packages only it needed."""
+    project = _pyproject()["project"]
+    extras = project["optional-dependencies"].values()
+    requirements = [*project["dependencies"], *(r for extra in extras for r in extra)]
+    assert not [r for r in requirements if _norm(re.split(r"[=<>\[;]", r, maxsplit=1)[0]) == "google-genai"]
+    locked = {_norm(p["name"]) for p in _lock()["package"]}
+    assert not locked & {"google-genai", "google-generativeai"}

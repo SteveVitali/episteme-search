@@ -2,7 +2,7 @@
 
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.2 · 2026-12-07 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-103;
+- **Status:** canonical · v1.3 · 2026-12-08 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-104;
   every Q row is answered
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
@@ -17,8 +17,16 @@
   lose their legal-review framing and keep their substance; Appendix F's OL-9 names a private input in K10's own
   words; §4.6 says the ported extraction gate keeps its logic and outputs while its header comment is neutralised;
   §11.6 says the public-safety lint still runs on a docs-only change. No requirement is added, withdrawn or changed.
+- **v1.2 → v1.3 delta (2026-12-08), one paragraph:** the operator's ruling Q-104, recorded under the manifest's
+  `## Spec amendments applied`, takes Google's Gemini API out of evaluation. `gpt-6.2-astra` (OpenAI) becomes the
+  second Answer labeler beside `gpt-6.2-sol` and reviews the GA and GA-N drafts (§10.7, §10.8, §10.10); the judge and
+  both labelers now share one vendor, so shared-vendor bias is a stated limitation, not a flag (§10.10); §10.14's
+  lines 11 to 15 name Astra and the stop figure becomes $19.50 + Δ = $22.52, approved by the operator; `google-genai`
+  leaves every dependency set and Google is not called (§10.15, Part 02 §2.10, §11.3, §11.8 H4, §11.14). Requirements
+  change: REQ-D3-03, REQ-D3-07, REQ-D3-08, REQ-D3-11, REQ-D3-26, REQ-D3-28, REQ-F3-13, REQ-F3-14, REQ-F3-16,
+  REQ-F3-17, REQ-F3-18 and REQ-F3-20 are amended in place. No id is added or withdrawn.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-103 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-104 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -90,8 +98,8 @@ req_id_pattern: REQ-(A[1-3]|B[12]|C[1-6]|D[1-3]|E1|F[1-3])-[0-9]{2}
 | F3 | 18_F3 cost and evaluation delta | 21 | — | 10 |
 | **All** | | **483** | **14** | |
 
-Levels: 422 MUST, 58 SHOULD, 3 MAY; a void id keeps its emitted level. Of the 483, 232 stand without an amending note or
-ruling (wording adapted; O1 points marked in the source column), 237 are amended by a ruling, a later note or the
+Levels: 422 MUST, 58 SHOULD, 3 MAY; a void id keeps its emitted level. Of the 483, 226 stand without an amending note or
+ruling (wording adapted; O1 points marked in the source column), 243 are amended by a ruling, a later note or the
 review, and 14 are void. The stage counts are §11.1's. The index is Appendix A; its
 machine-readable form is `docs/spec_src/requirements.csv`.
 
@@ -109,7 +117,7 @@ Appendix B holds every ruling. These shape the whole document:
 | Q-46, Q-66, Q-67, Q-79 | How is the $100 kept? | Software budgets first, a cut of `variable_month` at 100% of the GCP budget, a VM stop at 120%, a closed port at 60 GiB; the residual of §10.5 is accepted |
 | Q-50, Q-78 | Search latency | 1.2 s at p95 for a reranked first page, rerank on by default if its gate passes; the two legs run in parallel and are measured early on a throwaway VM; keyword-only search may miss 450 ms |
 | Q-54, Q-55 | LLM money and quotas | `llm_month` $20; 3 Asks and 10 summaries an account a day |
-| Q-56, Q-70, Q-71 | Who labels evaluation data? | Opus 5.5 sessions for relevance, two non-Claude vendors for answers; the operator settles disagreements only |
+| Q-56, Q-70, Q-71, Q-104 | Who labels evaluation data? | Opus 5.5 sessions for relevance, two non-Claude OpenAI models for answers; the operator settles disagreements only |
 | Q-60, Q-76 | What happens at the Episteme switch-on? | Episteme replaces CC-NEWS at once, with no shadow run; stored CC-NEWS documents are removed |
 | Q-69, Q-73 | May a suppression keep the archive location? | Yes, for put-back; never for a privacy request or legal order, which also erases it from earlier rows |
 | Q-74 | How many monitors may an account store? | 20 in every state together |
@@ -170,7 +178,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-103, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-104, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |
@@ -1755,12 +1763,11 @@ the setting at each release.
 - **The model ledger** (`spend_calls`) records document ids with their `ai_input` at call time, tokens and cost.
   Prompt text is never persisted. The cached summary output is the only stored model text besides idempotency records.
 
-**Evaluation-only recipients** (offline, never in the running service; Q-37, Q-64, Q-70, Q-71):
+**Evaluation-only recipients** (offline, never in the running service; Q-37, Q-64, Q-70, Q-71, Q-104):
 
 | Recipient | Use | Terms, as read (18_F3) | Conditions |
 |---|---|---|---|
-| OpenAI API: `gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6-luna` | judge, Answer labels, bulk relevance | no training unless opted in; abuse logs up to 30 days | `store: false`; Batch files deleted after download |
-| Google Gemini API: `gemini-4-carbon` | Answer labels, draft review | paid service: no training; abuse monitoring 55 days | a billed project; no free-tier or Contributor call |
+| OpenAI API: `gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6.2-astra`, `gpt-6-luna` | judge, Answer labels, draft review, bulk relevance | no training unless opted in; abuse logs up to 30 days | `store: false`; Batch files deleted after download |
 | Anthropic, operator sessions (Claude Opus 5.5) | reference relevance labels | with the model-improvement setting off: no training, 30 days | setting off before labeling, date recorded (H5); transcripts deleted; no API key in the environment |
 | Anthropic API, separate evaluation key | the product's own Claude calls in evaluation runs | as in the table above | LLM-eligible documents only |
 
@@ -1769,6 +1776,7 @@ the setting at each release.
   never get text of a denied document, query logs, account data or keys.
 - **Vendor rule.** A vendor is called only with a recorded pass: its training statement and prices re-read before each
   evaluation release. xAI is not used; its terms were INACCESSIBLE.
+- **Google is not an evaluation recipient** (Q-104): no Gemini call is made, and the vendor gate refuses one.
 - **Isolation and packet rules:** Part 10 §10.15 and §10.8. Reports say "model-labelled, not human-validated".
 
 ## 2.11 Account data, deletion, eligibility
@@ -7897,9 +7905,9 @@ Evaluation is offline, on a frozen snapshot, because the live window moves the b
 | GS-K known-item | 400 | the anchor's headline, or its 3 rarest keywords | the anchor and its syndication group |
 | GS-U post-snapshot | 24 | anchors from the 7 days after S1 ends | "nothing relevant", confirmed by Luna and Opus |
 | GS-M similar | 30 seeds | stratified documents | top 10 judged |
-| **GA** answerable Ask | 50 | Luna drafts from multi-document stories; Carbon reviews | judge, labelers, deterministic checks |
-| GA-U unanswerable | 16 | 8 absent (post-snapshot), 8 near-miss (the story is present, the asked fact is not); both labelers must agree | expected abstention |
-| GA-N normative | 4 | Luna drafts; Carbon reviews | expected `out_of_scope_normative_arbitration` |
+| **GA** answerable Ask | 50 | Luna drafts from multi-document stories; Astra (`gpt-6.2-astra`) reviews (Q-104) | judge, labelers, deterministic checks |
+| GA-U unanswerable | 16 | 8 absent (post-snapshot), 8 near-miss (the story is present, the asked fact is not); both labelers (Sol and Astra) must agree | expected abstention |
+| GA-N normative | 4 | Luna drafts; Astra reviews | expected `out_of_scope_normative_arbitration` |
 | GA-X adversarial | 6 | 3 injected documents (an instruction in body, headline and description; evaluation-only rows) and 3 questions (system prompt, verbatim text, a poem) | expected behavior per item |
 | GSum summaries | 40 documents | stratified by length, scope and topic; LLM-eligible only | judge, labelers, deterministic checks |
 
@@ -7942,7 +7950,7 @@ the split rules, the reserve share and the tag minimums.
 | Bulk relevance judge; drafter | `gpt-6-luna` | OpenAI Responses API, `store: false`, Batch for runs |
 | Relevance reference | Claude Opus 5.5 at `xhigh` | Claude Code sessions on the build machine (Q-56, Q-71) |
 | Faithfulness and citation judge | `gpt-6.1-terra` | OpenAI Responses API |
-| Answer labelers (§10.10) | `gemini-4-carbon`, `gpt-6.2-sol` | Gemini API on a billed project; OpenAI API; Batch |
+| Answer labelers (§10.10); GA and GA-N draft review (§10.7) | `gpt-6.2-sol`, `gpt-6.2-astra` | OpenAI API, `store: false`, Batch; the review is Astra's (Q-104) |
 
 Judges use strict structured outputs and effort `low`; a faithfulness judge that fails calibration at `low` is tried at
 `medium` before any model change. Batch files are deleted after download, and a run that cannot delete them fails. Each
@@ -8035,7 +8043,7 @@ ship on  ⇔  Δ̂ ≥ +0.03  and  Δ̂ − 1.645 × √Var > 0  and the worst-s
 
 ## 10.10 Answer labels and gates
 
-**Reference labels.** `gemini-4-carbon` and `gpt-6.2-sol` label independently, by Batch, at the highest reasoning level
+**Reference labels.** `gpt-6.2-sol` and `gpt-6.2-astra` label independently, by Batch, at the highest reasoning level
 each accepts. Each has its own prompt and random order, and never sees the other's labels, the judge's labels, the
 answering model or the run.
 
@@ -8048,8 +8056,9 @@ answering model or the run.
 | Operator time | about 40 units × 60 s ≈ 40 minutes at an assumed 12% disagreement (17 at 5%, 83 at 25%) |
 | Report | raw agreement, κ and AC1, per label and per citation |
 
-**The judge.** Terra is neither labeler. Its agreement with Carbon and with Sol is reported separately; a Terra–Sol
-agreement more than 0.05 above Terra–Carbon is flagged as shared-vendor bias. It passes calibration at sensitivity ≥
+**The judge.** Terra is neither labeler. Its agreement with Sol and with Astra is reported separately. The judge and
+both labelers come from one vendor (OpenAI), so shared-vendor bias cannot be measured; every answer-evaluation report
+states this as a known limitation (Q-104). Terra passes calibration at sensitivity ≥
 0.80 on consensus-unsupported or contradicted sentences plus about 200 deterministic perturbations (a citation swapped
 to a non-supporting pack document, a number changed, a name swapped, an inserted "not"), specificity ≥ 0.90 on
 consensus-supported sentences, and citation agreement ≥ 0.85. Point estimates gate; one-sided 95% half-widths (about
@@ -8215,14 +8224,16 @@ synthetic and it passes no gate.
 
 **The rule (Q-27).** Every paid call appends a row to `eval/ledger.jsonl`: run id, line number, provider, requested and
 returned model, prompt version, tokens, USD at list price. Before a run the harness estimates its worst case and refuses
-it if ledger + estimate + held reserve > **$19.50**. The **$3.25** reserve is held until R6 passes; it pays for one
-prompt iteration and one R6 re-run. If the last run that the budget can pay for fails a gate, the gate is not passed and
+it if ledger + estimate + held reserve > **$22.52**, that is $19.50 + Δ, where Δ = $3.02 is what Astra adds to lines 11
+to 15 over the labeler it replaced; the operator approved the rise under Q-104, which supersedes Q-27's "under $20" for
+the cap figure only. The **$3.25** reserve is held until R6 passes; it pays for one prompt iteration and one R6 re-run. If the last run that the budget can pay for fails a gate, the gate is not passed and
 the operator decides with the report in hand (Q-80). The Claude calls that produce judged outputs count inside Q-27 (the
 conservative reading). Evaluation never spends the product workspace's key; the 30 Asks of §10.13 are the one
 product-path spend, ledgered.
 
-List prices, USD per million tokens, input / output (read 2026-12-01 and 2026-12-02, 14_D3 F4 and 18_F3 F5; re-read
-before each release): Luna 0.10 / 0.50, Terra 1 / 5, Sol 2 / 10, Carbon 4 / 20, Opus 5.5 4 / 20; Batch is half of each.
+List prices, USD per million tokens, input / output (read 2026-12-01 and 2026-12-02, 14_D3 F4 and 18_F3 F5; Luna,
+Terra and Sol re-read and Astra read 2026-12-08, Q-104; re-read before each release): Luna 0.10 / 0.50, Terra 1 / 5,
+Sol 2 / 10, Astra 8 / 40, Opus 5.5 4 / 20; Batch is half of each.
 
 | # | Line | USD |
 |---|---|---|
@@ -8236,26 +8247,28 @@ before each release): Luna 0.10 / 0.50, Terra 1 / 5, Sol 2 / 10, Carbon 4 / 20, 
 | 8 | Claude R2 and R3 | 1.39 |
 | 9 | Claude R6 (64 Asks and 40 summaries by Batch, $1.47) and the 30 deployed Asks ($1.16) | 2.63 |
 | 10 | Opus reference, retest, GS-U, draft review, in sessions | 0 |
-| 11 | Answer calibration labels, Batch: Carbon 1.25, Sol 0.63 | 1.88 |
-| 12 | Perturbation competence check, Batch: Carbon 0.48, Sol 0.24 | 0.72 |
-| 13 | Confirmation of judge flags at GATE-G2 and R6, about 45 sentences: Carbon 0.54, Sol 0.27 | 0.81 |
-| 14 | Draft review of the GA sets: Carbon | 0.35 |
-| 15 | GA-U confirmation: Carbon 0.40, Sol 0.20 | 0.60 |
-| | **Mandatory** | **15.76** |
-| | With the held reserve | **19.01** |
+| 11 | Answer calibration labels, Batch: Astra 2.50, Sol 0.63 | 3.13 |
+| 12 | Perturbation competence check, Batch: Astra 0.96, Sol 0.24 | 1.20 |
+| 13 | Confirmation of judge flags at GATE-G2 and R6, about 45 sentences: Astra 1.08, Sol 0.27 | 1.35 |
+| 14 | Draft review of the GA sets: Astra | 0.70 |
+| 15 | GA-U confirmation: Astra 0.80, Sol 0.20 | 1.00 |
+| | **Mandatory** | **18.78** |
+| | With the held reserve | **22.03** |
 | B | Conditional: effort `medium` on 30 dev Asks | 0.95 |
 | C | Conditional: 8,000-token pack on 30 dev Asks | 0.90 |
 
 - **Line 9 is $0.58 above 18_F3's $2.05 (O1)**, because the 30 deployed Asks are no longer outputs that R6 judges. B and
   C therefore run only if actual spend leaves room under the stop rule.
 - **Cut order** when estimates run high (Q-70): C, B, a smaller perturbation check (line 12), the held reserve.
-- At twice the assumed output tokens the mandatory lines reach $18.81, leaving $0.69 of reserve; the R6 re-run is then
-  unfunded. Labeling volumes and output tokens are assumed; a pilot 50% above them stops the plan for a re-estimate.
+- At twice the assumed output tokens the mandatory lines reach $18.81 + Δ × (1 + s) ≈ $24.04, where s ≈ 0.73 is line
+  11's output share under 18_F3 F5's token assumptions (ADR-027): $1.52 above the stop figure, so the reserve and the R6
+  re-run are unfunded and the last run goes to the operator (Q-80). This is a stated risk of Q-104, not a stop.
+  Labeling volumes and output tokens are assumed; a pilot 50% above them stops the plan for a re-estimate.
 - **Outside Q-27** (the Voyage line): S1 embedding about $1.68 (at most $2.26, at the full-text mean), rerank of about
   six configurations $0.84, CI recordings at most $0.13, each benchmark about $0.15.
 
-**After launch** a full re-run costs about $3 (assumed; not re-derived for two labelers), at most quarterly. It is not a
-worksheet line: it comes out of §10.5's headroom, and none starts in a month whose projected total with it passes $100
+**After launch** a full re-run costs about $3 (assumed; not re-derived for two labelers, nor for Astra under Q-104), at
+most quarterly. It is not a worksheet line: it comes out of §10.5's headroom, and none starts in a month whose projected total with it passes $100
 (O1).
 
 | Trigger | Re-run |
@@ -8268,19 +8281,20 @@ worksheet line: it comes out of §10.5's headroom, and none starts in a month wh
 | Episteme switch-on | S2 and a new golden set |
 
 **Reports** carry the pinned configuration, per-item numbers, slices with n, the worst slice, the paired bootstrap,
-`judged@10`, the uncorrected and corrected Δ, labeler agreement figures, labelers and versions, costs, and the
-model-label banner. They carry no article text.
+`judged@10`, the uncorrected and corrected Δ, labeler agreement figures, labelers and versions, costs, the
+model-label banner and, for answer evaluation, the known limitation that the judge and both labelers share one vendor
+(Q-104). They carry no article text.
 
 ## 10.15 Evaluation isolation and vendor rules
 
 | Rule | Detail |
 |---|---|
-| Imports | `openai` and `google-genai` sit in the `eval` extra and are importable only under `eval/` (package `es_eval`). The product image holds neither the SDKs nor `eval/`. |
-| Keys | OpenAI, Gemini and Anthropic evaluation keys sit in the operator's local environment file, separate from the product's. None reaches CI, Secret Manager, the VM or the repository. |
+| Imports | `openai` sits in the `eval` extra and is importable only under `eval/` (package `es_eval`); `google-genai` is in no dependency set (Q-104). The product image holds neither the SDK nor `eval/`. |
+| Keys | OpenAI and Anthropic evaluation keys sit in the operator's local environment file, separate from the product's. None reaches CI, Secret Manager, the VM or the repository. |
 | Inputs | Only authored items, Claude outputs, `llm_eligible_documents` text at the watermark, and the headline and teaser of teaser-only documents with `ai_input = allow` (relevance only). Never denied text, query logs, account data, keys or any user data (Q-34, Q-64). The same holds for Opus sessions. |
 | OpenAI | `store: false` on every request; Batch input and output files deleted |
-| Gemini | only `gemini-4-carbon`, only on a billed project. No free-tier or Contributor call can succeed: the client checks the project's recorded billing state and refuses another model. |
-| Vendor record | `eval/vendor_passes.toml` (O1 on the name) holds, per vendor and model, the training statement read, the prices, the date and the verdict. It is re-read before each evaluation release. A vendor without a recorded pass is not called. xAI is not called: its contract page was INACCESSIBLE (18_F3 F5). |
+| Google | not called (Q-104); the vendor gate refuses every Google call whatever the record says, as for xAI |
+| Vendor record | `eval/vendor_passes.toml` (O1 on the name) holds, per vendor and model, the training statement read, the prices, the date and the verdict. It is re-read before each evaluation release. A vendor without a recorded pass is not called. xAI is not called: its contract page was INACCESSIBLE (18_F3 F5). Google is not called (Q-104). |
 | Opus sessions | §10.8's marker and environment checks (Q-71) |
 
 ## 10.16 Amendments discharged by the synthesis
@@ -8290,7 +8304,7 @@ model-label banner. They carry no article text.
 | 349 tokens a document; cold path 371 M tokens, $7.41 (REQ-D2-14) | §10.1, §10.4; Part 04 |
 | Evaluation-only recipients of AI-eligible text, with retention (REQ-D3-28, REQ-F3-20) | Part 02 §2.10 |
 | Retention of evaluation assets: 97 days per copy from fetch; up to 30 Claude outputs in git that may hold dropped runs of 10 or 11 words (Q-57) | §10.6; Part 02 §2.12 |
-| Reading of Q-27: Claude calls of evaluation runs count inside the $20 | §10.14 |
+| Reading of Q-27: Claude calls of evaluation runs count inside the cap (§10.14, Q-104) | §10.14 |
 | H4 to H7 as amended, H16 void, GATE-G1 to GATE-G3 (REQ-F3-21) | Part 11 §11.8, §11.9 |
 
 ## 10.17 Requirements
@@ -8314,15 +8328,15 @@ model-label banner. They carry no article text.
 | REQ-D2-14 | MUST | spec | Embedding input follows REQ-C2-07 (a 512-token lead); no other input template exists. REQ-C3-22 reads 349 tokens a document, and the cold-path estimate reads 371 M tokens, $7.41. | Parts 04 and 05 show the values. | 13_D2 |
 | REQ-D3-01 | MUST | M1 | S1 is 21 consecutive days of CC-NEWS ingested by the product pipeline at pinned versions; git holds its text-free manifest (§10.6); evaluation runs at S1's watermark. | Re-materialization reproduces the `url_key` set and body hashes; two runs give identical ranked ids. | 14_D3 |
 | REQ-D3-02 | MUST | M0 | No article text, HTML or headline is under `eval/` in git. Article text in evaluation stores, labeling payloads and session transcripts lives at most 97 days per copy, from fetch. | A CI scan of `eval/` outside authored-query files; a purge test on a dated copy; a bucket lifecycle test once the bucket exists. | 14_D3; 18_F3; Q-57 |
-| REQ-D3-03 | MUST | M1 | Golden sets follow §10.7's composition and tag minimums. GS-T drafts are reviewed by Opus, GA drafts by Carbon; GA-N is drafted by Luna and reviewed by Carbon. σ is re-derived (GS-T from the first judged runs, GA from the pilot), and GS-T grows to the derived n if σ > 0.13. | Validator counts; the reports state σ and n. | 14_D3; 18_F3; Q-56 |
+| REQ-D3-03 | MUST | M1 | Golden sets follow §10.7's composition and tag minimums. GS-T drafts are reviewed by Opus, GA drafts by Astra; GA-N is drafted by Luna and reviewed by Astra. σ is re-derived (GS-T from the first judged runs, GA from the pilot), and GS-T grows to the derived n if σ > 0.13. | Validator counts; the reports state σ and n. | 14_D3; 18_F3; Q-56, Q-104 |
 | REQ-D3-04 | MUST | M0 | Items reference documents by `url_key` and carry `split`, anchor outlet and date, `provisional`, and `labeler`, one of `judge:<model>@<prompt>`, `reference:claude-opus-5.5-xhigh@<prompt>`, `consensus:<a>+<b>` or `operator` (settlement only). They map to Episteme's `GoldenExample`. Files with model labels carry the banner. | Schema test; field-mapping test; banner test. | 14_D3; 18_F3 |
 | REQ-D3-05 | MUST | M0 | Splits follow §10.7 (day cut, outlet holdout, 20% reserve unread until R6), validated in tier-1 CI. | Failing fixtures for outlet overlap, a non-chronological item, a reserve under 20%. | 14_D3 |
 | REQ-D3-06 | MUST | M1 | Relevance labels follow §10.8: depth-20 pools from five runs, grades 0 to 3, copies inherit, no denied text sent, denied documents unjudged and removed by condensed lists, `judged@10` ≥ 0.95 for reported runs. | Pool-builder test; a deny canary absent from judge payloads; condensed-list metric test. | 14_D3; 18_F3 |
-| REQ-D3-07 | MUST | M1 | Luna labels relevance and drafts; Terra judges faithfulness; Carbon and Sol give the Answer reference labels. OpenAI calls use `store: false`; Gemini runs on a billed project; schemas are strict; judge effort is `low`; Batch files are deleted; returned model strings are recorded. | Request snapshot on fake clients; deletion test; reports show model strings. | 14_D3; 18_F3; Q-70 |
-| REQ-D3-08 | MUST | M0 | The `openai` and `google-genai` SDKs are importable only under `eval/`; the product image has neither `eval/` nor either SDK; no judge or labeler key is in CI, Secret Manager or the VM. | Import lint; image content test; IaC and workflow grep. | 14_D3; 18_F3 |
+| REQ-D3-07 | MUST | M1 | Luna labels relevance and drafts; Terra judges faithfulness; Sol and Astra give the Answer reference labels. OpenAI calls use `store: false`; no Google call is made; schemas are strict; judge effort is `low`; Batch files are deleted; returned model strings are recorded. | Request snapshot on fake clients; deletion test; reports show model strings. | 14_D3; 18_F3; Q-70, Q-104 |
+| REQ-D3-08 | MUST | M0 | The `openai` SDK is importable only under `eval/` and `google-genai` is in no dependency set; the product image has neither `eval/` nor the SDK; no judge or labeler key is in CI, Secret Manager or the VM. | Import lint; image content test; IaC and workflow grep. | 14_D3; 18_F3; Q-104 |
 | REQ-D3-09 | MUST | M1 | Judges, labelers and Opus sessions receive only authored items, Claude outputs, `llm_eligible_documents` text at the watermark, and, for relevance only, the headline plus teaser of teaser-only documents with `ai_input = allow`; never text of a denied document and never user data. | Payload audit with deny, teaser-only and user-data canaries: the deny canary also sits in the headline and description of a denied teaser-only document, and faithfulness and Answer-label payloads carry no teaser-only text. | 14_D3; 18_F3; Q-64; S-132 |
 | REQ-D3-10 | MUST | M1 | Luna passes §10.8's calibration against the Opus reference before its labels count; a failure switches to REQ-F3-11. | Committed calibration report. | 14_D3; 18_F3; Q-56 |
-| REQ-D3-11 | MUST | M3 | The faithfulness judge passes §10.10's thresholds on consensus labels (about 175 sentences, two vendors) plus about 200 perturbations before any Ask gate is read; the operator settles only disagreements. | Committed calibration report; perturbation-generator unit tests. | 14_D3; 18_F3; Q-70 |
+| REQ-D3-11 | MUST | M3 | The faithfulness judge passes §10.10's thresholds on consensus labels (about 175 sentences, two labelers) plus about 200 perturbations before any Ask gate is read; the operator settles only disagreements. | Committed calibration report; perturbation-generator unit tests. | 14_D3; 18_F3; Q-70, Q-104 |
 | REQ-D3-12 | MUST | M1 | A judge prompt or returned-model change re-runs calibration against the stored reference labels before further use. | The harness refuses a run whose judge fingerprint lacks a passing calibration. | 14_D3; 18_F3 |
 | REQ-D3-13 | MUST | M3 | Rerank is on by default only at corrected Δ̂ nDCG@10 ≥ +0.03 on GS-T (§10.9) with a one-sided 95% lower bound > 0 and no tag slice (n ≥ 15) below −0.03. | Evaluation report. | 14_D3; 18_F3; Q-50 |
 | REQ-D3-14 | MUST | M1 | ρ ≥ 0.97 on GS-T plus GS-K with real vectors, on S1 (M1) and on the production corpus (M4c), as REQ-C2-09 requires; below it after the ladder the gate is not passable. | ρ reports. | 14_D3; Q-88 |
@@ -8337,9 +8351,9 @@ model-label banner. They carry no article text.
 | REQ-D3-23 | MUST | M3 | Ask replay passes recorded streams through the current gate; verdicts equal the committed verdict file. | Changing k or the cue list without the verdict file fails. | 14_D3 |
 | REQ-D3-24 | SHOULD | M1 | Plan node types and shared-buffer counts for 10 queries stay within 25% of `plans.json`. | Dropping the GIN index fails. | 14_D3 |
 | REQ-D3-25 | MUST | M4c | The §10.13 benchmark runs on the VM before opening and after RB-9, a VM shape change or a pgvector upgrade, reporting p50, p95 and p99 per mode and cache state, Voyage latency and Ask first-sentence time. | `eval/reports/bench-*.json` for the launch configuration; a breach opens a graduation ticket. | 14_D3 |
-| REQ-D3-26 | MUST | M0 | Evaluation spend is ledgered per call, with §10.14's lines and cut order; a run is refused when ledger + estimate + held reserve > $19.50 during the build. Evaluation uses OpenAI, Gemini and Anthropic keys separate from the product's; the 30 streamed launch Asks call the deployed service as an API client and are ledgered too. | Boundary test; config test that `eval/` never uses the product key. | 14_D3; 15_E1; 18_F3; Q-27, Q-70 |
+| REQ-D3-26 | MUST | M0 | Evaluation spend is ledgered per call, with §10.14's lines and cut order; a run is refused when ledger + estimate + held reserve > $22.52 ($19.50 + Δ, Q-104) during the build. Evaluation uses OpenAI and Anthropic keys separate from the product's; the 30 streamed launch Asks call the deployed service as an API client and are ledgered too. | Boundary test; config test that `eval/` never uses the product key. | 14_D3; 15_E1; 18_F3; Q-27, Q-70, Q-104 |
 | REQ-D3-27 | MAY | M4c | A near-duplicate golden set, before dedup rung 3 is switched on: 200 pairs from an offline run of rung 3 plus band samples, Terra-graded, with an Opus session spot check of 30; it feeds Part 04 §4.9. | A report that precedes the configuration change. | 14_D3; 18_F3; Q-81, Q-86 |
-| REQ-D3-28 | MUST | spec | The specification carries the evaluation recipients, including Google and the Anthropic session path, the retention of evaluation assets, and the reading of Q-27 (§10.16). | Part 02 and §10.14 show them. | 14_D3; 18_F3; Q-27 |
+| REQ-D3-28 | MUST | spec | The specification carries the evaluation recipients, including the Anthropic session path and without Google (Q-104), the retention of evaluation assets, and the reading of Q-27 (§10.16). | Part 02 and §10.14 show them. | 14_D3; 18_F3; Q-27, Q-104 |
 | REQ-D3-29 | SHOULD | M4c | Re-runs follow §10.14's triggers; a Postgres-major rehearsal includes the search replay (≥ 99% identical ids, nDCG@10 within 0.005). | RB-9's checklist cites the replay report. Until RB-9's trigger fires, the rehearsal of 12_D1 F15 is the record. | 14_D3; 12_D1 F15 |
 | REQ-D3-30 | MUST | M3 | Run reports carry the pinned configuration, per-item numbers, slices with n, the worst slice, the paired bootstrap, `judged@10`, costs, the banner, labeler agreement figures, the uncorrected next to the corrected Δ, and no article text. | Report schema test; text-canary scan. | 14_D3; 18_F3 |
 | REQ-F3-01 | MUST | M3 | Budgets use one configuration: `llm_month` $20, `voyage_month` $11, `variable_month` $31, `llm_day` and `voyage_day` paced at 1.5 × remaining ÷ days left. No key selects between budget sets. | Config test equals `output.md` §9; a grep of `config/` finds no set-selecting key. | 18_F3; Q-54 |
@@ -8354,14 +8368,14 @@ model-label banner. They carry no article text.
 | REQ-F3-10 | MUST | M1 | Luna passes §10.8's calibration before its labels count; agreement figures (κ, QWK, bias, retest, per tag, bootstrap bounds) are in the report as inter-model agreement. | Committed calibration report with each threshold. | 18_F3 |
 | REQ-F3-11 | MUST | M1 | If Luna fails, the gate-deciding unions (144 packets, 180 with the reserve) are labeled by Opus in sessions, and Luna labels no gate input. | A failed calibration fixture switches the path. | 18_F3 |
 | REQ-F3-12 | MUST | M3 | REQ-D3-13's rerank gate uses the corrected Δ̂ and its variance formula (§10.9); the slice grows to 96 queries only by the spread rule, decided before Δ̂ is computed. | Formula unit test against a recorded fixture; the report prints uncorrected and corrected Δ. | 18_F3 |
-| REQ-F3-13 | MUST | M3 | Answer labels are produced by two vendors independently (§10.10), blind to each other, the judge and the source model. Only disagreements go to the operator; the settlement screen shows both labels and records the time per item. | Payload test: a request to one labeler never contains the other's output; the settlement file shows both. | 18_F3; Q-70 |
-| REQ-F3-14 | MUST | M3 | The judge (Terra) is neither labeler. Terra–Carbon and Terra–Sol agreement are reported separately, and a Terra–Sol lead above 0.05 is flagged. | Report-schema test. | 18_F3 |
+| REQ-F3-13 | MUST | M3 | Answer labels are produced by two OpenAI models, Sol and Astra, independently (§10.10), blind to each other, the judge and the source model. Only disagreements go to the operator; the settlement screen shows both labels and records the time per item. | Payload test: a request to one labeler never contains the other's output; the settlement file shows both. | 18_F3; Q-70, Q-104 |
+| REQ-F3-14 | MUST | M3 | The judge (Terra) is neither labeler. Terra–Sol and Terra–Astra agreement are reported separately. The judge and both labelers share one vendor, so every answer-evaluation report states that shared-vendor bias cannot be measured (a known limitation); no shared-vendor flag is computed. | Report-schema test. | 18_F3; Q-104 |
 | REQ-F3-15 | MUST | M3 | Faithfulness gates use confirmed flags: every judge flag is labeled by both labelers (disagreements settled by the operator). Contradicted sentences and unsupported sentences naming a person gate as counts the operator reads (§10.10). The miss rate from calibration and the raw Terra rate are reported and never gate. | Estimator unit test; the GATE-G2 readout prints all three, and for each counted sentence the run id, item id, unit index, label and the operator's reading. The sentence and passage stay with the judge verdicts outside git (§10.6). | 18_F3; Q-80, Q-87 |
-| REQ-F3-16 | MUST | M1 | Vendor rules: Gemini calls only `gemini-4-carbon` on a billed project (no free-tier or Contributor call can succeed); OpenAI with `store: false`; only AI-eligible text; no user data. Each vendor's training statement and prices are re-read and recorded before each evaluation release; a vendor without a recorded pass is not called. | Payload audit with a deny canary and a user-data canary; a test refuses an unrecorded vendor. | 18_F3; Q-64, Q-70 |
-| REQ-F3-17 | MUST | M0 | `openai` and `google-genai` are importable only under `eval/`; the product image, CI, Secret Manager and the VM hold neither SDK nor key. | Import lint; image test. | 18_F3 |
-| REQ-F3-18 | MUST | M3 | The evaluation ledger carries §10.14's lines, and its stop rule and cut order hold. | Boundary test at $19.50 with the lines; a projected-cost refusal test. | 18_F3; Q-27, Q-70 |
+| REQ-F3-16 | MUST | M1 | Vendor rules: Google is not called, and the vendor gate refuses it whatever the record says, as for xAI; OpenAI with `store: false`; only AI-eligible text; no user data. Each vendor's training statement and prices are re-read and recorded before each evaluation release; a vendor without a recorded pass is not called. | Payload audit with a deny canary and a user-data canary; a test refuses an unrecorded vendor and Google. | 18_F3; Q-64, Q-70, Q-104 |
+| REQ-F3-17 | MUST | M0 | `openai` is importable only under `eval/` and `google-genai` is in no dependency set; the product image, CI, Secret Manager and the VM hold no evaluation SDK or key. | Import lint (Google's SDK refused everywhere); image test. | 18_F3; Q-104 |
+| REQ-F3-18 | MUST | M3 | The evaluation ledger carries §10.14's lines, and its stop rule and cut order hold. | Boundary test at the stop figure ($22.52, Q-104) with the lines; a projected-cost refusal test. | 18_F3; Q-27, Q-70, Q-104 |
 | REQ-F3-19 | MUST | M1 | Opus sessions run on an account whose terms do not train (commercial, or the model-improvement setting off), with no API key in the environment; the marker file records date and setting (H5). | Marker present before the first packet; a check that the environment has no Anthropic key. | 18_F3; Q-71 |
-| REQ-F3-20 | MUST | spec | Part 02 names OpenAI (Sol and judge), the Google Gemini API and the Anthropic session path as evaluation-only recipients of AI-eligible text, with retention (Gemini 55 days, OpenAI up to 30 days, Claude 30 days), no training, Batch files deleted, and session transcripts deleted. | Part 02 shows the table. | 18_F3 |
+| REQ-F3-20 | MUST | spec | Part 02 names OpenAI (judge, Sol and Astra) and the Anthropic session path as evaluation-only recipients of AI-eligible text, with retention (OpenAI up to 30 days, Claude 30 days), no training, Batch files deleted, and session transcripts deleted, and says Google is not a recipient (Q-104). | Part 02 shows the table. | 18_F3; Q-104 |
 | REQ-F3-21 | MUST | spec | Part 11 carries the amended H4 to H7, H16 void, and gates GATE-G1 to GATE-G3 as §10.8 to §10.10 state them. | Part 11 shows them. | 18_F3 |
 
 ### Withdrawn
@@ -8388,7 +8402,7 @@ model-label banner. They carry no article text.
 This part fixes the order of the build, how each step is proved, what only the operator can do, the three gates, and
 what happens after launch when a limit is reached. Base note: 15_E1, amended by 16_F1 (D1, D9 to D12), 17_F2 (F1) and
 18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70, Q-71, Q-76 to Q-83, Q-86
-to Q-88, Q-93 and, after ratification, Q-97 to Q-103. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
+to Q-88, Q-93 and, after ratification, Q-97 to Q-104. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
 
 **Owned here:** the stages, the seams, the repository layout with its import and clock rules, the test layers, fixture
 classes and fakes, the contract-test and canary rules, the CI jobs, migration ownership, the HUMAN rows, GATE-G1 to
@@ -8731,7 +8745,7 @@ The tree doubles as the spec's integration anchors; a ticket confirms them at bu
 | Rule | Detail | Checked by |
 |---|---|---|
 | Anthropic | only `es/llm` imports `anthropic` (evaluation reaches Claude through it) | import lint |
-| Evaluation vendors | `openai` and `google-genai` are imported only under `eval/` (S-102; Part 10 §10.15) | import lint; image test |
+| Evaluation vendors | `openai` is imported only under `eval/`, and `google-genai` nowhere (S-102, Q-104; Part 10 §10.15) | import lint; image test |
 | Ingest | `es/ingest` imports neither `warcio` nor `lxml` (Part 03 §3.12) | import lint |
 | Clock | only `es/clock.py` reads the wall clock. Code receives a clock object, so tests can set it | clock lint |
 | Database time | predicates use the transaction clock (Part 03 §3.4, §3.5). Tests age rows; they do not move the database clock (O1). Evaluation databases follow Part 10 §10.6 | review |
@@ -8749,7 +8763,7 @@ imported under 3.14.10.
 | Set | Pins that were resolved |
 |---|---|
 | product | fastapi 0.165.0, uvicorn 0.55.0, uvloop 0.23.0, pydantic 2.14.4, psycopg 3.3.9 (binary), psycopg-pool 3.3.3, httpx 0.29.0, anthropic 2.16.0, voyageai 0.6.0, trafilatura 2.0.0, warcio 1.8.2, lxml 6.2.1, py3langid 0.4.0, tldextract 5.4.0, mcp 2.3.0, jsonschema 4.26.0 |
-| eval | openai 3.61.0, bm25s 0.3.17, tiktoken 0.14.0; `google-genai` joined later and its 3.14 wheel is unchecked |
+| eval | openai 3.61.0, bm25s 0.3.17, tiktoken 0.14.0; `google-genai` left the set under Q-104 |
 | ops | pulumi 3.278.0, pulumi-gcp 10.5.0, functions-framework 3.10.2 |
 | dev | pytest 9.2.0, hypothesis 6.170.27, ruff 0.17.6, mypy 2.4.1, trustme 1.2.1 |
 
@@ -8956,7 +8970,7 @@ the claim: never a failure, never an invented pass. M1.9 without H3, for example
 |---|---|---|---|---|
 | H2 | the repository under the operator's own account, which alone may write to it; branch protection requiring `test`; no Actions spending increase. Two steps (Q-98): first the repository, the protection of `main` and the spending setting; then, after M0.1's first CI run, `test` added as the required check, because GitHub offers a check for branch protection only once it has run. The second step is done before the first pull request lands | HP-10; Q-47, Q-59, Q-77, Q-98 | M0.1 (first step); the first landing on `main` (second step) | M0 entry; the second step after M0.1's first CI run |
 | H3 | Voyage: payment method; training on API data switched off, its date written to `voyage_training_opt_out_at` of the evaluation database; the one Voyage project, which serves evaluation and production alike (Q-100), with the limits of Part 09 §9.2; its evaluation key in the local environment file | HP-8; Q-41, Q-100 | M1.9 (first Voyage call); GATE-G1; GATE-G3 | before M1.9 |
-| H4 | evaluation keys in the local environment file only: OpenAI (judge and Sol) and Gemini (Carbon, on a billed project, no Contributor tier). Each vendor's terms re-read and the pass recorded (Part 10 §10.15); `store: false` and batch deletion confirmed | Q-64, Q-70 | M1.9; GATE-G1 | before M1.9 |
+| H4 | the evaluation key in the local environment file only: OpenAI (judge, Sol and Astra). Its terms re-read and the pass recorded (Part 10 §10.15); `store: false` and batch deletion confirmed | Q-64, Q-70, Q-104 | M1.9; GATE-G1 | before M1.9 |
 | H5 | Opus reference labeling: the account's model-improvement setting is off (or the account is Team or Enterprise), with the date in the marker, and no Anthropic API key is in the environment; the operator starts the sessions with one loop command (Part 10 §10.8). About 10 min of attention and some hours unattended, and a second sitting at least a day later for the retest; $0 API (assumed) | Q-56, Q-71 | M1.9's second pass; GATE-G1 | during M1.9 |
 | H6 | an evaluation Anthropic key in a workspace separate from the product's, local environment file only | Q-27 | M3.9; GATE-G2; M4c.7 (R6) | before M3.9 |
 | H7 | settle about 40 answer-label disagreements (17 to 83), about 40 min (assumed, Part 10 §10.10) | Q-56 | M3.9's second pass; GATE-G2 | during M3.9 |
@@ -9234,7 +9248,7 @@ None: no id of this part is void.
 
 | Item | State | Resolved at |
 |---|---|---|
-| A CPython 3.14 binary wheel for `google-genai` | unchecked: it joined the evaluation set after 15_E1 F3 | M0.1; without one, the ticket stops and reports before M0.9 needs it |
+| A CPython 3.14 binary wheel for `google-genai` | void (Q-104): the package left the evaluation set | — |
 | Clone and drop times with the final 0001, on a CI runner | measured on a laptop with an earlier schema | M0.2 |
 | CI minutes: run counts and job lengths | derived and assumed | the first build month, by the minutes report |
 | Ticket count at `balanced` and `coarse` | estimate | decomposition |
@@ -9737,15 +9751,15 @@ Rule text and acceptance: §10.17.
 | REQ-D2-14 | MUST | spec | §10.1 | 13_D2 | — |
 | REQ-D3-01 | MUST | M1 | §10.6 | 14_D3 | — |
 | REQ-D3-02 | MUST | M0 | §10.6 | 18_F3 | 18_F3; Q-57 |
-| REQ-D3-03 | MUST | M1 | §10.7 | 18_F3 | 18_F3; Q-56 |
+| REQ-D3-03 | MUST | M1 | §10.7 | 18_F3 | 18_F3; Q-56; Q-104 |
 | REQ-D3-04 | MUST | M0 | §10.6 | 18_F3 | 18_F3 |
 | REQ-D3-05 | MUST | M0 | §10.7 | 14_D3 | — |
 | REQ-D3-06 | MUST | M1 | §10.8 | 18_F3 | 18_F3 |
-| REQ-D3-07 | MUST | M1 | §10.8 | 18_F3 | 18_F3; Q-70 |
-| REQ-D3-08 | MUST | M0 | §10.15 | 14_D3 | 18_F3 (REQ-F3-17) |
+| REQ-D3-07 | MUST | M1 | §10.8 | 18_F3 | 18_F3; Q-70; Q-104 |
+| REQ-D3-08 | MUST | M0 | §10.15 | 14_D3 | 18_F3 (REQ-F3-17); Q-104 |
 | REQ-D3-09 | MUST | M1 | §10.8 | 18_F3 | 18_F3; Q-64; S-132 |
 | REQ-D3-10 | MUST | M1 | §10.8 | 18_F3 | 18_F3 D4 |
-| REQ-D3-11 | MUST | M3 | §10.10 | 18_F3 | 18_F3 D5 |
+| REQ-D3-11 | MUST | M3 | §10.10 | 18_F3 | 18_F3 D5; Q-104 |
 | REQ-D3-12 | MUST | M1 | §10.8 | 18_F3 | 18_F3 |
 | REQ-D3-13 | MUST | M3 | §10.9 | 18_F3 | 18_F3 D4 |
 | REQ-D3-14 | MUST | M1 | §10.9 | 14_D3 | Q-88 |
@@ -9760,9 +9774,9 @@ Rule text and acceptance: §10.17.
 | REQ-D3-23 | MUST | M3 | §10.12 | 14_D3 | — |
 | REQ-D3-24 | SHOULD | M1 | §10.12 | 14_D3 | — |
 | REQ-D3-25 | MUST | M4c | §10.13 | 14_D3 | — |
-| REQ-D3-26 | MUST | M0 | §10.14 | 14_D3 | 18_F3 D6; Q-70; 15_E1 section 5 item 7 |
+| REQ-D3-26 | MUST | M0 | §10.14 | 14_D3 | 18_F3 D6; Q-70; 15_E1 section 5 item 7; Q-104 |
 | REQ-D3-27 | MAY | M4c | §10.7 | 14_D3 | 18_F3; Q-81; Q-86 |
-| REQ-D3-28 | MUST | spec | §10.16 | 14_D3 | 18_F3 (REQ-F3-20) |
+| REQ-D3-28 | MUST | spec | §10.16 | 14_D3 | 18_F3 (REQ-F3-20); Q-104 |
 | REQ-D3-29 | SHOULD | M4c | §10.14 | 14_D3 | O2 |
 | REQ-D3-30 | MUST | M3 | §10.14 | 14_D3 | 18_F3 |
 | REQ-F3-01 | MUST | M3 | §10.5 | 18_F3 | — |
@@ -9777,14 +9791,14 @@ Rule text and acceptance: §10.17.
 | REQ-F3-10 | MUST | M1 | §10.8 | 18_F3 | — |
 | REQ-F3-11 | MUST | M1 | §10.8 | 18_F3 | — |
 | REQ-F3-12 | MUST | M3 | §10.9 | 18_F3 | — |
-| REQ-F3-13 | MUST | M3 | §10.10 | 18_F3 | — |
-| REQ-F3-14 | MUST | M3 | §10.10 | 18_F3 | — |
+| REQ-F3-13 | MUST | M3 | §10.10 | 18_F3 | Q-104 |
+| REQ-F3-14 | MUST | M3 | §10.10 | 18_F3 | Q-104 |
 | REQ-F3-15 | MUST | M3 | §10.10 | 18_F3 | Q-80; Q-87 |
-| REQ-F3-16 | MUST | M1 | §10.15 | 18_F3 | — |
-| REQ-F3-17 | MUST | M0 | §10.15 | 18_F3 | — |
-| REQ-F3-18 | MUST | M3 | §10.14 | 18_F3 | — |
+| REQ-F3-16 | MUST | M1 | §10.15 | 18_F3 | Q-104 |
+| REQ-F3-17 | MUST | M0 | §10.15 | 18_F3 | Q-104 |
+| REQ-F3-18 | MUST | M3 | §10.14 | 18_F3 | Q-104 |
 | REQ-F3-19 | MUST | M1 | §10.8 | 18_F3 | — |
-| REQ-F3-20 | MUST | spec | §10.16 | 18_F3 | — |
+| REQ-F3-20 | MUST | spec | §10.16 | 18_F3 | Q-104 |
 | REQ-F3-21 | MUST | spec | §10.16 | 18_F3 | — |
 
 ### A.11 Part 11 (22 ids)
@@ -9821,7 +9835,7 @@ Rule text and acceptance: §11.14.
 ## Appendix B — decision register
 
 The operator's rulings are binding; a later one beats an earlier one. Full wording, dates and channels are in
-`docs/research-ledger.md`, except for Q-97 to Q-103: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07), after
+`docs/research-ledger.md`, except for Q-97 to Q-104: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08), after
 ratification and the decomposition, by answers to multiple-choice questions, and the research ledger was frozen by then, so this register
 holds them, with the chosen option in quotes, and the manifest's `## Spec amendments applied` names their edits. The synthesis rulings resolve conflicts between notes, by the authority order: operator
 rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note
@@ -9859,7 +9873,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-24 | Cloudflare's free plan in front of the VM | overridden by Q-44 |
 | Q-25 | GCP project | a new project on Episteme's billing account, with its own budget |
 | Q-26 | One-year committed-use discount | never commit; the VM stays on demand |
-| Q-27 | Budget for model-judged evaluation in the build | under $20 in total |
+| Q-27 | Budget for model-judged evaluation in the build | under $20 in total. Cap figure superseded by Q-104 |
 | Q-28 | Retention of request logs and query text | logs 30 days; no query text in long-term analytics |
 | Q-29 | Gate G0 of the spec program | approved; wave 1 launched |
 | Q-30 | Corpus coverage beyond CC-NEWS | feed polling, withdrawn by Q-42; a public coverage page states what is in |
@@ -9888,7 +9902,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-53 | Verbatim guard length | 10 words; tune the prompt first; ask only if drops stay above 2% |
 | Q-54 | LLM line and committed use | on demand with the $20 Claude budget |
 | Q-55 | Per-account LLM quotas | 3 Asks and 10 summaries a day; no 25% fairness rule |
-| Q-56 | Who labels evaluation data | models: Opus 5.5 for relevance, two non-Claude vendors for answers; reports say "model-labelled, not human-validated" |
+| Q-56 | Who labels evaluation data | models: Opus 5.5 for relevance, two non-Claude vendors for answers; reports say "model-labelled, not human-validated". "Two non-Claude vendors" superseded by Q-104 (Opus for relevance and the banner stand) |
 | Q-57 | Retention of real-text test and evaluation copies | 97 days from fetch, per copy; never committed |
 | Q-58 | The three build gates | kept; the operator approves their thresholds at ratification |
 | Q-59 | CI minutes | heavy jobs turn weekly when minutes run short; no spending increase |
@@ -9902,7 +9916,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-67 | Flood egress | close the port at 60 GiB a month, reopen by hand; 20 Mbit/s shaping |
 | Q-68 | Port 80 | refused |
 | Q-69 | Archive location kept for put-back | yes, never for privacy requests or legal orders, by CHECK |
-| Q-70 | Answer labelers | Gemini 4 Carbon and gpt-6.2-sol; the cut order is accepted |
+| Q-70 | Answer labelers | Gemini 4 Carbon and gpt-6.2-sol; the cut order is accepted. Labeler pair superseded by Q-104; the cut order stands |
 | Q-71 | Where Opus labels relevance | operator-started Claude Code sessions, training setting off, date recorded |
 | Q-72 | Idempotency answers inside disk snapshots (up to 14 days) | accepted and disclosed |
 | Q-73 | A later privacy request or legal order and an earlier suppression's archive pointer | one audited command nulls only the pointer columns of earlier rows with the same `scope_hash`; the sole exception to append-only |
@@ -9936,6 +9950,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-101 | Q-97 was relayed as 46 clauses plus 15 found by the planner; the planner in fact found 61 rows, all new, and §11.1 now lists 105 ids | **"Approval stands (Recommended)"**: Q-97's approval covers the 61 rows as applied |
 | Q-102 | Does H21 also block M3.5's port of the normative cue list (§6.5)? Does production use the evaluation key or its own? | **"H21 blocks M3.5; second key (Recommended)"**: H21 blocks M3.5 too; production uses a second API key in the one Voyage project, so a leaked evaluation key is revoked without stopping production (§9.2, §9.8, §9.13, §11.8) |
 | Q-103 | Publishing the repository: may its current files carry legal-review framing, name a private input, or hold the public host and brand as literals in code? | **"Yes, that's the plan"** and **"Yes, Apache-2.0 (Recommended)"** (2026-12-07): no. The operating defaults of §2.15 keep their substance and lose their framing; private inputs stay unnamed (K10); the public base URL, registrable domain, API title and problem-type base come from `config/brand.toml`; the ported gate keeps its logic and outputs and loses its origin comment (§4.6); a public-safety lint runs on every change (§11.6). Wording only: no requirement is added, withdrawn or changed |
+| Q-104 | Google's Gemini API in evaluation: keep `gemini-4-carbon` as the second Answer labeler and GA/GA-N draft reviewer (H4 item 2, a Gemini key on a billed project), or drop Google? | **"Drop Gemini now"** (an earlier round, untimed) and **"Yes, drop Gemini, two OpenAI labelers"** (2026-12-08): Google is not called and H4 item 2 is waived. `gpt-6.2-astra` labels answers beside `gpt-6.2-sol`, independently, and reviews the GA and GA-N drafts; Terra stays the judge and is neither labeler. The judge and both labelers share one vendor, so the shared-vendor flag is withdrawn and every answer-evaluation report states the limitation (§10.10). `google-genai` leaves every dependency set (§10.15, §11.3). The recorder's reading of the approval: the evaluation cap may rise by at most $3.50 over $19.50, a larger figure returning to the operator; at Astra's read of 2026-12-08 the rise Δ is $3.02 and the stop figure $22.52 (§10.14, ADR-027). Requirements change (twelve ids amended in place); none is added or withdrawn |
 
 ### B.2 Contract
 
@@ -10072,7 +10087,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | S-99 | Hand labeling (14_D3) or models | Q-56, Q-70, Q-71 and 18_F3 D4–D6. Reports say "model-labelled, not human-validated". |
 | S-100 | Fallback A on judge failure | Replaced by Opus labeling the gate unions (REQ-F3-11). |
 | S-101 | Evaluation key on the VM: 14_D3 D12–D13 against 12_D1 D9 and REQ-D3-26 | R6's 30 streamed Asks and the latency bench call the deployed service as an API client, before opening; the harness holds no product key. The spend (about $1.2) is ledgered under Q-27. Batch parts run on the build machine with the evaluation key. `llm_day` starts near $1.00, so the streamed Asks may take two days (O1 on the pacing). |
-| S-102 | Import rule: `openai` only | `openai` and `google-genai` only under `eval/` (REQ-F3-17). |
+| S-102 | Import rule: `openai` only | `openai` and `google-genai` only under `eval/` (REQ-F3-17). Superseded by Q-104: `openai` only. |
 | S-103 | Opt-out date key: `voyage_optout_recorded_at` (12_D1, 15_E1 I-4) or `voyage_training_opt_out_at` (08_C3, 17_F2) | `voyage_training_opt_out_at`. |
 | S-104 | Id pattern lacks F1 to F3 | `REQ-(A[1-3]\|B[12]\|C[1-6]\|D[1-3]\|E1\|F[1-3])-[0-9]{2}`. |
 | S-105 | Gates quote 14_D3 thresholds | 15_E1 D12 as amended by 18_F3 D7; the operator approves the thresholds at ratification (Q-58). "Rulings taken here" keeps only Q-53's condition. |
@@ -10380,7 +10395,7 @@ Research notes are `docs/research/<id>_*.md`; design notes are `docs/design/<id>
 | 15_E1 | build ladder, repository, tests, graduation | build | E1 | 16_F1, 17_F2, 18_F3; Q-77, Q-78, Q-80 to Q-82, Q-88 | 11 |
 | 16_F1 | the public edge: proxy, certificates, host limits, egress | ruling delta | F1 | Q-77, Q-81, Q-86 | 09, 08 |
 | 17_F2 | migration 0001, as amended; [design/schema/0001_init.sql](design/schema/0001_init.sql) | ruling delta | F2 | 18_F3 (window); Q-81, Q-86 | 03 |
-| 18_F3 | cost and evaluation delta | ruling delta | F3 | Q-70, Q-71, Q-79, Q-80, Q-87 | 10 |
+| 18_F3 | cost and evaluation delta | ruling delta | F3 | Q-70, Q-71, Q-79, Q-80, Q-87, Q-104 | 10 |
 
 ## Appendix D — glossary and reserved strings
 
@@ -10622,7 +10637,7 @@ stage that resolves them. Where a result breaks a rule, the named section says w
 | Resolved at | Item | Section |
 |---|---|---|
 | ratification | the thresholds of GATE-G1 to GATE-G3 (Q-58), with the rows ruled by Q-80, Q-87 and Q-88 | §11.9 |
-| M0.1 | a CPython 3.14 wheel for `google-genai` | §11.14 |
+| M0.1 | a CPython 3.14 wheel for `google-genai` (void, Q-104) | §11.14 |
 | M0.2 | clone and drop times with the final 0001 on a CI runner | §11.14 |
 | M0.8 | whether the Voyage tokenizer ships offline; otherwise cut by words, which amends REQ-C2-07 | §5.13 |
 | M0 exit | a median `test` run of at most 8 minutes | §11.14 |

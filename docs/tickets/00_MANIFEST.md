@@ -125,6 +125,7 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 26b | `26b_M1.11a__benchmark-outcomes-lexical-tail-idle-snapshot-vm-rerun.md` | M1 | ticket | run-time insert (operator decision 2026-12-07T17:34:54Z): the benchmark records refused, timed-out and unavailable requests as outcomes; the one-keyword lexical tail and the idle second connection root-caused and fixed within the spec; M1.11's live VM measurement re-run (ag (H20), at most two VMs under the 2026-12-07T17:34:54Z pre-authorization); closes D-M1.11-1 | Gate status: the operator decision and the pre-authorization (copied) · operator-gated · stop and ask on a spec change |
 | 26c | `26c_HUMAN-H22__make-repository-public.md` | M1 | human | run-time insert (operator decisions 2026-12-07T17:59:51Z, "OSS"): the operator makes SteveVitali/episteme-search public with its history as it is and enables secret scanning, push protection and Dependabot alerts; optional noreply commit email; the orchestrator then reads back visibility and the public-safety lint on a fresh clone | operator act · after OSS.1 is merged to `main` · blocks nothing |
 | 27 | `27_HUMAN-H4__evaluation-vendor-keys.md` | M1 | human | §11.8 H4: OpenAI and Gemini evaluation keys in the local environment file only; vendor terms re-read and the pass recorded; `store: false` and batch deletion confirmed | operator act · blocks M1.9; GATE-G1 |
+| 27a | `27a_M1.8c__drop-gemini-two-openai-labelers.md` | M1 | ticket | run-time insert (operator decision 2026-12-08T07:19:09Z): Google's Gemini API leaves evaluation; gpt-6.2-astra becomes the second answer labeler beside gpt-6.2-sol and the GA/GA-N draft reviewer; spec v1.3 (Q-104; requirements amended, not wording-only); roles, reviewers, spend lines 11–15 and the cap ($19.50 + Δ, Δ ≤ $3.50), vendor gate refusing Google, keys, `google-genai` out of the eval extra and `uv.lock`, lints and tests; `eval/vendor_passes.toml` records HUMAN-H4's OpenAI pass and Astra's price read (Astra `pending`) | Gate status: the operator decisions (copied) · after HUMAN-H4 is closed · stop and ask if Δ > $3.50 or the OpenAI read differs |
 | 28 | `28_HUMAN-H5__opus-reference-labeling.md` | M1 | human | §11.8 H5: Opus reference labeling sessions (model-improvement off, no Anthropic API key in the environment), started with one loop command; a retest sitting a day later; done during M1.9 | operator act · blocks M1.9's second pass; GATE-G1 |
 | 29 | `29_M1.9__search-evaluation-run.md` | M1 | ticket | §11.2 M1.9: Search evaluation run: S1, Opus reference sessions (H5), ρ, baseline, recordings (ag (H3–H5), two passes ⊕ M1.10) | Gate status: HUMAN-H3, H4, H5 · two passes (RETURN PASS between them) |
 | 30 | `30_M1.10__eval-replay-ci-gate.md` | M1 | ticket | §11.2 M1.10: `eval-replay` CI gate (d) | landing barrier: chain on `main` first (§11.1) · M1 exit report |
@@ -1071,6 +1072,33 @@ ledger is frozen and was not edited.
   that changed carry "[reworded for publication, OSS.1, 2026-12-07]" · approver: the operator, **"Yes, that's the
   plan"** (with **"Yes, Apache-2.0 (Recommended)"**; GATE DECISIONS 2026-12-07T17:59:51Z) · Q-103 · ADR:
   `docs/adr/ADR-025-oss-1-public-release-readiness.md`.
+- 2026-12-08 · Part 10 §10.7, §10.8 (Roles), §10.10, §10.14 (prices, lines 11 to 15, Mandatory and reserve rows, the
+  stop rule, the doubled-output sentence, the after-launch sentence, Reports), §10.15 (Imports, Keys, the Gemini row
+  now "Google", Vendor record), §10.16 (the Q-27 reading), §10.17 (twelve REQ rows); Part 02 §2.10 (evaluation-only
+  recipients, Google not one); Part 11 §11.3 (Evaluation vendors; the lock baseline's eval row), §11.8 (H4), §11.14
+  (the `google-genai` wheel item void); Appendix B (new row Q-104; scoped notes on Q-27, Q-56, Q-70, S-102; the
+  register's preamble), Appendix C (18_F3), Appendix G (M0.1); the status block (v1.3 and its delta), §0.2's counts,
+  §0.3's Q-56/Q-70/Q-71 row and the Q ranges of Part 0, Part 11 and Appendix B; `docs/spec_src/_PLAN.md` (S-102);
+  `docs/spec_src/requirements.csv`; `docs/spec_src/check_spec.py` (the Q pin 103 → 104) · before: Answer labels by
+  `gemini-4-carbon` (Gemini API, billed project) and `gpt-6.2-sol`; Carbon reviews GA and GA-N drafts; a Terra–Sol
+  lead over Terra–Carbon above 0.05 flagged as shared-vendor bias; stop rule $19.50 (mandatory $15.76, with the
+  reserve $19.01); `openai` and `google-genai` in the `eval` extra; OpenAI, Gemini and Anthropic evaluation keys → after:
+  `gpt-6.2-sol` and `gpt-6.2-astra` label, both OpenAI; Astra reviews GA and GA-N (not Claude, not the drafter, not the
+  judge); Terra–Sol and Terra–Astra reported apart, the shared-vendor flag withdrawn and stated in every
+  answer-evaluation report as a known limitation; lines 11 to 15 name Astra (Δ = $3.02 at Astra's read of 2026-12-08,
+  $8 / $40, k = 2), mandatory $18.78, with the reserve $22.03, stop figure $19.50 + Δ = $22.52; `openai` only, Google
+  not called and refused by the vendor gate; OpenAI and Anthropic keys. **Not wording-only: requirements change.**
+  Amended in place (ids kept, `amended_by` gains Q-104): REQ-D3-03, REQ-D3-07, REQ-D3-08, REQ-D3-11, REQ-D3-26,
+  REQ-D3-28 (already amended; a "; Q-104: …" clause appended) and REQ-F3-13, REQ-F3-14, REQ-F3-16, REQ-F3-17,
+  REQ-F3-18, REQ-F3-20 (live → amended); none added or withdrawn; §0.2 reads 226 standing, 243 amended. Tickets
+  updated by appended `> Amended 2026-12-08` notes: M0.9, M0.1, M1.8a, M1.8b (executed), M1.9 (Gate status H4 line;
+  `Depends on` gains M1.8c), M3.8 (deliverables 4 and 5, AC6, AC8), M3.9 (lines 19, 50, 159), HUMAN-H6 (line 30;
+  D-M1.8c-1 added), M4c.7 (Live stage). Manifest lines left as history: § Human prerequisites' HUMAN-H4 row, chain
+  row 27, the sentence with "H4's OpenAI and Gemini keys" in § Phase gates & ownership notes (Shared decisions and
+  their owners), and the M0.1 `google-genai` wheel item (§ Decomposition decisions, Open problems for the operator,
+  item 4). The research ledger and design notes are frozen and unedited · approver: the operator, **"Drop Gemini
+  now"** and **"Yes, drop Gemini, two OpenAI labelers"** (GATE DECISIONS 2026-12-08T07:19:09Z; the cap rise read as
+  at most $3.50 over $19.50) · Q-104 · ADR: `docs/adr/ADR-027-m1-8c-drop-gemini-two-openai-labelers.md`.
 
 ## Decomposition decisions
 
@@ -1472,3 +1500,41 @@ Each is also recorded in the named contract, which stops and asks rather than gu
   strings; rule-class names; SECURITY fallback; a read-only pre-flip history scan in H22's readout. Kept against the
   review: the README framing and the CONTRIBUTING policy (the operator's insert brief) and Dependabot alerts in H22
   item 2 (the same brief).
+- 2026-12-08 · Round 1 · insert `27a_M1.8c__drop-gemini-two-openai-labelers.md` (M1.8c, Sequence 27a of 86) after
+  HUMAN-H4 and before HUMAN-H5, on the operator's decisions (ledger GATE DECISIONS 2026-12-08T07:19:09Z: "Drop Gemini
+  now" and "Yes, drop Gemini, two OpenAI labelers"; the OSS row of the same time keeps the name; the HUMAN-H4
+  confirmation of 06:39:39Z). Authored by `decompose-spec mode=extend` scoped to this insert (Phase 3 contract, Phase
+  4 fresh-context review). Scope: spec v1.2 → v1.3 under a new Q-104, which amends requirements (not wording-only;
+  REQ-D3-03, -07, -08, -11, -26, -28, REQ-F3-13, -14, -16, -17, -18, -20). Code: `label-astra` in place of
+  `label-carbon`, GA/GA-N review by Astra, spend lines 11 to 15 and the cap at $19.50 + Δ (Δ = $3.02 at the
+  audit's $8 / $40 read, giving $22.52; stop and ask above $3.50), the Gemini transport, key and `google-genai`
+  removed, and Google refused by the vendor gate. The import lint refuses `google.genai` everywhere; the key lint
+  keeps its refusals. `eval/vendor_passes.toml` records HUMAN-H4's OpenAI pass, plus Astra's live price read with
+  verdict `pending`, confirmed by the operator through D-M1.8c-1 at HUMAN-H6. The insert closes D-M1.8a-1's Gemini
+  half and appends notes to the affected contracts. Depends on M1.8a, M1.8b and HUMAN-H4 (closed by the drive unit
+  before it); M1.9 gains it in `Depends on`. Owns no requirement id. Size: 900 changed lines, working set ≈ 84k of
+  90k; not split, because spec, lines, roles and record must state one figure set. Pre-declared cut: M1.8c-a (read, Δ,
+  amendment, ADR) → M1.8c-b (code, lock, record, notes). No row moved, no file renamed; `nextTicket` unchanged
+  (HUMAN-H4). Phase-4 review (fresh-context subagent, 20 findings: 0 blockers, 12 should-fix, 8 nits), all applied:
+  - the six `live` REQ rows flip to `amended`, with the §0.2 counts re-counted, and the earlier amendment notes are
+    appended to, not replaced;
+  - every Gemini branch of `judges.py` is named, and a non-`openai` role raises;
+  - the Q-56 and Q-70 supersessions are scoped (Opus relevance, the banner and the cut order stand);
+  - the doubled-output figure has a stated method ($18.81 + Δ(1 + s), about $24.10, above the cap: a stated risk,
+    not a stop);
+  - Δ is k × each Carbon share, rounded to the nearest cent, and a split ratio is stop-and-ask;
+  - Astra's verdict is `pending`, not agent-set (D-M1.8c-1);
+  - the grep's unrelated `genai` files are listed, and `$19.50` in `cli.py` and `spend.py` is covered;
+  - three page reads, consistently;
+  - the later contracts' anchored lines are in Load, with the working set re-estimated;
+  - ADR-010 joins the supersessions, with one appended "Superseded in part" line on each of ADR-002, -010, -023 and
+    -024;
+  - the chain row and this line are registered;
+  - the import lint is two composed checks under one id, and the lock-baseline row keeps its parseable shape;
+  - `uv lock` may reach the index;
+  - the Carbon model table is removed, not marked;
+  - Q-104 quotes the two recorded answers;
+  - the spend test parses the spec;
+  - the stale manifest passages (H4's keys in § Shared decisions, the M0.1 wheel item in § Open problems) are
+    named, along with M0.1 and Appendix C;
+  - each contract note names the line it replaces.

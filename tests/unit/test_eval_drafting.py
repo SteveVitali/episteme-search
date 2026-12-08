@@ -129,3 +129,16 @@ def test_the_selector_meets_the_shares_and_the_styles_or_names_the_shortfall() -
     assert drafting.select_items(_kept(30), "GS-T", seed=4) == chosen
     with pytest.raises(ValueError, match="cannot make the frozen set"):
         drafting.select_items(_kept(5), "GS-T", seed=4)  # too few kept: draft more
+
+
+def test_ga_and_ga_n_drafts_are_reviewed_by_astra_not_claude_and_not_the_drafter() -> None:
+    """§10.7 (Q-104; REQ-D3-03): GS-T goes to Opus; GA and GA-N to Astra, the ``label-astra`` role, an OpenAI model that
+    is neither the drafter's nor a Claude model, and whose session takes the Answer-label payloads review sends."""
+    from es_eval.audit import Purpose
+    from es_eval.judges import ROLES
+
+    assert drafting.REVIEWERS == {"GS-T": "opus", "GA": "astra", "GA-N": "astra"}
+    reviewer = ROLES[f"label-{drafting.REVIEWERS['GA']}"]
+    assert reviewer.provider == "openai" and reviewer.model == "gpt-6.2-astra"
+    assert reviewer.model != ROLES["drafting"].model and f"judge:{ROLES['drafting'].model}" == drafting.DRAFTER
+    assert not reviewer.model.startswith("claude") and reviewer.purpose is Purpose.ANSWER_LABEL

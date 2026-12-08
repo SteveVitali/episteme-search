@@ -104,3 +104,5 @@ a choice (where a dev-only tool lives, how a release names its digests, what the
 A later ticket needs a console script or an installed package; GitHub exposes account minutes to a workflow
 token; the operator reports the throttle firing late against the billing view; M4c.4a or M4c.4b changes the
 networks, the proxy pin or the release variables; a `network` test needs a home outside `tests/network/`.
+
+Superseded in part by ADR-027 (2026-12-08)

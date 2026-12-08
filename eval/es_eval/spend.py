@@ -1,12 +1,14 @@
-"""Evaluation spend: the ledger, the worst-case estimator and the $19.50 stop rule (spec Part 10 §10.14 "The rule";
-Q-27, Q-70; REQ-D3-26).
+"""Evaluation spend: the ledger, the worst-case estimator and the stop rule (spec Part 10 §10.14 "The rule";
+Q-27, Q-70, Q-104; REQ-D3-26).
 
 Every paid call appends one row to ``eval/ledger.jsonl`` (:class:`LedgerRow`): the run id, the §10.14 budget line it
 charges, the provider, the requested and returned model, the prompt version, the tokens and the USD at list price.
 Before a run, :func:`authorize` estimates the run's worst case from its planned calls and refuses it when ledger +
-estimate + held reserve passes $19.50. The $3.25 reserve is held until R6 passes; a run that the reserve itself pays
-for (the one prompt iteration, the R6 re-run) is authorized with ``hold_reserve=False``. List prices come from the
-vendor record (``eval/vendor_passes.toml``); a model without a recorded price cannot be estimated, so it cannot run.
+estimate + held reserve passes :data:`CAP_USD`, §10.14's stop figure of $22.52 (Q-27's figure raised by Δ, the
+operator's rise under Q-104 for Astra's share of lines 11 to 15). The $3.25 reserve is held until R6 passes; a run
+that the reserve itself pays for (the one prompt iteration, the R6 re-run) is authorized with ``hold_reserve=False``.
+List prices come from the vendor record (``eval/vendor_passes.toml``); a model without a recorded price cannot be
+estimated, so it cannot run.
 
 Nothing here calls a vendor or reads a key.
 """
@@ -44,7 +46,7 @@ __all__ = [
 
 EVAL_ROOT = Path(__file__).resolve().parents[1]
 LEDGER_FILE = EVAL_ROOT / "ledger.jsonl"
-CAP_USD = Decimal("19.50")
+CAP_USD = Decimal("22.52")  # §10.14's stop figure: Q-27's figure + Δ, Δ = $3.02 (Q-104; ADR-027)
 HELD_RESERVE_USD = Decimal("3.25")
 _MILLION = Decimal(1_000_000)
 _CENT = Decimal("0.000001")  # USD is kept to the micro-dollar; the cap is compared exactly
@@ -70,11 +72,11 @@ LINES: tuple[BudgetLine, ...] = (
     BudgetLine("8", "Claude R2 and R3", Decimal("1.39")),
     BudgetLine("9", "Claude R6 by Batch and the 30 deployed Asks", Decimal("2.63")),
     BudgetLine("10", "Opus reference, retest, GS-U, draft review, in sessions", Decimal("0")),
-    BudgetLine("11", "Answer calibration labels, Batch: Carbon, Sol", Decimal("1.88")),
-    BudgetLine("12", "Perturbation competence check, Batch: Carbon, Sol", Decimal("0.72")),
-    BudgetLine("13", "Confirmation of judge flags at GATE-G2 and R6: Carbon, Sol", Decimal("0.81")),
-    BudgetLine("14", "Draft review of the GA sets: Carbon", Decimal("0.35")),
-    BudgetLine("15", "GA-U confirmation: Carbon, Sol", Decimal("0.60")),
+    BudgetLine("11", "Answer calibration labels, Batch: Astra, Sol", Decimal("3.13")),
+    BudgetLine("12", "Perturbation competence check, Batch: Astra, Sol", Decimal("1.20")),
+    BudgetLine("13", "Confirmation of judge flags at GATE-G2 and R6: Astra, Sol", Decimal("1.35")),
+    BudgetLine("14", "Draft review of the GA sets: Astra", Decimal("0.70")),
+    BudgetLine("15", "GA-U confirmation: Astra, Sol", Decimal("1.00")),
     BudgetLine("B", "Conditional: effort medium on 30 dev Asks", Decimal("0.95"), mandatory=False),
     BudgetLine("C", "Conditional: 8,000-token pack on 30 dev Asks", Decimal("0.90"), mandatory=False),
 )
@@ -244,7 +246,7 @@ def authorize(
     *,
     hold_reserve: bool = True,
 ) -> dict[str, Any]:
-    """Refuse the run (``SpendRefusedError``) when ledger + worst-case estimate + held reserve > $19.50; otherwise
+    """Refuse the run (``SpendRefusedError``) when ledger + worst-case estimate + held reserve > ``CAP_USD``; otherwise
     return the figures, which the run report prints."""
     worst = estimate(plan, prices)
     spent = ledger.spent()

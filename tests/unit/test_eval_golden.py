@@ -108,8 +108,8 @@ def _as_set(source: GoldenFile, set_name: str) -> GoldenFile:
         ("judge:gpt-6-luna@rel-v1", "judge"),
         ("judge:gpt-6.1-terra@faith-v2", "judge"),
         ("reference:claude-opus-5.5-xhigh@ref-v1", "reference"),
-        ("consensus:gemini-4-carbon+gpt-6.2-sol", "consensus"),
-        ("consensus:gemini-4-carbon@lab-v1+gpt-6.2-sol@lab-v1", "consensus"),
+        ("consensus:gpt-6.2-astra+gpt-6.2-sol", "consensus"),
+        ("consensus:gpt-6.2-astra@lab-v1+gpt-6.2-sol@lab-v1", "consensus"),
         ("operator", "operator"),
         ("reference:claude-opus-5.5-high@ref-v1", None),  # the reference is Opus 5.5 at xhigh only
         ("judge:gpt-6-luna", None),  # no prompt version
@@ -190,7 +190,7 @@ def test_a_report_with_model_labels_prints_the_banner_with_labelers_and_versions
     assert line is not None and line.startswith(BANNER)
     assert BANNER == "model-labelled, not human-validated"
     for labeler in ("judge:gpt-6-luna@rel-v1 (4)", "reference:claude-opus-5.5-xhigh@ref-v1 (4)",
-                    "consensus:gemini-4-carbon+gpt-6.2-sol (1)"):  # fmt: skip
+                    "consensus:gpt-6.2-astra+gpt-6.2-sol (1)"):  # fmt: skip
         assert labeler in line
     assert "operator" not in line
     assert report_banner(["operator", "operator"]) is None

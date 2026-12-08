@@ -28,10 +28,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Evaluation only: imported under eval/ and nowhere else (spec §11.3 import rules; REQ-D3-08, REQ-F3-17).
+# Evaluation only: imported under eval/ and nowhere else (spec §11.3 import rules; REQ-D3-08, REQ-F3-17). OpenAI's SDK
+# is the only vendor SDK here: Google is not called (Q-104).
 eval = [
     "openai==3.61.0",
-    "google-genai==3.7.0",
     "bm25s==0.3.17",
     "tiktoken==0.14.0",
 ]

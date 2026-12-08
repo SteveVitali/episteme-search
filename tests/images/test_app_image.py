@@ -22,7 +22,8 @@ for top in ("/app", sys.prefix, "/usr/local/lib", "/opt"):
             found["es_eval"].append(os.path.join(root, "es_eval"))
         if "Pulumi.yaml" in files:
             found["pulumi_yaml"].append(os.path.join(root, "Pulumi.yaml"))
-# The evaluation SDKs as files, importable or not: their package directories and their installed metadata (M0.9).
+# The evaluation SDK as files, importable or not: its package directory and installed metadata (M0.9). Google's SDK is
+# in no dependency set (Q-104); the probe keeps looking for it all the same.
 found["sdk_files"] = []
 for top in sys.path:
     if not os.path.isdir(top):

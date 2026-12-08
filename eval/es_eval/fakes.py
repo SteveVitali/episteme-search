@@ -1,6 +1,7 @@
-"""Fake judge transports with request snapshots (spec Part 11 §11.4.5: every fake records its inputs; REQ-D3-07;
-M1.8a). They live beside the clients because nothing outside ``eval/`` may build a judge request (§11.3), and they
-call nothing: each answers from ``answer``, a function of the request body, under the model string ``returned``.
+"""Fake judge transport with request snapshots (spec Part 11 §11.4.5: every fake records its inputs; REQ-D3-07;
+M1.8a; OpenAI only since M1.8c, Q-104). It lives beside the clients because nothing outside ``eval/`` may build a judge
+request (§11.3), and it calls nothing: it answers from ``answer``, a function of the request body, under the model
+string ``returned``.
 
 ``requests`` keeps every request body a fake received, Batch lines included, exactly as sent: the snapshot tests and
 the canary scans read it. ``FakeOpenAI`` keeps its files until deleted; ``fail_delete`` makes a deletion fail;
@@ -12,11 +13,11 @@ refused answer).
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-__all__ = ["FakeGemini", "FakeOpenAI"]
+__all__ = ["FakeOpenAI"]
 
 type Answer = Callable[[Mapping[str, Any]], Any]
 
@@ -109,26 +110,3 @@ class FakeOpenAI(_Recording):
             raise RuntimeError("the fake refuses to delete")
         self.files.pop(file_id)
         self.deleted.append(file_id)
-
-
-@dataclass
-class FakeGemini(_Recording):
-    returned: str = "gemini-4-carbon"
-
-    def generate(self, model: str, request: Mapping[str, Any]) -> dict[str, Any]:
-        self.requests.append({"model": model, **json.loads(json.dumps(request))})
-        return {
-            "model_version": self.returned,
-            "usage_metadata": {"prompt_token_count": 100, "candidates_token_count": 15, "thoughts_token_count": 5},
-            "candidates": [
-                {
-                    "finish_reason": "STOP",
-                    "content": {
-                        "parts": [{"text": self.text(request) if self.text else json.dumps(self.answer(request))}]
-                    },
-                }
-            ],
-        }
-
-    def batch_generate(self, model: str, requests: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-        return [self.generate(model, request) for request in requests]

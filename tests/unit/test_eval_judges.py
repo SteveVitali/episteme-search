@@ -1,5 +1,6 @@
 """The judge and labeler clients on fakes (spec Part 10 §10.8, §10.10, §10.14, §10.15; REQ-D3-07, REQ-D3-12,
-REQ-D3-26, REQ-F3-16; M1.8a AC-1, AC-3, AC-4, AC-6, AC-7). Tier 1: no network, no key, no real client.
+REQ-D3-26, REQ-F3-16; M1.8a AC-1, AC-3, AC-4, AC-6, AC-7; M1.8c AC-4, AC-5). Tier 1: no network, no key, no real
+client.
 
 Every session here gets a passing stand-in vendor record (``tests/support/eval_record.py``), its prices, a ledger and
 a calibration book in a temporary directory, and a fake transport from ``es_eval.fakes``.
@@ -7,6 +8,8 @@ a calibration book in a temporary directory, and a fake transport from ``es_eval
 
 from __future__ import annotations
 
+import json
+import re
 import sys
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -26,7 +29,7 @@ from es_eval.audit import (
     faithfulness_payload,
     relevance_payload,
 )
-from es_eval.fakes import FakeGemini, FakeOpenAI
+from es_eval.fakes import FakeOpenAI
 from es_eval.fingerprint import CalibrationBook, CalibrationRefusedError, JudgeChangedError, JudgeKey, Prompt
 from es_eval.judges import BatchDeletionError, BatchFailedError, open_session
 from es_eval.spend import PlannedCall, SpendLedger, SpendRefusedError
@@ -146,16 +149,70 @@ def test_the_drafter_runs_at_low_and_the_labelers_at_their_highest_level(env: En
     env.session("drafting", DRAFT, draft).judge(drafting_payload(DRAFT, []))
     sol = FakeOpenAI(returned="gpt-6.2-sol", answer=_grades)
     env.session("label-sol", LABEL, sol).judge(answer_label_payload(LABEL, QUERY, ANSWER, []))
-    carbon = FakeGemini(answer=_grades)
-    env.session("label-carbon", LABEL, carbon).judge(answer_label_payload(LABEL, QUERY, ANSWER, []))
+    astra = FakeOpenAI(returned="gpt-6.2-astra", answer=_grades)
+    env.session("label-astra", LABEL, astra).judge(answer_label_payload(LABEL, QUERY, ANSWER, []))
     assert draft.requests[0]["reasoning"] == {"effort": "low"} and draft.requests[0]["store"] is False
     assert sol.requests[0]["reasoning"] == {"effort": "xhigh"} and sol.requests[0]["store"] is False
-    (gemini,) = carbon.requests
-    assert gemini["model"] == "gemini-4-carbon"
-    assert gemini["config"]["response_json_schema"] == SCHEMA
-    assert gemini["config"]["response_mime_type"] == "application/json"
-    assert gemini["config"]["thinking_config"] == {"thinking_level": "XHIGH"}
-    assert gemini["config"]["system_instruction"] == LABEL.text
+    assert astra.requests[0]["reasoning"] == {"effort": "xhigh"} and astra.requests[0]["store"] is False
+
+
+def test_the_two_answer_labelers_are_distinct_openai_models_neither_the_judge_nor_claude() -> None:
+    """§10.8 "Roles", §10.10 (Q-104): Sol and Astra label answers, both on OpenAI; Terra judges and labels nothing."""
+    labelers = {name: role for name, role in judges.ROLES.items() if role.purpose is Purpose.ANSWER_LABEL}
+    assert set(labelers) == {"label-sol", "label-astra"}
+    assert {role.provider for role in labelers.values()} == {"openai"}
+    models = [role.model for role in labelers.values()]
+    assert len(set(models)) == 2 and judges.ROLES["faithfulness"].model not in models
+    assert not any(model.startswith("claude") for model in models)
+    assert all(role.calibrated for role in labelers.values())
+    assert not any(role.provider == "google" for role in judges.ROLES.values())
+
+
+def test_an_astra_batch_is_store_false_strict_at_its_recorded_effort_and_deletes_its_files(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M1.8c AC-4: Astra's labels go by Batch over /v1/responses, under a record that passes Astra (the stand-in)."""
+    fake = FakeOpenAI(returned="gpt-6.2-astra", answer=_grades)
+    uploaded: list[bytes] = []
+    upload = fake.upload_batch_input
+
+    def recording_upload(content: bytes) -> str:
+        uploaded.append(content)
+        return upload(content)
+
+    monkeypatch.setattr(fake, "upload_batch_input", recording_upload)
+    session = env.session("label-astra", LABEL, fake, plan=env.plan("label-astra", batch=True, line="11"))
+    calls = session.judge_batch([answer_label_payload(LABEL, QUERY, ANSWER, [])] * 2)
+    assert [c.model_returned for c in calls] == ["gpt-6.2-astra"] * 2 and all(c.batch for c in calls)
+    for request in fake.requests:
+        assert request["model"] == "gpt-6.2-astra" and request["store"] is False
+        assert request["reasoning"] == {"effort": judges.ROLES["label-astra"].efforts[0]} == {"effort": "xhigh"}
+        assert request["text"]["format"] == {"type": "json_schema", "name": "grades", "schema": SCHEMA, "strict": True}
+        assert request["instructions"] == LABEL.text
+    (content,) = uploaded
+    assert {line["url"] for line in map(json.loads, content.decode("utf-8").splitlines())} == {"/v1/responses"}
+    assert fake.files == {} and fake.deleted == ["file-in-1", "file-out-2"]
+    assert {(r.provider, r.model_requested, r.line, r.batch) for r in env.ledger.rows()} == {
+        ("openai", "gpt-6.2-astra", "11", True)
+    }
+
+
+def test_a_role_on_another_provider_is_refused_before_any_transport(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Q-104: every evaluation call is OpenAI's. A role naming Google (planted here) is refused by ``open_session``
+    before ``connect``, and by the request builder of a session made by hand."""
+    planted = judges.Role("label-google", "google", "gemini-x", ("xhigh",), Purpose.ANSWER_LABEL, calibrated=False)
+    monkeypatch.setitem(judges.ROLES, "label-google", planted)
+    with pytest.raises(ValueError, match="only OpenAI, not google"):
+        open_session(
+            run_id="r", role="label-google", prompt=LABEL, schema_name="s", schema=SCHEMA,
+            plan=PlannedCall("11", "google", "gemini-x", 10, 10), connect=env.connect(None), record=env.record,
+            book=env.book, ledger=env.ledger, prices=env.prices,
+        )  # fmt: skip
+    assert env.connected == 0
+    session = env.session("label-sol", LABEL, FakeOpenAI(returned="gpt-6.2-sol", answer=_grades))
+    session.role = planted
+    with pytest.raises(ValueError, match="only OpenAI, not google"):
+        session.request(answer_label_payload(LABEL, QUERY, ANSWER, []))
 
 
 def test_the_faithfulness_judge_may_be_tried_at_medium_and_nothing_else(env: Env) -> None:
@@ -233,16 +290,16 @@ def test_an_incomplete_answer_or_one_naming_no_model_is_a_failed_call(
 
 
 def test_reports_and_ledger_rows_carry_the_returned_model_strings(env: Env) -> None:
-    fake = FakeGemini(returned="gemini-4-carbon-001", answer=_grades)
-    session = env.session("label-carbon", LABEL, fake, plan=env.plan("label-carbon", batch=True, line="11"))
+    fake = FakeOpenAI(returned="gpt-6.2-astra-2026-11-20", answer=_grades)
+    session = env.session("label-astra", LABEL, fake, plan=env.plan("label-astra", batch=True, line="11"))
     session.judge_batch([answer_label_payload(LABEL, QUERY, ANSWER, [])] * 2)
     report = session.report()
-    assert report["model_requested"] == "gemini-4-carbon" and report["model_returned"] == ["gemini-4-carbon-001"]
+    assert report["model_requested"] == "gpt-6.2-astra" and report["model_returned"] == ["gpt-6.2-astra-2026-11-20"]
     assert report["prompt_version"] == "lab-1" and report["prompt_sha256"] == LABEL.sha256
-    assert (report["calls"], report["input_tokens"], report["output_tokens"]) == (2, 200, 40)  # thinking counted
+    assert (report["calls"], report["input_tokens"], report["output_tokens"]) == (2, 200, 40)
     rows = env.ledger.rows()
     assert {(r.model_requested, r.model_returned, r.priced_as) for r in rows} == {
-        ("gemini-4-carbon", "gemini-4-carbon-001", "gemini-4-carbon")
+        ("gpt-6.2-astra", "gpt-6.2-astra-2026-11-20", "gpt-6.2-astra")
     }
     assert Decimal(report["usd"]) == sum(Decimal(r.usd) for r in rows) > 0
 
@@ -327,17 +384,13 @@ def test_a_judge_or_labeler_without_a_passing_calibration_is_refused_before_any_
     assert env.connected == 1
 
 
-@pytest.mark.parametrize(("role", "prompt"), [("relevance", REL), ("label-carbon", LABEL)])
+@pytest.mark.parametrize(("role", "prompt"), [("relevance", REL), ("label-astra", LABEL)])
 def test_a_call_answered_by_another_model_string_stops_the_run_and_invalidates_the_record(
     env: Env, role: str, prompt: Prompt
 ) -> None:
     env.calibrate(role, prompt, "calibrated-snapshot")
-    if role == "relevance":
-        fake: Any = FakeOpenAI(returned="new-snapshot", answer=_grades)
-        payload = _rel()
-    else:
-        fake = FakeGemini(returned="new-snapshot", answer=_grades)
-        payload = answer_label_payload(LABEL, QUERY, ANSWER, [])
+    fake = FakeOpenAI(returned="new-snapshot", answer=_grades)
+    payload = _rel() if role == "relevance" else answer_label_payload(LABEL, QUERY, ANSWER, [])
     with pytest.raises(JudgeChangedError):
         env.session(role, prompt, fake, calibrated=False).judge(payload)
     assert [r.model_returned for r in env.ledger.rows()] == ["new-snapshot"]  # paid, so ledgered
@@ -365,24 +418,26 @@ def test_an_unrecorded_vendor_is_refused_before_any_client_is_built(env: Env, ch
     assert env.connected == 0
 
 
-def test_gemini_without_its_billed_project_is_refused_before_any_client_is_built(env: Env) -> None:
-    env.record["google"]["billing"] = "unrecorded"
-    with pytest.raises(VendorRefusedError, match="billing"):
-        env.session("label-carbon", LABEL, FakeGemini())
+def test_astra_pending_in_the_record_is_refused_before_any_client_is_built(env: Env) -> None:
+    """The committed record holds Astra ``pending`` until the operator confirms it (D-M1.8c-1): no Astra call."""
+    env.record["openai"]["models"]["gpt-6.2-astra"]["verdict"] = "pending"
+    with pytest.raises(VendorRefusedError, match=r"gpt-6\.2-astra: no recorded pass"):
+        env.session("label-astra", LABEL, FakeOpenAI(returned="gpt-6.2-astra"))
     assert env.connected == 0
 
 
 def test_an_estimate_past_the_stop_rule_is_refused_before_any_client_is_built(env: Env) -> None:
+    past = spend.CAP_USD - spend.HELD_RESERVE_USD - Decimal("0.25")  # past + 3.25 held leaves $0.25 under the cap
     env.ledger.path.write_text(
         '{"at": "2026-09-25T12:00:00Z", "batch": false, "input_tokens": 1, "line": "4", "model_requested": '
         '"gpt-6.1-terra", "model_returned": "gpt-6.1-terra", "output_tokens": 1, "priced_as": "gpt-6.1-terra", '
-        '"prompt_version": "faith-1", "provider": "openai", "run_id": "past", "usd": "16.00"}\n',
+        f'"prompt_version": "faith-1", "provider": "openai", "run_id": "past", "usd": "{past}"}}\n',
         encoding="utf-8",
-    )  # 16.00 + 3.25 held = 19.25: $0.25 of room
+    )
     # A drafting call at 4,000 input and 800 output tokens at the stand-in Luna price costs $0.0008.
     env.session("drafting", DRAFT, FakeOpenAI(), plan=env.plan("drafting", count=312))  # $0.2496
     assert env.connected == 1
-    with pytest.raises(SpendRefusedError, match=r"> \$19.50"):
+    with pytest.raises(SpendRefusedError, match=rf"> \${re.escape(str(spend.CAP_USD))}"):
         env.session("drafting", DRAFT, FakeOpenAI(), plan=env.plan("drafting", count=313))  # $0.2504
     assert env.connected == 1
     with pytest.raises(ValueError, match="all to openai/gpt-6-luna"):
@@ -394,11 +449,20 @@ def test_an_estimate_past_the_stop_rule_is_refused_before_any_client_is_built(en
 # AC-7: no real client in tests, and the SDKs stay under eval/
 
 
-@pytest.mark.parametrize("build", [judges.openai_transport, judges.gemini_transport])
-def test_no_real_client_is_built_in_test_mode(build: Callable[..., Any]) -> None:
-    environment = {"ES_EVAL_OPENAI_API_KEY": "k-eval", "ES_EVAL_GEMINI_API_KEY": "k-eval"}
+def test_no_real_client_is_built_in_test_mode() -> None:
+    environment = {"ES_EVAL_OPENAI_API_KEY": "k-eval"}
     with pytest.raises(RealClientRefusedError, match="ES_MODE=test"):
-        build(environment)
+        judges.openai_transport(environment)
     with pytest.raises(RealClientRefusedError, match="ES_MODE=drill"):
-        build(environment, mode_source={"ES_MODE": "drill"})
+        judges.openai_transport(environment, mode_source={"ES_MODE": "drill"})
     assert "openai" not in sys.modules and "google.genai" not in sys.modules
+
+
+def test_no_evaluation_module_exports_a_gemini_symbol() -> None:
+    """M1.8c AC-5: the Gemini transport, fake, key and model list are gone, not merely unused (Q-104)."""
+    from es_eval import fakes, keys
+
+    for module in (judges, vendors, fakes, keys):
+        names = [*getattr(module, "__all__", ()), *vars(module)]
+        assert not [n for n in names if "gemini" in n.lower() or "carbon" in n.lower()], module.__name__
+    assert not [name for name, role in judges.ROLES.items() if role.provider != "openai"]

@@ -368,15 +368,15 @@ REQ-D2-13,SHOULD,void,void,13_D2_capacity-cost.md,18_F3; Q-54,10,10.5,no committ
 REQ-D2-14,MUST,spec,live,13_D2_capacity-cost.md,,10,10.1,
 REQ-D3-01,MUST,M1,live,14_D3_quality-eval.md,,10,10.6,
 REQ-D3-02,MUST,M0,amended,18_F3_cost-and-evaluation.md,18_F3; Q-57,10,10.6,97 days per copy from fetch; transcripts included
-REQ-D3-03,MUST,M1,amended,18_F3_cost-and-evaluation.md,18_F3; Q-56,10,10.7,draft review by models
+REQ-D3-03,MUST,M1,amended,18_F3_cost-and-evaluation.md,18_F3; Q-56; Q-104,10,10.7,"draft review by models; Q-104: GA and GA-N drafts reviewed by Astra, not Carbon"
 REQ-D3-04,MUST,M0,amended,18_F3_cost-and-evaluation.md,18_F3,10,10.6,labeler vocabulary and banner
 REQ-D3-05,MUST,M0,live,14_D3_quality-eval.md,,10,10.7,
 REQ-D3-06,MUST,M1,amended,18_F3_cost-and-evaluation.md,18_F3,10,10.8,denied documents are unjudged
-REQ-D3-07,MUST,M1,amended,18_F3_cost-and-evaluation.md,18_F3; Q-70,10,10.8,"Luna, Terra, Carbon and Sol roles"
-REQ-D3-08,MUST,M0,amended,14_D3_quality-eval.md,18_F3 (REQ-F3-17),10,10.15,google-genai joins the import rule
+REQ-D3-07,MUST,M1,amended,18_F3_cost-and-evaluation.md,18_F3; Q-70; Q-104,10,10.8,"Luna, Terra, Carbon and Sol roles; Q-104: Sol and Astra label answers; no Gemini clause"
+REQ-D3-08,MUST,M0,amended,14_D3_quality-eval.md,18_F3 (REQ-F3-17); Q-104,10,10.15,google-genai joins the import rule; Q-104: openai only; google-genai in no dependency set
 REQ-D3-09,MUST,M1,amended,18_F3_cost-and-evaluation.md,18_F3; Q-64; S-132,10,10.8,"applies to labellers and sessions too; only ai_input = allow, relevance only"
 REQ-D3-10,MUST,M1,amended,18_F3_cost-and-evaluation.md,18_F3 D4,10,10.8,calibration against the Opus reference
-REQ-D3-11,MUST,M3,amended,18_F3_cost-and-evaluation.md,18_F3 D5,10,10.10,consensus labels plus perturbations
+REQ-D3-11,MUST,M3,amended,18_F3_cost-and-evaluation.md,18_F3 D5; Q-104,10,10.10,consensus labels plus perturbations; Q-104: two vendors become two labelers (Sol and Astra)
 REQ-D3-12,MUST,M1,amended,18_F3_cost-and-evaluation.md,18_F3,10,10.8,re-calibration uses stored reference labels
 REQ-D3-13,MUST,M3,amended,18_F3_cost-and-evaluation.md,18_F3 D4,10,10.9,corrected delta estimator
 REQ-D3-14,MUST,M1,amended,14_D3_quality-eval.md,Q-88,10,10.9,below 0.97 after the ladder not passable
@@ -391,9 +391,9 @@ REQ-D3-22,MUST,M1,live,14_D3_quality-eval.md,,10,10.12,
 REQ-D3-23,MUST,M3,live,14_D3_quality-eval.md,,10,10.12,
 REQ-D3-24,SHOULD,M1,live,14_D3_quality-eval.md,,10,10.12,
 REQ-D3-25,MUST,M4c,live,14_D3_quality-eval.md,,10,10.13,
-REQ-D3-26,MUST,M0,amended,14_D3_quality-eval.md,18_F3 D6; Q-70; 15_E1 section 5 item 7,10,10.14,new lines and cut order; the streamed launch runs use the product path as an API client
+REQ-D3-26,MUST,M0,amended,14_D3_quality-eval.md,18_F3 D6; Q-70; 15_E1 section 5 item 7; Q-104,10,10.14,new lines and cut order; the streamed launch runs use the product path as an API client; Q-104: OpenAI and Anthropic keys only; the cap is $19.50 + Δ = $22.52
 REQ-D3-27,MAY,M4c,amended,14_D3_quality-eval.md,18_F3; Q-81; Q-86,10,10.7,spot check by a labelling session; only before rung 3 is switched on; SHOULD to MAY
-REQ-D3-28,MUST,spec,amended,14_D3_quality-eval.md,18_F3 (REQ-F3-20),10,10.16,Google and the session path join the amendments
+REQ-D3-28,MUST,spec,amended,14_D3_quality-eval.md,18_F3 (REQ-F3-20); Q-104,10,10.16,Google and the session path join the amendments; Q-104: recipients without Google
 REQ-D3-29,SHOULD,M4c,amended,14_D3_quality-eval.md,O2,10,10.14,12_D1 F15 is the record until the trigger
 REQ-D3-30,MUST,M3,amended,14_D3_quality-eval.md,18_F3,10,10.14,"banner, agreement figures, corrected and uncorrected deltas"
 REQ-E1-01,MUST,spec,amended,15_E1_build-ladder.md,16_F1; O1,11,11.1,F ids join; void ids leave; REQ-B1-18 at M3
@@ -473,12 +473,12 @@ REQ-F3-09,MUST,M1,live,18_F3_cost-and-evaluation.md,,10,10.8,
 REQ-F3-10,MUST,M1,live,18_F3_cost-and-evaluation.md,,10,10.8,
 REQ-F3-11,MUST,M1,live,18_F3_cost-and-evaluation.md,,10,10.8,
 REQ-F3-12,MUST,M3,live,18_F3_cost-and-evaluation.md,,10,10.9,
-REQ-F3-13,MUST,M3,live,18_F3_cost-and-evaluation.md,,10,10.10,
-REQ-F3-14,MUST,M3,live,18_F3_cost-and-evaluation.md,,10,10.10,
+REQ-F3-13,MUST,M3,amended,18_F3_cost-and-evaluation.md,Q-104,10,10.10,"Q-104: two OpenAI models, Sol and Astra, label independently"
+REQ-F3-14,MUST,M3,amended,18_F3_cost-and-evaluation.md,Q-104,10,10.10,Q-104: Terra–Sol and Terra–Astra reported apart; shared-vendor flag withdrawn; the known limitation reported
 REQ-F3-15,MUST,M3,amended,18_F3_cost-and-evaluation.md,Q-80; Q-87,10,10.10,counted gates; miss rate reported
-REQ-F3-16,MUST,M1,live,18_F3_cost-and-evaluation.md,,10,10.15,
-REQ-F3-17,MUST,M0,live,18_F3_cost-and-evaluation.md,,10,10.15,
-REQ-F3-18,MUST,M3,live,18_F3_cost-and-evaluation.md,,10,10.14,
+REQ-F3-16,MUST,M1,amended,18_F3_cost-and-evaluation.md,Q-104,10,10.15,Q-104: Google is not called; the gate refuses it whatever the record says
+REQ-F3-17,MUST,M0,amended,18_F3_cost-and-evaluation.md,Q-104,10,10.15,Q-104: openai only; google-genai in no dependency set and refused by the import lint
+REQ-F3-18,MUST,M3,amended,18_F3_cost-and-evaluation.md,Q-104,10,10.14,"Q-104: the boundary test at the new cap, $22.52"
 REQ-F3-19,MUST,M1,live,18_F3_cost-and-evaluation.md,,10,10.8,
-REQ-F3-20,MUST,spec,live,18_F3_cost-and-evaluation.md,,10,10.16,
+REQ-F3-20,MUST,spec,amended,18_F3_cost-and-evaluation.md,Q-104,10,10.16,Q-104: recipients without Gemini
 REQ-F3-21,MUST,spec,live,18_F3_cost-and-evaluation.md,,10,10.16,

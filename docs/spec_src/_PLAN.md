@@ -539,7 +539,7 @@ The register now lives in Appendix B (`90_appendices.md`), which carries it on t
 | S-99 | Hand labelling (14_D3) or models | Q-56, Q-70, Q-71 and 18_F3 D4–D6. Reports say "model-labelled, not human-validated". |
 | S-100 | Fallback A on judge failure | Replaced by Opus labelling the gate unions (REQ-F3-11). |
 | S-101 | Evaluation key on the VM: 14_D3 D12–D13 against 12_D1 D9 and REQ-D3-26 | R6's 30 streamed Asks and the latency bench call the deployed service as an API client, before opening; the harness holds no product key. The spend (about $1.2) is ledgered under Q-27. Batch parts run on the build machine with the evaluation key. `llm_day` starts near $1.00, so the streamed Asks may take two days (O1 on the pacing). |
-| S-102 | Import rule: `openai` only | `openai` and `google-genai` only under `eval/` (REQ-F3-17). |
+| S-102 | Import rule: `openai` only | `openai` and `google-genai` only under `eval/` (REQ-F3-17). Superseded by Q-104: `openai` only. |
 | S-103 | Opt-out date key: `voyage_optout_recorded_at` (12_D1, 15_E1 I-4) or `voyage_training_opt_out_at` (08_C3, 17_F2) | `voyage_training_opt_out_at`. |
 | S-104 | Id pattern lacks F1 to F3 | `REQ-(A[1-3]\|B[12]\|C[1-6]\|D[1-3]\|E1\|F[1-3])-[0-9]{2}`. |
 | S-105 | Gates quote 14_D3 thresholds | 15_E1 D12 as amended by 18_F3 D7; the operator approves the thresholds at ratification (Q-58). "Rulings taken here" keeps only Q-53's condition. |

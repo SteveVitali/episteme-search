@@ -113,3 +113,5 @@ layer, the payload audit, the gate and the fingerprint record format.
 A vendor changes its API shape (Responses, Batch files, Gemini batches) or a returned-model convention; M4c names
 a workflow that needs a cloud credential (add it to `CLOUD_CREDENTIAL_WORKFLOWS`, never `ci.yml`); §10.8 or §10.10
 changes which roles need calibration; or evaluation needs an input kind outside §10.15's list.
+
+Superseded in part by ADR-027 (2026-12-08)

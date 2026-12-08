@@ -3,7 +3,7 @@
 This part fixes the order of the build, how each step is proved, what only the operator can do, the three gates, and
 what happens after launch when a limit is reached. Base note: 15_E1, amended by 16_F1 (D1, D9 to D12), 17_F2 (F1) and
 18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70, Q-71, Q-76 to Q-83, Q-86
-to Q-88, Q-93 and, after ratification, Q-97 to Q-103. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
+to Q-88, Q-93 and, after ratification, Q-97 to Q-104. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
 
 **Owned here:** the stages, the seams, the repository layout with its import and clock rules, the test layers, fixture
 classes and fakes, the contract-test and canary rules, the CI jobs, migration ownership, the HUMAN rows, GATE-G1 to
@@ -346,7 +346,7 @@ The tree doubles as the spec's integration anchors; a ticket confirms them at bu
 | Rule | Detail | Checked by |
 |---|---|---|
 | Anthropic | only `es/llm` imports `anthropic` (evaluation reaches Claude through it) | import lint |
-| Evaluation vendors | `openai` and `google-genai` are imported only under `eval/` (S-102; Part 10 §10.15) | import lint; image test |
+| Evaluation vendors | `openai` is imported only under `eval/`, and `google-genai` nowhere (S-102, Q-104; Part 10 §10.15) | import lint; image test |
 | Ingest | `es/ingest` imports neither `warcio` nor `lxml` (Part 03 §3.12) | import lint |
 | Clock | only `es/clock.py` reads the wall clock. Code receives a clock object, so tests can set it | clock lint |
 | Database time | predicates use the transaction clock (Part 03 §3.4, §3.5). Tests age rows; they do not move the database clock (O1). Evaluation databases follow Part 10 §10.6 | review |
@@ -364,7 +364,7 @@ imported under 3.14.10.
 | Set | Pins that were resolved |
 |---|---|
 | product | fastapi 0.165.0, uvicorn 0.55.0, uvloop 0.23.0, pydantic 2.14.4, psycopg 3.3.9 (binary), psycopg-pool 3.3.3, httpx 0.29.0, anthropic 2.16.0, voyageai 0.6.0, trafilatura 2.0.0, warcio 1.8.2, lxml 6.2.1, py3langid 0.4.0, tldextract 5.4.0, mcp 2.3.0, jsonschema 4.26.0 |
-| eval | openai 3.61.0, bm25s 0.3.17, tiktoken 0.14.0; `google-genai` joined later and its 3.14 wheel is unchecked |
+| eval | openai 3.61.0, bm25s 0.3.17, tiktoken 0.14.0; `google-genai` left the set under Q-104 |
 | ops | pulumi 3.278.0, pulumi-gcp 10.5.0, functions-framework 3.10.2 |
 | dev | pytest 9.2.0, hypothesis 6.170.27, ruff 0.17.6, mypy 2.4.1, trustme 1.2.1 |
 
@@ -571,7 +571,7 @@ the claim: never a failure, never an invented pass. M1.9 without H3, for example
 |---|---|---|---|---|
 | H2 | the repository under the operator's own account, which alone may write to it; branch protection requiring `test`; no Actions spending increase. Two steps (Q-98): first the repository, the protection of `main` and the spending setting; then, after M0.1's first CI run, `test` added as the required check, because GitHub offers a check for branch protection only once it has run. The second step is done before the first pull request lands | HP-10; Q-47, Q-59, Q-77, Q-98 | M0.1 (first step); the first landing on `main` (second step) | M0 entry; the second step after M0.1's first CI run |
 | H3 | Voyage: payment method; training on API data switched off, its date written to `voyage_training_opt_out_at` of the evaluation database; the one Voyage project, which serves evaluation and production alike (Q-100), with the limits of Part 09 §9.2; its evaluation key in the local environment file | HP-8; Q-41, Q-100 | M1.9 (first Voyage call); GATE-G1; GATE-G3 | before M1.9 |
-| H4 | evaluation keys in the local environment file only: OpenAI (judge and Sol) and Gemini (Carbon, on a billed project, no Contributor tier). Each vendor's terms re-read and the pass recorded (Part 10 §10.15); `store: false` and batch deletion confirmed | Q-64, Q-70 | M1.9; GATE-G1 | before M1.9 |
+| H4 | the evaluation key in the local environment file only: OpenAI (judge, Sol and Astra). Its terms re-read and the pass recorded (Part 10 §10.15); `store: false` and batch deletion confirmed | Q-64, Q-70, Q-104 | M1.9; GATE-G1 | before M1.9 |
 | H5 | Opus reference labeling: the account's model-improvement setting is off (or the account is Team or Enterprise), with the date in the marker, and no Anthropic API key is in the environment; the operator starts the sessions with one loop command (Part 10 §10.8). About 10 min of attention and some hours unattended, and a second sitting at least a day later for the retest; $0 API (assumed) | Q-56, Q-71 | M1.9's second pass; GATE-G1 | during M1.9 |
 | H6 | an evaluation Anthropic key in a workspace separate from the product's, local environment file only | Q-27 | M3.9; GATE-G2; M4c.7 (R6) | before M3.9 |
 | H7 | settle about 40 answer-label disagreements (17 to 83), about 40 min (assumed, Part 10 §10.10) | Q-56 | M3.9's second pass; GATE-G2 | during M3.9 |
@@ -849,7 +849,7 @@ None: no id of this part is void.
 
 | Item | State | Resolved at |
 |---|---|---|
-| A CPython 3.14 binary wheel for `google-genai` | unchecked: it joined the evaluation set after 15_E1 F3 | M0.1; without one, the ticket stops and reports before M0.9 needs it |
+| A CPython 3.14 binary wheel for `google-genai` | void (Q-104): the package left the evaluation set | — |
 | Clone and drop times with the final 0001, on a CI runner | measured on a laptop with an earlier schema | M0.2 |
 | CI minutes: run counts and job lengths | derived and assumed | the first build month, by the minutes report |
 | Ticket count at `balanced` and `coarse` | estimate | decomposition |

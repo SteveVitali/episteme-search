@@ -73,7 +73,11 @@ def test_anthropic_row(tmp_path: Path, path: str, source: str, hit: bool) -> Non
         ("es/search/z.py", "from google.genai import types\n", True),
         ("tests/unit/test_x.py", "import openai\n", True),
         ("ops/capper/main.py", "from openai import OpenAI\n", True),
-        ("eval/es_eval/judges/openai_judge.py", "import openai\nfrom google import genai\n", False),
+        ("eval/es_eval/judges/openai_judge.py", "import openai\n", False),
+        # Google's SDK is refused everywhere, eval/ included (Q-104): one rule id, two checks.
+        ("eval/es_eval/judges/gemini_judge.py", "from google import genai\n", True),
+        ("eval/es_eval/x.py", "import google.generativeai as genai\n", True),
+        ("tests/unit/test_y.py", 'importlib.import_module("google.genai")\n', True),
         ("es/vendors/x.py", "from google import auth\n", False),
         ("es/vendors/y.py", "import openai_compat_shim\n", False),
     ],
