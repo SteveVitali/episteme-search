@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from es_eval.audit import (
+    JUDGE_WORDS,
     AuditedPayload,
     AuthoredItem,
     DocumentView,
@@ -241,6 +242,7 @@ def draft(
     *,
     style: str | None = None,
     forbidden: Iterable[str] = (),
+    words: int = JUDGE_WORDS,
 ) -> list[Draft]:
     """One drafting call an anchor (its view read through ``es_eval.audit.read_documents``); a failed call drafts
     nothing for that anchor. With ``style`` (the session's prompt asks for one GS-T style), a draft in another style is
@@ -249,7 +251,7 @@ def draft(
     banned = tuple(forbidden)
     drafts: list[Draft] = []
     for anchor, split, view in anchors:
-        call = session.judge(drafting_payload(session.prompt, [view], forbidden=banned))
+        call = session.judge(drafting_payload(session.prompt, [view], forbidden=banned, words=words))
         if call is None or (style is not None and call.output.get("style") != style):
             continue
         labeler = f"{DRAFTER}@{session.prompt.version}"

@@ -2,23 +2,32 @@
 
 Anchors are LLM-eligible documents of a local, state or national outlet published inside S1's days, read at the
 watermark; their topic comes from the URL's section. Drafts are written as a golden file at stage ``draft`` that the
-validator accepts and that pass 2 reads back into the same drafts. The determinism check runs a query through the
-product's pipeline twice. Synthetic text (I-6); fakes only.
+validator accepts and that pass 2 reads back into the same drafts; drafting writes after every paid call, drops a draft
+that copies its anchor and resumes without paying twice. The determinism check runs a query through two pipelines and
+fails on a different order, a fallback mode or a moved watermark. Synthetic text (I-6); fakes only.
 """
 
 from __future__ import annotations
 
+import json
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import psycopg
 import pytest
-from es_eval import golden, searcheval
-from es_eval.drafting import Anchor, Draft, draft_id
+from es_eval import golden, searcheval, spend, vendors
+from es_eval.audit import DEEP_DETAIL_WORDS, Purpose, read_documents
+from es_eval.drafting import DRAFT_SCHEMAS, Anchor, Draft, draft_id, kept_items
+from es_eval.fakes import FakeOpenAI
+from es_eval.fingerprint import Prompt
+from es_eval.judges import open_session
+from es_eval.spend import PlannedCall, SpendLedger
 
 from tests.db import rows as db_rows
 from tests.db.search_rows import Doc, outlet, store
+from tests.support.eval_record import write_passing_record
 from tests.support.search import as_api, search_services
 
 type Conn = psycopg.Connection[Any]
@@ -36,6 +45,8 @@ FILLER = "The council met on Tuesday and spoke with residents for about an hour 
         ("river.example/x/a-story", "topic:none"),  # a one-letter section is no topic
         ("river.example/Local-News/a-story", "topic:local-news"),
         ("river.example/news_/a-story", "topic:none"),
+        ("river.example/en/politics/a-story/amp", "topic:politics"),  # language and page-kind segments skipped
+        ("river.example/a-story/print", "topic:none"),  # the slug is never the topic
     ],
 )
 def test_a_topic_is_the_first_worded_section_of_the_url(url_key: str, topic: str) -> None:
@@ -96,18 +107,19 @@ def test_drafts_are_a_valid_draft_golden_file_and_read_back(tmp_path: Path) -> N
     items = searcheval.draft_items(drafts, first, "2026-12-08T12:00:00Z")
     assert [item["item_id"] for item in items] == sorted(d.draft_id for d in drafts)
     items_by_id = {item["item_id"]: item for item in items}
-    assert (
-        items_by_id[drafts[0].draft_id]["as_of"] == (first + timedelta(days=drafts[0].anchor.day - 1)).isoformat()
-    )  # not a date: anchor's
+    anchor_date = first + timedelta(days=drafts[0].anchor.day - 1)
+    assert items_by_id[drafts[0].draft_id]["as_of"] == anchor_date.isoformat()  # not a date: the anchor's
     assert items_by_id[drafts[0].draft_id]["tags"] == ["local", "style:keyword", "time-sensitive", "topic:t0"]
     header = searcheval.golden_header("GS-T", "draft", "0" * 64, first, labelled=True)
     path = tmp_path / "gs-t.jsonl"
     searcheval.write_golden(path, header, items)
     assert golden.validate_file(path) == []
     back = searcheval.drafts_from_items(golden.read_golden_file(path).items, first)
-    assert sorted((d.draft_id, d.anchor, d.split, d.output["query"], d.output["style"], d.labeler) for d in back) == (
-        sorted((d.draft_id, d.anchor, d.split, d.output["query"], d.output["style"], d.labeler) for d in drafts)
-    )
+    reviews = {d.draft_id: {"verdict": "accept"} for d in drafts}
+    stamp = "2026-12-09T00:00:00Z"
+    fixed = [replace(d, output={**d.output, "as_of": items_by_id[d.draft_id]["as_of"]}) for d in drafts]
+    by_id = lambda items: sorted(items, key=lambda item: item["item_id"])  # noqa: E731
+    assert by_id(kept_items(back, reviews, first, stamp)) == by_id(kept_items(fixed, reviews, first, stamp))
     unlabelled = searcheval.golden_header("GS-T", "draft", "0" * 64, first, labelled=False)
     searcheval.write_golden(path, unlabelled, items)
     assert any(p.rule == "banner" for p in golden.validate_file(path))  # model labels carry the banner
@@ -120,8 +132,127 @@ def test_two_runs_of_a_query_give_identical_ranked_ids(db: Any, conn: Conn) -> N
     store(conn, source, [Doc(f"Bridge repairs {n}", when[0], f"bridge {FILLER} {n}") for n in range(5)])
     services = search_services(db.dsn)
 
-    def factory(_connections: Any, _settings: Any) -> Any:
+    seen: list[bool] = []
+
+    def factory(_connections: Any, settings: Any) -> Any:
+        seen.append(settings.rerank.rerank_enabled)
         return services.pipeline
 
     result = searcheval.determinism(as_api(db.dsn), ["bridge repairs"], factory, mode="lexical", rerank=False)
-    assert result.holds and result.queries == 1 and result.served == {"lexical": 2}
+    assert result.holds and result.queries == 1 and result.served == {"lexical": 2} and len(result.watermarks) == 1
+    assert seen == [False, False]  # a pipeline for each run, with the rerank switch asked for
+    searcheval.determinism(as_api(db.dsn), ["bridge repairs"], factory, mode="lexical", rerank=True)
+    assert seen[2:] == [True, True]
+
+    class Shifting:  # a pipeline whose second run ranks otherwise
+        def __init__(self, n: int) -> None:
+            self.n = n
+
+        async def search(self, request: Any) -> Any:
+            result = await services.pipeline.search(request)
+            return replace(result, items=result.items[::-1] if self.n else result.items)
+
+    made: list[int] = []
+
+    def shifting(_connections: Any, _settings: Any) -> Any:
+        made.append(len(made))
+        return Shifting(made[-1])
+
+    differs = searcheval.determinism(as_api(db.dsn), ["bridge repairs"], shifting, mode="lexical", rerank=False)
+    assert differs.identical == 0 and not differs.holds
+    fallback = searcheval.Determinism("hybrid", False, 1, 1, {"lexical": 2}, {}, 0, (5,))
+    assert not fallback.holds  # served in another mode: no evidence for this one
+    assert not searcheval.Determinism("lexical", False, 1, 1, {"lexical": 2}, {}, 0, (5, 6)).holds
+
+
+class _View:
+    def __init__(self, headline: str, description: str, body: str) -> None:
+        self.headline, self.description, self.body = headline, description, body
+
+
+def test_a_draft_that_copies_its_anchor_is_caught() -> None:
+    view = _View("County opens the new river bridge", "A short description of the opening.", FILLER)
+    assert searcheval.copies_anchor({"query": "county opens the new river bridge", "narrative": "n"}, view)
+    assert searcheval.copies_anchor(
+        {"query": "bridge", "narrative": "spoke with residents for about an hour about the bridge"}, view
+    )  # eight words of the body in a row
+    assert not searcheval.copies_anchor({"query": "river bridge opening", "narrative": "Relevant: the opening."}, view)
+    assert not searcheval.copies_anchor(  # a run that only spans the headline and the description is no copy
+        {"query": "x", "narrative": "the new river bridge a short description of"}, view
+    )
+
+
+def test_drafting_persists_every_call_drops_copies_and_resumes(conn: Conn, tmp_path: Path) -> None:
+    first = (datetime.now(UTC) - timedelta(days=5)).date()
+    inside = datetime.combine(first, datetime.min.time(), UTC) + timedelta(days=1)
+    source = outlet(conn, "river.example")
+    names = ["a", "b", "c"]
+    ids = dict(zip(names, store(conn, source, [
+        Doc(f"Story {n} about the county budget vote", inside, f"{n} {FILLER}", url_key=f"river.example/news/{n}")
+        for n in names
+    ]), strict=True))  # fmt: skip
+    row = conn.execute("SELECT max(ingest_seq) FROM documents").fetchone()
+    assert row is not None
+    views = read_documents(conn, list(ids.values()), int(row[0]), Purpose.DRAFTING)
+    by_key = {f"river.example/news/{n}": views[ids[n]] for n in names}
+    planned = [(Anchor(f"river.example/news/{n}", "river.example", "national", 2, "topic:news"), "dev", "keyword")
+               for n in names]  # fmt: skip
+
+    def answer(body: Any) -> dict[str, Any]:
+        query = "story b about the county budget vote" if "[document" in body["input"] and " b The" in body["input"] \
+            else "county budget vote"  # fmt: skip
+        return {"query": query, "narrative": "Relevant: the vote.", "as_of": first.isoformat(), "style": "keyword",
+                "tags": ["local"]}  # fmt: skip
+
+    record = write_passing_record(tmp_path)
+    fake = FakeOpenAI(returned="gpt-6-luna", answer=answer)
+    opened: list[int] = []
+
+    def open_style(style: str, n: int) -> Any:
+        opened.append(n)
+        return open_session(
+            run_id=f"t-{style}", role="drafting", prompt=Prompt("draft-gs-t-keyword-1", "Draft."),
+            schema_name="d", schema=DRAFT_SCHEMAS["GS-T"],
+            plan=PlannedCall("1", "openai", "gpt-6-luna", 8_000, 4_000, count=n), connect=lambda: fake,
+            record=vendors.load_record(record), ledger=SpendLedger(tmp_path / "ledger.jsonl"),
+            prices=spend.read_prices(record),
+        )  # fmt: skip
+
+    header = searcheval.golden_header("GS-T", "draft", "0" * 64, first, labelled=False)
+    out, report = tmp_path / "gs-t.jsonl", tmp_path / "report.json"
+    kwargs: dict[str, Any] = {"out": out, "report": report, "header": header, "first_day": first,
+                              "now": lambda: "2026-12-08T12:00:00Z", "words": DEEP_DETAIL_WORDS}  # fmt: skip
+    run = searcheval.draft_gs_t(planned, by_key, open_style, **kwargs)
+    assert sorted(run.drafts) == sorted(draft_id("GS-T", a) for a, _s, _t in planned if a.url_key[-1] != "b")
+    assert run.copied == [draft_id("GS-T", planned[1][0])]  # the headline copy is dropped, never written
+    assert "story b about" not in out.read_text(encoding="utf-8").lower()
+    assert opened == [3] and len(json.loads(report.read_text(encoding="utf-8"))["sessions"]) == 1
+    calls = len(fake.requests)
+    again = searcheval.draft_gs_t(planned, by_key, open_style, **{**kwargs, "now": lambda: "2026-12-09T00:00:00Z"})
+    assert len(fake.requests) == calls and opened == [3]  # nothing left to draft: no session, no call
+    assert {item["labelled_at"] for item in golden.read_golden_file(out).items} == {"2026-12-08T12:00:00Z"}
+    assert sorted(again.drafts) == sorted(run.drafts)
+
+    out.unlink()
+    report.unlink()
+    failing = FakeOpenAI(returned="gpt-6-luna", answer=answer)
+    failing_calls: list[int] = []
+    written: list[int] = []
+
+    def create(body: Any) -> Any:  # the second call fails at the vendor's end
+        failing_calls.append(1)
+        if len(failing_calls) == 2:  # the first draft is on disk before the next call, not only after a failure
+            written.append(len(golden.read_golden_file(out).items))
+            raise RuntimeError("connection reset")
+        return FakeOpenAI.create_response(failing, body)
+
+    failing.create_response = create  # type: ignore[method-assign]
+    fake = failing
+    with pytest.raises(RuntimeError, match="connection reset"):
+        searcheval.draft_gs_t(planned, by_key, open_style, **kwargs)
+    assert written == [1] and len(golden.read_golden_file(out).items) == 1  # the paid draft was never at risk
+    assert len(json.loads(report.read_text(encoding="utf-8"))["sessions"]) == 1
+    with pytest.raises(ValueError, match="another snapshot"):
+        searcheval.draft_gs_t(
+            planned, by_key, open_style, **{**kwargs, "header": {**header, "manifest_sha256": "1" * 64}}
+        )

@@ -20,7 +20,7 @@ import psycopg
 from es.clock import Clock
 from es.extract.service import DEFAULT_SOCKET
 from es_eval import drafting, golden, judges, reference, s1, searcheval, store
-from es_eval.audit import Purpose, read_documents
+from es_eval.audit import DEEP_DETAIL_WORDS, Purpose, read_documents
 from es_eval.fingerprint import Prompt
 from es_eval.keys import read_environment_file
 from es_eval.s1 import Pins
@@ -30,9 +30,9 @@ __all__ = ["add_commands", "command"]
 
 REPO = Path(__file__).resolve().parents[2]
 MANIFEST = REPO / "eval" / "manifests" / "s1.jsonl"
-# A drafting call's worst case (the stop rule prices it): the prompt and one 600-word judge view, and the strict JSON
+# A drafting call's worst case (the stop rule prices it): the prompt and one 2,000-word view, and the strict JSON
 # answer with Luna's low-effort reasoning (§10.14 line 1).
-DRAFT_MAX_INPUT = 6_000
+DRAFT_MAX_INPUT = 8_000
 DRAFT_MAX_OUTPUT = 4_000
 
 
@@ -203,37 +203,32 @@ def _draft(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -
         candidates, ids = searcheval.anchor_candidates(conn, first_day, watermark)
         drawn = drafting.draw_anchors(candidates, "GS-T", seed=args.seed, n=drafting.drafts_needed("GS-T"))
         planned = drafting.assign_styles(drawn, seed=args.seed)
-        views = read_documents(conn, [ids[a.url_key] for a, _s, _t in planned], watermark, Purpose.DRAFTING)
-    done = {}
-    if args.out.exists():
-        done = {d.draft_id: d for d in searcheval.drafts_from_items(golden.read_golden_file(args.out).items, first_day)}
-    reports = []
-    for style in searcheval.GS_T_STYLES:
-        todo = [(a, split, views[ids[a.url_key]]) for a, split, st in planned
-                if st == style and drafting.draft_id("GS-T", a) not in done]  # fmt: skip
-        if not todo:
-            continue
+        read = read_documents(conn, [ids[a.url_key] for a, _s, _t in planned], watermark, Purpose.DRAFTING)
+    views = {a.url_key: read[ids[a.url_key]] for a, _s, _t in planned}
+
+    def open_style_session(style: str, n: int) -> judges.JudgeSession:
         version = searcheval.DRAFT_PROMPTS[style]
         prompt = Prompt(version, (searcheval.PROMPTS / f"{version}.md").read_text(encoding="utf-8"))
-        plan = PlannedCall("1", "openai", "gpt-6-luna", DRAFT_MAX_INPUT, DRAFT_MAX_OUTPUT, count=len(todo))
-        session = judges.open_session(
+        return judges.open_session(
             run_id=f"m1.9-draft-gs-t-{style}", role="drafting", prompt=prompt, schema_name="gs_t_draft",
-            schema=drafting.DRAFT_SCHEMAS["GS-T"], plan=plan, connect=lambda: judges.openai_transport(environment),
-            watermark=watermark, clock=clock,
+            schema=drafting.DRAFT_SCHEMAS["GS-T"],
+            plan=PlannedCall("1", "openai", "gpt-6-luna", DRAFT_MAX_INPUT, DRAFT_MAX_OUTPUT, count=n),
+            connect=lambda: judges.openai_transport(environment), watermark=watermark, clock=clock,
         )  # fmt: skip
-        for d in drafting.draft(session, "GS-T", todo, style=style):
-            done[d.draft_id] = d
-        reports.append({**session.report(), "style": style, "anchors": len(todo)})
-        stamp = clock.now().strftime("%Y-%m-%dT%H:%M:%SZ")
-        items = searcheval.draft_items(list(done.values()), first_day, stamp)
-        header = searcheval.golden_header("GS-T", "draft", digest, first_day, labelled=True)
-        searcheval.write_golden(args.out, header, items)
-        print(f"draft: {style}: {len(session.calls)} drafted, {len(session.failed)} failed; {len(done)} in all")
-    args.report.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(json.dumps({"set": "GS-T", "seed": args.seed, "drawn": len(planned), "drafts": len(done),
-                                       "watermark": watermark, "sessions": reports}, indent=1, sort_keys=True) + "\n",
-                           encoding="utf-8")  # fmt: skip
-    return 0
+
+    header = searcheval.golden_header("GS-T", "draft", digest, first_day, labelled=False)
+    extra = {"set": "GS-T", "seed": args.seed, "candidates": len(candidates), "drawn": len(planned),
+             "watermark": watermark, "manifest_sha256": digest, "words": DEEP_DETAIL_WORDS}  # fmt: skip
+    run = searcheval.draft_gs_t(
+        planned, views, open_style_session, out=args.out, report=args.report, header=header, first_day=first_day,
+        now=lambda: clock.now().strftime("%Y-%m-%dT%H:%M:%SZ"), words=DEEP_DETAIL_WORDS, extra=extra,
+    )  # fmt: skip
+    problems = golden.validate_file(args.out)
+    print(f"draft: {len(run.drafts)} kept of {len(planned)} drawn, {len(run.copied)} dropped for copying the anchor; "
+          f"validator: {len(problems)} problem(s)")  # fmt: skip
+    for problem in problems:
+        print(f"draft: {problem}")
+    return 1 if problems else 0
 
 
 def _review(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no cover -- reads S1: M1.9's run
@@ -262,6 +257,8 @@ def _determinism(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no 
     environment = read_environment_file(args.env_file)
     with psycopg.connect(args.dsn) as conn:
         queries = searcheval.headline_sample(conn, watermark, args.n, args.seed)
+        opt_out = conn.execute("SELECT value #>> '{}' FROM policy_config WHERE key = 'voyage_training_opt_out_at'")
+        opt_out_at = (opt_out.fetchone() or [None])[0]
 
     def factory(connections: Any, settings: Any) -> Any:
         gate = OptOutGate()
@@ -272,13 +269,16 @@ def _determinism(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no 
     runs = [searcheval.determinism(args.dsn_api, queries, factory, mode=mode, rerank=rerank)
             for mode, rerank in (("lexical", False), ("hybrid", False), ("hybrid", True))]  # fmt: skip
     report = {"snapshot": "S1", "manifest_sha256": digest, "watermark": watermark, "seed": args.seed,
+              "voyage_training_opt_out_at": opt_out_at,
               "queries": len(queries), "query_source": "S1 headlines, seeded, read at run time (not stored)",
               "runs": [{**r.__dict__, "holds": r.holds} for r in runs]}  # fmt: skip
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=1, sort_keys=True, default=dict) + "\n", encoding="utf-8")
     for r in runs:
         print(f"determinism: {r.mode} rerank={r.rerank}: {r.identical} of {r.queries} identical; served {r.served}")
-    return 0 if all(r.holds for r in runs[:2]) else 1
+    at_s1 = all(r.watermarks == (watermark,) for r in runs)
+    print(f"determinism: every run at S1's watermark {watermark}: {at_s1}")
+    return 0 if at_s1 and all(r.holds for r in runs[:2]) else 1
 
 
 RUN_STEPS: dict[str, Callable[[argparse.Namespace, Clock], int]] = {
