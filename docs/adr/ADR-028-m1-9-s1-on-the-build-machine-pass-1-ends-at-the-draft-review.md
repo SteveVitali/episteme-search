@@ -47,11 +47,19 @@ that the 25% topic cap reads (S1 stores none), and which labeler a label made by
 7. **GS-K's labeler is the operator's question.** §10.7's `labeler` vocabulary (`judge`, `reference`, `consensus`,
    `operator` with a settlement) has no kind for labels made by construction (GS-K: the anchor and its syndication
    group). GS-K is not committed until the operator rules (a deferral names it); no label is recorded as an operator's.
-8. **Authored prompts** are committed under `eval/prompts/`: one GS-T drafting prompt a style
+8. **Drafting.** The drafter sees the 2,000-word judge view (§10.8's deep-detail length; the 600-word view cannot show
+   whether a fact sits past the first 400 words, and GS-T needs 20 deep-detail items). A draft whose query or narrative
+   holds its anchor's headline, or 8 consecutive words of its headline, description or body, is dropped before it is
+   written (§10.6 "No headline is committed"; `text` and `narrative` are exempt from the prose lint). The draft file
+   and the run report are written after every paid call; a rerun drafts only what is missing, on the same manifest.
+9. **Authored prompts** are committed under `eval/prompts/`: one GS-T drafting prompt a style
    (`draft-gs-t-<style>-1`, "one drafting session per style asks for it") and the Opus review prompt `review-gs-t-1`.
-9. **The determinism check** (REQ-D3-01, "two runs give identical ranked ids") runs a seeded sample of S1 headlines,
-   read at run time and never stored, through the product's pipeline twice in `lexical`, `hybrid` and `hybrid` with
-   rerank; the first two must be identical, the third is reported (rerank scores come from Voyage at call time).
+10. **The determinism check** (REQ-D3-01, "two runs give identical ranked ids") runs a seeded sample of S1 headlines,
+    read at run time and never stored, through the product's pipeline twice in `lexical`, `hybrid` and `hybrid` with
+    rerank; the first two must be identical, the third is reported (rerank scores come from Voyage at call time). The
+    sample holds LLM-eligible headlines only (a denied document's headline is never sent to Voyage), each run builds
+    its own pipeline (so both embed the query), and a run counts only when served in the mode asked for at S1's
+    watermark.
 
 ## Consequences
 - S1 is the product's own pipeline at the pin, on the build machine, as §10.6 and §11.4.6 require; the extract
