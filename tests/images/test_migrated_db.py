@@ -47,7 +47,12 @@ def test_0002_made_the_application_roles_and_they_connect_without_ddl(image_db: 
         "SELECT s.setconfig FROM pg_db_role_setting s JOIN pg_roles r ON r.oid = s.setrole WHERE r.rolname = 'es_api'"
     ).fetchone()
     assert settings is not None
-    assert set(cast(list[str], settings[0])) == {"work_mem=64MB", "max_parallel_workers_per_gather=1", "jit=off"}
+    assert set(cast(list[str], settings[0])) == {  # 0002's three, and 0003's statement timeout (Part 03 §3.1.1)
+        "work_mem=64MB",
+        "max_parallel_workers_per_gather=1",
+        "jit=off",
+        "statement_timeout=5s",
+    }
     for role in ("es_api", "es_worker"):
         with psycopg.connect(make_conninfo(db_dsn, user=role), autocommit=True, connect_timeout=10) as conn:
             assert conn.execute("SELECT current_user, count(*) >= 0 FROM api_keys").fetchone() == (role, True)

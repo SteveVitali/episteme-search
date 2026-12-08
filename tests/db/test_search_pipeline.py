@@ -22,6 +22,7 @@ from uuid import UUID
 
 import psycopg
 import pytest
+from psycopg.conninfo import make_conninfo
 from psycopg_pool import AsyncConnectionPool
 
 from es.clock import FakeClock
@@ -150,9 +151,11 @@ async def pipeline(
     rerank_settings: RerankSettings | None = None,
     wrap: Callable[[Connections], Connections] | None = None,
     line_closed: Callable[[], bool] = lambda: False,
+    options: str | None = None,
 ) -> AsyncIterator[SearchPipeline]:
+    dsn = db.dsn_as("es_api") if options is None else make_conninfo(db.dsn_as("es_api"), options=options)
     pool: AsyncConnectionPool[Any] = AsyncConnectionPool(
-        db.dsn_as("es_api"), min_size=size, max_size=size, open=False, kwargs={"autocommit": True}
+        dsn, min_size=size, max_size=size, open=False, kwargs={"autocommit": True}
     )
     await pool.open(wait=True)
     try:
@@ -765,3 +768,102 @@ def test_without_window_days_nothing_is_read(conn: Conn, db: Database, now: date
     conn.execute("DELETE FROM policy_config WHERE key = 'window_days'")
     result = search(db, SearchRequest("harbor ferry"))
     assert result.items == () and result.window_start is None and result.watermark >= 0
+
+
+# ---- M1.11a AC-3: neither connection idles in its transaction while the other leg runs (REQ-C1-07) ----------------
+
+# The server ends a session idle in its transaction after this long (lowered for these sessions only; the repository's
+# ops/postgresql.conf keeps Part 03 §3.1.1's 30 s), and a leg is held longer than that.
+IDLE_LIMIT = "idle_in_transaction_session_timeout=1000"
+HOLD_S = 1.5
+
+
+class HeldLexical:
+    """The real lexical leg, after ``holds`` statements of ``seconds`` each on its own connection."""
+
+    def __init__(self, inner: Any, seconds: float, holds: int = 1) -> None:
+        self.inner, self.seconds, self.holds = inner, seconds, holds
+
+    async def retrieve(self, conn: AsyncConn, q: str, filters: LexicalFilters) -> LexicalResult:
+        for _ in range(self.holds):
+            await conn.execute("SELECT pg_sleep(%s)", [self.seconds])
+        return await self.inner.retrieve(conn, q, filters)  # type: ignore[no-any-return]
+
+
+class HeldDense:
+    """The real dense leg, after ``holds`` statements of ``seconds`` each on its own (the second) connection."""
+
+    def __init__(self, inner: Any, seconds: float, holds: int = 1) -> None:
+        self.inner, self.seconds, self.holds = inner, seconds, holds
+
+    async def retrieve(self, conn: AsyncConn, *args: Any, **kwargs: Any) -> Any:
+        for _ in range(self.holds):
+            await conn.execute("SELECT pg_sleep(%s)", [self.seconds])
+        return await self.inner.retrieve(conn, *args, **kwargs)
+
+
+@pytest.mark.parametrize("held", ["lexical", "dense"])
+def test_a_leg_held_past_the_idle_limit_never_leaves_the_other_connection_idle(
+    conn: Conn, db: Database, now: datetime, held: str
+) -> None:
+    """The lexical leg held: the second transaction ends as soon as its dense leg does, so it is never idle while the
+    lexical one runs. The dense leg held: the first connection waits for it inside a statement. Either way the request
+    is served on two connections, with the same ids as unheld, and both go back outside any transaction."""
+    news(conn, 30, now=now)
+    request = SearchRequest("harbor ferry")
+    plain = search(db, request)
+    seen: list[Released] = []
+
+    def wrap(c: Connections) -> Connections:
+        seen.append(Released(c))
+        return seen[0]
+
+    async def body() -> SearchResult:
+        async with pipeline(db, wrap=wrap, options=f"-c {IDLE_LIMIT}") as p:
+            if held == "lexical":
+                p.lexical = HeldLexical(p.lexical, HOLD_S)
+            else:
+                p.dense = HeldDense(p.dense, HOLD_S)
+            return await p.search(request)
+
+    before = METRICS.snapshot()[SERIAL_METRIC]
+    result = run(body())
+    assert METRICS.snapshot()[SERIAL_METRIC] == before  # the legs ran at once, on two connections
+    assert result.served == "hybrid" and result.ids == plain.ids
+    assert ids_of(result.lexical) == ids_of(plain.lexical) and ids_of(result.dense) == ids_of(plain.dense)
+    assert [kind for kind, _ in seen[0].statuses] == ["connection", "spare", "connection"]
+    assert all(status == psycopg.pq.TransactionStatus.IDLE for _, status in seen[0].statuses)
+
+
+def test_a_dense_leg_longer_than_the_statement_timeout_is_a_clean_refusal(
+    conn: Conn, db: Database, now: datetime
+) -> None:
+    """The dense leg held as three statements, each inside the role's statement timeout and longer than the idle
+    limit together: the first connection's wait is cancelled by the statement timeout (a ``QueryCanceled``, never
+    the server ending an idle session), the request is a 503, and both connections go back outside any
+    transaction."""
+    news(conn, 10, now=now)
+    seen: list[Released] = []
+
+    def wrap(c: Connections) -> Connections:
+        seen.append(Released(c))
+        return seen[0]
+
+    async def body() -> None:
+        # the idle limit at 1.5 s: the fixed tree's first connection, its wait cancelled at 1 s, sits in its aborted
+        # transaction until the dense leg ends at 1.8 s (0.8 s, a 0.7 s margin); the pre-fix tree idles it 1.8 s
+        options = "-c idle_in_transaction_session_timeout=1500 -c statement_timeout=1000"
+        async with pipeline(db, wrap=wrap, options=options) as p:
+            p.dense = HeldDense(p.dense, 0.6, holds=3)
+            await p.search(SearchRequest("harbor ferry"))
+
+    with pytest.raises(RetrievalUnavailableError) as raised:
+        run(body())
+    causes = []
+    at: BaseException | None = raised.value
+    while at is not None:
+        causes.append(type(at))
+        at = at.__cause__
+    assert psycopg.errors.QueryCanceled in causes and psycopg.errors.IdleInTransactionSessionTimeout not in causes
+    assert [kind for kind, _ in seen[0].statuses] == ["connection", "spare", "connection"]
+    assert all(status == psycopg.pq.TransactionStatus.IDLE for _, status in seen[0].statuses)

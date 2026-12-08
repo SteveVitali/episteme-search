@@ -3,8 +3,12 @@
 
 ``run`` is the one scripted path, under the operator's own ``gcloud`` login on the build machine, and in this order:
 
-1. **Gate** (M1.11 AC-3): both items of M1.11's ``Gate status`` and items 1 and 2 of the HUMAN-H20 marker are ticked,
-   or nothing runs at all; then the project must have the Compute Engine API on (a read), or nothing is created.
+1. **Gate** (M1.11 AC-3, M1.11a deliverable 5): both items of M1.11a's ``Gate status`` (the operator's decision and
+   the pre-authorization of 2026-12-07T17:34:54Z, at most two VMs) and items 1 and 2 of the HUMAN-H20 marker are
+   ticked; fewer than ``LEAVE_RUNS`` VMs were created under that pre-authorization (the lifecycle records); no VM
+   report dated after it is committed (the leave then has expired); and at least ``DEADLINE_S`` plus ``DAY_MARGIN_S``
+   remain in the UTC day, so no VM outlives its creation day. Otherwise nothing runs at all; then the project must
+   have the Compute Engine API on (a read), or nothing is created.
 2. **Pre-state**: the project's instance and disk lists.
 3. **Create** one e2-standard-2 (Part 09 §9.1's class) in ``us-central1``, Debian 13, Shielded VM, project SSH keys
    blocked (``gcloud compute ssh`` then keys the instance only), no service account and no scopes (no cloud credential
@@ -21,9 +25,10 @@
 The run on the VM is detached from the SSH session (``setsid``), so a dropped connection never stops it; polling retries
 a failed SSH call and gives up after ``DEADLINE_S``, which deletes the VM like any other failure.
 
-The lifecycle record (``eval/results/early-vm-<date>.json``; commands with local paths reduced to their file
-names) and the report (``eval/reports/early-vm-<date>.json`` with its Markdown summary) are written from what
-happened, with every time from ``es.clock``.
+The lifecycle record (``eval/results/early-vm-<date>[-<n>].json``; commands with local paths reduced to their file
+names; the archived commit) and the report (``eval/reports/early-vm-<date>[-<n>].json`` with its Markdown summary) are
+written from what happened, with every time from ``es.clock``; neither ever replaces an earlier file (the next free
+``-<n>`` is taken, and a file that appears meanwhile is refused).
 """
 
 from __future__ import annotations
@@ -38,6 +43,7 @@ import tempfile
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -50,8 +56,13 @@ from es_eval.synthetic import Corpus, corpus_hash, load
 __all__ = ["BUNDLE", "GateError", "Lifecycle", "bundle_files", "gate_problems", "remote_script"]
 
 ROOT = Path(__file__).resolve().parents[2]
-TICKET = "docs/tickets/21_M1.11__early-measurement-throwaway-vm.md"
+TICKET = "docs/tickets/26b_M1.11a__benchmark-outcomes-lexical-tail-idle-snapshot-vm-rerun.md"
 MARKER = "docs/tickets/20_HUMAN-H20__early-gcp-project-and-throwaway-vm.md"
+# The leave (ledger GATE DECISIONS, kind pre-authorization, "Yes, up to two more"): at most two further VMs, each
+# created and deleted the same UTC day; it expires when a measurement succeeds (a VM report is committed).
+LEAVE_AT = "2026-12-07T17:34:54Z"
+LEAVE_RUNS = 2
+LABEL = "m1-11a"
 BUNDLE = (
     "es",
     "config",
@@ -73,6 +84,9 @@ DB = "es-bench-db"
 EVICT = f"sudo docker restart {DB} && sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'"
 POLL_S = 60
 DEADLINE_S = 6 * 3600  # the remote run: the load and both passes take about 2 h on the class (estimate)
+# Creation to the remote run's start (the SSH wait, up to 20 x 15 s, and the copy), then the fetch and the delete
+# with its retries: the rest of a VM's life beyond DEADLINE_S, generously.
+DAY_MARGIN_S = 3600
 DELETE_TRIES = 3
 
 type Runner = Callable[[Sequence[str]], str]
@@ -96,9 +110,39 @@ def _block(text: str, heading: str) -> str:
     return "\n".join(out)
 
 
-def gate_problems(root: Path = ROOT) -> list[str]:
-    """Why the run may not start (empty when it may): M1.11's ``Gate status`` items and H20's items 1 and 2 must all
-    be ticked (``- [x]``), which only the operator's recorded words do (BM-GATE-05)."""
+def _json(path: Path) -> dict[str, Any]:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def vms_under_leave(root: Path = ROOT) -> list[str]:
+    """The lifecycle records of VMs created under the leave (``created_at``, or a deletion, after ``LEAVE_AT``)."""
+    out = []
+    for path in sorted((root / "eval" / "results").glob("early-vm-*.json")):
+        record = _json(path)
+        at = str(record.get("created_at") or (record.get("deleted_at") and record.get("started_at")) or "")
+        if at > LEAVE_AT:
+            out.append(path.name)
+    return out
+
+
+def reports_after_leave(root: Path = ROOT) -> list[str]:
+    """The VM reports (``eval/reports/early-vm-*.json`` of the VM class) of a VM created after ``LEAVE_AT``."""
+    out = []
+    for path in sorted((root / "eval" / "reports").glob("early-vm-*.json")):
+        vm = _json(path).get("vm", {})
+        if vm.get("class") == MACHINE and str(vm.get("created_at", "")) > LEAVE_AT:
+            out.append(path.name)
+    return out
+
+
+def gate_problems(root: Path = ROOT, now: datetime | None = None) -> list[str]:
+    """Why the run may not start (empty when it may): M1.11a's ``Gate status`` items and H20's items 1 and 2 must all
+    be ticked (``- [x]``), which only the operator's recorded words do (BM-GATE-05); the leave's two VMs must not be
+    spent, nor the leave expired by a committed report; and with ``now``, the UTC day must hold the whole run."""
     problems = []
     ticket = _block((root / TICKET).read_text(encoding="utf-8"), "**Gate status:**")
     items = re.findall(r"^\s*- \[( |x)\]", ticket, re.M)
@@ -108,7 +152,38 @@ def gate_problems(root: Path = ROOT) -> list[str]:
     marks = re.findall(r"^- \[( |x)\]", checklist, re.M)
     if len(marks) < 2 or " " in marks[:2]:
         problems.append(f"{MARKER}: items 1 and 2 are not ticked")
+    spent = vms_under_leave(root)
+    if len(spent) >= LEAVE_RUNS:
+        problems.append(f"the leave of {LEAVE_AT} allows {LEAVE_RUNS} VMs and {len(spent)} were created: {spent}")
+    reports = reports_after_leave(root)
+    if reports:
+        problems.append(f"the leave of {LEAVE_AT} expired: a VM report is committed ({reports})")
+    if now is not None:
+        midnight = datetime(now.year, now.month, now.day, tzinfo=now.tzinfo) + timedelta(days=1)
+        left = (midnight - now).total_seconds()
+        if left < DEADLINE_S + DAY_MARGIN_S:
+            problems.append(
+                f"{int(left)} s remain in the UTC day, under the run's {DEADLINE_S + DAY_MARGIN_S} s: a VM created now "
+                "could outlive its creation day"
+            )
     return problems
+
+
+def free_stem(directory: Path, date: str, suffixes: Sequence[str]) -> Path:
+    """``directory/early-vm-<date>``, or ``-2``, ``-3`` … the first stem none of whose ``suffixes`` files exists."""
+    n = 1
+    while True:
+        stem = directory / (f"early-vm-{date}" if n == 1 else f"early-vm-{date}-{n}")
+        if not any(stem.with_name(stem.name + suffix).exists() for suffix in suffixes):
+            return stem
+        n += 1
+
+
+def write_new(path: Path, text: str) -> None:
+    """Write ``path``, refusing one that exists (an earlier record or report is never replaced)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("x", encoding="utf-8") as handle:
+        handle.write(text)
 
 
 def bundle_files(root: Path = ROOT, runner: Runner | None = None) -> list[str]:
@@ -189,7 +264,7 @@ class Lifecycle:
         return out
 
     def preflight(self) -> None:
-        problems = gate_problems(self.root)
+        problems = gate_problems(self.root, self.clock.now())
         if problems:
             raise GateError("; ".join(problems))
         enabled = self._gcloud(
@@ -208,6 +283,7 @@ class Lifecycle:
         self.record = {"started_at": self._now(), "project_recorded": "yes", "zone": self.zone}
         self.preflight()
         self.record["bundle"] = files = bundle_files(self.root, self.runner)
+        self.record["commit"] = self.runner(["git", "-C", str(self.root), "rev-parse", "HEAD"]).strip()
         self.record["pre"] = pre = self._lists()
         if self.name in pre["instances"] + pre["disks"]:
             raise GateError(f"{self.name} already exists in the project: delete it, or run on another UTC day")
@@ -240,7 +316,7 @@ class Lifecycle:
                 "--metadata",
                 "block-project-ssh-keys=TRUE",
                 "--labels",
-                "purpose=early-measurement,ticket=m1-11",
+                f"purpose=early-measurement,ticket={LABEL}",
             )
             created = True
             self.record["created_at"] = self._now()
@@ -383,14 +459,15 @@ def vm_fields(record: dict[str, Any] | None) -> dict[str, Any]:
 
 
 def write_report(results: dict[str, Any], record: dict[str, Any] | None, out: Path | None, date: str) -> Path:
+    """The report's JSON and Markdown at ``out`` (default: the next free ``eval/reports/early-vm-<date>[-<n>]``);
+    an existing file is refused, never replaced."""
     load = results["load"]
     corpus = {key: load[key] for key in ("documents", "seed", "corpus_hash", "seconds", "sizes")}
     corpus["platform"] = results.get("platform")
     report = build_report(date, vm_fields(record), corpus, results["measured"])
-    path = out or ROOT / "eval" / "reports" / f"early-vm-{date}"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.with_suffix(".json").write_text(json.dumps(report, indent=1, default=str) + "\n", encoding="utf-8")
-    path.with_suffix(".md").write_text(render_markdown(report), encoding="utf-8")
+    path = out or free_stem(ROOT / "eval" / "reports", date, (".json", ".md"))
+    write_new(path.with_name(path.name + ".json"), json.dumps(report, indent=1, default=str) + "\n")
+    write_new(path.with_name(path.name + ".md"), render_markdown(report))
     return path
 
 
@@ -425,7 +502,8 @@ def command(
         print(write_report(results, record, args.out, date))
         return 0
     lifecycle = Lifecycle(args.project, args.zone, args.documents, args.seed, runner, clock, sleep, root)
-    raw = root / "build" / "early-vm" / date
+    record_stem = free_stem(root / "eval" / "results", date, (".json",))
+    raw = root / "build" / "early-vm" / record_stem.name.removeprefix("early-vm-")
     try:
         record = lifecycle.run(raw)
     except GateError as exc:
@@ -434,9 +512,7 @@ def command(
         return 2
     finally:
         if "pre" in lifecycle.record:  # past the gate: the project was read and a VM may exist; keep the record
-            path = root / "eval" / "results" / f"early-vm-{date}.json"
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(lifecycle.record, indent=1) + "\n", encoding="utf-8")
+            write_new(record_stem.with_name(record_stem.name + ".json"), json.dumps(lifecycle.record, indent=1) + "\n")
     results = json.loads((raw / "results.json").read_text(encoding="utf-8"))
-    print(write_report(results, record, root / "eval" / "reports" / f"early-vm-{date}", date))
+    print(write_report(results, record, free_stem(root / "eval" / "reports", date, (".json", ".md")), date))
     return 0

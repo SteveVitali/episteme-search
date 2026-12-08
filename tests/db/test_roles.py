@@ -148,15 +148,21 @@ def test_no_ddl_and_no_truncate(db: Database, role: str) -> None:
 
 
 def test_es_api_settings_are_section_5_1_1s_and_other_roles_keep_the_defaults(db: Database) -> None:
+    """§5.1.1's three planner settings (0002) and Part 03 §3.1.1's ``statement_timeout`` of 5 s (0003) on es_api; the
+    worker keeps the server's values, ``statement_timeout`` 0 included."""
     with as_role(db, "es_api") as conn:
         settings = conn.execute(
             "SELECT current_setting('work_mem'), current_setting('max_parallel_workers_per_gather'), "
-            "current_setting('jit')"
+            "current_setting('jit'), current_setting('statement_timeout')"
         ).fetchone()
-        assert settings == ("64MB", "1", "off")
+        assert settings == ("64MB", "1", "off", "5s")
     with as_role(db, "es_worker") as conn, db.connect() as owner:
-        query = "SELECT current_setting('work_mem'), current_setting('max_parallel_workers_per_gather')"
+        query = (
+            "SELECT current_setting('work_mem'), current_setting('max_parallel_workers_per_gather'), "
+            "current_setting('statement_timeout')"
+        )
         assert conn.execute(query).fetchone() == owner.execute(query).fetchone()
+        assert conn.execute("SELECT current_setting('statement_timeout')").fetchone() == ("0",)
 
 
 def test_es_api_changes_window_days_and_refreshes_the_stats_in_one_transaction(api: Conn) -> None:

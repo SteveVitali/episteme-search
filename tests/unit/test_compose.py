@@ -261,7 +261,8 @@ def test_db_builds_from_exactly_the_spec_base_digest() -> None:
 def test_the_db_digest_lives_in_one_file() -> None:
     """Wherever the digest is needed it is read from docker/db/Dockerfile (§11.4.2): no other file holds it."""
     hex_digest = db_base_digest().removeprefix("sha256:")
-    skip = {".git", ".venv", "docs", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache"}
+    # build/ is git-ignored local output (an early-VM run's log prints the image it pulled), never a source of the pin
+    skip = {".git", ".venv", "docs", "build", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache"}
     holders = []
     for path in REPO_ROOT.rglob("*"):
         rel = path.relative_to(REPO_ROOT)

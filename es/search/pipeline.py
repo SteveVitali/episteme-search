@@ -12,7 +12,10 @@ One search, in process, from an admitted request to its ranked, scored members:
 5. **Legs**: lexical on this connection and dense on a second one that imports the snapshot, both at once (Q-78). The
    second connection is taken only when one is free at once (``Connections.spare``); otherwise, or when the import
    fails, the dense leg follows the lexical one on the first, over the same snapshot, and ``search_dense_serial``
-   moves (O2). The second transaction then ends. ``lexical`` and ``semantic`` use one connection.
+   moves (O2). The second transaction ends the moment its leg does, and a first connection whose leg ended first
+   waits inside a statement, so neither is ever idle in its transaction while the other leg runs
+   (``parallel_legs``; the server ends such a session after ``idle_in_transaction_session_timeout``, Part 03 §3.1.1).
+   ``lexical`` and ``semantic`` use one connection.
 6. **Combine**, still in the snapshot: collapse each list, the canonicals, fusion, the window and the members, and
    ``copy_count`` (``es.search.collapse``, ``es.search.fuse``).
 7. **Read rerank text** when the rerank checks pass, then **commit**.
@@ -29,11 +32,11 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, Literal, Protocol, cast
+from typing import Any, Literal, Protocol
 from uuid import UUID
 
 import psycopg
@@ -75,6 +78,7 @@ __all__ = [
     "SearchResult",
     "SnapshotView",
     "order",
+    "parallel_legs",
     "snapshot",
     "stored_instant",
 ]
@@ -191,15 +195,65 @@ async def _rollback(conn: AsyncConn) -> None:
         await conn.execute("ROLLBACK")
 
 
+# The second transaction holds a transaction-level advisory lock keyed by the snapshot it imported, so its end (commit
+# or rollback) is something the first connection can wait for inside a statement. The two-key form never meets the
+# one-key locks of es.db.rights_lock and es.db.migrate; the snapshot id is unique among open snapshots.
+LEGS_LOCK_CLASS = 0x4C454753  # "LEGS"
+_HOLD = "SELECT pg_advisory_xact_lock(%s, hashtext(%s))"
+_AWAIT = "SELECT pg_advisory_xact_lock_shared(%s, hashtext(%s))"
+
+
 async def _import(conn: AsyncConn, snapshot_id: str) -> bool:
-    """The second connection's transaction on the exported snapshot; False (and nothing open) when the import fails."""
+    """The second connection's transaction on the exported snapshot, holding the legs lock; False (and nothing open)
+    when the import fails."""
     try:
         await conn.execute(_BEGIN)
         await conn.execute(sql.SQL(_IMPORT).format(sql.Literal(snapshot_id)))
+        await conn.execute(_HOLD, [LEGS_LOCK_CLASS, snapshot_id])
     except psycopg.Error:
         await _rollback(conn)
         return False
     return True
+
+
+async def parallel_legs[L, D](
+    first: AsyncConn,
+    second: AsyncConn,
+    snapshot_id: str,
+    lexical: Callable[[AsyncConn], Awaitable[L]],
+    dense: Callable[[AsyncConn], Awaitable[D]],
+) -> tuple[L, D] | None:
+    """Step 5's two legs at once: ``lexical`` on ``first`` (inside its snapshot) and ``dense`` on ``second``, which
+    imports ``snapshot_id``. None (and nothing open on ``second``) when the import fails: the caller runs the legs in
+    series instead (O2).
+
+    Neither connection is idle in its transaction while the other leg runs (the server would end it after
+    ``idle_in_transaction_session_timeout``, 30 s, Part 03 §3.1.1, and the request with it): the second transaction
+    ends the moment the dense leg does, committed after its rows or rolled back after its error; and when the lexical
+    leg ends first, ``first`` waits for that end in a statement (the legs lock, shared), which the role's
+    ``statement_timeout`` bounds. On any failure the dense leg is let finish before the error propagates, so the
+    second connection goes back to the pool outside any transaction; the caller's snapshot rolls ``first`` back."""
+    if not await _import(second, snapshot_id):
+        return None
+
+    async def dense_then_end() -> D:
+        try:
+            rows = await dense(second)
+        except BaseException:
+            await _rollback(second)
+            raise
+        await second.execute("COMMIT")  # the second transaction ends now, never after the lexical leg
+        return rows
+
+    task = asyncio.ensure_future(dense_then_end())
+    try:
+        lexical_rows = await lexical(first)
+        if not task.done():
+            await first.execute(_AWAIT, [LEGS_LOCK_CLASS, snapshot_id])  # returns when the second transaction ends
+    except BaseException:
+        await asyncio.gather(task, return_exceptions=True)
+        raise
+    return lexical_rows, await task
 
 
 # ---- the request and the result ------------------------------------------------------------------------------
@@ -457,18 +511,16 @@ class SearchPipeline:
         if got.served == "semantic":
             return None, await self.dense.retrieve(first, vector, filters, active_space_id=view.space_id)
         async with self.connections.spare() as second:
-            if second is not None and view.snapshot_id is not None and await _import(second, view.snapshot_id):
-                legs = await asyncio.gather(
-                    self.lexical.retrieve(first, q, filters),
-                    self.dense.retrieve(second, vector, filters, active_space_id=view.space_id),
-                    return_exceptions=True,
+            if second is not None and view.snapshot_id is not None:
+                legs = await parallel_legs(
+                    first,
+                    second,
+                    view.snapshot_id,
+                    lambda conn: self.lexical.retrieve(conn, q, filters),
+                    lambda conn: self.dense.retrieve(conn, vector, filters, active_space_id=view.space_id),
                 )
-                failed = next((r for r in legs if isinstance(r, BaseException)), None)
-                if failed is not None:
-                    await _rollback(second)
-                    raise failed
-                await second.execute("COMMIT")  # the second transaction ends
-                return cast("LexicalResult", legs[0]), cast("DenseResult", legs[1])
+                if legs is not None:
+                    return legs
         METRICS.add(SERIAL_METRIC)  # no second connection free at once, or the import failed (O2)
         lexical = await self.lexical.retrieve(first, q, filters)
         return lexical, await self.dense.retrieve(first, vector, filters, active_space_id=view.space_id)
