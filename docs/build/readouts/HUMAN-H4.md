@@ -27,3 +27,6 @@ What the operator confirms: that this pass and both proposed verdicts are theirs
 <!-- agent-drafted:end -->
 
 ## Signature
+Items 3 and 4 (verbatim, received 2026-12-08T06:39:39Z via chat): "Yes, confirm d14c17d2770c (Recommended)" — confirming the agent-drafted block above (sha256 d14c17d2770c…) as the operator's vendor-terms pass for OpenAI and Gemini (read 2026-12-08) and the code read of `store: false` and Batch deletion. Layer: human-completed.
+Items 1 and 2 open: the operator adds `ES_EVAL_OPENAI_API_KEY` and `ES_EVAL_GEMINI_API_KEY` (project episteme-search-prod) to the local environment file. Status stays PENDING until then.
+Recorded 2026-12-08T06:39:39Z by claude-code/claude-opus-5-5/headless, which does not sign.
