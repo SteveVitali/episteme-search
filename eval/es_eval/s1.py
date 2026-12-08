@@ -29,6 +29,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import random
 import subprocess
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
@@ -43,6 +44,7 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from psycopg_pool import AsyncConnectionPool
 
 from es.extract.client import ExtractClient
+from es.extract.service import DEFAULT_SOCKET
 from es.ingest.counters import Counts
 from es.ingest.embed import EmbedStage, make_embed_handler
 from es.ingest.run import make_ingest_handler
@@ -83,6 +85,7 @@ __all__ = [
     "read_manifest",
     "rematerialize",
     "require_opt_out",
+    "sample_rows",
     "voyage_eval_client",
     "window_end",
     "write_manifest",
@@ -427,10 +430,14 @@ def default_work_dir() -> Path:
     return default_cache_dir("s1")
 
 
-def production_inputs(voyage: Callable[[OptOutGate], VoyageClient] | None) -> dict[str, Any]:  # pragma: no cover
+def production_inputs(
+    voyage: Callable[[OptOutGate], VoyageClient] | None, extract_socket: Path = DEFAULT_SOCKET
+) -> dict[str, Any]:  # pragma: no cover
     """The real archive client (refused in test and drill modes), the sandboxed extract service and the production
-    pipeline, as ``s1 build`` and ``s1 rematerialize`` use them on the build machine."""
-    inputs: dict[str, Any] = {"client": production_client(), "extract": ExtractClient().extract,
+    pipeline, as ``s1 build`` and ``s1 rematerialize`` use them on the build machine. ``extract_socket`` is where the
+    extract service listens: the product's path in its container, or the path a build machine reaches it at (M1.9's
+    build machine runs the service in its container and the build beside it, ADR-028)."""
+    inputs: dict[str, Any] = {"client": production_client(), "extract": ExtractClient(extract_socket).extract,
                               "pipeline": production_pipeline}  # fmt: skip
     if voyage is not None:
         inputs["voyage"] = voyage
@@ -488,6 +495,18 @@ def write_manifest(conn: Conn, digests: Path, out: Path, pins: Pins) -> dict[str
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("".join(json.dumps(row, sort_keys=True) + "\n" for row in [header, *lines]), encoding="utf-8")
     return header
+
+
+def sample_rows(rows: Sequence[Mapping[str, Any]], n: int | None, seed: int) -> list[Mapping[str, Any]]:
+    """A seeded sample of ``n`` manifest rows in ``url_key`` order (all of them when ``n`` is None or covers them):
+    re-materializing every record would copy the whole snapshot into the 97-day store, so REQ-D3-01's check on the
+    build machine reads a sample (M1.9, ADR-028)."""
+    ordered = sorted(rows, key=lambda row: str(row["url_key"]))
+    if n is None or n >= len(ordered):
+        return ordered
+    if n < 1:
+        raise ValueError("a sample of at least one record")
+    return sorted(random.Random(seed).sample(ordered, n), key=lambda row: str(row["url_key"]))  # noqa: S311 (a seeded draw)
 
 
 def read_manifest(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:

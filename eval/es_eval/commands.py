@@ -17,6 +17,7 @@ from uuid import UUID
 import psycopg
 
 from es.clock import Clock
+from es.extract.service import DEFAULT_SOCKET
 from es_eval import golden, reference, s1, store
 from es_eval.audit import Purpose, read_documents
 from es_eval.fingerprint import Prompt
@@ -40,6 +41,7 @@ def add_commands(commands: Any) -> None:
     build.add_argument("--files", required=True, type=Path, help="a file listing S1's CC-NEWS WARC paths, one a line")
     build.add_argument("--env-file", required=True, type=Path, help="the operator's evaluation environment file")
     build.add_argument("--work", type=Path, default=None, help="pins and payload digests (default: the user cache)")
+    build.add_argument("--extract-socket", type=Path, default=DEFAULT_SOCKET, help="the extract service's socket")
     for name in ("--commit", "--extraction-vid"):
         build.add_argument(name, required=True)
     for name in ("--registry-version", "--space-id"):
@@ -51,6 +53,9 @@ def add_commands(commands: Any) -> None:
     remat = steps.add_parser("rematerialize", help="read the manifest's records again and compare (REQ-D3-01)")
     remat.add_argument("--manifest", type=Path, default=MANIFEST)
     remat.add_argument("--dir", type=Path, default=None, help="the 97-day text store (default: the user cache)")
+    remat.add_argument("--extract-socket", type=Path, default=DEFAULT_SOCKET, help="the extract service's socket")
+    remat.add_argument("--sample", type=int, default=None, help="a seeded sample of this many records (default: all)")
+    remat.add_argument("--seed", type=int, default=0, help="the sample's seed")
 
     planned = commands.add_parser("plan", help="the evaluation plan of golden files: split fields and counts")
     planned.add_argument("paths", nargs="+", type=Path)
@@ -105,16 +110,18 @@ def _s1(args: argparse.Namespace) -> int:
         files = [line.strip() for line in args.files.read_text(encoding="utf-8").splitlines() if line.strip()]
         result = s1.build(
             args.dsn, files, pins, commit=s1.current_commit(REPO), digests=work / "digests.jsonl",
-            **s1.production_inputs(lambda gate: s1.voyage_eval_client(environment, gate)),
+            **s1.production_inputs(lambda gate: s1.voyage_eval_client(environment, gate), args.extract_socket),
         )  # fmt: skip
         print(f"s1 build: {len(result.files_run)} file(s) run, {len(result.files_skipped)} already done, "
               f"{result.embed_jobs} embed job(s), {result.documents} listable documents")  # fmt: skip
         return 0
     header, rows = s1.read_manifest(args.manifest)  # pragma: no cover -- reads the archive
-    inputs = s1.production_inputs(None)  # pragma: no cover
-    done = s1.rematerialize(rows, inputs["client"], store.text_store(args.dir), inputs["extract"],
+    inputs = s1.production_inputs(None, args.extract_socket)  # pragma: no cover
+    sample = s1.sample_rows(rows, args.sample, args.seed)  # pragma: no cover
+    done = s1.rematerialize(sample, inputs["client"], store.text_store(args.dir), inputs["extract"],
                             inputs["pipeline"]())  # pragma: no cover  # fmt: skip
-    print(f"s1 rematerialize: {done.checked} of {header['documents']} records; reproduced: {done.reproduced}; "
+    print(f"s1 rematerialize: {done.checked} of {header['documents']} records (seed {args.seed}); "
+          f"reproduced: {done.reproduced}; "
           f"missing {len(done.url_keys_missing)}, extra {len(done.url_keys_extra)}, "
           f"body mismatch {len(done.body_mismatch)}")  # pragma: no cover  # fmt: skip
     return 0 if done.reproduced else 1  # pragma: no cover
