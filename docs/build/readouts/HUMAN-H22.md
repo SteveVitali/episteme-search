@@ -1,5 +1,5 @@
 # HUMAN-H22 readout
-Status: PENDING
+Status: SIGNED
 
 > An operator or authorized human record supplies the decision; an agent must not sign or assume silence is
 > approval.
@@ -33,3 +33,8 @@ After items 1 and 2: tell this build in chat (for example "H22 done: public, sec
 <!-- agent-drafted:end -->
 
 ## Signature   <!-- appended at signing; nothing above is edited or deleted -->
+Item 1 (verbatim, received via chat before 2026-12-08T07:21:25Z): "continue as you are, but you should update the github repo description to be a bit more inspired. the repo is now public". Operator-performed; read back 2026-12-08T07:21:25Z: visibility PUBLIC. Layer: human-completed.
+Item 2 (verbatim, received 2026-12-08T07:22Z via chat): "Yes, all four (Recommended)" — the recorder enabled secret scanning, push protection, Dependabot alerts and private vulnerability reporting with `gh` on these words; read back 2026-12-08T07:22:22Z: all enabled. Layer: human-completed (on the operator's words).
+Post-flip check: fresh clone of public `main` 848cc79 — public-safety lint clean (exit 0), `gitleaks dir` no leaks.
+Item 3 (optional): left to the operator.
+Items 1–2 signed by: the operator, in the words above. Recorded 2026-12-08T07:37:50Z by claude-code/claude-opus-5-5/headless, which does not sign.
