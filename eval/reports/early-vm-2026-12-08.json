@@ -1,0 +1,1306 @@
+{
+ "report": "early-vm",
+ "requirement": "REQ-C2-29",
+ "date": "2026-12-08",
+ "passes_gate": false,
+ "why_no_gate": "synthetic text and vectors (Part 05 \u00a75.12.2 \"Result\")",
+ "voyage": "recorded fake (replay mode): the query-embedding and rerank rows of \u00a75.12.1 stay assumed",
+ "vm": {
+  "class": "e2-standard-2",
+  "zone": "us-central1-a",
+  "disk": "60 GB pd-balanced boot disk",
+  "image": "debian-13 (debian-cloud)",
+  "created_at": "2026-12-08T00:01:06Z",
+  "deleted_at": "2026-12-08T01:23:59Z",
+  "deleted_same_day": true,
+  "pre_delete_lists": {
+   "instances": [],
+   "disks": []
+  },
+  "post_delete_lists": {
+   "instances": [],
+   "disks": []
+  },
+  "copied": {
+   "archive": "es.tar.gz",
+   "files": 194,
+   "script": "run.sh"
+  }
+ },
+ "corpus": {
+  "documents": 1060000,
+  "seed": 1,
+  "corpus_hash": "9764727041e758753c1a692d5a5dbbb1d2d2c07c5adc2437542d8702059e66d2",
+  "seconds": {
+   "generate and stage": 467.5,
+   "documents": 156.5,
+   "document_texts": 79.7,
+   "doc_embeddings": 364.2,
+   "search rows": 1514.9,
+   "vacuum full": 498.0,
+   "gin": 502.5,
+   "analyze": 56.8,
+   "lexeme_df": 60.9
+  },
+  "sizes": {
+   "documents": [
+    515719168,
+    791666688
+   ],
+   "documents_pkey": [
+    41123840,
+    41123840
+   ],
+   "documents_url_key_hash": [
+    55869440,
+    55869440
+   ],
+   "documents_ingest_seq": [
+    42123264,
+    42123264
+   ],
+   "documents_published": [
+    31752192,
+    31752192
+   ],
+   "documents_outlet_published": [
+    56303616,
+    56303616
+   ],
+   "documents_syndication": [
+    8192,
+    8192
+   ],
+   "documents_origin_file": [
+    6832128,
+    6832128
+   ],
+   "documents_pending": [
+    8192,
+    8192
+   ],
+   "documents_removed": [
+    8192,
+    8192
+   ],
+   "documents_simhash_b0": [
+    10485760,
+    10485760
+   ],
+   "documents_simhash_b1": [
+    10575872,
+    10575872
+   ],
+   "documents_simhash_b2": [
+    10067968,
+    10067968
+   ],
+   "documents_simhash_b3": [
+    10616832,
+    10616832
+   ],
+   "document_texts": [
+    891707392,
+    2930294784
+   ],
+   "search_docs": [
+    263143424,
+    362725376
+   ],
+   "search_docs_pkey": [
+    33464320,
+    33464320
+   ],
+   "search_docs_pub": [
+    23126016,
+    23126016
+   ],
+   "search_docs_outlet_pub": [
+    42885120,
+    42885120
+   ],
+   "search_docs_group": [
+    8192,
+    8192
+   ],
+   "search_docs_unembedded": [
+    8192,
+    8192
+   ],
+   "search_text": [
+    1480343552,
+    8152940544
+   ],
+   "search_text_pkey": [
+    33464320,
+    33464320
+   ],
+   "doc_embeddings": [
+    2894512128,
+    3042508800
+   ],
+   "search_text_pub": [
+    23126016,
+    23126016
+   ],
+   "search_text_outlet_pub": [
+    42885120,
+    42885120
+   ],
+   "search_text_tsv": [
+    1237426176,
+    1237426176
+   ]
+  },
+  "platform": {
+   "machine": "x86_64",
+   "numpy": "2.5.5"
+  }
+ },
+ "budgets_ms": {
+  "snapshot": 10,
+  "embedding": 300,
+  "lexical": 400,
+  "dense": 350,
+  "combine": 5,
+  "rerank": 400,
+  "freeze": 20
+ },
+ "laptop_ms": {
+  "lexical": [
+   64,
+   494
+  ],
+  "lexical_two": [
+   72,
+   1070
+  ],
+  "dense": [
+   123,
+   186
+  ]
+ },
+ "match_counts": {
+  "1": {
+   "p50": 5001,
+   "p95": 5001,
+   "capped": 40,
+   "n": 40,
+   "f5_p50": 5001,
+   "f5_p95": 5001
+  },
+  "2": {
+   "p50": 5001,
+   "p95": 5001,
+   "capped": 24,
+   "n": 40,
+   "f5_p50": 3007,
+   "f5_p95": 5001
+  },
+  "3": {
+   "p50": 694,
+   "p95": 5001,
+   "capped": 3,
+   "n": 40,
+   "f5_p50": 629,
+   "f5_p95": 5001
+  }
+ },
+ "measurements": {
+  "queries": {
+   "1": 40,
+   "2": 40,
+   "3": 40
+  },
+  "rows": [
+   {
+    "name": "lexical leg, all classes",
+    "n": 120,
+    "outcomes": {
+     "ok": 120,
+     "timeout": 0,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 1.0,
+     "timeout": 0.0,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 208.6,
+    "p95_ms": 373.0,
+    "max_ms": 841.9,
+    "p50_all_ms": 208.6,
+    "p95_all_ms": 373.0,
+    "max_all_ms": 841.9,
+    "step": "lexical",
+    "pass": 1
+   },
+   {
+    "name": "lexical leg, 1-keyword",
+    "n": 40,
+    "outcomes": {
+     "ok": 40,
+     "timeout": 0,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 1.0,
+     "timeout": 0.0,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 297.8,
+    "p95_ms": 492.2,
+    "max_ms": 841.9,
+    "p50_all_ms": 297.8,
+    "p95_all_ms": 492.2,
+    "max_all_ms": 841.9,
+    "step": "lexical",
+    "keywords": 1,
+    "pass": 1
+   },
+   {
+    "name": "lexical leg, 2-keyword",
+    "n": 40,
+    "outcomes": {
+     "ok": 40,
+     "timeout": 0,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 1.0,
+     "timeout": 0.0,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 211.9,
+    "p95_ms": 237.5,
+    "max_ms": 251.4,
+    "p50_all_ms": 211.9,
+    "p95_all_ms": 237.5,
+    "max_all_ms": 251.4,
+    "step": "lexical",
+    "keywords": 2,
+    "pass": 1
+   },
+   {
+    "name": "lexical leg, 3-keyword",
+    "n": 40,
+    "outcomes": {
+     "ok": 40,
+     "timeout": 0,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 1.0,
+     "timeout": 0.0,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 164.6,
+    "p95_ms": 204.9,
+    "max_ms": 253.7,
+    "p50_all_ms": 164.6,
+    "p95_all_ms": 204.9,
+    "max_all_ms": 253.7,
+    "step": "lexical",
+    "keywords": 3,
+    "pass": 1
+   },
+   {
+    "name": "dense leg, C = 200",
+    "n": 120,
+    "outcomes": {
+     "ok": 120,
+     "timeout": 0,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 1.0,
+     "timeout": 0.0,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 542.7,
+    "p95_ms": 564.1,
+    "max_ms": 597.5,
+    "p50_all_ms": 542.7,
+    "p95_all_ms": 564.1,
+    "max_all_ms": 597.5,
+    "step": "dense",
+    "candidates": 200,
+    "pass": 1
+   },
+   {
+    "name": "dense leg, C = 400",
+    "n": 120,
+    "outcomes": {
+     "ok": 120,
+     "timeout": 0,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 1.0,
+     "timeout": 0.0,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 533.2,
+    "p95_ms": 550.5,
+    "max_ms": 563.2,
+    "p50_all_ms": 533.2,
+    "p95_all_ms": 550.5,
+    "max_all_ms": 563.2,
+    "step": "dense",
+    "candidates": 400,
+    "pass": 1
+   },
+   {
+    "name": "dense leg, C = 1000",
+    "n": 120,
+    "outcomes": {
+     "ok": 120,
+     "timeout": 0,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 1.0,
+     "timeout": 0.0,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 734.2,
+    "p95_ms": 800.7,
+    "max_ms": 918.2,
+    "p50_all_ms": 734.2,
+    "p95_all_ms": 800.7,
+    "max_all_ms": 918.2,
+    "step": "dense",
+    "candidates": 1000,
+    "pass": 1
+   },
+   {
+    "name": "both legs in parallel",
+    "n": 120,
+    "outcomes": {
+     "ok": 120,
+     "timeout": 0,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 1.0,
+     "timeout": 0.0,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 565.7,
+    "p95_ms": 767.7,
+    "max_ms": 1417.5,
+    "p50_all_ms": 565.7,
+    "p95_all_ms": 767.7,
+    "max_all_ms": 1417.5,
+    "step": "legs_parallel",
+    "pass": 1
+   },
+   {
+    "name": "both legs in series",
+    "n": 120,
+    "outcomes": {
+     "ok": 120,
+     "timeout": 0,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 1.0,
+     "timeout": 0.0,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 635.6,
+    "p95_ms": 741.6,
+    "max_ms": 1990.8,
+    "p50_all_ms": 635.6,
+    "p95_all_ms": 741.6,
+    "max_all_ms": 1990.8,
+    "step": "legs_series",
+    "pass": 1
+   },
+   {
+    "name": "hybrid steps 2-9, second connection free",
+    "n": 120,
+    "outcomes": {
+     "ok": 120,
+     "timeout": 0,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 1.0,
+     "timeout": 0.0,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 563.7,
+    "p95_ms": 619.7,
+    "max_ms": 663.9,
+    "p50_all_ms": 563.7,
+    "p95_all_ms": 619.7,
+    "max_all_ms": 663.9,
+    "step": "pipeline",
+    "fallback": false,
+    "serial_count": 0,
+    "pass": 1
+   },
+   {
+    "name": "hybrid steps 2-9, no free connection",
+    "n": 120,
+    "outcomes": {
+     "ok": 120,
+     "timeout": 0,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 1.0,
+     "timeout": 0.0,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 639.2,
+    "p95_ms": 704.1,
+    "max_ms": 778.4,
+    "p50_all_ms": 639.2,
+    "p95_all_ms": 704.1,
+    "max_all_ms": 778.4,
+    "step": "pipeline",
+    "fallback": true,
+    "serial_count": 120,
+    "pass": 1
+   },
+   {
+    "name": "lexical leg, all classes",
+    "n": 120,
+    "outcomes": {
+     "ok": 120,
+     "timeout": 0,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 1.0,
+     "timeout": 0.0,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 215.2,
+    "p95_ms": 274.0,
+    "max_ms": 339.4,
+    "p50_all_ms": 215.2,
+    "p95_all_ms": 274.0,
+    "max_all_ms": 339.4,
+    "step": "lexical",
+    "pass": 2
+   },
+   {
+    "name": "lexical leg, 1-keyword",
+    "n": 40,
+    "outcomes": {
+     "ok": 40,
+     "timeout": 0,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 1.0,
+     "timeout": 0.0,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 240.0,
+    "p95_ms": 325.9,
+    "max_ms": 339.4,
+    "p50_all_ms": 240.0,
+    "p95_all_ms": 325.9,
+    "max_all_ms": 339.4,
+    "step": "lexical",
+    "keywords": 1,
+    "pass": 2
+   },
+   {
+    "name": "lexical leg, 2-keyword",
+    "n": 40,
+    "outcomes": {
+     "ok": 40,
+     "timeout": 0,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 1.0,
+     "timeout": 0.0,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 214.6,
+    "p95_ms": 238.7,
+    "max_ms": 269.9,
+    "p50_all_ms": 214.6,
+    "p95_all_ms": 238.7,
+    "max_all_ms": 269.9,
+    "step": "lexical",
+    "keywords": 2,
+    "pass": 2
+   },
+   {
+    "name": "lexical leg, 3-keyword",
+    "n": 40,
+    "outcomes": {
+     "ok": 40,
+     "timeout": 0,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 1.0,
+     "timeout": 0.0,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 170.3,
+    "p95_ms": 222.4,
+    "max_ms": 254.5,
+    "p50_all_ms": 170.3,
+    "p95_all_ms": 222.4,
+    "max_all_ms": 254.5,
+    "step": "lexical",
+    "keywords": 3,
+    "pass": 2
+   },
+   {
+    "name": "dense leg, C = 200",
+    "n": 120,
+    "outcomes": {
+     "ok": 120,
+     "timeout": 0,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 1.0,
+     "timeout": 0.0,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 425.7,
+    "p95_ms": 434.6,
+    "max_ms": 474.0,
+    "p50_all_ms": 425.7,
+    "p95_all_ms": 434.6,
+    "max_all_ms": 474.0,
+    "step": "dense",
+    "candidates": 200,
+    "pass": 2
+   },
+   {
+    "name": "dense leg, C = 400",
+    "n": 120,
+    "outcomes": {
+     "ok": 120,
+     "timeout": 0,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 1.0,
+     "timeout": 0.0,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 428.3,
+    "p95_ms": 440.1,
+    "max_ms": 463.5,
+    "p50_all_ms": 428.3,
+    "p95_all_ms": 440.1,
+    "max_all_ms": 463.5,
+    "step": "dense",
+    "candidates": 400,
+    "pass": 2
+   },
+   {
+    "name": "dense leg, C = 1000",
+    "n": 120,
+    "outcomes": {
+     "ok": 120,
+     "timeout": 0,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 1.0,
+     "timeout": 0.0,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 439.1,
+    "p95_ms": 448.4,
+    "max_ms": 588.2,
+    "p50_all_ms": 439.1,
+    "p95_all_ms": 448.4,
+    "max_all_ms": 588.2,
+    "step": "dense",
+    "candidates": 1000,
+    "pass": 2
+   },
+   {
+    "name": "both legs in parallel",
+    "n": 120,
+    "outcomes": {
+     "ok": 119,
+     "timeout": 1,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 0.9917,
+     "timeout": 0.0083,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 566.4,
+    "p95_ms": 1176.8,
+    "max_ms": 1860.4,
+    "p50_all_ms": 566.4,
+    "p95_all_ms": 1176.8,
+    "max_all_ms": 5009.1,
+    "causes": {
+     "QueryCanceled": 1
+    },
+    "step": "legs_parallel",
+    "pass": 2
+   },
+   {
+    "name": "both legs in series",
+    "n": 120,
+    "outcomes": {
+     "ok": 120,
+     "timeout": 0,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 1.0,
+     "timeout": 0.0,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 650.1,
+    "p95_ms": 725.5,
+    "max_ms": 808.2,
+    "p50_all_ms": 650.1,
+    "p95_all_ms": 725.5,
+    "max_all_ms": 808.2,
+    "step": "legs_series",
+    "pass": 2
+   },
+   {
+    "name": "hybrid steps 2-9, second connection free",
+    "n": 120,
+    "outcomes": {
+     "ok": 120,
+     "timeout": 0,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 1.0,
+     "timeout": 0.0,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 570.4,
+    "p95_ms": 627.0,
+    "max_ms": 720.7,
+    "p50_all_ms": 570.4,
+    "p95_all_ms": 627.0,
+    "max_all_ms": 720.7,
+    "step": "pipeline",
+    "fallback": false,
+    "serial_count": 0,
+    "pass": 2
+   },
+   {
+    "name": "hybrid steps 2-9, no free connection",
+    "n": 120,
+    "outcomes": {
+     "ok": 120,
+     "timeout": 0,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 1.0,
+     "timeout": 0.0,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "p50_ms": 643.5,
+    "p95_ms": 1058.9,
+    "max_ms": 2144.0,
+    "p50_all_ms": 643.5,
+    "p95_all_ms": 1058.9,
+    "max_all_ms": 2144.0,
+    "step": "pipeline",
+    "fallback": true,
+    "serial_count": 120,
+    "pass": 2
+   }
+  ],
+  "cold": {
+   "name": "dense leg, doc_embeddings out of cache, C = 200",
+   "n": 100,
+   "outcomes": {
+    "ok": 100,
+    "timeout": 0,
+    "unavailable": 0,
+    "refused": 0
+   },
+   "shares": {
+    "ok": 1.0,
+    "timeout": 0.0,
+    "unavailable": 0.0,
+    "refused": 0.0
+   },
+   "p50_ms": 572.8,
+   "p95_ms": 683.0,
+   "max_ms": 921.3,
+   "p50_all_ms": 572.8,
+   "p95_all_ms": 683.0,
+   "max_all_ms": 921.3,
+   "evicted": true,
+   "blocks_read": 19213,
+   "blocks_hit": 989
+  },
+  "prewarmed": [
+   "documents_pkey",
+   "documents_url_key_hash",
+   "documents_ingest_seq",
+   "documents_published",
+   "documents_outlet_published",
+   "documents_syndication",
+   "documents_origin_file",
+   "documents_pending",
+   "documents_removed",
+   "documents_simhash_b0",
+   "documents_simhash_b1",
+   "documents_simhash_b2",
+   "documents_simhash_b3",
+   "search_docs",
+   "search_docs_pkey",
+   "search_docs_pub",
+   "search_docs_outlet_pub",
+   "search_docs_group",
+   "search_docs_unembedded",
+   "search_text",
+   "search_text_pkey",
+   "search_text_pub",
+   "search_text_outlet_pub",
+   "search_text_tsv"
+  ],
+  "matched": {
+   "1": [
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001
+   ],
+   "2": [
+    5001,
+    3723,
+    3457,
+    4761,
+    5001,
+    5001,
+    5001,
+    5001,
+    3922,
+    4597,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    5001,
+    3877,
+    3247,
+    1979,
+    4771,
+    5001,
+    1127,
+    5001,
+    5001,
+    5001,
+    2082,
+    5001,
+    5001,
+    2080,
+    5001,
+    5001,
+    2634,
+    5001,
+    5001,
+    2987,
+    2814,
+    1237
+   ],
+   "3": [
+    1776,
+    197,
+    1087,
+    602,
+    481,
+    694,
+    343,
+    1571,
+    251,
+    406,
+    1308,
+    5001,
+    775,
+    616,
+    5001,
+    1743,
+    1293,
+    216,
+    317,
+    2926,
+    3831,
+    434,
+    914,
+    319,
+    1675,
+    1139,
+    287,
+    376,
+    707,
+    1936,
+    949,
+    5001,
+    81,
+    647,
+    612,
+    307,
+    528,
+    1070,
+    246,
+    1335
+   ]
+  },
+  "replaced_connections": 0,
+  "plans": [
+   {
+    "query": "mazu",
+    "document_count": 83601,
+    "execution_ms": 347.5,
+    "shared_hit": 89083,
+    "shared_read": 0,
+    "scans": [
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan:search_text_tsv",
+     "Index Scan:search_text_pkey"
+    ],
+    "outcome": "ok",
+    "pass1_ms": 841.9
+   },
+   {
+    "query": "rubo",
+    "document_count": 75009,
+    "execution_ms": 233.5,
+    "shared_hit": 83030,
+    "shared_read": 0,
+    "scans": [
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan:search_text_tsv",
+     "Index Scan:search_text_pkey"
+    ],
+    "outcome": "ok",
+    "pass1_ms": 633.5
+   },
+   {
+    "query": "foka",
+    "document_count": 73707,
+    "execution_ms": 194.4,
+    "shared_hit": 82157,
+    "shared_read": 0,
+    "scans": [
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan:search_text_tsv",
+     "Index Scan:search_text_pkey"
+    ],
+    "outcome": "ok",
+    "pass1_ms": 492.2
+   },
+   {
+    "query": "nabumu",
+    "document_count": 21031,
+    "execution_ms": 81.2,
+    "shared_hit": 40131,
+    "shared_read": 0,
+    "scans": [
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan:search_text_tsv",
+     "Index Scan:search_text_pkey"
+    ],
+    "outcome": "ok",
+    "pass1_ms": 192.7
+   },
+   {
+    "query": "rabafo",
+    "document_count": 13508,
+    "execution_ms": 60.3,
+    "shared_hit": 33191,
+    "shared_read": 0,
+    "scans": [
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan:search_text_tsv",
+     "Index Scan:search_text_pkey"
+    ],
+    "outcome": "ok",
+    "pass1_ms": 173.6
+   },
+   {
+    "query": "poboro",
+    "document_count": 10822,
+    "execution_ms": 54.0,
+    "shared_hit": 30599,
+    "shared_read": 0,
+    "scans": [
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan:search_text_tsv",
+     "Index Scan:search_text_pkey"
+    ],
+    "outcome": "ok",
+    "pass1_ms": 165.9
+   }
+  ]
+ },
+ "page_sums": {
+  "lexical first page": {
+   "target_ms": 450,
+   "sum_ms": 309.0
+  },
+  "hybrid without rerank, legs in parallel": {
+   "target_ms": 800,
+   "sum_ms": 1511.8
+  },
+  "hybrid without rerank, legs in series": {
+   "target_ms": 800,
+   "sum_ms": 1060.5
+  },
+  "hybrid with rerank, legs in parallel": {
+   "target_ms": 1200,
+   "sum_ms": 1911.8
+  },
+  "hybrid with rerank, legs in series": {
+   "target_ms": 1200,
+   "sum_ms": 1460.5
+  }
+ },
+ "recommendations": {
+  "step_budgets": [
+   {
+    "step": "lexical",
+    "p95_ms": 274.0,
+    "budget_ms": 400,
+    "within": true,
+    "proposed_budget_ms": 400
+   },
+   {
+    "step": "lexical, 2-keyword",
+    "p95_ms": 238.7,
+    "budget_ms": 400,
+    "within": true,
+    "proposed_budget_ms": 400
+   },
+   {
+    "step": "dense, C = 200",
+    "p95_ms": 434.6,
+    "budget_ms": 350,
+    "within": false,
+    "proposed_budget_ms": 440
+   },
+   {
+    "step": "dense, C = 400",
+    "p95_ms": 440.1,
+    "budget_ms": 350,
+    "within": false,
+    "proposed_budget_ms": 450
+   },
+   {
+    "step": "dense, C = 1000",
+    "p95_ms": 448.4,
+    "budget_ms": 350,
+    "within": false,
+    "proposed_budget_ms": 450
+   },
+   {
+    "step": "dense, doc_embeddings out of cache",
+    "p95_ms": 683.0,
+    "budget_ms": 350,
+    "within": false,
+    "proposed_budget_ms": 690
+   }
+  ],
+  "order_of_fixes": [
+   {
+    "fix": "w30-then-gate-g3"
+   },
+   {
+    "fix": "dense-graduation"
+   },
+   {
+    "fix": "cold-rescoring"
+   }
+  ],
+  "non_ok": [
+   {
+    "row": "both legs in parallel",
+    "pass": 2,
+    "outcomes": {
+     "ok": 119,
+     "timeout": 1,
+     "unavailable": 0,
+     "refused": 0
+    },
+    "shares": {
+     "ok": 0.9917,
+     "timeout": 0.0083,
+     "unavailable": 0.0,
+     "refused": 0.0
+    },
+    "causes": {
+     "QueryCanceled": 1
+    }
+   }
+  ]
+ },
+ "findings": [
+  {
+   "kind": "page",
+   "item": "hybrid with rerank, legs in parallel",
+   "ms": 1911.8,
+   "limit_ms": 1200,
+   "fix": "w30-then-gate-g3"
+  },
+  {
+   "kind": "step",
+   "item": "dense, C = 200",
+   "ms": 434.6,
+   "limit_ms": 350,
+   "fix": "dense-graduation"
+  },
+  {
+   "kind": "step",
+   "item": "dense, C = 400",
+   "ms": 440.1,
+   "limit_ms": 350,
+   "fix": "dense-graduation"
+  },
+  {
+   "kind": "step",
+   "item": "dense, C = 1000",
+   "ms": 448.4,
+   "limit_ms": 350,
+   "fix": "dense-graduation"
+  },
+  {
+   "kind": "step",
+   "item": "dense, doc_embeddings out of cache",
+   "ms": 683.0,
+   "limit_ms": 350,
+   "fix": "cold-rescoring"
+  },
+  {
+   "kind": "page",
+   "item": "hybrid without rerank, legs in parallel",
+   "ms": 1511.8,
+   "limit_ms": 800,
+   "fix": null
+  },
+  {
+   "kind": "page",
+   "item": "hybrid without rerank, legs in series",
+   "ms": 1060.5,
+   "limit_ms": 800,
+   "fix": null
+  },
+  {
+   "kind": "page",
+   "item": "hybrid with rerank, legs in series",
+   "ms": 1460.5,
+   "limit_ms": 1200,
+   "fix": null
+  },
+  {
+   "kind": "parallel",
+   "item": "both legs in parallel",
+   "ms": 1176.8,
+   "limit_ms": 725.5,
+   "fix": null
+  },
+  {
+   "kind": "outcomes",
+   "item": "both legs in parallel",
+   "pass": 2,
+   "outcomes": {
+    "ok": 119,
+    "timeout": 1,
+    "unavailable": 0,
+    "refused": 0
+   },
+   "causes": {
+    "QueryCanceled": 1
+   },
+   "fix": null
+  }
+ ],
+ "lexical_tail": {
+  "adr": "docs/adr/ADR-026-m1-11a-benchmark-outcomes-lexical-plan-idle-legs.md",
+  "cause": "planner-walks-published-at-and-reads-tsv-toast",
+  "fix": "migration-0003-no-statistics-on-tsv"
+ },
+ "plans": [
+  {
+   "query": "mazu",
+   "document_count": 83601,
+   "execution_ms": 347.5,
+   "shared_hit": 89083,
+   "shared_read": 0,
+   "scans": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan:search_text_tsv",
+    "Index Scan:search_text_pkey"
+   ],
+   "outcome": "ok",
+   "pass1_ms": 841.9
+  },
+  {
+   "query": "rubo",
+   "document_count": 75009,
+   "execution_ms": 233.5,
+   "shared_hit": 83030,
+   "shared_read": 0,
+   "scans": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan:search_text_tsv",
+    "Index Scan:search_text_pkey"
+   ],
+   "outcome": "ok",
+   "pass1_ms": 633.5
+  },
+  {
+   "query": "foka",
+   "document_count": 73707,
+   "execution_ms": 194.4,
+   "shared_hit": 82157,
+   "shared_read": 0,
+   "scans": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan:search_text_tsv",
+    "Index Scan:search_text_pkey"
+   ],
+   "outcome": "ok",
+   "pass1_ms": 492.2
+  },
+  {
+   "query": "nabumu",
+   "document_count": 21031,
+   "execution_ms": 81.2,
+   "shared_hit": 40131,
+   "shared_read": 0,
+   "scans": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan:search_text_tsv",
+    "Index Scan:search_text_pkey"
+   ],
+   "outcome": "ok",
+   "pass1_ms": 192.7
+  },
+  {
+   "query": "rabafo",
+   "document_count": 13508,
+   "execution_ms": 60.3,
+   "shared_hit": 33191,
+   "shared_read": 0,
+   "scans": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan:search_text_tsv",
+    "Index Scan:search_text_pkey"
+   ],
+   "outcome": "ok",
+   "pass1_ms": 173.6
+  },
+  {
+   "query": "poboro",
+   "document_count": 10822,
+   "execution_ms": 54.0,
+   "shared_hit": 30599,
+   "shared_read": 0,
+   "scans": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan:search_text_tsv",
+    "Index Scan:search_text_pkey"
+   ],
+   "outcome": "ok",
+   "pass1_ms": 165.9
+  }
+ ]
+}
