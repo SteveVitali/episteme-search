@@ -30,3 +30,5 @@ Evidence this session read, without changing anything: this headless build sessi
 <!-- agent-drafted:end -->
 
 ## Signature   <!-- appended at signing; nothing above is edited or deleted -->
+Item 2 (verbatim, received 2026-12-08T08:33:04Z via chat): "Confirm, run M1.9 pass 1 (Recommended)" — the operator confirms no Anthropic API key reaches the default Claude Code login's sessions; the chain moves to M1.9 pass 1. Layer: human-completed (operator-reported).
+Item 1: the operator answered "I'm not sure. who cares?" (2026-12-08T08:33:04Z); tentative, not a decision; open.
