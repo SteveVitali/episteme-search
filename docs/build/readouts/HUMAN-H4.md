@@ -1,5 +1,5 @@
 # HUMAN-H4 readout
-Status: PENDING
+Status: SIGNED
 
 > An operator or authorized human record supplies the decision; an agent must not sign or assume silence is
 > approval.
@@ -33,3 +33,5 @@ Recorded 2026-12-08T06:39:39Z by claude-code/claude-opus-5-5/headless, which doe
 Correction (recorded 2026-12-08T06:39:45Z): the evidence lines above read "2026-12-08T06:40:00Z", a rounded time not taken from the clock; the reads were made between 06:37:30Z and 06:38:40Z, before the operator's confirmation at 06:39:39Z. The agent-drafted block's "06:38Z and 06:40Z" carries the same rounding.
 Item 1 evidence: provided: yes (operator words, verbatim, received 2026-12-08T06:57:05Z via chat: "I added the OpenAI api key to ~/.env but I'd prefer to just not use google at all, if possible, for now."). A non-empty `ES_EVAL_OPENAI_API_KEY` line exists in the local environment file; its value was not read. Layer: human-completed. The Gemini clause awaits a confirmed decision (tentative words).
 Item 2: waived by the operator's decision (GATE DECISIONS 2026-12-08T07:19:09Z): "Yes, drop Gemini, two OpenAI labelers" — no Gemini key; Google is not used; the second answer labeler becomes gpt-6.2-astra through a run-time insert before M1.9. Layer: human-completed (waiver).
+Closed 2026-12-08T07:38:54Z: all four marker items met — item 1 provided: yes (operator words 2026-12-08T06:57:05Z; re-read 2026-12-08T07:38Z: one non-empty `ES_EVAL_OPENAI_API_KEY` line in the local environment file, value not read; no `ES_EVAL_GEMINI_API_KEY` line, as the waiver expects); item 2 waived (GATE DECISIONS 2026-12-08T07:19:09Z); items 3 and 4 confirmed (2026-12-08T06:39:39Z, sha256 d14c17d2770c). The OpenAI half of the pass stands; the Gemini half is moot under the waiver (Google is not used). Astra's price and terms read is M1.8c's, its verdict `pending` until D-M1.8c-1 at HUMAN-H6.
+Items 1–4 signed by: the operator, in the words quoted above and in GATE DECISIONS. Recorded 2026-12-08T07:38:54Z by claude-code/claude-opus-5-5/headless, which does not sign.

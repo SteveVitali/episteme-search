@@ -19,10 +19,10 @@
 
 ## Checklist
 <!-- tick with `date -u +%F` + evidence pointer (readout line) when done; never ticked by an agent on its own -->
-- [ ] OpenAI evaluation key (the judge and Sol, Part 10 §10.8) in the local environment file only (I-8).
-- [ ] Gemini evaluation key (Carbon) on a billed project, no Contributor tier, in the local environment file only (§11.8 H4).
-- [ ] Each vendor's terms re-read and the pass recorded, with its date, in the readout (Part 10 §10.15).
-- [ ] `store: false` and batch deletion confirmed (Part 10 §10.8, §10.15).
+- [x] 2026-12-08 (readout HUMAN-H4 Signature, item 1; GATE DECISIONS 2026-12-08T06:57:05Z) OpenAI evaluation key (the judge and Sol, Part 10 §10.8) in the local environment file only (I-8).
+- [x] 2026-12-08 WAIVED (readout HUMAN-H4 Signature, item 2; GATE DECISIONS 2026-12-08T07:19:09Z: "Yes, drop Gemini, two OpenAI labelers"; M1.8c amends the spec) Gemini evaluation key (Carbon) on a billed project, no Contributor tier, in the local environment file only (§11.8 H4).
+- [x] 2026-12-08 (readout HUMAN-H4 agent-drafted sha256 d14c17d2770c, confirmed; GATE DECISIONS 2026-12-08T06:39:39Z) Each vendor's terms re-read and the pass recorded, with its date, in the readout (Part 10 §10.15).
+- [x] 2026-12-08 (readout HUMAN-H4 Signature, items 3 and 4; GATE DECISIONS 2026-12-08T06:39:39Z) `store: false` and batch deletion confirmed (Part 10 §10.8, §10.15).
 
 ## Exit criterion
 All four items ticked.
