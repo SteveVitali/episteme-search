@@ -156,13 +156,26 @@ check_anthropic = _import_rule(
     "only es/llm imports anthropic; evaluation reaches Claude through it (spec §11.3; I-3)",
 )
 
-check_eval_vendors = _import_rule(
+_check_openai = _import_rule(
     "import-eval-vendors",
-    ("openai", "google.genai"),
+    ("openai",),
     _everything,
     lambda rel: rel.startswith("eval/"),
-    "openai and google-genai are imported only under eval/ (spec §11.3; REQ-D3-08, REQ-F3-17)",
+    "openai is imported only under eval/ (spec §11.3; REQ-D3-08, REQ-F3-17)",
 )
+_check_google_sdk = _import_rule(
+    "import-eval-vendors",
+    ("google.genai", "google.generativeai"),
+    _everything,
+    lambda rel: False,
+    "Google's SDK is imported nowhere, eval/ included: Google is not called (Q-104; spec §10.15, §11.3)",
+)
+
+
+def check_eval_vendors(root: Path) -> list[Violation]:
+    """One rule id, two checks: ``openai`` only under ``eval/``; Google's SDK nowhere (Q-104)."""
+    return _check_openai(root) + _check_google_sdk(root)
+
 
 check_ingest = _import_rule(
     "import-ingest",
@@ -646,7 +659,7 @@ def check_public(root: Path) -> list[Violation]:
 
 RULES: tuple[Rule, ...] = (
     Rule("import-anthropic", "only es/llm imports anthropic", check_anthropic),
-    Rule("import-eval-vendors", "openai and google-genai only under eval/", check_eval_vendors),
+    Rule("import-eval-vendors", "openai only under eval/; Google's SDK nowhere", check_eval_vendors),
     Rule("import-ingest", "es/ingest imports neither warcio nor lxml", check_ingest),
     Rule("clock", "only es/clock.py reads the wall clock", check_clock),
     Rule("layout", "the tree of §11.3; the evaluation package is es_eval", check_layout),

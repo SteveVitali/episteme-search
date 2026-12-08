@@ -3,55 +3,57 @@
 # here is not called (REQ-F3-16, M1; the gate is eval/es_eval/vendors.py). Re-read every entry before each evaluation
 # release and record the new read here.
 #
-# Verdicts are the operator's: each is recorded under HUMAN-H4 (and again before each evaluation release) after the
-# terms and prices are re-read, with the dates of those reads; until then every verdict reads "pending" and nothing is
-# called. Gemini is called only when [google] records billing = "billed" with billing_read, the date the operator read
-# the project's billing state (no project or billing id is written here). xAI is never called, whatever this file says.
+# Verdicts are the operator's: OpenAI's and its three H4 models' were given at HUMAN-H4 (the operator confirmed the
+# agent-drafted terms pass of docs/build/readouts/HUMAN-H4.md, sha256 d14c17d2770c, on 2026-12-08T06:39:39Z); a verdict
+# nobody has given reads "pending" and is not called. Google and xAI are never called, whatever this file says (Q-104 for
+# Google; xAI's contract page could not be read); [google] keeps its earlier statement as history only.
 #
-# The statements and prices below are the research's reads (docs/design/14_D3 F4, docs/design/18_F3 F4 and F5), as the
-# spec carries them (Part 02 §2.10, Part 10 §10.14); statements are paraphrased, not quoted. They are not a verdict.
+# Earlier statements and prices are the research's reads (docs/design/14_D3 F4, docs/design/18_F3 F4 and F5), as the
+# spec carries them (Part 02 §2.10, Part 10 §10.14); statements are paraphrased, not quoted.
 
 [openai]
-statement = "API data is not used to train or improve the vendor's models unless the customer opts in; abuse logs are kept up to 30 days; store: false avoids the 30-day response store; Batch files stay until deleted."
-statement_read = "2026-12-02T17:45:53Z (18_F3 F5)"
+statement = "API data is not used to train or improve the vendor's models unless the customer opts in (since 2023-03-01); abuse-monitoring logs are kept up to 30 days; Responses data is kept as application state for 30 days unless store is false; Batch and Files data are kept until deleted, deletable through the API or with expires_after."
+statement_read = "2026-12-08 (HUMAN-H4: readout docs/build/readouts/HUMAN-H4.md, agent-drafted pass sha256 d14c17d2770c, confirmed by the operator 2026-12-08T06:39:39Z; your-data page re-read by M1.8c 2026-12-08, unchanged)"
 conditions = "store: false on every request; Batch input and output files deleted after download"
-verdict = "pending"
+verdict = "pass"
 
 [openai.models.gpt-6-luna]
 input = 0.10
 output = 0.50
 batch_discount = 0.5
-prices_read = "2026-12-01 (14_D3 F4)"
-verdict = "pending"
+prices_read = "2026-12-08 (HUMAN-H4; equal to the 2026-12-01 read of 14_D3 F4)"
+verdict = "pass"
 
 [openai.models."gpt-6.1-terra"]
 input = 1.00
 output = 5.00
 batch_discount = 0.5
-prices_read = "2026-12-01 (14_D3 F4)"
-verdict = "pending"
+prices_read = "2026-12-08 (HUMAN-H4; equal to the 2026-12-01 read of 14_D3 F4)"
+verdict = "pass"
 
 [openai.models."gpt-6.2-sol"]
 input = 2.00
 output = 10.00
 batch_discount = 0.5
-prices_read = "2026-12-02T17:45:53Z (18_F3 F5)"
+prices_read = "2026-12-08 (HUMAN-H4; equal to the 2026-12-02 read of 18_F3 F5)"
+verdict = "pass"
+
+# The second Answer labeler and the GA/GA-N draft reviewer (Q-104; GATE DECISIONS 2026-12-08T07:19:09Z, where the
+# operator chose the model). Its prices were read by M1.8c (run ledger docs/build/runs/M1.8c.md); its verdict is the
+# operator's and stays "pending" until they confirm this read at HUMAN-H6 (DEFERRALS D-M1.8c-1): until then no
+# label-astra or GA/GA-N review call is made.
+[openai.models."gpt-6.2-astra"]
+input = 8.00
+output = 40.00
+batch_discount = 0.5
+prices_read = "2026-12-08T07:43:13Z (M1.8c: developers.openai.com pricing and model pages, short context)"
 verdict = "pending"
 
 [google]
 statement = "On a project with an active billing account (paid services), prompts and responses are not used to improve products; abuse-monitoring retention is 55 days. The free tier and the invite-only Contributor tier are excluded."
-statement_read = "2026-12-02T17:45:25Z (18_F3 F5)"
-conditions = "only gemini-4-carbon, only on a billed project; the client checks the recorded billing state"
-billing = "unrecorded"
-billing_read = ""
-verdict = "pending"
-
-[google.models.gemini-4-carbon]
-input = 4.00
-output = 20.00
-batch_discount = 0.5
-prices_read = "2026-12-02T17:45:25Z (18_F3 F5)"
-verdict = "pending"
+statement_read = "2026-12-02T17:45:25Z (18_F3 F5); history only: Google is not called (Q-104)"
+conditions = "none: not called (Q-104)"
+verdict = "not-called"
 
 [anthropic]
 statement = "No training on API content; inputs and outputs are deleted within 30 days, up to 2 years if flagged for a usage-policy violation (Part 02 §2.10)."

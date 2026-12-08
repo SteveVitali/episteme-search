@@ -150,7 +150,8 @@ def check_eval_text(root: Path) -> list[Violation]:
 
 
 # Names of judge and labeler keys (and the SDKs' default variables, which would hold one), and the shapes of their
-# values. The product's own secrets are files named es-anthropic and es-voyage (Part 09 §9.8), never variables.
+# values. The product's own secrets are files named es-anthropic and es-voyage (Part 09 §9.8), never variables. Google's
+# names and key shape stay refused although Google is not called (Q-104), as xAI's do: a refusal is never dropped (I-8).
 KEY_NAME = re.compile(
     r"\b(ES_EVAL_[A-Z0-9_]+|OPENAI_API_KEY|OPENAI_ADMIN_KEY|GEMINI_API_KEY|GOOGLE_API_KEY|GOOGLE_GENAI_[A-Z0-9_]+"
     r"|XAI_API_KEY|ANTHROPIC_API_KEY)\b"

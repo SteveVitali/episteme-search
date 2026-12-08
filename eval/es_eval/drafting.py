@@ -1,4 +1,4 @@
-"""Golden-set drafting and review (spec Part 10 §10.7; REQ-D3-03; M1.8b). M1.9 drafts GS-T, M3.9 GA and GA-N.
+"""Golden-set drafting and review (spec Part 10 §10.7; REQ-D3-03; M1.8b, M1.8c). M1.9 drafts GS-T, M3.9 GA and GA-N.
 
 - :func:`draw_anchors` draws a set's anchors from S1's LLM-eligible documents, already split (§10.7 "Splits"): each
   scope class's outlets are divided, seeded, into dev outlets and held-out outlets (at least one held out a class), dev
@@ -10,8 +10,8 @@
   the payload audit, under the set's strict schema; about 1.6 drafts are made a kept item (:func:`drafts_needed`).
 - GS-T's anchors get planned query styles (:func:`assign_styles`); one drafting session per style asks for it.
 - Review (:data:`REVIEWERS`): GS-T drafts go to Opus in 10 session packets (§10.8) that ``es-eval label`` runs and
-  ``es-eval import --reviews`` reads (:func:`review_packets`); GA and GA-N drafts go to Carbon. A reviewer accepts,
-  edits or rejects each draft; :func:`kept_items` turns the accepted and edited drafts into golden items
+  ``es-eval import --reviews`` reads (:func:`review_packets`); GA and GA-N drafts go to Astra (Q-104). A reviewer
+  accepts, edits or rejects each draft; :func:`kept_items` turns the accepted and edited drafts into golden items
   (provisional, no labels yet), and :func:`select_items` picks the frozen set to §10.7's composition.
 """
 
@@ -67,7 +67,9 @@ LOCAL_MIN = 0.30
 DRAFTS_PER_KEPT = 1.6
 DEV_DAYS = range(1, 15)
 TEST_DAYS = range(15, 22)
-REVIEWERS: Mapping[str, str] = {"GS-T": "opus", "GA": "carbon", "GA-N": "carbon"}  # Luna drafts all three
+# Luna drafts all three; Astra (OpenAI, the ``label-astra`` role) reviews GA and GA-N: not Claude, not the drafter
+# (Q-104).
+REVIEWERS: Mapping[str, str] = {"GS-T": "opus", "GA": "astra", "GA-N": "astra"}
 DRAFTER = "judge:gpt-6-luna"
 REVIEW_PACKETS = 10  # §10.8 "GS-T draft review": 10 packets
 
@@ -269,12 +271,12 @@ def review_packets(
     forbidden: Iterable[str] = (),
 ) -> list[Path] | list[AuditedPayload]:
     """GS-T: one Opus session packet a draft, written to ``directory`` (outside git) for ``es-eval label``. GA, GA-N:
-    the audited payloads a Carbon session sends. ``views`` maps an anchor's ``url_key`` to its view."""
+    the audited payloads an Astra session sends. ``views`` maps an anchor's ``url_key`` to its view."""
     reviewers = {REVIEWERS[d.set_name] for d in drafts}
     if len(reviewers) != 1:
         raise ValueError("a review batch holds one reviewer's drafts")
     banned = tuple(forbidden)
-    if reviewers != {"opus"}:  # Carbon's session takes Answer-label payloads: authored items and full text only
+    if reviewers != {"opus"}:  # Astra's session takes Answer-label payloads: authored items and full text only
         return [audit(Payload(Purpose.ANSWER_LABEL, prompt, (_authored(d), views[d.anchor.url_key])), forbidden=banned)
                 for d in drafts]  # fmt: skip
     if directory is None:

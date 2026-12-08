@@ -32,3 +32,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-024](ADR-024-m1-8b-evaluation-s1-golden-pool-metric-tools.md) | M1.8b: the S1 evaluation database, the golden-set composition, pools, calibration, reference labeling and metrics | M1.8b | Accepted |
 | [ADR-025](ADR-025-oss-1-public-release-readiness.md) | OSS.1: public names in one config file, the public-safety lint, and a wording-only v1.2 amendment | OSS.1 | Accepted |
 | [ADR-026](ADR-026-m1-11a-benchmark-outcomes-lexical-plan-idle-legs.md) | M1.11a — benchmark outcomes, no statistics on `search_text.tsv`, legs that never idle, the API role's timeout | M1.11a | Accepted |
+| [ADR-027](ADR-027-m1-8c-drop-gemini-two-openai-labelers.md) | M1.8c: Google leaves evaluation; Astra becomes the second answer labeler and the GA/GA-N reviewer; the cap rises by Δ (Q-104, spec v1.3) | M1.8c | Accepted |

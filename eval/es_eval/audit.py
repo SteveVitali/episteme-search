@@ -59,7 +59,7 @@ class Purpose(StrEnum):
     RELEVANCE = "relevance"  # Luna's judgments, Opus packets
     DRAFTING = "drafting"  # Luna's drafts
     FAITHFULNESS = "faithfulness"  # Terra
-    ANSWER_LABEL = "answer_label"  # Carbon and Sol
+    ANSWER_LABEL = "answer_label"  # Sol and Astra; Astra's GA and GA-N draft review too
 
 
 class PayloadRefusedError(RuntimeError):
@@ -265,5 +265,5 @@ def answer_label_payload(
     *,
     forbidden: Iterable[str] = (),
 ) -> AuditedPayload:
-    """A labeler's input (Carbon, Sol): as the judge's, from its own prompt; teaser text is refused."""
+    """A labeler's input (Sol, Astra): as the judge's, from its own prompt; teaser text is refused."""
     return audit(Payload(Purpose.ANSWER_LABEL, prompt, (question, answer, *cited)), forbidden=forbidden)

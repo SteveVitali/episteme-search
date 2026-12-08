@@ -150,3 +150,5 @@ proves its worst case. §10.6 bounds article text under `eval/` but does not say
 - A §10.14 budget change.
 - A report format that needs prose checks.
 - The evaluation bucket (M4c.1), which adds the lifecycle half of REQ-D3-02.
+
+Superseded in part by ADR-027 (2026-12-08)

@@ -465,12 +465,11 @@ the setting at each release.
 - **The model ledger** (`spend_calls`) records document ids with their `ai_input` at call time, tokens and cost.
   Prompt text is never persisted. The cached summary output is the only stored model text besides idempotency records.
 
-**Evaluation-only recipients** (offline, never in the running service; Q-37, Q-64, Q-70, Q-71):
+**Evaluation-only recipients** (offline, never in the running service; Q-37, Q-64, Q-70, Q-71, Q-104):
 
 | Recipient | Use | Terms, as read (18_F3) | Conditions |
 |---|---|---|---|
-| OpenAI API: `gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6-luna` | judge, Answer labels, bulk relevance | no training unless opted in; abuse logs up to 30 days | `store: false`; Batch files deleted after download |
-| Google Gemini API: `gemini-4-carbon` | Answer labels, draft review | paid service: no training; abuse monitoring 55 days | a billed project; no free-tier or Contributor call |
+| OpenAI API: `gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6.2-astra`, `gpt-6-luna` | judge, Answer labels, draft review, bulk relevance | no training unless opted in; abuse logs up to 30 days | `store: false`; Batch files deleted after download |
 | Anthropic, operator sessions (Claude Opus 5.5) | reference relevance labels | with the model-improvement setting off: no training, 30 days | setting off before labeling, date recorded (H5); transcripts deleted; no API key in the environment |
 | Anthropic API, separate evaluation key | the product's own Claude calls in evaluation runs | as in the table above | LLM-eligible documents only |
 
@@ -479,6 +478,7 @@ the setting at each release.
   never get text of a denied document, query logs, account data or keys.
 - **Vendor rule.** A vendor is called only with a recorded pass: its training statement and prices re-read before each
   evaluation release. xAI is not used; its terms were INACCESSIBLE.
+- **Google is not an evaluation recipient** (Q-104): no Gemini call is made, and the vendor gate refuses one.
 - **Isolation and packet rules:** Part 10 §10.15 and §10.8. Reports say "model-labelled, not human-validated".
 
 ## 2.11 Account data, deletion, eligibility

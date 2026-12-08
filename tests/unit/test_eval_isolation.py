@@ -2,8 +2,9 @@
 REQ-D3-26, REQ-F3-17). Tier 1: no network.
 
 The two lint rows (``eval-text``, ``eval-keys``) run in the ``test`` job through ``make lint-harness``; here each is
-shown clean on the repository and failing on a planted violation. The import rows for ``openai`` and ``google-genai``
-are ``tests/unit/test_lint_harness.py::test_eval_vendor_row``; the image half is ``tests/images/test_app_image.py``.
+shown clean on the repository and failing on a planted violation. The import row (``openai`` only under ``eval/``,
+Google's SDK nowhere, Q-104) is ``tests/unit/test_lint_harness.py::test_eval_vendor_row``; the image half is
+``tests/images/test_app_image.py``.
 """
 
 from __future__ import annotations
@@ -152,6 +153,7 @@ def test_the_key_grep_finds_nothing_in_the_repository() -> None:
         (".github/workflows/eval.yml", "env:\n  ES_EVAL_OPENAI_API_KEY: ${{ secrets.X }}\n"),
         (".github/workflows/ci.yml", "    run: OPENAI_API_KEY=$K make eval\n"),
         ("compose.yaml", "services:\n  worker:\n    environment:\n      GEMINI_API_KEY: x\n"),
+        (".github/workflows/eval-replay.yml", "env:\n  GEMINI_API_KEY: ${{ secrets.G }}\n"),  # refused after Q-104 too
         ("compose.prod.yaml", "x: ANTHROPIC_API_KEY\n"),
         ("ops/infra/__main__.py", 'secret = "sk-proj-' + "a" * 24 + '"\n'),
         ("ops/infra/stack.yaml", "key: AIza" + "B" * 35 + "\n"),
@@ -182,7 +184,14 @@ def test_evaluation_key_names_are_its_own() -> None:
     names = set(keys.EVAL_KEY_NAMES.values())
     assert all(name.startswith("ES_EVAL_") for name in names)
     assert not names & {*PRODUCT_KEY_NAMES, *SDK_DEFAULT_NAMES}
-    assert set(keys.EVAL_KEY_NAMES) == {"openai", "google", "anthropic", "voyage"}
+    assert set(keys.EVAL_KEY_NAMES) == {"openai", "anthropic", "voyage"}  # Google is not called (Q-104)
+
+
+def test_google_has_no_evaluation_key() -> None:
+    """M1.8c AC-5: Google is not called (Q-104), so asking for its key raises even when a Gemini name is set."""
+    with pytest.raises(keys.MissingEvaluationKeyError, match="no evaluation key is defined"):
+        keys.eval_key("google", {"ES_EVAL_GEMINI_API_KEY": "k", "GEMINI_API_KEY": "k"})
+    assert not [n for n in (*keys.__all__, *keys.EVAL_KEY_NAMES.values()) if "GEMINI" in n.upper()]
 
 
 def test_nothing_under_eval_names_or_reads_the_product_key() -> None:

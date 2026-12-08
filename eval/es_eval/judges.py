@@ -1,5 +1,7 @@
 """Judge, labeler and drafter clients (spec Part 10 §10.8 "Roles", §10.10 "Reference labels", §10.14, §10.15;
-REQ-D3-07, REQ-D3-12, REQ-D3-26, REQ-F3-16; M1.8a). Importable only under ``eval/`` (§11.3's import rows).
+REQ-D3-07, REQ-D3-12, REQ-D3-26, REQ-F3-16; M1.8a, M1.8c). Importable only under ``eval/`` (§11.3's import rows).
+Every role is OpenAI's (Q-104): Google is not called, and a session whose role names another provider is refused
+before any transport is built.
 
 :func:`open_session` is the one way to a client, and it runs the guards in this order before any client exists:
 
@@ -11,16 +13,15 @@ REQ-D3-07, REQ-D3-12, REQ-D3-26, REQ-F3-16; M1.8a). Importable only under ``eval
 4. only then is ``connect`` called to build the transport.
 
 Every request carries a strict JSON schema and the role's effort (``low`` for the judges and the drafter; the
-faithfulness judge may be tried at ``medium``; the labelers at the highest level each accepts). OpenAI requests carry
+faithfulness judge may be tried at ``medium``; the labelers at the highest level each accepts). Requests carry
 ``store: false``; a Batch's input, output and error files are deleted after download, and a Batch whose files cannot
 all be deleted fails the run. Each call records the requested and returned model strings, the prompt version, the
 tokens and the latency, appends its ledger row, and is checked against the calibrated model string. A session makes at
 most the calls it planned, each capped at the planned output tokens, so the estimate stays a worst case. Sessions take
 only audited payloads (:mod:`es_eval.audit`).
 
-The real transports wrap the vendors' SDKs, imported when a real transport is built, never in ``ES_MODE=test`` or
-``drill`` (the product's real-client rule); each is handed its key from :func:`es_eval.keys.eval_key`. Tests use
-:mod:`es_eval.fakes`.
+The real transport wraps OpenAI's SDK, imported when it is built, never in ``ES_MODE=test`` or ``drill`` (the
+product's real-client rule); it is handed its key from :func:`es_eval.keys.eval_key`. Tests use :mod:`es_eval.fakes`.
 """
 
 from __future__ import annotations
@@ -54,12 +55,10 @@ __all__ = [
     "ROLES",
     "BatchDeletionError",
     "BatchFailedError",
-    "GeminiTransport",
     "JudgeCall",
     "JudgeSession",
     "OpenAITransport",
     "Role",
-    "gemini_transport",
     "open_session",
     "openai_transport",
     "require_strict",
@@ -79,7 +78,9 @@ class Role:
     calibrated: bool
 
 
-# §10.8 "Roles" and §10.10: Luna judges relevance and drafts; Terra judges faithfulness; Sol and Carbon label answers.
+# §10.8 "Roles" and §10.10: Luna judges relevance and drafts; Terra judges faithfulness; Sol and Astra label answers,
+# and Astra reviews the GA and GA-N drafts (Q-104). Astra runs at ``xhigh`` like Sol: OpenAI's pages list no level above
+# it for either model (ADR-027).
 ROLES: Mapping[str, Role] = {
     role.name: role
     for role in (
@@ -87,7 +88,7 @@ ROLES: Mapping[str, Role] = {
         Role("drafting", "openai", "gpt-6-luna", ("low",), Purpose.DRAFTING, calibrated=False),
         Role("faithfulness", "openai", "gpt-6.1-terra", ("low", "medium"), Purpose.FAITHFULNESS, calibrated=True),
         Role("label-sol", "openai", "gpt-6.2-sol", ("xhigh",), Purpose.ANSWER_LABEL, calibrated=True),
-        Role("label-carbon", "google", "gemini-4-carbon", ("xhigh",), Purpose.ANSWER_LABEL, calibrated=True),
+        Role("label-astra", "openai", "gpt-6.2-astra", ("xhigh",), Purpose.ANSWER_LABEL, calibrated=True),
     )
 }
 
@@ -118,6 +119,12 @@ def require_strict(schema: Mapping[str, Any], where: str = "$") -> None:
             require_strict(child, f"{where}.{key}.{name}")
 
 
+def _require_openai(role: Role) -> None:
+    """Every evaluation call is OpenAI's (Q-104; §10.15): another provider is refused before any transport is used."""
+    if role.provider != "openai":
+        raise ValueError(f"{role.name}: evaluation calls only OpenAI, not {role.provider} (Q-104)")
+
+
 class OpenAITransport(Protocol):
     def create_response(self, body: Mapping[str, Any]) -> dict[str, Any]: ...
     def upload_batch_input(self, content: bytes) -> str: ...
@@ -126,11 +133,6 @@ class OpenAITransport(Protocol):
     def download(self, file_id: str) -> bytes: ...
     def delete_file(self, file_id: str) -> None: ...
     def cancel_batch(self, batch_id: str) -> None: ...
-
-
-class GeminiTransport(Protocol):
-    def generate(self, model: str, request: Mapping[str, Any]) -> dict[str, Any]: ...
-    def batch_generate(self, model: str, requests: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]: ...
 
 
 @dataclass(frozen=True)
@@ -180,21 +182,12 @@ class JudgeSession:
             raise ValueError(f"{self.role.name} sends only payloads audited for {self.role.purpose} with its prompt")
         if self.watermark is not None and payload.watermark not in (None, self.watermark):
             raise ValueError(f"a payload read at watermark {payload.watermark}, not the run's {self.watermark}")
-        cap = self.plan.max_output_tokens
-        if self.role.provider == "openai":
-            return {
-                "model": self.role.model, "store": False, "reasoning": {"effort": self.effort},
-                "instructions": self.prompt.text, "input": payload.text, "max_output_tokens": cap,
-                "text": {"format": {"type": "json_schema", "name": self.schema_name, "schema": dict(self.schema),
-                                    "strict": True}},
-            }  # fmt: skip
+        _require_openai(self.role)
         return {
-            "contents": [{"role": "user", "parts": [{"text": payload.text}]}],
-            "config": {
-                "system_instruction": self.prompt.text, "response_mime_type": "application/json",
-                "response_json_schema": dict(self.schema), "max_output_tokens": cap,
-                "thinking_config": {"thinking_level": self.effort.upper()},
-            },
+            "model": self.role.model, "store": False, "reasoning": {"effort": self.effort},
+            "instructions": self.prompt.text, "input": payload.text, "max_output_tokens": self.plan.max_output_tokens,
+            "text": {"format": {"type": "json_schema", "name": self.schema_name, "schema": dict(self.schema),
+                                "strict": True}},
         }  # fmt: skip
 
     def _reserve(self, count: int, *, batch: bool) -> None:
@@ -216,10 +209,7 @@ class JudgeSession:
         self._reserve(1, batch=False)
         custom_id = f"{self.run_id}-{self._sent}"
         started = time.monotonic()
-        if self.role.provider == "openai":
-            answer = self.transport.create_response(body)
-        else:
-            answer = self.transport.generate(self.role.model, body)
+        answer = self.transport.create_response(body)
         settled = [self._settle(custom_id, answer, time.monotonic() - started, batch=False)]
         checked = self._checked(settled)
         return checked[0] if checked else None
@@ -228,12 +218,7 @@ class JudgeSession:
         bodies = [self.request(payload) for payload in payloads]
         self._reserve(len(bodies), batch=True)
         ids = [f"{self.run_id}-{self._sent - len(bodies) + n + 1}" for n in range(len(bodies))]
-        started = time.monotonic()
-        if self.role.provider == "google":
-            answers = self.transport.batch_generate(self.role.model, bodies)
-            elapsed = time.monotonic() - started
-            return self._checked([self._settle(i, a, elapsed, batch=True) for i, a in zip(ids, answers, strict=True)])
-        return self._openai_batch(ids, bodies, started)
+        return self._openai_batch(ids, bodies, time.monotonic())
 
     def _openai_batch(self, ids: list[str], bodies: list[dict[str, Any]], started: float) -> list[JudgeCall]:
         lines = [json.dumps({"custom_id": i, "method": "POST", "url": "/v1/responses", "body": b}) for i, b in
@@ -289,26 +274,13 @@ class JudgeSession:
     # -- settling: the ledger row, the parse, the caps, the model check
 
     def _read(self, answer: Mapping[str, Any]) -> tuple[str, int, int, str, bool]:
-        """(returned model string, input tokens, output tokens, output text, complete) of one answer."""
-        if self.role.provider == "openai":
-            usage = answer.get("usage") or {}
-            text = "".join(c.get("text", "") for item in answer.get("output") or [] if item.get("type") == "message"
-                           for c in item.get("content") or [] if c.get("type") == "output_text")  # fmt: skip
-            complete = answer.get("status") in (None, "completed")
-            return (str(answer.get("model") or ""), int(usage.get("input_tokens") or 0),
-                    int(usage.get("output_tokens") or 0), text, complete)  # fmt: skip
-        usage = answer.get("usage_metadata") or {}
-        candidate = (answer.get("candidates") or [{}])[0] or {}
-        text = "".join(p.get("text") or "" for p in (candidate.get("content") or {}).get("parts") or [])
-        complete = candidate.get("finish_reason") in (None, "STOP")
-        tokens_out = int(usage.get("candidates_token_count") or 0) + int(usage.get("thoughts_token_count") or 0)
-        return (
-            str(answer.get("model_version") or ""),
-            int(usage.get("prompt_token_count") or 0),
-            tokens_out,
-            text,
-            complete,
-        )
+        """(returned model string, input tokens, output tokens, output text, complete) of one Responses answer."""
+        usage = answer.get("usage") or {}
+        text = "".join(c.get("text", "") for item in answer.get("output") or [] if item.get("type") == "message"
+                       for c in item.get("content") or [] if c.get("type") == "output_text")  # fmt: skip
+        complete = answer.get("status") in (None, "completed")
+        return (str(answer.get("model") or ""), int(usage.get("input_tokens") or 0),
+                int(usage.get("output_tokens") or 0), text, complete)  # fmt: skip
 
     def _settle(
         self, custom_id: str, answer: Mapping[str, Any] | None, elapsed: float, *, batch: bool
@@ -382,6 +354,7 @@ def open_session(
     """Run the guards in order (vendor pass, calibration, the stop rule), then build the transport. ``plan`` is the
     session's one class of calls: this role's model, at most ``count`` calls, Batch or not, at its token caps."""
     the_role = ROLES[role]
+    _require_openai(the_role)
     effort = effort or the_role.efforts[0]
     if effort not in the_role.efforts:
         raise ValueError(f"{role} runs at {', '.join(the_role.efforts)}, not {effort}")
@@ -446,30 +419,6 @@ class _SdkOpenAI:  # pragma: no cover -- never built in tests
         self._client.batches.cancel(batch_id)
 
 
-_GEMINI_WAITING = frozenset({"JOB_STATE_PENDING", "JOB_STATE_QUEUED", "JOB_STATE_RUNNING", "JOB_STATE_CANCELLING",
-                             "JOB_STATE_PAUSED", "JOB_STATE_UPDATING"})  # fmt: skip
-GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/"
-
-
-class _SdkGemini:  # pragma: no cover -- never built in tests
-    def __init__(self, client: Any, wait: Callable[[float], None] = time.sleep, poll_s: float = 60.0) -> None:
-        self._client, self._wait, self._poll_s = client, wait, poll_s
-
-    def generate(self, model: str, request: Mapping[str, Any]) -> dict[str, Any]:
-        answer = self._client.models.generate_content(model=model, contents=request["contents"],
-                                                      config=request["config"])  # fmt: skip
-        return dict(answer.model_dump())
-
-    def batch_generate(self, model: str, requests: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-        job = self._client.batches.create(model=model, src=[dict(r) for r in requests])
-        while str(job.state).rsplit(".", 1)[-1] in _GEMINI_WAITING:
-            self._wait(self._poll_s)
-            job = self._client.batches.get(name=job.name)
-        if str(job.state).rsplit(".", 1)[-1] not in ("JOB_STATE_SUCCEEDED", "JOB_STATE_PARTIALLY_SUCCEEDED"):
-            raise BatchFailedError(f"gemini batch {job.name} ended {job.state}")
-        return [{"error": str(r.error)} if r.error else r.response.model_dump() for r in job.dest.inlined_responses]
-
-
 def openai_transport(
     environment: Mapping[str, str], *, mode_source: Mapping[str, str] | None = None
 ) -> OpenAITransport:
@@ -482,15 +431,3 @@ def openai_transport(
     # neither header, so no product organization or project is billed (es_eval.keys: never an SDK default variable).
     client.organization = client.project = None  # pragma: no cover
     return _SdkOpenAI(client)  # pragma: no cover
-
-
-def gemini_transport(
-    environment: Mapping[str, str], *, mode_source: Mapping[str, str] | None = None
-) -> GeminiTransport:
-    """The real Gemini transport (the Gemini API, never Vertex), keyed from the operator's evaluation file."""
-    _refuse_in_tests("google", mode_source)
-    key = eval_key("google", environment)
-    genai = importlib.import_module("google.genai")  # pragma: no cover
-    # Pinned to the Gemini API: never Vertex, and not GOOGLE_GEMINI_BASE_URL's host.
-    client = genai.Client(api_key=key, vertexai=False, http_options={"base_url": GEMINI_BASE_URL})  # pragma: no cover
-    return _SdkGemini(client)  # pragma: no cover

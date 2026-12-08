@@ -490,15 +490,15 @@ Rule text and acceptance: §10.17.
 | REQ-D2-14 | MUST | spec | §10.1 | 13_D2 | — |
 | REQ-D3-01 | MUST | M1 | §10.6 | 14_D3 | — |
 | REQ-D3-02 | MUST | M0 | §10.6 | 18_F3 | 18_F3; Q-57 |
-| REQ-D3-03 | MUST | M1 | §10.7 | 18_F3 | 18_F3; Q-56 |
+| REQ-D3-03 | MUST | M1 | §10.7 | 18_F3 | 18_F3; Q-56; Q-104 |
 | REQ-D3-04 | MUST | M0 | §10.6 | 18_F3 | 18_F3 |
 | REQ-D3-05 | MUST | M0 | §10.7 | 14_D3 | — |
 | REQ-D3-06 | MUST | M1 | §10.8 | 18_F3 | 18_F3 |
-| REQ-D3-07 | MUST | M1 | §10.8 | 18_F3 | 18_F3; Q-70 |
-| REQ-D3-08 | MUST | M0 | §10.15 | 14_D3 | 18_F3 (REQ-F3-17) |
+| REQ-D3-07 | MUST | M1 | §10.8 | 18_F3 | 18_F3; Q-70; Q-104 |
+| REQ-D3-08 | MUST | M0 | §10.15 | 14_D3 | 18_F3 (REQ-F3-17); Q-104 |
 | REQ-D3-09 | MUST | M1 | §10.8 | 18_F3 | 18_F3; Q-64; S-132 |
 | REQ-D3-10 | MUST | M1 | §10.8 | 18_F3 | 18_F3 D4 |
-| REQ-D3-11 | MUST | M3 | §10.10 | 18_F3 | 18_F3 D5 |
+| REQ-D3-11 | MUST | M3 | §10.10 | 18_F3 | 18_F3 D5; Q-104 |
 | REQ-D3-12 | MUST | M1 | §10.8 | 18_F3 | 18_F3 |
 | REQ-D3-13 | MUST | M3 | §10.9 | 18_F3 | 18_F3 D4 |
 | REQ-D3-14 | MUST | M1 | §10.9 | 14_D3 | Q-88 |
@@ -513,9 +513,9 @@ Rule text and acceptance: §10.17.
 | REQ-D3-23 | MUST | M3 | §10.12 | 14_D3 | — |
 | REQ-D3-24 | SHOULD | M1 | §10.12 | 14_D3 | — |
 | REQ-D3-25 | MUST | M4c | §10.13 | 14_D3 | — |
-| REQ-D3-26 | MUST | M0 | §10.14 | 14_D3 | 18_F3 D6; Q-70; 15_E1 section 5 item 7 |
+| REQ-D3-26 | MUST | M0 | §10.14 | 14_D3 | 18_F3 D6; Q-70; 15_E1 section 5 item 7; Q-104 |
 | REQ-D3-27 | MAY | M4c | §10.7 | 14_D3 | 18_F3; Q-81; Q-86 |
-| REQ-D3-28 | MUST | spec | §10.16 | 14_D3 | 18_F3 (REQ-F3-20) |
+| REQ-D3-28 | MUST | spec | §10.16 | 14_D3 | 18_F3 (REQ-F3-20); Q-104 |
 | REQ-D3-29 | SHOULD | M4c | §10.14 | 14_D3 | O2 |
 | REQ-D3-30 | MUST | M3 | §10.14 | 14_D3 | 18_F3 |
 | REQ-F3-01 | MUST | M3 | §10.5 | 18_F3 | — |
@@ -530,14 +530,14 @@ Rule text and acceptance: §10.17.
 | REQ-F3-10 | MUST | M1 | §10.8 | 18_F3 | — |
 | REQ-F3-11 | MUST | M1 | §10.8 | 18_F3 | — |
 | REQ-F3-12 | MUST | M3 | §10.9 | 18_F3 | — |
-| REQ-F3-13 | MUST | M3 | §10.10 | 18_F3 | — |
-| REQ-F3-14 | MUST | M3 | §10.10 | 18_F3 | — |
+| REQ-F3-13 | MUST | M3 | §10.10 | 18_F3 | Q-104 |
+| REQ-F3-14 | MUST | M3 | §10.10 | 18_F3 | Q-104 |
 | REQ-F3-15 | MUST | M3 | §10.10 | 18_F3 | Q-80; Q-87 |
-| REQ-F3-16 | MUST | M1 | §10.15 | 18_F3 | — |
-| REQ-F3-17 | MUST | M0 | §10.15 | 18_F3 | — |
-| REQ-F3-18 | MUST | M3 | §10.14 | 18_F3 | — |
+| REQ-F3-16 | MUST | M1 | §10.15 | 18_F3 | Q-104 |
+| REQ-F3-17 | MUST | M0 | §10.15 | 18_F3 | Q-104 |
+| REQ-F3-18 | MUST | M3 | §10.14 | 18_F3 | Q-104 |
 | REQ-F3-19 | MUST | M1 | §10.8 | 18_F3 | — |
-| REQ-F3-20 | MUST | spec | §10.16 | 18_F3 | — |
+| REQ-F3-20 | MUST | spec | §10.16 | 18_F3 | Q-104 |
 | REQ-F3-21 | MUST | spec | §10.16 | 18_F3 | — |
 
 ### A.11 Part 11 (22 ids)
@@ -574,7 +574,7 @@ Rule text and acceptance: §11.14.
 ## Appendix B — decision register
 
 The operator's rulings are binding; a later one beats an earlier one. Full wording, dates and channels are in
-`docs/research-ledger.md`, except for Q-97 to Q-103: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07), after
+`docs/research-ledger.md`, except for Q-97 to Q-104: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08), after
 ratification and the decomposition, by answers to multiple-choice questions, and the research ledger was frozen by then, so this register
 holds them, with the chosen option in quotes, and the manifest's `## Spec amendments applied` names their edits. The synthesis rulings resolve conflicts between notes, by the authority order: operator
 rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note
@@ -612,7 +612,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-24 | Cloudflare's free plan in front of the VM | overridden by Q-44 |
 | Q-25 | GCP project | a new project on Episteme's billing account, with its own budget |
 | Q-26 | One-year committed-use discount | never commit; the VM stays on demand |
-| Q-27 | Budget for model-judged evaluation in the build | under $20 in total |
+| Q-27 | Budget for model-judged evaluation in the build | under $20 in total. Cap figure superseded by Q-104 |
 | Q-28 | Retention of request logs and query text | logs 30 days; no query text in long-term analytics |
 | Q-29 | Gate G0 of the spec program | approved; wave 1 launched |
 | Q-30 | Corpus coverage beyond CC-NEWS | feed polling, withdrawn by Q-42; a public coverage page states what is in |
@@ -641,7 +641,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-53 | Verbatim guard length | 10 words; tune the prompt first; ask only if drops stay above 2% |
 | Q-54 | LLM line and committed use | on demand with the $20 Claude budget |
 | Q-55 | Per-account LLM quotas | 3 Asks and 10 summaries a day; no 25% fairness rule |
-| Q-56 | Who labels evaluation data | models: Opus 5.5 for relevance, two non-Claude vendors for answers; reports say "model-labelled, not human-validated" |
+| Q-56 | Who labels evaluation data | models: Opus 5.5 for relevance, two non-Claude vendors for answers; reports say "model-labelled, not human-validated". "Two non-Claude vendors" superseded by Q-104 (Opus for relevance and the banner stand) |
 | Q-57 | Retention of real-text test and evaluation copies | 97 days from fetch, per copy; never committed |
 | Q-58 | The three build gates | kept; the operator approves their thresholds at ratification |
 | Q-59 | CI minutes | heavy jobs turn weekly when minutes run short; no spending increase |
@@ -655,7 +655,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-67 | Flood egress | close the port at 60 GiB a month, reopen by hand; 20 Mbit/s shaping |
 | Q-68 | Port 80 | refused |
 | Q-69 | Archive location kept for put-back | yes, never for privacy requests or legal orders, by CHECK |
-| Q-70 | Answer labelers | Gemini 4 Carbon and gpt-6.2-sol; the cut order is accepted |
+| Q-70 | Answer labelers | Gemini 4 Carbon and gpt-6.2-sol; the cut order is accepted. Labeler pair superseded by Q-104; the cut order stands |
 | Q-71 | Where Opus labels relevance | operator-started Claude Code sessions, training setting off, date recorded |
 | Q-72 | Idempotency answers inside disk snapshots (up to 14 days) | accepted and disclosed |
 | Q-73 | A later privacy request or legal order and an earlier suppression's archive pointer | one audited command nulls only the pointer columns of earlier rows with the same `scope_hash`; the sole exception to append-only |
@@ -689,6 +689,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-101 | Q-97 was relayed as 46 clauses plus 15 found by the planner; the planner in fact found 61 rows, all new, and §11.1 now lists 105 ids | **"Approval stands (Recommended)"**: Q-97's approval covers the 61 rows as applied |
 | Q-102 | Does H21 also block M3.5's port of the normative cue list (§6.5)? Does production use the evaluation key or its own? | **"H21 blocks M3.5; second key (Recommended)"**: H21 blocks M3.5 too; production uses a second API key in the one Voyage project, so a leaked evaluation key is revoked without stopping production (§9.2, §9.8, §9.13, §11.8) |
 | Q-103 | Publishing the repository: may its current files carry legal-review framing, name a private input, or hold the public host and brand as literals in code? | **"Yes, that's the plan"** and **"Yes, Apache-2.0 (Recommended)"** (2026-12-07): no. The operating defaults of §2.15 keep their substance and lose their framing; private inputs stay unnamed (K10); the public base URL, registrable domain, API title and problem-type base come from `config/brand.toml`; the ported gate keeps its logic and outputs and loses its origin comment (§4.6); a public-safety lint runs on every change (§11.6). Wording only: no requirement is added, withdrawn or changed |
+| Q-104 | Google's Gemini API in evaluation: keep `gemini-4-carbon` as the second Answer labeler and GA/GA-N draft reviewer (H4 item 2, a Gemini key on a billed project), or drop Google? | **"Drop Gemini now"** (an earlier round, untimed) and **"Yes, drop Gemini, two OpenAI labelers"** (2026-12-08): Google is not called and H4 item 2 is waived. `gpt-6.2-astra` labels answers beside `gpt-6.2-sol`, independently, and reviews the GA and GA-N drafts; Terra stays the judge and is neither labeler. The judge and both labelers share one vendor, so the shared-vendor flag is withdrawn and every answer-evaluation report states the limitation (§10.10). `google-genai` leaves every dependency set (§10.15, §11.3). The recorder's reading of the approval: the evaluation cap may rise by at most $3.50 over $19.50, a larger figure returning to the operator; at Astra's read of 2026-12-08 the rise Δ is $3.02 and the stop figure $22.52 (§10.14, ADR-027). Requirements change (twelve ids amended in place); none is added or withdrawn |
 
 ### B.2 Contract
 
@@ -825,7 +826,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | S-99 | Hand labeling (14_D3) or models | Q-56, Q-70, Q-71 and 18_F3 D4–D6. Reports say "model-labelled, not human-validated". |
 | S-100 | Fallback A on judge failure | Replaced by Opus labeling the gate unions (REQ-F3-11). |
 | S-101 | Evaluation key on the VM: 14_D3 D12–D13 against 12_D1 D9 and REQ-D3-26 | R6's 30 streamed Asks and the latency bench call the deployed service as an API client, before opening; the harness holds no product key. The spend (about $1.2) is ledgered under Q-27. Batch parts run on the build machine with the evaluation key. `llm_day` starts near $1.00, so the streamed Asks may take two days (O1 on the pacing). |
-| S-102 | Import rule: `openai` only | `openai` and `google-genai` only under `eval/` (REQ-F3-17). |
+| S-102 | Import rule: `openai` only | `openai` and `google-genai` only under `eval/` (REQ-F3-17). Superseded by Q-104: `openai` only. |
 | S-103 | Opt-out date key: `voyage_optout_recorded_at` (12_D1, 15_E1 I-4) or `voyage_training_opt_out_at` (08_C3, 17_F2) | `voyage_training_opt_out_at`. |
 | S-104 | Id pattern lacks F1 to F3 | `REQ-(A[1-3]\|B[12]\|C[1-6]\|D[1-3]\|E1\|F[1-3])-[0-9]{2}`. |
 | S-105 | Gates quote 14_D3 thresholds | 15_E1 D12 as amended by 18_F3 D7; the operator approves the thresholds at ratification (Q-58). "Rulings taken here" keeps only Q-53's condition. |
@@ -1133,7 +1134,7 @@ Research notes are `docs/research/<id>_*.md`; design notes are `docs/design/<id>
 | 15_E1 | build ladder, repository, tests, graduation | build | E1 | 16_F1, 17_F2, 18_F3; Q-77, Q-78, Q-80 to Q-82, Q-88 | 11 |
 | 16_F1 | the public edge: proxy, certificates, host limits, egress | ruling delta | F1 | Q-77, Q-81, Q-86 | 09, 08 |
 | 17_F2 | migration 0001, as amended; [design/schema/0001_init.sql](design/schema/0001_init.sql) | ruling delta | F2 | 18_F3 (window); Q-81, Q-86 | 03 |
-| 18_F3 | cost and evaluation delta | ruling delta | F3 | Q-70, Q-71, Q-79, Q-80, Q-87 | 10 |
+| 18_F3 | cost and evaluation delta | ruling delta | F3 | Q-70, Q-71, Q-79, Q-80, Q-87, Q-104 | 10 |
 
 ## Appendix D — glossary and reserved strings
 
@@ -1375,7 +1376,7 @@ stage that resolves them. Where a result breaks a rule, the named section says w
 | Resolved at | Item | Section |
 |---|---|---|
 | ratification | the thresholds of GATE-G1 to GATE-G3 (Q-58), with the rows ruled by Q-80, Q-87 and Q-88 | §11.9 |
-| M0.1 | a CPython 3.14 wheel for `google-genai` | §11.14 |
+| M0.1 | a CPython 3.14 wheel for `google-genai` (void, Q-104) | §11.14 |
 | M0.2 | clone and drop times with the final 0001 on a CI runner | §11.14 |
 | M0.8 | whether the Voyage tokenizer ships offline; otherwise cut by words, which amends REQ-C2-07 | §5.13 |
 | M0 exit | a median `test` run of at most 8 minutes | §11.14 |

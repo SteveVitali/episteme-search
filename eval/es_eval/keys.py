@@ -1,10 +1,11 @@
 """Evaluation key names (spec Part 10 §10.15 "Keys"; REQ-D3-26, REQ-D3-08; I-8).
 
-The OpenAI, Gemini, Anthropic and Voyage keys of evaluation live in the operator's local environment file, under
+The OpenAI, Anthropic and Voyage keys of evaluation live in the operator's local environment file, under
 these names, apart from the product's: the product's Anthropic and Voyage keys are Part 09 §9.8's secret files, which
 nothing under ``eval/`` names (``tests/unit/test_eval_isolation.py``). Evaluation never falls back to an SDK's default
 variable either; a client built here is handed its key from :func:`eval_key`. No key reaches CI, Secret Manager, the
-VM or the repository, and nothing at M0 reads one: the clients arrive with M1.8a.
+VM or the repository, and nothing at M0 reads one: the clients arrive with M1.8a. Google has no evaluation key: it is
+not called (Q-104), so ``eval_key("google", …)`` raises.
 """
 
 from __future__ import annotations
@@ -16,7 +17,6 @@ __all__ = ["EVAL_KEY_NAMES", "MissingEvaluationKeyError", "eval_key", "read_envi
 
 EVAL_KEY_NAMES: Mapping[str, str] = {
     "openai": "ES_EVAL_OPENAI_API_KEY",
-    "google": "ES_EVAL_GEMINI_API_KEY",
     "anthropic": "ES_EVAL_ANTHROPIC_API_KEY",
     "voyage": "ES_EVAL_VOYAGE_API_KEY",
 }

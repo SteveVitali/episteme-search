@@ -133,3 +133,5 @@ reuse.
 §10.6 changes S1's length or the window rule; the product stores payload digests; §10.7 changes a size, share or
 family; Claude Code changes its print-mode flags or output shape (`structured_output`, `modelUsage`); dedup rung 3
 turns on (copy links need the rung); or `bm25s` changes its scoring defaults.
+
+Superseded in part by ADR-027 (2026-12-08)

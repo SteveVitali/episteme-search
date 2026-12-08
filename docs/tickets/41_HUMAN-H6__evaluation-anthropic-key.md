@@ -35,3 +35,5 @@ A ticket that depends on this row but runs before it is ticked opens a `D-<TICKE
 "H6 · owner: the operator · trigger: before M3.9", how to verify — and reports "gate
 pending": never a failure, never a fabricated pass, never a claim this row withholds (DEFERRALS
 rule 5; spec §11.8 deferral rule).
+
+> Amended 2026-12-08: per `00_MANIFEST.md` § Spec amendments applied, the 2026-12-08 Q-104 entry (spec v1.3; ADR-027). Line 30 ("The OpenAI and Gemini evaluation keys are HUMAN-H4's") reads "The OpenAI evaluation key is HUMAN-H4's; Google is not called (Q-104)". Added item for the operator: confirm Astra's recorded price read and give its verdict (DEFERRALS D-M1.8c-1): the recorder drafts an agent-drafted block with its sha256 (Astra's price, Batch, capability and effort read, re-read that day); the operator confirms it quoting the hash prefix; only then does `[openai.models."gpt-6.2-astra"]` read `pass`. Withholds every `label-astra` and GA/GA-N review call until met.

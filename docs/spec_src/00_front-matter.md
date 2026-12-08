@@ -1,6 +1,6 @@
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.2 · 2026-12-07 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-103;
+- **Status:** canonical · v1.3 · 2026-12-08 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-104;
   every Q row is answered
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
@@ -15,8 +15,16 @@
   lose their legal-review framing and keep their substance; Appendix F's OL-9 names a private input in K10's own
   words; §4.6 says the ported extraction gate keeps its logic and outputs while its header comment is neutralised;
   §11.6 says the public-safety lint still runs on a docs-only change. No requirement is added, withdrawn or changed.
+- **v1.2 → v1.3 delta (2026-12-08), one paragraph:** the operator's ruling Q-104, recorded under the manifest's
+  `## Spec amendments applied`, takes Google's Gemini API out of evaluation. `gpt-6.2-astra` (OpenAI) becomes the
+  second Answer labeler beside `gpt-6.2-sol` and reviews the GA and GA-N drafts (§10.7, §10.8, §10.10); the judge and
+  both labelers now share one vendor, so shared-vendor bias is a stated limitation, not a flag (§10.10); §10.14's
+  lines 11 to 15 name Astra and the stop figure becomes $19.50 + Δ = $22.52, approved by the operator; `google-genai`
+  leaves every dependency set and Google is not called (§10.15, Part 02 §2.10, §11.3, §11.8 H4, §11.14). Requirements
+  change: REQ-D3-03, REQ-D3-07, REQ-D3-08, REQ-D3-11, REQ-D3-26, REQ-D3-28, REQ-F3-13, REQ-F3-14, REQ-F3-16,
+  REQ-F3-17, REQ-F3-18 and REQ-F3-20 are amended in place. No id is added or withdrawn.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-103 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-104 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -88,8 +96,8 @@ req_id_pattern: REQ-(A[1-3]|B[12]|C[1-6]|D[1-3]|E1|F[1-3])-[0-9]{2}
 | F3 | 18_F3 cost and evaluation delta | 21 | — | 10 |
 | **All** | | **483** | **14** | |
 
-Levels: 422 MUST, 58 SHOULD, 3 MAY; a void id keeps its emitted level. Of the 483, 232 stand without an amending note or
-ruling (wording adapted; O1 points marked in the source column), 237 are amended by a ruling, a later note or the
+Levels: 422 MUST, 58 SHOULD, 3 MAY; a void id keeps its emitted level. Of the 483, 226 stand without an amending note or
+ruling (wording adapted; O1 points marked in the source column), 243 are amended by a ruling, a later note or the
 review, and 14 are void. The stage counts are §11.1's. The index is Appendix A; its
 machine-readable form is `docs/spec_src/requirements.csv`.
 
@@ -107,7 +115,7 @@ Appendix B holds every ruling. These shape the whole document:
 | Q-46, Q-66, Q-67, Q-79 | How is the $100 kept? | Software budgets first, a cut of `variable_month` at 100% of the GCP budget, a VM stop at 120%, a closed port at 60 GiB; the residual of §10.5 is accepted |
 | Q-50, Q-78 | Search latency | 1.2 s at p95 for a reranked first page, rerank on by default if its gate passes; the two legs run in parallel and are measured early on a throwaway VM; keyword-only search may miss 450 ms |
 | Q-54, Q-55 | LLM money and quotas | `llm_month` $20; 3 Asks and 10 summaries an account a day |
-| Q-56, Q-70, Q-71 | Who labels evaluation data? | Opus 5.5 sessions for relevance, two non-Claude vendors for answers; the operator settles disagreements only |
+| Q-56, Q-70, Q-71, Q-104 | Who labels evaluation data? | Opus 5.5 sessions for relevance, two non-Claude OpenAI models for answers; the operator settles disagreements only |
 | Q-60, Q-76 | What happens at the Episteme switch-on? | Episteme replaces CC-NEWS at once, with no shadow run; stored CC-NEWS documents are removed |
 | Q-69, Q-73 | May a suppression keep the archive location? | Yes, for put-back; never for a privacy request or legal order, which also erases it from earlier rows |
 | Q-74 | How many monitors may an account store? | 20 in every state together |
@@ -168,7 +176,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-103, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-104, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |

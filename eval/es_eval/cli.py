@@ -28,7 +28,7 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     validate = commands.add_parser("validate", help="validate golden files (tier 1 of §10.12)")
     validate.add_argument("paths", nargs="*", type=Path, help="files or directories (default: eval/golden)")
-    commands.add_parser("spend", help="the ledger's total against the $19.50 stop rule")
+    commands.add_parser("spend", help="the ledger's total against the stop rule (§10.14)")
     cache = commands.add_parser("cache", help="the 97-day evaluation text store (§10.6)")
     cache.add_argument("action", choices=["purge", "list"])
     cache.add_argument("--dir", type=Path, default=None, help="the store's directory (default: the user cache)")

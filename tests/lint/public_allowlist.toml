@@ -50,3 +50,15 @@ path = "tests/unit/test_cloud_credentials_lint.py"
 rule = "secret"
 line = "^\\s+\"      - run: echo '-----BEGIN PRIVATE"
 reason = "a planted key header the cloud-credentials lint must catch; no key material follows it"
+
+[[allow]]
+path = "docs/build/LEDGER.md"
+rule = "home-path"
+line = '^\| 2026-12-08T06:57:05Z \| HUMAN-H4 \|.*ES_EVAL_OPENAI_API_KEY'
+reason = "the operator's verbatim words in an append-only gate record (BM-HIST-01); names a local file, not a path to publish"
+
+[[allow]]
+path = "docs/build/readouts/HUMAN-H4.md"
+rule = "home-path"
+line = '^Item 1 evidence: provided: yes \(operator words, verbatim, received 2026-12-08T06:57:05Z via chat'
+reason = "the same verbatim operator words in the append-only H4 readout (BM-HIST-01)"
