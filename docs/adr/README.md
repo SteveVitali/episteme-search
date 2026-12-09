@@ -35,3 +35,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-027](ADR-027-m1-8c-drop-gemini-two-openai-labelers.md) | M1.8c: Google leaves evaluation; Astra becomes the second answer labeler and the GA/GA-N reviewer; the cap rises by Δ (Q-104, spec v1.3) | M1.8c | Accepted |
 | [ADR-028](ADR-028-m1-9-s1-on-the-build-machine-pass-1-ends-at-the-draft-review.md) | M1.9: S1 on the build machine, its anchors, and pass 1 ending at the GS-T draft review | M1.9 | Accepted |
 | [ADR-029](ADR-029-m1-9-determinism-on-one-query-vector-manifest-parts-s1-size.md) | M1.9: REQ-D3-01's determinism on one query vector, S1's manifest in parts, and S1 below its derived size | M1.9 | Accepted |
+| [ADR-030](ADR-030-m1-9-gs-t-draft-reserve-top-up.md) | M1.9: GS-T drafts topped up to the 20% reserve after the copy guard | M1.9 | Accepted |
