@@ -487,3 +487,44 @@ def test_the_deep_top_up_drafts_long_anchors_drops_untagged_drafts_and_replays_i
     calls = len(fake.requests)
     searcheval.draft_gs_t(planned, by_key, open_style, **kwargs)
     assert len(fake.requests) == calls  # a rerun drafts nothing: kept and untagged anchors are done
+
+
+# ---- M1.9 pass 2: GS-K by construction (§10.7; Q-105) -------------------------------------------------------------
+
+
+def test_gs_k_known_items_are_the_anchor_and_its_group_at_the_watermark(conn: Conn) -> None:
+    from tests.db.test_search_pipeline import group
+
+    first = (datetime.now(UTC) - timedelta(days=5)).date()
+    inside = datetime.combine(first, datetime.min.time(), UTC) + timedelta(days=1)
+    source = outlet(conn, "river.example")
+    a, b, c, solo = store(conn, source, [Doc(f"Story {n}", inside, FILLER, url_key=f"river.example/news/{n}")
+                                         for n in ("a", "b", "c", "solo")])  # fmt: skip
+    group(conn, [a, b, c], a)
+    seq = conn.execute("SELECT ingest_seq FROM documents WHERE document_id = %s", [c]).fetchone()
+    assert seq is not None
+    keys = ["river.example/news/a", "river.example/news/solo"]
+    at_all = searcheval.syndication_groups(conn, keys, 10**9)
+    assert at_all == {"river.example/news/a": [f"river.example/news/{n}" for n in "abc"],
+                      "river.example/news/solo": ["river.example/news/solo"]}  # fmt: skip
+    before_c = searcheval.syndication_groups(conn, keys, int(seq[0]) - 1)  # a later member is not yet known
+    assert "river.example/news/c" not in before_c["river.example/news/a"]
+    assert solo
+
+
+def test_a_drawn_gs_k_set_validates_under_the_construction_labeler_half_each_mode() -> None:
+    from es_eval.drafting import draw_anchors
+
+    from tests.unit.test_eval_drafting import _candidates
+
+    drawn = draw_anchors(_candidates(per_day=8), "GS-K", seed=5)
+    groups = {a.url_key: [a.url_key] for a, _s in drawn}
+    first = date(2026, 11, 10)
+    items = searcheval.gs_k_items(drawn, groups, first, seed=5, labelled_at="2026-12-09T15:00:00Z")
+    header = searcheval.golden_header("GS-K", "frozen", "0" * 64, first, labelled=False)
+    assert golden.validate_golden_file(golden.GoldenFile(header, items)) == []
+    modes = [item["labels"]["mode"] for item in items]
+    assert len(items) == 400 and modes.count("headline") == modes.count("rare-keywords") == 200
+    assert all(item["labeler"] == golden.GS_K_LABELER and not item["provisional"] for item in items)
+    assert all("text" not in item and "narrative" not in item for item in items)  # no headline is committed
+    assert searcheval.gs_k_items(drawn, groups, first, seed=5, labelled_at="2026-12-09T15:00:00Z") == items

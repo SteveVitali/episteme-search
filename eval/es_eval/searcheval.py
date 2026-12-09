@@ -57,6 +57,7 @@ __all__ = [
     "draw_record",
     "draw_watermark",
     "golden_header",
+    "gs_k_items",
     "long_anchors",
     "manifest_digest",
     "plan_deep_top_up",
@@ -64,6 +65,7 @@ __all__ = [
     "repin_drafts",
     "run_twice",
     "s1_day",
+    "syndication_groups",
     "topic_of",
     "write_golden",
 ]
@@ -357,6 +359,54 @@ def plan_deep_top_up(
     extras = drafting.top_up_splits(candidates, "GS-T", seed=seed, drawn=drawn, want=want, admit=set(long_keys),
                                     label=DEEP_TAG)  # fmt: skip
     return drafting.assign_styles(extras, seed=seed)
+
+
+# ---- GS-K: known items by construction (§10.7; Q-105, ADR-032; M1.9 pass 2) ---------------------------------------
+
+_GROUPS = """
+SELECT d.url_key, m.url_key
+  FROM listable_documents d
+  JOIN listable_documents m ON m.syndication_group_id = d.syndication_group_id AND m.ingest_seq <= %(watermark)s
+ WHERE d.url_key = ANY (%(keys)s) AND d.syndication_group_id IS NOT NULL
+"""
+
+
+def syndication_groups(conn: Conn, url_keys: Sequence[str], watermark: int) -> dict[str, list[str]]:
+    """Each anchor's known items: the anchor and every listable member of its syndication group at ``watermark``,
+    sorted (an anchor in no group is its own only member)."""
+    groups: dict[str, set[str]] = {key: {key} for key in url_keys}
+    for anchor, member in conn.execute(_GROUPS, {"keys": list(url_keys), "watermark": watermark}):
+        groups[str(anchor)].add(str(member))
+    return {key: sorted(members) for key, members in groups.items()}
+
+
+def gs_k_items(
+    drawn: Sequence[tuple[Anchor, str]],
+    groups: Mapping[str, Sequence[str]],
+    first_day: date,
+    *,
+    seed: int,
+    labelled_at: str,
+) -> list[dict[str, Any]]:
+    """GS-K's items from its drawn anchors (``drafting.draw_anchors``, split for reporting only): half query by the
+    anchor's headline and half by its 3 rarest keywords (§10.7), assigned seeded; git keeps the anchor and its mode,
+    never the query, which is computed at run time from the materialized anchor (§10.6). The label is the anchor and its
+    syndication group, made by construction (labeler exactly ``construction:anchor-syndication-group``, Q-105): no
+    model, no operator, not provisional."""
+    modes = [golden.KNOWN_ITEM_MODES[n % 2] for n in range(len(drawn))]
+    random.Random(f"{seed}:GS-K:modes").shuffle(modes)  # noqa: S311 -- a seeded assignment, not a secret
+    items = []
+    for (anchor, split), mode in zip(drawn, modes, strict=True):
+        anchor_date = first_day + timedelta(days=anchor.day - 1)
+        items.append({
+            "item_id": f"gs-k-{hashlib.sha256(anchor.url_key.encode()).hexdigest()[:10]}", "set": "GS-K",
+            "as_of": anchor_date.isoformat(), "anchors": [anchor.url_key], "anchor_outlet": anchor.outlet,
+            "anchor_scope": anchor.scope, "anchor_date": anchor_date.isoformat(),
+            "tags": sorted({anchor.topic, f"mode:{mode}"}), "split": split, "labeler": golden.GS_K_LABELER,
+            "provisional": False, "labels": {"mode": mode, "group": list(groups[anchor.url_key])},
+            "labelled_at": labelled_at,
+        })  # fmt: skip
+    return sorted(items, key=lambda item: str(item["item_id"]))
 
 
 # ---- the re-pin and the draw watermark (M1.9a; ADR-031) ----------------------------------------------------------
