@@ -1,0 +1,120 @@
+{
+ "candidates": 125723,
+ "copied": [
+  "gs-t-d007f3fc35e",
+  "gs-t-d030dc3b544",
+  "gs-t-d065ac8e85b",
+  "gs-t-d06dc526dc1",
+  "gs-t-d10d38833cd",
+  "gs-t-d26f747626f",
+  "gs-t-d2f3effe92d",
+  "gs-t-d3c1e529fd3",
+  "gs-t-d44ee84270f",
+  "gs-t-d7c47671630",
+  "gs-t-d7f37bfc835",
+  "gs-t-d8f6e4b3ae7",
+  "gs-t-db793db83be",
+  "gs-t-dcc47ddf21f",
+  "gs-t-dda87184535"
+ ],
+ "drafts": 178,
+ "drawn": 193,
+ "manifest_sha256": "a8cbbecbfda1681709d38288f3e1e0204876ee10bef099d8c8d2b796cc29e3b6",
+ "seed": 20261209,
+ "sessions": [
+  {
+   "anchors": 55,
+   "calls": 55,
+   "effort": "low",
+   "failed": 0,
+   "input_tokens": 80361,
+   "model_requested": "gpt-6-luna",
+   "model_returned": [
+    "gpt-6-luna"
+   ],
+   "output_tokens": 12349,
+   "prompt_sha256": "5879acdbf64163942c87369f6d0f019ce5f35e1b268e4325921accfc1be99d2f",
+   "prompt_version": "draft-gs-t-keyword-1",
+   "provider": "openai",
+   "role": "drafting",
+   "style": "keyword",
+   "usd": "0.014209"
+  },
+  {
+   "anchors": 56,
+   "calls": 56,
+   "effort": "low",
+   "failed": 0,
+   "input_tokens": 72361,
+   "model_requested": "gpt-6-luna",
+   "model_returned": [
+    "gpt-6-luna"
+   ],
+   "output_tokens": 14773,
+   "prompt_sha256": "5829d19b879999411c3a8fb518f6ec93c091c9a04edc4482e0452907071da562",
+   "prompt_version": "draft-gs-t-entity-1",
+   "provider": "openai",
+   "role": "drafting",
+   "style": "entity",
+   "usd": "0.014623"
+  },
+  {
+   "anchors": 49,
+   "calls": 49,
+   "effort": "low",
+   "failed": 0,
+   "input_tokens": 81434,
+   "model_requested": "gpt-6-luna",
+   "model_returned": [
+    "gpt-6-luna"
+   ],
+   "output_tokens": 12295,
+   "prompt_sha256": "aa8fad4a377fbed659914cfa05e6d0866bbdf1166448afc1e5828ea516014f69",
+   "prompt_version": "draft-gs-t-question-1",
+   "provider": "openai",
+   "role": "drafting",
+   "style": "question",
+   "usd": "0.014292"
+  },
+  {
+   "anchors": 32,
+   "calls": 32,
+   "effort": "low",
+   "failed": 0,
+   "input_tokens": 49750,
+   "model_requested": "gpt-6-luna",
+   "model_returned": [
+    "gpt-6-luna"
+   ],
+   "output_tokens": 10817,
+   "prompt_sha256": "849a6883b43771e4cf1df0c2fd69b3ecba7e55933a1c9703b4def85b4de4fbae",
+   "prompt_version": "draft-gs-t-agent-1",
+   "provider": "openai",
+   "role": "drafting",
+   "style": "agent",
+   "usd": "0.010383"
+  },
+  {
+   "anchors": 1,
+   "calls": 1,
+   "effort": "low",
+   "failed": 0,
+   "input_tokens": 2472,
+   "model_requested": "gpt-6-luna",
+   "model_returned": [
+    "gpt-6-luna"
+   ],
+   "output_tokens": 365,
+   "prompt_sha256": "5829d19b879999411c3a8fb518f6ec93c091c9a04edc4482e0452907071da562",
+   "prompt_version": "draft-gs-t-entity-1",
+   "provider": "openai",
+   "role": "drafting",
+   "style": "entity",
+   "usd": "0.000430"
+  }
+ ],
+ "set": "GS-T",
+ "top_up_rounds": 1,
+ "watermark": 179236,
+ "words": 2000
+}
