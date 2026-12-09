@@ -28,8 +28,8 @@
 ## Recorded by the operator in this marker
 REQ-F3-19 requires this marker to record the date and the setting before the first packet. The operator writes them here:
 
-- Model-improvement setting: `<off | Team | Enterprise — operator fills>`
-- Recorded on: `<date -u +%F — operator fills>`
+- Model-improvement setting: `off`
+- Recorded on: `2026-12-09`
 
 ## Exit criterion
 All five items ticked and both values above filled by the operator. M1.9 is then re-run (pass 2, idempotent).
