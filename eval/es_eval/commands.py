@@ -802,6 +802,8 @@ def command(args: argparse.Namespace, clock: Clock) -> int:
         run = reference.label(args.packets, args.results, marker=args.marker, limit=args.limit, clock=clock)
         print(f"label: {len(run.labelled)} labelled, {len(run.skipped)} already done, {len(run.failed)} kept aside "
               f"(.err, run again next pass), stopped: {run.stopped}")  # fmt: skip
+        if run.error is not None:
+            print(f"label: stopped on a failed session, rerun to resume: {run.error}")
         return 1 if run.failed else 0
     args.labels.parent.mkdir(parents=True, exist_ok=True)
     if args.reviews:

@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
+import sys
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -476,6 +478,34 @@ def test_a_failed_session_is_kept_aside_and_runs_again(tmp_path: Path) -> None:
     run = reference.label(packets, results, marker=marker, environment={}, runner=lambda *_a: _session_output([a, b]),
                           clock=CLOCK)  # fmt: skip
     assert run.labelled == ["gst-001-01"] and len(reference.import_results(packets, results)[0]) == 2
+
+
+def test_a_session_that_exits_non_zero_is_kept_aside_with_its_stderr_and_stops_the_loop(tmp_path: Path) -> None:
+    """HUMAN-H5's first attempt (2026-12-09): a session that exits non-zero (a usage limit) once ended the loop with a
+    traceback and lost its stderr; now its exit and stderr go to ``<packet>.err``, the loop stops, a rerun resumes."""
+    packets, results, marker, runner = _packets(tmp_path, 3), tmp_path / "results", _marker(tmp_path / "m"), Runner()
+    calls: list[str] = []
+
+    def limited(command: Sequence[str], prompt: str, environment: Mapping[str, str]) -> str:
+        calls.append(prompt)
+        if len(calls) == 2:
+            raise reference.SessionFailedError(1, "You've hit your weekly limit", "")
+        return runner(command, prompt, environment)
+
+    run = reference.label(packets, results, marker=marker, environment={}, runner=limited, clock=CLOCK)
+    assert (run.labelled, run.failed, run.stopped) == (["gst-001-01"], ["gst-002-01"], True) and len(calls) == 2
+    kept = json.loads((results / "gst-002-01.err").read_text(encoding="utf-8"))
+    assert (kept["exit"], kept["stderr"]) == (1, "You've hit your weekly limit") and "weekly limit" in str(run.error)
+    rerun = reference.label(packets, results, marker=marker, environment={}, runner=runner, clock=CLOCK)
+    assert (rerun.labelled, rerun.skipped, rerun.error) == (["gst-002-01", "gst-003-01"], ["gst-001-01"], None)
+
+
+def test_the_real_session_raises_on_a_non_zero_exit_with_its_stderr() -> None:
+    script = "import sys; sys.stderr.write('429 limit'); sys.exit(3)"
+    with pytest.raises(reference.SessionFailedError, match="exited 3: 429 limit") as caught:
+        reference.run_session([sys.executable, "-c", script], "", {"PATH": os.environ.get("PATH", "")})
+    assert caught.value.returncode == 3 and caught.value.stderr == "429 limit"
+    assert reference.run_session([sys.executable, "-c", "print('ok')"], "", {}) == "ok\n"
 
 
 def test_the_import_refuses_a_document_graded_twice_or_another_model(tmp_path: Path) -> None:
