@@ -87,7 +87,10 @@ def test_the_exact_dense_leg_is_the_brute_force_scan_with_no_candidate_stage(
         assert run(other_space()).hits == ()  # a vector of another space reads nothing
 
 
-def test_the_runs_read_one_watermark_and_return_url_keys_per_run(db: Any, conn: Conn) -> None:
+def test_the_runs_read_one_watermark_and_return_url_keys_per_run(
+    db: Any, conn: Conn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(searchruns, "_URL_KEY_CHUNK", 2)  # 5 ids map in 3 chunks (S1's 18,000 outlast one statement)
     when = conn.execute("SELECT now() - interval '2 days'").fetchone()
     assert when is not None
     source = outlet(conn, "river.example")

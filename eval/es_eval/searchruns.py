@@ -144,6 +144,7 @@ class Runs:
     reranked: dict[str, int] = field(default_factory=dict)  # run -> queries whose window was reranked
 
 
+_URL_KEY_CHUNK = 1_000  # about 0.13 s a chunk on S1; 18,000 ids in one statement passed es_api's 5 s timeout
 _URL_KEYS = "SELECT document_id, url_key FROM listable_documents WHERE document_id = ANY (%s::uuid[])"
 
 
@@ -177,9 +178,11 @@ async def _run_all(
                     runs.voyage_calls[str(call.feature)] = runs.voyage_calls.get(str(call.feature), 0) + 1
                     runs.voyage_tokens += call.tokens
                 runs.ranked[name][query_id] = [str(i) for i in result.ids]
-        async with pool.connection() as conn:
-            ids = sorted({i for lists in runs.ranked.values() for ranked in lists.values() for i in ranked})
-            rows = await (await conn.execute(_URL_KEYS, [ids])).fetchall()
+        ids = sorted({i for lists in runs.ranked.values() for ranked in lists.values() for i in ranked})
+        rows = []
+        async with pool.connection() as conn:  # in chunks: one array of every id outlasts the API role's timeout
+            for start in range(0, len(ids), _URL_KEY_CHUNK):
+                rows += await (await conn.execute(_URL_KEYS, [ids[start : start + _URL_KEY_CHUNK]])).fetchall()
     keys = {str(row[0]): str(row[1]) for row in rows}
     runs.ranked = {name: {q: [keys[i] for i in ranked] for q, ranked in lists.items()}
                    for name, lists in runs.ranked.items()}  # fmt: skip
