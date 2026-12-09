@@ -1,0 +1,86 @@
+{
+ "manifest_sha256": "a8cbbecbfda1681709d38288f3e1e0204876ee10bef099d8c8d2b796cc29e3b6",
+ "queries": 100,
+ "query_source": "S1 headlines, seeded, read at run time (not stored)",
+ "runs": [
+  {
+   "holds": true,
+   "identical": 100,
+   "mode": "lexical",
+   "queries": 100,
+   "required": true,
+   "rerank": false,
+   "served": {
+    "lexical": 200
+   },
+   "shared_embedding": false,
+   "voyage_calls": {},
+   "voyage_tokens": 0,
+   "watermarks": [
+    179236
+   ]
+  },
+  {
+   "holds": false,
+   "identical": 83,
+   "mode": "hybrid",
+   "queries": 100,
+   "required": false,
+   "rerank": false,
+   "served": {
+    "hybrid": 200
+   },
+   "shared_embedding": false,
+   "voyage_calls": {
+    "embed_query": 200
+   },
+   "voyage_tokens": 2934,
+   "watermarks": [
+    179236
+   ]
+  },
+  {
+   "holds": true,
+   "identical": 100,
+   "mode": "hybrid",
+   "queries": 100,
+   "required": true,
+   "rerank": false,
+   "served": {
+    "hybrid": 200
+   },
+   "shared_embedding": true,
+   "voyage_calls": {
+    "embed_query": 100
+   },
+   "voyage_tokens": 1467,
+   "watermarks": [
+    179236
+   ]
+  },
+  {
+   "holds": false,
+   "identical": 34,
+   "mode": "hybrid",
+   "queries": 100,
+   "required": false,
+   "rerank": true,
+   "served": {
+    "hybrid": 200
+   },
+   "shared_embedding": true,
+   "voyage_calls": {
+    "embed_query": 100,
+    "rerank": 200
+   },
+   "voyage_tokens": 2117229,
+   "watermarks": [
+    179236
+   ]
+  }
+ ],
+ "seed": 20261209,
+ "snapshot": "S1",
+ "voyage_training_opt_out_at": "2026-12-07T16:16:28Z",
+ "watermark": 179236
+}
