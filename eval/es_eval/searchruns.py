@@ -144,6 +144,21 @@ class Runs:
     reranked: dict[str, int] = field(default_factory=dict)  # run -> queries whose window was reranked
 
 
+def fallbacks(
+    runs: Runs, queries: int, plan: Mapping[str, RunSpec] = RUN_PLAN, shipped_rerank: bool = True
+) -> list[str]:
+    """Each run that did not run as planned: a query served in another mode (an embedding failure falls back to
+    lexical), or a rerank run that skipped its rerank; pools built from such runs would be the wrong runs'."""
+    wrong = []
+    for name, spec in plan.items():
+        off = {mode: n for mode, n in runs.served.get(name, {}).items() if mode != spec.mode}
+        if off:
+            wrong.append(f"{name}: {sum(off.values())} of {queries} queries served {sorted(off)}, not {spec.mode}")
+        if (spec.rerank if spec.rerank is not None else shipped_rerank) and runs.reranked.get(name, 0) != queries:
+            wrong.append(f"{name}: reranked {runs.reranked.get(name, 0)} of {queries} queries")
+    return wrong
+
+
 _URL_KEY_CHUNK = 1_000  # about 0.13 s a chunk on S1; 18,000 ids in one statement passed es_api's 5 s timeout
 _URL_KEYS = "SELECT document_id, url_key FROM listable_documents WHERE document_id = ANY (%s::uuid[])"
 
@@ -273,7 +288,12 @@ def judge_pools(
         todo = [key for key in pool.judge if key not in have]
         if not todo:
             continue
-        read = read_views(todo)
+        read = dict(read_views(todo))
+        for key in [key for key in todo if key not in read]:
+            stand_in = _promote(pool, key, read_views)
+            if stand_in is not None:
+                read[stand_in[0]] = stand_in[1]
+                todo[todo.index(key)] = stand_in[0]
         views.update(read)
         missing = sorted(key for key in todo if key not in read)
         if missing:
@@ -295,6 +315,26 @@ def judge_pools(
                 save(judged)
     judged.failed_calls = len(pending)
     return judged
+
+
+def _promote(
+    pool: pools.Pool, member: str, read_views: Callable[[Sequence[str]], Mapping[str, DocumentView]]
+) -> tuple[str, DocumentView] | None:
+    """An unreadable judged member's first readable copy, in pool order, judged in its place: the member and its other
+    copies inherit the copy's grade (§10.8 "Copies"), so a group is not left unjudged for one restricted member."""
+    copies = [copy for copy, rep in pool.copies.items() if rep == member]
+    read = read_views(copies) if copies else {}
+    stand_in = next((copy for copy in copies if copy in read), None)
+    if stand_in is None:
+        return None
+    pool.judge[pool.judge.index(member)] = stand_in
+    del pool.copies[stand_in]
+    for copy in copies:
+        if copy != stand_in:
+            pool.copies[copy] = stand_in
+    pool.copies[member] = stand_in
+    pool._rep.update({group: stand_in for group, rep in pool._rep.items() if rep == member})
+    return stand_in, read[stand_in]
 
 
 def _apply(
@@ -326,8 +366,11 @@ def _query_seed(seed: int, query_id: str) -> int:
 
 
 def write_jsonl(path: Path, rows: Iterable[Mapping[str, Any]]) -> None:
+    """Written whole or not at all (a temporary file renamed over ``path``): an interrupt never truncates grades."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("".join(json.dumps(row, sort_keys=True) + "\n" for row in rows), encoding="utf-8")
+    partial = path.with_name(f"{path.name}.part")
+    partial.write_text("".join(json.dumps(row, sort_keys=True) + "\n" for row in rows), encoding="utf-8")
+    partial.replace(path)
 
 
 # ---- the reference slice (§10.8 "Reference labeling") -------------------------------------------------------------

@@ -232,15 +232,18 @@ def top_up_splits(
     want: Mapping[str, int],
     admit: Collection[str],
     label: str,
+    held_seed: int | None = None,
 ) -> list[tuple[Anchor, str]]:
     """More anchors for each split in ``want`` (dev, test, reserve) after a draw, from the anchors in ``admit`` only
     (M1.9: the deep-detail top-up admits anchors whose body runs well past 400 words): dev anchors from
     :func:`draw_anchors`' dev pool, test and reserve anchors from its held-out test pool (the same seeded division of
     outlets), none already drawn, under the topic cap counted over the drawn anchors, by the same scope and day rules,
-    seeded by ``seed`` and ``label``. Deterministic for the same inputs."""
+    seeded by ``seed`` and ``label``. ``held_seed`` is the seed :func:`draw_anchors` ran with (default ``seed``): the
+    held-out outlets are that draw's, whatever this top-up's seed. Deterministic for the same inputs."""
     size = SIZES[set_name]
     eligible = [a for a in candidates if a.eligible]
-    held = _held_outlets(eligible, random.Random(f"{seed}:{set_name}"))  # noqa: S311 -- draw_anchors' own division
+    division = seed if held_seed is None else held_seed
+    held = _held_outlets(eligible, random.Random(f"{division}:{set_name}"))  # noqa: S311 -- draw_anchors' own division
     taken = {a.url_key for a in drawn}
     usable = [a for a in eligible if a.url_key not in taken and a.url_key in admit]
     topics: Counter[str] = Counter(a.topic for a in drawn)

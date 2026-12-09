@@ -493,7 +493,10 @@ def _runs(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover --
         f"runs: {len(queries)} queries x {len(searchruns.RUN_PLAN)} runs; watermarks {sorted(runs.watermarks)}; "
         f"served {json.dumps(runs.served, sort_keys=True)}; Voyage {runs.voyage_calls} {runs.voyage_tokens} tokens"
     )
-    return 0 if runs.watermarks == {watermark} else 1
+    wrong = searchruns.fallbacks(runs, len(queries), shipped_rerank=shipped.rerank.rerank_enabled)
+    for problem in wrong:
+        print(f"runs: {problem}")
+    return 0 if runs.watermarks == {watermark} and not wrong else 1
 
 
 _KEYS_TO_IDS = "SELECT url_key, document_id FROM listable_documents WHERE url_key = ANY (%s)"
@@ -587,10 +590,13 @@ def _freeze(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover 
         return searcheval.copies_anchor({"query": item["text"], "narrative": item["narrative"]},
                                         views[item["anchors"][0]])  # fmt: skip
 
+    if (args.grades is None) != (args.pools is None):
+        print("freeze: --grades and --pools go together (copies inherit and unreadable documents drop by the pools)")
+        return 2
     grades = None
     if args.grades is not None:
         judged = _read_grades(args.grades)
-        pooled = _read_pools(args.pools) if args.pools is not None else {}
+        pooled = _read_pools(args.pools)
         grades = {q: pools.grades_with_copies(pooled[q], g) if q in pooled else g for q, g in judged.items()}
     stamp = clock.now().strftime("%Y-%m-%dT%H:%M:%SZ")
     labeler = f"judge:gpt-6-luna@{searchruns.RELEVANCE_PROMPT}"
@@ -692,7 +698,8 @@ def _draft_deep(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no co
         drawn = [a for a, _s, _t in planned_main] + [a for a in candidates if drafting.draft_id("GS-T", a) in known]
         long_keys = searcheval.long_anchors(conn, watermark, args.min_words)
         want = {"dev": args.dev, "test": args.test, "reserve": args.reserve}
-        planned = searcheval.plan_deep_top_up(candidates, drawn, long_keys, want, seed=args.seed, report=args.report)
+        planned = searcheval.plan_deep_top_up(candidates, drawn, long_keys, want, seed=args.seed, report=args.report,
+                                              held_seed=int(main["seed"]))  # fmt: skip
         read = read_documents(conn, [ids[a.url_key] for a, _s, _t in planned], watermark, Purpose.DRAFTING)
     views = {a.url_key: read[ids[a.url_key]] for a, _s, _t in planned}
 

@@ -232,6 +232,10 @@ def test_the_split_top_up_draws_admitted_anchors_from_each_splits_own_pool() -> 
                                   label="deep") == extras  # fmt: skip
     with pytest.raises(ValueError, match="anchors can be drawn"):
         drafting.top_up_splits(candidates, "GS-T", seed=7, drawn=anchors, want={"dev": 4}, admit=set(), label="deep")
+    other = drafting.top_up_splits(
+        candidates, "GS-T", seed=99, drawn=anchors, want=want, admit=admit, label="deep", held_seed=7
+    )  # a top-up seeded apart from the draw keeps the draw's held-out outlets
+    assert all((a.outlet in held_outlets) == (s != "dev") for a, s in other) and other != extras
 
 
 def test_review_packets_take_a_count_a_prefix_and_the_deep_view(tmp_path: Path) -> None:
@@ -346,3 +350,24 @@ def test_reference_packets_show_each_query_the_view_luna_saw(tmp_path: Path) -> 
         [query_id] = packet["query_ids"]
         shown[query_id] = "w899" in packet["input"], "w599" in packet["input"]
     assert shown == {"gs-t-deep": (True, True), "gs-t-plain": (False, True)}
+
+
+def test_a_run_that_fell_back_or_skipped_its_rerank_is_named() -> None:
+    """Review of pass 2: a query embedding that fails serves lexical, and a skipped rerank leaves the reranked run
+    equal to the fused one; ``es-eval runs`` exits non-zero on either, before pools are built from the wrong runs."""
+    from es_eval import searchruns
+
+    plan = searchruns.RUN_PLAN
+    served = {name: {spec.mode: 3} for name, spec in plan.items()}
+    reranked = {"hybrid_rerank": 3, "production": 3}
+    assert searchruns.fallbacks(searchruns.Runs({}, served, reranked=reranked), 3) == []
+    served["dense_exact"] = {"semantic": 2, "lexical": 1}
+    found = searchruns.fallbacks(searchruns.Runs({}, served, reranked={**reranked, "production": 2}), 3)
+    assert found == [
+        "dense_exact: 1 of 3 queries served ['lexical'], not semantic",
+        "production: reranked 2 of 3 queries",
+    ]
+    assert (
+        searchruns.fallbacks(searchruns.Runs({}, served, reranked={"hybrid_rerank": 3}), 3, shipped_rerank=False)[1:]
+        == []
+    )

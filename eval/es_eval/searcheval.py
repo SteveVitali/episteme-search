@@ -345,10 +345,12 @@ def plan_deep_top_up(
     *,
     seed: int,
     report: Path,
+    held_seed: int | None = None,
 ) -> list[tuple[Anchor, str, str]]:
     """The deep-detail top-up's planned (anchor, split, style): read back from ``report`` when it holds a plan (a rerun
     drafts the same anchors), else drawn by ``drafting.top_up_splits`` from long anchors not yet drawn, styled by
-    ``drafting.assign_styles``. A planned anchor missing from ``candidates`` is refused (stop and ask)."""
+    ``drafting.assign_styles``; the held-out outlets are those of the main draw's ``held_seed``. A planned anchor
+    missing from ``candidates`` is refused (stop and ask)."""
     by_key = {a.url_key: a for a in candidates}
     if report.exists():
         recorded = json.loads(report.read_text(encoding="utf-8")).get("planned")
@@ -358,7 +360,7 @@ def plan_deep_top_up(
                 raise ValueError(f"{len(missing)} planned deep-detail anchor(s) are no candidates now: {missing[:3]}")
             return [(by_key[key], split, style) for key, split, style in recorded]
     extras = drafting.top_up_splits(candidates, "GS-T", seed=seed, drawn=drawn, want=want, admit=set(long_keys),
-                                    label=DEEP_TAG)  # fmt: skip
+                                    label=DEEP_TAG, held_seed=held_seed)  # fmt: skip
     return drafting.assign_styles(extras, seed=seed)
 
 

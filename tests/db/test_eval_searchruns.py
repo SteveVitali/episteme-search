@@ -202,3 +202,33 @@ def test_a_query_with_an_unreadable_pool_sends_nothing(tmp_path: Path) -> None:
 
     judged = searchruns.judge_pools(items, pooled, lambda _k: {}, open_judge, seed=1)
     assert opened == [] and judged.unreadable == {"gs-t-a": ["river.example/a/0"]} and judged.grades == {}
+
+
+def test_an_unreadable_judged_member_hands_its_group_to_a_readable_copy(tmp_path: Path) -> None:
+    """Review of pass 2: a group's judged member on a restricted outlet (unreadable) once left its readable copies
+    unjudged; now its first readable copy is judged in its place and the member and the other copies inherit."""
+    member, blocked, copy = "wire.example/m", "wire.example/c1", "wire.example/c2"
+    views = {copy: _view(1), "river.example/x": _view(2)}
+    pool = pools.Pool("gs-t-a", judge=[member, "river.example/x"], copies={blocked: member, copy: member},
+                      _rep={"g": member})  # fmt: skip
+    items = {"gs-t-a": {"item_id": "gs-t-a", "text": "q", "narrative": "n", "tags": []}}
+    fake = FakeOpenAI(returned="gpt-6-luna", answer=lambda body: {
+        "grades": [{"document_id": i, "grade": 3} for i in _DOC.findall(body["input"])]})  # fmt: skip
+    record = write_passing_record(tmp_path)
+
+    def open_judge(n: int) -> Any:
+        return open_session(
+            run_id="t-promote", role="relevance", prompt=Prompt("rel-1", "Grade."), schema_name="relevance_grades",
+            schema=searchruns.JUDGE_SCHEMA, connect=lambda: fake, record=vendors.load_record(record),
+            plan=PlannedCall("2", "openai", "gpt-6-luna", 45_000, 6_000, count=n, batch=True),
+            ledger=SpendLedger(tmp_path / "ledger.jsonl"), prices=spend.read_prices(record), calibrating=True,
+        )  # fmt: skip
+
+    judged = searchruns.judge_pools(items, {"gs-t-a": pool}, lambda keys: {k: views[k] for k in keys if k in views},
+                                    open_judge, seed=1)  # fmt: skip
+    assert pool.judge == [copy, "river.example/x"] and pool.copies == {blocked: copy, member: copy}
+    assert judged.unreadable == {} and judged.grades["gs-t-a"] == {copy: 3, "river.example/x": 3}
+    assert pools.grades_with_copies(pool, judged.grades["gs-t-a"]) == {
+        copy: 3, "river.example/x": 3, blocked: 3, member: 3}  # fmt: skip
+    assert pool.add("wire.example/c3", pools.Member("wire.example/c3", "g")) is False
+    assert pool.copies["wire.example/c3"] == copy  # a later top-up's copy joins the stand-in

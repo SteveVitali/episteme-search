@@ -443,7 +443,7 @@ def test_the_deep_top_up_drafts_long_anchors_drops_untagged_drafts_and_replays_i
     assert searcheval.long_anchors(conn, watermark, 700) == {f"river.example/news/{n}" for n in "abc"}
     seq_c = conn.execute("SELECT ingest_seq FROM documents WHERE url_key = 'river.example/news/c'").fetchone()
     assert seq_c is not None
-    assert searcheval.long_anchors(conn, int(seq_c[0]) - 1, 700) <= {f"river.example/news/{n}" for n in "ab"}
+    assert searcheval.long_anchors(conn, int(seq_c[0]) - 1, 700) == {f"river.example/news/{n}" for n in "ab"}
 
     anchors = {n: Anchor(f"river.example/news/{n}", "river.example", "national", 2, "topic:news") for n in names}
     report = tmp_path / "deep.json"
