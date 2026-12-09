@@ -16,7 +16,7 @@
 
 ```
 projectStatus:   IN_PROGRESS            # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M1.9                # pass 3 (sitting 2 labelled 2026-12-09; freeze GS-T, reference slice, GS-U fetch approved)
+nextTicket:      HUMAN-H5            # the retest (8 packets), not before 2026-12-10T18:00:00Z (future-ok: scheduled: §10.8, a day after sitting 3); then M1.9 pass 4
 lastCompleted:   M1.9a               # insert: fix + S1 repaired and re-pinned + construction labeler (v1.4, Q-105)
 blockedOn:                          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
@@ -28,13 +28,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m1.9-pass2-pools-reference-slice
+chainTip:        build/m1.9-pass3-freeze-reference-slice
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-09T16:36:04Z
+updatedAt:       2026-12-09T18:25:16Z
 ```
 
 ## OPEN FINDINGS
@@ -131,6 +131,12 @@ updatedAt:       2026-12-09T16:36:04Z
 | M1.9 | pass 3 (after HUMAN-H5 sitting 2; D-M1.9-6, D-M1.9-7) | sitting 2 above; optionally, words on GS-U's post-snapshot read of CC-NEWS 2026-12-01 to 2026-12-07 (D-M1.9-7), or leave the choice to pass 3; drop or renew the text copies before 2027-03-15T08:49:56Z (D-M1.9-5) | re-run M1.9's `Run:` line (`docs/tickets/29_M1.9__search-evaluation-run.md`), idempotently; PR #29 |
 - 2026-12-09T16:07:01Z — M1.9 pass 2 ran to the sitting-2 pause (PR #29). Done: sitting 1 imported (164 kept); GS-K drawn (400); the six pool runs over the 164 kept items at watermark 186458; Luna's provisional grades of all 164 pools (5,938 of 5,956; Q-27 line 2 $0.267352). Not done: GS-T's freeze and the reference slice, because only 4 kept items carry `deep-detail` against §10.7's 20, so the 26 deep-detail top-up drafts need Opus's review first (ADR-034). The HUMAN-H5 and M1.9 rows of the table above (08:58:41Z) are superseded by this table; `returnPass` is unchanged (HUMAN-H5, M1.9).
 
+| ticket | gates | what the operator must do | re-run line |
+|---|---|---|---|
+| HUMAN-H5 | the retest, then the transcripts and the ticks (operator act; D-M1.9-6) | nothing to start: the retest over the 8 GS-T retest packets runs unattended from 2026-12-10T18:00:00Z (future-ok: scheduled: a day after sitting 3's last session, 2026-12-09T17:49:43Z, §10.8) through `es-eval label`, under the pre-authorization of 2026-12-09T17:05:36Z, from a detached script in the user cache (`m1.9-ops/h5-retest.sh`, log `m1.9-packets/label-retest.log`); confirm that the label sessions' transcripts are deleted (they run with `--no-session-persistence`); the H5 checklist ticks are yours | after the retest has run (or at any time; the next pass runs the retest itself if it has not), re-run `drive-build.sh --ledger docs/build/LEDGER.md --yolo` (M1.9 pass 4 imports the retest, calibrates Luna, then σ and n, ρ, §10.9's checks, the tuned values, the recordings and GS-U) |
+| M1.9 | pass 4 (after the retest; D-M1.9-6, D-M1.9-7) | the retest above; GS-U's fetch is already approved (D-M1.9-7); drop or renew the text copies before 2027-03-15T08:49:56Z (D-M1.9-5) | re-run M1.9's `Run:` line (`docs/tickets/29_M1.9__search-evaluation-run.md`), idempotently; PR #30 |
+- 2026-12-09T18:25:16Z — M1.9 pass 3 ran to the retest (PR #30). Done: sitting 2 imported (23 of 26 kept; deep-detail 27); GS-T frozen (120, Luna's grades provisional); the 23 new items' runs and pools ($0.054536); the reference slice (72 packets) and the retest (8) exported; sitting 3 labelled and imported (714 labels, 17:36:51Z–17:49:57Z, by the recorder under the pre-authorization); GS-M's 30 seeds drawn. The HUMAN-H5 and M1.9 rows of the table above (16:07:01Z) are superseded by this table; `returnPass` is unchanged (HUMAN-H5, M1.9).
+
 ## PHASE LOG — Round 1
 
 <!-- The LAST region and the only append target: new entries go at EOF; a new round opens
@@ -203,3 +209,4 @@ updatedAt:       2026-12-09T16:36:04Z
 - 2026-12-09T16:36:04Z — repair — CI red cleared on PR #29: the closeout commit 3a64338 wrote the HUMAN-H5 sitting-2 RETURN PASS row, which names the XDG cache default as a home-relative path, and the public-safety lint failed (`public:home-path` at LEDGER.md:128; run 48347764132). The row is append-only (BM-HIST-01), so the fix is a per-occurrence allowlist entry (`tests/lint/public_allowlist.toml`, as 0e6366c did for the earlier H5 records), commit 5c9917e on build/m1.9-pass2-pools-reference-slice · ci: pass #29@5c9917e (test 48349079879) · stack: #28 #27 pass · nothing else changed · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-09T16:36:04Z — HUMAN-H5 pause (sitting 2) — no branch · no PR · base: chain tip build/m1.9-pass2-pools-reference-slice @ 5c9917e (PR #29 open) · operator act pending: the 2 deep-detail review packets (`gs-t-review-deep`, exported 2026-12-09) have no results directory yet, and no operator words follow GATE DECISIONS 2026-12-09T14:22:20Z, which has the recorder label each sitting only on the operator's words. Nothing was labelled or run, and no packet was touched. What the operator does now: say in chat that sitting 2 may run (the recorder starts the RETURN PASS command), or run it themselves, then re-run the drive line. M1.9 pass 3 follows. A pending gate, not a block · **Verify:** ci-boundary M1.9: pass #29@5c9917e · stack: #28 #27 pass; check-build-memory --planning: no violations · **Deferrals:** none opened or closed (DEFERRALS read; D-M1.9-6 stays OPEN, waiting on sitting 2) · **Deviations:** none · chainTip → build/m1.9-pass2-pools-reference-slice (unchanged) · next → HUMAN-H5 sitting 2 (awaits the operator), then M1.9 pass 3 · ci: pass #29@5c9917e · layer: none · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-09T17:13:45Z — HUMAN-H5 sitting 2 done — no branch · no PR · `es-eval label` over the 2 deep-detail review packets (`gs-t-review-deep`, 26 drafts), run by the recorder under the operator's pre-authorization (GATE DECISIONS 2026-12-09T17:05:36Z): 2 labelled, 0 kept aside, 17:08:02Z–17:13:34Z, from a clean detached worktree at a37822c; results beside the packets outside git (`gs-t-review-deep-results/`) · GS-U's post-snapshot fetch approved (same time) · HUMAN-H5 stays in RETURN PASS (sitting 3, the retest a day after it, transcripts, ticks) · next → M1.9 (pass 3) · harness: claude-code/claude-opus-5-5/headless
+- 2026-12-09T18:25:31Z — M1.9 pass 3 (to the HUMAN-H5 retest) — branch build/m1.9-pass3-freeze-reference-slice · PR #30 · base: build/m1.9-pass2-pools-reference-slice @ 60f525a (PR #29 open) · sitting 2 imported (23 of 26 kept; deep-detail 27); GS-T frozen (120, 72/24/24, Luna's grades provisional; ADR-035); the 23 new items' six runs at watermark 186458 (Voyage 23 embeds, 46 reranks) and Luna's pools ($0.054536); reference slice 40 queries / 714 pairs / 72 packets and retest 80 pairs / 8 packets, leak check clean; sitting 3 by the recorder under the 17:05:36Z pre-authorization (72 of 72, 17:36:51Z–17:49:57Z, 714 labels imported); retest scheduled not before 2026-12-10T18:00:00Z (future-ok: scheduled: §10.8); GS-M's 30 seeds drawn (`es-eval draw gs-m`) · **Verify:** `make lint` clean; `make pytest` 2,885 passed, 1 failed (the known poller race, OPEN FINDINGS 2026-12-07; 2 of 3 alone at load ~40), 1 skipped; mutation checks caught; fresh-context review: 0 must-fix, 2 should-fix fixed · **Deferrals:** none opened or closed; notes on D-M1.9-3, -5, -6, -7 · **Deviations:** pauses at the retest (calibration, ρ, σ, §10.9, recordings to pass 4); GS-U not drawn; external-state names the operator's in-order merges #1–#26 (all before pass 1) for want of an ext:merge-in-order row, recorded as known · chainTip → build/m1.9-pass3-freeze-reference-slice · next → HUMAN-H5 retest (scheduled), then M1.9 pass 4 · ci: pass #30@0039918 (test 48371372717) · stack: #29 #28 #27 pass · live: live-executed · layer: live-executed · harness: claude-code/claude-opus-5-5/headless
