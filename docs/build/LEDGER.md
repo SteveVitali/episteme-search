@@ -16,11 +16,11 @@
 
 ```
 projectStatus:   IN_PROGRESS            # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M1.9    
-lastCompleted:   M1.8c
+nextTicket:      M1.9                # pass 2 (after HUMAN-H5's sittings; M1.10 needs pass 2)
+lastCompleted:   M1.9                # pass 1 (gate-pending)
 blockedOn:                          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
-returnPass:      HUMAN-H5        # comma-separated ticket ids only
+returnPass:      HUMAN-H5, M1.9  # comma-separated ticket ids only
 manifest:        docs/tickets/00_MANIFEST.md
 canonicalSpec:   docs/episteme-search-spec.md
 memoryRoot:      docs/build
@@ -28,13 +28,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m1.8c-drop-gemini-two-openai-labelers
+chainTip:        build/m1.9-search-evaluation-run
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-08T16:42:06Z
+updatedAt:       2026-12-09T05:43:14Z
 ```
 
 ## OPEN FINDINGS
@@ -44,6 +44,7 @@ updatedAt:       2026-12-08T16:42:06Z
 - 2026-12-07 — M1.11 return pass (the VM at 1,060,000 documents, pass 1): the one-keyword lexical leg reads p95 12,904 ms and max 112,802 ms against the lexical p95 budget of 400 (two- and three-keyword p95 337.5 and 315.0); the dense leg C = 200 reads p95 809.3 against 350 (cold 915.6). A lexical query longer than `idle_in_transaction_session_timeout` (30 s, `ops/postgresql.conf`) makes the server end the dense leg's second connection, idle in the imported snapshot, and `SearchPipeline.search` raises `RetrievalUnavailableError` (seen in pass 2). Owner: M1.11's re-run (the report's order of fixes) and M4c's step budgets; first readings only, not the committed report (run ledger `docs/build/runs/M1.11.md`, "Return pass").
 - 2026-12-07 — OSS.1 (observed; pre-existing, reproduces at c3c2c36; not OSS.1's files): `tests/contract/test_endpoints.py::test_fuzzed_parameters_per_registered_endpoint[EP-01]` fails on the Hypothesis example `params=[('KEY','')]` (an unknown, empty query parameter whose problem document does not name it in `invalid_params`); Hypothesis runs with its default profile (random seed), so CI rarely draws it (PR #24's CI passed). Owner: the strict-input rule of EP-01 (M1.1b's), to fix in a later ticket or a return pass.
 - 2026-12-08 — M1.11a (the VM re-run at 1,060,000 documents, report `eval/reports/early-vm-2026-12-08.md`; supersedes the M1.11 return-pass line above, whose one-keyword reading is fixed: p95 492.2 in pass 1, 325.9 warm, against 400). Still over budget (budgets unchanged, deliverable 8): the dense leg warm p95 434.6 / 440.1 / 448.4 at C = 200 / 400 / 1,000 against 350 (§5.12.3's dense graduation, first in the order of fixes); the cold dense leg 683.0 against 350 (fewer rescoring candidates or a 512-dimension copy, §5.12.2); the page sums, hybrid with rerank 1,911.8 (parallel) and 1,460.5 (series) against 1,200 (W = 30 first, then GATE-G3), hybrid without rerank 1,511.8 and 1,060.5 against 800. Legs in parallel are slower than in series (pass 2 p95 1,176.8 against 725.5; §5.13 open item 6), and 1 of 120 parallel requests ended `timeout` at 5,009 ms (`QueryCanceled`, es_api's 5 s). The no-free-connection hybrid row has a pass-2 maximum of 2,144.0. Owner: M1.9 (C from rho), M4c.7 and the operator at GATE-G3.
+- 2026-12-09 — M1.9 pass 1 (observed on S1; product code of M0.3/M1.4, not M1.9's files): `es.worker.queue.enqueue_embed` inserts with `ON CONFLICT (kind, natural_key) DO NOTHING` under the key `embed:<first document>:<n>`, where n is the largest terminal suffix + 1, so a later batch whose first document already heads a live `embed` job is dropped whole; its other documents stay `pending` with no vector and no job, and the 6-hour stall sweep (which reads embed jobs) never sees them. S1: 7,222 of 186,078 documents (3.9%). Production loses the same way whenever embedding lags ingest (M4c's backfill included). Needs a fix ticket with a test that two batches starting with the same document both embed; the S1 keep-or-repair decision is the operator's (D-M1.9-4).
 
 ## GATE DECISIONS
 
@@ -109,6 +110,7 @@ updatedAt:       2026-12-08T16:42:06Z
 | ticket | gates | what the operator must do | re-run line |
 |---|---|---|---|
 | HUMAN-H5 | H5 items 1–2 now (operator act; before the first reference packet); items 3–5 after M1.9 pass 1 (its trigger) | in the Claude account the labeling sessions will use, turn the model-improvement setting off (or note Team or Enterprise) and fill the marker's two values (`28_HUMAN-H5__opus-reference-labeling.md` § "Recorded by the operator in this marker": setting and `date -u +%F`), yourself or by words in chat that the recorder copies verbatim; confirm no Anthropic API key reaches the sessions (`es-eval label` builds their environment and refuses a key or an `apiKeyHelper` in `~/.claude/settings.json`; they use the default Claude Code login under your home, not a `CLAUDE_CONFIG_DIR` profile); then give words for the chain to move to M1.9 pass 1 with items 3–5 kept here; after pass 1: start `es-eval label` (the one loop command pass 1 prints; ≈10 min attention, hours unattended, $0 API), the retest sitting at least a day later, transcripts deleted; readout `docs/build/readouts/HUMAN-H5.md` (agent-drafted sha256 4e770023c436) | answer in chat or GATE DECISIONS, then re-run `drive-build.sh --ledger docs/build/LEDGER.md --yolo` (items 1–2 are recorded and the chain moves to M1.9 pass 1; after the sessions, M1.9 pass 2 is the same run line) |
+| M1.9 | pass 2 (after HUMAN-H5's first sitting; D-M1.9-1, D-M1.9-2, D-M1.9-4) | HUMAN-H5's marker item 1 and `es-eval label` over the 10 GS-T review packets (D-M1.9-1); a ruling on GS-K's labeler (D-M1.9-2); keep S1 at its pin or have the `enqueue_embed` defect fixed and S1 repaired, and note S1's size, 186,078 documents, below §10.6's derived 0.20 to 0.35 M (D-M1.9-4; ADR-029); drop or renew the text copies before 2027-03-15T08:49:56Z (D-M1.9-5) | answer in chat or GATE DECISIONS, then re-run M1.9's `Run:` line (`docs/tickets/29_M1.9__search-evaluation-run.md`), idempotently; PR #27 |
 
 ## PHASE LOG — Round 1
 
@@ -173,3 +175,4 @@ updatedAt:       2026-12-08T16:42:06Z
 - 2026-12-08T15:50:03Z — repair — block cleared: M1.9 pass 1 (disk full, Docker VM down) · on the operator's words (GATE DECISIONS 2026-12-08T15:46:29Z) · Docker Desktop restarted by the recorder (stuck backend force-stopped, app reopened; engine `_ping` OK; `es-s1-db`, `es-s1-extract`, `es-s1-relay` stopped, to be started by the resumed run) · free disk 14 GiB · nothing deleted · next → M1.9 (pass 1, resume) · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-08T16:42:06Z — M1.9 blocked — branch build/m1.9-search-evaluation-run (local, not pushed) · no PR · base: chain tip build/m1.8c-drop-gemini-two-openai-labelers @ ee19e1f · pass 1 resumed 15:50:29Z after the operator's Docker restart (free 14 GiB): `es-s1-db`, `es-s1-extract`, `es-s1-relay` started, `s1 build` rerun 15:51:05Z; it stopped 15:56:32Z on `UpstreamUnavailableError` (8 tries), and a bounded rerun wrapper (that error only, at most 5 reruns, never at or below 8 GiB free) stopped 5 more times on new files the same way (one file finished in 40 minutes) and then on the disk guard at 16:37:48Z (free 6 GiB) · cause 1: the archive answers the product's client with HTTP 503 `SlowDown` ("Please reduce your request rate", S3 behind CloudFront, the error cached at the edge) while curl's ranged GETs got 206 (another cache key); the client's §4.3 backoff behaves as specified and nothing was changed to get past the throttle · cause 2: the shared disk fell 13 → 6.1 GiB in 40 minutes while the evaluation database grew 13 MB (swap 4.6 of 6 GB; other load on the machine) · state: files done 37/245 (5 processing, offsets kept), 33,562 documents, 628 embed jobs queued and none run, so no Voyage, judge or drafting call yet; no golden file, no packet; the three containers stopped cleanly 16:41:30Z, nothing deleted · **Resume:** free ≥ 8 GiB and a 1 MiB ranged GET through the product client answering 206 → start the containers (db first), rerun `s1-build-retry.sh` (operating script outside the repository, named in the run ledger), then pass 1 continues per the run ledger · **Deferrals:** none opened or closed · **Deviations:** none · chainTip → build/m1.8c-drop-gemini-two-openai-labelers (unchanged) · next → M1.9 (pass 1, resume) · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-08T17:08:43Z — repair — block cleared: M1.9 pass 1 (archive 503 SlowDown throttle, disk guard) · under the operator's pre-authorization (GATE DECISIONS 2026-12-08T16:53:00Z; expires at the end of M1.9 pass 1) · recorder's re-test 17:08:33Z: free 10.9 GiB (>= 8) and one 1 MiB ranged GET through `CcNewsClient.production` answered 206 (`x-cache: Miss from cloudfront`) · nothing in the product or tools changed · nothing deleted · next → M1.9 (pass 1, resume) · harness: claude-code/claude-opus-5-5/headless
+- 2026-12-09T05:43:14Z — M1.9 done (pass 1, gate-pending) — branch build/m1.9-search-evaluation-run · PR #27 · base build/m1.8c-drop-gemini-two-openai-labelers @ ee19e1f (PR #26 open) · S1 built 2026-12-09T04:44:24Z (245 files, 186,078 documents, 178,856 listable; Voyage 61.8 M tokens, $1.24) through the archive's 503 throttle under the operator's pre-authorization (now expired: pass 1 ended); REQ-D3-01: manifest in parts, re-materialization 500/500, lexical and hybrid-on-one-vector 100/100 (ADR-029); GS-T: 178 Luna drafts ($0.054), stage draft, validator clean, reserve topped up (ADR-030); 10 review packets exported outside git, `es-eval label` refuses until H5 item 1 · finding: 7,222 documents never embedded (`enqueue_embed` key collision; OPEN FINDINGS, D-M1.9-4) · deferrals D-M1.9-1..5 · ci: pass #27@c34f2fc (test 48236994654) · next → M1.9 pass 2 after HUMAN-H5 (RETURN PASS) · harness: claude-code/claude-opus-5-5/headless
