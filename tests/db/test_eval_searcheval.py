@@ -450,7 +450,7 @@ def test_the_deep_top_up_drafts_long_anchors_drops_untagged_drafts_and_replays_i
     planned = [(anchors[n], "dev", "keyword") for n in "abc"]
     report.write_text(json.dumps({"planned": [[a.url_key, s, t] for a, s, t in planned]}), encoding="utf-8")
     assert searcheval.plan_deep_top_up(list(anchors.values()), [], [], {"dev": 9}, seed=1, report=report) == planned
-    with pytest.raises(ValueError, match="no longer candidates"):
+    with pytest.raises(ValueError, match="no candidates now"):
         searcheval.plan_deep_top_up([anchors["a"]], [], [], {"dev": 9}, seed=1, report=report)
 
     views = read_documents(conn, list(ids.values()), watermark, Purpose.DRAFTING)
