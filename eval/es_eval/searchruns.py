@@ -24,6 +24,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import random
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -53,6 +54,7 @@ __all__ = [
     "pool_queries",
     "run_queries",
     "settings_for",
+    "slice_documents",
 ]
 
 RELEVANCE_PROMPT = "rel-1"
@@ -323,3 +325,32 @@ def _query_seed(seed: int, query_id: str) -> int:
 def write_jsonl(path: Path, rows: Iterable[Mapping[str, Any]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(json.dumps(row, sort_keys=True) + "\n" for row in rows), encoding="utf-8")
+
+
+# ---- the reference slice (§10.8 "Reference labeling") -------------------------------------------------------------
+
+SLICE_DOCUMENTS = 18  # §10.8: about 18 documents a query (top 10 of the fused and reranked runs, plus pool tail)
+SLICE_TOP = 10
+
+
+def slice_documents(
+    pool: pools.Pool,
+    ranked: Mapping[str, Sequence[str]],
+    graded: Mapping[str, int],
+    *,
+    seed: int,
+    n: int = SLICE_DOCUMENTS,
+) -> list[str]:
+    """One reference query's documents: the top 10 of ``hybrid`` and of ``hybrid_rerank`` (a copy stands for its judged
+    member), all of them even past ``n`` (§10.9's corrected Δ is computed on the same documents for both models), then
+    the pool's other judged documents in a seeded order, to ``n``. Only documents Luna graded are
+    taken, so every reference pair has Luna's grade to compare (denied and unreadable documents never are)."""
+    chosen: list[str] = []
+    for name in ("hybrid", "hybrid_rerank"):
+        for key in ranked.get(name, [])[:SLICE_TOP]:
+            member = pool.copies.get(key, key)
+            if member in graded and member not in chosen:
+                chosen.append(member)
+    tail = sorted(key for key in pool.judge if key in graded and key not in chosen)
+    random.Random(f"{seed}:{pool.query_id}:tail").shuffle(tail)  # noqa: S311 -- a seeded sample, not a secret
+    return chosen + tail[: max(0, n - len(chosen))]  # the whole top-10 union: §10.9's Δ condenses to these

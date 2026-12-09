@@ -259,3 +259,90 @@ def test_review_packets_take_a_count_a_prefix_and_the_deep_view(tmp_path: Path) 
     assert "w899" in first["input"] and len(first["drafts"]) == 3  # past word 600: the deep view
     short = drafting.review_packets(drafts[:1], views, Prompt("review-gs-t-1", "Review."), directory=tmp_path / "s")
     assert "w599" in short[0].read_text(encoding="utf-8") and "w600" not in short[0].read_text(encoding="utf-8")  # type: ignore[union-attr]
+
+
+def _freeze_drafts() -> list[Draft]:
+    """360 drafts, 30 of each style in each split, every one with the minimum tags (2 of each 30 deep-detail)."""
+    drafts = []
+    for split in ("dev", "test", "reserve"):
+        for style in ("keyword", "entity", "question", "agent"):
+            for i in range(30):
+                anchor = Anchor(f"local{i % 6}.example/{split}/{style}/{i}", f"local{i % 6}.example", "local", 3,
+                                f"topic:t{i % 8}")  # fmt: skip
+                tags = [*COMMON, *(["deep-detail"] if i < 2 else [])]
+                output = {"query": f"{style} {i} query", "narrative": "Relevant: it.", "as_of": "2026-09-04",
+                          "style": style, "tags": tags}  # fmt: skip
+                drafts.append(Draft(drafting.draft_id("GS-T", anchor), "GS-T", anchor, split, output, "judge:x@p"))
+    return drafts
+
+
+def test_the_freeze_refuses_unreviewed_drafts_drops_edited_copies_and_attaches_grades() -> None:
+    """ADR-034: the freeze waits for every review, drops an edited item that now copies its anchor (§10.6), then
+    selects §10.7's 120; Luna's grades ride on the chosen items under the judge's labeler, still provisional."""
+    from es_eval import searcheval
+
+    drafts = _freeze_drafts()
+    reviews: dict[str, dict[str, Any]] = {d.draft_id: {"verdict": "accept"} for d in drafts}
+    with pytest.raises(ValueError, match="1 draft"):
+        searcheval.freeze_gs_t(drafts, {k: v for k, v in list(reviews.items())[1:]}, date(2026, 9, 1), seed=4,
+                               labelled_at="2026-12-09T00:00:00Z", copies=lambda _item: False)  # fmt: skip
+    edited = drafts[0].draft_id  # deep-detail: the selector takes every one, so only the drop keeps it out
+    reviews[edited] = {"verdict": "edit", "text": "the anchor's own headline", "narrative": "Relevant: it."}
+    reviews[drafts[6].draft_id] = {"verdict": "reject"}
+    grades = {d.draft_id.replace("-d", "-"): {"a.example/1": 3, "a.example/2": 0} for d in drafts}
+    done = searcheval.freeze_gs_t(drafts, reviews, date(2026, 9, 1), seed=4, labelled_at="2026-12-09T00:00:00Z",
+                                  copies=lambda item: item["text"] == "the anchor's own headline", grades=grades,
+                                  labeler="judge:gpt-6-luna@rel-1")  # fmt: skip
+    assert done.kept == 359 and done.copied == [edited.replace("-d", "-")]
+    assert len(done.items) == 120 and edited.replace("-d", "-") not in {i["item_id"] for i in done.items}
+    assert done.verdicts[drafts[6].draft_id] == "reject" and done.verdicts[edited] == "edit"
+    first = done.items[0]
+    assert first["labels"] == {"grades": {"a.example/1": 3, "a.example/2": 0}}
+    assert first["labeler"] == "judge:gpt-6-luna@rel-1" and first["provisional"]  # provisional until calibration
+    with pytest.raises(ValueError, match="no grades"):
+        searcheval.freeze_gs_t(drafts, reviews, date(2026, 9, 1), seed=4, labelled_at="2026-12-09T00:00:00Z",
+                               copies=lambda _item: False, grades={})  # fmt: skip
+
+
+def test_the_reference_slice_takes_the_whole_top_10_union_then_a_seeded_judged_tail() -> None:
+    """§10.8: about 18 documents a query; the top 10 of the fused and the reranked runs all go in (a copy stands for
+    its judged member), then other judged pool documents; a denied or ungraded document never does."""
+    from es_eval import pools, searchruns
+
+    judge = [f"d{i}" for i in range(30)]
+    pool = pools.Pool("q1", judge=judge, copies={"c1": "d0"}, denied={"x"})
+    graded = {k: 1 for k in judge if k != "d29"}
+    ranked = {"hybrid": ["c1", *judge[1:10], "d10"], "hybrid_rerank": [f"d{i}" for i in range(5, 15)],
+              "lexical": ["d28"]}  # fmt: skip
+    chosen = searchruns.slice_documents(pool, ranked, graded, seed=7)
+    assert chosen[:15] == [f"d{i}" for i in range(15)]  # c1 → d0; hybrid's top 10, then the reranked run's new 5
+    assert len(chosen) == 18 and len(set(chosen)) == 18 and "d29" not in chosen and "x" not in chosen
+    assert searchruns.slice_documents(pool, ranked, graded, seed=7) == chosen
+    assert searchruns.slice_documents(pool, ranked, graded, seed=8)[14:] != chosen[14:]
+    wide = {"hybrid": judge[:10], "hybrid_rerank": judge[10:20]}
+    assert searchruns.slice_documents(pool, wide, graded, seed=7) == judge[:20]  # the union, even past 18
+
+
+def test_reference_packets_show_each_query_the_view_luna_saw(tmp_path: Path) -> None:
+    """§10.8: a deep-detail query's reference packet shows 2,000 words, as Luna's call did; any other query 600."""
+    import json
+    from dataclasses import replace
+    from datetime import UTC, datetime
+    from uuid import uuid4
+
+    from es_eval import audit, reference
+    from es_eval.fingerprint import Prompt
+
+    body = " ".join(f"w{i}" for i in range(900))
+    view = audit.DocumentView(uuid4(), False, "River", datetime(2026, 11, 11, tzinfo=UTC), "Story", None, body, 1, "")
+    view = replace(view, digest=audit._view_digest(view), _seal=audit._SEAL)
+    keys = {view.document_id: "river.example/1"}
+    batches = [(reference.Query(q, "story", "n"), [view], keys) for q in ("gs-t-deep", "gs-t-plain")]
+    words = {"gs-t-deep": audit.DEEP_DETAIL_WORDS, "gs-t-plain": audit.JUDGE_WORDS}
+    written = reference.export(batches, Prompt("rel-1", "Grade."), tmp_path, seed=1, words=words)
+    shown = {}
+    for packet_id in written:
+        packet = json.loads((tmp_path / f"{packet_id}.json").read_text(encoding="utf-8"))
+        [query_id] = packet["query_ids"]
+        shown[query_id] = "w899" in packet["input"], "w599" in packet["input"]
+    assert shown == {"gs-t-deep": (True, True), "gs-t-plain": (False, True)}

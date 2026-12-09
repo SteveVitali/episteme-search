@@ -46,7 +46,7 @@ import jsonschema
 
 from es.clock import SYSTEM_CLOCK, Clock
 from es.ops.copy_cache import CacheInsideRepositoryError, _inside_a_worktree
-from es_eval.audit import AuthoredItem, DocumentView, relevance_payload
+from es_eval.audit import JUDGE_WORDS, AuthoredItem, DocumentView, relevance_payload
 from es_eval.fingerprint import Prompt
 
 __all__ = [
@@ -156,10 +156,12 @@ def export(
     seed: int,
     prefix: str = "ref",
     forbidden: Iterable[str] = (),
+    words: Mapping[str, int] | None = None,
 ) -> dict[str, str]:
     """Write the query-document pairs as packets of 10 (a packet may span queries), each query's documents in a seeded
     random order. ``queries`` yields the query, the views read for it (``es_eval.audit.read_documents``, purpose
-    relevance) and their ``url_key`` by document id. ``prefix`` names the packets (``retest`` for a retest). Returns
+    relevance) and their ``url_key`` by document id. ``prefix`` names the packets (``retest`` for a retest). ``words``
+    gives a query's judge-view length by its id (2,000 for a deep-detail query, as Luna saw it; 600 otherwise). Returns
     each packet's SHA-256 by packet id."""
     _outside_git(directory).mkdir(parents=True, exist_ok=True)
     banned = tuple(forbidden)
@@ -177,7 +179,9 @@ def export(
         for group in by_query.values():
             query = group[0][0]
             item = AuthoredItem(query.item_id, f"{query.text}\nWhat counts as relevant: {query.narrative}")
-            parts.append(relevance_payload(prompt, item, [view for _q, view, _k in group], forbidden=banned).text)
+            length = (words or {}).get(query.item_id, JUDGE_WORDS)
+            parts.append(relevance_payload(prompt, item, [view for _q, view, _k in group], forbidden=banned,
+                                           words=length).text)  # fmt: skip
         ids = [str(view.document_id) for _q, view, _k in packet_pairs]
         packet_id = f"{prefix}-{n:03d}"
         packet = {

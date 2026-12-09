@@ -56,6 +56,7 @@ __all__ = [
     "drafts_from_items",
     "draw_record",
     "draw_watermark",
+    "freeze_gs_t",
     "golden_header",
     "gs_k_items",
     "long_anchors",
@@ -359,6 +360,53 @@ def plan_deep_top_up(
     extras = drafting.top_up_splits(candidates, "GS-T", seed=seed, drawn=drawn, want=want, admit=set(long_keys),
                                     label=DEEP_TAG)  # fmt: skip
     return drafting.assign_styles(extras, seed=seed)
+
+
+# ---- GS-T's freeze (M1.9 pass 2; ADR-034) -------------------------------------------------------------------------
+
+
+@dataclass
+class Freeze:
+    """The frozen GS-T items and what the freeze did: the verdicts, the kept items dropped for copying their anchor
+    after an edit, and the chosen ids."""
+
+    items: list[dict[str, Any]]
+    verdicts: dict[str, str]
+    copied: list[str]
+    kept: int
+
+
+def freeze_gs_t(
+    drafts: Sequence[Draft],
+    reviews: Mapping[str, Mapping[str, Any]],
+    first_day: date,
+    *,
+    seed: int,
+    labelled_at: str,
+    copies: Any,
+    grades: Mapping[str, Mapping[str, int]] | None = None,
+    labeler: str | None = None,
+) -> Freeze:
+    """GS-T's frozen items: every draft reviewed (refused otherwise), the accepted and edited ones kept
+    (``drafting.kept_items``), an edited item whose text or narrative now copies its anchor dropped (``copies(item)``,
+    §10.6), then §10.7's selection (``drafting.select_items``: shares, styles, tag minimums). With ``grades`` (query id
+    -> url_key -> grade, copies already given their member's grade) each item carries ``labels.grades`` under
+    ``labeler`` (Luna's, provisional until calibration passes)."""
+    unreviewed = sorted(d.draft_id for d in drafts if d.draft_id not in reviews)
+    if unreviewed:
+        raise ValueError(f"{len(unreviewed)} draft(s) have no review; label their packets first: {unreviewed[:3]}")
+    kept = drafting.kept_items(drafts, reviews, first_day, labelled_at)
+    copied = sorted(str(item["item_id"]) for item in kept if copies(item))
+    chosen = drafting.select_items([item for item in kept if item["item_id"] not in copied], "GS-T", seed=seed)
+    if grades is not None:
+        missing = sorted(str(item["item_id"]) for item in chosen if not grades.get(str(item["item_id"])))
+        if missing:
+            raise ValueError(f"{len(missing)} chosen item(s) have no grades; judge their pools first: {missing[:3]}")
+        for item in chosen:
+            item["labels"] = {"grades": dict(sorted(grades[str(item["item_id"])].items()))}
+            item["labeler"] = labeler or item["labeler"]
+    verdicts = {d.draft_id: str(reviews[d.draft_id]["verdict"]) for d in drafts}
+    return Freeze(chosen, verdicts, copied, len(kept))
 
 
 # ---- GS-K: known items by construction (§10.7; Q-105, ADR-032; M1.9 pass 2) ---------------------------------------
