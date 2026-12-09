@@ -20,7 +20,10 @@
  ],
  "drafts": 178,
  "drawn": 193,
- "manifest_sha256": "a8cbbecbfda1681709d38288f3e1e0204876ee10bef099d8c8d2b796cc29e3b6",
+ "manifest_sha256": "4c42117c5ab8117b9faaf3a29a437390b1bcfabbd8840511abe869e75bb6e4a5",
+ "previous_manifest_sha256": [
+  "a8cbbecbfda1681709d38288f3e1e0204876ee10bef099d8c8d2b796cc29e3b6"
+ ],
  "seed": 20261209,
  "sessions": [
   {
