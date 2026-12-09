@@ -16,8 +16,8 @@
 
 ```
 projectStatus:   IN_PROGRESS            # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M1.9a               # insert (D-M1.9-4, D-M1.9-2); then M1.9 pass 2 after HUMAN-H5's sittings
-lastCompleted:   M1.9                # pass 1 (gate-pending)
+nextTicket:      HUMAN-H5            # operator act (H5 items 1–2, then the sittings); then M1.9 pass 2 (returnPass) on the repaired S1
+lastCompleted:   M1.9a               # insert: fix + S1 repaired and re-pinned + construction labeler (v1.4, Q-105)
 blockedOn:                          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
 returnPass:      HUMAN-H5, M1.9  # comma-separated ticket ids only
@@ -28,13 +28,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m1.9-search-evaluation-run
+chainTip:        build/m1.9a-enqueue-embed-fix-s1-repair
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-09T06:34:18Z
+updatedAt:       2026-12-09T08:32:19Z
 ```
 
 ## OPEN FINDINGS
@@ -181,3 +181,4 @@ updatedAt:       2026-12-09T06:34:18Z
 - 2026-12-08T17:08:43Z — repair — block cleared: M1.9 pass 1 (archive 503 SlowDown throttle, disk guard) · under the operator's pre-authorization (GATE DECISIONS 2026-12-08T16:53:00Z; expires at the end of M1.9 pass 1) · recorder's re-test 17:08:33Z: free 10.9 GiB (>= 8) and one 1 MiB ranged GET through `CcNewsClient.production` answered 206 (`x-cache: Miss from cloudfront`) · nothing in the product or tools changed · nothing deleted · next → M1.9 (pass 1, resume) · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-09T05:43:14Z — M1.9 done (pass 1, gate-pending) — branch build/m1.9-search-evaluation-run · PR #27 · base build/m1.8c-drop-gemini-two-openai-labelers @ ee19e1f (PR #26 open) · S1 built 2026-12-09T04:44:24Z (245 files, 186,078 documents, 178,856 listable; Voyage 61.8 M tokens, $1.24) through the archive's 503 throttle under the operator's pre-authorization (now expired: pass 1 ended); REQ-D3-01: manifest in parts, re-materialization 500/500, lexical and hybrid-on-one-vector 100/100 (ADR-029); GS-T: 178 Luna drafts ($0.054), stage draft, validator clean, reserve topped up (ADR-030); 10 review packets exported outside git, `es-eval label` refuses until H5 item 1 · finding: 7,222 documents never embedded (`enqueue_embed` key collision; OPEN FINDINGS, D-M1.9-4) · deferrals D-M1.9-1..5 · ci: pass #27@c34f2fc (test 48236994654) · next → M1.9 pass 2 after HUMAN-H5 (RETURN PASS) · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-09T06:34:18Z — M1.9a inserted — no branch · no PR · base: chain tip build/m1.9-search-evaluation-run @ 073c07e (PR #27 open) · on the operator's decisions (GATE DECISIONS 2026-12-09T06:10:18Z: D-M1.9-4 (a) "Fix + repair S1 (Recommended)", (b) "Accept as built (Recommended)", D-M1.9-2 "Add a construction kind (Recommended)") and the operator's insert brief to this session, through decompose-spec mode=extend scoped to the insert: `29a_M1.9a__enqueue-embed-fix-s1-repair-construction-labeler.md` (Sequence 29a, after M1.9, before M1.10; runs before M1.9 pass 2, not gated on HUMAN-H5), chain row under Round 1 and a Plan extensions line; scope: `enqueue_embed` never drops a batch (key rule unchanged; queued jobs relied on only under their row lock), `embed_stall` re-enqueues `pending` documents in no job (D-M1.5-1 untouched), `es-eval s1 repair` embeds S1's 7,222 orphans (Voyage projected ≈ $0.10, stop above $0.50; §10.14 Voyage line + voyage_month/variable_month, not Q-27), manifest rewritten with a repair record, GS-T drafts re-pinned never redrawn (draw watermark 179236; packets untouched), REQ-D3-01 checks rerun, 97-day bound unchanged (2027-03-15T08:49:56Z); spec v1.4 / Q-105 (REQ-D3-04 amended: `construction:<rule>` labeler, GS-K = `construction:anchor-syndication-group`, never `operator`; S1 size ruling recorded, §10.6 unchanged); ADR-031, ADR-032; 1,500 lines, ≈ 85k of 90k · **Verify:** Phase-4 fresh-context review, 17 findings (1 blocker, 7 should-fix, 9 nits): 15 applied, 1 applied in part (spend: projection and cap read corrected, the four-step determinism rerun kept), 1 kept (Q-105 records the size ruling, as the brief asks) (manifest § Plan extensions); check-build-memory exit 0 · **Deferrals:** none opened or closed (the run closes D-M1.9-2 and D-M1.9-4) · **Deviations:** none · chainTip → build/m1.9-search-evaluation-run (unchanged) · next → M1.9a (then HUMAN-H5, M1.9 pass 2; returnPass unchanged) · harness: claude-code/claude-opus-5-5/headless
+- 2026-12-09T08:32:19Z — M1.9a done — branch build/m1.9a-enqueue-embed-fix-s1-repair · PR #28 · base build/m1.9-search-evaluation-run @ 2186eb9 (PR #27 open) · `enqueue_embed` never drops a batch (key rule unchanged; ADR-031), the sweep enqueues orphans (D-M1.5-1 untouched), `construction:<rule>` labeler, spec v1.4 / Q-105 (REQ-D3-04 amended; S1 size accepted; ADR-032); S1 repaired: 7,222 embedded, 0 failed, manifest `4c42117c…` (186,078 rows, watermark 186458), GS-T drafts re-pinned byte-identical at draw watermark 179236, REQ-D3-01 rerun green; spend $0.092639 · **Verify:** lint clean; pytest 2,866 passed; contract 220 + inherited EP-01 fuzz case; canary 7; mutation runs; BUILD.sh --check 0; review: 3 should-fix fixed (ADR-033), 1 nit kept · **Deferrals:** closed D-M1.9-2, D-M1.9-4; none opened · **Deviations:** see runs/M1.9a.md (H5 marker set aside and restored byte-for-byte) · **For the coordinating session:** close the OPEN FINDING of 2026-12-09 (resolved here); M1.9's RETURN PASS row now waits only on HUMAN-H5 (D-M1.9-1) · chainTip → build/m1.9a-enqueue-embed-fix-s1-repair · next → HUMAN-H5 (operator act), then M1.9 pass 2 · ci: pass #28@6fb395f (test 48260239184) · stack: #27 pass · live: live-executed · layer: live-executed · harness: claude-code/claude-opus-5-5/headless
