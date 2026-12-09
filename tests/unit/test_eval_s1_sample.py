@@ -43,3 +43,48 @@ def test_build_and_rematerialize_take_the_extract_socket_and_default_to_the_prod
     assert (remat.sample, remat.seed, remat.extract_socket) == (200, 3, Path("/s"))
     default = parser.parse_args(["s1", "rematerialize"])
     assert (default.sample, default.seed, default.extract_socket) == (None, 0, DEFAULT_SOCKET)
+
+
+# ---- manifest parts (M1.9: S1's manifest is over the host's 100 MB a file; the eval/ text scan reads plain files) ----
+
+HEADER = {"kind": "header", "schema": s1.MANIFEST_SCHEMA, "snapshot": "S1", "documents": len(ROWS)}
+
+
+def test_a_manifest_that_fits_stays_one_file(tmp_path: Path) -> None:
+    out = tmp_path / "s1.jsonl"
+    assert s1.write_manifest_rows(out, HEADER, ROWS, part_rows=50) == HEADER
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["s1.jsonl"]
+    assert s1.read_manifest(out) == (HEADER, ROWS)
+
+
+def test_a_longer_manifest_is_its_header_and_plain_parts_read_back_whole(tmp_path: Path) -> None:
+    out = tmp_path / "s1.jsonl"
+    header = s1.write_manifest_rows(out, HEADER, ROWS, part_rows=20)
+    assert [p["file"] for p in header["parts"]] == ["s1.part-000.jsonl", "s1.part-001.jsonl", "s1.part-002.jsonl"]
+    assert [p["rows"] for p in header["parts"]] == [20, 20, 10]
+    assert len(out.read_text(encoding="utf-8").splitlines()) == 1  # the header alone
+    assert s1.read_manifest(out) == (header, ROWS)
+    s1.write_manifest_rows(out, HEADER, ROWS[:5], part_rows=20)  # a rewrite that fits drops the old parts
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["s1.jsonl"]
+
+
+@pytest.mark.parametrize(
+    ("damage", "message"),
+    [
+        (lambda d: (d / "s1.part-001.jsonl").write_text('{"url_key": "x"}\n', encoding="utf-8"), "sha256"),
+        (lambda d: (d / "s1.part-002.jsonl").unlink(), "No such file"),
+    ],
+)
+def test_a_damaged_or_missing_part_is_refused(tmp_path: Path, damage: object, message: str) -> None:
+    out = tmp_path / "s1.jsonl"
+    s1.write_manifest_rows(out, HEADER, ROWS, part_rows=20)
+    damage(tmp_path)  # type: ignore[operator]
+    with pytest.raises((ValueError, FileNotFoundError), match=message):
+        s1.read_manifest(out)
+
+
+def test_parts_whose_rows_differ_from_the_header_are_refused(tmp_path: Path) -> None:
+    out = tmp_path / "s1.jsonl"
+    s1.write_manifest_rows(out, {**HEADER, "documents": len(ROWS) + 1}, ROWS, part_rows=20)
+    with pytest.raises(ValueError, match="the header says 51"):
+        s1.read_manifest(out)
