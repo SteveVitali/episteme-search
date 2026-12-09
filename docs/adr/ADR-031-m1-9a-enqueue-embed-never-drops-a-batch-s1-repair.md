@@ -113,3 +113,5 @@ spec's (§3.8.1, §4.2, S-143) and the ruling does not authorize changing them.
 A spec amendment changes the `embed` key's form or rule; the queue's `max_attempts` or backoff changes; the sweep
 ever counts an orphan in production (a second defect); D-M1.5-1's ruling names the backlog's job; or the `jobs` table
 grows past §3.8's revisit point (then index the payload lookup the orphan query makes).
+
+Superseded by ADR-033 (2026-12-09), in part: decision 5 (the query count), decision 6 (the orphan sources), decision 7 (a resumed repair)

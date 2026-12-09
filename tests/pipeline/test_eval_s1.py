@@ -25,6 +25,7 @@ from es_eval import cli, s1
 from es_eval.s1 import NotEvaluationDatabaseError, OptOutUnsetError, Pins, S1BuildError
 
 from es.clock import FakeClock
+from es.ingest import embed
 from es.ingest.embed import EmbedStage
 from es.ops.copy_cache import CopyCache
 from es.ops.policy import set_policy
@@ -374,16 +375,20 @@ def test_a_create_interrupted_before_its_window_is_finished_by_a_rerun(
 # ---- M1.9a: `s1 repair`, the manifest's repair record, the change counts (ADR-031) -----------------------------
 
 
-def _build_with_the_defect(dsn: str, client: CcNewsClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> int:
-    """S1 built as pass 1 was: the first embed batch is dropped, as the pre-ADR-031 ``enqueue_embed`` dropped a batch
-    whose key a live job held. Returns how many documents it left pending in no job."""
+def _build_with_the_defect(
+    dsn: str, client: CcNewsClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, batches: int = 1
+) -> int:
+    """S1 built as pass 1 was: the first ``batches`` embed batches are dropped, as the pre-ADR-031 ``enqueue_embed``
+    dropped a batch whose key a live job held. Returns how many documents it left pending in no job."""
     from es.ingest import write
     from es.worker.queue import enqueue_embed as real
 
     dropped: list[Any] = []
+    drops = [batches]
 
     async def drop_first(conn: Any, ids: Any, **kw: Any) -> Any:
-        if not dropped:
+        if drops[0] > 0:
+            drops[0] -= 1
             dropped.extend(ids)
             return queue.EmbedEnqueue(None, None, tuple(str(i) for i in ids))  # nothing placed: the defect
         return await real(conn, ids, **kw)
@@ -399,6 +404,33 @@ def _repair(dsn: str, fake: FakeVoyage, tmp_path: Path, cap: float = s1.REPAIR_M
                      at=lambda: "2026-02-03T00:00:00Z")  # fmt: skip
 
 
+def _halt_and_resume_under_one_cap(  # noqa: PLR0917 -- the test's state, passed through
+    dsn: str, fake: FakeVoyage, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, projected: float, orphans: int
+) -> int:
+    """A halt after some requests (one document a request), then a resume under the same cap: the cap counts the
+    first run's spend too, so the resume stops at once. Returns the calls sent."""
+    with psycopg.connect(dsn) as conn:  # the earlier halted run's job holds the orphans; a rerun drains it
+        halted = s1.plan_repair(conn)
+    assert (halted.orphans, halted.others, halted.held) == (0, 0, orphans)
+    monkeypatch.setattr(embed, "MAX_REQUEST_DOCUMENTS", 1)
+    cap = projected * s1.ESTIMATE_MARGIN / 2
+    with pytest.raises(S1BuildError, match="would take the repair past"):
+        _repair(dsn, fake, tmp_path, cap=cap)
+    first = len(fake.calls_to("embed"))
+    assert 1 <= first < orphans and (tmp_path / s1.REPAIR_PROGRESS).exists()
+    with pytest.raises(S1BuildError, match="would take the repair past"):
+        _repair(dsn, fake, tmp_path, cap=cap)
+    assert len(fake.calls_to("embed")) == first  # nothing more sent: the first run's spend already counts
+    started = datetime.fromisoformat(json.loads((tmp_path / s1.REPAIR_PROGRESS).read_text())["started"])
+    with psycopg.connect(dsn) as conn:
+        spent = conn.execute("SELECT sum(coalesce(settled_micro_usd, reserved_micro_usd)) FROM spend_calls "
+                             "WHERE feature = 'embed_documents' AND created_at >= %s",
+                             [started]).fetchone()  # fmt: skip
+    assert spent is not None and int(spent[0]) <= round(cap * 1e6)
+    monkeypatch.setattr(embed, "MAX_REQUEST_DOCUMENTS", 128)
+    return first
+
+
 def test_repair_embeds_the_orphans_and_a_rerun_calls_nothing(  # noqa: PLR0917 -- pytest fixtures
     eval_dsn: str,
     archive: FixtureServer,
@@ -410,8 +442,8 @@ def test_repair_embeds_the_orphans_and_a_rerun_calls_nothing(  # noqa: PLR0917 -
     _serve(archive)
     _created(eval_dsn)
     run(_record_opt_out(eval_dsn))
-    orphans = _build_with_the_defect(eval_dsn, client, tmp_path, monkeypatch)
-    assert orphans > 0
+    orphans = _build_with_the_defect(eval_dsn, client, tmp_path, monkeypatch, batches=1_000)  # every batch dropped
+    assert orphans > 1
     with psycopg.connect(eval_dsn) as conn:
         before = s1.write_manifest(conn, tmp_path / "digests.jsonl", tmp_path / "before.jsonl", PINS)
         plan = s1.plan_repair(conn)
@@ -420,16 +452,17 @@ def test_repair_embeds_the_orphans_and_a_rerun_calls_nothing(  # noqa: PLR0917 -
     assert f"s1 repair: {orphans} orphan(s), 0 other document(s)" in capsys.readouterr().out
 
     fake = FakeVoyage()
+    with pytest.raises(S1BuildError, match="is over"):  # a projection over the cap: refused before any call
+        cli.main(["s1", "repair", "--dsn", eval_dsn, "--fix-commit", "HEAD", "--max-usd", "1e-9"])
     with pytest.raises(S1BuildError, match="would take the repair past"):  # the cap: stopped before the request
         _repair(eval_dsn, fake, tmp_path, cap=1e-9)
     assert fake.calls == [] and not (tmp_path / s1.REPAIR_FILE).exists()
-    with psycopg.connect(eval_dsn) as conn:  # the halted run's job holds the orphans; a rerun drains it
-        halted = s1.plan_repair(conn)
-    assert (halted.orphans, halted.others, halted.held) == (0, 0, orphans)
+    first = _halt_and_resume_under_one_cap(eval_dsn, fake, tmp_path, monkeypatch, plan.usd, orphans)
 
     done = _repair(eval_dsn, fake, tmp_path)
-    assert (done.orphans, done.embedded, done.failed) == (orphans, orphans, 0)
-    assert done.calls == len(fake.calls_to("embed")) >= 1 and done.tokens == sum(fake.token_counts) and done.usd > 0
+    assert (done.orphans, done.embedded, done.failed) == (orphans, orphans, 0)  # the halted runs' documents counted
+    assert done.calls == len(fake.calls_to("embed")) > first and done.tokens == sum(fake.token_counts)
+    assert done.usd > 0 and not (tmp_path / s1.REPAIR_PROGRESS).exists()
     with psycopg.connect(eval_dsn) as conn:
         assert conn.execute("SELECT count(*) FROM documents WHERE status = 'pending'").fetchone() == (0,)
         assert conn.execute("SELECT count(*) FROM jobs WHERE kind = 'embed' AND state IN ('queued', 'running')"

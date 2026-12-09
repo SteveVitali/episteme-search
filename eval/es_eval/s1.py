@@ -29,6 +29,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import math
 import random
 import subprocess
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
@@ -329,7 +330,12 @@ async def _space_and_registry(conn: AsyncConn, pins: Pins, registry_dir: Path | 
         raise S1BuildError(f"the database holds registry {loaded[0]}, not the pinned {pins.registry_version}")
 
 
-async def _drain(pool: AsyncConnectionPool[Any], kind: str, handler: Callable[[JobContext], Awaitable[None]]) -> int:
+async def _drain(
+    pool: AsyncConnectionPool[Any],
+    kind: str,
+    handler: Callable[[JobContext], Awaitable[None]],
+    rerun: str = "es-eval s1 build",
+) -> int:
     """Run every claimable ``kind`` job through ``handler``, as the worker does: a ``PermanentJobError`` fails the job;
     any other error queues it again with the worker's backoff (``dead`` at its attempt limit). Either stops the build,
     and a rerun resumes: the backoff of S1's own queued jobs is released first."""
@@ -358,7 +364,7 @@ async def _drain(pool: AsyncConnectionPool[Any], kind: str, handler: Callable[[J
                     state = await queue.retry(conn, claimed, exc) or "lost"
             raise S1BuildError(
                 f"{kind} job {claimed.natural_key} stopped the build ({state}): {type(exc).__name__}: {exc}; "
-                "rerun `es-eval s1 build` to resume"
+                f"rerun `{rerun}` to resume"
             ) from exc
         ran += 1
 
@@ -456,6 +462,11 @@ def build(
 
 REPAIR_MAX_USD = 0.50  # the operator's stop: no request that would take the repair's spend past it (M1.9a)
 REPAIR_FILE = "repair.json"  # the manifest's additive repair record, kept in the work directory until `s1 manifest`
+# A halted repair's state in the work directory: when the first run began and the documents it set out to embed, so a
+# resumed run counts its cap and its record from that start, not from its own (removed once the record is written).
+REPAIR_PROGRESS = "repair-progress.json"
+# §4.12's estimate (characters ÷ 5) ran about 9% under the tokenizer on S1; the cap checks it with this margin.
+ESTIMATE_MARGIN = 1.25
 
 
 class RepairHaltedError(RuntimeError):
@@ -465,8 +476,9 @@ class RepairHaltedError(RuntimeError):
 @dataclass
 class CappedVoyageClient:
     """The real (or fake) client with the repair's cap in front of every embed request: a request whose estimated
-    cost (§4.12's characters ÷ 5) would take the run past ``cap_micro`` is never sent. Spend is counted from the
-    reported usage, and a request that fails after it may have been sent counts at its estimate."""
+    cost (§4.12's characters ÷ 5, times ``ESTIMATE_MARGIN``) would take the repair past ``cap_micro`` is never sent.
+    ``spent_micro`` starts at what earlier runs of a halted repair spent; spend is counted from the reported usage,
+    and a request that fails after it may have been sent counts at its estimate."""
 
     inner: VoyageClient
     cap_micro: int
@@ -474,7 +486,7 @@ class CappedVoyageClient:
     spent_micro: int = 0
 
     def embed(self, texts: Sequence[str], **kwargs: Any) -> Any:
-        estimate = self.price.input_cost(sum(estimated_tokens(t) for t in texts))
+        estimate = self.price.input_cost(math.ceil(sum(estimated_tokens(t) for t in texts) * ESTIMATE_MARGIN))
         if self.spent_micro + estimate > self.cap_micro:
             raise RepairHaltedError(
                 f"the next request (about ${estimate / 1e6:.4f}) would take the repair past "
@@ -556,8 +568,12 @@ SELECT count(*), coalesce(sum(input_tokens), 0), coalesce(sum(coalesce(settled_m
 """
 
 
-async def _repair(dsn: str, voyage: Callable[[OptOutGate], VoyageClient], cap_usd: float, price: Any) -> RepairResult:
+async def _repair(
+    dsn: str, voyage: Callable[[OptOutGate], VoyageClient], cap_usd: float, price: Any, work: Path
+) -> RepairResult:
     result = RepairResult()
+    progress_file = work / REPAIR_PROGRESS
+    progress = json.loads(progress_file.read_text(encoding="utf-8")) if progress_file.exists() else None
     pool: AsyncConnectionPool[Any] = AsyncConnectionPool(dsn, min_size=1, max_size=3, open=False,
                                                          kwargs={"autocommit": True})  # fmt: skip
     await pool.open()
@@ -571,15 +587,25 @@ async def _repair(dsn: str, voyage: Callable[[OptOutGate], VoyageClient], cap_us
             others = int(needing[0]) - len(orphans) - int(needing[1]) if needing else 0
             if others:
                 raise S1BuildError(f"refused: {others} other document(s) need a vector (not orphans); stop and ask")
-            ids = orphans + held
+            ids = [str(d) for d in (*orphans, *held)]
+            if progress is not None:  # a resumed repair: its first run's start and documents
+                started = datetime.fromisoformat(progress["started"])
+                ids = sorted({*progress["ids"], *ids})
             result.orphans = len(ids)
             if not ids:
                 return result  # a rerun: nothing to do, no call
+            if progress is None:
+                work.mkdir(parents=True, exist_ok=True)
+                progress_file.write_text(json.dumps({"started": started.isoformat(), "ids": ids}) + "\n",
+                                         encoding="utf-8")  # fmt: skip
             async with conn.transaction():
                 _placed, result.keys = await enqueue_orphans(conn)
-        # One client a process (EmbedStage builds it once), so the cap counts the whole repair.
-        stage = EmbedStage(lambda: CappedVoyageClient(voyage(stage.gate), round(cap_usd * 1e6), price))
-        result.embed_jobs = await _drain(pool, "embed", make_embed_handler(stage.client_factory, stage=stage))
+            spent = await (await conn.execute(_SPEND_SINCE, [started])).fetchone()
+        # One client a process (EmbedStage builds it once), so the cap counts the whole repair, earlier runs included.
+        before = int(spent[2]) if spent else 0
+        stage = EmbedStage(lambda: CappedVoyageClient(voyage(stage.gate), round(cap_usd * 1e6), price, before))
+        handler = make_embed_handler(stage.client_factory, stage=stage)
+        result.embed_jobs = await _drain(pool, "embed", handler, rerun="es-eval s1 repair")
         async with pool.connection() as conn:
             open_jobs = await (await conn.execute(
                 "SELECT count(*) FROM jobs WHERE kind = 'embed' AND state IN ('queued', 'running')"
@@ -614,15 +640,17 @@ def repair(
     product's handler and the real client behind the cap, and checks that no embed job is open and every orphan has a
     vector or a recorded ``embed_failed_at``. It never ingests, re-fetches or publishes lexical-only. A run that
     embedded writes the manifest's repair record (``commit``, ``at``, embedded, failed) to ``work``; a rerun finds
-    nothing and calls nothing."""
+    nothing and calls nothing. A halted repair resumes on a rerun: its cap, spend and record count from the first
+    run's start, kept in ``work`` (``REPAIR_PROGRESS``)."""
     with psycopg.connect(dsn, autocommit=True) as conn:
         evaluation_w(conn)
     price = load_prices().model(SPACE_1.model)
-    result = asyncio.run(_repair(dsn, voyage, cap_usd, price))
+    result = asyncio.run(_repair(dsn, voyage, cap_usd, price, work))
     if result.orphans:
         record = {"commit": commit, "at": at(), "embedded": result.embedded, "failed": result.failed}
         work.mkdir(parents=True, exist_ok=True)
         (work / REPAIR_FILE).write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
+        (work / REPAIR_PROGRESS).unlink(missing_ok=True)
     return result
 
 

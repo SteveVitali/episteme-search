@@ -36,9 +36,10 @@ the digest SHA-256 of the five joined by line feeds. ``migrate_and_gate``'s seed
 created more than 6 hours ago, or whose ``embed_failed_at`` is set, is published lexical-only (the clock,
 ``ingest_seq``, ``indexed_at``, ``sync_search_rows``); a vector that arrives later bumps ``ingest_seq`` again. It also
 finds an **orphan** (ADR-031): a ``pending`` document that needs a vector (``rights_signals`` set, no
-``embed_failed_at``) and sits in no ``embed`` job's payload, in any state. Only the pre-ADR-031 ``enqueue_embed``
-defect made one; the sweep gives it an ordinary ``embed`` job through ``enqueue_embed`` (batches of 128), so its 6-hour
-age starts at that job's ``created_at``. It never publishes an orphan directly, and it leaves alone a document whose
+``embed_failed_at``) and sits in no ``embed`` job's payload, in any state. The pre-ADR-031 ``enqueue_embed`` defect
+made them; a lifted suppression that restores a never-published document to ``pending`` after its job was purged makes
+one too. The sweep gives each an ordinary ``embed`` job through ``enqueue_embed`` (batches of 128), so its 6-hour age
+starts at that job's ``created_at``. It never publishes an orphan directly, and it leaves alone a document whose
 job is terminal or a ``live`` one without a vector (D-M1.5-1's backlog, the operator's).
 """
 

@@ -202,6 +202,8 @@ def _repair(args: argparse.Namespace, voyage: Callable[[Any], Any] | None = None
           f"${plan.usd:.4f}")  # fmt: skip
     if args.plan:
         return 0
+    if plan.usd > args.max_usd:  # the operator's stop: no call when the projection is over the cap
+        raise s1.S1BuildError(f"refused: the projection ${plan.usd:.4f} is over ${args.max_usd:.2f}; stop and ask")
     head = s1.require_fix(REPO, args.fix_commit)
     if voyage is None:  # pragma: no cover -- the real client: M1.9a's run
         environment = read_environment_file(args.env_file)
