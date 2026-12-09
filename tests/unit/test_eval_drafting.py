@@ -358,7 +358,7 @@ def test_a_run_that_fell_back_or_skipped_its_rerank_is_named() -> None:
     from es_eval import searchruns
 
     plan = searchruns.RUN_PLAN
-    served = {name: {spec.mode: 3} for name, spec in plan.items()}
+    served: dict[str, dict[str, int]] = {name: {str(spec.mode): 3} for name, spec in plan.items()}
     reranked = {"hybrid_rerank": 3, "production": 3}
     assert searchruns.fallbacks(searchruns.Runs({}, served, reranked=reranked), 3) == []
     served["dense_exact"] = {"semantic": 2, "lexical": 1}
