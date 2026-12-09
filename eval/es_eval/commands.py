@@ -516,7 +516,7 @@ def _judge(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -
             row = json.loads(line)
             done.setdefault(row["query_id"], {})[row["url_key"]] = int(row["grade"])
     rounds: list[int] = []
-    with psycopg.connect(args.dsn) as conn:
+    with psycopg.connect(args.dsn, autocommit=True) as conn:  # reads only; a Batch wait holds no transaction
         pooled_keys = sorted({k for lists in ranked.values() for keys in lists.values() for k in keys[:20]})
         members = pools.read_members(conn, pooled_keys)
         pooled = searchruns.pool_queries(ranked, members)
