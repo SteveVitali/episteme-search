@@ -76,6 +76,12 @@ line = '^- 2026-12-08T08:27:12Z — HUMAN-H5 pause — '
 reason = "the append-only H5 PHASE LOG entry (BM-HIST-01) names the generic Claude Code settings file, not a machine path"
 
 [[allow]]
+path = "docs/build/LEDGER.md"
+rule = "home-path"
+line = '^\| HUMAN-H5 \| sitting 2, then sitting 3 and the retest \(operator act; D-M1\.9-6\)'
+reason = "the append-only H5 sitting-2 RETURN PASS row (BM-HIST-01) names the XDG cache default, not a machine path"
+
+[[allow]]
 path = "docs/build/readouts/HUMAN-H5.md"
 rule = "home-path"
 line = "^- Item 2 \\(no Anthropic key in the sessions' environment\\) — this headless build s"
