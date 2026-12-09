@@ -93,9 +93,13 @@ def _as_set(source: GoldenFile, set_name: str) -> GoldenFile:
                 item.pop(key)
         if set_name == "GS-K":
             item["labels"] = {"mode": "headline"}
+            item["labeler"] = golden.GS_K_LABELER  # §10.7 as amended (Q-105): GS-K is labelled by construction
+            item.pop("settlement", None)
         if set_name == "GS-U":
             item["anchor_date"] = "2026-09-25"  # S1 day 25: the week after the snapshot
         items.append(item)
+    if set_name == "GS-K":
+        header.pop("banner", None)  # construction labels alone are no model labels
     return GoldenFile(header, items)
 
 
@@ -111,6 +115,10 @@ def _as_set(source: GoldenFile, set_name: str) -> GoldenFile:
         ("consensus:gpt-6.2-astra+gpt-6.2-sol", "consensus"),
         ("consensus:gpt-6.2-astra@lab-v1+gpt-6.2-sol@lab-v1", "consensus"),
         ("operator", "operator"),
+        ("construction:anchor-syndication-group", "construction"),
+        ("construction:headline-match", None),  # the rule registry is closed (Q-105)
+        ("construction:", None),
+        ("construction:Anchor-Syndication-Group", None),
         ("reference:claude-opus-5.5-high@ref-v1", None),  # the reference is Opus 5.5 at xhigh only
         ("judge:gpt-6-luna", None),  # no prompt version
         ("consensus:gpt-6.2-sol+gpt-6.2-sol", None),  # one labeler is not a consensus
@@ -404,3 +412,105 @@ def test_the_plan_prints_the_split_fields_and_counts() -> None:
     }  # fmt: skip
     assert {f["s1_day"] for f in planned["split_fields"] if f["split"] != "dev"} == set(range(15, 22))
     assert "text" not in first and "narrative" not in first  # the plan prints no query text
+
+
+# ---- Q-105 (v1.4; ADR-032): the construction labeler kind (M1.9a; REQ-D3-04 as amended, REQ-F3-08) -----------------
+
+
+def test_a_construction_label_parses_to_its_rule_and_is_no_model_label() -> None:
+    assert parse_labeler(golden.GS_K_LABELER) == ("construction", {"rule": "anchor-syndication-group"})
+    assert set(golden.CONSTRUCTION_RULES) == {"anchor-syndication-group"}  # one rule: GS-K's
+    assert golden.is_model_label(golden.GS_K_LABELER) is False
+    assert golden.is_model_label("operator") is False
+    assert golden.is_model_label("judge:gpt-6-luna@rel-v1") is True
+    assert report_banner([golden.GS_K_LABELER] * 3) is None  # no banner from construction labels alone
+    line = report_banner([golden.GS_K_LABELER, "judge:gpt-6-luna@rel-v1"])
+    assert line is not None and golden.GS_K_LABELER not in line and "judge:gpt-6-luna@rel-v1 (1)" in line
+
+
+@pytest.mark.parametrize(
+    "labeler",
+    [
+        "operator",
+        "judge:gpt-6-luna@rel-v1",
+        "reference:claude-opus-5.5-xhigh@ref-v1",
+        "consensus:gpt-6.2-astra+gpt-6.2-sol",
+    ],
+)
+def test_a_gs_k_item_labelled_by_the_operator_or_a_model_is_refused(labeler: str) -> None:
+    gs_k = _as_set(_load("valid_gs_t"), "GS-K")
+    gs_k.items[0]["labeler"] = labeler
+    if labeler == "operator":
+        gs_k.items[0]["settlement"] = "settled by the operator"
+    problems = validate_golden_file(gs_k)
+    assert any("exactly construction:anchor-syndication-group" in p.message for p in problems), problems
+    message = next(p.message for p in problems if "exactly construction" in p.message)
+    for kind in ("judge:", "reference:", "consensus:", "operator", "construction:<rule>"):  # the five kinds
+        assert kind in message
+
+
+def test_a_construction_label_carries_no_settlement_and_labels_only_its_own_set() -> None:
+    gs_k = _as_set(_load("valid_gs_t"), "GS-K")
+    gs_k.items[0]["settlement"] = "settled"
+    assert any("only an operator label" in p.message for p in validate_golden_file(gs_k))
+    gs_t = _load("valid_gs_t")
+    items = copy.deepcopy(gs_t.items)
+    items[0]["labeler"] = golden.GS_K_LABELER
+    assert any("labels GS-K items only" in p.message for p in validate_golden_file(GoldenFile(gs_t.header, items)))
+    unknown = _as_set(_load("valid_gs_t"), "GS-K")
+    unknown.items[0]["labeler"] = "construction:headline-match"
+    assert any(p.message.startswith("labeler:") for p in validate_golden_file(unknown))
+
+
+def test_a_construction_only_file_carries_no_banner() -> None:
+    gs_k = _as_set(_load("valid_gs_t"), "GS-K")
+    assert validate_golden_file(gs_k) == []
+    bannered = GoldenFile({**gs_k.header, "banner": BANNER}, gs_k.items)
+    assert _rules(validate_golden_file(bannered)) == {"banner"}
+
+
+def test_a_construction_label_maps_to_a_synthetic_golden_example_and_back() -> None:
+    gs_k = _as_set(_load("valid_gs_t"), "GS-K")
+    for item in gs_k.items:
+        example = golden_example.to_golden_example(item, gs_k)
+        assert golden_example.golden_example_problems(example) == []
+        provenance = example["provenance"]
+        assert provenance["labeling_method"] == "synthetic" and provenance["annotator_id"] == "SYNTHETIC_SEED"
+        assert provenance["model_id"] is None and provenance["model_version"] is None  # no human, no model invented
+        assert example["adjudication"]["status"] == "single"
+        assert example["label"]["labeler"] == golden.GS_K_LABELER  # the rule, carried losslessly
+        assert golden_example.from_golden_example(example)[0] == item
+
+
+def _gs_k_400() -> GoldenFile:
+    """A GS-K-shaped file of §10.7's 400 items (synthetic: 40 outlets in three scope classes, 21 S1 days, both
+    modes; test items on outlets no dev item uses). D-M1.9-2's "GS-K's 400 items validate under it", on a fixture; the
+    real set is M1.9 pass 2's."""
+    scopes = ("local", "state", "national")
+    items = []
+    for n in range(400):
+        outlet_n = n % 40
+        split = "test" if outlet_n >= 32 else "dev"
+        outlet = f"outlet-{outlet_n:02d}.example"
+        day = 1 + n % 21
+        items.append({
+            "item_id": f"gsk-{n:03d}", "set": "GS-K", "as_of": f"2026-09-{day:02d}",
+            "anchors": [f"{outlet}/2026/09/{day:02d}/story-{n}"], "anchor_outlet": outlet,
+            "anchor_scope": scopes[outlet_n % 3], "anchor_date": f"2026-09-{day:02d}",
+            "tags": ["local" if outlet_n % 3 == 0 else "broad"], "split": split, "labeler": golden.GS_K_LABELER,
+            "provisional": False, "labels": {"mode": golden.KNOWN_ITEM_MODES[n % 2]},
+            "labelled_at": "2026-09-25T12:00:00Z",
+        })  # fmt: skip
+    header = {"kind": "header", "schema": golden.SCHEMA, "set": "GS-K", "version": 1, "snapshot": "S1-fixture",
+              "manifest_sha256": "0" * 63 + "1", "s1_first_day": "2026-09-01", "stage": "draft"}  # fmt: skip
+    return GoldenFile(header, items)
+
+
+def test_a_400_item_gs_k_shaped_file_validates_under_the_construction_kind() -> None:
+    gs_k = _gs_k_400()
+    assert len(gs_k.items) == golden.SIZES["GS-K"] == 400
+    assert validate_golden_file(gs_k) == []
+    as_operator = copy.deepcopy(gs_k)
+    for item in as_operator.items:
+        item["labeler"], item["settlement"] = "operator", "settled by the operator"
+    assert len([p for p in validate_golden_file(as_operator) if "exactly construction" in p.message]) == 400

@@ -678,11 +678,11 @@ async def _enqueue_embeds(batch: _Batch) -> None:
     ).fetchall()
     ordered = [r[0] for r in rows]
     for i in range(0, len(ordered), EMBED_BATCH):
-        chunk = ordered[i : i + EMBED_BATCH]
-        key, _job = await enqueue_embed(
-            batch.conn, chunk[0], priority=batch.unit.priority, payload={"document_ids": [str(d) for d in chunk]}
-        )
-        batch.result.embed_jobs.append(key)
+        # Every document of the chunk is placed: in a new job, or (each heading a queued job) in a job this transaction
+        # holds locked; a collision raises a retryable error and the batch transaction retries (ADR-031).
+        placed = await enqueue_embed(batch.conn, ordered[i : i + EMBED_BATCH], priority=batch.unit.priority)
+        if placed.natural_key is not None:
+            batch.result.embed_jobs.append(placed.natural_key)
 
 
 async def write_batch(

@@ -36,3 +36,5 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-028](ADR-028-m1-9-s1-on-the-build-machine-pass-1-ends-at-the-draft-review.md) | M1.9: S1 on the build machine, its anchors, and pass 1 ending at the GS-T draft review | M1.9 | Accepted |
 | [ADR-029](ADR-029-m1-9-determinism-on-one-query-vector-manifest-parts-s1-size.md) | M1.9: REQ-D3-01's determinism on one query vector, S1's manifest in parts, and S1 below its derived size | M1.9 | Accepted |
 | [ADR-030](ADR-030-m1-9-gs-t-draft-reserve-top-up.md) | M1.9: GS-T drafts topped up to the 20% reserve after the copy guard | M1.9 | Accepted |
+| [ADR-031](ADR-031-m1-9a-enqueue-embed-never-drops-a-batch-s1-repair.md) | M1.9a: `enqueue_embed` never drops a batch, the sweep finds orphans, and S1 is repaired and re-pinned | M1.9a | Accepted |
+| [ADR-032](ADR-032-m1-9a-construction-labeler-kind-v1-4-q-105.md) | M1.9a: the `construction:<rule>` labeler kind (spec v1.4, Q-105) and S1's size accepted as built | M1.9a | Accepted |

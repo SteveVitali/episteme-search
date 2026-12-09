@@ -36,6 +36,7 @@ GOLDEN_EXAMPLE_FIELDS = (
 )  # fmt: skip
 LABEL_SCHEMA_VERSION = int(SCHEMA.rsplit("/", 1)[1])
 TASK_FAMILY_PREFIX = "es_search."
+SYNTHETIC_SEED = "SYNTHETIC_SEED"  # the type's annotator of a ``synthetic`` label (a construction label, Q-105)
 _PARTITION = {"dev": "train_calib", "test": "held_out_eval", "reserve": "held_out_eval"}
 _LABEL_KEYS = (
     "set", "text", "narrative", "as_of", "anchor_outlet", "anchor_scope", "anchor_date", "tags", "split", "labeler",
@@ -72,6 +73,8 @@ def _provenance(item: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]
     elif kind == "consensus":
         provenance.update(model_id=f"{parts['a']}+{parts['b']}", model_version="consensus")
         adjudication["status"] = "double_agree"
+    elif kind == "construction":  # Q-105: made by the set's construction, never a human or a model (ADR-032)
+        provenance.update(annotator_id=SYNTHETIC_SEED, labeling_method="synthetic")
     else:  # the operator settles a disagreement between labelers (§10.7)
         provenance.update(annotator_id="operator", labeling_method="human")
         adjudication.update(
@@ -134,9 +137,9 @@ def _provenance_problems(provenance: Any) -> list[str]:
         "human": _nonempty(annotator),
         "llm_only": _nonempty(model) and _nonempty(version),
         "llm_assisted": _nonempty(annotator) and _nonempty(model) and _nonempty(version),
-        "synthetic": annotator == "SYNTHETIC_SEED",
+        "synthetic": annotator == SYNTHETIC_SEED,
     }[method]
-    if not attributed or (annotator == "SYNTHETIC_SEED" and method != "synthetic"):
+    if not attributed or (annotator == SYNTHETIC_SEED and method != "synthetic"):
         problems.append(f"provenance does not attribute a {method} label")
     return problems
 

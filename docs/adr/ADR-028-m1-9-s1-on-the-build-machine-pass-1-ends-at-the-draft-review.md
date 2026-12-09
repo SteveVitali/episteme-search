@@ -84,3 +84,7 @@ that the 25% topic cap reads (S1 stores none), and which labeler a label made by
 ## Revisit trigger
 The build machine moves to Linux or to a VM (the socket default then serves); the spec names a labeler for
 constructed labels or a topic source; or a pass finds S1 short of §10.6's derived size by more than its range.
+
+Superseded in part by ADR-031 (2026-12-09): decisions 3 and 6.
+
+Superseded in part by ADR-032 (2026-12-09): decision 7.

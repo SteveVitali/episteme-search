@@ -43,11 +43,25 @@ from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from psycopg_pool import AsyncConnectionPool
 
+from es.config.prices import load_prices
 from es.extract.client import ExtractClient
 from es.extract.service import DEFAULT_SOCKET
 from es.ingest.counters import Counts
-from es.ingest.embed import EmbedStage, make_embed_handler
+from es.ingest.embed import (
+    EMBEDDED_OR_FAILED_SQL,
+    HELD_PENDING_SQL,
+    NEEDS_A_VECTOR_SQL,
+    NEEDS_SQL,
+    ORPHANS_SQL,
+    SPACE_1,
+    EmbedStage,
+    embedding_cut,
+    enqueue_orphans,
+    estimated_tokens,
+    make_embed_handler,
+)
 from es.ingest.run import make_ingest_handler
+from es.ingest.tokenizer import voyage_tokenizer
 from es.ingest.write import Pipeline, prepare, read_outlets
 from es.ops.copy_cache import CopyCache, default_cache_dir
 from es.ops.migrate_and_gate import Inputs
@@ -76,14 +90,22 @@ __all__ = [
     "OptOutUnsetError",
     "Pins",
     "Rematerialized",
+    "RepairHaltedError",
+    "RepairPlan",
+    "RepairResult",
     "S1BuildError",
     "build",
     "create",
     "default_work_dir",
     "evaluation_w",
+    "manifest_changes",
+    "plan_repair",
     "production_inputs",
     "read_manifest",
+    "read_repair",
     "rematerialize",
+    "repair",
+    "require_fix",
     "require_opt_out",
     "sample_rows",
     "voyage_eval_client",
@@ -430,6 +452,205 @@ def build(
                               digests=digests, registry_dir=registry_dir))  # fmt: skip
 
 
+# ---- repair (M1.9a; ADR-031) --------------------------------------------------------------------------------------
+
+REPAIR_MAX_USD = 0.50  # the operator's stop: no request that would take the repair's spend past it (M1.9a)
+REPAIR_FILE = "repair.json"  # the manifest's additive repair record, kept in the work directory until `s1 manifest`
+
+
+class RepairHaltedError(RuntimeError):
+    """The next Voyage request would take the repair's spend past its cap: the repair stops before sending it."""
+
+
+@dataclass
+class CappedVoyageClient:
+    """The real (or fake) client with the repair's cap in front of every embed request: a request whose estimated
+    cost (§4.12's characters ÷ 5) would take the run past ``cap_micro`` is never sent. Spend is counted from the
+    reported usage, and a request that fails after it may have been sent counts at its estimate."""
+
+    inner: VoyageClient
+    cap_micro: int
+    price: Any  # es.config.prices.ModelPrice
+    spent_micro: int = 0
+
+    def embed(self, texts: Sequence[str], **kwargs: Any) -> Any:
+        estimate = self.price.input_cost(sum(estimated_tokens(t) for t in texts))
+        if self.spent_micro + estimate > self.cap_micro:
+            raise RepairHaltedError(
+                f"the next request (about ${estimate / 1e6:.4f}) would take the repair past "
+                f"${self.cap_micro / 1e6:.2f} (spent about ${self.spent_micro / 1e6:.4f}); stopped before sending it"
+            )
+        try:
+            result = self.inner.embed(texts, **kwargs)
+        except Exception:
+            self.spent_micro += estimate
+            raise
+        self.spent_micro += self.price.input_cost(int(result.total_tokens))
+        return result
+
+    def rerank(self, *args: Any, **kwargs: Any) -> Any:  # pragma: no cover -- the repair never reranks
+        raise RepairHaltedError("the repair makes no rerank call")
+
+
+@dataclass(frozen=True)
+class RepairPlan:
+    """What a repair would do, read before any call: the orphans (pending, needing a vector, in no embed job), the
+    other documents that need a vector (expected 0 on S1), and the projected tokens and cost of embedding the orphans
+    (the local tokenizer's counts of the cut inputs; §4.12's estimate beside them)."""
+
+    orphans: int
+    others: int
+    held: int  # pending documents a live embed job holds (0 before a repair; a halted repair's own otherwise)
+    tokens: int
+    estimated_tokens: int
+    usd: float
+
+
+def plan_repair(conn: Conn, tokenizer: Callable[[], Any] | None = None) -> RepairPlan:
+    """The orphans and the projection, from the evaluation database alone (no call)."""
+    evaluation_w(conn)
+    orphans = [row[0] for row in conn.execute(ORPHANS_SQL, [None]).fetchall()]  # LIMIT NULL: every orphan
+    held = [row[0] for row in conn.execute(HELD_PENDING_SQL).fetchall()]
+    needing = conn.execute(NEEDS_A_VECTOR_SQL).fetchone()
+    others = int(needing[0]) - len(orphans) - int(needing[1]) if needing else 0
+    ids = orphans + held
+    tok = (tokenizer or voyage_tokenizer)()
+    tokens = estimate = 0
+    for start in range(0, len(ids), 1000):
+        for row in conn.execute(NEEDS_SQL, [ids[start : start + 1000]]).fetchall():
+            cut = embedding_cut(row, tok)
+            tokens += cut.tokens
+            estimate += estimated_tokens(cut.text)
+    price = load_prices().model(SPACE_1.model)
+    return RepairPlan(len(orphans), others, len(held), tokens, estimate, price.input_cost(tokens) / 1e6)
+
+
+def require_fix(root: Path, fix_commit: str) -> str:
+    """HEAD of a clean working tree that contains ``fix_commit`` (ADR-031's fix): the repair embeds only with the
+    fixed code. Returns HEAD."""
+    head = current_commit(root)
+    found = subprocess.run(  # noqa: S603
+        ["git", "-C", str(root), "merge-base", "--is-ancestor", fix_commit, "HEAD"],  # noqa: S607
+        capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    if found.returncode != 0:
+        raise S1BuildError(f"refused: the fix commit {fix_commit[:12]} is not an ancestor of HEAD {head[:12]}")
+    return head
+
+
+@dataclass
+class RepairResult:
+    orphans: int = 0
+    embed_jobs: int = 0
+    embedded: int = 0
+    failed: int = 0
+    calls: int = 0
+    tokens: int = 0
+    usd: float = 0.0
+    keys: list[str] = field(default_factory=list)
+
+
+_SPEND_SINCE = """
+SELECT count(*), coalesce(sum(input_tokens), 0), coalesce(sum(coalesce(settled_micro_usd, reserved_micro_usd)), 0)
+  FROM spend_calls WHERE feature = 'embed_documents' AND created_at >= %s
+"""
+
+
+async def _repair(dsn: str, voyage: Callable[[OptOutGate], VoyageClient], cap_usd: float, price: Any) -> RepairResult:
+    result = RepairResult()
+    pool: AsyncConnectionPool[Any] = AsyncConnectionPool(dsn, min_size=1, max_size=3, open=False,
+                                                         kwargs={"autocommit": True})  # fmt: skip
+    await pool.open()
+    try:
+        async with pool.connection() as conn:
+            await require_opt_out(conn)  # I-4: no step that embeds runs while it is unset
+            started = (await (await conn.execute("SELECT now()")).fetchone() or [None])[0]
+            orphans = [row[0] for row in await (await conn.execute(ORPHANS_SQL, [None])).fetchall()]  # LIMIT NULL
+            held = [row[0] for row in await (await conn.execute(HELD_PENDING_SQL)).fetchall()]  # a halted run's jobs
+            needing = await (await conn.execute(NEEDS_A_VECTOR_SQL)).fetchone()
+            others = int(needing[0]) - len(orphans) - int(needing[1]) if needing else 0
+            if others:
+                raise S1BuildError(f"refused: {others} other document(s) need a vector (not orphans); stop and ask")
+            ids = orphans + held
+            result.orphans = len(ids)
+            if not ids:
+                return result  # a rerun: nothing to do, no call
+            async with conn.transaction():
+                _placed, result.keys = await enqueue_orphans(conn)
+        # One client a process (EmbedStage builds it once), so the cap counts the whole repair.
+        stage = EmbedStage(lambda: CappedVoyageClient(voyage(stage.gate), round(cap_usd * 1e6), price))
+        result.embed_jobs = await _drain(pool, "embed", make_embed_handler(stage.client_factory, stage=stage))
+        async with pool.connection() as conn:
+            open_jobs = await (await conn.execute(
+                "SELECT count(*) FROM jobs WHERE kind = 'embed' AND state IN ('queued', 'running')"
+            )).fetchone()  # fmt: skip
+            done = await (await conn.execute(EMBEDDED_OR_FAILED_SQL, [ids])).fetchone()
+            spend = await (await conn.execute(_SPEND_SINCE, [started])).fetchone()
+        if open_jobs and open_jobs[0]:
+            raise S1BuildError(f"{open_jobs[0]} embed job(s) still open after the repair")
+        if done is None or spend is None:
+            raise S1BuildError("the repair's closing reads returned no row")
+        result.embedded, result.failed = int(done[0]), int(done[1])
+        if done[2]:
+            raise S1BuildError(f"{done[2]} orphan(s) have neither a vector nor a recorded embed_failed_at")
+        result.calls, result.tokens, result.usd = int(spend[0]), int(spend[1]), int(spend[2]) / 1e6
+        return result
+    finally:
+        await pool.close()
+
+
+def repair(
+    dsn: str,
+    *,
+    voyage: Callable[[OptOutGate], VoyageClient],
+    commit: str,
+    work: Path,
+    at: Callable[[], str],
+    cap_usd: float = REPAIR_MAX_USD,
+) -> RepairResult:
+    """``es-eval s1 repair`` (M1.9a; ADR-031): embed S1's orphans with the fixed product code. Refused unless the
+    database is an evaluation database and the training opt-out is recorded; refused when any other document needs a
+    vector. It enqueues the orphans through ``enqueue_embed`` (the shared orphan query), drains ``embed`` with the
+    product's handler and the real client behind the cap, and checks that no embed job is open and every orphan has a
+    vector or a recorded ``embed_failed_at``. It never ingests, re-fetches or publishes lexical-only. A run that
+    embedded writes the manifest's repair record (``commit``, ``at``, embedded, failed) to ``work``; a rerun finds
+    nothing and calls nothing."""
+    with psycopg.connect(dsn, autocommit=True) as conn:
+        evaluation_w(conn)
+    price = load_prices().model(SPACE_1.model)
+    result = asyncio.run(_repair(dsn, voyage, cap_usd, price))
+    if result.orphans:
+        record = {"commit": commit, "at": at(), "embedded": result.embedded, "failed": result.failed}
+        work.mkdir(parents=True, exist_ok=True)
+        (work / REPAIR_FILE).write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
+    return result
+
+
+def read_repair(work: Path) -> dict[str, Any] | None:
+    path = work / REPAIR_FILE
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+MANIFEST_FIELDS = ("warc", "offset", "length", "payload_sha256", "outlet_id", "published_at", "group_key",
+                   "content_class", "ai_input", "body_sha256")  # fmt: skip
+
+
+def manifest_changes(old: Iterable[Mapping[str, Any]], new: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+    """Rows added and removed by ``url_key``, and the rows of ``old`` that changed, counted by field (a repaired
+    document that becomes its group's canonical changes ``group_key`` on rows already listed)."""
+    before = {row["url_key"]: row for row in old}
+    after = {row["url_key"]: row for row in new}
+    by_field: dict[str, int] = {}
+    changed = 0
+    for key in before.keys() & after.keys():
+        moved = [f for f in MANIFEST_FIELDS if before[key].get(f) != after[key].get(f)]
+        changed += bool(moved)
+        for f in moved:
+            by_field[f] = by_field.get(f, 0) + 1
+    return {"added": len(after.keys() - before.keys()), "removed": len(before.keys() - after.keys()),
+            "changed_rows": changed, "changed_by_field": dict(sorted(by_field.items()))}  # fmt: skip
+
+
 def default_work_dir() -> Path:
     """Where ``s1 build`` keeps its pins and payload digests (numbers, no text): the user cache."""
     return default_cache_dir("s1")
@@ -471,9 +692,12 @@ SELECT d.url_key, f.path, d.origin_offset, d.origin_length, d.outlet_id, d.publi
 """
 
 
-def write_manifest(conn: Conn, digests: Path, out: Path, pins: Pins) -> dict[str, Any]:
+def write_manifest(
+    conn: Conn, digests: Path, out: Path, pins: Pins, repair: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
     """The text-free manifest of the evaluation database (§10.6), sorted by ``url_key``; returns its header. A
-    document whose record has no recorded payload digest refuses the manifest."""
+    document whose record has no recorded payload digest refuses the manifest. ``repair`` (the record ``s1 repair``
+    wrote) is added to the header as ``repair``; the ingest pins stay the build's (M1.9a)."""
     w = evaluation_w(conn)
     recorded = read_digests(digests)
     lines: list[dict[str, Any]] = []
@@ -497,6 +721,8 @@ def write_manifest(conn: Conn, digests: Path, out: Path, pins: Pins) -> dict[str
         "last_day": (w - timedelta(days=1)).date().isoformat(), "w": _w_text(w),
         "read_model_watermark": int(watermark[0]) if watermark else 0, **asdict(pins), "documents": len(lines),
     }  # fmt: skip
+    if repair is not None:
+        header["repair"] = dict(repair)
     return write_manifest_rows(out, header, lines)
 
 

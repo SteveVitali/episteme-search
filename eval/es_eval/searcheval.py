@@ -48,13 +48,18 @@ __all__ = [
     "DRAFT_PROMPTS",
     "GS_T_STYLES",
     "Determinism",
+    "RepinError",
     "anchor_candidates",
     "copies_anchor",
     "draft_gs_t",
     "draft_items",
     "drafts_from_items",
+    "draw_record",
+    "draw_watermark",
     "golden_header",
     "manifest_digest",
+    "plan_gs_t",
+    "repin_drafts",
     "run_twice",
     "s1_day",
     "topic_of",
@@ -116,6 +121,16 @@ def anchor_candidates(conn: Conn, first_day: date, watermark: int) -> tuple[list
         anchors.append(Anchor(url_key, outlet, scope, day, topic_of(url_key)))
         ids[url_key] = document_id
     return anchors, ids
+
+
+def plan_gs_t(
+    conn: Conn, first_day: date, watermark: int, seed: int
+) -> tuple[list[Anchor], dict[str, UUID], list[tuple[Anchor, str, str]]]:
+    """GS-T's main draw at ``watermark``: the candidates, their ids, and the planned (anchor, split, style) list
+    (``drafting.draw_anchors`` then ``assign_styles``, both seeded)."""
+    candidates, ids = anchor_candidates(conn, first_day, watermark)
+    drawn = drafting.draw_anchors(candidates, "GS-T", seed=seed, n=drafting.drafts_needed("GS-T"))
+    return candidates, ids, drafting.assign_styles(drawn, seed=seed)
 
 
 COPY_WORDS = 8  # a run of this many of the anchor's words in a draft counts as copying it
@@ -289,6 +304,79 @@ def draft_gs_t(
     return run
 
 
+# ---- the re-pin and the draw watermark (M1.9a; ADR-031) ----------------------------------------------------------
+
+
+class RepinError(ValueError):
+    """A draft's anchor is not in the rewritten manifest, not listable, or past the draw's watermark: stop and ask
+    (drafts are never redrawn or dropped)."""
+
+
+def draw_watermark(report: Path, manifest_watermark: int) -> int:
+    """The watermark GS-T's anchors are drawn at: the one the drafting report recorded when drafts exist, else the
+    manifest's. A repaired S1 moves the manifest's watermark; the draw keeps its own, so a rerun plans the same anchors
+    and pays for none (M1.9a)."""
+    if report.exists():
+        recorded = json.loads(report.read_text(encoding="utf-8")).get("watermark")
+        if isinstance(recorded, int):
+            return recorded
+    return manifest_watermark
+
+
+def draw_record(report: Path, out: Path, planned_ids: Iterable[str]) -> dict[str, int]:
+    """The draw's counts for the drafting report: ``drawn`` counts every anchor drawn so far (this plan's, and every
+    draft kept in ``out`` or copied in ``report``, which holds earlier top-up anchors), and ``top_up_rounds`` keeps an
+    earlier run's rounds; so a rerun that draws nothing new leaves the record as it was (M1.9a)."""
+    drawn = set(planned_ids)
+    rounds = 0
+    if out.exists():
+        drawn |= {str(item["item_id"]) for item in golden.read_golden_file(out).items}
+    if report.exists():
+        earlier = json.loads(report.read_text(encoding="utf-8"))
+        drawn |= set(earlier.get("copied", []))
+        rounds = int(earlier.get("top_up_rounds", 0))
+    return {"drawn": len(drawn), "top_up_rounds": rounds}
+
+
+_LISTABLE_AT = "SELECT url_key, ingest_seq FROM listable_documents WHERE url_key = ANY (%s)"
+
+
+def repin_drafts(
+    conn: Conn, drafts: Path, report: Path, manifest: Path, manifest_rows: Iterable[str]
+) -> dict[str, Any]:
+    """Re-pin the GS-T drafts to a rewritten manifest without redrawing them (M1.9a): every draft's anchor must be a
+    row of the manifest (``manifest_rows``, its ``url_key`` set), listable in the evaluation database, at or below the
+    draw's watermark (the report's ``watermark``). Only the drafts header's ``manifest_sha256`` and the report's pin
+    fields change: ``manifest_sha256`` takes the new digest and ``previous_manifest_sha256`` lists the earlier ones.
+    Every item line stays byte-identical. Returns what changed."""
+    text = drafts.read_text(encoding="utf-8")
+    first, sep, rest = text.partition("\n")
+    header = json.loads(first)
+    items = golden.read_golden_file(drafts).items
+    body = json.loads(report.read_text(encoding="utf-8"))
+    watermark = int(body["watermark"])
+    anchors = sorted({item["anchors"][0] for item in items})
+    listed = set(manifest_rows)
+    found = {key: int(seq) for key, seq in conn.execute(_LISTABLE_AT, [anchors]).fetchall()}
+    problems = [f"{key}: not in the rewritten manifest" for key in anchors if key not in listed]
+    problems += [f"{key}: not listable" for key in anchors if key not in found]
+    problems += [f"{key}: ingest_seq {seq} is past the draw's watermark {watermark}"
+                 for key, seq in sorted(found.items()) if seq > watermark]  # fmt: skip
+    if problems:
+        raise RepinError(f"{len(problems)} anchor(s) cannot be re-pinned; stop and ask: " + "; ".join(problems[:5]))
+    digest = manifest_digest(manifest)
+    previous = header["manifest_sha256"]
+    if previous == digest:
+        return {"manifest_sha256": digest, "previous_manifest_sha256": body.get("previous_manifest_sha256", []),
+                "anchors": len(anchors), "changed": False}  # fmt: skip
+    header["manifest_sha256"] = digest
+    drafts.write_text(json.dumps(header, sort_keys=True, ensure_ascii=False) + sep + rest, encoding="utf-8")
+    earlier = [*body.get("previous_manifest_sha256", []), previous]
+    body.update({"manifest_sha256": digest, "previous_manifest_sha256": earlier})
+    report.write_text(json.dumps(body, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return {"manifest_sha256": digest, "previous_manifest_sha256": earlier, "anchors": len(anchors), "changed": True}
+
+
 # ---- REQ-D3-01: two runs give identical ranked ids ------------------------------------------------------------
 
 
@@ -368,6 +456,7 @@ async def run_twice(
     ``share_embedding`` both pipelines get one ``QueryEmbeddingCache``, so the second run reads the first run's query
     vector (Voyage's vectors are not bit-identical call to call); otherwise ``cache`` is None and each run embeds."""
     from es.config.search import load_search_settings  # noqa: PLC0415 -- the product's settings, read at run time
+    from es.search.budget import SpendLedger  # noqa: PLC0415
     from es.search.pipeline import PoolConnections, SearchRequest  # noqa: PLC0415
     from es.search.query_embedding import QueryEmbeddingCache  # noqa: PLC0415
 
@@ -381,12 +470,14 @@ async def run_twice(
         await pool.wait()
         shared = QueryEmbeddingCache() if share_embedding else None
         pipelines = [pipeline_factory(PoolConnections(pool), settings, shared) for _ in range(2)]
+        ledger = SpendLedger()  # §5.1.3 step 11: every Voyage call a spend_calls row of the evaluation database (M1.9a)
         for q in queries:
             runs = [await p.search(SearchRequest(q, mode=mode)) for p in pipelines]  # type: ignore[arg-type]
             identical += runs[0].ids == runs[1].ids
             for result in runs:
                 watermarks.add(result.watermark)
                 served[result.served] = served.get(result.served, 0) + 1
+                await ledger.record(pool.connection, list(result.calls))
                 for call in result.calls:
                     calls[str(call.feature)] = calls.get(str(call.feature), 0) + 1
                     tokens += call.tokens

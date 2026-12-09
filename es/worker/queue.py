@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import enum
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import timedelta
@@ -40,7 +40,10 @@ __all__ = [
     "TERMINAL_STATES",
     "AsyncConn",
     "ClaimedJob",
+    "EmbedEnqueue",
+    "EmbedKeyBusyError",
     "FencedStep",
+    "HeldBy",
     "InvalidPayloadError",
     "LockOrderError",
     "LockStage",
@@ -218,18 +221,85 @@ async def next_embed_key(conn: AsyncConn, first_document_id: object) -> str:
     return f"{prefix}{row[0] if row is not None else 0}"
 
 
+class EmbedKeyBusyError(RetryableJobError):
+    """``enqueue_embed`` could not place every document of its batch in a job that will read it after this
+    transaction commits: the chosen key was inserted by another transaction in the meantime, or every document heads
+    a live job and one of them is running (or held by a claim or step). The enclosing transaction retries under the
+    queue's backoff (ADR-031); no document is dropped."""
+
+    code: ClassVar[str | None] = "embed_key_busy"
+
+
+@dataclass(frozen=True)
+class HeldBy:
+    """A document relied on to a ``queued`` embed job that this transaction holds locked (``FOR UPDATE``), so no
+    claim can take the job before commit and its step 1 reads the document afterwards."""
+
+    document_id: str
+    natural_key: str
+    job_id: int
+
+
+@dataclass(frozen=True)
+class EmbedEnqueue:
+    """What ``enqueue_embed`` did with each document. Either a new job (``natural_key``, ``job_id``) carries every
+    document of the batch (``held`` is empty), or none was inserted and ``held`` names, for every document, the
+    locked, queued job whose key it heads."""
+
+    natural_key: str | None
+    job_id: int | None
+    document_ids: tuple[str, ...]
+    held: tuple[HeldBy, ...] = ()
+
+
+_EMBED_HOLDER = "SELECT job_id, state::text FROM jobs WHERE kind = 'embed' AND natural_key = %s"
+_LOCK_QUEUED_HOLDER = """
+SELECT job_id FROM jobs WHERE job_id = %(job)s AND state = 'queued' AND payload -> 'document_ids' ? %(doc)s
+FOR UPDATE SKIP LOCKED
+"""
+
+
 async def enqueue_embed(
     conn: AsyncConn,
-    first_document_id: object,
+    document_ids: Sequence[object],
     *,
     priority: int = 100,
-    payload: dict[str, Any] | None = None,
-) -> tuple[str, int | None]:
-    """Enqueue an ``embed`` job under ``next_embed_key``. A live (queued or running) job holding that key makes this
-    a no-op, as it should: that job will embed the document. Returns (key, job_id or None)."""
+) -> EmbedEnqueue:
+    """Place ``document_ids`` (one batch, in ``first_seen_at`` order, at most 128) in ``embed`` jobs (§4.12, §4.2,
+    §3.8.1; ADR-031, which supersedes in part ADR-004 decision 7).
+
+    The key keeps its form and rule: ``embed:<first document_id>:<n>``, n from :func:`next_embed_key`. The head is
+    the first document whose computed key no live job holds, and the new job's payload (``{"document_ids": [...]}``,
+    the head first) carries **every** document of the batch: a document another job also holds is embedded once, as a
+    second run over an embedded document calls nothing. When every document heads a live job, each holder that is
+    ``queued`` is locked in this transaction and relied on (a claim skips it until commit, so its step 1 reads the
+    documents afterwards); a ``running`` holder (it may have read them already) or one another transaction holds
+    raises :class:`EmbedKeyBusyError`, and so does an insert that meets a key inserted since it was chosen. Never
+    returns without every document placed."""
+    ids = [_uuid_text(d) for d in document_ids]
+    if not ids:
+        raise ValueError("an embed job needs at least one document")
     async with conn.transaction():
-        key = await next_embed_key(conn, first_document_id)
-        return key, await enqueue(conn, "embed", key, priority=priority, payload=payload)
+        holders: list[tuple[str, str, int, str]] = []  # (document, key, job_id, state)
+        for doc in ids:
+            key = await next_embed_key(conn, doc)
+            row = await (await conn.execute(_EMBED_HOLDER, [key])).fetchone()
+            if row is None:  # a free key: one new job carries the whole batch, headed by this document
+                payload = {"document_ids": [doc, *(d for d in ids if d != doc)]}
+                job_id = await enqueue(conn, "embed", key, priority=priority, payload=payload)
+                if job_id is None:  # inserted by another transaction since it was read as free
+                    raise EmbedKeyBusyError()
+                return EmbedEnqueue(key, job_id, tuple(ids))
+            holders.append((doc, key, int(row[0]), str(row[1])))
+        held: list[HeldBy] = []
+        for doc, key, job_id, state in holders:
+            if state != "queued":  # running: its step 1 may have read the documents already
+                raise EmbedKeyBusyError()
+            locked = await (await conn.execute(_LOCK_QUEUED_HOLDER, {"job": job_id, "doc": doc})).fetchone()
+            if locked is None:  # claimed, stepped or changed since the read: not relied on
+                raise EmbedKeyBusyError()
+            held.append(HeldBy(doc, key, job_id))
+        return EmbedEnqueue(None, None, tuple(ids), tuple(held))
 
 
 def _uuid_text(value: object) -> str:

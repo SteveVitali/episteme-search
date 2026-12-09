@@ -33,11 +33,13 @@ rule = "the golden-file schema's number (es-golden/1 -> 1)"
 from = ["item.labeler", "item.labelled_at"]
 rule = """judge:<m>@<p> and reference:<m>@<p> -> llm_only, model_id <m>, model_version <p>; \
 consensus:<a>+<b> -> llm_only, model_id '<a>+<b>', model_version 'consensus'; \
-operator -> human, annotator_id 'operator'; timestamp = labelled_at; calibration_batch_id null"""
+operator -> human, annotator_id 'operator'; \
+construction:<rule> -> synthetic, annotator_id 'SYNTHETIC_SEED', no model (the rule stays in label.labeler; Q-105); \
+timestamp = labelled_at; calibration_batch_id null"""
 
 [fields.adjudication]
 from = ["item.labeler", "item.settlement"]
-rule = "judge and reference -> single; consensus -> double_agree; operator -> double_disagree_adjudicated, adjudicator 'operator', rationale = settlement"
+rule = "judge, reference and construction -> single; consensus -> double_agree; operator -> double_disagree_adjudicated, adjudicator 'operator', rationale = settlement"
 
 [fields.split]
 from = ["item.split", "header.s1_first_day"]

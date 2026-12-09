@@ -30,6 +30,7 @@ from es.ops.copy_cache import CopyCache
 from es.ops.policy import set_policy
 from es.sources.ccnews.client import CcNewsClient
 from es.sources.ccnews.extraction import EXTRACTION_VID
+from es.worker import queue
 from tests.db.jobs import connect
 from tests.fakes.voyage import FakeVoyage
 from tests.lint.evaluation import TEXT_FIELDS
@@ -368,3 +369,130 @@ def test_a_create_interrupted_before_its_window_is_finished_by_a_rerun(
         s1.create(eval_dsn, FIRST_DAY + timedelta(days=1))  # marked for another range: still refused
     lines = s1.create(eval_dsn, FIRST_DAY)
     assert any(line.startswith("window: search_window() replaced") for line in lines)
+
+
+# ---- M1.9a: `s1 repair`, the manifest's repair record, the change counts (ADR-031) -----------------------------
+
+
+def _build_with_the_defect(dsn: str, client: CcNewsClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> int:
+    """S1 built as pass 1 was: the first embed batch is dropped, as the pre-ADR-031 ``enqueue_embed`` dropped a batch
+    whose key a live job held. Returns how many documents it left pending in no job."""
+    from es.ingest import write
+    from es.worker.queue import enqueue_embed as real
+
+    dropped: list[Any] = []
+
+    async def drop_first(conn: Any, ids: Any, **kw: Any) -> Any:
+        if not dropped:
+            dropped.extend(ids)
+            return queue.EmbedEnqueue(None, None, tuple(str(i) for i in ids))  # nothing placed: the defect
+        return await real(conn, ids, **kw)
+
+    monkeypatch.setattr(write, "enqueue_embed", drop_first)
+    _build(dsn, client, FakeVoyage(), tmp_path)
+    monkeypatch.setattr(write, "enqueue_embed", real)
+    return len(dropped)
+
+
+def _repair(dsn: str, fake: FakeVoyage, tmp_path: Path, cap: float = s1.REPAIR_MAX_USD) -> s1.RepairResult:
+    return s1.repair(dsn, voyage=lambda _gate: fake, commit="f" * 40, work=tmp_path, cap_usd=cap,
+                     at=lambda: "2026-02-03T00:00:00Z")  # fmt: skip
+
+
+def test_repair_embeds_the_orphans_and_a_rerun_calls_nothing(  # noqa: PLR0917 -- pytest fixtures
+    eval_dsn: str,
+    archive: FixtureServer,
+    client: CcNewsClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _serve(archive)
+    _created(eval_dsn)
+    run(_record_opt_out(eval_dsn))
+    orphans = _build_with_the_defect(eval_dsn, client, tmp_path, monkeypatch)
+    assert orphans > 0
+    with psycopg.connect(eval_dsn) as conn:
+        before = s1.write_manifest(conn, tmp_path / "digests.jsonl", tmp_path / "before.jsonl", PINS)
+        plan = s1.plan_repair(conn)
+    assert (plan.orphans, plan.others, plan.held) == (orphans, 0, 0) and plan.tokens > 0 and plan.usd > 0
+    assert cli.main(["s1", "repair", "--dsn", eval_dsn, "--fix-commit", "HEAD", "--plan"]) == 0
+    assert f"s1 repair: {orphans} orphan(s), 0 other document(s)" in capsys.readouterr().out
+
+    fake = FakeVoyage()
+    with pytest.raises(S1BuildError, match="would take the repair past"):  # the cap: stopped before the request
+        _repair(eval_dsn, fake, tmp_path, cap=1e-9)
+    assert fake.calls == [] and not (tmp_path / s1.REPAIR_FILE).exists()
+    with psycopg.connect(eval_dsn) as conn:  # the halted run's job holds the orphans; a rerun drains it
+        halted = s1.plan_repair(conn)
+    assert (halted.orphans, halted.others, halted.held) == (0, 0, orphans)
+
+    done = _repair(eval_dsn, fake, tmp_path)
+    assert (done.orphans, done.embedded, done.failed) == (orphans, orphans, 0)
+    assert done.calls == len(fake.calls_to("embed")) >= 1 and done.tokens == sum(fake.token_counts) and done.usd > 0
+    with psycopg.connect(eval_dsn) as conn:
+        assert conn.execute("SELECT count(*) FROM documents WHERE status = 'pending'").fetchone() == (0,)
+        assert conn.execute("SELECT count(*) FROM jobs WHERE kind = 'embed' AND state IN ('queued', 'running')"
+                            ).fetchone() == (0,)  # fmt: skip
+        spend = conn.execute("SELECT count(*) FROM spend_calls WHERE feature = 'embed_documents'").fetchone()
+        assert spend is not None and spend[0] >= done.calls  # every call a spend_calls row
+    record = s1.read_repair(tmp_path)
+    assert record == {"commit": "f" * 40, "at": "2026-02-03T00:00:00Z", "embedded": orphans, "failed": 0}
+
+    calls = len(fake.calls)
+    again = _repair(eval_dsn, fake, tmp_path)
+    assert (again.orphans, again.calls) == (0, 0) and len(fake.calls) == calls  # nothing to do, nothing called
+    assert s1.read_repair(tmp_path) == record  # the record is the run's that embedded
+
+    (tmp_path / "pins.json").write_text(json.dumps(PINS.__dict__), encoding="utf-8")
+    out = tmp_path / "after.jsonl"
+    assert cli.main(["s1", "manifest", "--dsn", eval_dsn, "--work", str(tmp_path), "--out", str(out)]) == 0
+    header, rows = s1.read_manifest(out)
+    assert header["repair"] == record and header["commit"] == COMMIT  # the ingest pin stays the build's
+    assert header["documents"] == before["documents"] + orphans == len(rows)
+    assert header["read_model_watermark"] > before["read_model_watermark"]
+    plain = {k: v for k, v in header.items() if k != "repair"}  # a header without the record reads the same way
+    out.write_text(json.dumps(plain, sort_keys=True) + "\n" + "".join(json.dumps(r, sort_keys=True) + "\n"
+                                                                      for r in rows), encoding="utf-8")  # fmt: skip
+    assert s1.read_manifest(out)[1] == rows
+    _h, old_rows = s1.read_manifest(tmp_path / "before.jsonl")
+    changes = s1.manifest_changes(old_rows, rows)
+    assert (changes["added"], changes["removed"]) == (orphans, 0)
+    assert set(changes["changed_by_field"]) <= {"group_key"}  # a repaired canonical moves only group_key
+    assert cli.main(["s1", "compare", str(tmp_path / "before.jsonl"), str(out)]) == 0
+    assert json.loads(capsys.readouterr().out.splitlines()[-1]) == changes
+
+
+def test_repair_refuses_without_the_opt_out_or_the_fix_and_with_another_document_needing_a_vector(
+    eval_dsn: str, archive: FixtureServer, client: CcNewsClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _serve(archive)
+    _created(eval_dsn)
+    run(_record_opt_out(eval_dsn))
+    _build_with_the_defect(eval_dsn, client, tmp_path, monkeypatch)
+    fake = FakeVoyage()
+    with psycopg.connect(eval_dsn) as conn:  # a pending document whose job is dead: not an orphan, stop and ask
+        conn.execute("INSERT INTO jobs (kind, natural_key, state, payload) SELECT 'embed', 'embed:planted:0', 'dead', "
+                     "jsonb_build_object('document_ids', jsonb_build_array(document_id::text)) FROM documents "
+                     "WHERE status = 'pending' ORDER BY document_id LIMIT 1")  # fmt: skip
+    with pytest.raises(S1BuildError, match="1 other document"):
+        _repair(eval_dsn, fake, tmp_path)
+    with psycopg.connect(eval_dsn) as conn:
+        conn.execute("DELETE FROM jobs WHERE natural_key = 'embed:planted:0'")
+        conn.execute("DELETE FROM policy_config WHERE key = 'voyage_training_opt_out_at'")
+    with pytest.raises(OptOutUnsetError):
+        _repair(eval_dsn, fake, tmp_path)
+    assert fake.calls == []
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    steps = [["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "fix"], ["branch", "fix"],
+             ["checkout", "-q", "--orphan", "other"], ["commit", "-q", "--allow-empty", "-m", "elsewhere"]]  # fmt: skip
+    for step in steps:
+        subprocess.run([*git, *step], check=True)
+    fix = subprocess.run([*git, "rev-parse", "fix"], check=True, capture_output=True, text=True).stdout.strip()
+    with pytest.raises(S1BuildError, match="not an ancestor of HEAD"):
+        s1.require_fix(repo, fix)
+    subprocess.run([*git, "checkout", "-q", "fix"], check=True)
+    assert s1.require_fix(repo, fix) == fix

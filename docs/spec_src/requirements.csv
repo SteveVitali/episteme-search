@@ -369,7 +369,7 @@ REQ-D2-14,MUST,spec,live,13_D2_capacity-cost.md,,10,10.1,
 REQ-D3-01,MUST,M1,live,14_D3_quality-eval.md,,10,10.6,
 REQ-D3-02,MUST,M0,amended,18_F3_cost-and-evaluation.md,18_F3; Q-57,10,10.6,97 days per copy from fetch; transcripts included
 REQ-D3-03,MUST,M1,amended,18_F3_cost-and-evaluation.md,18_F3; Q-56; Q-104,10,10.7,"draft review by models; Q-104: GA and GA-N drafts reviewed by Astra, not Carbon"
-REQ-D3-04,MUST,M0,amended,18_F3_cost-and-evaluation.md,18_F3,10,10.6,labeler vocabulary and banner
+REQ-D3-04,MUST,M0,amended,18_F3_cost-and-evaluation.md,18_F3; Q-105,10,10.6,labeler vocabulary and banner; Q-105: the construction:<rule> labeler kind (GS-K: construction:anchor-syndication-group)
 REQ-D3-05,MUST,M0,live,14_D3_quality-eval.md,,10,10.7,
 REQ-D3-06,MUST,M1,amended,18_F3_cost-and-evaluation.md,18_F3,10,10.8,denied documents are unjudged
 REQ-D3-07,MUST,M1,amended,18_F3_cost-and-evaluation.md,18_F3; Q-70; Q-104,10,10.8,"Luna, Terra, Carbon and Sol roles; Q-104: Sol and Astra label answers; no Gemini clause"

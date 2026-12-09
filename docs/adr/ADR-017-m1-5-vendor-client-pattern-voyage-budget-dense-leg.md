@@ -132,3 +132,5 @@ The spec leaves some points open, or does not say how they are reached:
 - A spec amendment names the job that re-enqueues the unembedded backlog (D-M1.5-1).
 - A vendor needs a client the pattern cannot build, for example a non-HTTP transport.
 - The queue's purge window changes from 7 days.
+
+Superseded in part by ADR-031 (2026-12-09)

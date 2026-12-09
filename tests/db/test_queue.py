@@ -299,10 +299,16 @@ def test_an_embed_key_is_not_refused_after_older_rows_were_purged(db: Database) 
             )
             # The purge deletes the older finished rows: a count would now give 1 and repeat a taken key.
             await conn.execute("DELETE FROM jobs WHERE natural_key IN (%s, %s)", (f"embed:{DOC}:0", f"embed:{DOC}:1"))
-            key, job_id = await queue.enqueue_embed(conn, str(DOC), priority=10, payload={"documents": [str(DOC)]})
+            placed = await queue.enqueue_embed(conn, [str(DOC)], priority=10)
+            key, job_id = placed.natural_key, placed.job_id
             assert key == f"embed:{DOC}:3" and job_id is not None
-            # A live job holds that key: a second enqueue for the same first document is a no-op.
-            assert await queue.enqueue_embed(conn, DOC) == (f"embed:{DOC}:3", None)
+            # A queued job holds that key. ADR-031 (superseding ADR-004 decision 7 in part): the second enqueue is no
+            # silent no-op; the document heads that queued job, which this transaction locks and relies on.
+            async with conn.transaction():
+                again = await queue.enqueue_embed(conn, [DOC])
+                assert again == queue.EmbedEnqueue(None, None, (str(DOC),), (queue.HeldBy(str(DOC), key, job_id),))
+            assert await (await conn.execute("SELECT count(*) FROM jobs WHERE kind = 'embed' AND state = 'queued'")
+                          ).fetchone() == (1,)  # fmt: skip
             # Once it is terminal, the next key moves on.
             await conn.execute("UPDATE jobs SET state = 'succeeded' WHERE job_id = %s", (job_id,))
             assert await queue.next_embed_key(conn, DOC) == f"embed:{DOC}:4"

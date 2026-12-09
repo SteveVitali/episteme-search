@@ -25,6 +25,9 @@ from es_eval.fingerprint import Prompt
 from es_eval.judges import open_session
 from es_eval.spend import PlannedCall, SpendLedger
 
+from es.clock import SYSTEM_CLOCK
+from es.search.budget import Stage, VoyageCall, new_call_id
+from es.vendors.voyage import MODEL
 from tests.db import rows as db_rows
 from tests.db.search_rows import Doc, outlet, store
 from tests.support.eval_record import write_passing_record
@@ -174,6 +177,18 @@ def test_two_runs_of_a_query_give_identical_ranked_ids(db: Any, conn: Conn) -> N
     assert shared.shared_embedding and caches[0] is not None and caches[0] is caches[1]  # one vector for both runs
     alone = searcheval.determinism(as_api(db.dsn), ["bridge repairs"], caching, mode="lexical", rerank=False)
     assert not alone.shared_embedding and caches[2:] == [None, None]  # each run embeds
+
+    class Calling:  # a pipeline whose searches each made one Voyage call (a query embedding)
+        async def search(self, request: Any) -> Any:
+            result = await services.pipeline.search(request)
+            call = VoyageCall(new_call_id(SYSTEM_CLOCK), Stage.QUERY_EMBEDDING, MODEL, 7, datetime.now(UTC))
+            return replace(result, calls=(call,))
+
+    metered = searcheval.determinism(as_api(db.dsn), ["bridge repairs"], lambda *_a: Calling(), mode="lexical",
+                                     rerank=False)  # fmt: skip
+    assert metered.voyage_calls == {"embed_query": 2} and metered.voyage_tokens == 14
+    rows = conn.execute("SELECT feature::text, count(*), sum(input_tokens) FROM spend_calls GROUP BY 1").fetchall()
+    assert rows == [("embed_query", 2, 14)]  # every call the runs made is a spend_calls row (M1.9a)
     fallback = searcheval.Determinism("hybrid", False, 1, 1, {"lexical": 2}, {}, 0, (5,))
     assert not fallback.holds  # served in another mode: no evidence for this one
     assert not searcheval.Determinism("lexical", False, 1, 1, {"lexical": 2}, {}, 0, (5, 6)).holds
@@ -289,3 +304,118 @@ def test_drafting_persists_every_call_drops_copies_and_resumes(conn: Conn, tmp_p
         searcheval.draft_gs_t(
             planned, by_key, open_style, **{**kwargs, "header": {**header, "manifest_sha256": "1" * 64}}
         )
+
+
+# ---- M1.9a: the re-pin after S1's repair, and the draw watermark (ADR-031) ---------------------------------------
+
+
+def _manifest(tmp_path: Path, name: str, url_keys: list[str], watermark: int) -> Path:
+    from es_eval import s1
+
+    out = tmp_path / name
+    header = {"kind": "header", "schema": s1.MANIFEST_SCHEMA, "documents": len(url_keys),
+              "read_model_watermark": watermark}  # fmt: skip
+    s1.write_manifest_rows(out, header, [{"url_key": k} for k in sorted(url_keys)])
+    return out
+
+
+def test_drafts_are_re_pinned_byte_for_byte_and_a_rerun_draws_at_the_recorded_watermark(
+    conn: Conn, tmp_path: Path
+) -> None:
+    first = (datetime.now(UTC) - timedelta(days=5)).date()
+    inside = datetime.combine(first, datetime.min.time(), UTC) + timedelta(days=1)
+    source = outlet(conn, "river.example")
+    names = ["a", "b", "c"]
+    keys = [f"river.example/news/{n}" for n in names]
+    ids = store(conn, source, [Doc(f"Story {n} about the county budget vote", inside, f"{n} {FILLER}", url_key=k)
+                               for n, k in zip(names, keys, strict=True)])  # fmt: skip
+    row = conn.execute("SELECT max(ingest_seq) FROM documents").fetchone()
+    assert row is not None
+    watermark = int(row[0])
+    views = read_documents(conn, ids, watermark, Purpose.DRAFTING)
+    by_key = {k: views[i] for k, i in zip(keys, ids, strict=True)}
+    planned = [(Anchor(k, "river.example", "national", 2, "topic:news"), "dev", "keyword") for k in keys]
+    record = write_passing_record(tmp_path)
+    fake = FakeOpenAI(returned="gpt-6-luna", answer=lambda _b: {
+        "query": "county budget vote", "narrative": "Relevant: the vote.", "as_of": first.isoformat(),
+        "style": "keyword", "tags": ["local"]})  # fmt: skip
+
+    def open_style(style: str, n: int) -> Any:
+        return open_session(
+            run_id=f"t-{style}", role="drafting", prompt=Prompt("draft-gs-t-keyword-1", "Draft."), schema_name="d",
+            schema=DRAFT_SCHEMAS["GS-T"], plan=PlannedCall("1", "openai", "gpt-6-luna", 8_000, 4_000, count=n),
+            connect=lambda: fake, record=vendors.load_record(record), ledger=SpendLedger(tmp_path / "ledger.jsonl"),
+            prices=spend.read_prices(record),
+        )  # fmt: skip
+
+    old = _manifest(tmp_path, "old.jsonl", keys, watermark)
+    out, report = tmp_path / "gs-t.jsonl", tmp_path / "report.json"
+    planned_ids = [draft_id("GS-T", a) for a, _s, _t in planned]
+    extra = {"watermark": watermark, "manifest_sha256": searcheval.manifest_digest(old),
+             **searcheval.draw_record(report, out, planned_ids)}  # fmt: skip
+    header = searcheval.golden_header("GS-T", "draft", searcheval.manifest_digest(old), first, labelled=False)
+    kwargs: dict[str, Any] = {"out": out, "report": report, "first_day": first, "words": DEEP_DETAIL_WORDS,
+                              "now": lambda: "2026-12-08T12:00:00Z"}  # fmt: skip
+    searcheval.draft_gs_t(planned, by_key, open_style, header=header, extra=extra, **kwargs)
+    calls, drafted_lines = len(fake.requests), out.read_text(encoding="utf-8").splitlines()
+    problems_before = [(p.rule, p.message) for p in golden.validate_file(out)]  # a 3-item file: its reserve share
+    record_before = {k: json.loads(report.read_text(encoding="utf-8"))[k] for k in ("drawn", "top_up_rounds")}
+    candidates_before, _ = searcheval.anchor_candidates(conn, first, watermark)
+
+    # The repair: a document embedded later gets a higher ingest_seq; the manifest is rewritten with it.
+    late = store(conn, source, [Doc("Story d about the county budget vote", inside, f"d {FILLER}",
+                                    url_key="river.example/news/d")])  # fmt: skip
+    new = _manifest(tmp_path, "new.jsonl", [*keys, "river.example/news/d"], watermark + len(late))
+    done = searcheval.repin_drafts(conn, out, report, new, [*keys, "river.example/news/d"])
+    assert done["changed"] and done["previous_manifest_sha256"] == [searcheval.manifest_digest(old)]
+    lines = out.read_text(encoding="utf-8").splitlines()
+    assert lines[1:] == drafted_lines[1:]  # every item line byte-identical
+    assert json.loads(lines[0]) == {**json.loads(drafted_lines[0]), "manifest_sha256": searcheval.manifest_digest(new)}
+    assert [(p.rule, p.message) for p in golden.validate_file(out)] == problems_before  # the re-pin adds none
+    body = json.loads(report.read_text(encoding="utf-8"))
+    assert body["watermark"] == watermark and body["manifest_sha256"] == searcheval.manifest_digest(new)
+    again = searcheval.repin_drafts(conn, out, report, new, [*keys, "river.example/news/d"])
+    assert not again["changed"]  # idempotent
+
+    # A rerun draws at the recorded watermark: the same candidates, no session, no call, files unchanged.
+    assert searcheval.draw_watermark(report, watermark + len(late)) == watermark
+    assert searcheval.draw_watermark(tmp_path / "none.json", 7) == 7
+    assert searcheval.anchor_candidates(conn, first, watermark)[0] == candidates_before
+    before = (out.read_bytes(), report.read_bytes())
+    header_new = {**header, "manifest_sha256": searcheval.manifest_digest(new)}
+    searcheval.draft_gs_t(planned, by_key, open_style, header=header_new, extra=extra, **kwargs)
+    assert len(fake.requests) == calls and (out.read_bytes(), report.read_bytes()) == before
+    assert searcheval.draw_record(report, out, planned_ids) == record_before
+    with pytest.raises(ValueError, match="another snapshot"):  # still refused on another snapshot
+        searcheval.draft_gs_t(planned, by_key, open_style, header=header, extra=extra, **kwargs)
+
+
+def test_a_re_pin_is_refused_for_an_anchor_not_listed_not_listable_or_past_the_draw(conn: Conn, tmp_path: Path) -> None:
+    first = (datetime.now(UTC) - timedelta(days=5)).date()
+    inside = datetime.combine(first, datetime.min.time(), UTC) + timedelta(days=1)
+    source = outlet(conn, "river.example")
+    key = "river.example/news/a"
+    store(conn, source, [Doc("Story a", inside, FILLER, url_key=key)])
+    seq = conn.execute("SELECT max(ingest_seq) FROM documents").fetchone()
+    assert seq is not None
+    item = {"item_id": "gs-t-d0", "set": "GS-T", "text": "q", "narrative": "n", "as_of": first.isoformat(),
+            "anchors": [key], "anchor_outlet": "river.example", "anchor_scope": "national",
+            "anchor_date": first.isoformat(), "tags": ["topic:news", "style:keyword"], "split": "dev",
+            "labeler": "judge:gpt-6-luna@draft-gs-t-keyword-1", "provisional": True, "labels": {},
+            "labelled_at": "2026-12-08T12:00:00Z"}  # fmt: skip
+    drafts, report = tmp_path / "gs-t.jsonl", tmp_path / "report.json"
+    searcheval.write_golden(drafts, searcheval.golden_header("GS-T", "draft", "0" * 64, first, labelled=False), [item])
+    manifest = _manifest(tmp_path, "m.jsonl", [key], int(seq[0]))
+    kept = drafts.read_bytes()
+    for listed, watermark, message in (([], int(seq[0]), "not in the rewritten manifest"),
+                                       ([key], int(seq[0]) - 1, "past the draw's watermark")):  # fmt: skip
+        report.write_text(json.dumps({"watermark": watermark, "manifest_sha256": "0" * 64}), encoding="utf-8")
+        with pytest.raises(searcheval.RepinError, match=message):
+            searcheval.repin_drafts(conn, drafts, report, manifest, listed)
+    assert drafts.read_bytes() == kept  # nothing rewritten on a refusal
+    gone = "river.example/news/gone"  # listed in the manifest, but no listable document holds it
+    searcheval.write_golden(drafts, searcheval.golden_header("GS-T", "draft", "0" * 64, first, labelled=False),
+                            [{**item, "anchors": [gone]}])  # fmt: skip
+    report.write_text(json.dumps({"watermark": int(seq[0]), "manifest_sha256": "0" * 64}), encoding="utf-8")
+    with pytest.raises(searcheval.RepinError, match="not listable"):
+        searcheval.repin_drafts(conn, drafts, report, manifest, [gone])
