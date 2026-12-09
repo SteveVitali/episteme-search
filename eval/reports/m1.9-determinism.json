@@ -1,4 +1,5 @@
 {
+ "banner": "model-labelled, not human-validated",
  "manifest_sha256": "a8cbbecbfda1681709d38288f3e1e0204876ee10bef099d8c8d2b796cc29e3b6",
  "queries": 100,
  "query_source": "S1 headlines, seeded, read at run time (not stored)",

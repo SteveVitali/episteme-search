@@ -170,6 +170,18 @@ def test_the_top_up_draws_new_held_out_test_day_anchors_deterministically() -> N
     assert draw_anchors(candidates, "GS-T", seed=7, n=drafts_needed("GS-T")) == drawn  # the draw itself is unchanged
 
 
+def test_a_rerun_excludes_earlier_top_up_anchors_kept_or_dropped() -> None:
+    candidates = _candidates()
+    anchors = [a for a, _s in draw_anchors(candidates, "GS-T", seed=7, n=drafts_needed("GS-T"))]
+    first = [a for a, _s in drafting.top_up_reserve(candidates, "GS-T", seed=7, drawn=anchors, want=2)]
+    kept = drafting.Draft(drafting.draft_id("GS-T", first[0]), "GS-T", first[0], "reserve", {}, "judge:x@p")
+    copied = [drafting.draft_id("GS-T", first[1])]
+    drawn = drafting.drawn_so_far(candidates, "GS-T", anchors, [kept], copied)  # a rerun rebuilds only the main draw
+    assert {a.url_key for a in drawn} == {a.url_key for a in anchors} | {a.url_key for a in first}
+    again = drafting.top_up_reserve(candidates, "GS-T", seed=7, drawn=drawn, want=2)
+    assert not {a.url_key for a, _s in again} & {a.url_key for a in first}  # the rerun draws past them
+
+
 def test_the_top_up_keeps_the_topic_cap_over_everything_drawn() -> None:
     candidates = [a for a in _candidates() if a.topic == "topic:t0" or a.day <= 14]  # held-out days: one topic only
     drawn = [Anchor(f"x{i}.example/1", f"x{i}.example", "local", 1, "topic:t0") for i in range(30)]  # cap: 30 of 120

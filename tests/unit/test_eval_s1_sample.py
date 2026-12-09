@@ -6,6 +6,7 @@ machine reads a seeded sample; the build machine reaches the extract service at 
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -87,4 +88,29 @@ def test_parts_whose_rows_differ_from_the_header_are_refused(tmp_path: Path) -> 
     out = tmp_path / "s1.jsonl"
     s1.write_manifest_rows(out, {**HEADER, "documents": len(ROWS) + 1}, ROWS, part_rows=20)
     with pytest.raises(ValueError, match="the header says 51"):
+        s1.read_manifest(out)
+
+
+def test_a_single_file_manifest_short_of_its_documents_is_refused(tmp_path: Path) -> None:
+    out = tmp_path / "s1.jsonl"
+    s1.write_manifest_rows(out, HEADER, ROWS, part_rows=50)
+    out.write_text("".join(out.read_text(encoding="utf-8").splitlines(keepends=True)[:-1]), encoding="utf-8")
+    with pytest.raises(ValueError, match="49 rows, the header says 50"):
+        s1.read_manifest(out)
+
+
+def test_a_header_with_parts_and_rows_is_refused(tmp_path: Path) -> None:
+    out = tmp_path / "s1.jsonl"
+    s1.write_manifest_rows(out, HEADER, ROWS, part_rows=20)
+    out.write_text(out.read_text(encoding="utf-8") + '{"url_key": "x"}\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="a header with parts holds no rows"):
+        s1.read_manifest(out)
+
+
+def test_a_part_whose_row_count_differs_from_its_entry_is_refused(tmp_path: Path) -> None:
+    out = tmp_path / "s1.jsonl"
+    header = s1.write_manifest_rows(out, HEADER, ROWS, part_rows=20)
+    header["parts"][0]["rows"] = 19  # the sha256 still matches: only the count check can catch it
+    out.write_text(json.dumps(header) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="20 rows, the header says 19"):
         s1.read_manifest(out)

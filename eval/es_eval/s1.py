@@ -556,6 +556,8 @@ def read_manifest(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         raise ValueError(f"{path}: not an S1 manifest ({MANIFEST_SCHEMA})")
     header = rows[0]
     if "parts" not in header:
+        if len(rows) - 1 != header.get("documents"):
+            raise ValueError(f"{path}: {len(rows) - 1} rows, the header says {header.get('documents')}")
         return header, rows[1:]
     if len(rows) > 1:
         raise ValueError(f"{path}: a header with parts holds no rows")

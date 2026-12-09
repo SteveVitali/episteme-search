@@ -33,7 +33,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -245,7 +245,8 @@ def _save(
     items = draft_items(list(run.drafts.values()), first_day, run.stamps)
     write_golden(out, {**header, **({"banner": golden.BANNER} if items else {})}, items)
     report.parent.mkdir(parents=True, exist_ok=True)
-    body = {**extra, "drafts": len(run.drafts), "copied": sorted(run.copied), "sessions": run.sessions}
+    body = {**extra, "banner": golden.BANNER, "drafts": len(run.drafts), "copied": sorted(run.copied),
+            "sessions": run.sessions}  # fmt: skip
     report.write_text(json.dumps(body, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
 
@@ -313,6 +314,30 @@ class Determinism:
             and dict(self.served) == {self.mode: 2 * self.queries}
             and len(set(self.watermarks)) <= 1
         )
+
+
+class DeterminismStep(NamedTuple):
+    mode: str
+    rerank: bool
+    shared: bool  # one query vector for both runs
+    required: bool  # REQ-D3-01 reads it; the others are reported
+
+
+# REQ-D3-01 reads lexical, and hybrid on one query vector. Hybrid with an embed in each run measures Voyage's
+# call-to-call variance and rerank adds its own; both are reported, not required (ADR-029 decision 1).
+DETERMINISM_PLAN: tuple[DeterminismStep, ...] = (
+    DeterminismStep("lexical", rerank=False, shared=False, required=True),
+    DeterminismStep("hybrid", rerank=False, shared=False, required=False),
+    DeterminismStep("hybrid", rerank=False, shared=True, required=True),
+    DeterminismStep("hybrid", rerank=True, shared=True, required=False),
+)
+
+
+def determinism_passes(runs: Sequence[Determinism], plan: Sequence[DeterminismStep], watermark: int) -> bool:
+    """The check's verdict: every run read the snapshot's watermark and every required step held."""
+    return all(r.watermarks == (watermark,) for r in runs) and all(
+        r.holds for r, step in zip(runs, plan, strict=True) if step.required
+    )
 
 
 _HEADLINES = """

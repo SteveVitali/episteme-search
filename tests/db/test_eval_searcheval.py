@@ -179,6 +179,24 @@ def test_two_runs_of_a_query_give_identical_ranked_ids(db: Any, conn: Conn) -> N
     assert not searcheval.Determinism("lexical", False, 1, 1, {"lexical": 2}, {}, 0, (5, 6)).holds
 
 
+def test_the_determinism_verdict_reads_the_required_steps_at_the_watermark() -> None:
+    plan = searcheval.DETERMINISM_PLAN
+    assert [(s.mode, s.rerank, s.shared) for s in plan if s.required] == [("lexical", False, False),
+                                                                        ("hybrid", False, True)]  # fmt: skip
+
+    def run(step: searcheval.DeterminismStep, identical: int = 2, watermark: int = 9) -> searcheval.Determinism:
+        return searcheval.Determinism(step.mode, step.rerank, 2, identical, {step.mode: 4}, {}, 0, (watermark,),
+                                      step.shared)  # fmt: skip
+
+    held = [run(s, identical=2 if s.required else 1) for s in plan]  # the reported steps vary: no matter
+    assert searcheval.determinism_passes(held, plan, 9)
+    assert not searcheval.determinism_passes(held, plan, 8)  # another watermark than the snapshot's
+    for i, step in enumerate(plan):
+        if step.required:
+            broken = [*held[:i], run(step, identical=1), *held[i + 1 :]]
+            assert not searcheval.determinism_passes(broken, plan, 9)
+
+
 class _View:
     def __init__(self, headline: str, description: str, body: str) -> None:
         self.headline, self.description, self.body = headline, description, body
@@ -241,6 +259,7 @@ def test_drafting_persists_every_call_drops_copies_and_resumes(conn: Conn, tmp_p
     assert run.copied == [draft_id("GS-T", planned[1][0])]  # the headline copy is dropped, never written
     assert "story b about" not in out.read_text(encoding="utf-8").lower()
     assert opened == [3] and len(json.loads(report.read_text(encoding="utf-8"))["sessions"]) == 1
+    assert json.loads(report.read_text(encoding="utf-8"))["banner"] == golden.BANNER  # AC-11: every report
     calls = len(fake.requests)
     again = searcheval.draft_gs_t(planned, by_key, open_style, **{**kwargs, "now": lambda: "2026-12-09T00:00:00Z"})
     assert len(fake.requests) == calls and opened == [3]  # nothing left to draft: no session, no call

@@ -222,6 +222,19 @@ def top_up_reserve(
     return [(a, "reserve") for a in _pick(pool, want, rng, topics, math.floor(TOPIC_CAP * size))]
 
 
+def drawn_so_far(
+    candidates: Iterable[Anchor], set_name: str, planned: Iterable[Anchor], kept: Iterable[Draft], copied: Iterable[str]
+) -> list[Anchor]:
+    """Every anchor a drafting run has drawn, for :func:`top_up_reserve` to exclude: the planned ones, those whose
+    drafts are kept and those whose drafts were dropped for copying (by id). A rerun rebuilds only the main draw, so
+    without the last two it would redraw an earlier run's top-up anchors and draft none of them (M1.9 review)."""
+    dropped = set(copied)
+    taken = {a.url_key: a for a in planned}
+    taken.update({d.anchor.url_key: d.anchor for d in kept})
+    taken.update({a.url_key: a for a in candidates if a.url_key not in taken and draft_id(set_name, a) in dropped})
+    return list(taken.values())
+
+
 def top_up_styles(
     planned: Sequence[tuple[Anchor, str, str]], extras: Sequence[Anchor]
 ) -> list[tuple[Anchor, str, str]]:

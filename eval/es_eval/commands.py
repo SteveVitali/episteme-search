@@ -234,14 +234,16 @@ def _draft(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -
         short = drafting.reserve_short(d.split for d in run.drafts.values())
         if not short:
             break
-        extras = drafting.top_up_reserve(candidates, "GS-T", seed=args.seed, drawn=[a for a, _s, _t in planned],
-                                         want=short, round_=round_)  # fmt: skip
+        taken = drafting.drawn_so_far(candidates, "GS-T", [a for a, _s, _t in planned], run.drafts.values(), run.copied)
+        extras = drafting.top_up_reserve(candidates, "GS-T", seed=args.seed, drawn=taken, want=short, round_=round_)
         with psycopg.connect(args.dsn) as conn:
             more = read_documents(conn, [ids[a.url_key] for a, _s in extras], watermark, Purpose.DRAFTING)
         views.update({a.url_key: more[ids[a.url_key]] for a, _s in extras})
         planned += drafting.top_up_styles(planned, [a for a, _s in extras])
         extra.update({"drawn": len(planned), "top_up_rounds": round_})
         run = drafted()
+    if short := drafting.reserve_short(d.split for d in run.drafts.values()):
+        print(f"draft: the reserve is still {short} item(s) short after three top-up rounds")
     problems = golden.validate_file(args.out)
     print(f"draft: {len(run.drafts)} kept of {len(planned)} drawn, {len(run.copied)} dropped for copying the anchor; "
           f"validator: {len(problems)} problem(s)")  # fmt: skip
@@ -288,22 +290,21 @@ def _determinism(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no 
 
     # REQ-D3-01 reads runs 0 and 2: lexical, and hybrid on one query vector. Run 1 (each run embeds) measures Voyage's
     # call-to-call variance and run 3 adds rerank's; both are reported, not required (ADR-028, note of 2026-12-09).
-    plan = (("lexical", False, False), ("hybrid", False, False), ("hybrid", False, True), ("hybrid", True, True))
-    runs = [searcheval.determinism(args.dsn_api, queries, factory, mode=mode, rerank=rerank, share_embedding=shared)
-            for mode, rerank, shared in plan]  # fmt: skip
-    report = {"snapshot": "S1", "manifest_sha256": digest, "watermark": watermark, "seed": args.seed,
-              "voyage_training_opt_out_at": opt_out_at,
+    plan = searcheval.DETERMINISM_PLAN
+    runs = [searcheval.determinism(args.dsn_api, queries, factory, mode=step.mode, rerank=step.rerank,
+                                   share_embedding=step.shared) for step in plan]  # fmt: skip
+    report = {"banner": golden.BANNER, "snapshot": "S1", "manifest_sha256": digest, "watermark": watermark,
+              "seed": args.seed, "voyage_training_opt_out_at": opt_out_at,
               "queries": len(queries), "query_source": "S1 headlines, seeded, read at run time (not stored)",
-              "runs": [{**r.__dict__, "holds": r.holds, "required": i in (0, 2)}
-                       for i, r in enumerate(runs)]}  # fmt: skip
+              "runs": [{**r.__dict__, "holds": r.holds, "required": step.required}
+                       for r, step in zip(runs, plan, strict=True)]}  # fmt: skip
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=1, sort_keys=True, default=dict) + "\n", encoding="utf-8")
     for r in runs:
         print(f"determinism: {r.mode} rerank={r.rerank} shared_embedding={r.shared_embedding}: "
               f"{r.identical} of {r.queries} identical; served {r.served}")  # fmt: skip
-    at_s1 = all(r.watermarks == (watermark,) for r in runs)
-    print(f"determinism: every run at S1's watermark {watermark}: {at_s1}")
-    return 0 if at_s1 and runs[0].holds and runs[2].holds else 1
+    print(f"determinism: every run at S1's watermark {watermark}: {all(r.watermarks == (watermark,) for r in runs)}")
+    return 0 if searcheval.determinism_passes(runs, plan, watermark) else 1
 
 
 RUN_STEPS: dict[str, Callable[[argparse.Namespace, Clock], int]] = {
