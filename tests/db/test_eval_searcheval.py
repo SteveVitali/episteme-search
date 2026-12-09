@@ -419,3 +419,71 @@ def test_a_re_pin_is_refused_for_an_anchor_not_listed_not_listable_or_past_the_d
     report.write_text(json.dumps({"watermark": int(seq[0]), "manifest_sha256": "0" * 64}), encoding="utf-8")
     with pytest.raises(searcheval.RepinError, match="not listable"):
         searcheval.repin_drafts(conn, drafts, report, manifest, [gone])
+
+
+# ---- M1.9 pass 2: the deep-detail top-up (ADR-034) ----------------------------------------------------------------
+
+
+def test_the_deep_top_up_drafts_long_anchors_drops_untagged_drafts_and_replays_its_plan(
+    conn: Conn, tmp_path: Path
+) -> None:
+    first = (datetime.now(UTC) - timedelta(days=5)).date()
+    inside = datetime.combine(first, datetime.min.time(), UTC) + timedelta(days=1)
+    source = outlet(conn, "river.example")
+    long_body = " ".join([FILLER] * 40)  # about 800 words
+    names = ["a", "b", "c", "short"]
+    bodies = [long_body, long_body, long_body, FILLER]
+    ids = dict(zip(names, store(conn, source, [
+        Doc(f"Story {n} about the county budget vote", inside, body, url_key=f"river.example/news/{n}")
+        for n, body in zip(names, bodies, strict=True)
+    ]), strict=True))  # fmt: skip
+    row = conn.execute("SELECT max(ingest_seq) FROM documents").fetchone()
+    assert row is not None
+    watermark = int(row[0])
+    assert searcheval.long_anchors(conn, watermark, 700) == {f"river.example/news/{n}" for n in "abc"}
+    seq_c = conn.execute("SELECT ingest_seq FROM documents WHERE url_key = 'river.example/news/c'").fetchone()
+    assert seq_c is not None
+    assert searcheval.long_anchors(conn, int(seq_c[0]) - 1, 700) <= {f"river.example/news/{n}" for n in "ab"}
+
+    anchors = {n: Anchor(f"river.example/news/{n}", "river.example", "national", 2, "topic:news") for n in names}
+    report = tmp_path / "deep.json"
+    planned = [(anchors[n], "dev", "keyword") for n in "abc"]
+    report.write_text(json.dumps({"planned": [[a.url_key, s, t] for a, s, t in planned]}), encoding="utf-8")
+    assert searcheval.plan_deep_top_up(list(anchors.values()), [], [], {"dev": 9}, seed=1, report=report) == planned
+    with pytest.raises(ValueError, match="no longer candidates"):
+        searcheval.plan_deep_top_up([anchors["a"]], [], [], {"dev": 9}, seed=1, report=report)
+
+    views = read_documents(conn, list(ids.values()), watermark, Purpose.DRAFTING)
+    by_key = {f"river.example/news/{n}": views[ids[n]] for n in names}
+
+    def answer(body: Any) -> dict[str, Any]:
+        tags = ["local"] if "Story b" in body["input"] else ["deep-detail", "local"]  # b's draft forgets the tag
+        return {"query": "county budget vote", "narrative": "Relevant: the vote.", "as_of": first.isoformat(),
+                "style": "keyword", "tags": tags}  # fmt: skip
+
+    record = write_passing_record(tmp_path)
+    fake = FakeOpenAI(returned="gpt-6-luna", answer=answer)
+
+    def open_style(style: str, n: int) -> Any:
+        return open_session(
+            run_id=f"t-{style}", role="drafting", prompt=Prompt("draft-gs-t-keyword-deep-1", "Draft deep."),
+            schema_name="d", schema=DRAFT_SCHEMAS["GS-T"],
+            plan=PlannedCall("1", "openai", "gpt-6-luna", 8_000, 4_000, count=n), connect=lambda: fake,
+            record=vendors.load_record(record), ledger=SpendLedger(tmp_path / "ledger.jsonl"),
+            prices=spend.read_prices(record),
+        )  # fmt: skip
+
+    header = searcheval.golden_header("GS-T", "draft", "0" * 64, first, labelled=False)
+    out = tmp_path / "gs-t.jsonl"
+    kwargs: dict[str, Any] = {"out": out, "report": report, "header": header, "first_day": first,
+                              "now": lambda: "2026-12-09T12:00:00Z", "words": DEEP_DETAIL_WORDS,
+                              "extra": {"planned": [[a.url_key, s, t] for a, s, t in planned]},
+                              "require_tag": searcheval.DEEP_TAG}  # fmt: skip
+    run = searcheval.draft_gs_t(planned, by_key, open_style, **kwargs)
+    assert sorted(run.drafts) == sorted(draft_id("GS-T", anchors[n]) for n in "ac")
+    assert run.untagged == [draft_id("GS-T", anchors["b"])]  # paid, dropped, never written
+    assert json.loads(report.read_text(encoding="utf-8"))["untagged"] == run.untagged
+    assert all("deep-detail" in item["tags"] for item in golden.read_golden_file(out).items)
+    calls = len(fake.requests)
+    searcheval.draft_gs_t(planned, by_key, open_style, **kwargs)
+    assert len(fake.requests) == calls  # a rerun drafts nothing: kept and untagged anchors are done

@@ -20,7 +20,8 @@ import psycopg
 from es.clock import Clock
 from es.extract.service import DEFAULT_SOCKET
 from es_eval import drafting, golden, judges, reference, s1, searcheval, store
-from es_eval.audit import DEEP_DETAIL_WORDS, Purpose, read_documents
+from es_eval.audit import DEEP_DETAIL_WORDS, JUDGE_WORDS, Purpose, read_documents
+from es_eval.drafting import Anchor
 from es_eval.fingerprint import Prompt
 from es_eval.keys import read_environment_file
 from es_eval.s1 import Pins
@@ -120,11 +121,29 @@ def _add_run_commands(commands: Any) -> None:
     drafted.add_argument("--out", type=Path, default=REPO / "eval" / "golden" / "drafts" / "gs-t.jsonl")
     drafted.add_argument("--report", type=Path, default=REPO / "eval" / "reports" / "m1.9-drafting-gs-t.json")
 
+    deep = commands.add_parser("draft-deep", help="GS-T's deep-detail top-up drafts by Luna (paid; M1.9, ADR-034)")
+    deep.add_argument("set", choices=["gs-t"])
+    deep.add_argument("--dsn", required=True)
+    deep.add_argument("--env-file", required=True, type=Path, help="the operator's evaluation environment file")
+    deep.add_argument("--manifest", type=Path, default=MANIFEST)
+    deep.add_argument("--seed", required=True, type=int)
+    for split in ("dev", "test", "reserve"):
+        deep.add_argument(f"--{split}", required=True, type=int, help=f"deep-detail anchors to draw for {split}")
+    deep.add_argument("--min-words", type=int, default=searcheval.DEEP_MIN_WORDS)
+    deep.add_argument("--out", type=Path, default=REPO / "eval" / "golden" / "drafts" / "gs-t.jsonl")
+    deep.add_argument("--main-report", type=Path, default=REPO / "eval" / "reports" / "m1.9-drafting-gs-t.json")
+    deep.add_argument("--report", type=Path, default=REPO / "eval" / "reports" / "m1.9-drafting-gs-t-deep.json")
+
     review = commands.add_parser("review", help="export the GS-T draft-review packets for `es-eval label` (M1.9)")
     review.add_argument("--dsn", required=True)
     review.add_argument("--drafts", type=Path, default=REPO / "eval" / "golden" / "drafts" / "gs-t.jsonl")
     review.add_argument("--manifest", type=Path, default=MANIFEST)
     review.add_argument("--out", required=True, type=Path, help="the packets' directory (outside git)")
+    review.add_argument("--only", type=Path, default=None, help="a drafting report: review only the drafts it planned")
+    review.add_argument("--prompt", default=searcheval.REVIEW_PROMPT, help="the review prompt's version")
+    review.add_argument("--packets", type=int, default=drafting.REVIEW_PACKETS)
+    review.add_argument("--prefix", default="review")
+    review.add_argument("--words", type=int, default=JUDGE_WORDS, choices=[JUDGE_WORDS, DEEP_DETAIL_WORDS])
 
     repin = commands.add_parser("repin", help="re-pin the GS-T drafts to a rewritten manifest, never redrawn (M1.9a)")
     repin.add_argument("set", choices=["gs-t"])
@@ -325,18 +344,69 @@ def _draft(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -
     return 1 if problems else 0
 
 
+def _draft_deep(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- Luna: M1.9's run
+    """GS-T's deep-detail top-up (ADR-034): long anchors drawn per split past every anchor drawn so far, at the GS-T
+    draw's watermark; one deep-detail session a style; drafts appended to the drafts file, its own report."""
+    first_day, manifest_watermark, digest = _manifest_pins(args.manifest)
+    watermark = searcheval.draw_watermark(args.main_report, manifest_watermark)
+    environment = read_environment_file(args.env_file)
+    main = json.loads(args.main_report.read_text(encoding="utf-8"))
+    with psycopg.connect(args.dsn) as conn:
+        candidates, ids, planned_main = searcheval.plan_gs_t(conn, first_day, watermark, int(main["seed"]))
+        known = {str(item["item_id"]) for item in golden.read_golden_file(args.out).items} | set(main["copied"])
+        drawn = [a for a, _s, _t in planned_main] + [a for a in candidates if drafting.draft_id("GS-T", a) in known]
+        long_keys = searcheval.long_anchors(conn, watermark, args.min_words)
+        want = {"dev": args.dev, "test": args.test, "reserve": args.reserve}
+        planned = searcheval.plan_deep_top_up(candidates, drawn, long_keys, want, seed=args.seed, report=args.report)
+        read = read_documents(conn, [ids[a.url_key] for a, _s, _t in planned], watermark, Purpose.DRAFTING)
+    views = {a.url_key: read[ids[a.url_key]] for a, _s, _t in planned}
+
+    def open_style_session(style: str, n: int) -> judges.JudgeSession:
+        version = searcheval.DEEP_PROMPTS[style]
+        prompt = Prompt(version, (searcheval.PROMPTS / f"{version}.md").read_text(encoding="utf-8"))
+        return judges.open_session(
+            run_id=f"m1.9-draft-gs-t-deep-{style}", role="drafting", prompt=prompt, schema_name="gs_t_draft",
+            schema=drafting.DRAFT_SCHEMAS["GS-T"],
+            plan=PlannedCall("1", "openai", "gpt-6-luna", DRAFT_MAX_INPUT, DRAFT_MAX_OUTPUT, count=n),
+            connect=lambda: judges.openai_transport(environment), watermark=watermark, clock=clock,
+        )  # fmt: skip
+
+    header = searcheval.golden_header("GS-T", "draft", digest, first_day, labelled=False)
+    extra = {"set": "GS-T", "tag": searcheval.DEEP_TAG, "seed": args.seed, "want": want, "min_words": args.min_words,
+             "long_candidates": len(long_keys), "watermark": watermark, "manifest_sha256": digest,
+             "words": DEEP_DETAIL_WORDS, "planned": [[a.url_key, s, t] for a, s, t in planned]}  # fmt: skip
+    run = searcheval.draft_gs_t(
+        planned, views, open_style_session, out=args.out, report=args.report, header=header, first_day=first_day,
+        now=lambda: clock.now().strftime("%Y-%m-%dT%H:%M:%SZ"), words=DEEP_DETAIL_WORDS, extra=extra,
+        require_tag=searcheval.DEEP_TAG,
+    )  # fmt: skip
+    planned_ids = {drafting.draft_id("GS-T", a) for a, _s, _t in planned}
+    kept = sorted(planned_ids & set(run.drafts))
+    problems = golden.validate_file(args.out)
+    print(f"draft-deep: {len(kept)} kept of {len(planned)} drawn, {len(planned_ids & set(run.copied))} copied, "
+          f"{len(planned_ids & set(run.untagged))} untagged; validator: {len(problems)} problem(s)")  # fmt: skip
+    for problem in problems:
+        print(f"draft-deep: {problem}")
+    return 1 if problems else 0
+
+
 def _review(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no cover -- reads S1: M1.9's run
     first_day, watermark, _digest = _manifest_pins(args.manifest)
     drafts = searcheval.drafts_from_items(golden.read_golden_file(args.drafts).items, first_day)
+    if args.only is not None:  # a later batch: the drafts its report planned (the deep-detail top-up, ADR-034)
+        planned = json.loads(args.only.read_text(encoding="utf-8"))["planned"]
+        wanted = {drafting.draft_id("GS-T", Anchor(key, "", "", 0, "")) for key, _split, _style in planned}
+        drafts = [d for d in drafts if d.draft_id in wanted]
     keys = [d.anchor.url_key for d in drafts]
     with psycopg.connect(args.dsn) as conn:
         rows = conn.execute("SELECT document_id, url_key FROM listable_documents WHERE url_key = ANY (%s)", [keys])
         by_id = {row[0]: row[1] for row in rows.fetchall()}
         views = read_documents(conn, list(by_id), watermark, Purpose.RELEVANCE)
     by_key = {by_id[i]: view for i, view in views.items()}
-    version = searcheval.REVIEW_PROMPT
+    version = args.prompt
     prompt = Prompt(version, (searcheval.PROMPTS / f"{version}.md").read_text(encoding="utf-8"))
-    written = drafting.review_packets(drafts, by_key, prompt, directory=args.out)
+    written = drafting.review_packets(drafts, by_key, prompt, directory=args.out, packets=args.packets,
+                                      prefix=args.prefix, words=args.words)  # fmt: skip
     print(f"review: {len(written)} packet(s) for {len(drafts)} draft(s) -> {args.out}")
     return 0
 
@@ -381,7 +451,7 @@ def _determinism(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no 
 
 
 RUN_STEPS: dict[str, Callable[[argparse.Namespace, Clock], int]] = {
-    "draft": _draft, "review": _review, "determinism": _determinism, "repin": _repin,
+    "draft": _draft, "draft-deep": _draft_deep, "review": _review, "determinism": _determinism, "repin": _repin,
 }  # fmt: skip
 
 

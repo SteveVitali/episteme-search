@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections import Counter
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pytest
 from es_eval import drafting, golden
@@ -110,13 +111,18 @@ def test_styles_are_planned_per_split_in_the_style_proportions() -> None:
     assert dev == {"keyword": 33, "entity": 34, "question": 29, "agent": 19}  # 115 dev anchors at 35:35:30:20
 
 
-def _kept(n_per: int) -> list[dict[str, object]]:
-    """Kept items: ``n_per`` of each style in each split, half of them local."""
-    items: list[dict[str, object]] = []
+COMMON = ["time-sensitive", "rare-identifier", "local", "broad"]  # every kept item carries these four minimum tags
+
+
+def _kept(n_per: int, deep: int = 2) -> list[dict[str, Any]]:
+    """Kept items: ``n_per`` of each style in each split, half of them local; the first ``deep`` of each are
+    deep-detail (a scarce tag: 2 of 30 of each style and split, 24 of 360 in all)."""
+    items: list[dict[str, Any]] = []
     for split in ("dev", "test", "reserve"):
         for style in ("keyword", "entity", "question", "agent"):
             for i in range(n_per):
-                items.append({"item_id": f"gs-t-{split}-{style}-{i}", "split": split, "tags": [f"style:{style}"],
+                tags = [f"style:{style}", *COMMON, *(["deep-detail"] if i < deep else [])]
+                items.append({"item_id": f"gs-t-{split}-{style}-{i}", "split": split, "tags": tags,
                               "anchor_scope": "local" if i % 2 else "national"})  # fmt: skip
     return items
 
@@ -124,11 +130,21 @@ def _kept(n_per: int) -> list[dict[str, object]]:
 def test_the_selector_meets_the_shares_and_the_styles_or_names_the_shortfall() -> None:
     chosen = drafting.select_items(_kept(30), "GS-T", seed=4)
     assert Counter(item["split"] for item in chosen) == {"dev": 72, "test": 24, "reserve": 24}
-    styles = Counter(t for item in chosen for t in item["tags"])
+    styles = Counter(t for item in chosen for t in item["tags"] if t.startswith("style:"))
     assert styles == {"style:keyword": 35, "style:entity": 35, "style:question": 30, "style:agent": 20}
     assert drafting.select_items(_kept(30), "GS-T", seed=4) == chosen
     with pytest.raises(ValueError, match="cannot make the frozen set"):
         drafting.select_items(_kept(5), "GS-T", seed=4)  # too few kept: draft more
+
+
+def test_the_selector_takes_the_scarce_minimum_tags_first_or_names_the_short_tag() -> None:
+    """§10.7 "Tag minimums" (M1.9): 24 of 360 kept items are deep-detail (at least 20 wanted); a tag-blind choice of
+    120 would keep about 8 of them, the selector keeps all 24, and with 16 it names the short tag."""
+    chosen = drafting.select_items(_kept(30), "GS-T", seed=4)
+    assert sum("deep-detail" in item["tags"] for item in chosen) == 24
+    short = [item for item in _kept(30) if not ("deep-detail" in item["tags"] and item["split"] == "reserve")]
+    with pytest.raises(ValueError, match="deep-detail: 16 items, at least 20"):
+        drafting.select_items(short, "GS-T", seed=4)
 
 
 def test_ga_and_ga_n_drafts_are_reviewed_by_astra_not_claude_and_not_the_drafter() -> None:
@@ -194,3 +210,52 @@ def test_top_up_styles_fill_the_reserve_style_furthest_under_its_share() -> None
     planned = [(a[0], "reserve", "keyword"), (a[1], "reserve", "keyword"), (a[2], "dev", "agent")]
     styled = drafting.top_up_styles(planned, [a[3]])
     assert styled == [(a[3], "reserve", "entity")]  # entity (35) is furthest under; keyword already holds two
+
+
+# ---- the deep-detail top-up (M1.9 pass 2, ADR-034: 4 of 178 GS-T drafts were deep-detail, 20 wanted) ------------
+
+
+def test_the_split_top_up_draws_admitted_anchors_from_each_splits_own_pool() -> None:
+    candidates = _candidates()
+    drawn = draw_anchors(candidates, "GS-T", seed=7, n=drafts_needed("GS-T"))
+    anchors = [a for a, _s in drawn]
+    held_outlets = {a.outlet for a, s in drawn if s != "dev"}
+    admit = {a.url_key for a in candidates if not a.url_key.endswith("/2")}  # two of three documents are long
+    want = {"dev": 4, "test": 2, "reserve": 3}
+    extras = drafting.top_up_splits(candidates, "GS-T", seed=7, drawn=anchors, want=want, admit=admit, label="deep")
+    assert Counter(s for _a, s in extras) == want
+    assert all(a.url_key in admit and a.eligible for a, _s in extras)  # admitted, LLM-eligible anchors only
+    assert all(a.day <= 14 and a.outlet not in held_outlets for a, s in extras if s == "dev")
+    assert all(a.day >= 15 and a.outlet in held_outlets for a, s in extras if s != "dev")  # the held-out test pool
+    assert not {a.url_key for a, _s in extras} & {a.url_key for a in anchors}  # none drawn twice
+    assert drafting.top_up_splits(candidates, "GS-T", seed=7, drawn=anchors, want=want, admit=admit,
+                                  label="deep") == extras  # fmt: skip
+    with pytest.raises(ValueError, match="anchors can be drawn"):
+        drafting.top_up_splits(candidates, "GS-T", seed=7, drawn=anchors, want={"dev": 4}, admit=set(), label="deep")
+
+
+def test_review_packets_take_a_count_a_prefix_and_the_deep_view(tmp_path: Path) -> None:
+    import json
+    from dataclasses import replace
+    from datetime import UTC, datetime
+    from uuid import uuid4
+
+    from es_eval import audit
+    from es_eval.fingerprint import Prompt
+
+    body = " ".join(f"w{i}" for i in range(900))
+    drafts, views = [], {}
+    for n in range(5):
+        anchor = Anchor(f"river.example/news/{n}", "river.example", "local", 2, "topic:news")
+        view = audit.DocumentView(uuid4(), False, "River", datetime(2026, 11, 11, tzinfo=UTC), f"Story {n}", None,
+                                  body, 1, "")  # fmt: skip
+        views[anchor.url_key] = replace(view, digest=audit._view_digest(view), _seal=audit._SEAL)
+        output = {"query": f"q{n}", "narrative": "n", "style": "keyword"}
+        drafts.append(Draft(drafting.draft_id("GS-T", anchor), "GS-T", anchor, "dev", output, "judge:gpt-6-luna@p"))
+    paths = drafting.review_packets(drafts, views, Prompt("review-gs-t-deep-1", "Review."), directory=tmp_path,
+                                    packets=2, prefix="review-deep", words=audit.DEEP_DETAIL_WORDS)  # fmt: skip
+    assert [p.name for p in paths] == ["review-deep-001.json", "review-deep-002.json"]  # type: ignore[union-attr]
+    first = json.loads(paths[0].read_text(encoding="utf-8"))  # type: ignore[union-attr]
+    assert "w899" in first["input"] and len(first["drafts"]) == 3  # past word 600: the deep view
+    short = drafting.review_packets(drafts[:1], views, Prompt("review-gs-t-1", "Review."), directory=tmp_path / "s")
+    assert "w599" in short[0].read_text(encoding="utf-8") and "w600" not in short[0].read_text(encoding="utf-8")  # type: ignore[union-attr]

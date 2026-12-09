@@ -30,7 +30,7 @@ import json
 import random
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -57,7 +57,9 @@ __all__ = [
     "draw_record",
     "draw_watermark",
     "golden_header",
+    "long_anchors",
     "manifest_digest",
+    "plan_deep_top_up",
     "plan_gs_t",
     "repin_drafts",
     "run_twice",
@@ -70,6 +72,12 @@ PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
 GS_T_STYLES = ("keyword", "entity", "question", "agent")
 DRAFT_PROMPTS = {style: f"draft-gs-t-{style}-1" for style in GS_T_STYLES}
 REVIEW_PROMPT = "review-gs-t-1"
+# The deep-detail top-up (M1.9 pass 2, ADR-034): one drafting prompt a style that asks for a fact past the first 400
+# words, and a review prompt that rejects a draft whose fact is not past them.
+DEEP_TAG = "deep-detail"
+DEEP_PROMPTS = {style: f"draft-gs-t-{style}-deep-1" for style in GS_T_STYLES}
+REVIEW_DEEP_PROMPT = "review-gs-t-deep-1"
+DEEP_MIN_WORDS = 700  # an anchor's body runs this far, so a fact can sit well past its first 400 words
 SNAPSHOT = "S1"
 _SEGMENT = re.compile(r"[a-z][a-z0-9-]{1,30}")
 _DATED = re.compile(r"(19|20)\d\d|\d{1,2}")
@@ -238,6 +246,7 @@ class DraftingRun:
     stamps: dict[str, str]
     copied: list[str]
     sessions: list[dict[str, Any]]
+    untagged: list[str] = field(default_factory=list)  # drafts without the tag the run requires (dropped, paid)
 
 
 def _read_previous(out: Path, report: Path, header: Mapping[str, Any], first_day: date) -> DraftingRun:
@@ -251,6 +260,7 @@ def _read_previous(out: Path, report: Path, header: Mapping[str, Any], first_day
     if report.exists():
         earlier = json.loads(report.read_text(encoding="utf-8"))
         run.copied, run.sessions = list(earlier.get("copied", [])), list(earlier.get("sessions", []))
+        run.untagged = list(earlier.get("untagged", []))
     return run
 
 
@@ -262,6 +272,8 @@ def _save(
     report.parent.mkdir(parents=True, exist_ok=True)
     body = {**extra, "banner": golden.BANNER, "drafts": len(run.drafts), "copied": sorted(run.copied),
             "sessions": run.sessions}  # fmt: skip
+    if run.untagged:
+        body["untagged"] = sorted(run.untagged)
     report.write_text(json.dumps(body, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
 
@@ -277,15 +289,17 @@ def draft_gs_t(
     now: Any,
     words: int,
     extra: Mapping[str, Any] = {},
+    require_tag: str | None = None,
 ) -> DraftingRun:
     """GS-T's drafts, one style session at a time (``open_style_session(style, n)``), one call an anchor. The draft
     file and the report are written after every call, so a failure or an interrupt loses no paid draft, and a rerun
-    drafts only the anchors without a kept or copied draft. ``header`` is the file's header without its banner."""
+    drafts only the anchors without a kept, copied or untagged draft. ``header`` is the file's header without its
+    banner. With ``require_tag`` (the deep-detail top-up) a draft the drafter did not tag with it is dropped."""
     run = _read_previous(out, report, header, first_day)
+    done = set(run.drafts) | set(run.copied) | set(run.untagged)
     for style in GS_T_STYLES:
         todo = [(a, split) for a, split, st in planned
-                if st == style and drafting.draft_id("GS-T", a) not in run.drafts
-                and drafting.draft_id("GS-T", a) not in run.copied]  # fmt: skip
+                if st == style and drafting.draft_id("GS-T", a) not in done]  # fmt: skip
         if not todo:
             continue
         session = open_style_session(style, len(todo))
@@ -295,6 +309,8 @@ def draft_gs_t(
                 for d in drafting.draft(session, "GS-T", [(anchor, split, view)], style=style, words=words):
                     if copies_anchor(d.output, view):
                         run.copied.append(d.draft_id)
+                    elif require_tag is not None and require_tag not in d.output.get("tags", ()):
+                        run.untagged.append(d.draft_id)
                     else:
                         run.drafts[d.draft_id], run.stamps[d.draft_id] = d, now()
                 _save(run, out, report, header, first_day, extra=extra)
@@ -302,6 +318,45 @@ def draft_gs_t(
             run.sessions.append({**session.report(), "style": style, "anchors": len(todo)})
             _save(run, out, report, header, first_day, extra=extra)
     return run
+
+
+# ---- the deep-detail top-up (M1.9 pass 2; ADR-034) ----------------------------------------------------------------
+
+_LONG = """
+SELECT d.url_key FROM llm_eligible_documents d
+ WHERE d.ingest_seq <= %(watermark)s
+   AND array_length(regexp_split_to_array(btrim(d.body), '\\s+'), 1) >= %(words)s
+"""
+
+
+def long_anchors(conn: Conn, watermark: int, words: int = DEEP_MIN_WORDS) -> set[str]:
+    """The ``url_key`` of S1's LLM-eligible documents whose body holds at least ``words`` words at ``watermark``."""
+    return {str(row[0]) for row in conn.execute(_LONG, {"watermark": watermark, "words": words})}
+
+
+def plan_deep_top_up(
+    candidates: Sequence[Anchor],
+    drawn: Sequence[Anchor],
+    long_keys: Iterable[str],
+    want: Mapping[str, int],
+    *,
+    seed: int,
+    report: Path,
+) -> list[tuple[Anchor, str, str]]:
+    """The deep-detail top-up's planned (anchor, split, style): read back from ``report`` when it holds a plan (a rerun
+    drafts the same anchors), else drawn by ``drafting.top_up_splits`` from long anchors not yet drawn, styled by
+    ``drafting.assign_styles``. A planned anchor missing from ``candidates`` is refused (stop and ask)."""
+    by_key = {a.url_key: a for a in candidates}
+    if report.exists():
+        recorded = json.loads(report.read_text(encoding="utf-8")).get("planned")
+        if recorded:
+            missing = [key for key, _split, _style in recorded if key not in by_key]
+            if missing:
+                raise ValueError(f"{len(missing)} planned deep-detail anchor(s) are no candidates now: {missing[:3]}")
+            return [(by_key[key], split, style) for key, split, style in recorded]
+    extras = drafting.top_up_splits(candidates, "GS-T", seed=seed, drawn=drawn, want=want, admit=set(long_keys),
+                                    label=DEEP_TAG)  # fmt: skip
+    return drafting.assign_styles(extras, seed=seed)
 
 
 # ---- the re-pin and the draw watermark (M1.9a; ADR-031) ----------------------------------------------------------

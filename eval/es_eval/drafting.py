@@ -22,7 +22,7 @@ import json
 import math
 import random
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
@@ -40,7 +40,7 @@ from es_eval.audit import (
     relevance_payload,
 )
 from es_eval.fingerprint import Prompt
-from es_eval.golden import FAMILIES, SIZES, TOPIC_CAP, GoldenFile, composition_problems, split_shares
+from es_eval.golden import FAMILIES, SETS, SIZES, TOPIC_CAP, GoldenFile, composition_problems, split_shares
 from es_eval.judges import JudgeSession
 from es_eval.reference import REVIEW_SCHEMA_ID, _outside_git
 
@@ -63,6 +63,7 @@ __all__ = [
     "review_packets",
     "select_items",
     "top_up_reserve",
+    "top_up_splits",
     "top_up_styles",
 ]
 
@@ -222,6 +223,41 @@ def top_up_reserve(
     return [(a, "reserve") for a in _pick(pool, want, rng, topics, math.floor(TOPIC_CAP * size))]
 
 
+def top_up_splits(
+    candidates: Iterable[Anchor],
+    set_name: str,
+    *,
+    seed: int,
+    drawn: Sequence[Anchor],
+    want: Mapping[str, int],
+    admit: Collection[str],
+    label: str,
+) -> list[tuple[Anchor, str]]:
+    """More anchors for each split in ``want`` (dev, test, reserve) after a draw, from the anchors in ``admit`` only
+    (M1.9: the deep-detail top-up admits anchors whose body runs well past 400 words): dev anchors from
+    :func:`draw_anchors`' dev pool, test and reserve anchors from its held-out test pool (the same seeded division of
+    outlets), none already drawn, under the topic cap counted over the drawn anchors, by the same scope and day rules,
+    seeded by ``seed`` and ``label``. Deterministic for the same inputs."""
+    size = SIZES[set_name]
+    eligible = [a for a in candidates if a.eligible]
+    held = _held_outlets(eligible, random.Random(f"{seed}:{set_name}"))  # noqa: S311 -- draw_anchors' own division
+    taken = {a.url_key for a in drawn}
+    usable = [a for a in eligible if a.url_key not in taken and a.url_key in admit]
+    topics: Counter[str] = Counter(a.topic for a in drawn)
+    rng = random.Random(f"{seed}:{set_name}:{label}")  # noqa: S311 -- a seeded draw, not a secret
+    cap = math.floor(TOPIC_CAP * size)
+    out: list[tuple[Anchor, str]] = []
+    if want.get("dev"):
+        dev_pool = [a for a in usable if a.day in DEV_DAYS and a.outlet not in held]
+        out += [(a, "dev") for a in _pick(dev_pool, want["dev"], rng, topics, cap)]
+    n_test, n_reserve = want.get("test", 0), want.get("reserve", 0)
+    if n_test + n_reserve:
+        test_pool = [a for a in usable if a.day in TEST_DAYS and a.outlet in held]
+        picked = _pick(test_pool, n_test + n_reserve, rng, topics, cap)
+        out += [(a, "test") for a in picked[:n_test]] + [(a, "reserve") for a in picked[n_test:]]
+    return out
+
+
 def drawn_so_far(
     candidates: Iterable[Anchor], set_name: str, planned: Iterable[Anchor], kept: Iterable[Draft], copied: Iterable[str]
 ) -> list[Anchor]:
@@ -334,9 +370,14 @@ def review_packets(
     *,
     directory: Path | None = None,
     forbidden: Iterable[str] = (),
+    packets: int = REVIEW_PACKETS,
+    prefix: str = "review",
+    words: int = JUDGE_WORDS,
 ) -> list[Path] | list[AuditedPayload]:
     """GS-T: one Opus session packet a draft, written to ``directory`` (outside git) for ``es-eval label``. GA, GA-N:
-    the audited payloads an Astra session sends. ``views`` maps an anchor's ``url_key`` to its view."""
+    the audited payloads an Astra session sends. ``views`` maps an anchor's ``url_key`` to its view. ``packets`` and
+    ``prefix`` shape a later batch (M1.9's deep-detail top-up: its own prefix, so its packets never collide), and
+    ``words`` is the anchor's view length (2,000 for deep-detail drafts, whose fact sits past the first 400 words)."""
     reviewers = {REVIEWERS[d.set_name] for d in drafts}
     if len(reviewers) != 1:
         raise ValueError("a review batch holds one reviewer's drafts")
@@ -347,17 +388,17 @@ def review_packets(
     if directory is None:
         raise ValueError("Opus review packets are written to a directory")
     _outside_git(directory).mkdir(parents=True, exist_ok=True)
-    size = max(1, math.ceil(len(drafts) / REVIEW_PACKETS))
+    size = max(1, math.ceil(len(drafts) / packets))
     paths: list[Path] = []
     for n in range(0, len(drafts), size):
         batch = drafts[n : n + size]
-        parts = [relevance_payload(prompt, _authored(d), [views[d.anchor.url_key]], forbidden=banned).text
+        parts = [relevance_payload(prompt, _authored(d), [views[d.anchor.url_key]], forbidden=banned, words=words).text
                  for d in batch]  # fmt: skip
         ids = [d.draft_id for d in batch]
         item = {**REVIEW_SCHEMA["properties"]["reviews"]["items"]}
         item["properties"] = {**item["properties"], "draft_id": {"type": "string", "enum": ids}}
         schema = _strict({"reviews": {"type": "array", "minItems": len(ids), "maxItems": len(ids), "items": item}})
-        packet_id = f"review-{n // size + 1:03d}"
+        packet_id = f"{prefix}-{n // size + 1:03d}"
         packet = {
             "schema": REVIEW_SCHEMA_ID, "packet_id": packet_id, "drafts": ids,
             "prompt_version": prompt.version, "prompt_sha256": prompt.sha256, "instructions": prompt.text,
@@ -395,14 +436,26 @@ def kept_items(
     return items
 
 
+def _scarcity(pool: Sequence[Mapping[str, Any]], minimums: Mapping[str, int]) -> dict[str, float]:
+    """Each tag minimum's weight: the minimum over the kept items that carry the tag (a scarce tag weighs most)."""
+    supply = Counter(tag for item in pool for tag in item["tags"])
+    return {tag: minimum / max(supply[tag], 1) for tag, minimum in minimums.items()}
+
+
 def select_items(kept: Sequence[Mapping[str, Any]], set_name: str, *, seed: int) -> list[dict[str, Any]]:
     """The frozen set from the kept items: §10.7's size and 60/20/20 shares, the family counts (GS-T's styles) met
-    first, seeded; ``ValueError`` naming what is short (draft more for it) when the kept items cannot meet §10.7."""
+    first, seeded; inside each, items carrying the scarcest minimum tags (§10.7 "Tag minimums": a tag whose minimum is
+    a large share of the kept items carrying it) are taken first, the rest in seeded order (M1.9: 4 of 178 GS-T drafts
+    were deep-detail, and a tag-blind choice dropped them all). ``ValueError`` naming what is short (draft more for it)
+    when the kept items cannot meet §10.7's composition or its tag minimums."""
     rng = random.Random(f"{seed}:{set_name}:select")  # noqa: S311 -- a seeded choice, not a secret
     family = FAMILIES.get(set_name, {})
     quotas = split_shares(SIZES[set_name])
+    minimums = SETS[set_name].minimums
     pool = [dict(item) for item in kept]
     rng.shuffle(pool)
+    weight = _scarcity(pool, minimums)
+    pool.sort(key=lambda item: -sum(weight.get(tag, 0.0) for tag in item["tags"]))  # stable: ties keep the shuffle
     chosen: list[dict[str, Any]] = []
     for split, want in quotas.items():
         part = [item for item in pool if item["split"] == split]
@@ -413,6 +466,9 @@ def select_items(kept: Sequence[Mapping[str, Any]], set_name: str, *, seed: int)
             part = [item for item in part if item not in matching]
         chosen += part[: want - sum(1 for item in chosen if item["split"] == split)]
     problems = composition_problems(GoldenFile({}, chosen), set_name)
+    held = Counter(tag for item in chosen for tag in item["tags"])
+    problems += [f"{tag}: {held[tag]} items, at least {minimum}" for tag, minimum in minimums.items()
+                 if held[tag] < minimum]  # fmt: skip
     if problems:
         raise ValueError(f"the kept {set_name} items cannot make the frozen set: {'; '.join(problems)}")
     return sorted(chosen, key=lambda item: str(item["item_id"]))
