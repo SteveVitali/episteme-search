@@ -136,7 +136,7 @@ def test_two_runs_of_a_query_give_identical_ranked_ids(db: Any, conn: Conn) -> N
 
     seen: list[bool] = []
 
-    def factory(_connections: Any, settings: Any) -> Any:
+    def factory(_connections: Any, settings: Any, _cache: Any) -> Any:
         seen.append(settings.rerank.rerank_enabled)
         return services.pipeline
 
@@ -156,12 +156,24 @@ def test_two_runs_of_a_query_give_identical_ranked_ids(db: Any, conn: Conn) -> N
 
     made: list[int] = []
 
-    def shifting(_connections: Any, _settings: Any) -> Any:
+    def shifting(_connections: Any, _settings: Any, _cache: Any) -> Any:
         made.append(len(made))
         return Shifting(made[-1])
 
     differs = searcheval.determinism(as_api(db.dsn), ["bridge repairs"], shifting, mode="lexical", rerank=False)
     assert differs.identical == 0 and not differs.holds
+    caches: list[Any] = []
+
+    def caching(_connections: Any, _settings: Any, cache: Any) -> Any:
+        caches.append(cache)
+        return services.pipeline
+
+    shared = searcheval.determinism(
+        as_api(db.dsn), ["bridge repairs"], caching, mode="lexical", rerank=False, share_embedding=True
+    )
+    assert shared.shared_embedding and caches[0] is not None and caches[0] is caches[1]  # one vector for both runs
+    alone = searcheval.determinism(as_api(db.dsn), ["bridge repairs"], caching, mode="lexical", rerank=False)
+    assert not alone.shared_embedding and caches[2:] == [None, None]  # each run embeds
     fallback = searcheval.Determinism("hybrid", False, 1, 1, {"lexical": 2}, {}, 0, (5,))
     assert not fallback.holds  # served in another mode: no evidence for this one
     assert not searcheval.Determinism("lexical", False, 1, 1, {"lexical": 2}, {}, 0, (5, 6)).holds

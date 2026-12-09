@@ -301,6 +301,8 @@ class Determinism:
     voyage_calls: Mapping[str, int]
     voyage_tokens: int
     watermarks: tuple[int, ...]
+    shared_embedding: bool = False  # both runs read one query vector (the product's cache), so Voyage's own
+    # call-to-call variance is outside the check (ADR-028, note of 2026-12-09)
 
     @property
     def holds(self) -> bool:
@@ -328,13 +330,21 @@ def headline_sample(conn: Conn, watermark: int, n: int, seed: int) -> list[str]:
 
 
 async def run_twice(
-    dsn_api: str, queries: Sequence[str], pipeline_factory: Any, *, mode: str, rerank: bool
+    dsn_api: str,
+    queries: Sequence[str],
+    pipeline_factory: Any,
+    *,
+    mode: str,
+    rerank: bool,
+    share_embedding: bool = False,
 ) -> Determinism:
     """Each query through the product's pipeline twice; ``identical`` counts the queries whose two ranked id lists
-    are equal. ``pipeline_factory(connections, settings)`` builds a pipeline for each run, so the second run's query
-    embedding is not the first run's cache hit."""
+    are equal. ``pipeline_factory(connections, settings, cache)`` builds a pipeline for each run. With
+    ``share_embedding`` both pipelines get one ``QueryEmbeddingCache``, so the second run reads the first run's query
+    vector (Voyage's vectors are not bit-identical call to call); otherwise ``cache`` is None and each run embeds."""
     from es.config.search import load_search_settings  # noqa: PLC0415 -- the product's settings, read at run time
     from es.search.pipeline import PoolConnections, SearchRequest  # noqa: PLC0415
+    from es.search.query_embedding import QueryEmbeddingCache  # noqa: PLC0415
 
     settings = load_search_settings()
     settings = replace(settings, rerank=replace(settings.rerank, rerank_enabled=rerank))
@@ -344,7 +354,8 @@ async def run_twice(
     watermarks: set[int] = set()
     async with AsyncConnectionPool(dsn_api, min_size=2, max_size=2, kwargs={"autocommit": True}, open=False) as pool:
         await pool.wait()
-        pipelines = [pipeline_factory(PoolConnections(pool), settings) for _ in range(2)]
+        shared = QueryEmbeddingCache() if share_embedding else None
+        pipelines = [pipeline_factory(PoolConnections(pool), settings, shared) for _ in range(2)]
         for q in queries:
             runs = [await p.search(SearchRequest(q, mode=mode)) for p in pipelines]  # type: ignore[arg-type]
             identical += runs[0].ids == runs[1].ids
@@ -354,8 +365,20 @@ async def run_twice(
                 for call in result.calls:
                     calls[str(call.feature)] = calls.get(str(call.feature), 0) + 1
                     tokens += call.tokens
-    return Determinism(mode, rerank, len(queries), identical, served, calls, tokens, tuple(sorted(watermarks)))
+    return Determinism(
+        mode, rerank, len(queries), identical, served, calls, tokens, tuple(sorted(watermarks)), share_embedding
+    )
 
 
-def determinism(dsn_api: str, queries: Sequence[str], pipeline_factory: Any, *, mode: str, rerank: bool) -> Determinism:
-    return asyncio.run(run_twice(dsn_api, queries, pipeline_factory, mode=mode, rerank=rerank))
+def determinism(
+    dsn_api: str,
+    queries: Sequence[str],
+    pipeline_factory: Any,
+    *,
+    mode: str,
+    rerank: bool,
+    share_embedding: bool = False,
+) -> Determinism:
+    return asyncio.run(
+        run_twice(dsn_api, queries, pipeline_factory, mode=mode, rerank=rerank, share_embedding=share_embedding)
+    )

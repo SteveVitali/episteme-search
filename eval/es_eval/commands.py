@@ -260,25 +260,31 @@ def _determinism(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no 
         opt_out = conn.execute("SELECT value #>> '{}' FROM policy_config WHERE key = 'voyage_training_opt_out_at'")
         opt_out_at = (opt_out.fetchone() or [None])[0]
 
-    def factory(connections: Any, settings: Any) -> Any:
+    def factory(connections: Any, settings: Any, cache: Any) -> Any:
         gate = OptOutGate()
         client = s1.voyage_eval_client(environment, gate)
         reranker = Reranker(lambda: client, gate=gate, settings=settings.rerank)
-        return SearchPipeline(connections, QueryEmbedder(lambda: client, gate=gate), reranker, settings=settings)
+        embedder = QueryEmbedder(lambda: client, gate=gate, cache=cache)
+        return SearchPipeline(connections, embedder, reranker, settings=settings)
 
-    runs = [searcheval.determinism(args.dsn_api, queries, factory, mode=mode, rerank=rerank)
-            for mode, rerank in (("lexical", False), ("hybrid", False), ("hybrid", True))]  # fmt: skip
+    # REQ-D3-01 reads runs 0 and 2: lexical, and hybrid on one query vector. Run 1 (each run embeds) measures Voyage's
+    # call-to-call variance and run 3 adds rerank's; both are reported, not required (ADR-028, note of 2026-12-09).
+    plan = (("lexical", False, False), ("hybrid", False, False), ("hybrid", False, True), ("hybrid", True, True))
+    runs = [searcheval.determinism(args.dsn_api, queries, factory, mode=mode, rerank=rerank, share_embedding=shared)
+            for mode, rerank, shared in plan]  # fmt: skip
     report = {"snapshot": "S1", "manifest_sha256": digest, "watermark": watermark, "seed": args.seed,
               "voyage_training_opt_out_at": opt_out_at,
               "queries": len(queries), "query_source": "S1 headlines, seeded, read at run time (not stored)",
-              "runs": [{**r.__dict__, "holds": r.holds} for r in runs]}  # fmt: skip
+              "runs": [{**r.__dict__, "holds": r.holds, "required": i in (0, 2)}
+                       for i, r in enumerate(runs)]}  # fmt: skip
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=1, sort_keys=True, default=dict) + "\n", encoding="utf-8")
     for r in runs:
-        print(f"determinism: {r.mode} rerank={r.rerank}: {r.identical} of {r.queries} identical; served {r.served}")
+        print(f"determinism: {r.mode} rerank={r.rerank} shared_embedding={r.shared_embedding}: "
+              f"{r.identical} of {r.queries} identical; served {r.served}")  # fmt: skip
     at_s1 = all(r.watermarks == (watermark,) for r in runs)
     print(f"determinism: every run at S1's watermark {watermark}: {at_s1}")
-    return 0 if at_s1 and all(r.holds for r in runs[:2]) else 1
+    return 0 if at_s1 and runs[0].holds and runs[2].holds else 1
 
 
 RUN_STEPS: dict[str, Callable[[argparse.Namespace, Clock], int]] = {
