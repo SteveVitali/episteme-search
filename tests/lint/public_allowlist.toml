@@ -494,3 +494,21 @@ path = "eval/manifests/s1.part-002.jsonl"
 rule = "legal-posture"
 line = '"body_sha256": "e31a4ef1c092bd93a7aaa3dd'
 reason = "a URL slug of a news headline (a company's chief legal officer, a job title) in S1's manifest, not a legal posture (M1.9a's repaired rows)"
+
+[[allow]]
+path = "eval/golden/gs-t.jsonl"
+rule = "secret"
+line = '"item_id": "gs-t-56f4f23233"'
+reason = "a URL slug of a news headline (a state abbreviation) among the frozen GS-T item's graded url_keys, not a key (M1.9 pass 3)"
+
+[[allow]]
+path = "eval/golden/gs-t.jsonl"
+rule = "legal-posture"
+line = '"item_id": "gs-t-9e1dc3cf6d"'
+reason = "URL slugs of news headlines (a lawyer's job title at the White House and at the House) among the frozen GS-T item's graded url_keys, not a legal posture (M1.9 pass 3)"
+
+[[allow]]
+path = "eval/reports/m1.9-reference-slice.json"
+rule = "secret"
+line = 'shapiro-says-state-will-enshrine-abortion'
+reason = "a URL slug of a news headline (a state abbreviation) in the reference slice's url_keys, not a key (M1.9 pass 3)"

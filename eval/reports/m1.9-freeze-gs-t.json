@@ -1,0 +1,37 @@
+{
+ "banner": "model-labelled, not human-validated",
+ "copied_after_edit": [
+  "gs-t-63b0a73603",
+  "gs-t-e17b6caf0a"
+ ],
+ "drafts": 204,
+ "frozen": 120,
+ "golden_sha256": "d249f4376bd935db965b24239ffccc2287cbb7c80eaf6ad0806d593713c534c2",
+ "kept": 187,
+ "labels": "Luna's grades (provisional until calibration)",
+ "manifest_sha256": "4c42117c5ab8117b9faaf3a29a437390b1bcfabbd8840511abe869e75bb6e4a5",
+ "problems": [],
+ "seed": 20261209,
+ "set": "GS-T",
+ "splits": {
+  "dev": 72,
+  "reserve": 24,
+  "test": 24
+ },
+ "tags": {
+  "broad": 27,
+  "deep-detail": 27,
+  "local": 57,
+  "rare-identifier": 51,
+  "style:agent": 20,
+  "style:entity": 35,
+  "style:keyword": 35,
+  "style:question": 30,
+  "time-sensitive": 88
+ },
+ "verdicts": {
+  "accept": 130,
+  "edit": 57,
+  "reject": 17
+ }
+}

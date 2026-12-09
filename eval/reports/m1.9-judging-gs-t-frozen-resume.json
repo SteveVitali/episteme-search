@@ -1,0 +1,52 @@
+{
+ "already_judged": 6744,
+ "banner": "model-labelled, not human-validated",
+ "copies": 336,
+ "denied": 31,
+ "failed_calls": 0,
+ "golden_sha256": "49e21b9b8436bcd6ef5dbbf165139aadb09fad9cf261310fbc22fd1348776de9",
+ "grades": {
+  "0": 3395,
+  "1": 1572,
+  "2": 677,
+  "3": 1120
+ },
+ "grades_sha256": "98131dc8df5059684409bf066a6c05ec8603ec935ee743a45e09524e8acdb163",
+ "grades_where": "outside git (\u00a710.6)",
+ "judged": 6764,
+ "manifest_sha256": "4c42117c5ab8117b9faaf3a29a437390b1bcfabbd8840511abe869e75bb6e4a5",
+ "pool_size": {
+  "max": 50,
+  "median": 38,
+  "min": 12
+ },
+ "pooled_to_judge": 4351,
+ "pools_sha256": "14ad281c4f1ec3d85deebdf45bb6e129958b947ef5b071d3335c30a83140743c",
+ "prompt_sha256": "ed042518f7ff4152799ef5a30967d2f30412757fe2bec26b159ce67026d512b7",
+ "prompt_version": "rel-1",
+ "provisional": "calibration input: Luna's labels count only after calibration passes (\u00a710.8)",
+ "queries": 120,
+ "runs_sha256": "adbf0bbb8a5b903815620227db9acc3aee790ce52db5929a187554412b7c699a",
+ "seed": 20261209,
+ "sessions": [
+  {
+   "calls": 2,
+   "effort": "low",
+   "failed": 0,
+   "input_tokens": 22350,
+   "model_requested": "gpt-6-luna",
+   "model_returned": [
+    "gpt-6-luna"
+   ],
+   "output_tokens": 638,
+   "prompt_sha256": "ed042518f7ff4152799ef5a30967d2f30412757fe2bec26b159ce67026d512b7",
+   "prompt_version": "rel-1",
+   "provider": "openai",
+   "role": "relevance",
+   "usd": "0.001277"
+  }
+ ],
+ "snapshot": "S1",
+ "unreadable": 14,
+ "watermark": 186458
+}

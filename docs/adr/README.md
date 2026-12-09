@@ -40,3 +40,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-032](ADR-032-m1-9a-construction-labeler-kind-v1-4-q-105.md) | M1.9a: the `construction:<rule>` labeler kind (spec v1.4, Q-105) and S1's size accepted as built | M1.9a | Accepted |
 | [ADR-033](ADR-033-m1-9a-repair-resume-cap-and-orphan-sources.md) | M1.9a: a resumed repair keeps one cap and one record, and a lifted suppression can make an orphan | M1.9a | Accepted |
 | [ADR-034](ADR-034-m1-9-pass-2-order-deep-detail-top-up-and-pool-runs.md) | M1.9 pass 2: the order of the sittings, the deep-detail top-up, and how the pool runs are configured | M1.9 | Accepted |
+| [ADR-035](ADR-035-m1-9-pass-3-freeze-reference-slice-gs-m-seeds.md) | M1.9 pass 3: GS-T's freeze, the pools of its new items, the reference slice, and GS-M's seeds | M1.9 | Accepted |

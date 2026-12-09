@@ -8,3 +8,5 @@
 {"effort": "xhigh", "items": 18, "labelled_at": "2026-12-09T09:19:21.212374Z", "model": "claude-opus-5-5", "packet_id": "review-008", "packet_sha256": "555b47ae2fadf6d3414d103747692671f9e40e993fa0a97be498c7d5a3918d2a"}
 {"effort": "xhigh", "items": 18, "labelled_at": "2026-12-09T09:21:28.666244Z", "model": "claude-opus-5-5", "packet_id": "review-009", "packet_sha256": "cab19ad8f9fc08f8f5205f1337abc86bc2a857249114e907fba2a021acdd4dbb"}
 {"effort": "xhigh", "items": 16, "labelled_at": "2026-12-09T09:22:53.306635Z", "model": "claude-opus-5-5", "packet_id": "review-010", "packet_sha256": "f65996d1a15c443d1300af3828dd24fec303a949d2025eae0b1b81f194f37cf3"}
+{"effort": "xhigh", "items": 13, "labelled_at": "2026-12-09T17:08:03.878102Z", "model": "claude-opus-5-5", "packet_id": "review-deep-001", "packet_sha256": "b48f9371f5e821754fe0ca2f8183224a3351d38da8c970762bcc35b19af8c9a8"}
+{"effort": "xhigh", "items": 13, "labelled_at": "2026-12-09T17:11:06.327851Z", "model": "claude-opus-5-5", "packet_id": "review-deep-002", "packet_sha256": "c8bafcf5908bcee730d2505d882a2a2c3727a8f66dc0b4c124e22c3d184325d9"}
