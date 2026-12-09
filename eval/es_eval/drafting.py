@@ -59,8 +59,11 @@ __all__ = [
     "drafts_needed",
     "draw_anchors",
     "kept_items",
+    "reserve_short",
     "review_packets",
     "select_items",
+    "top_up_reserve",
+    "top_up_styles",
 ]
 
 SCOPE_SHARES: Mapping[str, float] = {"local": 0.57, "national": 0.36, "state": 0.06}  # A2's sample (§10.7)
@@ -173,11 +176,7 @@ def draw_anchors(
     size = n or SIZES[set_name]
     rng = random.Random(f"{seed}:{set_name}")  # noqa: S311 -- a seeded draw, not a secret
     eligible = [a for a in candidates if a.eligible]
-    held: set[str] = set()
-    for scope in sorted(SCOPE_SHARES):
-        outlets = sorted({a.outlet for a in eligible if a.scope == scope})
-        rng.shuffle(outlets)
-        held |= set(outlets[: max(1, round(len(outlets) * 0.4))] if len(outlets) > 1 else [])
+    held = _held_outlets(eligible, rng)
     dev_pool = [a for a in eligible if a.day in DEV_DAYS and a.outlet not in held]
     test_pool = [a for a in eligible if a.day in TEST_DAYS and a.outlet in held]
     shares = split_shares(size)
@@ -187,6 +186,57 @@ def draw_anchors(
     test = _pick(test_pool, shares["test"] + shares["reserve"], rng, topics, cap)
     reserve = set(rng.sample(range(len(test)), shares["reserve"]))
     return [(a, "dev") for a in dev] + [(a, "reserve" if i in reserve else "test") for i, a in enumerate(test)]
+
+
+def _held_outlets(eligible: Sequence[Anchor], rng: random.Random) -> set[str]:
+    """Each scope class's outlets divided, seeded: about 40% held out (at least one a class with two or more)."""
+    held: set[str] = set()
+    for scope in sorted(SCOPE_SHARES):
+        outlets = sorted({a.outlet for a in eligible if a.scope == scope})
+        rng.shuffle(outlets)
+        held |= set(outlets[: max(1, round(len(outlets) * 0.4))] if len(outlets) > 1 else [])
+    return held
+
+
+def reserve_short(splits: Iterable[str]) -> int:
+    """How many more reserve items a file of these splits needs to hold 20% (the validator's reserve share)."""
+    counts = Counter(splits)
+    total, reserve = sum(counts.values()), counts["reserve"]
+    return max(0, math.ceil((total - 5 * reserve) / 4))
+
+
+def top_up_reserve(
+    candidates: Iterable[Anchor], set_name: str, *, seed: int, drawn: Sequence[Anchor], want: int, round_: int = 1
+) -> list[tuple[Anchor, str]]:
+    """``want`` more reserve anchors after a draw whose kept drafts fell under the 20% reserve (drafts that copy their
+    anchor are dropped, M1.9): from :func:`draw_anchors`' own test pool (the same held-out outlets, S1's days 15 to
+    21), none already drawn, under the topic cap counted over the drawn anchors, by the same scope and day rules,
+    seeded by ``seed`` and the round. Deterministic for the same inputs, so a rerun tops up the same anchors."""
+    size = SIZES[set_name]
+    eligible = [a for a in candidates if a.eligible]
+    held = _held_outlets(eligible, random.Random(f"{seed}:{set_name}"))  # noqa: S311 -- draw_anchors' own division
+    taken = {a.url_key for a in drawn}
+    pool = [a for a in eligible if a.day in TEST_DAYS and a.outlet in held and a.url_key not in taken]
+    topics: Counter[str] = Counter(a.topic for a in drawn)
+    rng = random.Random(f"{seed}:{set_name}:top-up:{round_}")  # noqa: S311 -- a seeded draw, not a secret
+    return [(a, "reserve") for a in _pick(pool, want, rng, topics, math.floor(TOPIC_CAP * size))]
+
+
+def top_up_styles(
+    planned: Sequence[tuple[Anchor, str, str]], extras: Sequence[Anchor]
+) -> list[tuple[Anchor, str, str]]:
+    """Styles for top-up reserve anchors: each takes the style furthest under its share of the reserve so far
+    (§10.7's style counts; ties by name), so the reserve keeps :func:`assign_styles`' proportions as nearly as it
+    can."""
+    weights = {tag.split(":", 1)[1]: count for tag, count in FAMILIES["GS-T"].items()}
+    counts = Counter(style for _a, split, style in planned if split == "reserve")
+    out: list[tuple[Anchor, str, str]] = []
+    for anchor in extras:
+        total = sum(counts.values()) + 1
+        style = max(sorted(weights), key=lambda s: total * weights[s] / sum(weights.values()) - counts[s])
+        counts[style] += 1
+        out.append((anchor, "reserve", style))
+    return out
 
 
 @dataclass(frozen=True)

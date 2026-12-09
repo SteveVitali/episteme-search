@@ -219,10 +219,29 @@ def _draft(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -
     header = searcheval.golden_header("GS-T", "draft", digest, first_day, labelled=False)
     extra = {"set": "GS-T", "seed": args.seed, "candidates": len(candidates), "drawn": len(planned),
              "watermark": watermark, "manifest_sha256": digest, "words": DEEP_DETAIL_WORDS}  # fmt: skip
-    run = searcheval.draft_gs_t(
-        planned, views, open_style_session, out=args.out, report=args.report, header=header, first_day=first_day,
-        now=lambda: clock.now().strftime("%Y-%m-%dT%H:%M:%SZ"), words=DEEP_DETAIL_WORDS, extra=extra,
-    )  # fmt: skip
+
+    def drafted() -> searcheval.DraftingRun:
+        return searcheval.draft_gs_t(
+            planned, views, open_style_session, out=args.out, report=args.report, header=header,
+            first_day=first_day, now=lambda: clock.now().strftime("%Y-%m-%dT%H:%M:%SZ"), words=DEEP_DETAIL_WORDS,
+            extra=extra,
+        )  # fmt: skip
+
+    run = drafted()
+    # Dropped copies can leave the kept drafts under 20% reserve: draw more reserve anchors from the same held-out
+    # pool and draft them, at most three rounds; a rerun tops up the same anchors (ADR-030).
+    for round_ in range(1, 4):
+        short = drafting.reserve_short(d.split for d in run.drafts.values())
+        if not short:
+            break
+        extras = drafting.top_up_reserve(candidates, "GS-T", seed=args.seed, drawn=[a for a, _s, _t in planned],
+                                         want=short, round_=round_)  # fmt: skip
+        with psycopg.connect(args.dsn) as conn:
+            more = read_documents(conn, [ids[a.url_key] for a, _s in extras], watermark, Purpose.DRAFTING)
+        views.update({a.url_key: more[ids[a.url_key]] for a, _s in extras})
+        planned += drafting.top_up_styles(planned, [a for a, _s in extras])
+        extra.update({"drawn": len(planned), "top_up_rounds": round_})
+        run = drafted()
     problems = golden.validate_file(args.out)
     print(f"draft: {len(run.drafts)} kept of {len(planned)} drawn, {len(run.copied)} dropped for copying the anchor; "
           f"validator: {len(problems)} problem(s)")  # fmt: skip
