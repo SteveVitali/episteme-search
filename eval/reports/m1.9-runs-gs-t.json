@@ -1,0 +1,101 @@
+{
+ "banner": "model-labelled, not human-validated",
+ "finished": "2026-12-09T15:05:02Z",
+ "golden_sha256": "001b1f0e391f854537701e34668ba566f151d6af3ffac1386fb81d283189ceed",
+ "manifest_sha256": "4c42117c5ab8117b9faaf3a29a437390b1bcfabbd8840511abe869e75bb6e4a5",
+ "queries": 164,
+ "ranked_sha256": "db14276e6ab8ef7882fc6fb734753352f7c5e6b8a8b3e6227e1c1d0030e709af",
+ "ranked_where": "outside git (\u00a710.6)",
+ "runs": {
+  "dense_exact": {
+   "collapse": true,
+   "exact": true,
+   "mode": "semantic",
+   "recency": false,
+   "recency_floor": 1.0,
+   "rerank": false,
+   "rerank_enabled": false,
+   "reranked": 0,
+   "served": {
+    "semantic": 164
+   }
+  },
+  "hybrid": {
+   "collapse": true,
+   "exact": false,
+   "mode": "hybrid",
+   "recency": false,
+   "recency_floor": 1.0,
+   "rerank": false,
+   "rerank_enabled": false,
+   "reranked": 0,
+   "served": {
+    "hybrid": 164
+   }
+  },
+  "hybrid_rerank": {
+   "collapse": true,
+   "exact": false,
+   "mode": "hybrid",
+   "recency": false,
+   "recency_floor": 1.0,
+   "rerank": true,
+   "rerank_enabled": true,
+   "reranked": 164,
+   "served": {
+    "hybrid": 164
+   }
+  },
+  "lexical": {
+   "collapse": true,
+   "exact": false,
+   "mode": "lexical",
+   "recency": false,
+   "recency_floor": 1.0,
+   "rerank": false,
+   "rerank_enabled": false,
+   "reranked": 0,
+   "served": {
+    "lexical": 164
+   }
+  },
+  "production": {
+   "collapse": true,
+   "exact": false,
+   "mode": "hybrid",
+   "recency": true,
+   "recency_floor": 0.75,
+   "rerank": null,
+   "rerank_enabled": true,
+   "reranked": 164,
+   "served": {
+    "hybrid": 164
+   }
+  },
+  "uncollapsed": {
+   "collapse": false,
+   "exact": false,
+   "mode": "hybrid",
+   "recency": false,
+   "recency_floor": 1.0,
+   "rerank": false,
+   "rerank_enabled": false,
+   "reranked": 0,
+   "served": {
+    "hybrid": 164
+   }
+  }
+ },
+ "snapshot": "S1",
+ "started": "2026-12-09T15:01:13Z",
+ "voyage_calls": {
+  "embed_query": 163,
+  "rerank": 328
+ },
+ "voyage_tokens": 3501947,
+ "voyage_training_opt_out_at": "2026-12-07T16:16:28Z",
+ "watermark": 186458,
+ "watermarks_read": [
+  186458
+ ]
+}
