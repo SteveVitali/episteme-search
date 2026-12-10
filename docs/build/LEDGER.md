@@ -15,10 +15,10 @@
 ## CURRENT STATE
 
 ```
-projectStatus:   IN_PROGRESS            # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
+projectStatus:   BLOCKED                # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
 nextTicket:      M1.9                # pass 4: import the retest, calibrate Luna, then σ/n, ρ, §10.9 checks, tuned values, recordings, GS-U fetch
 lastCompleted:   M1.9a               # insert: fix + S1 repaired and re-pinned + construction labeler (v1.4, Q-105)
-blockedOn:                          # REAL blocks only; a pending gate is a RETURN PASS row
+blockedOn:       M1.9 pass 4: Docker Desktop's engine does not answer (docker info waiting since about 13:40Z); the S1 database es-s1-db (loopback 55434) refuses connections; every remaining step reads S1; needs Docker Desktop restarted, on the operator's words (PHASE LOG)          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
 returnPass:      HUMAN-H5, M1.9  # comma-separated ticket ids only
 manifest:        docs/tickets/00_MANIFEST.md
@@ -34,7 +34,7 @@ autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-10T18:03:26Z
+updatedAt:       2026-12-10T18:19:12Z
 ```
 
 ## OPEN FINDINGS
@@ -213,3 +213,4 @@ updatedAt:       2026-12-10T18:03:26Z
 - 2026-12-09T18:41:01Z — pause — on the operator's word "pause" (chat, received shortly before 2026-12-09T18:19:44Z, the clock read when the recorder stopped the drive loop); the M1.9 pass-3 worker finished and closed (PR #30, CI pass); the detached retest script (`h5-retest.sh`, outside the repository, scheduled for 2026-12-10T18:00:00Z) was stopped at 18:41:01Z so nothing runs on the operator's account while paused; the S1 host relay left up · pauseRequested → true · on resume: set pauseRequested false, re-run the retest script (it waits for its not-before time), then the drive · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-09T22:48:47Z — resume — on the operator's word "resume" (chat, received shortly before 2026-12-09T22:48:37Z) · pauseRequested → false · the retest script (`h5-retest.sh`, outside the repository) re-started; it waits for its not-before time 2026-12-10T18:00:00Z (a day after sitting 3), then labels the 8 retest packets under the operator's pre-authorization (GATE DECISIONS 2026-12-09T17:05:36Z) · the drive restarts after the retest (next: HUMAN-H5 retest recorded, then M1.9 pass 4) · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-10T18:03:26Z — HUMAN-H5 retest done — no branch · no PR · `es-eval label` over the 8 GS-T retest packets (`gs-t-retest`), run unattended by the recorder's scheduled script under the operator's pre-authorization (GATE DECISIONS 2026-12-09T17:05:36Z) at its not-before time (a day after sitting 3, §10.8): 8 labelled, 0 kept aside, 2026-12-10T18:00:06Z–18:01:50Z, from a clean detached worktree at a37822c; results beside the packets outside git (`gs-t-retest-results/`) · HUMAN-H5 stays in RETURN PASS (transcripts deleted confirmation, the checklist ticks: operator act) · next → M1.9 (pass 4) · harness: claude-code/claude-opus-5-5/headless
+- 2026-12-10T18:19:19Z — M1.9 blocked — no branch · no PR · base: chain tip build/m1.9-pass3-freeze-reference-slice @ cb173d0 (PR #30 open) · pass 4 started 18:09:42Z: the HUMAN-H5 retest imported outside git (80 labels, 8 packets, `claude-opus-5-5` at `xhigh`; `check_retest` passes, more than a day after sitting 3); an offline reading of §10.8's figures over the 714 reference pairs (not the committed report, no calibration record): binary κ 0.901 (90% cluster lower bound 0.855), quadratic κ 0.897, bias −0.070, Opus retest κ 1.000 over 80 pairs; every threshold holds except Luna's repeat agreement, not yet measured (it needs Luna's second judgment, whose views come from the S1 database) · **Block:** Docker Desktop's engine does not answer (another session's `docker info` waiting since about 13:40Z, this pass's `docker ps` hung); `es-s1-db` (55434) and the test database (55433) refuse connections; every remaining step (Luna's repeat, σ and n, ρ, §10.9's runs, the recordings, GS-U, Appendix G, `make pytest`) reads S1; Docker Desktop serves other sessions, so it is not restarted without the operator's words (as on 2026-12-08) · **Resume:** Docker Desktop restarted (or words for the recorder to do it), `es-s1-db`, `es-s1-extract`, `es-s1-relay` started, then re-run the drive line; pass 4 re-runs from the retest import · no paid call, nothing deleted, no packet touched · **Deferrals:** none opened or closed (DEFERRALS read) · **Deviations:** none · chainTip → build/m1.9-pass3-freeze-reference-slice (unchanged) · next → M1.9 (pass 4) · ci: pass #30@cb173d0 (test 48612752313) · stack: #29 #28 #27 pass · layer: none · harness: claude-code/claude-opus-5-5/headless
