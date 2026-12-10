@@ -1,0 +1,253 @@
+{
+ "banner": "model-labelled, not human-validated",
+ "checks": [
+  {
+   "figure": "binary_kappa",
+   "holds": true,
+   "threshold": "\u2265 0.6",
+   "value": 0.9009830811427162,
+   "what": "binary \u03ba (grade \u2265 2)"
+  },
+  {
+   "figure": "binary_kappa_lower",
+   "holds": true,
+   "threshold": "\u2265 0.45",
+   "value": 0.855178062850236,
+   "what": "90% query-cluster bootstrap lower bound of binary \u03ba"
+  },
+  {
+   "figure": "quadratic_kappa",
+   "holds": true,
+   "threshold": "\u2265 0.65",
+   "value": 0.8974499156767175,
+   "what": "quadratic-weighted \u03ba"
+  },
+  {
+   "figure": "bias",
+   "holds": true,
+   "threshold": "within \u00b10.25",
+   "value": -0.0700280112044818,
+   "what": "mean grade bias (Luna - Opus)"
+  },
+  {
+   "figure": "retest_kappa",
+   "holds": true,
+   "threshold": "\u2265 0.7",
+   "value": 1.0,
+   "what": "Opus retest \u03ba (binary)"
+  },
+  {
+   "figure": "retest_gap",
+   "holds": true,
+   "threshold": "at most 0.1 below",
+   "value": -0.09901691885728381,
+   "what": "Luna's binary \u03ba against the Opus retest \u03ba"
+  },
+  {
+   "figure": "repeat_agreement",
+   "holds": false,
+   "threshold": "\u2265 0.9",
+   "value": 0.8165266106442577,
+   "what": "Luna repeat agreement (same grade twice)"
+  }
+ ],
+ "figures": {
+  "bias": -0.0700280112044818,
+  "binary_kappa": 0.9009830811427162,
+  "binary_kappa_lower_90": 0.855178062850236,
+  "binary_kappa_se": 0.026099146573765514,
+  "design_effect": 2.6850000000000005,
+  "icc_assumed": 0.1,
+  "pairs": 714,
+  "quadratic_kappa": 0.8974499156767175,
+  "queries": 40,
+  "repeat_agreement": 0.8165266106442577,
+  "repeat_pairs": 714,
+  "resamples": 10000,
+  "retest_kappa": 1.0,
+  "retest_pairs": 80,
+  "seed": 20261210
+ },
+ "inputs": {
+  "golden": "d249f4376bd935db965b24239ffccc2287cbb7c80eaf6ad0806d593713c534c2",
+  "luna": "98131dc8df5059684409bf066a6c05ec8603ec935ee743a45e09524e8acdb163",
+  "reference": "2eef299cdd9b1c3ef0faea9184ac5fbd1eb620195fde0e912d5a0a8afbb91746",
+  "repeat": "b5a9bb47f6a63e7161c11548eea51488ae742d3daeb307a367550838caa60cab",
+  "retest": "2774be8ef5b0c7c3174fb122f18375f482b69e5e92a73e1f370192556b9d2edc"
+ },
+ "interval": {
+  "binary_kappa_se_bootstrap": 0.026099146573765514,
+  "design_effect": 2.6850000000000005,
+  "icc_assumed": 0.1
+ },
+ "judge": {
+  "effort": "low",
+  "model": "gpt-6-luna",
+  "model_returned": "gpt-6-luna",
+  "prompt_sha256": "ed042518f7ff4152799ef5a30967d2f30412757fe2bec26b159ce67026d512b7",
+  "prompt_version": "rel-1",
+  "role": "relevance"
+ },
+ "kind": "inter-model agreement (Luna against the Opus reference), not accuracy",
+ "opus_stable": true,
+ "passes": false,
+ "per_tag": {
+  "broad": {
+   "binary_kappa": 0.8910891089108911,
+   "pairs": 66.0
+  },
+  "deep-detail": {
+   "binary_kappa": 0.8694880142053862,
+   "pairs": 252.0
+  },
+  "local": {
+   "binary_kappa": 0.964019048738903,
+   "pairs": 306.0
+  },
+  "rare-identifier": {
+   "binary_kappa": 0.8922743352733082,
+   "pairs": 354.0
+  },
+  "style:agent": {
+   "binary_kappa": 0.875,
+   "pairs": 120.0
+  },
+  "style:entity": {
+   "binary_kappa": 0.8650519031141869,
+   "pairs": 216.0
+  },
+  "style:keyword": {
+   "binary_kappa": 0.938101788170564,
+   "pairs": 198.0
+  },
+  "style:question": {
+   "binary_kappa": 0.9122807017543859,
+   "pairs": 180.0
+  },
+  "time-sensitive": {
+   "binary_kappa": 0.8872476116054548,
+   "pairs": 426.0
+  },
+  "topic:arts-culture": {
+   "binary_kappa": 1.0,
+   "pairs": 18.0
+  },
+  "topic:business-and-economy": {
+   "binary_kappa": 1.0,
+   "pairs": 18.0
+  },
+  "topic:chicago": {
+   "binary_kappa": 1.0,
+   "pairs": 18.0
+  },
+  "topic:college": {
+   "binary_kappa": 1.0,
+   "pairs": 36.0
+  },
+  "topic:colorado": {
+   "binary_kappa": 0.8235294117647058,
+   "pairs": 18.0
+  },
+  "topic:comics": {
+   "binary_kappa": 1.0,
+   "pairs": 18.0
+  },
+  "topic:environment-agriculture": {
+   "binary_kappa": 1.0,
+   "pairs": 18.0
+  },
+  "topic:gaming": {
+   "binary_kappa": 1.0,
+   "pairs": 18.0
+  },
+  "topic:mlb": {
+   "binary_kappa": 0.64,
+   "pairs": 18.0
+  },
+  "topic:music": {
+   "binary_kappa": 1.0,
+   "pairs": 18.0
+  },
+  "topic:national-news": {
+   "binary_kappa": 1.0,
+   "pairs": 18.0
+  },
+  "topic:nba": {
+   "binary_kappa": 1.0,
+   "pairs": 18.0
+  },
+  "topic:news": {
+   "binary_kappa": 0.9444444444444444,
+   "pairs": 36.0
+  },
+  "topic:news-from-npr": {
+   "binary_kappa": 0.7768595041322314,
+   "pairs": 54.0
+  },
+  "topic:nfl": {
+   "binary_kappa": 0.0,
+   "pairs": 18.0
+  },
+  "topic:none": {
+   "binary_kappa": 0.9417085427135679,
+   "pairs": 174.0
+  },
+  "topic:npr-food": {
+   "binary_kappa": 1.0,
+   "pairs": 18.0
+  },
+  "topic:npr-top-stories": {
+   "binary_kappa": 1.0,
+   "pairs": 18.0
+  },
+  "topic:philadelphia": {
+   "binary_kappa": 1.0,
+   "pairs": 18.0
+  },
+  "topic:player-news": {
+   "binary_kappa": 0.8888888888888888,
+   "pairs": 18.0
+  },
+  "topic:politics": {
+   "binary_kappa": 0.0,
+   "pairs": 18.0
+  },
+  "topic:show": {
+   "binary_kappa": 0.64,
+   "pairs": 18.0
+  },
+  "topic:sports": {
+   "binary_kappa": 0.7503852080123267,
+   "pairs": 54.0
+  },
+  "topic:the-conversation": {
+   "binary_kappa": 1.0,
+   "pairs": 18.0
+  },
+  "topic:the-show": {
+   "binary_kappa": 1.0,
+   "pairs": 18.0
+  }
+ },
+ "record": {
+  "at": "2026-12-10T20:06:53.128301Z",
+  "book": "eval/calibration.jsonl",
+  "run_id": "m1.9-calibration",
+  "verdict": "fail"
+ },
+ "reference": "Claude Opus 5.5 at xhigh in sessions (reference:claude-opus-5.5-xhigh@rel-1)",
+ "switch": {
+  "fallback_taken": true,
+  "gate_labeler": "reference",
+  "luna_keeps_tuning": true,
+  "luna_labels_gate": false,
+  "opus_packets": 144,
+  "reason": "Luna failed calibration (repeat_agreement): Opus labels the gate unions; Luna keeps the tuning pools",
+  "void": false
+ },
+ "unpaired": {
+  "luna": [],
+  "repeat": [],
+  "retest": []
+ }
+}

@@ -18,7 +18,7 @@ from pathlib import Path
 
 from es.clock import SYSTEM_CLOCK, Clock
 from es_eval import commands as tools
-from es_eval import early_vm, golden, spend, store
+from es_eval import early_vm, gaterun, golden, spend, store
 
 __all__ = ["main"]
 
@@ -36,6 +36,7 @@ def _parser() -> argparse.ArgumentParser:
     cache.add_argument("--dir", type=Path, default=None, help="the store's directory (default: the user cache)")
     early_vm.add_commands(commands)
     tools.add_commands(commands)
+    gaterun.add_commands(commands)
     return parser
 
 
@@ -77,7 +78,7 @@ def _cache(action: str, directory: Path | None, clock: Clock) -> int:
     return 0
 
 
-def main(argv: Sequence[str] | None = None, clock: Clock = SYSTEM_CLOCK) -> int:
+def main(argv: Sequence[str] | None = None, clock: Clock = SYSTEM_CLOCK) -> int:  # noqa: PLR0911 -- one return a step
     args = _parser().parse_args(argv)
     if args.command == "validate":
         return _validate(args.paths)
@@ -87,6 +88,8 @@ def main(argv: Sequence[str] | None = None, clock: Clock = SYSTEM_CLOCK) -> int:
         return early_vm.command(args, clock)
     if args.command in tools.RUN_STEPS:
         return tools.RUN_STEPS[args.command](args, clock)
+    if args.command in gaterun.RUN_STEPS:
+        return gaterun.RUN_STEPS[args.command](args, clock)
     if args.command in ("s1", "plan", "export", "label", "import"):
         return tools.command(args, clock)
     return _cache(args.action, args.dir, clock)

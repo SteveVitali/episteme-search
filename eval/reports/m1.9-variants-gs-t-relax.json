@@ -1,0 +1,226 @@
+{
+ "banner": "model-labelled, not human-validated",
+ "finished": "2026-12-10T20:39:54Z",
+ "golden_sha256": "d249f4376bd935db965b24239ffccc2287cbb7c80eaf6ad0806d593713c534c2",
+ "group": "relax",
+ "manifest_sha256": "4c42117c5ab8117b9faaf3a29a437390b1bcfabbd8840511abe869e75bb6e4a5",
+ "queries": 96,
+ "ranked_where": "outside git (\u00a710.6)",
+ "set": "GS-T",
+ "snapshot": "S1",
+ "splits": [
+  "dev",
+  "test"
+ ],
+ "started": "2026-12-10T20:36:20Z",
+ "variants": {
+  "relax_1-2": {
+   "candidates": null,
+   "collapse": true,
+   "exact": false,
+   "head_words": null,
+   "minmax": false,
+   "mode": "hybrid",
+   "ndoc": false,
+   "recency": null,
+   "relax": [
+    20,
+    "1/2"
+   ],
+   "rerank": null,
+   "reranked": 96,
+   "retried": 0,
+   "rrf_k": null,
+   "seconds": 50.3,
+   "served": {
+    "hybrid": 96
+   },
+   "weights": null
+  },
+  "relax_4-5": {
+   "candidates": null,
+   "collapse": true,
+   "exact": false,
+   "head_words": null,
+   "minmax": false,
+   "mode": "hybrid",
+   "ndoc": false,
+   "recency": null,
+   "relax": [
+    20,
+    "4/5"
+   ],
+   "rerank": null,
+   "reranked": 96,
+   "retried": 0,
+   "rrf_k": null,
+   "seconds": 42.7,
+   "served": {
+    "hybrid": 96
+   },
+   "weights": null
+  },
+  "relax_hits10": {
+   "candidates": null,
+   "collapse": true,
+   "exact": false,
+   "head_words": null,
+   "minmax": false,
+   "mode": "hybrid",
+   "ndoc": false,
+   "recency": null,
+   "relax": [
+    10,
+    "3/5"
+   ],
+   "rerank": null,
+   "reranked": 96,
+   "retried": 0,
+   "rrf_k": null,
+   "seconds": 36.0,
+   "served": {
+    "hybrid": 96
+   },
+   "weights": null
+  },
+  "relax_hits40": {
+   "candidates": null,
+   "collapse": true,
+   "exact": false,
+   "head_words": null,
+   "minmax": false,
+   "mode": "hybrid",
+   "ndoc": false,
+   "recency": null,
+   "relax": [
+    40,
+    "3/5"
+   ],
+   "rerank": null,
+   "reranked": 96,
+   "retried": 0,
+   "rrf_k": null,
+   "seconds": 42.2,
+   "served": {
+    "hybrid": 96
+   },
+   "weights": null
+  },
+  "relax_ndoc": {
+   "candidates": null,
+   "collapse": true,
+   "exact": false,
+   "head_words": null,
+   "minmax": false,
+   "mode": "hybrid",
+   "ndoc": true,
+   "recency": null,
+   "relax": null,
+   "rerank": null,
+   "reranked": 96,
+   "retried": 0,
+   "rrf_k": null,
+   "seconds": 41.8,
+   "served": {
+    "hybrid": 96
+   },
+   "weights": null
+  }
+ },
+ "voyage": {
+  "calls": {
+   "embed": 0,
+   "rerank": 76
+  },
+  "latency_ms": {
+   "embed": [],
+   "rerank": [
+    69.8,
+    78.1,
+    78.7,
+    82.0,
+    83.2,
+    84.3,
+    84.4,
+    86.3,
+    86.5,
+    86.6,
+    90.2,
+    90.4,
+    96.1,
+    105.9,
+    106.7,
+    108.6,
+    110.2,
+    111.0,
+    111.8,
+    112.4,
+    113.3,
+    113.8,
+    114.6,
+    114.9,
+    115.2,
+    119.0,
+    119.0,
+    120.2,
+    120.8,
+    121.0,
+    122.2,
+    122.3,
+    123.5,
+    123.7,
+    125.1,
+    127.3,
+    127.9,
+    128.0,
+    129.0,
+    131.3,
+    135.2,
+    139.9,
+    141.8,
+    144.4,
+    153.7,
+    156.1,
+    160.5,
+    164.1,
+    166.9,
+    167.6,
+    182.1,
+    183.1,
+    183.6,
+    183.8,
+    186.9,
+    191.3,
+    191.5,
+    194.1,
+    195.9,
+    197.1,
+    199.4,
+    208.8,
+    221.9,
+    225.4,
+    243.8,
+    250.2,
+    257.7,
+    273.1,
+    284.9,
+    300.6,
+    316.7,
+    412.5,
+    429.0,
+    440.1,
+    532.8,
+    784.9
+   ]
+  },
+  "tokens": {
+   "embed": 0,
+   "rerank": 180012
+  }
+ },
+ "voyage_training_opt_out_at": "2026-12-07T16:16:28Z",
+ "watermark": 186458,
+ "watermarks_read": [
+  186458
+ ]
+}
