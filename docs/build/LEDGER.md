@@ -16,7 +16,7 @@
 
 ```
 projectStatus:   IN_PROGRESS            # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      HUMAN-H5            # the retest (8 packets), not before 2026-12-10T18:00:00Z (future-ok: scheduled: §10.8, a day after sitting 3); then M1.9 pass 4
+nextTicket:      M1.9                # pass 4: import the retest, calibrate Luna, then σ/n, ρ, §10.9 checks, tuned values, recordings, GS-U fetch
 lastCompleted:   M1.9a               # insert: fix + S1 repaired and re-pinned + construction labeler (v1.4, Q-105)
 blockedOn:                          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
@@ -34,7 +34,7 @@ autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-09T18:25:16Z
+updatedAt:       2026-12-10T18:03:26Z
 ```
 
 ## OPEN FINDINGS
@@ -212,3 +212,4 @@ updatedAt:       2026-12-09T18:25:16Z
 - 2026-12-09T18:25:31Z — M1.9 pass 3 (to the HUMAN-H5 retest) — branch build/m1.9-pass3-freeze-reference-slice · PR #30 · base: build/m1.9-pass2-pools-reference-slice @ 60f525a (PR #29 open) · sitting 2 imported (23 of 26 kept; deep-detail 27); GS-T frozen (120, 72/24/24, Luna's grades provisional; ADR-035); the 23 new items' six runs at watermark 186458 (Voyage 23 embeds, 46 reranks) and Luna's pools ($0.054536); reference slice 40 queries / 714 pairs / 72 packets and retest 80 pairs / 8 packets, leak check clean; sitting 3 by the recorder under the 17:05:36Z pre-authorization (72 of 72, 17:36:51Z–17:49:57Z, 714 labels imported); retest scheduled not before 2026-12-10T18:00:00Z (future-ok: scheduled: §10.8); GS-M's 30 seeds drawn (`es-eval draw gs-m`) · **Verify:** `make lint` clean; `make pytest` 2,885 passed, 1 failed (the known poller race, OPEN FINDINGS 2026-12-07; 2 of 3 alone at load ~40), 1 skipped; mutation checks caught; fresh-context review: 0 must-fix, 2 should-fix fixed · **Deferrals:** none opened or closed; notes on D-M1.9-3, -5, -6, -7 · **Deviations:** pauses at the retest (calibration, ρ, σ, §10.9, recordings to pass 4); GS-U not drawn; external-state names the operator's in-order merges #1–#26 (all before pass 1) for want of an ext:merge-in-order row, recorded as known · chainTip → build/m1.9-pass3-freeze-reference-slice · next → HUMAN-H5 retest (scheduled), then M1.9 pass 4 · ci: pass #30@0039918 (test 48371372717) · stack: #29 #28 #27 pass · live: live-executed · layer: live-executed · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-09T18:41:01Z — pause — on the operator's word "pause" (chat, received shortly before 2026-12-09T18:19:44Z, the clock read when the recorder stopped the drive loop); the M1.9 pass-3 worker finished and closed (PR #30, CI pass); the detached retest script (`h5-retest.sh`, outside the repository, scheduled for 2026-12-10T18:00:00Z) was stopped at 18:41:01Z so nothing runs on the operator's account while paused; the S1 host relay left up · pauseRequested → true · on resume: set pauseRequested false, re-run the retest script (it waits for its not-before time), then the drive · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-09T22:48:47Z — resume — on the operator's word "resume" (chat, received shortly before 2026-12-09T22:48:37Z) · pauseRequested → false · the retest script (`h5-retest.sh`, outside the repository) re-started; it waits for its not-before time 2026-12-10T18:00:00Z (a day after sitting 3), then labels the 8 retest packets under the operator's pre-authorization (GATE DECISIONS 2026-12-09T17:05:36Z) · the drive restarts after the retest (next: HUMAN-H5 retest recorded, then M1.9 pass 4) · harness: claude-code/claude-opus-5-5/headless
+- 2026-12-10T18:03:26Z — HUMAN-H5 retest done — no branch · no PR · `es-eval label` over the 8 GS-T retest packets (`gs-t-retest`), run unattended by the recorder's scheduled script under the operator's pre-authorization (GATE DECISIONS 2026-12-09T17:05:36Z) at its not-before time (a day after sitting 3, §10.8): 8 labelled, 0 kept aside, 2026-12-10T18:00:06Z–18:01:50Z, from a clean detached worktree at a37822c; results beside the packets outside git (`gs-t-retest-results/`) · HUMAN-H5 stays in RETURN PASS (transcripts deleted confirmation, the checklist ticks: operator act) · next → M1.9 (pass 4) · harness: claude-code/claude-opus-5-5/headless
