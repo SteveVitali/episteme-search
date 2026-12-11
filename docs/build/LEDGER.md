@@ -34,7 +34,7 @@ autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-11T01:59:38Z
+updatedAt:       2026-12-11T03:15:50Z
 ```
 
 ## OPEN FINDINGS
@@ -101,6 +101,7 @@ updatedAt:       2026-12-11T01:59:38Z
 | 2026-12-10T23:23:52Z | M1.9 | D-M1.9-8 | Luna's failed calibration figure (repeat agreement 0.817 < §10.8's 0.90; ADR-036 §1) | "Let it stand (Recommended)" (chat, 2026-12-10T23:23:52Z, answering whether the verdict stands as measured, so Opus labels every gate input, or the spec's threshold is amended) | recorder's reading: the `fail` verdict stands; no spec amendment; §10.8 "Luna fails" governs: Opus labels the gate-deciding inputs, Luna grades only the tuning pools (ADR-036 §2–§3) | decision |
 | 2026-12-10T23:23:52Z | M1.9 | D-M1.9-7 | how GS-U is "confirmed by Luna and Opus" while Luna fails | "Opus alone (Recommended)" (chat, 2026-12-10T23:23:52Z, answering whether GS-U is confirmed by Opus alone in a small extra sitting, held for a Luna re-calibration, or dropped for M1) | recorder's reading: GS-U's 24 items are confirmed by Opus alone (consistent with §10.8 "Luna fails"); a disagreeing item is replaced; the confirmation sitting falls under the pre-authorization of the same time | decision |
 | 2026-12-10T23:23:52Z | M1.9 | D-M1.9-11 | GS-T's growth for §10.7's power (provisional σ 0.195 > 0.13, n = 261 against 120) | "Grow if still needed (Recommended)" (chat, 2026-12-10T23:23:52Z, answering whether, after σ is re-read on sitting 4's Opus labels, GS-T grows to the computed n before M3.9 if σ still exceeds 0.13, inside the recorded spend cap) | recorder's reading: conditional decision · if the re-read σ on the Opus-labelled unions still gives n above the frozen set, GS-T is grown to that n (drafting round, Opus review sitting under the pre-authorization of the same time, pools) before M3.9, spend inside the recorded evaluation cap; if not, GS-T stays at 120 | decision |
+| 2026-12-11T03:15:50Z | HUMAN-H5 | H5 | M1.9 pass 6's two further Opus sittings: (a) the `bm25s` sitting (D-M1.9-10: `bm25s`'s unlabelled top 10 over GS-T's 96 gate queries, about 563 pairs in about 57 packets); (b) the gate unions of the GS-T items pass 6 adds for n = 265 (D-M1.9-11) | "Both (Recommended)" (chat, 2026-12-11T03:15:50Z, answering which of the two sittings may run in the operator's default Claude account at $0 API: both, the grown unions only, `bm25s` only, or neither) | recorder's reading: pre-authorization · items: `es-eval label` over M1.9's `bm25s` packets (D-M1.9-10) and the grown GS-T items' gate-union packets (D-M1.9-11), through the default Claude Code login with the session environment the tool builds (no API key); each run recorded; on the weekly limit wait and retry · expires: the end of M1.9 · voided-by: a packet set outside these two, any Anthropic key in the sessions' environment, a change of the labeling account or of its model-improvement setting, a refusal or error the tool cannot keep aside; checklist ticks and transcript deletion stay the operator's | pre-authorization |
 
 ## RETURN PASS
 
