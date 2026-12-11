@@ -1,0 +1,262 @@
+{
+ "banner": "model-labelled, not human-validated",
+ "banner_note": "the seeds hold no model labels; the banner is carried as AC-11 asks of every report",
+ "labels": "none: the judged top 10 of EP-04's similar documents, at M2.1 (D-M1.9-3)",
+ "manifest_sha256": "4c42117c5ab8117b9faaf3a29a437390b1bcfabbd8840511abe869e75bb6e4a5",
+ "scopes": {
+  "local": 18,
+  "national": 11,
+  "state": 1
+ },
+ "seed": 20261209,
+ "seeds": [
+  {
+   "date": "2026-11-15",
+   "outlet": "heavy.com",
+   "scope": "national",
+   "split": "dev",
+   "topic": "topic:sports",
+   "url_key": "heavy.com/sports/mens-college-basketball/arizona-wildcats/arizona-finally-makes-blatant-decision-lebrons-son-bryce-james/"
+  },
+  {
+   "date": "2026-11-27",
+   "outlet": "entrepreneur.com",
+   "scope": "national",
+   "split": "test",
+   "topic": "topic:business-news",
+   "url_key": "mena.entrepreneur.com/business-news/uaes-future-100-initiative-introduces-four-new-categories-for-startups-and-smes"
+  },
+  {
+   "date": "2026-11-14",
+   "outlet": "mymotherlode.com",
+   "scope": "local",
+   "split": "dev",
+   "topic": "topic:sports",
+   "url_key": "mymotherlode.com/sports/college-sports-general-news/11309122/cincinnati-visits-dayton-after-derkack-s-25-point-outing.html"
+  },
+  {
+   "date": "2026-11-11",
+   "outlet": "townhall.com",
+   "scope": "national",
+   "split": "dev",
+   "topic": "topic:news",
+   "url_key": "townhall.com/news/amy-curtis/2026/11/11/three-dead-after-driver-hits-pedestrians-in-la-n2686277"
+  },
+  {
+   "date": "2026-11-16",
+   "outlet": "wsvn.com",
+   "scope": "local",
+   "split": "dev",
+   "topic": "topic:news",
+   "url_key": "wsvn.com/news/local/miami-dade/miami-dade-school-van-crash/"
+  },
+  {
+   "date": "2026-11-13",
+   "outlet": "broadwayworld.com",
+   "scope": "national",
+   "split": "dev",
+   "topic": "topic:bwwmusic",
+   "url_key": "www.broadwayworld.com/bwwmusic/article/Simn-Bolvar-Symphony-Orchestra-Under-Gustavo-Dudamel-Wins-Latin-GRAMMY-for-Best-Classical-Album-20261113"
+  },
+  {
+   "date": "2026-11-14",
+   "outlet": "cbssports.com",
+   "scope": "national",
+   "split": "dev",
+   "topic": "topic:fantasy",
+   "url_key": "www.cbssports.com/fantasy/hockey/news/predators-juuse-saros-makes-40-saves-in-win/"
+  },
+  {
+   "date": "2026-11-10",
+   "outlet": "cbssports.com",
+   "scope": "national",
+   "split": "dev",
+   "topic": "topic:nfl",
+   "url_key": "www.cbssports.com/nfl/news/josh-downs-trade-grades-chiefs-colts/"
+  },
+  {
+   "date": "2026-11-26",
+   "outlet": "fox4news.com",
+   "scope": "local",
+   "split": "test",
+   "topic": "topic:news",
+   "url_key": "www.fox4news.com/news/dart-place-rosa-parks-signs-buses-dec-1-anniversary"
+  },
+  {
+   "date": "2026-11-11",
+   "outlet": "ijpr.org",
+   "scope": "local",
+   "split": "dev",
+   "topic": "topic:none",
+   "url_key": "www.ijpr.org/environment-energy-and-transportation/2026-11-11/pacific-power-proposes-record-rate-hike-for-northern-california"
+  },
+  {
+   "date": "2026-11-10",
+   "outlet": "iowapublicradio.org",
+   "scope": "state",
+   "split": "dev",
+   "topic": "topic:news-from-npr",
+   "url_key": "www.iowapublicradio.org/news-from-npr/2026-11-10/supreme-court-hears-case-about-farm-working-conditions"
+  },
+  {
+   "date": "2026-11-27",
+   "outlet": "kasu.org",
+   "scope": "local",
+   "split": "reserve",
+   "topic": "topic:education-and-community-culture",
+   "url_key": "www.kasu.org/education-and-community-culture/2026-11-27/photographing-the-american-west-and-capturing-a-silence-so-deep-it-rings"
+  },
+  {
+   "date": "2026-11-25",
+   "outlet": "kdlg.org",
+   "scope": "local",
+   "split": "test",
+   "topic": "topic:as-heard-on-npr",
+   "url_key": "www.kdlg.org/as-heard-on-npr/2026-11-25/greetings-from-mount-kilimanjaro-africas-highest-point-in-all-its-splendor"
+  },
+  {
+   "date": "2026-11-29",
+   "outlet": "kpcw.org",
+   "scope": "local",
+   "split": "reserve",
+   "topic": "topic:npr-news",
+   "url_key": "www.kpcw.org/npr-news/2026-11-29/storms-expected-to-affect-travel-for-some-as-millions-head-home-after-thanksgiving"
+  },
+  {
+   "date": "2026-11-24",
+   "outlet": "ksby.com",
+   "scope": "local",
+   "split": "reserve",
+   "topic": "topic:san-luis-obispo",
+   "url_key": "www.ksby.com/san-luis-obispo/more-than-500-san-luis-obispo-homes-under-do-not-drink-notice-following-possible-water-tank-tampering"
+  },
+  {
+   "date": "2026-11-18",
+   "outlet": "ksfr.org",
+   "scope": "local",
+   "split": "dev",
+   "topic": "topic:show",
+   "url_key": "www.ksfr.org/show/the-forum/2026-11-18/11-18-2026-matthew-cole-jared-kushner-gulf-billions-and-the-secret-diplomacy-that-reshaped-the-middle-east"
+  },
+  {
+   "date": "2026-11-13",
+   "outlet": "latimes.com",
+   "scope": "local",
+   "split": "dev",
+   "topic": "topic:eta",
+   "url_key": "www.latimes.com/eta/travel-experiences/story/united-polaris-chefs-table-business-class-menus-review"
+  },
+  {
+   "date": "2026-11-17",
+   "outlet": "marfapublicradio.org",
+   "scope": "local",
+   "split": "dev",
+   "topic": "topic:none",
+   "url_key": "www.marfapublicradio.org/2026-11-17/can-google-win-the-ai-race-without-killing-its-cash-cow"
+  },
+  {
+   "date": "2026-11-28",
+   "outlet": "rotoballer.com",
+   "scope": "national",
+   "split": "test",
+   "topic": "topic:player-news",
+   "url_key": "www.rotoballer.com/player-news/jordon-davison-upgraded-to-probable/2006669"
+  },
+  {
+   "date": "2026-11-12",
+   "outlet": "si.com",
+   "scope": "national",
+   "split": "dev",
+   "topic": "topic:mlb",
+   "url_key": "www.si.com/mlb/whitesox/onsi/white-sox-reportedly-interested-in-breakout-veteran-starter-nick-pivetta-12"
+  },
+  {
+   "date": "2026-11-26",
+   "outlet": "thewrap.com",
+   "scope": "national",
+   "split": "reserve",
+   "topic": "topic:culture-lifestyle",
+   "url_key": "www.thewrap.com/culture-lifestyle/culture/jimmy-fallon-trump-thanksgiving-mar-a-lago-tonight-show/"
+  },
+  {
+   "date": "2026-11-24",
+   "outlet": "vice.com",
+   "scope": "national",
+   "split": "test",
+   "topic": "topic:none",
+   "url_key": "www.vice.com/en/article/why-you-never-decorate-your-home-and-what-it-says-about-your-childhood/"
+  },
+  {
+   "date": "2026-11-25",
+   "outlet": "vice.com",
+   "scope": "national",
+   "split": "reserve",
+   "topic": "topic:via",
+   "url_key": "www.vice.com/en/via/cornbread-hemp-bogo-black-friday/"
+  },
+  {
+   "date": "2026-11-28",
+   "outlet": "wmar2news.com",
+   "scope": "local",
+   "split": "test",
+   "topic": "topic:news",
+   "url_key": "www.wmar2news.com/news/region/baltimore-county/miserable-edgemere-residents-left-without-power-say-storm-damage-is-part-of-a-bigger-problem"
+  },
+  {
+   "date": "2026-11-15",
+   "outlet": "wrvo.org",
+   "scope": "local",
+   "split": "dev",
+   "topic": "topic:none",
+   "url_key": "www.wrvo.org/2026-11-15/who-makes-sydney-sweeneys-american-eagle-jeans-and-under-what-conditions"
+  },
+  {
+   "date": "2026-11-19",
+   "outlet": "wrvo.org",
+   "scope": "local",
+   "split": "dev",
+   "topic": "topic:none",
+   "url_key": "www.wrvo.org/2026-11-19/world-toilet-day-is-a-funny-idea-with-a-serious-goal-a-world-awash-in-toilets"
+  },
+  {
+   "date": "2026-11-30",
+   "outlet": "wskg.org",
+   "scope": "local",
+   "split": "reserve",
+   "topic": "topic:npr-news",
+   "url_key": "www.wskg.org/npr-news/2026-11-30/a-simple-sleep-hack-could-improve-your-health"
+  },
+  {
+   "date": "2026-11-10",
+   "outlet": "wvasfm.org",
+   "scope": "local",
+   "split": "dev",
+   "topic": "topic:none",
+   "url_key": "www.wvasfm.org/2026-11-10/testing-the-new-generation-of-ai-enabled-fire-extinguishing-drones"
+  },
+  {
+   "date": "2026-11-20",
+   "outlet": "wvtf.org",
+   "scope": "local",
+   "split": "dev",
+   "topic": "topic:none",
+   "url_key": "www.wvtf.org/2026-11-20/a-second-judge-blocks-trumps-arch-saying-its-unlikely-to-succeed-in-court"
+  },
+  {
+   "date": "2026-11-12",
+   "outlet": "ypradio.org",
+   "scope": "local",
+   "split": "dev",
+   "topic": "topic:npr-news",
+   "url_key": "www.ypradio.org/npr-news/2026-11-12/cindy-holscher-wins-in-kansas-holding-governors-office-for-democrats"
+  }
+ ],
+ "set": "GS-M",
+ "snapshot": "S1",
+ "splits": {
+  "dev": 18,
+  "reserve": 6,
+  "test": 6
+ },
+ "watermark": 186458
+}

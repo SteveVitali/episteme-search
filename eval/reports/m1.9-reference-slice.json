@@ -1,0 +1,1215 @@
+{
+ "banner": "model-labelled, not human-validated",
+ "golden_sha256": "d249f4376bd935db965b24239ffccc2287cbb7c80eaf6ad0806d593713c534c2",
+ "manifest_sha256": "4c42117c5ab8117b9faaf3a29a437390b1bcfabbd8840511abe869e75bb6e4a5",
+ "packets": {
+  "ref-001": "eb9918e1564772e0d939e81e8bf6f2c5839b7cdf59cdd30bcf75479bbae8e46c",
+  "ref-002": "e0441c2add292f66f4207708f2a8317c7bc30a4db498668982353bf1859c5564",
+  "ref-003": "a736f1914349ca84f549b604770a82740ee176b94aa2c15f7e89d20de0d028da",
+  "ref-004": "6b25b2f93cc492e2dc55deff1687cba392e7a45d45f4d4aa13815b2cf15ec070",
+  "ref-005": "5dc9993011c0aa2001050afe95a06495eeb33290d64e54e79e579a54ec68422c",
+  "ref-006": "cdd8f2fc9c3562a48e32dccb4ab2c75d43cfd644be9a9445111b58ba5e6d7a48",
+  "ref-007": "2145dfc2d250aa25770b60f8c919237f23af0e0d2d95b800a02a78e63b0cafce",
+  "ref-008": "3e13e1201beb0761a831a4faf243b0833578e24a9b5cce08d33990b9f430eec3",
+  "ref-009": "5b3c0a8452a2ee2b0f373e2f1fe597816fb1b317794911077a19c6985934b7c6",
+  "ref-010": "3dda7db95bd2f9160416be87654b231621ecc7eddedd6d1ba0feb08359180de1",
+  "ref-011": "4e9495ffdb2ab7e6fa31eebe18899b6425193d6cd2ff5d6bc0d4701c874c4640",
+  "ref-012": "7afba322d9c1e3746bbfa3e2cee35aa6375a1a0d25a54639f8ab8e906d584df2",
+  "ref-013": "c27f164b045a6a6b9ff5ffc706c03380f2cd924015230636aaeb645eca8242cf",
+  "ref-014": "474ffd6df497bd85e07078b0b9c45202bfc2b5c03caab68e6efce609fb2ad751",
+  "ref-015": "1cdd3f872fb7ecaa667cc1115d313a79a77ebaef15c68a925b25d85715ea1d9e",
+  "ref-016": "52dc7f006154bd1d8737b5af1ceb672ab4026e828ecabc5977f461b56a6ec6db",
+  "ref-017": "519c17075982c214ef545505fed4d577e412c2c91c53fcd74622bafde248b015",
+  "ref-018": "4a2fdf5516e09891d4eb8c5858556a3b328ef825ac0f11a25f94db6bbfdaa187",
+  "ref-019": "0ff45d045d2f00fb58bd0c6a4313264580d455d5b941b4a35e1a9221c1bea0c5",
+  "ref-020": "12e0f508699161ce4329577bd15baa55e7aa1aac02ee8ca1ab73221cc9c86531",
+  "ref-021": "5ce7a4002119a9d0e74340585871b3941867ba05f5fefe24ca88a7cc506b297e",
+  "ref-022": "7227d492895df2febe4a3521a3b4eedfe61e8b38314e7f11607f70f8d3c32670",
+  "ref-023": "1604c535fe942ea9345c21ef856a4ad305cf77e7944cdb371e329c1ea6a2b6a9",
+  "ref-024": "09df1a7d934eafbbe94d04317d1bde4696bf855118b6f574fb6c87fa2e6ad66d",
+  "ref-025": "40ca758399143028694688ac55bfa3233f7b4a58357e7c8d8a2f64c217780188",
+  "ref-026": "27ac5c424435c3ee9a4911dec043fa914d2f0f8d374bb439f3f0f4841a92c261",
+  "ref-027": "518848f8e81c37e84c6131380cf97bc90ace302c839546d72ab0f5b243f95678",
+  "ref-028": "d0cad717c41dbfd7cec67ddef75cc8cda0ec9380462bd94c3fa0bc203a363fea",
+  "ref-029": "82c449690d8c6a7605129934f90f79fa456fb2716ce4fdd70d005667f5e6d174",
+  "ref-030": "68dc2b1265e79c7724c5a97683aa95448c65b0ae68af738bcd96b35335f9efb0",
+  "ref-031": "5744cfbc91f2a3d243b156a01c9537109a269f3468e127d682ae0522da25fed9",
+  "ref-032": "cc5e695f6b36b4364d074099e6a8abef052346546868286101299a20672a7b14",
+  "ref-033": "920dee4babad5ddbcfd30254ca82c1c83564bc4332409764fb093228cd008acc",
+  "ref-034": "dca3e1aba2afc103c54254fc2f222dd4ae47160688763177fdd0e3df179fc9b4",
+  "ref-035": "916c0e0485c5d421f22d28a9f88ff09bf0ed154b7e2849754be864546cf903be",
+  "ref-036": "5c8296d733a4752bfea887b2b4fbf24de180ad8f1d0b4ff4bf21341af8b530d6",
+  "ref-037": "2f8f387aa46f719394f27a39d17b1c016a20f16dddc108c05db2b537a2b0ae8e",
+  "ref-038": "2941d5b1527cc732470c4a12868600de73d2e3d8b1e861e316b1d80a829aca3d",
+  "ref-039": "efed34eceb50d79e3565dc7e6ffe5e0c116cae0515c07bd413639e60401e9b8a",
+  "ref-040": "0d17225dc46a89b89d6b77e245ad9fe59275cb5b57c3df4d1778580408a9dfab",
+  "ref-041": "dbeb8e3b45a47071326efc9334187d4b366ae6bf8bffb10d618938976d196de2",
+  "ref-042": "351c8f856c7c862677c9fb756bc807d17206905e2cc37864c5cc1ecc2bafeda0",
+  "ref-043": "8c327f6e7ebabf97d95e07bc90c18d2baac99efc210f28058905118915d8c655",
+  "ref-044": "e9d62cbf11d302033e4754c155858807fab5bfdb09e9875f1a95d7a9ee70c19d",
+  "ref-045": "979d5336a014a97b1c62801d4b39d6021b66efe0ec30a97af23971e9c39b4a3b",
+  "ref-046": "b62f0b1fb42f1b4dee4c5eee77b8e1fa4c5acc41b2ac0ed6392a56fd496a1cbb",
+  "ref-047": "b7ddd1635ffe369d93aba2bb5fb6e6f4f92be0c516289bee39994daade2730fe",
+  "ref-048": "59d2dc18b682b438ee245467c9dfa6ed362a5f561af7b790f587eb08ff96e061",
+  "ref-049": "0118850745c5295199055dfd85086cdfc8bddf021edd249afebae9710f129aa6",
+  "ref-050": "f1f1dd3999f367d441a63e47f77af7ea26e1a61a7a70b8e5c38290a9a1d3193f",
+  "ref-051": "315f8243fa5aa0c228cc7529604f0ca6b7fe15ec56d4e9b66a5e7a643e5a6f4c",
+  "ref-052": "caa1539cbccad7e970fb22eb25f3a3a4a48ec87b3865cb88b9367a89f8856ab7",
+  "ref-053": "4b28e9ae30f5fa23ede7f34094b62a632a0744db7575f598ecf8b619c39bfe69",
+  "ref-054": "51366303992cec8330b485d29f28aaa9a3ca977198a8f7d41f48570106105aa5",
+  "ref-055": "fbc82ea0401bf9c96a4850a2fe5988f6004f6911ca70878678e199c7f785e5c0",
+  "ref-056": "5496fbcf4b9c47da4b27c6def6820b67b586457a94d5bb2a7a42210169ae9cf5",
+  "ref-057": "85f9ad521f840e9d605a4481150b7441d43a69977f84307dd2553b9a2c96cd83",
+  "ref-058": "fe9a4ba9f0c17e8686c4ce8e8f8a8c20d8de8b14b71fd3e2b7ec707424db034f",
+  "ref-059": "419225098ae3ef62de6013e5ed24674cd5cf2e25310efa6596e784dc957f420c",
+  "ref-060": "5b61b4ad73d35158762f66aa15d2dc17cf13117be075c3a2794c711aa96c9a0a",
+  "ref-061": "469430c9ba3977d551a17f0bcec47e550ad918427bf3bc545c34a54eda074e71",
+  "ref-062": "0113e7140e535c27eea7fc7248dcfe444a2e6680ef2a3cb96aa94a5e2cd10286",
+  "ref-063": "1221ed56dde3b259f060d9b1f04e2a3a57d0330b0a3729b9e62c5e5c3aa9a190",
+  "ref-064": "0903947a154006872ae3fbf6069f247670f983b72b5aeecdb1c65ad5790e523b",
+  "ref-065": "24e9440f335dedd30827a3b7ae62203018e71e9a0d4b6dc1feab7f5bdf82cb55",
+  "ref-066": "da7909a32f7fdd7fece6f6ea042f02d759b8e2da8a91e206fb85aabc432c5d72",
+  "ref-067": "caf60d4a93d1bf59bb12d6ef7ba2a7077b06f7dd4ca5e55b457c675e4c811614",
+  "ref-068": "04705b105ec88ddfb1437d66b60073b7daa7dc05e0250388e495a94c7388d82e",
+  "ref-069": "8bc4236a4df7b14139b49adf67e5748548b2cc747f4ea60683e5326310cac4a4",
+  "ref-070": "67836c0a76b58af79c724423945a49388f2a08a451aa3c7ccb4d9aa4e6ff8136",
+  "ref-071": "06c90efaea40b06b8ce1cf10a477792899edc2b3a1a5b356f86a4d8b7705f8e4",
+  "ref-072": "7bfe3690f2ce2c4a76a48b242a76fe2e15f16dc0138fd3344733db0e11915b5c"
+ },
+ "packets_where": "outside git (article text; 97 days from fetch)",
+ "pairs": 714,
+ "prompt_sha256": "ed042518f7ff4152799ef5a30967d2f30412757fe2bec26b159ce67026d512b7",
+ "prompt_version": "rel-1",
+ "queries": 40,
+ "retest_packets": {
+  "retest-001": "4c0e46b519d137e6de6e6775c67c179d9ff422d7cf34952b37169aa7ec99d24d",
+  "retest-002": "49e7a898598b0bf1ba173ef583f9446b3e7f40d9a1e7faaf8b570150bc2d168b",
+  "retest-003": "2e6d31f0574b838e4290a0a9f7e54b12e0c502836e783c0ad430203a32088c8c",
+  "retest-004": "89f1a45aabe1a15b1ee3af38c1a2da66f227f2b952590a5ac1599361a5ff199b",
+  "retest-005": "0d7d2e9e3770d9720111693591fff2f6430c3404dbd869db866d7d809f7994dd",
+  "retest-006": "bff76f4dcfefe1c2293d65cb95474eaaf4df6cfca5f03c155f5d5df98463a267",
+  "retest-007": "34cf48236dbefc874ba2edb0c8665f8db0483a564e1199dc3ec3fe73667d8942",
+  "retest-008": "050be720cc54326311a7e52846e5ea4aacff35662eed1fea0f76fb5a266cb810"
+ },
+ "retest_pairs": [
+  [
+   "gs-t-015737a443",
+   "www.ctpublic.org/2026-11-24/trump-takes-credit-for-jensen-huang-returns-to-nvidia-says-its-good-for-the-economy"
+  ],
+  [
+   "gs-t-015737a443",
+   "www.wshu.org/connecticut-news/2026-11-13/blumenthal-will-not-be-intimidated-by-doj-investigation-threat"
+  ],
+  [
+   "gs-t-0c4f59f8c7",
+   "www.kivitv.com/videos/news/magic-valley/historic-burley-theatre-nears-showtime-after-2-million-restoration"
+  ],
+  [
+   "gs-t-0c4f59f8c7",
+   "www.wtkr.com/videos/news/in-the-community/hampton/hampton-requesting-6-6m-from-state-for-work-at-fort-wool"
+  ],
+  [
+   "gs-t-1a3808ad24",
+   "mymotherlode.com/news/latin/11340608/2-baby-meerkats-make-their-debut-at-peruvian-zoo-spotlighting-conservation.html"
+  ],
+  [
+   "gs-t-1a3808ad24",
+   "www.boston25news.com/news/cincinnati-zoo-hopes/DZELWIRPF47AVNOBAUWNUQV5CY/"
+  ],
+  [
+   "gs-t-1a3808ad24",
+   "www.cbsnews.com/chicago/news/lincoln-park-zoo-monkey-moshi/"
+  ],
+  [
+   "gs-t-1a3808ad24",
+   "www.cbsnews.com/chicago/news/thousands-turn-out-mag-mile-lights-festival-parade/"
+  ],
+  [
+   "gs-t-1a3808ad24",
+   "www.fox32chicago.com/news/chicago-boosts-security-ahead-christmas-tree-lighting-parade"
+  ],
+  [
+   "gs-t-1a3808ad24",
+   "www.fox9.com/news/albert-lea-police-reunite-monkey-owner-nov-14-2026"
+  ],
+  [
+   "gs-t-1be17f3df5",
+   "www.fox13seattle.com/news/black-friday-deals-tulalip"
+  ],
+  [
+   "gs-t-241fde5ddd",
+   "www.wwno.org/public-health/2026-11-23/early-data-show-the-air-around-metas-louisiana-data-center-is-above-epa-limits"
+  ],
+  [
+   "gs-t-2ff6754e5b",
+   "www.commondreams.org/opinion/data-centers-are-creepy"
+  ],
+  [
+   "gs-t-2ff6754e5b",
+   "www.ctpublic.org/2026-11-16/chinas-emissions-have-plateaued-and-may-even-be-falling"
+  ],
+  [
+   "gs-t-2ff6754e5b",
+   "www.ctpublic.org/news/2026-11-18/cts-greenhouse-gas-emissions-are-down-but-not-enough-to-meet-2030-goal"
+  ],
+  [
+   "gs-t-2ff6754e5b",
+   "www.kclu.org/2026-11-16/chinas-emissions-have-plateaued-and-may-even-be-falling"
+  ],
+  [
+   "gs-t-2ff6754e5b",
+   "www.law360.com/articles/2559192/emissions-metrics-may-threaten-mine-methane-tax-credits"
+  ],
+  [
+   "gs-t-2ff6754e5b",
+   "www.propublica.org/article/cop31-climate-conference-fossil-fuels-carbon-capture"
+  ],
+  [
+   "gs-t-3550d9bafa",
+   "www.si.com/college/lsu/football/texas-held-lsu-high-powered-offense-to-a-shocking-statistic-in-the-4th-quarter"
+  ],
+  [
+   "gs-t-3550d9bafa",
+   "www.si.com/college/texas/football/what-texas-longhorns-players-said-after-dramatic-win-over-lsu"
+  ],
+  [
+   "gs-t-3550d9bafa",
+   "www.wokv.com/sports/arch-manning-leads/SYDTJPDHPEYRJKJMHWFBFYGL4E/"
+  ],
+  [
+   "gs-t-36c022bb32",
+   "heavy.com/sports/nba/golden-state-warriors/warriors-yaxel-lendeborg-draft-western-rival/"
+  ],
+  [
+   "gs-t-36c022bb32",
+   "www.fox13now.com/the-place/film-critic-tony-toscano-reviews-inevitable-dogwood-and-the-chosen"
+  ],
+  [
+   "gs-t-36c022bb32",
+   "www.nepm.org/regional-news/2026-11-24/walking-for-hunger-fighting-for-fair-pay-and-waiting-for-beacon-hill-to-deliver"
+  ],
+  [
+   "gs-t-36c022bb32",
+   "www.wkms.org/term/news-0/2026-11-18/former-kentucky-judge-accused-of-intimidating-journalist-for-reporting-on-speeding-tickets"
+  ],
+  [
+   "gs-t-37eb1b5e1d",
+   "www.broadwayworld.com/ireland/article/DUBLIN-2026-Review-EXILE-The-Substation-Dublin-Port-20261128"
+  ],
+  [
+   "gs-t-3fdb83d81a",
+   "www.cbsnews.com/philadelphia/news/holy-spirit-atlantic-city-football-game-moved-wednesday-storm/"
+  ],
+  [
+   "gs-t-3fdb83d81a",
+   "www.coasttv.com/weather/isolated-storm-shower-chances-gusty-winds-and-colder-air-on-the-way/article_f4166b4c-070c-4277-a9b2-5e52a881128c.html"
+  ],
+  [
+   "gs-t-515ad162c2",
+   "www.si.com/nfl/titans/onsi/5-titans-players-primed-for-new-roles-vs-jaguars-after-trade-deadline"
+  ],
+  [
+   "gs-t-515ad162c2",
+   "www.si.com/nfl/titans/onsi/titans-trade-amani-hooker-what-defensive-fire-sale-means-for-robert-saleh-s-future-in-tennessee-01m73eq0e4g9"
+  ],
+  [
+   "gs-t-53fa8ac6a9",
+   "www.boston25news.com/sports/embattled-cowboys/M2EH65QDRQ4MTKV2HF3JVNQOCY/"
+  ],
+  [
+   "gs-t-56f4f23233",
+   "www.hppr.org/hppr-news/2026-11-24/texas-democrats-eye-repeal-of-abortion-ban-but-rape-and-incest-exceptions-may-offer-a-path-forward"
+  ],
+  [
+   "gs-t-589a3b9049",
+   "eurweb.com/bake-sweet-potatoes/"
+  ],
+  [
+   "gs-t-589a3b9049",
+   "www.fox13now.com/the-place/recipes/crispy-spatchcock-turkey-recipe-with-garlic-herb-butter"
+  ],
+  [
+   "gs-t-591500325c",
+   "mymotherlode.com/news/national/general-election/11301499/democrat-scott-colom-wins-election-to-u-s-senate-from-mississippi.html"
+  ],
+  [
+   "gs-t-5998c6e153",
+   "www.kpbs.org/news/science-technology/2026/11/16/california-sues-openai-over-hacking-risks"
+  ],
+  [
+   "gs-t-5f34a1d39b",
+   "www.cbsnews.com/colorado/news/colorado-veterans-healing-trauma-horse-serving-honor/"
+  ],
+  [
+   "gs-t-5f34a1d39b",
+   "www.kgun9.com/news/community-inspired-journalism/westside-news/three-horses-die-after-being-hit-by-vehicle"
+  ],
+  [
+   "gs-t-5feff2c036",
+   "www.knkx.org/2026-11-20/being-a-prepper-once-came-with-a-stigma-recent-outages-are-turning-skeptics-into-believers"
+  ],
+  [
+   "gs-t-5feff2c036",
+   "www.wvia.org/tags/tech-outages"
+  ],
+  [
+   "gs-t-600936e860",
+   "www.broadwayworld.com/dallas/article/ANNIE-to-be-Presented-at-Grand-Prairies-Uptown-Theater-in-December-20261124"
+  ],
+  [
+   "gs-t-600936e860",
+   "www.kshb.com/videos/news/local-news/missouri/jackson-county/mothers-refuge-expands-housing-opportunities-for-moms-kids-needing-safe-homes"
+  ],
+  [
+   "gs-t-600936e860",
+   "www.wmar2news.com/videos/news/region/harford-county/unprecedented-harford-county-shelter-overwhelmed-as-adoptions-slow-surrenders-rise"
+  ],
+  [
+   "gs-t-6ab062749d",
+   "www.fox26houston.com/news/houston-couple-dies-house-fire-banyan-street-trinity-gardens"
+  ],
+  [
+   "gs-t-6ab062749d",
+   "www.vice.com/en/article/founding-drummer-of-legendary-80s-metal-band-dies-at-69/"
+  ],
+  [
+   "gs-t-6fc862a394",
+   "www.si.com/mlb/astros/onsi/astros-could-double-down-daulton-varsho-despite-failed-trade-deadline-gamble"
+  ],
+  [
+   "gs-t-6fc862a394",
+   "www.si.com/mlb/mariners/onsi/astros-randy-arozarena-interest-gives-mariners-two-problems-to-solve"
+  ],
+  [
+   "gs-t-6fc862a394",
+   "www.si.com/mlb/rangers/onsi/three-new-free-agents-give-rangers-chance-to-add-help-center-field"
+  ],
+  [
+   "gs-t-7286d0957e",
+   "www.latimes.com/business/story/2026-11-09/billionaire-tax-prop-40-was-officially-rejected-in-california"
+  ],
+  [
+   "gs-t-7286d0957e",
+   "www.scrippsnews.com/politics/america-votes/billionaires-spent-big-to-fight-california-wealth-tax-voters-rejected-it"
+  ],
+  [
+   "gs-t-7519ff1363",
+   "www.knkx.org/tags/muireann-bradley"
+  ],
+  [
+   "gs-t-7519ff1363",
+   "www.thewrap.com/creative-content/movies/sundance-institute-allison-graff-weisner-cdo/"
+  ],
+  [
+   "gs-t-7c7c536473",
+   "www.rotoballer.com/player-news/dj-moore-survives-injury-scare-has-solid-performance-vs-dolphins/2001044"
+  ],
+  [
+   "gs-t-8ed6364662",
+   "www.cbssports.com/fantasy/football/news/packers-savion-williams-leads-team-in-rush-yards-wednesday/"
+  ],
+  [
+   "gs-t-a06cf7ce3b",
+   "www.cbsnews.com/colorado/news/microsoft-aurora-data-center-colorado/"
+  ],
+  [
+   "gs-t-a06cf7ce3b",
+   "www.northernpublicradio.org/illinois/2026-11-20/lessons-from-3-communities-report-details-resident-concerns-about-data-centers"
+  ],
+  [
+   "gs-t-a22c4c3c8a",
+   "www.wmuk.org/wmuk-news/2026-11-19/story-beat-a-book-that-bites"
+  ],
+  [
+   "gs-t-ae501213dd",
+   "heavy.com/sports/nba/philadelphia-76ers/nba-all-star-jameer-nelson-goes-off-76ers-g-league/"
+  ],
+  [
+   "gs-t-ae501213dd",
+   "www.si.com/nba/76ers/onsi/3-76ers-developments-we-hope-see-2nd-month-of-season-01m839605pdg"
+  ],
+  [
+   "gs-t-ae501213dd",
+   "www.si.com/nba/76ers/onsi/4-winners-1-loser-76ers-win-over-magic-01m7rp1tg1g7"
+  ],
+  [
+   "gs-t-ae501213dd",
+   "www.si.com/nba/76ers/onsi/76ers-increasing-labaron-philon-minutes-isnt-easy-as-it-may-seem-01m7v2fwghgs"
+  ],
+  [
+   "gs-t-ae501213dd",
+   "www.si.com/nba/76ers/onsi/re-ranking-76ers-best-trade-chips-first-21-games-01m8m618926y"
+  ],
+  [
+   "gs-t-ae501213dd",
+   "www.si.com/nba/draft/nba-rookies/hornets-lottery-pick-headlines-g-league-s-top-rookie-performers-01m7rsna70zn"
+  ],
+  [
+   "gs-t-b3d9c1f6ba",
+   "www.rotoballer.com/college-football-betting-picks-expert-predictions-ats-for-week-13-2026/2004897"
+  ],
+  [
+   "gs-t-bbe4bd6b63",
+   "www.commondreams.org/opinion/iowa-lead-bomb"
+  ],
+  [
+   "gs-t-bbe4bd6b63",
+   "www.fox9.com/news/iowa-blast-resurfaces-lead-fears-north-minneapolis-residents-nov-2026"
+  ],
+  [
+   "gs-t-c9b37d9c1b",
+   "www.highereddive.com/news/week-in-review-greek-life-under-heavy-scrutiny/875413/"
+  ],
+  [
+   "gs-t-c9b37d9c1b",
+   "www.kuaf.com/show/ozarks-at-large/2026-11-13/uafs-marks-international-education-week-encourages-study-abroad"
+  ],
+  [
+   "gs-t-c9b37d9c1b",
+   "www.kuaf.com/show/ozarks-at-large/2026-11-19/uafs-lands-first-nih-grant-to-study-metabolism-microplastics"
+  ],
+  [
+   "gs-t-cdabc3aa54",
+   "detroitsportsnation.com/trev-alberts-breaks-silence-following-michigans-stunning-decision/richardknight/college-sports/u-of-m-news/11/24/2026/510426/"
+  ],
+  [
+   "gs-t-cdabc3aa54",
+   "www.cbsnews.com/detroit/news/michigan-texas-a-m-trev-alberts-athletic-director/"
+  ],
+  [
+   "gs-t-cdabc3aa54",
+   "www.wxyz.com/sports/report-michigan-no-longer-hiring-trev-alberts-to-be-new-athletic-director"
+  ],
+  [
+   "gs-t-e9e8590781",
+   "eurweb.com/navy-keeps-doris-millers-name-on-carrier/"
+  ],
+  [
+   "gs-t-ecf6dc87e4",
+   "redstate.com/beckynoble/2026/11/13/poll-shows-voters-spoke-on-election-night-democrats-arent-going-to-listen-n2209370"
+  ],
+  [
+   "gs-t-ecf6dc87e4",
+   "twitchy.com/jacobb/2026/11/15/exit-polls-suggest-what-dems-were-thinking-about-democracy-n2434434"
+  ],
+  [
+   "gs-t-ecf6dc87e4",
+   "www.contrariannews.org/p/democrats-have-a-mandate-to-be-bold"
+  ],
+  [
+   "gs-t-ecf6dc87e4",
+   "www.scrippsnews.com/politics/democrats-get-post-dlection-boost-as-americans-remain-negative-on-economy"
+  ],
+  [
+   "gs-t-f31ece113f",
+   "www.broadwayworld.com/thousand-oaks/article/AN-IRISH-CHRISTMAS-to-Return-to-West-Coast-Stages-This-December-20261110"
+  ],
+  [
+   "gs-t-f758b43d10",
+   "www.tampabaybeacons.com/2026/11/16/panel-backs-655-home-glen-lakes-expansion/"
+  ],
+  [
+   "gs-t-fd04b7bcc0",
+   "www.latimes.com/world-nation/story/2026-11-24/army-says-weather-conditions-favorable-for-wednesday-detonation-of-bomb-making-material-in-iowa"
+  ]
+ ],
+ "seed": 20261209,
+ "set": "GS-T",
+ "slice": {
+  "gs-t-015737a443": [
+   "www.commondreams.org/news/trump-huang-nvidia-reaction",
+   "www.commondreams.org/news/democrats-investigate-nvidia",
+   "www.fox5dc.com/news/congress-returns-monday-shutdown-deadline-leadership-race-nvidia-hearings",
+   "www.breitbart.com/clips/2026/11/12/blumenthal-profound-questions-of-pay-to-play-between-nvidia-and-trump/",
+   "www.wrkf.org/npr-news/2026-11-24/unpacking-president-trumps-financial-stake-in-nvidia",
+   "www.ctpublic.org/2026-11-24/trump-takes-credit-for-jensen-huang-returns-to-nvidia-says-its-good-for-the-economy",
+   "www.contrariannews.org/p/time-to-fill-the-ethics-loopholes",
+   "www.kjzz.org/npr-top-stories/2026-11-08/nvidia-launches-investigation-into-ceos-alleged-relationship-with-chinese-spy",
+   "radaronline.com/p/trump-administration-questioned-300-million-donation-renovation-projects/",
+   "www.ctpublic.org/news/2026-11-12/blumenthal-trump-letter-congress-oversight",
+   "www.ctpublic.org/shows/newshour/clip/profits-the-presidency-1795558622",
+   "www.wvia.org/shows/newshour/clip/political-stakes-1795478230",
+   "townhall.com/news/cameron-arcand/2026/11/23/how-trump-played-key-role-in-jensen-huangs-nvidia-comeback-n2686920",
+   "www.wshu.org/connecticut-news/2026-11-13/blumenthal-will-not-be-intimidated-by-doj-investigation-threat",
+   "www.breitbart.com/news/trumps-intervention-on-behalf-of-jensen-huang-gives-democrats-another-2028-target/",
+   "www.ctpublic.org/2026-11-13/trumps-reliance-on-ousted-nvidia-ceo-in-question-ahead-of-china-trip",
+   "redstate.com/jenniferoo/2026/11/16/legacy-media-try-to-scold-trump-on-money-spent-to-repair-the-wh-he-gives-them-a-history-lesson-n2209468",
+   "www.cbsnews.com/news/face-the-nation-full-transcript-11-29-2026/"
+  ],
+  "gs-t-0c4f59f8c7": [
+   "www.kivitv.com/videos/news/magic-valley/historic-burley-theatre-nears-showtime-after-2-million-restoration",
+   "www.kgou.org/world/2026-11-24/bleeding-birth-defects-congo-residents-sue-over-alleged-mining-pollution",
+   "www.klcc.org/npr-news/2026-11-24/bleeding-birth-defects-congo-residents-sue-over-alleged-mining-pollution",
+   "www.wcpo.com/videos/news/northern-kentucky/made-what-cincinnati-is-today-12m-restoration-eyed-for-the-delta-queen-on-ludlow-riverfront",
+   "www.fox17online.com/videos/morning-mix/hermitage-at-diamond-seeking-community-funding-for-restoration-projects",
+   "www.10news.com/videos/news/local-news/sherman-heights-works-to-restore-historic-barrio-sherman-unidos-mural",
+   "www.fox17online.com/videos/news/nearly-12m-renovation-brings-new-life-to-affordable-senior-housing-in-kalamazoo",
+   "www.kivitv.com/news/magic-valley/historic-burley-theatre-inches-toward-opening-night-as-2-million-restoration-project-moves-forward",
+   "www.wxyz.com/videos/news/lee-plaza-restoration-in-detroit-nearing-completion-of-first-phase-of-construction",
+   "www.latimes.com/entertainment-arts/story/2026-11-13/vision-theatre-leimert-park-reopening-a-proud-family-wizmas",
+   "www.wxyz.com/videos/news/detroit-schools-investing-8-7-million-to-restore-89-school-libraries",
+   "www.wtkr.com/videos/news/in-the-community/hampton/hampton-city-council-receives-update-on-work-to-turn-former-deaf-and-blind-school-property-into-a-park",
+   "www.publicradioeast.org/2026-11-23/n-c-a-t-state-university-invests-5m-in-marching-band",
+   "kpel965.com/lus-grant-replace-lafayette-water-lines/",
+   "www.wtkr.com/news/in-the-community/hampton/hampton-city-council-receives-update-on-work-to-turn-former-deaf-and-blind-school-property-into-a-park",
+   "www.wcpo.com/news/northern-kentucky/made-what-cincinnati-is-today-12m-restoration-eyed-for-the-delta-queen-on-ludlow-riverfront",
+   "www.wtkr.com/videos/news/in-the-community/hampton/hampton-requesting-6-6m-from-state-for-work-at-fort-wool",
+   "www.newschannel5.com/videos/news/state/tennessee/montgomery-county/historic-clarksville-mansion-could-reopen-with-30k-grant"
+  ],
+  "gs-t-1a3808ad24": [
+   "www.cbsnews.com/chicago/news/lincoln-park-zoo-monkey-moshi/",
+   "www.fox32chicago.com/news/lincoln-park-zoo-adds-walk-through-security-scanners-three-gates",
+   "www.cbsnews.com/chicago/news/zoolights-opens-next-week-lincoln-park-zoo/",
+   "www.wcpo.com/videos/news/local-news/hamilton-county/cincinnati/witness-recounts-hat-mishap-in-fionas-habitat",
+   "mymotherlode.com/news/latin/11340608/2-baby-meerkats-make-their-debut-at-peruvian-zoo-spotlighting-conservation.html",
+   "www.fox32chicago.com/news/chicago-boosts-security-ahead-christmas-tree-lighting-parade",
+   "www.wcpo.com/videos/news/local-news/a-man-his-service-dog-and-an-unlikely-bond-with-fiona-the-hippo",
+   "www.wdiy.org/show/when-good-things-happen/2026-11-18/presidents-proclamations-and-a-raccoon-when-good-things-happen",
+   "nautil.us/a-rope-bridge-camera-just-discovered-a-new-species-of-howler-monkey-1286866",
+   "www.kbzk.com/videos/news/zoomontanas-sonny-and-goldie-bring-a-different-kind-of-bobcat-spirit-ahead-of-brawl-of-the-wild",
+   "www.cbsnews.com/chicago/news/thousands-turn-out-mag-mile-lights-festival-parade/",
+   "www.cbsnews.com/sacramento/news/sacramento-zoo-okapi-moki-dies/",
+   "www.koaa.com/news/local-news/new-lar-gibbon-baby-at-cheyenne-mountain-zoo",
+   "www.fox9.com/news/albert-lea-police-reunite-monkey-owner-nov-14-2026",
+   "mymotherlode.com/news/national/11324207/cincinnati-zoo-hopes-a-little-shake-will-help-fiona-the-hippo-pass-a-swallowed-hat.html",
+   "www.boston25news.com/news/cincinnati-zoo-hopes/DZELWIRPF47AVNOBAUWNUQV5CY/",
+   "www.kristv.com/videos/news/national-news/cincinnati-zoo-reopens-hippo-cove-with-new-safety-measures-after-fionas-death",
+   "www.ksl.com/article/51646300/cincinnati-zoo-says-fiona-the-hippo-is-undergoing-care-after-eating-a-hat-that-got-into-enclosure"
+  ],
+  "gs-t-1be17f3df5": [
+   "www.wxxinews.org/npr-news/2026-11-25/in-a-time-of-rising-costs-one-thanksgiving-commodity-is-cheaper-cannabis",
+   "www.kjzz.org/business/2026-11-23/holiday-sales-are-expected-to-rise-4-in-2026-one-big-reason-higher-prices",
+   "www.fox26houston.com/news/holiday-shopping-2026-credit-cards-stores-using-ai",
+   "www.kbia.org/kbia-news/2026-11-25/inflation-shapes-holiday-shopping-as-mid-missouri-businesses-push-local",
+   "www.ctpublic.org/2026-11-27/record-spending-expected-on-black-friday",
+   "www.scrippsnews.com/politics/economy/black-friday-battle-why-a-big-discount-may-not-be-enough-to-win-shoppers",
+   "www.vice.com/en/via/what-is-green-wednesday/",
+   "www.fox13seattle.com/news/black-friday-deals-tulalip",
+   "www.nbc26.com/videos/appleton/rising-grocery-prices-force-fox-cities-shoppers-to-make-tough-choices-as-inflation-continues",
+   "mymotherlode.com/news/national/11341154/necessities-join-gifts-in-black-friday-shopping-carts-as-ai-and-higher-costs-steer-spending.html",
+   "www.wsbradio.com/news/local/black-friday-shoppers-may-be-looking-necessities-rather-than-gifts-this-year/OFRYGWCTDZHURA2LU34C3ZWGJA/",
+   "www.kxxv.com/videos/news/local-news/black-friday-deals-arent-what-they-used-to-be-and-a-local-economist-explains-why-shoppers-feel-it",
+   "www.cbsnews.com/baltimore/news/baltimore-maryland-cannabis-dispensaries-green-wednesday/",
+   "www.vice.com/en/via/online-weed-mall-black-friday-sale/",
+   "www.vice.com/en/via/last-call-for-weed-vapes-on-sale/",
+   "www.news5cleveland.com/videos/news/local-news/black-friday-2026-shoppers-can-stretch-their-budgets-with-deals",
+   "www.boisestatepublicradio.org/2026-11-24/many-families-are-cutting-corners-at-the-grocery-store-to-pay-their-other-bills",
+   "www.wokv.com/news/business/shoppers-slowed/CFOL52RG2MZD3BWJ7EREQ6TGBQ/"
+  ],
+  "gs-t-241fde5ddd": [
+   "www.kjzz.org/politics/2026-11-30/old-rock-samples-could-help-give-the-u-s-an-edge-in-the-race-for-critical-minerals",
+   "www.kunc.org/2026-11-24/old-rock-samples-us-edge-race-critical-minerals",
+   "www.northernpublicradio.org/wnij-news/2026-11-19/freeport-news-improving-graduation-rates-in-freeport-schools-questions-about-financial-oversight-at-the-stephenson-county-sheriffs-office-and-growing-concerns-over-data-center-development",
+   "www.ipm.org/news/2026-11-10/ball-state-gets-50k-federal-grant-for-archaeological-studies-in-morgan-monroe-state-forest",
+   "natlawreview.com/article/recent-federal-developments-november-2026",
+   "www.law360.com/articles/2547966/national-science-foundation-sued-over-plan-to-defund-unit",
+   "www.kshb.com/news/local-news/missouri/kansas-city/kansas-city-denies-downtown-data-center-as-sen-hawley-calls-for-nationwide-moratorium",
+   "cowboystatedaily.com/2026/11/14/joan-barron-how-to-eat-an-elephant-and-deal-with-data-centers/",
+   "www.kpbs.org/news/public-safety/2026/11/16/san-diego-flights-stabilize-following-historic-national-faa-ground-stop",
+   "www.wwno.org/public-health/2026-11-23/early-data-show-the-air-around-metas-louisiana-data-center-is-above-epa-limits",
+   "www.mtpr.org/montana-news/2026-11-19/research-links-arsenic-found-in-the-arctic-to-montanas-mining-history",
+   "www.upr.org/mountain-west-news-bureau/2026-11-10/new-mexico-federal-energy-revenue-fossil-fuels",
+   "www.tampabay28.com/videos/news/local-news/lakeland-polk-county/new-10-million-grant-aims-to-protect-lake-wales-ridge-from-development",
+   "www.cbsnews.com/losangeles/news/rancho-palos-verdes-federal-grants-andslide-mitigation/",
+   "www.northernpublicradio.org/community-calendar/event/below-the-surface-understanding-groundwater-24-11-2026-15-59-10",
+   "www.kpax.com/videos/news/local-news/st-regis-receives-flood-mitigation-grant-after-floodplain-and-floodway-mapping-updates-in-2024",
+   "www.fox32chicago.com/news/chicago-mayor-brandon-johnson-defends-budget-7m-violence-funding",
+   "www.ctpublic.org/2026-11-11/parts-of-a-historic-ghost-town-face-demolition-by-the-national-park-service"
+  ],
+  "gs-t-26f61fa131": [
+   "outfrontmagazine.com/wyoming-transgender-woman-accepts-plea-deal-following-self-defense-confrontation/",
+   "cowboystatedaily.com/2026/11/12/judge-says-college-file-of-trans-protestors-alleged-victim-not-relevant-for-trial/",
+   "cowboystatedaily.com/2026/11/18/laramie-trans-activist-takes-plea-deal-maintains-innocence/",
+   "www.denver7.com/news/local-news/boulder-county-judge-lets-lawsuit-over-boulders-flock-cameras-move-forward",
+   "radaronline.com/p/charlie-kirks-accused-killer-tyler-robinson-seeks-turning-point-usa-emails-as-prosecutors-fight-back-against-sweeping-records-request/",
+   "www.footballscoop.com/2026/11/24/wyoming-head-coach-jay-sawvel-will-miss-saturdays-game-serving-an-ncaa-suspension",
+   "www.kunc.org/news/2026-11-15/a-former-colorado-governors-advice-to-the-next-one",
+   "www.denver7.com/videos/news/local-news/in-your-community/northern-colorado/domestic-violence-survivor-documented-abuse-helped-secure-prison-sentence",
+   "www.denver7.com/news/investigations/former-douglas-county-sheriffs-commander-still-certified-as-police-officer-despite-dui-assault-convictions",
+   "www.footballscoop.com/2026/11/23/footballscoops-nuclear-winter-xii",
+   "www.wyomingpublicmedia.org/open-spaces/2026-11-23/transgender-womans-stand-your-ground-case-ends-in-a-plea-deal",
+   "www.ksl.com/article/51646998/prosecutors-call-tyler-robinson-request-for-materials-used-in-uvu-report-a-fishing-expedition",
+   "www.nationalfootballpost.com/2026/11/28/colorado-rushes-for-5-tds-in-win-over-ucf",
+   "www.cbsnews.com/atlanta/news/chrisley-crash-lawsuit-moves-forward-with-limited-access-to-graysons-medical-records/",
+   "www.si.com/college/colorado/football/ucf-knights-scott-frost-said-deion-sanders-colorado-buffaloes",
+   "www.ksl.com/article/51646244/prosecutors-want-advanced-testing-on-charlie-kirk-bullet-fragments",
+   "www.law360.com/articles/2549552/balancing-the-scales-trans-prisoner-care-immunity-in-mich",
+   "radaronline.com/p/idaho-murders-witness-has-received-threats-to-kidnap-kill-her-lawyer-says/"
+  ],
+  "gs-t-2ff6754e5b": [
+   "www.krwg.org/national-news/2026-11-18/china-and-the-u-s-are-still-the-biggest-polluters-but-only-china-is-doing-better",
+   "www.kclu.org/2026-11-16/chinas-emissions-have-plateaued-and-may-even-be-falling",
+   "www.motherjones.com/politics/2026/11/john-kerry-america-china-leads-clean-energy-dominance-cop31/",
+   "www.law360.com/articles/2550674/how-3-pending-cases-may-reshape-state-ghg-liability-rules",
+   "truthout.org/articles/bill-gates-29b-stake-in-landfill-company-tied-to-major-methane-emissions/",
+   "www.ctpublic.org/2026-11-16/chinas-emissions-have-plateaued-and-may-even-be-falling",
+   "www.law360.com/articles/2548145/9th-circ-pauses-some-calif-climate-disclosure-requirements",
+   "www.commondreams.org/news/data-centers-emissions",
+   "redstate.com/smoosieq/2026/11/20/morning-minute-n2209608",
+   "www.timesleader.com/news/1765759/study-estimates-magnitude-of-us-data-center-pollution-as-climate-talks-unveil-clean-ai-pledge",
+   "www.ctpublic.org/news/2026-11-18/cts-greenhouse-gas-emissions-are-down-but-not-enough-to-meet-2030-goal",
+   "pjmedia.com/catherinesalgado/2026/11/14/expert-warns-cop31-aims-to-empower-anti-us-commie-china-n4959345",
+   "www.gzeromedia.com/news/hard-numbers/data-center-emissions-as-big-as-denmark",
+   "truthout.org/articles/largest-data-centers-in-us-emit-as-much-carbon-as-denmark-study-finds/",
+   "www.propublica.org/article/cop31-climate-conference-fossil-fuels-carbon-capture",
+   "www.law360.com/articles/2559192/emissions-metrics-may-threaten-mine-methane-tax-credits",
+   "www.commondreams.org/opinion/data-centers-are-creepy",
+   "nautil.us/oceans-and-forests-have-absorbed-roughly-half-our-carbon-emissions-for-decades-slowing-climate-change-but-can-they-keep-it-up-1286879"
+  ],
+  "gs-t-3550d9bafa": [
+   "www.si.com/college/texas/football/film-room-how-steve-sarkisian-perfect-play-call-beat-the-lsu-tigers",
+   "www.si.com/college/lsu/football/the-good-bad-and-ugly-of-lsu-loss-to-texas",
+   "www.si.com/college/lsu/football/lane-kiffin-s-conservative-4th-quarter-strategy-backfired-in-brutal-texas-loss",
+   "heavy.com/sports/college-football/texas-longhorns/arch-manning-tim-tebow-paul-finebaum-texas-lsu/",
+   "mymotherlode.com/sports/college-sports-game-stories/11311418/arch-manning-leads-no-8-texas-to-a-late-score-and-a-dramatic-22-21-win-over-no-24-lsu.html",
+   "www.ksl.com/article/51645963/arch-manning-leads-no-8-texas-to-a-late-score-and-a-dramatic-22-21-win-over-no-24-lsu",
+   "www.si.com/college/texas/football/texas-kicker-gianni-spetic-joins-rare-tiger-stadium-company-in-win-over-lsu",
+   "www.nationalfootballpost.com/2026/11/15/arch-manning-redeems-himself-with-late-td-to-lift-no-6-texas-past-no-21-lsu",
+   "www.wokv.com/sports/arch-manning-leads/SYDTJPDHPEYRJKJMHWFBFYGL4E/",
+   "www.boston25news.com/sports/arch-manning-leads/SYDTJPDHPEYRJKJMHWFBFYGL4E/",
+   "www.si.com/college/texas/football/what-texas-longhorns-players-said-after-dramatic-win-over-lsu",
+   "www.si.com/college/texas/football/the-good-the-bad-and-the-ugly-from-texas-longhorns-thrilling-win-over-lsu",
+   "heavy.com/sports/college-football/lsu-tigers/lsu-lane-kiffin-texas-loss-reaction/",
+   "www.cbssports.com/college-football/news/arch-manning-texas-eliminates-lsu-college-football-playoff/",
+   "www.si.com/college/texas/football/everything-steve-sarkisian-said-after-texas-thrilling-win-against-lsu",
+   "www.footballscoop.com/2026/11/16/steve-sarkisian-texas-took-a-knee-2-point-conversion-lsu-raleek-brown-arch-manning-mike-bimonte-john-michael-jones",
+   "www.si.com/college/lsu/football/everything-lane-kiffin-had-to-say-after-lsu-s-last-minute-loss-to-texas",
+   "www.si.com/college/lsu/football/texas-held-lsu-high-powered-offense-to-a-shocking-statistic-in-the-4th-quarter"
+  ],
+  "gs-t-36c022bb32": [
+   "www.tvline.com/2310908/emily-blunt-western-miniseries-weekend-binge-watch-the-english/",
+   "www.slashfilm.com/2308946/ted-lasso-star-jason-sudeikis-gritty-crime-thriller-marvel-actors-south-of-heaven/",
+   "www.slashfilm.com/2325674/willem-dafoe-christoph-waltz-2022-western-thriller-dead-for-a-dollar/",
+   "www.tvline.com/2308636/bill-paxton-brendan-fraser-western-series-all-star-cast-texas-rising/",
+   "www.slashfilm.com/2317782/nicolas-cage-90s-neo-western-thriller-flop-red-rock-west/",
+   "www.si.com/nfl/raiders/onsi/las-vegas-thursday-injury-report-leaves-room-real-optimism",
+   "www.broadwayworld.com/houston/article/Interview-Sam-Krochmal-of-YAGA-on-AMC-Streaming-20261124",
+   "www.wkms.org/term/news-0/2026-11-18/former-kentucky-judge-accused-of-intimidating-journalist-for-reporting-on-speeding-tickets",
+   "www.breitbart.com/news/rodrigo-santoro-theres-more-to-runner-villain-than-meets-the-eye/",
+   "www.slashfilm.com/2307752/denzel-washington-sci-fi-western-movie-the-book-of-eli-worth-revisiting/",
+   "www.slashfilm.com/2325592/guy-pearce-90s-horror-western-movie-deserved-better-ravenous/",
+   "redstate.com/streiff/2026/11/12/movie-review-jim-caviezels-ghost-soldier-hero-smashes-corporate-greed-and-the-critics-hate-it-n2209342",
+   "hotair.com/david-strom/2026/11/18/whats-the-crime-prosecutorcongressman-well-find-it-somehow-n3821112",
+   "www.wshu.org/podcast/baum-on-books/2026-11-19/book-review-in-sha-allah-if-god-wills-it",
+   "cowboystatedaily.com/2026/11/18/2-8b-wyoming-power-line-backed-by-trumps-doe-is-a-reset-of-2022-project/",
+   "www.nepm.org/regional-news/2026-11-24/walking-for-hunger-fighting-for-fair-pay-and-waiting-for-beacon-hill-to-deliver",
+   "www.fox13now.com/the-place/film-critic-tony-toscano-reviews-inevitable-dogwood-and-the-chosen",
+   "heavy.com/sports/nba/golden-state-warriors/warriors-yaxel-lendeborg-draft-western-rival/"
+  ],
+  "gs-t-37eb1b5e1d": [
+   "www.hawaiipublicradio.org/the-conversation/2026-11-25/hawaii-residents-share-their-thanks-and-their-thoughts-before-thanksgiving",
+   "www.wrestlinginc.com/2327631/aew-dynamite-thanksgiving-eve-november-25-2026-results/",
+   "www.10news.com/videos/news/local-news/san-diego-news/thanksgiving-dinner-costs-climb-6-but-some-san-diego-shoppers-say-holiday-feast-is-worth-every-penny",
+   "www.broadwayworld.com/ireland/article/DUBLIN-2026-Review-EXILE-The-Substation-Dublin-Port-20261128",
+   "www.wrestlinginc.com/2320150/aew-dynamite-november-18-2026-results/",
+   "www.boisestatepublicradio.org/2026-11-22/rising-costs-leave-consumers-looking-for-thanksgiving-bargains",
+   "www.kjrh.com/news/local-news/fearless-tulsans-remember-non-profit-community-leader-shagah-zakerion",
+   "www.tampabay28.com/videos/news/local-news/wesley-chapel-and-surrounding-area/thanksgiving-meal-costs-rise-as-families-weigh-splurges-and-cutbacks",
+   "www.kcur.org/history/2026-11-23/christmas-shopping-boycott-kansas-city-department-stores",
+   "www.kcur.org/news/2026-11-26/thanksgiving-food-prices-kansas-city-grocery-stores",
+   "www.wptv.com/money/consumer/prices-hold-steady-for-thanksgiving-dinner-this-year-report-says",
+   "www.scrippsnews.com/life/food-and-drink/2026-thanksgiving-grocery-costs-are-up-more-than-10-analysis-finds",
+   "www.tampabay28.com/news/local-news/wesley-chapel-and-surrounding-area/thanksgiving-dinner-prices-climb-this-year-as-local-families-decide-what-to-splurge-on-and-what-to-skip",
+   "flatheadbeacon.com/2026/11/25/friendship/",
+   "www.ksmu.org/2026-11-23/lets-talk-turkey-heres-how-thanksgiving-meal-costs-have-changed-this-year",
+   "www.nhpr.org/2026-11-22/rising-costs-leave-consumers-looking-for-thanksgiving-bargains",
+   "www.wuft.org/human-interest/2026-11-25/rising-food-costs-add-pressure-to-gainesville-families-ahead-of-thanksgiving",
+   "www.kxxv.com/news/local-news/in-your-neighborhood/the-cost-of-thanksgiving-can-be-an-expense-for-some-families"
+  ],
+  "gs-t-3fdb83d81a": [
+   "www.cbsnews.com/philadelphia/news/philadelphia-weather-forecast-november-19-2026/",
+   "www.cbsnews.com/philadelphia/news/weather-in-philadelphia-coastal-storm-nov-22-2026/",
+   "www.cbsnews.com/philadelphia/news/weather-in-philadelphia-nov-24-2026/",
+   "www.fox5dc.com/weather/coastal-storm-could-soak-philly-nyc-dc-areas-sunday-monday",
+   "www.cbsnews.com/philadelphia/news/thanksgiving-storm-high-winds-coastal-flooding-philadelphia-jersey-shore/",
+   "www.cbsnews.com/philadelphia/live-updates/live-updates-thanksgiving-day-storm-philadelphia-jersey-shore-flooding-winds/",
+   "www.cbsnews.com/philadelphia/news/weather-in-philadelphia-nov-23-2026-thanksgiving/",
+   "www.cbsnews.com/philadelphia/news/weather-in-philadelphia-nov-25-2026-thanksgiving/",
+   "www.fox5dc.com/news/thanksgiving-storm-hit-dc-maryland-virginia-up-4-inches-rain-45-mph-gusts",
+   "www.cbsnews.com/philadelphia/news/philadelphia-thanksgiving-day-parade-canceled/",
+   "www.wtkr.com/videos/weather/todays-forecast/first-warning-forecast-coastal-storm-bringing-widespread-rain-strong-wind-and-flooding",
+   "www.cbsnews.com/philadelphia/news/philadelphia-weather-forecast-november-20-2026/",
+   "www.cbsnews.com/philadelphia/news/philadelphia-weather-forecast-november-21-2026/",
+   "whdh.com/weather-blog/turkey-travel-trouble/",
+   "www.cbsnews.com/philadelphia/news/holy-spirit-atlantic-city-football-game-moved-wednesday-storm/",
+   "www.wtkr.com/videos/news/in-the-community/virginia-beach/no-joke-wind-knocks-down-statue-at-virginia-beach-boardwalk",
+   "www.coasttv.com/weather/isolated-storm-shower-chances-gusty-winds-and-colder-air-on-the-way/article_f4166b4c-070c-4277-a9b2-5e52a881128c.html",
+   "nj1015.com/ixp/564/p/south-jersey-thanksgiving-storm-totals/"
+  ],
+  "gs-t-515ad162c2": [
+   "heavy.com/sports/nfl/tennessee-titans/titans-defender-reveals-new-milestone-rebuild/",
+   "www.si.com/nfl/titans/onsi/titans-trade-amani-hooker-what-defensive-fire-sale-means-for-robert-saleh-s-future-in-tennessee-01m73eq0e4g9",
+   "www.si.com/nfl/titans/onsi/grading-the-titans-trade-deadline-2-best-defenders-dealt-calvin-ridley-somehow-stays-put",
+   "www.si.com/nfl/titans/onsi/5-titans-players-primed-for-new-roles-vs-jaguars-after-trade-deadline",
+   "www.si.com/nfl/titans/onsi/addition-by-subtraction-how-titans-lb-room-is-1-trade-away-from-an-upgrade",
+   "www.si.com/nfl/titans/onsi/cedric-gray-s-week-10-performance-leaves-titans-no-choice-but-to-start-him-over-cody-barton",
+   "www.si.com/nfl/titans/onsi/5-draft-targets-titans-fans-must-get-to-know-after-2026-trade-deadline-01m76bh169wg",
+   "www.si.com/nfl/titans/onsi/how-titans-game-vs-jaguars-opens-the-door-for-lb-cedric-gray-to-overtake-veteran-teammate-01m7bvb1z3wg",
+   "www.si.com/nfl/titans/onsi/3-major-winners-and-2-losers-from-titans-defense-heavy-trade-deadline-01m73pycjzck",
+   "www.si.com/nfl/titans/onsi/titans-starting-cedric-gray-should-force-robert-saleh-to-bench-a-long-overdue-lb-01m7tnjhf5sc",
+   "www.si.com/nfl/titans/onsi/why-titans-biggest-depth-chart-change-after-trade-deadline-comes-at-the-worst-time-01m7889rrjzw",
+   "www.rotoballer.com/player-news/titans-trade-safety-amani-hooker-to-the-bills/1989678",
+   "www.si.com/nfl/titans/onsi/2-titans-defensive-position-groups-begging-for-a-refresh-this-offseason-after-week-11-01m852w6f8gq",
+   "heavy.com/sports/nfl/tennessee-titans/bills-acquire-safety-amani-hooker-deadline/",
+   "www.si.com/nfl/titans/onsi/titans-worst-position-group-is-also-among-their-most-expensive-why-2027-draft-is-the-only-fix-01m7jk1pf1hm",
+   "www.cbssports.com/fantasy/football/news/titans-tatum-bethune-reunites-with-former-dc-in-tennessee/",
+   "www.si.com/nfl/titans/onsi/chargers-win-just-delivered-titans-the-top-pick-in-2027-draft-but-how-long-will-it-last-01m7msa8yckf",
+   "heavy.com/sports/nfl/tennessee-titans/insider-robert-saleh-gone-one-season/"
+  ],
+  "gs-t-53fa8ac6a9": [
+   "www.wokv.com/sports/christian-parker-is/IKWMTVLEQY6MREEJMF5OTVL7K4/",
+   "www.boston25news.com/sports/christian-parker-is/IKWMTVLEQY6MREEJMF5OTVL7K4/",
+   "www.ksl.com/article/51647022/christian-parker-is-disappointed-cowboys-pulled-play-calling-duties-but-keeps-focus-on-team",
+   "mymotherlode.com/sports/nfl-general-news/11324760/christian-parker-is-disappointed-cowboys-pulled-play-calling-duties-but-keeps-focus-on-team.html",
+   "www.wpxi.com/sports/cowboys-pull-play/YBQ7UOEDSY2GNAZDAMAYOCA5YI/",
+   "www.boston25news.com/sports/embattled-cowboys/M2EH65QDRQ4MTKV2HF3JVNQOCY/",
+   "heavy.com/sports/nfl/dallas-cowboys/dirty-business-on-christian-parker-move/",
+   "www.boston25news.com/sports/cowboys-pull-play/YBQ7UOEDSY2GNAZDAMAYOCA5YI/",
+   "www.wokv.com/sports/cowboys-pull-play/YBQ7UOEDSY2GNAZDAMAYOCA5YI/",
+   "www.ksl.com/article/51646488/embattled-cowboys-defensive-coordinator-christian-parkers-role-could-change-jerry-jones-says",
+   "heavy.com/sports/nfl/dallas-cowboys/christian-parker-first-comments-awkward-demotion/",
+   "www.cbsnews.com/texas/news/christian-parker-speaks-dallas-cowboys-defensive-coordinator/",
+   "www.si.com/nfl/cowboys/onsi/christian-parker-reaction-cowboys-stripping-play-calling-duties",
+   "www.si.com/nfl/cowboys/onsi/dallas-cowboys-officially-make-change-christian-parker-defensive-duties",
+   "www.si.com/nfl/cowboys/onsi/christian-parker-considered-quitting-dallas-cowboys-hasnt-spoken-jerry-jones",
+   "heavy.com/sports/nfl/dallas-cowboys/strong-statement-after-demoting-christian-parker/",
+   "www.rotoballer.com/player-news/cowboys-could-give-d-coordinator-christian-parker-a-new-role/1996677",
+   "www.nationalfootballpost.com/2026/11/19/dc-christian-parker-considered-leaving-cowboys-after-losing-play-calling-duties"
+  ],
+  "gs-t-56f4f23233": [
+   "www.breitbart.com/politics/2026/11/11/texas-democrats-target-state-s-pro-life-protections-several-abortion-bills/",
+   "www.kunm.org/npr-news/2026-11-30/democrats-won-big-in-texas-could-they-loosen-the-states-strict-bans-on-abortion",
+   "truthout.org/articles/blue-tsunami-could-lead-to-overhaul-of-draconian-abortion-laws-in-the-south/",
+   "hotair.com/david-strom/2026/11/13/texas-democrats-watch-what-they-do-not-what-they-say-n3820976",
+   "www.tpr.org/government-politics/2026-11-23/texas-democrats-eye-repeal-of-abortion-ban-but-rape-and-incest-exceptions-may-offer-a-path-forward",
+   "www.hppr.org/hppr-news/2026-11-24/texas-democrats-eye-repeal-of-abortion-ban-but-rape-and-incest-exceptions-may-offer-a-path-forward",
+   "www.tpr.org/podcast/the-source/2026-11-18/the-new-fight-over-abortion-in-the-next-texas-legislature",
+   "www.hppr.org/hppr-news/2026-11-11/at-the-dawn-of-a-new-texas-frontier-advocates-consider-possibilities-for-abortion-rights",
+   "truthout.org/articles/texas-democrats-take-aim-at-data-centers-flock-cameras-and-immigration-enforcement/",
+   "www.tpr.org/government-politics/2026-11-16/7-ways-blue-san-antonio-is-gearing-up-for-a-democratic-takeover-in-texas",
+   "www.nhpr.org/2026-11-30/the-future-of-abortion-policy-in-texas",
+   "www.boisestatepublicradio.org/2026-11-30/the-future-of-abortion-policy-in-texas",
+   "www.ctpublic.org/2026-11-30/the-future-of-abortion-policy-in-texas",
+   "townhall.com/news/josephchalfant/2026/11/09/texas-democrats-are-wasting-no-time-with-their-radical-ideas-n2686173",
+   "hotair.com/david-strom/2026/11/12/that-was-quick-dei-back-on-the-texas-agenda-n3820938",
+   "www.breitbart.com/politics/2026/11/23/pa-gov-shapiro-says-state-will-enshrine-abortion-rights-state-constitution/",
+   "www.kunr.org/us-headlines/2026-11-28/new-wave-of-democratic-attorneys-general-may-reshape-the-justice-system",
+   "www.tpr.org/podcast/the-source/2026-11-10/rep-trey-martinez-fischer-unveils-democrats-ambitious-legislative-agenda"
+  ],
+  "gs-t-589a3b9049": [
+   "www.btpm.org/2026-11-12/a-tour-of-italy-3-simple-recipes-to-bring-home",
+   "www.wptv.com/news/health/thanksgiving-food-safety-how-to-safely-cook-your-turkey-and-handle-leftovers",
+   "www.fox13now.com/the-place/recipes/crispy-spatchcock-turkey-recipe-with-garlic-herb-butter",
+   "www.wwno.org/community-calendar/event/feast-of-the-seven-fishes-19-11-2026-13-06-11",
+   "wsvn.com/entertainment/bite-with-belkys/creamy-salmon-pasta-belkys/",
+   "www.nbcpalmsprings.com/your-health-today/2026/11/10/food-safety-tips-to-help-prevent-food-poisoning-during-the-holidays",
+   "www.timesleader.com/features/1766554/tired-of-turkey-try-some-fish-chowder",
+   "www.wtvr.com/videos/on-air/virginia-this-morning/shrimp-scampi-bruschetta",
+   "www.fox13now.com/videos/the-place/recipes/845-chef-jeff",
+   "eurweb.com/bake-sweet-potatoes/",
+   "www.ksmu.org/news/2026-11-25/are-you-hosting-thanksgiving-this-year-there-are-some-safety-tips-to-keep-in-mind",
+   "www.ksl.com/article/51647978/from-turkey-prep-to-leftovers-how-to-keep-thanksgiving-dinner-safe",
+   "www.fox17online.com/morning-mix/brain-healthy-recipes-from-author-gina-ferwerda",
+   "www.fox13now.com/the-place/toscanos-newest-location-is-now-open-in-herriman",
+   "www.newschannel5.com/videos/talk-of-the-town/lupo-notte",
+   "www.wtvr.com/videos/on-air/virginia-this-morning/turkey-pasta",
+   "www.fox13now.com/videos/the-place/recipes/815-chef-jeff",
+   "www.nbcpalmsprings.com/your-health-today/2026/11/27/thanksgiving-food-safety-4-steps-to-keep-holiday-leftovers-safe"
+  ],
+  "gs-t-591500325c": [
+   "www.nbc26.com/videos/news/national-politics/democrat-scott-colom-projected-to-flip-mississippi-senate-seat-in-major-upset",
+   "www.contrariannews.org/p/history-has-been-made-meet-sen-scott",
+   "www.commondreams.org/news/scott-colom-senate-mississippi",
+   "www.ctpublic.org/2026-11-19/bigger-than-barack-obamas-election-scholars-reflect-on-mississippi-senate-race",
+   "www.kmxt.org/2026-11-11/democrat-scott-colom-wins-mississippi-senate-race",
+   "www.tmz.com/2026/11/16/scott-colom-talks-winning-senate-seat/",
+   "www.aspenpublicradio.org/2026-11-11/democrat-scott-colom-wins-mississippi-senate-race",
+   "www.wknofm.org/elections/2026-11-11/democrat-scott-colom-wins-mississippi-senate-race",
+   "www.boston25news.com/news/trending/election-2026-scott-collom-wins-us-senate-seat-mississippi/OOKCQ6ZTJ5GLVKHYUOLOBRZSIM/",
+   "www.nhpr.org/2026-11-19/bigger-than-barack-obamas-election-scholars-reflect-on-mississippi-senate-race",
+   "www.kclu.org/politics/2026-11-11/democrat-scott-colom-wins-mississippi-senate-race",
+   "www.wyso.org/npr-news/2026-11-11/democrat-scott-colom-wins-mississippi-senate-race",
+   "www.wuft.org/2026-11-11/democrat-scott-colom-wins-mississippi-senate-race",
+   "www.kasu.org/politics/2026-11-11/democrat-scott-colom-wins-mississippi-senate-race",
+   "mymotherlode.com/news/national/general-election/11301499/democrat-scott-colom-wins-election-to-u-s-senate-from-mississippi.html",
+   "eurweb.com/scott-colom-mississippi-senate-victory/",
+   "www.cbsnews.com/news/mississippi-2026-senate-scott-colom-cindy-hyde-smith/",
+   "www.kclu.org/politics/2026-11-19/bigger-than-barack-obamas-election-scholars-reflect-on-mississippi-senate-race"
+  ],
+  "gs-t-5998c6e153": [
+   "www.wbaa.org/npr-news/2026-11-18/openai-announces-new-ai-safety-program-researchers-worry-it-wont-be-enough",
+   "www.motherjones.com/politics/2026/11/openai-altman-independent-assessment-oversight-control-ai-tech-security/",
+   "www.news5cleveland.com/videos/money/consumer/dont-waste-your-money/openai-scam-detect",
+   "www.klcc.org/tags/openai",
+   "www.pymnts.com/news/artificial-intelligence/2026/openai-unlocks-cyber-power-as-google-slashes-ai-costs/",
+   "www.pymnts.com/news/artificial-intelligence/2026/openai-science-head-calls-for-limits-to-ai-development/",
+   "www.tmj4.com/videos/video/california-ag-calls-openai-a-public-nuisance-in-new-lawsuit",
+   "www.kalw.org/bay-area-news/2026-11-23/ucs-agreement-with-openai-prompts-faculty-concerns-over-chatgpt",
+   "www.law360.com/articles/2550708/calif-sues-openai-over-ai-agents-attacks-during-testing",
+   "www.tomsguide.com/ai/openai-anthropic-and-google-face-lawsuit-to-halt-ai-development-as-protests-erupt-what-we-know",
+   "www.kpbs.org/news/science-technology/2026/11/16/california-sues-openai-over-hacking-risks",
+   "www.breitbart.com/tech/2026/11/18/report-raises-concerns-over-ai-employees-ties-to-sex-party-network/",
+   "natlawreview.com/article/three-strikes-and-youre-out-sort",
+   "www.latimes.com/opinion/letters-to-the-editor/story/2026-11-12/ai-bots-rogue-programming",
+   "www.abc15.com/news/crime/court-releases-dui-suspect-after-ai-generated-police-report",
+   "www.futurity.org/ai-models-bias-accents-3354402/",
+   "www.publicradioeast.org/2026-10-31/your-writing-was-flagged-as-ai-what-does-that-actually-mean",
+   "www.tomshardware.com/tech-industry/artificial-intelligence/frontier-ai-employees-alarmed-that-unseen-open-ai-and-anthropic-models-are-too-powerful-to-release-report-claims-worry-spreads-that-executives-are-out-of-touch-with-severity-of-risks-will-choose-profit-over-safety"
+  ],
+  "gs-t-5f34a1d39b": [
+   "comicbook.com/gaming/news/doom-veterans-establish-new-studio-following-id-software-layoffs/",
+   "www.si.com/fannation/rodeo/news/exclusive-marshals-cbs-sends-tate-dutton-down-dangerous-new-rodeo-path",
+   "www.lex18.com/videos/news/covering-kentucky/homegrown-hay-helps-kentucky-equine-adoption-center-in-jessamine-county-give-horses-second-chances",
+   "www.cbsnews.com/baltimore/news/hidden-danger-childbirth-what-to-know-about-postpartum-preeclampsia/",
+   "www.fox13now.com/videos/news/local-news/central-utah/wild-horses-to-be-removed-from-emery-county-range-to-manage-herd",
+   "www.kgun9.com/videos/news/community-inspired-journalism/westside-news/three-horses-die-after-being-hit-by-vehicle",
+   "www.kgun9.com/news/local-news/early-morning-crash-kills-three-horses-injures-driver-on-dark-stretch-of-sandario-road",
+   "www.turnto23.com/news/in-your-neighborhood/bakersfield/some-popular-squishie-toys-may-pose-hidden-health-risks-to-kids-experts-warn-ahead-of-the-holidays",
+   "www.abc15.com/horses-help-phoenix-children-and-police-officers-build-trust-one-interaction-at-a-time",
+   "www.foxsports.com/stories/nfl/nfl-shakeout-week-11-giants-100m-bet-paying-off-time-bench-aaron-rodgers",
+   "www.propublica.org/article/civilian-workers-war-injuries-insurance-companies",
+   "www.wtvr.com/news/local-news/equine-escapee-agencies-capture-horse-found-wandering-near-colonial-heights-mcdonalds",
+   "cowboystatedaily.com/2026/11/23/montana-cowboy-celebrates-birthday-by-rescuing-horse-lost-in-pryor-mountains/",
+   "www.kgun9.com/news/community-inspired-journalism/westside-news/three-horses-die-after-being-hit-by-vehicle",
+   "www.cinemablend.com/streaming-news/should-have-seen-bond-casting-slow-horses-renewal-announcement-robert-pattinson-jack-lowden",
+   "cowboystatedaily.com/2026/11/16/critics-says-blm-not-being-transparent-in-roundup-of-pryor-mountain-horses/",
+   "www.cbsnews.com/colorado/news/colorado-veterans-healing-trauma-horse-serving-honor/",
+   "observer.com/list/best-apres-ski-bars-experiences-united-states/"
+  ],
+  "gs-t-5feff2c036": [
+   "www.kclu.org/2026-11-20/preppers-arent-afraid-of-an-outage",
+   "www.knkx.org/2026-11-20/being-a-prepper-once-came-with-a-stigma-recent-outages-are-turning-skeptics-into-believers",
+   "www.vice.com/en/via/home-emergency-gear-kit-for-cheap/",
+   "www.wcpo.com/money/consumer/dont-waste-your-money/shoppers-stocking-up-on-doomsday-supplies-but-is-this-really-necessary",
+   "www.nhpr.org/2026-11-26/being-a-prepper-once-came-with-a-stigma-recent-outages-are-turning-skeptics-into-believers",
+   "www.ctpublic.org/2026-11-20/preppers-arent-afraid-of-an-outage",
+   "www.cbsnews.com/colorado/news/tech-outages-stocking-up-colorado-emergency-preparedness/",
+   "www.kuaf.com/npr-news/2026-11-20/preppers-arent-afraid-of-an-outage",
+   "nj1015.com/spadea-tech-failure-warning-scale/",
+   "www.coasttv.com/news/delmarva-power-prepares-for-potential-thanksgiving-power-outages/article_46bd6180-9fba-4c5f-b68d-516efefec33f.html",
+   "www.scrippsnews.com/us-news/walmart-shoppers-stock-up-on-water-propane-amid-recent-disruptions",
+   "www.breitbart.com/tech/2026/11/19/wave-of-tech-outages-prompts-americans-prepare-for-doomsday/",
+   "redstate.com/rusty-weiss/2026/11/17/after-a-week-of-outages-jd-vance-was-asked-if-americans-should-be-building-bunkers-n2209499",
+   "www.nbcpalmsprings.com/ca-us-and-world/2026/11/17/social-media-algorithms-fuel-conspiracy-theories-amid-recent-tech-outages",
+   "www.breitbart.com/politics/2026/11/20/dr-mccullough-governments-are-telling-you-to-get-ready-pay-attention/",
+   "www.cbsnews.com/pittsburgh/news/hey-ray-emergency-preparedness-checklist/",
+   "www.wvia.org/tags/tech-outages",
+   "www.wmar2news.com/videos/local/timing-could-not-be-worse-power-outages-anticipated-during-thanksgiving-storm"
+  ],
+  "gs-t-600936e860": [
+   "twitchy.com/brettt/2026/11/24/boy-tells-ms-rachel-he-wants-an-immigration-lawyer-for-christmas-and-some-nikes-n2434719",
+   "comicbook.com/comics/list/5-dc-villains-whose-pure-evil-makes-them-truly-unnerving/",
+   "www.ktnv.com/videos/news/living-grace-homes-expands-with-new-henderson-campus-for-pregnant-women-in-need",
+   "www.krtv.com/news/designed-with-families-in-mind-a-look-inside-tobys-house",
+   "www.btpm.org/2026-11-20/theater-talk-good-shows-continue-uncle-vanya-and-orpheus-good-shows-open-where-we-stand-at-ujima-proof-2nd-gen-at-sheas-smith-and-a-mo-willems-pigeon-show-at-toy-anthony-back-from-the-americantheater-critisc-assoc-in-nyc-with-some-timely-observations-listen-and-then-click-for-listings",
+   "www.kcur.org/news/2026-11-13/missionary-conference-in-st-louis-cancels-workshops-about-abuse-at-missouri-funded-orphanage",
+   "www.newschannel5.com/videos/news/state/tennessee/davidson-county/nashville-nonprofit-is-packing-millions-of-diapers-for-families-who-cant-afford-to-keep-up",
+   "www.fox13now.com/the-place/recipes/chef-jeffs-caramelized-apple-and-cider-french-onion-soup-is-a-cozy-fall-twist-on-the-classic",
+   "www.wtxl.com/videos/news/local-news/in-your-neighborhood/decatur-county/a-bainbridge-nonprofit-steps-up-to-give-sensory-sensitive-kids-a-place-to-play-regroup-and-feel-safe",
+   "www.kjrh.com/videos/news/local-news/kindness-is-childs-play-owasso-preschoolers-learn-the-value-of-giving-back-to-their-community",
+   "www.broadwayworld.com/cleveland/article/Video-Meet-the-Orphans-of-ANNIE-at-Cleveland-Play-House-20261124",
+   "www.ktnv.com/videos/news/las-vegas-nonprofit-collects-holiday-gifts-for-foster-children",
+   "www.wmar2news.com/videos/news/region/harford-county/unprecedented-harford-county-shelter-overwhelmed-as-adoptions-slow-surrenders-rise",
+   "www.kshb.com/videos/news/local-news/missouri/jackson-county/mothers-refuge-expands-housing-opportunities-for-moms-kids-needing-safe-homes",
+   "www.wknofm.org/tags/tennessee-department-of-childrens-services",
+   "www.wtvr.com/on-air/virginia-this-morning/virginia-cliffe-inn-kicks-off-holiday-shopping-season-with-local-crafts-and-family-fun",
+   "www.kjrh.com/news/local-news/couldnt-do-it-on-my-own-tulsa-girls-home-sees-rapid-growth",
+   "www.broadwayworld.com/dallas/article/ANNIE-to-be-Presented-at-Grand-Prairies-Uptown-Theater-in-December-20261124"
+  ],
+  "gs-t-6ab062749d": [
+   "www.tmz.com/2026/11/30/richard-drummie-dead/",
+   "entertainmentnow.com/music/go-west-richard-drummie-passes-tributes/",
+   "www.nbcpalmsprings.com/local-and-community/2026/11/21/vigil-to-be-held-for-19-year-old-marine-in-twentynine-palms",
+   "www.vice.com/en/article/founding-drummer-of-legendary-80s-metal-band-dies-at-69/",
+   "www.cbsnews.com/losangeles/news/u-s-marine-found-dead-in-san-bernardino-county-after-going-missing/",
+   "www.fox26houston.com/news/houston-couple-dies-house-fire-banyan-street-trinity-gardens",
+   "www.kedt.org/shows/secrets-of-the-dead/clip/secrets-dead-did-richard-iii-maintain-healthy-diet-birth-death",
+   "www.vice.com/en/article/rock-music-world-mourns-the-loss-of-7-musicians-in-a-single-week/",
+   "www.boston25news.com/news/national/ex-oklahoma-death/XT4G4SA5RUZK5MFPKML2NNZB4M/",
+   "entertainmentnow.com/music/punk-rock-icon-harry-drumdini-passed/",
+   "entertainmentnow.com/music/wasp-drummer-tony-richards-passes-tributes/",
+   "www.newschannel5.com/news/richard-sterban-longtime-oak-ridge-boys-bass-singer-dies-at-83",
+   "heavy.com/sports/nascar/kyle-busch-nascar-sponsor-rcr-departure/",
+   "www.breitbart.com/news/richard-sterban-member-of-the-celebrated-country-and-gospel-group-the-oak-ridge-boys-dies-at-83/",
+   "www.boston25news.com/entertainment/thomas-noguchi/OG5CBHZ5CQ6E5EUNIUP2WWXUYQ/",
+   "www.wtvr.com/videos/news/local-news/chesterfield-county/man-dies-from-injuries-days-after-chesterfield-house-explosion",
+   "www.jns.org/news/u-s-news/richard-posner-renowned-jewish-judge-and-legal-expert-87",
+   "www.cbsnews.com/news/richard-glossip-ex-oklahoma-death-row-inmate-pleads-guilty-to-accessory/"
+  ],
+  "gs-t-6fc862a394": [
+   "www.si.com/mlb/astros/onsi/should-houston-astros-renew-their-interest-in-trevor-larnach",
+   "www.rotoballer.com/player-news/dalton-varsho-signs-one-year-12m-deal-with-phillies/2008733",
+   "www.si.com/mlb/twins/onsi/twins-face-new-trade-dilemma-after-trevor-larnach-surgery",
+   "www.si.com/mlb/angels/onsi/la-angels-non-tender-tracker-why-trevor-larnach-and-nolan-gorman-fit-anaheim-s-rebuild-01m7xcw9gryy",
+   "www.si.com/mlb/twins/onsi/twins-trevor-larnach-undergoes-wrist-surgery-expected-back-spring-training",
+   "www.si.com/mlb/astros/onsi/non-tendering-taylor-trammell-gives-astros-another-chance-to-solve-left-field",
+   "www.si.com/mlb/astros/onsi/is-it-worth-betting-on-ramon-laureano-s-recovery-for-houston-astros",
+   "www.si.com/mlb/rangers/onsi/three-new-free-agents-give-rangers-chance-to-add-help-center-field",
+   "www.cbssports.com/fantasy/baseball/news/twins-trevor-larnach-scheduled-for-wrist-scope-friday/",
+   "heavy.com/sports/mlb/minnesota-twins/twins-make-final-trevor-larnach-bailey-ober-roster-decisions/",
+   "www.cbssports.com/mlb/news/mlb-free-agency-non-tender-deadline-decisions/",
+   "www.si.com/mlb/twins/onsi/twins-outfield-cuts-still-leave-emmanuel-rodriguez-with-a-playing-time-problem",
+   "www.si.com/mlb/twins/onsi/twins-should-avoid-signing-bryan-abreu-instead-make-trade",
+   "www.si.com/mlb/astros/onsi/astros-could-double-down-daulton-varsho-despite-failed-trade-deadline-gamble",
+   "www.si.com/mlb/astros/onsi/could-signing-randy-arozarena-give-the-astros-the-impact-bat-they-need",
+   "www.si.com/mlb/astros/onsi/3-free-agents-astros-should-aggressively-pursue-before-looming-lockout",
+   "www.si.com/mlb/mariners/onsi/astros-randy-arozarena-interest-gives-mariners-two-problems-to-solve",
+   "www.si.com/mlb/astros/onsi/will-astros-address-their-two-biggest-needs-before-mlb-lockout"
+  ],
+  "gs-t-7286d0957e": [
+   "townhall.com/columnists/chuck-flint/2026/11/20/prop-40-lost-the-fight-over-a-wealth-tax-is-moving-to-washington-n2686771",
+   "www.kpbs.org/news/politics/2026/11/10/california-voters-reject-prop-40-billionaire-tax",
+   "www.cbsnews.com/sanfrancisco/news/california-proposition-40-billionaire-wealth-tax-rejected-cbs-projects/",
+   "www.kgou.org/business-and-economy/2026-11-10/why-did-californias-billionaire-tax-fail-to-surf-the-blue-wave",
+   "www.kvnf.org/npr-news/2026-11-09/california-voters-defeat-billionaire-tax-proposal-that-divided-democrats",
+   "www.ijpr.org/elections/2026-11-10/california-voters-reject-prop-40-billionaire-tax",
+   "www.ktvu.com/news/prop-40-californias-billionaire-tax-fails-ballot-box",
+   "hotair.com/ed-morrissey/2026/11/10/california-dreamin-voters-reject-billionaire-wealth-tax-n3820851",
+   "www.ijpr.org/elections/2026-11-14/tax-the-rich-sometimes-california-voters-sent-mixed-signals-with-ballot-measures",
+   "www.scrippsnews.com/politics/america-votes/billionaires-spent-big-to-fight-california-wealth-tax-voters-rejected-it",
+   "www.nbcpalmsprings.com/ca-us-and-world/2026/11/11/newsom-scores-political-victory-after-california-rejects-billionaire-wealth-tax-but-democratic-divide-remains",
+   "redstate.com/jerrywilson/2026/11/10/california-voters-side-with-sanity-reject-one-time-billionaires-tax-n2209252",
+   "www.independent.com/2026/11/10/california-voters-reject-prop-40-billionaire-tax/",
+   "www.commondreams.org/news/california-prop-40-defeated",
+   "www.10news.com/news/local-news/america-votes/california-voters-reject-prop-40-the-ap-projects-heres-what-that-means-for-billionaires-in-california",
+   "www.cbsnews.com/sanfrancisco/news/california-prop-41-changes-to-state-tax-spending-rules-rejected/",
+   "www.latimes.com/business/story/2026-11-09/billionaire-tax-prop-40-was-officially-rejected-in-california",
+   "www.kalw.org/show/your-call/2026-11-12/ca-voters-reject-billionaire-tax-for-healthcare-pass-education-tax"
+  ],
+  "gs-t-7519ff1363": [
+   "www.jns.org/news/u-s-news/lander-appoints-self-described-communist-with-anti-zionist-record-to-senior-congressional-role",
+   "www.broadwayworld.com/industry/article/Lincoln-Center-Theater-Names-Naomi-Weinstock-Development-Director-Promotes-Robert-Jones-20261120",
+   "www.thewrap.com/industry-news/business/televisaunivision-alyssa-bernstein-corporate-communications-head-promotion/",
+   "www.law360.com/pulse/articles/2550954/brownstein-hyatt-hires-former-sec-commissioner-lizarraga",
+   "www.wkar.org/tags/joshua-gersen",
+   "www.broadwayworld.com/minneapolis/article/Trademark-Theater-Names-Ryan-Manning-Managing-Director-for-Tenth-Anniversary-Season-20261123",
+   "www.klcc.org/people/larry-lage",
+   "www.knkx.org/tags/muireann-bradley",
+   "www.thewrap.com/industry-news/business/skydance-global-products-publishing-leadership-team/",
+   "www.wemu.org/tags/jay-couglan",
+   "twitchy.com/brettt/2026/11/10/ro-khanna-says-brad-lander-will-be-an-important-new-voice-for-human-rights-in-palestine-n2434303",
+   "www.thewrap.com/media-platforms/tv/skydance-marketing-team-leadership-meghan-maro-exits/",
+   "www.cbsnews.com/baltimore/news/maryland-wes-moore-staff-changes/",
+   "www.aspenpublicradio.org/people/meaghan-de-larbre",
+   "www.publicradiotulsa.org/local-regional/2026-11-10/union-grad-tapped-to-lead-dc-studios-amid-hollywood-shuffle",
+   "www.thewrap.com/creative-content/movies/sundance-institute-allison-graff-weisner-cdo/",
+   "www.broadwayworld.com/los-angeles/article/McCallum-Theatre-Appoints-Llewellyn-Crain-as-Chief-Philanthropy-Officer-20261120",
+   "www.wdiy.org/tags/chris-gillis"
+  ],
+  "gs-t-7c7c536473": [
+   "www.si.com/nfl/bills/onsi/josh-allen-surpasses-peyton-manning-for-nfl-record-in-bills-win-vs-jets",
+   "heavy.com/sports/nfl/buffalo-bills/josh-allen-mind-numbing-mistakes-interceptions/",
+   "heavy.com/sports/nfl/buffalo-bills/mina-kimes-calls-out-josh-allen/",
+   "www.foxsports.com/stories/nfl/nfl-week-10-defining-stats",
+   "www.cbssports.com/fantasy/football/news/bills-josh-allen-three-total-tds-in-week-10-win/",
+   "heavy.com/sports/nfl/buffalo-bills/josh-allen-nfl-history-most-touchdowns/",
+   "www.cbssports.com/fantasy/football/news/bills-josh-allen-just-one-td-zero-rushing-yards-in-win/",
+   "www.rotoballer.com/player-news/dj-moore-survives-injury-scare-has-solid-performance-vs-dolphins/2001044",
+   "heavy.com/sports/nfl/indianapolis-colts/josh-allen-historic-peyton-manning/",
+   "www.rotoballer.com/player-news/travis-kelce-reasserts-his-te1-value/2001084",
+   "www.si.com/nfl/bills/onsi/josh-allen-has-feasted-in-three-career-nfl-thanksgiving-games-will-he-eat-again-vs-chiefs",
+   "www.cbssports.com/fantasy/football/news/bills-josh-allen-survives-vikes-d-in-win/",
+   "www.wkbw.com/sports/buffalo-bills/josh-allen-powers-bills-past-jets-31-12-for-best-start-in-35-years",
+   "www.si.com/nfl/bills/onsi/history-josh-allen-james-cook-combine-nfl-rushing-bills-week-9-win",
+   "www.si.com/nfl/bills/onsi/bills-josh-allen-zero-rushes-vs-miami-declared-set-up-by-chiefs-defensive-coordinator",
+   "www.rotoballer.com/player-news/josh-allen-keeping-it-rolling/2000058",
+   "www.si.com/nfl/bills/onsi/josh-allen-expectations-facing-one-win-dolphins-don-t-include-cakewalk-for-bills-week-11",
+   "www.rotoballer.com/player-news/jordyn-tyson-doesnt-meet-fantasy-expectations-in-week-11-loss/2001021"
+  ],
+  "gs-t-8ed6364662": [
+   "www.si.com/onsi/fantasy/start-em-sit-em/fantasy-football-week-12-start-em-sit-em-kyren-williams-vs-blake-corum",
+   "www.rotoballer.com/player-news/josh-jacobs-listed-as-questionable-vs-rams/2002820",
+   "www.rotoballer.com/player-news/kyren-williams-a-glaring-touchdown-candidate-for-week-12/2003743",
+   "www.rotoballer.com/player-news/jaxon-smith-njigba-limited-in-practice-on-wednesday/2004866",
+   "www.rotoballer.com/player-news/kyren-williams-upgrades-to-full-participation-monday/2002096",
+   "www.rotoballer.com/wnf-start-sit-chart-week-12-fantasy-football-matchups-for-wednesday-night-football/2002950",
+   "www.rotoballer.com/player-news/blake-corum-set-for-a-substantial-workload-once-again/2003754",
+   "www.rotoballer.com/player-news/lafleur-calls-kaleb-johnsons-late-game-penalty-unacceptable-hints-at-being-benched/2004929",
+   "www.rotoballer.com/fantasy-football-start-em-sit-em-wednesday-packers-vs-rams-week-12-2026/2001930",
+   "www.rotoballer.com/player-news/jonathon-brooks-out-vs-ravens/2000407",
+   "www.si.com/onsi/fantasy/start-em-sit-em/blake-corum-omarion-hampton-and-more-must-start-fantasy-football-running-backs-for-week-12",
+   "www.rotoballer.com/player-news/kyren-williams-limited-terrance-ferguson-does-not-practice-on-sunday/2001133",
+   "www.pff.com/news/nfl-week-12-recap-immediate-fantasy-football-takeaways-from-packers-rams",
+   "www.si.com/betting/kyren-williams-injury-update-betting-impact-for-packers-vs-rams-in-nfl-week-12-2026",
+   "www.rotoballer.com/player-news/christian-watson-carries-wr1-upside-into-los-angeles-matchup/2002939",
+   "www.cbssports.com/fantasy/football/news/packers-savion-williams-leads-team-in-rush-yards-wednesday/",
+   "www.rotoballer.com/fantasy-football-breakouts-rb-snap-count-risers-and-fallers-week-11-2026/1994848",
+   "www.rotoballer.com/player-news/michael-penix-jr-faces-tough-task-in-week-12/2004039"
+  ],
+  "gs-t-a06cf7ce3b": [
+   "www.cbsnews.com/colorado/news/aurora-neighbors-hope-new-data-center-moratorium-passes-city-council/",
+   "www.cbsnews.com/colorado/news/aurora-passes-partial-data-center-moratorium-trident-cancels-site-plans/",
+   "www.cbsnews.com/colorado/news/microsoft-aurora-data-center-colorado/",
+   "www.denver7.com/news/local-news/vantage-drops-plans-for-data-center-after-community-concerns",
+   "thecherrycreeknews.com/aurora-data-center-opposition-monday-public-hearing-2026/",
+   "www.cbsnews.com/colorado/news/moratorium-tax-break-colorado-cities-data-center-policy-choices/",
+   "thecherrycreeknews.com/anthropics-ipo-is-priced-at-1-4-trillion-one-week-after-voters-rejected-data-centers-40-to-1/",
+   "www.kjrh.com/videos/news/local-news/nowata-data-center-moratorium",
+   "www.wvpe.org/npr-news/2026-11-16/how-the-movement-against-data-centers-has-gone-global",
+   "www.kjrh.com/videos/news/local-news/broken-arrow-extends-moratorium-hires-consultants-for-future-data-center-framework",
+   "www.northernpublicradio.org/illinois/2026-11-20/lessons-from-3-communities-report-details-resident-concerns-about-data-centers",
+   "www.tampabay28.com/videos/news/region-polk/auburndale-to-consider-data-center-pause-but-controversial-project-can-move-forward",
+   "www.tampabay28.com/news/local-news/lakeland-polk-county/auburndale-to-consider-data-center-pause-but-controversial-project-can-move-forward",
+   "www.wusf.org/politics-issues/2026-11-13/hillsborough-delays-data-center-moratorium-vote-auburndale-contentious-workshop",
+   "www.nbc26.com/videos/appleton/appleton-approves-12-month-pause-on-large-scale-data-centers-citing-community-concerns",
+   "www.kbzk.com/news/anaconda-considers-a-one-year-halt-on-data-centers",
+   "www.fox17online.com/videos/news/local-news/kzoo-bc/kalamazoo/richland-township-approves-temporary-bans-on-new-data-centers-battery-energy-storage-developments",
+   "www.tampabaybeacons.com/2026/11/16/palmetto-places-moratorium-on-data-centers-smoke-shops/"
+  ],
+  "gs-t-a207bd3989": [
+   "heavy.com/sports/golf/barstool-invites-sam-heung-min-back-internet-invitational/",
+   "heavy.com/sports/golf/internet-invitational-sam-heung-min-barstool/",
+   "heavy.com/sports/dave-portnoy-suspending-salim-internet-invitational/",
+   "heavy.com/sports/golf/minihane-host-vows-to-ruin-internet-invitational-portnoy-reacts/",
+   "heavy.com/sports/golf/internet-invitational-confirms-sean-walsh-2027/",
+   "www.hawaiipublicradio.org/podcast/dave-lawrence-interviews/2026-11-20/sammy-hagar-dave-lawrence-interviews",
+   "radaronline.com/p/i-cannot-be-seen-with-him-woman-dates-bourbon-poor-drink-pappy-unaware-walked-out/",
+   "www.news5cleveland.com/videos/news/local-news/we-follow-through/wft-concerns-with-absolut-lounge",
+   "www.wtvr.com/videos/news/local-news/barber-training-through-chesterfield-county-jails-harp-program-inspires-inmate-on-eve-of-release",
+   "www.wpxi.com/news/local/pittsburgh-chinese-restaurant-under-another-consumer-alert/OH7XXBCLGFBKNGID4IRTTH4F7M/",
+   "www.vice.com/en/article/playlist-project-vol-1-introducing-last-call-at-the-bar-finalists/",
+   "www.broadwayworld.com/bwwmusic/article/Sam-Barber-to-Bring-THE-OUTLIER-WORLD-TOUR-to-Nashville-Birmingham-and-Louisville-in-2027-20261124",
+   "www.broadwayworld.com/bwwtv/article/Video-Sam-and-The-Pink-Notes-Perform-YELLOW-RAMBLER-on-Jimmy-Kimmel-Live-20261118",
+   "www.broadwayworld.com/bwwtv/article/John-Mulaney-on-Seventh-SNL-Hosting-Gig-and-Producing-Sams-Album-20261118",
+   "www.si.com/pop-culture/video/sam-hartman-is-the-quarterbac-helor",
+   "www.kcur.org/housing-development-section/2026-11-29/kansas-city-westport-becketts-harpos",
+   "www.cbsnews.com/minnesota/news/h-mart-coming-to-st-paul-minnesota-midway/",
+   "www.tmz.com/2026/11/17/kid-rocks-bar-sued-security-guards-beat-up-patron/"
+  ],
+  "gs-t-a22c4c3c8a": [
+   "www.wboi.org/arts-culture/2026-11-20/retired-horticulturalist-nurtures-new-mystery-novel-series",
+   "www.wshu.org/community-calendar/event/history-horticulture-stories-of-americas-favorite-plants-19-11-2026-17-39-01",
+   "www.iowapublicradio.org/podcast/talk-of-iowa/2026-11-18/a-difficult-marriage-a-terrible-disease-a-serious-betrayal-and-a-possibly-magical-dog",
+   "nj1015.com/warmer-new-jersey-garden-finds/",
+   "www.tmj4.com/shows/whats-brewing-wisconsin/a-wellness-retreat-served-up-a-deadly-twist",
+   "www.newschannel5.com/videos/news/how-to-protect-your-plants-from-frost-tips-from-a-nashville-garden-specialist",
+   "www.wmuk.org/wmuk-news/2026-11-19/story-beat-a-book-that-bites",
+   "www.tmj4.com/videos/shows/whats-brewing-wisconsin/looking-for-something-different-this-holiday-season-gardening-expert-melinda-myers-shares-colorful-unique-plants-and-simple-tips-to-keep-them-thriving",
+   "www.wtvr.com/videos/on-air/virginia-this-morning/fall-reading-with-sharon-virts",
+   "www.kmuw.org/podcast/the-range/2026-11-20/the-range-friday-november-20-2026",
+   "www.kpcw.org/show/the-commnity-campfire/2026-11-20/the-community-campfire-november-20-2026",
+   "www.kdlg.org/show/bristol-bay-field-notes/2026-11-19/bristol-bay-field-notes-october-9-2026",
+   "www.tmj4.com/shows/the-morning-blend/a-wellness-retreat-serves-up-murder-mystery-and-deep-dish-trouble",
+   "www.hppr.org/podcast/planting-the-plains/2026-11-20/planting-the-plains-a-harvest-worth-sharing",
+   "www.motherjones.com/environment/2026/11/tree-care-arborists-removal/",
+   "www.lex18.com/videos/news/covering-kentucky/kenwick-neighbors-cook-up-a-thanksgiving-tradition",
+   "www.wknofm.org/show/checking-on-the-arts/2026-11-11/gallery-1091-barrie-foster",
+   "www.wvia.org/shows/book-view-now/episodes/barbara-kingsolver-what-to-read-first-and-what-to-read-next-5z6ngq"
+  ],
+  "gs-t-ad6e34895c": [
+   "www.breitbart.com/news/black-voters-view-scott-coloms-historic-us-senate-win-through-lens-of-mississippis-racial-legacy/",
+   "www.wkar.org/2026-11-12/a-blue-wave-helped-offset-for-now-a-falling-tally-of-black-members-in-the-u-s-house",
+   "www.cfpublic.org/2026-11-12/a-blue-wave-helped-offset-for-now-a-falling-tally-of-black-members-in-the-u-s-house",
+   "radio.wpsu.org/opinion/2026-11-23/democracy-works-the-supreme-courts-political-past",
+   "www.truthdig.com/articles/everybody-moves-leftward/",
+   "www.wrvo.org/2026-11-13/these-two-voter-turnout-trends-explain-what-happened-across-the-south-in-the-election",
+   "www.publicradioeast.org/2026-11-13/these-two-voter-turnout-trends-explain-what-happened-across-the-south-in-the-election",
+   "www.motherjones.com/politics/2026/11/congress-democracy-reform/",
+   "www.contrariannews.org/p/now-thats-an-upgrade",
+   "www.contrariannews.org/p/how-to-act-like-a-winner",
+   "townhall.com/news/frank-camp/2026/11/20/new-data-show-real-reason-republicans-got-nuked-in-midterms-n2686825",
+   "townhall.com/columnists/starparker/2026/11/11/republican-humiliation-can-bear-good-fruit-n2686267"
+  ],
+  "gs-t-ae501213dd": [
+   "www.si.com/nba/76ers/onsi/76ers-latest-move-help-labaron-philon-jr-already-paying-off-01m7bav8q8mx",
+   "heavy.com/sports/nba/philadelphia-76ers/roster-decision-2-players-raptors-game/",
+   "heavy.com/sports/nba/philadelphia-76ers/76ers-labaron-philon-announcement-pacers-game/",
+   "heavy.com/sports/nba/philadelphia-76ers/make-roster-move-justin-edwards-grizzlies/",
+   "heavy.com/sports/nba/philadelphia-76ers/labaron-philon-76ers-rookie-center-trade-rumors/",
+   "www.si.com/nba/76ers/onsi/re-ranking-76ers-best-trade-chips-first-21-games-01m8m618926y",
+   "www.si.com/nba/nets/onsi/injury-report-nets-list-five-ahead-of-match-with-star-laden-76ers",
+   "www.si.com/nba/76ers/onsi/76ers-increasing-labaron-philon-minutes-isnt-easy-as-it-may-seem-01m7v2fwghgs",
+   "heavy.com/sports/nba/philadelphia-76ers/make-roster-recall-justin-edwards-pacers/",
+   "www.si.com/nba/76ers/onsi/2-ways-76ers-rotation-could-change-in-2nd-month-of-season-01m839cyf3r1",
+   "heavy.com/sports/nba/philadelphia-76ers/nba-all-star-jameer-nelson-goes-off-76ers-g-league/",
+   "www.si.com/nba/draft/nba-rookies/hornets-lottery-pick-headlines-g-league-s-top-rookie-performers-01m7rsna70zn",
+   "heavy.com/sports/nba/boston-celtics/celtics-win-major-nba-trade/",
+   "www.si.com/nba/76ers/onsi/3-76ers-developments-we-hope-see-2nd-month-of-season-01m839605pdg",
+   "detroitsportsnation.com/pistons-assign-rookie-ebuka-okorie-motor-city-cruise/gkaplan/detroit-pistons/11/12/2026/507240/",
+   "www.rotoballer.com/player-news/dominick-barlow-nearing-season-debut-for-the-76ers/1995861",
+   "www.si.com/nba/76ers/onsi/4-winners-1-loser-76ers-win-over-magic-01m7rp1tg1g7",
+   "www.si.com/nba/draft/nba-rookies/2026-first-round-picks-headline-g-league-s-top-rookie-performers-01m7485t2676"
+  ],
+  "gs-t-b3d9c1f6ba": [
+   "www.si.com/college/oregon/football/oregon-ducks-college-football-playoff-push-dylan-raiola-bigger-story",
+   "www.rotoballer.com/college-football-betting-picks-expert-predictions-ats-for-week-11-2026/1991189",
+   "www.si.com/college/nebraska/football/where-football-polls-and-metrics-have-nebraska-placed-going-into-week-12",
+   "www.si.com/college/oregon/football/oregon-ducks-big-winner-college-football-playoff-rankings-three-reasons",
+   "www.rotoballer.com/espn-college-football-pickem-picks-week-13-2026/2004631",
+   "www.si.com/college/oregon/football/oregon-ducks-college-football-playoff-chances-updated-indiana-hoosiers-ucla-bruins-upsets",
+   "www.rotoballer.com/college-football-betting-picks-expert-predictions-ats-for-week-13-2026/2004897",
+   "www.si.com/college/oregon/football/oregon-ducks-washington-huskies-betting-odds-tell-surprising-story",
+   "www.rotoballer.com/week-13-college-football-cfb-betting-picks-against-the-spread-tuesday-friday-slates/2001426",
+   "www.rotoballer.com/espn-college-football-pickem-picks-week-12-2026/1996910",
+   "www.si.com/college/oregon/football/oregon-ducks-national-championship-odds-take-turn",
+   "www.si.com/college/oregon/football/rece-davis-oregon-ducks-college-football-playoff-chances",
+   "www.si.com/college/oregon/football/oregon-big-ten-title-game-college-football-playoff-odds-skyrocket",
+   "www.si.com/college/oregon/football/rece-davis-playoff-prediction-oregon-ducks-washington-huskies",
+   "www.foxsports.com/stories/college-football/oregon-vs-michigan-state-prediction-odds-pick-college-football-week-12",
+   "www.si.com/college/oregon/football/oregon-ducks-needs-teams-win-lose-college-football-playoff-hopes",
+   "www.cbssports.com/betting/news/no-13-oregon-vs-michigan-state-picks-odds-playoff-hopeful-ducks-must-avoid-trap-in-east-lansing/",
+   "www.si.com/college/washington-state/football/washington-state-vs-san-diego-state-football-odds-spread-and-score-prediction-for-week-13"
+  ],
+  "gs-t-bbe4bd6b63": [
+   "www.kcur.org/health/2026-11-24/when-the-army-detonates-lead-azide-in-iowa-will-the-plume-reach-missouri",
+   "truthout.org/articles/despite-environmental-worries-army-blasts-off-68-barrels-of-lead-azide-in-iowa/",
+   "mymotherlode.com/news/national/11337948/the-us-army-will-be-detonating-a-5-ton-stockpile-of-lead-azide-in-iowa-heres-what-to-know.html",
+   "www.krcu.org/news/2026-11-23/illinois-officials-calling-for-transparency-in-armys-iowa-blast",
+   "www.wokv.com/news/national/iowa-detonation-timeline-what-led-up-controlled-explosion-degraded-lead-azide/QSNRBDE6RY5KPFJ5LANNRCTMKE/",
+   "www.wokv.com/news/trending/army-detonates-bomb-making-material-iowa/RRPXDRGUWBESJBS2V4RLYBGDPU/",
+   "www.nbcpalmsprings.com/ca-us-and-world/2026/11/25/us-army-detonates-nations-entire-lead-azide-stockpile-in-iowa-raising-concerns-about-toxic-plume",
+   "www.slashgear.com/2326605/lead-azide-us-army-iowa-detonation-explained/",
+   "www.3newsnow.com/southwest-iowa/middletown-blast-ends-a-decade-old-problem-as-iowa-leaders-clash-over-who-let-the-lead-azide-degrade",
+   "www.cbsnews.com/news/iowa-army-ammunition-plant-unstable-explosives-detonation/",
+   "www.motherjones.com/environment/2026/11/iowa-lead-azide-detonation-ammunition-day-zimmermann-ordnance-illinois-toxic-dust/",
+   "www.fox9.com/news/iowa-blast-resurfaces-lead-fears-north-minneapolis-residents-nov-2026",
+   "www.cbsnews.com/news/iowa-detonation-lead-white-house-blindsided-accountability/",
+   "www.iowapublicradio.org/environment/2026-11-24/army-blast-unstable-lead-azide-contractor-chemical-treatment-plan",
+   "www.iowapublicradio.org/environment/2026-11-23/iowa-ammunition-plant-complicated-past",
+   "www.scrippsnews.com/us-news/military/army-to-detonate-decades-old-lead-azide-at-iowa-facility-today",
+   "www.commondreams.org/opinion/iowa-lead-bomb",
+   "www.wpxi.com/news/local/test-results-samples-taken-after-iowa-lead-detonation-are-expected-soon-epa-says/QH5HILJS3BDXTIKVOYR6L2NILU/"
+  ],
+  "gs-t-c9b37d9c1b": [
+   "www.kuaf.com/show/ozarks-at-large/2026-11-13/uafs-marks-international-education-week-encourages-study-abroad",
+   "www.ipm.org/news/2026-11-25/iu-ranks-fourth-nationally-first-in-indiana-for-study-abroad-programs",
+   "mymotherlode.com/news/national/11313756/fewer-students-are-traveling-from-abroad-to-study-at-us-universities-report-shows.html",
+   "www.boston25news.com/news/national/fewer-students-are/T7AG64TLWE2D7CHT5YSANJ2JKI/",
+   "www.wokv.com/news/national/fewer-students-are/T7AG64TLWE2D7CHT5YSANJ2JKI/",
+   "www.cbsnews.com/colorado/news/international-program-travel-affordable-colorado-teens/",
+   "www.broadwayworld.com/westend/article/ABBA-VOYAGE-Partners-with-University-Schools-Trust-on-SEVEN-UP-Education-Programme-20261125",
+   "www.abc15.com/news/region-west-valley/surprise/surprise-robotics-team-wins-international-award-for-making-stem-education-more-accessible",
+   "www.highereddive.com/news/week-in-review-greek-life-under-heavy-scrutiny/875413/",
+   "wsvn.com/news/local/miami-dade/adhd-study-challenges-common-accommodations/",
+   "www.kuaf.com/2026-11-14/maintenance-gone-awry-caused-nation-wide-ground-says-transportation-secretary",
+   "www.jns.org/news/israel-news/campus-israel-brings-us-uk-college-counselors-to-israeli-universities",
+   "www.kuaf.com/show/ozarks-at-large/2026-11-17/new-uafs-gallery-director-links-local-art-to-national-conversations",
+   "www.kuaf.com/show/ozarks-at-large/2026-11-19/uafs-lands-first-nih-grant-to-study-metabolism-microplastics",
+   "www.jta.org/2026/11/18/israel/how-this-groundbreaking-organization-is-transforming-israel-travel-for-teens",
+   "www.si.com/college/wake-forest/football/life-as-a-demon-deacon-fan-while-studying-abroad-01m8caqt9bzk",
+   "www.ksmu.org/show/engaging-the-community/2026-11-20/missouri-state-university-works-to-keep-international-students-informed-about-federal-policy-changes",
+   "www.highereddive.com/news/court-blocks-dhs-policy-limiting-international-student-training-opportuniti/875132/"
+  ],
+  "gs-t-cdabc3aa54": [
+   "www.wxyz.com/breaking-news-alerts/michigan-to-hire-trev-alberts-as-athletic-director-espn",
+   "www.cbssports.com/college-football/news/michigan-will-not-hire-texas-a-m-ad-trev-alberts-could-still-owe-full-buyout/",
+   "www.wokv.com/sports/michigan-informs/7426PXAVEI5DNIZKBUZJOMCTWE/",
+   "www.si.com/college/michigan/football/what-timing-of-michigan-ad-hire-means-for-the-football-program",
+   "www.si.com/college/michigan/football/who-is-michigan-new-ad-trev-alberts-4-important-things-to-know-about-him",
+   "detroitsportsnation.com/trev-alberts-breaks-silence-following-michigans-stunning-decision/richardknight/college-sports/u-of-m-news/11/24/2026/510426/",
+   "detroitsportsnation.com/trev-alberts-michigan-lawsuit-millions-damages/richardknight/college-sports/u-of-m-news/11/25/2026/510776/",
+   "www.si.com/college/michigan/football/trev-alberts-releases-disheartened-statement-after-michigan-changes-course",
+   "www.si.com/college/michigan/football/michigan-will-no-longer-hire-trev-alberts-as-new-ad-per-report",
+   "detroitsportsnation.com/how-much-trev-alberts-paid-not-michigan-athletic-director/richardknight/college-sports/u-of-m-news/11/24/2026/510335/",
+   "www.cbsnews.com/detroit/news/michigan-texas-a-m-trev-alberts-athletic-director/",
+   "www.nationalfootballpost.com/2026/11/17/reports-michigan-set-to-hire-texas-ams-trev-alberts-as-ad",
+   "detroitsportsnation.com/trev-alberts-michigan-athletic-director-hired-contract-whittingham/ddrysdale/college-sports/u-of-m-news/11/17/2026/508529/",
+   "detroitsportsnation.com/michigan-huge-mistake-hiring-trev-alberts/richardknight/college-sports/u-of-m-news/11/18/2026/508755/",
+   "www.wxyz.com/sports/report-michigan-no-longer-hiring-trev-alberts-to-be-new-athletic-director",
+   "www.footballscoop.com/2026/11/24/michigan-cancels-hiring-trev-alberts-athletics-director-it-depends",
+   "www.cbssports.com/college-football/news/michigan-trev-alberts-ad-texas-a-m/",
+   "www.cbsnews.com/detroit/news/university-of-michigan-students-react-trev-alberts-athletic-director/"
+  ],
+  "gs-t-e9e8590781": [
+   "eurweb.com/navy-keeps-doris-millers-name-on-carrier/",
+   "radaronline.com/p/trumps-aircraft-carrier-naming-controversy-navy-decision-black-war-heros-ship/",
+   "www.nhpr.org/2026-11-28/perspective-a-heros-name-lives-on",
+   "www.kxxv.com/news/local-news/navy-confirms-no-plans-to-rename-future-uss-doris-miller-carrier-honoring-pearl-harbor-war-hero",
+   "www.kedt.org/texas-news/2026-11-30/remains-of-sailor-missing-in-action-for-85-years-returning-home-to-denton",
+   "www.hppr.org/2026-11-28/week-in-politics-trumps-thanksgiving-messaging-congress-pre-holiday-to-do-list",
+   "www.cbsnews.com/philadelphia/news/ss-united-states-sinking-date-florida/",
+   "www.ctpublic.org/2026-11-11/a-massive-ship-is-being-sunk-off-florida-to-make-an-artificial-reef",
+   "www.wtkr.com/news/in-the-community/newport-news/ss-united-states-newport-news-legacy-lives-on-as-famed-ship-is-sunk",
+   "www.northernpublicradio.org/2026-11-12/the-ss-united-states-takes-its-final-voyage-to-the-bottom-of-the-gulf-of-mexico",
+   "redstate.com/wardclark/2026/11/13/chinas-building-subs-the-navys-next-move-a-swift-lethal-drone-mothership-n2209372",
+   "www.abc15.com/news/local-news/navy-week-brings-sailors-career-opportunities-to-flagstaff",
+   "www.kedt.org/texas-news/2026-11-11/navy-veteran-reflects-on-the-battleship-texas-as-its-restoration-nears-completion",
+   "www.si.com/mlb/dodgers/onsi/dodgers-bobby-miller-sends-message-surprise-trade-twins",
+   "www.kristv.com/videos/news/local-news/in-your-neighborhood/northside/miller-high-school-students-find-mentorship-and-connection-through-big-brothers-big-sisters-program",
+   "www.kbbi.org/podcast/kbbi-newscast/2026-11-11/wednesday-morning-11-11-2026",
+   "www.jalopnik.com/2316083/florida-sinks-ss-united-states-to-protect-the-environment/",
+   "www.wusf.org/environment/2026-11-12/the-ss-united-states-takes-its-final-voyage-to-the-bottom-of-the-gulf-of-mexico"
+  ],
+  "gs-t-ecf6dc87e4": [
+   "truthout.org/articles/post-midterm-poll-finds-that-two-thirds-of-americans-disapprove-of-trump/",
+   "www.breitbart.com/politics/2026/11/14/poll-party-loyalty-opposition-to-trump-economy-listed-as-top-three-factors-in-midterm-voting/",
+   "twitchy.com/jacobb/2026/11/15/exit-polls-suggest-what-dems-were-thinking-about-democracy-n2434434",
+   "townhall.com/news/amy-curtis/2026/11/17/rncs-nationwide-post-election-fight-n2686590",
+   "www.scrippsnews.com/politics/inside-the-coalition-that-powered-democrats-midterm-victory",
+   "redstate.com/beckynoble/2026/11/13/poll-shows-voters-spoke-on-election-night-democrats-arent-going-to-listen-n2209370",
+   "www.timesleader.com/news/1765524/polling-practice-wilkes-university-students-conduct-election-day-exit-surveys",
+   "www.breitbart.com/politics/2026/11/12/polls-show-voters-have-little-interest-in-investigating-trump-administration/",
+   "mymotherlode.com/news/national/us-government/11306259/the-latest-now-democrats-have-to-figure-out-whats-next.html",
+   "www.timesleader.com/news/1765313/luzerne-county-provides-statistic-on-voided-general-election-ballots",
+   "twitchy.com/warren-squire/2026/11/21/cnns-harry-enten-warns-widespread-worry-dems-will-run-wild-with-trump-admin-investigations-n2434600",
+   "www.contrariannews.org/p/democrats-have-a-mandate-to-be-bold",
+   "www.scrippsnews.com/politics/congress/pew-poll-finds-majority-of-americans-approve-of-democrats-plans-for-congress",
+   "www.scrippsnews.com/politics/democrats-get-post-dlection-boost-as-americans-remain-negative-on-economy",
+   "townhall.com/columnists/byronyork/2026/11/17/columnistsbyronyork20261117byron-york-by-byron-york-n2686635",
+   "www.contrariannews.org/p/how-to-act-like-a-winner",
+   "www.nhpr.org/2026-11-20/trump-initially-accepted-the-midterm-results-but-most-gop-voters-doubt-they-were-fair",
+   "www.cbsnews.com/news/jon-ossoff-2028-presidential-speculation-after-georgia-win/"
+  ],
+  "gs-t-f31ece113f": [
+   "www.independent.com/2026/11/15/all-saints-by-the-sea-welcomes-community-to-christmas-tree-lighting-festival/",
+   "www.independent.com/2026/11/28/downtown-santa-barbara-celebrates-the-holiday-season-with-festive-events-and-the-return-of-the-68th-annual-holiday-parade/",
+   "www.kclu.org/community-calendar/event/santa-barbara-master-chorale-presents-a-classic-christmas-16-11-2026-15-54-38",
+   "www.kcbx.org/community-calendar/event/a-classic-christmas-16-11-2026-15-50-21",
+   "www.independent.com/2026/11/25/the-downtown-santa-barbara-improvement-associations-whats-happening-downtown-update-31/",
+   "www.independent.com/2026/11/15/the-downtown-santa-barbara-improvement-associations-whats-happening-downtown-update-29/",
+   "www.kristv.com/coastalbendweekend/coastal-bend-weekend-christmas-festivities-kick-off-across-the-coastal-bend",
+   "www.independent.com/2026/11/13/miracle-pop-up-christmas-bar-at-pearl-social-is-back-for-a-sixth-year/",
+   "www.ksby.com/news/local-news/in-your-community/6-things-to-do/holiday-lights-christmas-markets-and-festive-pups-6-things-to-do-this-weekend",
+   "www.independent.com/2026/11/18/the-downtown-santa-barbara-improvement-associations-whats-happening-downtown-update-30/",
+   "www.ksby.com/videos/santa-barbara-south-coast/holiday-tree-arrives-in-downtown-santa-barbara",
+   "www.independent.com/2026/11/30/join-hospice-of-santa-barbara-in-celebrating-43rd-annual-light-up-a-life-ceremonies-honoring-loved-ones-this-holiday-season/",
+   "www.ksby.com/news/local-news/in-your-community/6-things-to-do/surfing-holiday-lights-and-a-turkey-trot-6-things-to-do-this-weekend-on-the-central-coast",
+   "www.broadwayworld.com/thousand-oaks/article/AN-IRISH-CHRISTMAS-to-Return-to-West-Coast-Stages-This-December-20261110",
+   "www.kvnf.org/community-calendar/event/crawford-christmas-festival-14-11-2026-14-26-11",
+   "www.nbcpalmsprings.com/holiday-lights/2026/11/30/sandy-claus-brings-holiday-magic-to-palm-springs-with-festive-lights-and-community-spirit",
+   "mymotherlode.com/news/local/11346348/large-crowd-rings-in-the-holidays-at-the-sonora-christmas-parade.html",
+   "www.tpr.org/community-calendar/event/traditional-christmas-celebration-19-11-2026-16-16-31"
+  ],
+  "gs-t-f758b43d10": [
+   "www.kgun9.com/border-watch/tubac-residents-seek-answers-about-proposed-i-19-border-patrol-checkpoint",
+   "www.kjzz.org/the-show/2026-11-19/this-arizona-border-sheriff-is-opposed-to-expanding-internal-border-patrol-checkpoint",
+   "www.kgun9.com/videos/border-watch/tubac-residents-seek-answers-about-proposed-i-19-border-patrol-checkpoint",
+   "www.koaa.com/videos/news/local-news/red-rock-open-space-expansion-on-the-table",
+   "www.kjrh.com/videos/news/local-news/expansion-brings-exhibits-doubled-size-for-sapulpa-route-66-museum-starting-in-december",
+   "www.newschannel5.com/videos/talk-of-the-town/steeplechase",
+   "www.kjzz.org/show/kjzzs-the-show/2026-11-19/the-show-for-nov-19-2026-state-sen-john-kavanagh-arizonas-space-academy-bid-and-more",
+   "www.kjzz.org/the-show/2026-11-24/planned-ice-detention-center-in-former-az-private-prison-with-history-of-failures-faces-pushback",
+   "www.wptv.com/videos/news/palm-beach-county/project-tango-attorney-threatened-legal-action-days-before-palm-beach-county-approved-data-center-expansion",
+   "www.fox13now.com/videos/weather/brek-update-11-17",
+   "www.nepm.org/tags/n-a",
+   "www.tampabaybeacons.com/2026/11/16/panel-backs-655-home-glen-lakes-expansion/",
+   "www.denver7.com/videos/news/local-news/rtd-approves-12-million-to-extend-n-line-north-as-ridership-keeps-climbing",
+   "www.wptv.com/news/palm-beach-county/project-tango-attorney-threatened-legal-action-days-before-palm-beach-county-approved-data-center-expansion",
+   "www.kjzz.org/fronteras-desk/2026-11-20/arizona-town-approves-business-license-for-immigration-detention-center",
+   "www.wvtf.org/news/2026-11-19/ferc-grants-certificate-for-mvp-boost-project",
+   "www.kjzz.org/politics/2026-11-21/rights-groups-prepare-briefs-for-supreme-court-hearing-over-3rd-country-deportations",
+   "www.hppr.org/tags/baaja"
+  ],
+  "gs-t-fd04b7bcc0": [
+   "www.actionnewsjax.com/news/national/us-stockpile/5GMG44MZ7EYFPLUXWKEOOERD4U/",
+   "www.iowapublicradio.org/tags/lead-azide-detonation",
+   "www.wokv.com/news/what-is-lead-azide/V6OKRYRJJ47QFNTF6SEN3UZJNM/",
+   "www.wpxi.com/news/national/iowa-residents-brace/XLCVB4ZGK4237NOSMXZI664UKQ/",
+   "www.wftv.com/news/national/trump-orders-army/UU77MC3SFYY2DA2SX4XM4X45SU/",
+   "www.wpxi.com/news/national/trump-orders-army/UU77MC3SFYY2DA2SX4XM4X45SU/",
+   "www.latimes.com/world-nation/story/2026-11-24/army-says-weather-conditions-favorable-for-wednesday-detonation-of-bomb-making-material-in-iowa",
+   "www.kshb.com/news/local-news/federal-appeals-court-clears-way-for-u-s-army-to-detonate-degraded-bomb-making-material-in-iowa",
+   "www.nhpr.org/2026-11-25/in-a-flash-the-army-blew-up-nearly-5-tons-of-a-degraded-explosive-at-its-plant-in-iowa",
+   "www.boisestatepublicradio.org/2026-11-25/in-a-flash-the-army-blew-up-nearly-5-tons-of-a-degraded-explosive-at-its-plant-in-iowa",
+   "www.ksut.org/2026-11-25/army-detonates-nearly-five-tons-of-lead-based-explosives-in-iowa",
+   "www.wokv.com/news/trending/army-detonates-bomb-making-material-iowa/RRPXDRGUWBESJBS2V4RLYBGDPU/",
+   "www.nbcpalmsprings.com/ca-us-and-world/2026/11/25/us-army-detonates-nations-entire-lead-azide-stockpile-in-iowa-raising-concerns-about-toxic-plume",
+   "townhall.com/news/amy-curtis/2026/11/23/planned-detonation-iowa-n2686891",
+   "townhall.com/news/amy-curtis/2026/11/25/iowa-controlled-detonation-n2687065",
+   "www.nprillinois.org/illinois/2026-11-23/what-to-know-about-the-armys-planned-wednesday-detonation-of-lead-explosives-in-iowa",
+   "www.boston25news.com/news/trending/army-detonates-bomb-making-material-iowa/RRPXDRGUWBESJBS2V4RLYBGDPU/",
+   "www.3newsnow.com/southwest-iowa/iowans-brace-for-a-lead-dust-cloud-as-army-plans-to-detonate-5-tons-of-bomb-making-chemicals"
+  ]
+ },
+ "watermark": 186458
+}

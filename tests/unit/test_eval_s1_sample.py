@@ -114,3 +114,15 @@ def test_a_part_whose_row_count_differs_from_its_entry_is_refused(tmp_path: Path
     out.write_text(json.dumps(header) + "\n", encoding="utf-8")
     with pytest.raises(ValueError, match="20 rows, the header says 19"):
         s1.read_manifest(out)
+
+
+def test_draw_takes_gs_k_and_gs_m_and_writes_each_to_its_own_default() -> None:
+    from es_eval import commands
+
+    parser = cli._parser()
+    for set_name in ("gs-k", "gs-m"):
+        parsed = parser.parse_args(["draw", set_name, "--dsn", "x", "--seed", "1"])
+        assert (parsed.set, parsed.out) == (set_name, None)
+    assert commands.draw_out("gs-k", None) == commands.REPO / "eval" / "golden" / "gs-k.jsonl"
+    assert commands.draw_out("gs-m", None) == commands.REPO / "eval" / "reports" / "m1.9-gs-m-seeds.json"
+    assert commands.draw_out("gs-m", Path("elsewhere/x.json")) == Path("elsewhere/x.json")

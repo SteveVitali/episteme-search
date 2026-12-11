@@ -127,12 +127,17 @@ def _add_run_commands(commands: Any) -> None:
     drafted.add_argument("--out", type=Path, default=REPO / "eval" / "golden" / "drafts" / "gs-t.jsonl")
     drafted.add_argument("--report", type=Path, default=REPO / "eval" / "reports" / "m1.9-drafting-gs-t.json")
 
-    drawn = commands.add_parser("draw", help="GS-K's known items by construction from S1 (no vendor call; M1.9)")
-    drawn.add_argument("set", choices=["gs-k"])
+    drawn = commands.add_parser("draw", help="GS-K's known items, or GS-M's seeds, from S1 (no vendor call; M1.9)")
+    drawn.add_argument("set", choices=["gs-k", "gs-m"])
     drawn.add_argument("--dsn", required=True)
     drawn.add_argument("--manifest", type=Path, default=MANIFEST)
     drawn.add_argument("--seed", required=True, type=int)
-    drawn.add_argument("--out", type=Path, default=REPO / "eval" / "golden" / "gs-k.jsonl")
+    drawn.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="default: eval/golden/gs-k.jsonl, or the seeds record eval/reports/m1.9-gs-m-seeds.json",
+    )
 
     deep = commands.add_parser("draft-deep", help="GS-T's deep-detail top-up drafts by Luna (paid; M1.9, ADR-034)")
     deep.add_argument("set", choices=["gs-t"])
@@ -665,8 +670,20 @@ def _slice(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no cover 
     return 0
 
 
+DRAW_OUT = {"gs-k": REPO / "eval" / "golden" / "gs-k.jsonl", "gs-m": REPO / "eval" / "reports" / "m1.9-gs-m-seeds.json"}
+
+
+def draw_out(set_name: str, out: Path | None) -> Path:
+    """``es-eval draw``'s output: ``--out`` when given, else GS-K's golden file or GS-M's seeds record (ADR-035)."""
+    return out or DRAW_OUT[set_name]
+
+
 def _draw(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- reads S1: M1.9's run
-    """``es-eval draw gs-k``: 400 anchors drawn at S1's watermark (the manifest's), labelled by construction."""
+    """``es-eval draw gs-k``: 400 anchors drawn at S1's watermark (the manifest's), labelled by construction.
+    ``es-eval draw gs-m``: GS-M's 30 seeds at the same watermark, a text-free record with no labels (ADR-035)."""
+    if args.set == "gs-m":
+        return _draw_gs_m(args)
+    out = draw_out(args.set, args.out)
     first_day, watermark, digest = _manifest_pins(args.manifest)
     with psycopg.connect(args.dsn) as conn:
         candidates, _ids = searcheval.anchor_candidates(conn, first_day, watermark)
@@ -675,14 +692,32 @@ def _draw(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover --
     stamp = clock.now().strftime("%Y-%m-%dT%H:%M:%SZ")
     items = searcheval.gs_k_items(drawn, groups, first_day, seed=args.seed, labelled_at=stamp)
     header = searcheval.golden_header("GS-K", "frozen", digest, first_day, labelled=False)
-    searcheval.write_golden(args.out, header, items)
-    problems = golden.validate_file(args.out)
+    searcheval.write_golden(out, header, items)
+    problems = golden.validate_file(out)
     grouped = sum(len(item["labels"]["group"]) > 1 for item in items)
     print(f"draw: {len(items)} GS-K item(s) at watermark {watermark}, {grouped} in a syndication group of two or more; "
           f"validator: {len(problems)} problem(s)")  # fmt: skip
     for problem in problems:
         print(f"draw: {problem}")
     return 1 if problems else 0
+
+
+def _draw_gs_m(args: argparse.Namespace) -> int:  # pragma: no cover -- reads S1: M1.9's run
+    first_day, watermark, digest = _manifest_pins(args.manifest)
+    with psycopg.connect(args.dsn) as conn:
+        candidates, _ids = searcheval.anchor_candidates(conn, first_day, watermark)
+    seeds = searcheval.gs_m_seeds(drafting.draw_anchors(candidates, "GS-M", seed=args.seed), first_day)
+    out = draw_out(args.set, args.out)
+    record = {"banner": golden.BANNER,
+              "banner_note": "the seeds hold no model labels; the banner is carried as AC-11 asks of every report",
+              "set": "GS-M", "snapshot": searcheval.SNAPSHOT, "manifest_sha256": digest, "watermark": watermark,
+              "seed": args.seed, "seeds": seeds, "splits": dict(Counter(str(s["split"]) for s in seeds)),
+              "scopes": dict(Counter(str(s["scope"]) for s in seeds)),
+              "labels": "none: the judged top 10 of EP-04's similar documents, at M2.1 (D-M1.9-3)"}  # fmt: skip
+    out.write_text(json.dumps(record, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"draw: {len(seeds)} GS-M seed(s) at watermark {watermark}; splits {record['splits']}; "
+          f"scopes {record['scopes']}")  # fmt: skip
+    return 0
 
 
 def _draft_deep(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- Luna: M1.9's run

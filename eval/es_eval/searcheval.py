@@ -59,6 +59,7 @@ __all__ = [
     "freeze_gs_t",
     "golden_header",
     "gs_k_items",
+    "gs_m_seeds",
     "long_anchors",
     "manifest_digest",
     "plan_deep_top_up",
@@ -457,6 +458,19 @@ def gs_k_items(
             "labelled_at": labelled_at,
         })  # fmt: skip
     return sorted(items, key=lambda item: str(item["item_id"]))
+
+
+def gs_m_seeds(drawn: Sequence[tuple[Anchor, str]], first_day: date) -> list[dict[str, Any]]:
+    """GS-M's 30 seeds (§10.7 "GS-M similar": stratified documents; ADR-035): the drawn anchors
+    (``drafting.draw_anchors``, split for reporting only) as text-free records, ordered by ``url_key``. They carry no
+    label: the labels are the judged top 10 of the similar-documents endpoint (EP-04), which M2.1 builds, so no GS-M
+    golden file exists before then (D-M1.9-3)."""
+    seeds = []
+    for anchor, split in drawn:
+        anchor_date = first_day + timedelta(days=anchor.day - 1)
+        seeds.append({"url_key": anchor.url_key, "outlet": anchor.outlet, "scope": anchor.scope,
+                      "date": anchor_date.isoformat(), "topic": anchor.topic, "split": split})  # fmt: skip
+    return sorted(seeds, key=lambda seed: str(seed["url_key"]))
 
 
 # ---- the re-pin and the draw watermark (M1.9a; ADR-031) ----------------------------------------------------------

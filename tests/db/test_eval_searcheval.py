@@ -10,6 +10,7 @@ fails on a different order, a fallback mode or a moved watermark. Synthetic text
 from __future__ import annotations
 
 import json
+from collections import Counter
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -528,3 +529,21 @@ def test_a_drawn_gs_k_set_validates_under_the_construction_labeler_half_each_mod
     assert all(item["labeler"] == golden.GS_K_LABELER and not item["provisional"] for item in items)
     assert all("text" not in item and "narrative" not in item for item in items)  # no headline is committed
     assert searcheval.gs_k_items(drawn, groups, first, seed=5, labelled_at="2026-12-09T15:00:00Z") == items
+
+
+def test_gs_m_seeds_are_thirty_stratified_text_free_records_without_labels() -> None:
+    from es_eval.drafting import draw_anchors
+
+    from tests.unit.test_eval_drafting import _candidates
+
+    first = date(2026, 11, 10)
+    drawn = draw_anchors(_candidates(), "GS-M", seed=5)
+    seeds = searcheval.gs_m_seeds(drawn, first)
+    assert len(seeds) == 30 and len({s["url_key"] for s in seeds}) == 30
+    assert Counter(s["split"] for s in seeds) == {"dev": 18, "test": 6, "reserve": 6}  # 60/20/20 of 30, for reporting
+    assert sum(s["scope"] == "local" for s in seeds) >= 9  # local at least 30% (§10.7 "Anchors")
+    assert all(set(s) == {"url_key", "outlet", "scope", "date", "topic", "split"} for s in seeds)  # no text, no label
+    by_key = {a.url_key: a for a, _s in drawn}
+    assert all(s["date"] == (first + timedelta(days=by_key[s["url_key"]].day - 1)).isoformat() for s in seeds)
+    assert [s["url_key"] for s in seeds] == sorted(by_key)
+    assert searcheval.gs_m_seeds(draw_anchors(_candidates(), "GS-M", seed=5), first) == seeds
