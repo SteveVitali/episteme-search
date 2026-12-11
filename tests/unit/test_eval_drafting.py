@@ -371,3 +371,79 @@ def test_a_run_that_fell_back_or_skipped_its_rerank_is_named() -> None:
         searchruns.fallbacks(searchruns.Runs({}, served, reranked={"hybrid_rerank": 3}), 3, shipped_rerank=False)[1:]
         == []
     )
+
+
+# ---- GS-T's growth to the derived n (M1.9 pass 6, ADR-038: sigma 0.1961 > 0.13, n = 265 against 120) -------------
+
+
+def test_growth_want_fills_each_split_to_n_shares_at_1_6_drafts_a_kept_item() -> None:
+    frozen = ["dev"] * 72 + ["test"] * 24 + ["reserve"] * 24
+    kept, drafts = drafting.growth_want(frozen, 265)
+    assert kept == {"dev": 87, "test": 29, "reserve": 29}  # 159/53/53 is 60/20/20 of 265
+    assert drafts == {"dev": 140, "test": 47, "reserve": 47}  # ceil(1.6 a kept item), split by split
+    assert drafting.growth_want(frozen, 120)[0] == {"dev": 0, "test": 0, "reserve": 0}  # n not past the set: nothing
+    with pytest.raises(ValueError, match="more dev"):
+        drafting.growth_want(frozen, 100)  # a set never shrinks
+
+
+def test_the_growth_top_up_caps_topics_at_the_grown_size() -> None:
+    """The topic cap is a share of the set's size: a grown GS-T's top-up counts it over n, not over the planned 120."""
+    candidates = [a for a in _candidates() if a.topic == "topic:t0"]  # one topic only
+    drawn = [Anchor(f"x{i}.example/1", f"x{i}.example", "local", 1, "topic:t0") for i in range(30)]  # 30 of 120
+    with pytest.raises(ValueError, match="anchors can be drawn"):
+        drafting.top_up_splits(candidates, "GS-T", seed=7, drawn=drawn, want={"dev": 1}, admit={a.url_key for a in
+                               candidates}, label="grow")  # fmt: skip
+    more = drafting.top_up_splits(candidates, "GS-T", seed=7, drawn=drawn, want={"dev": 5},
+                                  admit={a.url_key for a in candidates}, label="grow", size=265)  # fmt: skip
+    assert len(more) == 5  # 35 of 265 is under 25%
+
+
+def _frozen(n_dev: int = 18, n_test: int = 6, n_reserve: int = 6) -> list[dict[str, Any]]:
+    """A frozen set at 60/20/20, styles in §10.7's proportions per split, the minimum tags carried by every item."""
+    items: list[dict[str, Any]] = []
+    for split, n in (("dev", n_dev), ("test", n_test), ("reserve", n_reserve)):
+        styles = drafting._largest_remainder(n, golden.FAMILIES["GS-T"])
+        k = 0
+        for style, count in styles.items():
+            for _ in range(count):
+                items.append({"item_id": f"gs-t-f{split}{k:03d}", "split": split, "anchors": [f"f/{split}/{k}"],
+                              "tags": [style, *COMMON, "deep-detail", f"topic:f{k % 6}"],
+                              "anchor_scope": "local"})  # fmt: skip
+                k += 1
+    return items
+
+
+def _growth_kept(per_style: int) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    for split in ("dev", "test", "reserve"):
+        for style in ("keyword", "entity", "question", "agent"):
+            for i in range(per_style):
+                items.append({"item_id": f"gs-t-g{split}{style}{i:03d}", "split": split, "anchors": [f"g/{split}/{i}"],
+                              "tags": [f"style:{style}", *COMMON, f"topic:g{i % 9}"],
+                              "anchor_scope": "local" if i % 2 else "national"})  # fmt: skip
+    return items
+
+
+def test_the_growth_selector_tops_up_each_split_and_style_to_n_without_touching_the_frozen() -> None:
+    frozen = _frozen(72, 24, 24)
+    assert not golden.composition_problems(golden.GoldenFile({}, frozen), "GS-T")
+    chosen = drafting.select_growth(_growth_kept(60), frozen, "GS-T", 265, seed=3)
+    assert Counter(item["split"] for item in chosen) == {"dev": 87, "test": 29, "reserve": 29}
+    grown = [*frozen, *chosen]
+    assert Counter(item["split"] for item in grown) == golden.split_shares(265)
+    assert not golden.composition_problems(golden.GoldenFile({}, grown), "GS-T")
+    for split, want in golden.split_shares(265).items():  # each style at its share of the grown split
+        styles = Counter(t for item in grown if item["split"] == split for t in item["tags"] if t.startswith("style:"))
+        assert styles == drafting._largest_remainder(want, golden.FAMILIES["GS-T"])
+    assert drafting.select_growth(_growth_kept(60), frozen, "GS-T", 265, seed=3) == chosen  # seeded
+    assert not {i["item_id"] for i in chosen} & {i["item_id"] for i in frozen}
+    with pytest.raises(ValueError, match="dev items, 87 wanted"):
+        drafting.select_growth(_growth_kept(20), frozen, "GS-T", 265, seed=3)  # too few kept: draft more
+
+
+def test_the_growth_selector_names_a_topic_past_the_cap() -> None:
+    frozen = _frozen(72, 24, 24)
+    kept = [{**item, "tags": [t for t in item["tags"] if not t.startswith("topic:")] + ["topic:one"]}
+            for item in _growth_kept(60)]  # fmt: skip
+    with pytest.raises(ValueError, match="topic:one"):
+        drafting.select_growth(kept, frozen, "GS-T", 265, seed=3)  # 145 of 265 on one topic

@@ -542,3 +542,33 @@ path = "eval/golden/gs-u.jsonl"
 rule = "legal-posture"
 line = '"item_id": "gs-u-a3bc7d460c"'
 reason = "a GS-U item whose Opus grades are keyed by a news article's url_key whose headline slug names a company's lawyer; not a legal posture (M1.9 pass 5)"
+
+[[allow]]
+path = "eval/golden/drafts/gs-t.jsonl"
+rule = "secret"
+line = '"item_id": "gs-t-da308c2c56d"'
+reason = "a GS-T growth draft anchored on a news article whose url_key slug abbreviates a state's governor, not a key (M1.9 pass 6)"
+
+[[allow]]
+path = "eval/reports/m1.9-drafting-gs-t-grow.json"
+rule = "secret"
+line = 'breitbart\.com/politics/2026/11/23/'
+reason = "the growth draw's planned anchor: a news article's url_key whose headline slug abbreviates a state's governor, not a key (M1.9 pass 6)"
+
+[[allow]]
+path = "eval/golden/gs-t.jsonl"
+rule = "secret"
+line = '"item_id": "gs-t-26d0a23cb6"'
+reason = "a URL slug of a news headline (a state abbreviation) among the grown GS-T item's graded url_keys, not a key (M1.9 pass 6)"
+
+[[allow]]
+path = "eval/golden/gs-t.jsonl"
+rule = "secret"
+line = '"item_id": "gs-t-7e58f9fb35"'
+reason = "a URL slug of a news headline (a state abbreviation) among the grown GS-T item's graded url_keys, not a key (M1.9 pass 6)"
+
+[[allow]]
+path = "eval/golden/gs-t.jsonl"
+rule = "legal-posture"
+line = '"item_id": "gs-t-33b9d4a25f"'
+reason = "URL slugs of news headlines (a lawyer's job title at the White House) among the grown GS-T item's graded url_keys, not a legal posture (M1.9 pass 6)"

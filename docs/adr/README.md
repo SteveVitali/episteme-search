@@ -43,3 +43,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-035](ADR-035-m1-9-pass-3-freeze-reference-slice-gs-m-seeds.md) | M1.9 pass 3: GS-T's freeze, the pools of its new items, the reference slice, and GS-M's seeds | M1.9 | Accepted |
 | [ADR-036](ADR-036-m1-9-pass-4-calibration-fail-gate-unions-and-search-checks.md) | M1.9 pass 4: Luna fails calibration on repeat agreement, the gate unions go to Opus, and how §10.9's checks run | M1.9 | Accepted |
 | [ADR-037](ADR-037-m1-9-pass-5-opus-gate-readings-ci-recordings-and-gs-u.md) | M1.9 pass 5: the gate readings move to Opus's labels, how the CI recordings are made, and how GS-U is drafted and confirmed | M1.9 | Accepted |
+| [ADR-038](ADR-038-m1-9-pass-6-gs-t-growth-and-the-bm25-gap-settled.md) | M1.9 pass 6: how GS-T grows to the derived n, which labels its added items carry, and how the BM25 gap is settled | M1.9 | Accepted |

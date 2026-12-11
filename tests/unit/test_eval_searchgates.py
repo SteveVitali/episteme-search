@@ -380,3 +380,17 @@ def test_with_opus_gate_labels_sigma_and_rho_read_only_them_and_tuning_keeps_lun
     assert with_opus["recency"] == without["recency"]
     assert with_opus["labels_by_section"]["tuning"] == "judge"
     assert "Luna fails" in gatereport.render(with_opus) and "Luna fails" not in gatereport.render(without)
+
+
+def test_bm25_unions_take_the_collapsed_top_10_after_denied_by_member_without_labelled_pairs() -> None:
+    """D-M1.9-10: the pairs Opus labels are exactly those the BM25 gap's judged@10 reads (collapsed by group, denied
+    documents removed first), less the pairs Opus already labelled."""
+    bm25 = {"q1": ["s1", "s2", "d1", *[f"k{i}" for i in range(12)]], "q2": ["a", "b"], "q3": ["z"]}
+    group_of = {"s1": "g", "s2": "g"}  # s2 is s1's syndicated copy: the collapsed list keeps s1
+    copies = {"q1": {"k0": "m0"}}  # a pool copy stands for its member
+    denied = {"q1": {"d1"}}
+    labelled = {"q1": {"k1": 2}, "q2": {"a": 0, "b": 1}}
+    union = searchgates.bm25_unions(bm25, group_of, copies, denied, labelled, ["q1", "q2", "q3"])
+    assert union["q1"] == ["s1", "m0", *[f"k{i}" for i in range(2, 9)]]  # s2 collapsed, d1 out, k1 labelled
+    assert "k9" not in union["q1"]  # the top 10 after the denied document: s1, k0 .. k8
+    assert "q2" not in union and union["q3"] == ["z"]
