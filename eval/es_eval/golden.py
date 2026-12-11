@@ -25,7 +25,9 @@ from typing import Any
 
 __all__ = [
     "BANNER",
+    "CONSTRUCTION_RULES",
     "FAMILIES",
+    "GS_K_LABELER",
     "SCHEMA",
     "SETS",
     "SIZES",
@@ -122,7 +124,16 @@ _LABELERS = (
     ("reference", re.compile(rf"reference:(?P<model>{re.escape(REFERENCE_MODEL)})@(?P<prompt>{_PROMPT})")),
     ("consensus", re.compile(rf"consensus:(?P<a>{_MODEL}(@{_PROMPT})?)\+(?P<b>{_MODEL}(@{_PROMPT})?)")),
     ("operator", re.compile("operator")),
+    ("construction", re.compile(r"construction:(?P<rule>[a-z0-9]+(-[a-z0-9]+)*)")),
 )
+# §10.7 as amended by Q-105 (v1.4; ADR-032): a construction label follows deterministically from how a set was built,
+# never a human's or a model's judgment. The registry of rules is closed; each rule belongs to one set.
+CONSTRUCTION_RULES: dict[str, str] = {
+    "anchor-syndication-group": "GS-K",  # the known item is the anchor and its syndication group
+}
+GS_K_LABELER = "construction:anchor-syndication-group"
+LABELER_KINDS = "judge:<model>@<prompt>, reference:claude-opus-5.5-xhigh@<prompt>, consensus:<a>+<b>, operator or "\
+    "construction:<rule>"  # fmt: skip
 
 
 @dataclass(frozen=True, order=True)
@@ -149,20 +160,24 @@ class GoldenFile:
 
 
 def parse_labeler(labeler: str) -> tuple[str, dict[str, str]] | None:
-    """(kind, parts) for a labeler of §10.7's vocabulary, else None. Kinds: judge, reference, consensus, operator."""
+    """(kind, parts) for a labeler of §10.7's vocabulary, else None. Kinds: judge, reference, consensus, operator,
+    construction (its rule one of :data:`CONSTRUCTION_RULES`; an unknown rule is refused)."""
     for kind, pattern in _LABELERS:
         match = pattern.fullmatch(labeler)
         if match:
             parts = {k: v for k, v in match.groupdict().items() if v is not None}
             if kind == "consensus" and parts["a"] == parts["b"]:
                 return None  # a consensus needs two labelers
+            if kind == "construction" and parts["rule"] not in CONSTRUCTION_RULES:
+                return None  # the registry is closed
             return kind, parts
     return None
 
 
 def is_model_label(labeler: str) -> bool:
-    """Every labeler but ``operator`` (settlement only) is a model (§10.7; Q-56)."""
-    return labeler != "operator"
+    """Every labeler but ``operator`` (settlement only) and ``construction:<rule>`` (no judgment) is a model (§10.7;
+    Q-56, Q-105)."""
+    return labeler != "operator" and not labeler.startswith("construction:")
 
 
 def report_banner(labelers: Iterable[str]) -> str | None:
@@ -251,12 +266,24 @@ _FIELD_CHECKS: tuple[tuple[str, Callable[[Any], bool], str], ...] = (
     (
         "labeler",
         lambda v: isinstance(v, str) and parse_labeler(v) is not None,
-        "judge:<model>@<prompt>, reference:claude-opus-5.5-xhigh@<prompt>, consensus:<a>+<b> or operator",
+        LABELER_KINDS,
     ),
     ("provisional", lambda v: isinstance(v, bool), "true or false"),
     ("labels", lambda v: isinstance(v, dict), "an object"),
     ("labelled_at", _instant, "a UTC instant ending in Z"),
 )
+
+
+def _construction_messages(item: Mapping[str, Any]) -> Iterator[str]:
+    """§10.7 (Q-105): GS-K is labelled by construction, exactly :data:`GS_K_LABELER` (never ``operator``, never a
+    model), and a construction rule labels only its own set."""
+    labeler, set_name = item.get("labeler"), item.get("set")
+    if set_name == "GS-K" and isinstance(labeler, str) and labeler != GS_K_LABELER:
+        yield (f"labeler: a GS-K item is labelled by construction, exactly {GS_K_LABELER} (§10.7; never operator or "
+               f"a model; the kinds are {LABELER_KINDS})")  # fmt: skip
+    parsed = parse_labeler(labeler) if isinstance(labeler, str) else None
+    if parsed is not None and parsed[0] == "construction" and CONSTRUCTION_RULES[parsed[1]["rule"]] != set_name:
+        yield f"labeler: {labeler} labels {CONSTRUCTION_RULES[parsed[1]['rule']]} items only"
 
 
 def _settlement_messages(item: Mapping[str, Any]) -> Iterator[str]:
@@ -348,6 +375,7 @@ def _check_item(item: Mapping[str, Any], line: int, header_set: Any) -> list[Pro
         messages.append(f"unknown fields {extra} (an item carries §10.7's fields only)")
     messages += [f"{key}: {what}" for key, check, what in _FIELD_CHECKS if key in item and not check(item[key])]
     messages += _settlement_messages(item)
+    messages += _construction_messages(item)
     messages += _anchor_messages(item)
     set_name = item.get("set")
     rule = SETS.get(set_name) if isinstance(set_name, str) else None

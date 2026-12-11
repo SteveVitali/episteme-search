@@ -491,7 +491,7 @@ Rule text and acceptance: §10.17.
 | REQ-D3-01 | MUST | M1 | §10.6 | 14_D3 | — |
 | REQ-D3-02 | MUST | M0 | §10.6 | 18_F3 | 18_F3; Q-57 |
 | REQ-D3-03 | MUST | M1 | §10.7 | 18_F3 | 18_F3; Q-56; Q-104 |
-| REQ-D3-04 | MUST | M0 | §10.6 | 18_F3 | 18_F3 |
+| REQ-D3-04 | MUST | M0 | §10.6 | 18_F3 | 18_F3; Q-105 |
 | REQ-D3-05 | MUST | M0 | §10.7 | 14_D3 | — |
 | REQ-D3-06 | MUST | M1 | §10.8 | 18_F3 | 18_F3 |
 | REQ-D3-07 | MUST | M1 | §10.8 | 18_F3 | 18_F3; Q-70; Q-104 |
@@ -574,7 +574,7 @@ Rule text and acceptance: §11.14.
 ## Appendix B — decision register
 
 The operator's rulings are binding; a later one beats an earlier one. Full wording, dates and channels are in
-`docs/research-ledger.md`, except for Q-97 to Q-104: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08), after
+`docs/research-ledger.md`, except for Q-97 to Q-105: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09), after
 ratification and the decomposition, by answers to multiple-choice questions, and the research ledger was frozen by then, so this register
 holds them, with the chosen option in quotes, and the manifest's `## Spec amendments applied` names their edits. The synthesis rulings resolve conflicts between notes, by the authority order: operator
 rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note
@@ -690,6 +690,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-102 | Does H21 also block M3.5's port of the normative cue list (§6.5)? Does production use the evaluation key or its own? | **"H21 blocks M3.5; second key (Recommended)"**: H21 blocks M3.5 too; production uses a second API key in the one Voyage project, so a leaked evaluation key is revoked without stopping production (§9.2, §9.8, §9.13, §11.8) |
 | Q-103 | Publishing the repository: may its current files carry legal-review framing, name a private input, or hold the public host and brand as literals in code? | **"Yes, that's the plan"** and **"Yes, Apache-2.0 (Recommended)"** (2026-12-07): no. The operating defaults of §2.15 keep their substance and lose their framing; private inputs stay unnamed (K10); the public base URL, registrable domain, API title and problem-type base come from `config/brand.toml`; the ported gate keeps its logic and outputs and loses its origin comment (§4.6); a public-safety lint runs on every change (§11.6). Wording only: no requirement is added, withdrawn or changed |
 | Q-104 | Google's Gemini API in evaluation: keep `gemini-4-carbon` as the second Answer labeler and GA/GA-N draft reviewer (H4 item 2, a Gemini key on a billed project), or drop Google? | **"Drop Gemini now"** (an earlier round, untimed) and **"Yes, drop Gemini, two OpenAI labelers"** (2026-12-08): Google is not called and H4 item 2 is waived. `gpt-6.2-astra` labels answers beside `gpt-6.2-sol`, independently, and reviews the GA and GA-N drafts; Terra stays the judge and is neither labeler. The judge and both labelers share one vendor, so the shared-vendor flag is withdrawn and every answer-evaluation report states the limitation (§10.10). `google-genai` leaves every dependency set (§10.15, §11.3). The recorder's reading of the approval: the evaluation cap may rise by at most $3.50 over $19.50, a larger figure returning to the operator; at Astra's read of 2026-12-08 the rise Δ is $3.02 and the stop figure $22.52 (§10.14, ADR-027). Requirements change (twelve ids amended in place); none is added or withdrawn |
+| Q-105 | M1.9 pass 1 (D-M1.9-2, D-M1.9-4 (b)): §10.7's `labeler` vocabulary has no kind for GS-K's labels, which follow from how the set is built (the anchor and its syndication group); and S1 holds 186,078 documents, below §10.6's derived 0.20 to 0.35 M. Add a labeler kind, or record GS-K under another? Extend S1, or accept it? | **"Add a construction kind (Recommended)"** and **"Accept as built (Recommended)"** (2026-12-09T06:10:18Z). The recorder's reading of the first: a fifth labeler kind, `construction:<rule>`, for a label that follows deterministically from how a set was built, never a human's or a model's judgment, never recorded as `operator`, and no model label; its rules form a closed registry, and GS-K's labeler is exactly `construction:anchor-syndication-group` (§10.7). The recorder's reading of the second: the range was an estimate, and the rule (21 days, everything the pipeline admits) is what counts, so S1's size is accepted as built, with no extension and no change to §10.6. Q-56 stands: the kind adds a labeler and does not change who labels. Requirements change (REQ-D3-04 amended in place); none is added or withdrawn (ADR-032) |
 
 ### B.2 Contract
 

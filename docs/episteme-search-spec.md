@@ -2,7 +2,7 @@
 
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.3 · 2026-12-08 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-104;
+- **Status:** canonical · v1.4 · 2026-12-09 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-105;
   every Q row is answered
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
@@ -25,8 +25,15 @@
   leaves every dependency set and Google is not called (§10.15, Part 02 §2.10, §11.3, §11.8 H4, §11.14). Requirements
   change: REQ-D3-03, REQ-D3-07, REQ-D3-08, REQ-D3-11, REQ-D3-26, REQ-D3-28, REQ-F3-13, REQ-F3-14, REQ-F3-16,
   REQ-F3-17, REQ-F3-18 and REQ-F3-20 are amended in place. No id is added or withdrawn.
+- **v1.3 → v1.4 delta (2026-12-09), one paragraph:** the operator's ruling Q-105, recorded under the manifest's
+  `## Spec amendments applied`, adds a fifth labeler kind to §10.7, `construction:<rule>`: a label that follows
+  deterministically from how a set was built, never a human's or a model's judgment, never recorded as `operator`, and
+  no model label (no banner by itself). GS-K's labeler is exactly `construction:anchor-syndication-group` (the anchor
+  and its syndication group). Requirements change: REQ-D3-04 is amended in place. No id is added or withdrawn. Q-105
+  also records that S1's size is accepted as built (186,078 documents under §10.6's rule of 21 days and everything the
+  pipeline admits); §10.6's rule and its derived range are unchanged.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-104 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-105 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -117,7 +124,7 @@ Appendix B holds every ruling. These shape the whole document:
 | Q-46, Q-66, Q-67, Q-79 | How is the $100 kept? | Software budgets first, a cut of `variable_month` at 100% of the GCP budget, a VM stop at 120%, a closed port at 60 GiB; the residual of §10.5 is accepted |
 | Q-50, Q-78 | Search latency | 1.2 s at p95 for a reranked first page, rerank on by default if its gate passes; the two legs run in parallel and are measured early on a throwaway VM; keyword-only search may miss 450 ms |
 | Q-54, Q-55 | LLM money and quotas | `llm_month` $20; 3 Asks and 10 summaries an account a day |
-| Q-56, Q-70, Q-71, Q-104 | Who labels evaluation data? | Opus 5.5 sessions for relevance, two non-Claude OpenAI models for answers; the operator settles disagreements only |
+| Q-56, Q-70, Q-71, Q-104, Q-105 | Who labels evaluation data? | Opus 5.5 sessions for relevance, two non-Claude OpenAI models for answers; the operator settles disagreements only; GS-K's known-item labels follow from how the set is built (`construction:<rule>`) |
 | Q-60, Q-76 | What happens at the Episteme switch-on? | Episteme replaces CC-NEWS at once, with no shadow run; stored CC-NEWS documents are removed |
 | Q-69, Q-73 | May a suppression keep the archive location? | Yes, for put-back; never for a privacy request or legal order, which also erases it from earlier rows |
 | Q-74 | How many monitors may an account store? | 20 in every state together |
@@ -178,7 +185,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-104, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-105, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |
@@ -7902,7 +7909,7 @@ Evaluation is offline, on a frozen snapshot, because the live window moves the b
 | Set | Items | Source | Labels |
 |---|---|---|---|
 | **GS-T** topical search | 120 | Luna drafts a query and a narrative (what counts as relevant, the as-of date) from a stratified anchor; Opus reviews (accept, edit, reject) | graded qrels (§10.8) |
-| GS-K known-item | 400 | the anchor's headline, or its 3 rarest keywords | the anchor and its syndication group |
+| GS-K known-item | 400 | the anchor's headline, or its 3 rarest keywords | the anchor and its syndication group; the labeler is exactly `construction:anchor-syndication-group` (Q-105) |
 | GS-U post-snapshot | 24 | anchors from the 7 days after S1 ends | "nothing relevant", confirmed by Luna and Opus |
 | GS-M similar | 30 seeds | stratified documents | top 10 judged |
 | **GA** answerable Ask | 50 | Luna drafts from multi-document stories; Astra (`gpt-6.2-astra`) reviews (Q-104) | judge, labelers, deterministic checks |
@@ -7937,9 +7944,12 @@ Evaluation is offline, on a frozen snapshot, because the live window moves the b
 
 An item carries `item_id`, `set`, `text` (absent for GS-K), `narrative`, `as_of`, `anchors` (`url_key`),
 `anchor_outlet`, `anchor_date`, `tags`, `split`, `labeler`, `provisional` and its labels. `labeler` is one of
-`judge:<model>@<prompt>`, `reference:claude-opus-5.5-xhigh@<prompt>`, `consensus:<a>+<b>` or `operator` (settlement
-only). A committed mapping file ties the fields to Episteme's `GoldenExample`. The tier-1 validator checks the schema,
-the split rules, the reserve share and the tag minimums.
+`judge:<model>@<prompt>`, `reference:claude-opus-5.5-xhigh@<prompt>`, `consensus:<a>+<b>`, `operator` (settlement
+only) or `construction:<rule>` (Q-105). A construction label follows deterministically from how the set was built,
+never from a human's or a model's judgment: it is never recorded as `operator`, carries no settlement, and is no model
+label, so it brings no banner by itself. Its rules form a closed registry; GS-K's is `anchor-syndication-group`. A
+committed mapping file ties the fields to Episteme's `GoldenExample`. The tier-1 validator checks the schema (the
+labeler vocabulary included, and GS-K's labeler), the split rules, the reserve share and the tag minimums.
 
 ## 10.8 Relevance labels and judge calibration
 
@@ -8329,7 +8339,7 @@ model-label banner and, for answer evaluation, the known limitation that the jud
 | REQ-D3-01 | MUST | M1 | S1 is 21 consecutive days of CC-NEWS ingested by the product pipeline at pinned versions; git holds its text-free manifest (§10.6); evaluation runs at S1's watermark. | Re-materialization reproduces the `url_key` set and body hashes; two runs give identical ranked ids. | 14_D3 |
 | REQ-D3-02 | MUST | M0 | No article text, HTML or headline is under `eval/` in git. Article text in evaluation stores, labeling payloads and session transcripts lives at most 97 days per copy, from fetch. | A CI scan of `eval/` outside authored-query files; a purge test on a dated copy; a bucket lifecycle test once the bucket exists. | 14_D3; 18_F3; Q-57 |
 | REQ-D3-03 | MUST | M1 | Golden sets follow §10.7's composition and tag minimums. GS-T drafts are reviewed by Opus, GA drafts by Astra; GA-N is drafted by Luna and reviewed by Astra. σ is re-derived (GS-T from the first judged runs, GA from the pilot), and GS-T grows to the derived n if σ > 0.13. | Validator counts; the reports state σ and n. | 14_D3; 18_F3; Q-56, Q-104 |
-| REQ-D3-04 | MUST | M0 | Items reference documents by `url_key` and carry `split`, anchor outlet and date, `provisional`, and `labeler`, one of `judge:<model>@<prompt>`, `reference:claude-opus-5.5-xhigh@<prompt>`, `consensus:<a>+<b>` or `operator` (settlement only). They map to Episteme's `GoldenExample`. Files with model labels carry the banner. | Schema test; field-mapping test; banner test. | 14_D3; 18_F3 |
+| REQ-D3-04 | MUST | M0 | Items reference documents by `url_key` and carry `split`, anchor outlet and date, `provisional`, and `labeler`, one of `judge:<model>@<prompt>`, `reference:claude-opus-5.5-xhigh@<prompt>`, `consensus:<a>+<b>`, `operator` (settlement only) or `construction:<rule>` (no judgment; GS-K's is exactly `construction:anchor-syndication-group`, Q-105). They map to Episteme's `GoldenExample`. Files with model labels carry the banner. | Schema test; field-mapping test; banner test. | 14_D3; 18_F3; Q-105 |
 | REQ-D3-05 | MUST | M0 | Splits follow §10.7 (day cut, outlet holdout, 20% reserve unread until R6), validated in tier-1 CI. | Failing fixtures for outlet overlap, a non-chronological item, a reserve under 20%. | 14_D3 |
 | REQ-D3-06 | MUST | M1 | Relevance labels follow §10.8: depth-20 pools from five runs, grades 0 to 3, copies inherit, no denied text sent, denied documents unjudged and removed by condensed lists, `judged@10` ≥ 0.95 for reported runs. | Pool-builder test; a deny canary absent from judge payloads; condensed-list metric test. | 14_D3; 18_F3 |
 | REQ-D3-07 | MUST | M1 | Luna labels relevance and drafts; Terra judges faithfulness; Sol and Astra give the Answer reference labels. OpenAI calls use `store: false`; no Google call is made; schemas are strict; judge effort is `low`; Batch files are deleted; returned model strings are recorded. | Request snapshot on fake clients; deletion test; reports show model strings. | 14_D3; 18_F3; Q-70, Q-104 |
@@ -8402,7 +8412,7 @@ model-label banner and, for answer evaluation, the known limitation that the jud
 This part fixes the order of the build, how each step is proved, what only the operator can do, the three gates, and
 what happens after launch when a limit is reached. Base note: 15_E1, amended by 16_F1 (D1, D9 to D12), 17_F2 (F1) and
 18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70, Q-71, Q-76 to Q-83, Q-86
-to Q-88, Q-93 and, after ratification, Q-97 to Q-104. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
+to Q-88, Q-93 and, after ratification, Q-97 to Q-105. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
 
 **Owned here:** the stages, the seams, the repository layout with its import and clock rules, the test layers, fixture
 classes and fakes, the contract-test and canary rules, the CI jobs, migration ownership, the HUMAN rows, GATE-G1 to
@@ -9752,7 +9762,7 @@ Rule text and acceptance: §10.17.
 | REQ-D3-01 | MUST | M1 | §10.6 | 14_D3 | — |
 | REQ-D3-02 | MUST | M0 | §10.6 | 18_F3 | 18_F3; Q-57 |
 | REQ-D3-03 | MUST | M1 | §10.7 | 18_F3 | 18_F3; Q-56; Q-104 |
-| REQ-D3-04 | MUST | M0 | §10.6 | 18_F3 | 18_F3 |
+| REQ-D3-04 | MUST | M0 | §10.6 | 18_F3 | 18_F3; Q-105 |
 | REQ-D3-05 | MUST | M0 | §10.7 | 14_D3 | — |
 | REQ-D3-06 | MUST | M1 | §10.8 | 18_F3 | 18_F3 |
 | REQ-D3-07 | MUST | M1 | §10.8 | 18_F3 | 18_F3; Q-70; Q-104 |
@@ -9835,7 +9845,7 @@ Rule text and acceptance: §11.14.
 ## Appendix B — decision register
 
 The operator's rulings are binding; a later one beats an earlier one. Full wording, dates and channels are in
-`docs/research-ledger.md`, except for Q-97 to Q-104: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08), after
+`docs/research-ledger.md`, except for Q-97 to Q-105: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09), after
 ratification and the decomposition, by answers to multiple-choice questions, and the research ledger was frozen by then, so this register
 holds them, with the chosen option in quotes, and the manifest's `## Spec amendments applied` names their edits. The synthesis rulings resolve conflicts between notes, by the authority order: operator
 rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note
@@ -9951,6 +9961,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-102 | Does H21 also block M3.5's port of the normative cue list (§6.5)? Does production use the evaluation key or its own? | **"H21 blocks M3.5; second key (Recommended)"**: H21 blocks M3.5 too; production uses a second API key in the one Voyage project, so a leaked evaluation key is revoked without stopping production (§9.2, §9.8, §9.13, §11.8) |
 | Q-103 | Publishing the repository: may its current files carry legal-review framing, name a private input, or hold the public host and brand as literals in code? | **"Yes, that's the plan"** and **"Yes, Apache-2.0 (Recommended)"** (2026-12-07): no. The operating defaults of §2.15 keep their substance and lose their framing; private inputs stay unnamed (K10); the public base URL, registrable domain, API title and problem-type base come from `config/brand.toml`; the ported gate keeps its logic and outputs and loses its origin comment (§4.6); a public-safety lint runs on every change (§11.6). Wording only: no requirement is added, withdrawn or changed |
 | Q-104 | Google's Gemini API in evaluation: keep `gemini-4-carbon` as the second Answer labeler and GA/GA-N draft reviewer (H4 item 2, a Gemini key on a billed project), or drop Google? | **"Drop Gemini now"** (an earlier round, untimed) and **"Yes, drop Gemini, two OpenAI labelers"** (2026-12-08): Google is not called and H4 item 2 is waived. `gpt-6.2-astra` labels answers beside `gpt-6.2-sol`, independently, and reviews the GA and GA-N drafts; Terra stays the judge and is neither labeler. The judge and both labelers share one vendor, so the shared-vendor flag is withdrawn and every answer-evaluation report states the limitation (§10.10). `google-genai` leaves every dependency set (§10.15, §11.3). The recorder's reading of the approval: the evaluation cap may rise by at most $3.50 over $19.50, a larger figure returning to the operator; at Astra's read of 2026-12-08 the rise Δ is $3.02 and the stop figure $22.52 (§10.14, ADR-027). Requirements change (twelve ids amended in place); none is added or withdrawn |
+| Q-105 | M1.9 pass 1 (D-M1.9-2, D-M1.9-4 (b)): §10.7's `labeler` vocabulary has no kind for GS-K's labels, which follow from how the set is built (the anchor and its syndication group); and S1 holds 186,078 documents, below §10.6's derived 0.20 to 0.35 M. Add a labeler kind, or record GS-K under another? Extend S1, or accept it? | **"Add a construction kind (Recommended)"** and **"Accept as built (Recommended)"** (2026-12-09T06:10:18Z). The recorder's reading of the first: a fifth labeler kind, `construction:<rule>`, for a label that follows deterministically from how a set was built, never a human's or a model's judgment, never recorded as `operator`, and no model label; its rules form a closed registry, and GS-K's labeler is exactly `construction:anchor-syndication-group` (§10.7). The recorder's reading of the second: the range was an estimate, and the rule (21 days, everything the pipeline admits) is what counts, so S1's size is accepted as built, with no extension and no change to §10.6. Q-56 stands: the kind adds a labeler and does not change who labels. Requirements change (REQ-D3-04 amended in place); none is added or withdrawn (ADR-032) |
 
 ### B.2 Contract
 

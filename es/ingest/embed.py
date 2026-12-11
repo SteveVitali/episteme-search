@@ -34,7 +34,13 @@ the digest SHA-256 of the five joined by line feeds. ``migrate_and_gate``'s seed
 
 **``embed_stall``** (every 15 minutes, §3.8.1) is §3.5.1's 6-hour sweep: a ``pending`` document whose embed job was
 created more than 6 hours ago, or whose ``embed_failed_at`` is set, is published lexical-only (the clock,
-``ingest_seq``, ``indexed_at``, ``sync_search_rows``); a vector that arrives later bumps ``ingest_seq`` again.
+``ingest_seq``, ``indexed_at``, ``sync_search_rows``); a vector that arrives later bumps ``ingest_seq`` again. It also
+finds an **orphan** (ADR-031): a ``pending`` document that needs a vector (``rights_signals`` set, no
+``embed_failed_at``) and sits in no ``embed`` job's payload, in any state. The pre-ADR-031 ``enqueue_embed`` defect
+made them; a lifted suppression that restores a never-published document to ``pending`` after its job was purged makes
+one too. The sweep gives each an ordinary ``embed`` job through ``enqueue_embed`` (batches of 128), so its 6-hour age
+starts at that job's ``created_at``. It never publishes an orphan directly, and it leaves alone a document whose
+job is terminal or a ``live`` one without a vector (D-M1.5-1's backlog, the operator's).
 """
 
 from __future__ import annotations
@@ -85,15 +91,21 @@ from es.vendors.voyage import (
     VoyageServerError,
     VoyageTimeoutError,
 )
-from es.worker.queue import InvalidPayloadError, LockStage, RetryableJobError
+from es.worker.queue import InvalidPayloadError, LockStage, RetryableJobError, enqueue_embed
 
 if TYPE_CHECKING:
     from es.worker.kinds import Handler
     from es.worker.worker import JobContext
 
 __all__ = [
+    "EMBEDDED_OR_FAILED_SQL",
+    "HELD_PENDING_SQL",
     "MAX_REQUEST_DOCUMENTS",
     "MAX_REQUEST_TOKENS",
+    "NEEDS_A_VECTOR_SQL",
+    "NEEDS_SQL",
+    "ORPHANS_SQL",
+    "ORPHAN_BATCH",
     "SPACE_1",
     "EmbedStage",
     "Pacer",
@@ -102,6 +114,9 @@ __all__ = [
     "active_space",
     "backfill_open",
     "embed_stall",
+    "embedding_cut",
+    "enqueue_orphans",
+    "estimated_tokens",
     "make_embed_handler",
     "seed_space_sync",
     "split_requests",
@@ -223,9 +238,11 @@ BACKOFF_CAP_S = 60.0
 FAILED_METRIC = "embed_documents_failed"
 OPT_OUT_METRIC = "embed_opt_out_unset"
 SWEPT_METRIC = "embed_published_lexical_only"
+ORPHAN_METRIC = "embed_orphans_enqueued"
 METRICS.declare(FAILED_METRIC, "documents given embed_failed_at after a 400 bisection (Part 04 §4.12)")
 METRICS.declare(OPT_OUT_METRIC, "embed jobs that made no call because the training opt-out is unset (Part 02 §2.10)")
 METRICS.declare(SWEPT_METRIC, "pending documents published lexical-only by the 6-hour sweep (Part 03 §3.5.1)")
+METRICS.declare(ORPHAN_METRIC, "pending documents in no embed job, given one by the sweep (Part 03 §3.5.1; ADR-031)")
 
 
 class VoyageBudgetRefusedError(RetryableJobError):
@@ -385,6 +402,14 @@ def _text(row: Sequence[Any]) -> DocumentText:
     return DocumentText(row[1], row[2], row[6] if fulltext else None, not fulltext)
 
 
+NEEDS_SQL = _NEEDS  # step 1's read of the documents that still need a vector (``es-eval s1 repair`` projects with it)
+
+
+def embedding_cut(row: Sequence[Any], tokenizer: VoyageTokenizer) -> Cut:
+    """The input the stage would send for a :data:`NEEDS_SQL` row, cut as step 3 cuts it (no call, no text kept)."""
+    return embedding_input(_text(row), tokenizer)
+
+
 async def _call(st: EmbedStage, ctx: JobContext, space: Space, docs: Sequence[_Doc], backfill: bool) -> EmbedResult:
     """One request with §4.12's retries. Each call that may have been billed is recorded."""
     texts = [d.cut.text for d in docs]
@@ -505,8 +530,65 @@ SELECT d.document_id FROM documents d
 SWEEP_BATCH = 1000
 
 
+# An orphan (ADR-031): a pending document that needs a vector (§4.12) and sits in no embed job's payload, in any state.
+# One definition, read by the sweep and by ``es-eval s1 repair`` (M1.9a). ``first_seen_at`` order is the enqueue order.
+ORPHANS_SQL = """
+WITH held AS (
+  SELECT DISTINCT (jsonb_array_elements_text(payload -> 'document_ids'))::uuid AS document_id
+    FROM jobs WHERE kind = 'embed')
+SELECT d.document_id FROM documents d
+ WHERE d.status = 'pending' AND d.rights_signals IS NOT NULL AND d.embed_failed_at IS NULL
+   AND NOT EXISTS (SELECT 1 FROM held h WHERE h.document_id = d.document_id)
+ ORDER BY d.first_seen_at, d.document_id LIMIT %s
+"""
+ORPHAN_BATCH = 128  # §4.12: an embed job holds at most 128 documents
+# ``es-eval s1 repair``'s reads (M1.9a), kept beside the orphan query on the writer side. §4.12's "Needs a vector",
+# split: (every such document, the pending ones a live embed job holds); a halted repair leaves its own orphans in
+# queued jobs and a rerun drains them, while any other document needing a vector stops the repair.
+NEEDS_A_VECTOR_SQL = """
+SELECT count(*),
+       count(*) FILTER (WHERE d.status = 'pending' AND EXISTS (
+         SELECT 1 FROM jobs j WHERE j.kind = 'embed' AND j.state IN ('queued', 'running')
+            AND j.payload -> 'document_ids' ? d.document_id::text))
+  FROM documents d JOIN search_docs s USING (document_id)
+ WHERE d.embed_failed_at IS NULL AND d.rights_signals IS NOT NULL
+   AND (d.status = 'pending' OR (d.status = 'live' AND s.space_id IS NULL))
+"""
+HELD_PENDING_SQL = """
+SELECT d.document_id FROM documents d
+ WHERE d.status = 'pending' AND d.embed_failed_at IS NULL AND d.rights_signals IS NOT NULL
+   AND EXISTS (SELECT 1 FROM jobs j WHERE j.kind = 'embed' AND j.state IN ('queued', 'running')
+                  AND j.payload -> 'document_ids' ? d.document_id::text)
+"""
+# Of the given documents: (with a vector, without one but with embed_failed_at, with neither).
+EMBEDDED_OR_FAILED_SQL = """
+SELECT count(*) FILTER (WHERE e.document_id IS NOT NULL),
+       count(*) FILTER (WHERE e.document_id IS NULL AND d.embed_failed_at IS NOT NULL),
+       count(*) FILTER (WHERE e.document_id IS NULL AND d.embed_failed_at IS NULL)
+  FROM documents d LEFT JOIN doc_embeddings e USING (document_id) WHERE d.document_id = ANY (%s)
+"""
+
+
+async def enqueue_orphans(conn: AsyncConn, *, priority: int = 100) -> tuple[int, list[str]]:
+    """Give every orphan an ``embed`` job through ``enqueue_embed``, ``ORPHAN_BATCH`` a job, in the caller's
+    transaction. Returns (orphans placed, the new jobs' keys)."""
+    placed, keys = 0, list[str]()
+    while True:
+        ids = [r[0] for r in await (await conn.execute(ORPHANS_SQL, [ORPHAN_BATCH])).fetchall()]
+        if not ids:
+            return placed, keys
+        result = await enqueue_embed(conn, ids, priority=priority)
+        placed += len(ids)
+        if result.natural_key is None:  # unreachable for orphans (no job holds them); never loop on it
+            return placed, keys
+        keys.append(result.natural_key)
+        if len(ids) < ORPHAN_BATCH:
+            return placed, keys
+
+
 async def embed_stall(ctx: JobContext) -> None:
-    """Publish lexical-only every ``pending`` document past the sweep's age, ``SWEEP_BATCH`` per transaction."""
+    """Publish lexical-only every ``pending`` document past the sweep's age, ``SWEEP_BATCH`` per transaction; then give
+    every orphan an ``embed`` job (counted and warned, never published here)."""
     while True:
         async with ctx.step() as step:
             ids = [r[0] for r in await (await step.conn.execute(_STALE, [SWEEP_BATCH])).fetchall()]
@@ -515,5 +597,10 @@ async def embed_stall(ctx: JobContext) -> None:
             published = await publish(step.conn, ids, clock)
             METRICS.add(SWEPT_METRIC, len(published))
             if len(ids) < SWEEP_BATCH:
-                await step.finish()
-                return
+                break
+    async with ctx.step() as step:
+        orphans, _keys = await enqueue_orphans(step.conn)
+        if orphans:
+            METRICS.add(ORPHAN_METRIC, orphans)
+            log.warning("embed_stall: %d pending document(s) were in no embed job; enqueued for embedding", orphans)
+        await step.finish()

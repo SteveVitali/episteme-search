@@ -16,43 +16,48 @@
   }
  },
  "database": {
-  "size": "2316 MB",
+  "size": "2337 MB",
   "spec_derived": "about 4.5 GB"
  },
  "derived_size_check": {
   "s1_ingested": 186078,
   "spec": "about 0.24 M (0.20 to 0.35 M)",
-  "verdict": "below the derived range; \u00a710.6's rule (21 consecutive days, everything admitted) is met; ADR-029 decision 3; raised to the operator"
+  "verdict": "below the derived range; \u00a710.6's rule (21 consecutive days, everything admitted) is met; accepted as built by the operator (GATE DECISIONS 2026-12-09T06:10:18Z; Q-105, spec v1.4)"
  },
  "determinism": {
   "cause": "Voyage's query vectors are not bit-identical call to call (some differ by up to 8e-4, cosine 0.99997); the dense SQL on one fixed vector repeats exactly; ADR-029 decision 1",
+  "pass_1": {
+   "required_met": true,
+   "watermark": 179236
+  },
   "queries": 100,
   "report": "eval/reports/m1.9-determinism.json",
   "reported": {
-   "hybrid with rerank, shared vector": "34 of 100 (28 in the first run)",
-   "hybrid, an embed per run": "83 of 100 (88 in the first run)"
+   "hybrid with rerank, shared vector": "31 of 100 (pass 1: 34, 28)",
+   "hybrid, an embed per run": "64 of 100 (pass 1: 83, 88)"
   },
   "required": {
    "hybrid, one shared query vector": "100 of 100",
    "lexical": "100 of 100"
   },
+  "run": "2026-12-09T07:37:12Z to 07:40:47Z (M1.9a, after the repair)",
   "seed": 20261209,
-  "watermark": 179236
+  "watermark": 186458
  },
  "documents": {
-  "ai_input_allow": 177469,
-  "ai_input_deny": 1387,
-  "fulltext": 128784,
-  "in_syndication_groups": 62715,
+  "ai_input_allow": 184646,
+  "ai_input_deny": 1432,
+  "fulltext": 133770,
+  "in_syndication_groups": 67040,
   "ingested": 186078,
-  "listable": 178856,
+  "listable": 186078,
   "outlets": 273,
-  "pending_never_embedded": 7222,
-  "published_after": 533,
-  "published_before": 1804,
-  "published_in_s1_days": 176519,
-  "syndication_groups": 5375,
-  "teaser_only": 50072
+  "pending_never_embedded": 0,
+  "published_after": 577,
+  "published_before": 1833,
+  "published_in_s1_days": 183668,
+  "syndication_groups": 5553,
+  "teaser_only": 52308
  },
  "first_day": "2026-11-10",
  "judge_and_drafting_line": {
@@ -63,14 +68,21 @@
  },
  "last_day": "2026-11-30",
  "manifest": {
-  "header_sha256": "a8cbbecbfda1681709d38288f3e1e0204876ee10bef099d8c8d2b796cc29e3b6",
-  "parts": 3,
+  "header_sha256": "4c42117c5ab8117b9faaf3a29a437390b1bcfabbd8840511abe869e75bb6e4a5",
+  "parts": 4,
   "path": "eval/manifests/s1.jsonl",
-  "read_model_watermark": 179236,
-  "rows": 178856
+  "previous_header_sha256": "a8cbbecbfda1681709d38288f3e1e0204876ee10bef099d8c8d2b796cc29e3b6",
+  "read_model_watermark": 186458,
+  "repair": {
+   "at": "2026-12-09T07:24:47Z",
+   "commit": "85f2daa69163eeccd1e4bd4e9537c6108bb4d2ba",
+   "embedded": 7222,
+   "failed": 0
+  },
+  "rows": 186078
  },
  "opt_out_recorded": "2026-12-08T08:49:26Z (audit_log row 1, policy.set by es-admin as es_api, before any embed; HUMAN-H3 item 3)",
- "pending_finding": "see m1.9-s1.md, Size; OPEN FINDING 2026-12-09",
+ "pending_finding": "resolved by M1.9a (ADR-031): the 7,222 documents embedded by es-eval s1 repair; see m1.9-s1.md, Repair",
  "pins": {
   "commit": "6a4b74644f57799814a3403660ec113c26c50cc2",
   "extraction_vid": "trafilatura-2.0.0/default-v1",
@@ -79,19 +91,69 @@
  },
  "rematerialization": {
   "body_mismatch": 0,
-  "note": "a seeded sample (ADR-028 decision 4): re-reading all 178,856 records would copy the whole snapshot into the 97-day store",
+  "note": "a seeded sample (ADR-028 decision 4): re-reading all 186,078 records would copy the whole snapshot into the 97-day store",
+  "pass_1": {
+   "manifest_rows": 178856,
+   "reproduced": true,
+   "run": "2026-12-09T04:48:38Z to 04:51:47Z"
+  },
   "reproduced": true,
-  "run": "2026-12-09T04:48:38Z to 04:51:47Z",
+  "run": "2026-12-09T07:27:02Z (M1.9a, at the rewritten manifest)",
   "sample": 500,
   "seed": 20261209,
   "url_keys_extra": 0,
   "url_keys_missing": 0
  },
+ "repair": {
+  "adr": "ADR-031",
+  "after": {
+   "listable": 186078,
+   "live_without_a_vector": 0,
+   "manifest_rows": 186078,
+   "manifest_sha256": "4c42117c5ab8117b9faaf3a29a437390b1bcfabbd8840511abe869e75bb6e4a5",
+   "open_embed_jobs": 0,
+   "pending": 0,
+   "watermark": 186458
+  },
+  "before": {
+   "listable": 178856,
+   "manifest_rows": 178856,
+   "manifest_sha256": "a8cbbecbfda1681709d38288f3e1e0204876ee10bef099d8c8d2b796cc29e3b6",
+   "pending": 7222,
+   "watermark": 179236
+  },
+  "embedded": 7222,
+  "failed": 0,
+  "fix_commit": "8bf04b4",
+  "gs_t_repin": {
+   "anchors_checked": 178,
+   "drafts_manifest_sha256": "4c42117c5ab8117b9faaf3a29a437390b1bcfabbd8840511abe869e75bb6e4a5",
+   "draw_watermark": 179236,
+   "item_lines": "byte-identical",
+   "rerun_plan": "192 main-draw anchors (177 kept drafts among them, 1 kept from the top-up), candidates 125,723, draw record drawn 193 and top_up_rounds 1 unchanged, no call",
+   "review_packets": "untouched by this run"
+  },
+  "manifest_changes": {
+   "added": 7222,
+   "changed_by_field": {
+    "group_key": 1895
+   },
+   "changed_rows": 1895,
+   "removed": 0,
+   "why": "group_key was null where the group's canonical was an orphan; it now names that canonical (m1.9-s1.md, Repair)"
+  },
+  "orphans": 7222,
+  "other_needing_a_vector": 0,
+  "run": "2026-12-09T07:19:51Z to 07:24:48Z",
+  "spend_usd": 0.092639,
+  "text_copies": "nothing copied into the evaluation database; its bound stays 2027-03-15T08:49:56Z (D-M1.9-5); new re-materialized copies: 97 days from 2026-12-09",
+  "ticket": "M1.9a"
+ },
  "report": "M1.9 pass 1: snapshot S1 (spec Part 10 \u00a710.6; REQ-D3-01)",
  "snapshot": "S1",
  "text_copies": {
   "evaluation_database": "es_eval_s1 on the build machine, fetched 2026-12-08T08:49:56Z to 2026-12-09T04:44:24Z, expires 2027-03-15T08:49:56Z (97 days from the first fetch)",
-  "rematerialization_store": "the user cache's eval-text store (CopyCache, 97 days per copy from its own fetch, 2026-12-09)",
+  "rematerialization_store": "the user cache's eval-text store (CopyCache, 97 days per copy from its own fetch: pass 1's and M1.9a's samples, both 2026-12-09)",
   "review_packets": "outside git, with a FETCHED.json beside them; same expiry as the database"
  },
  "voyage_line": {
@@ -100,6 +162,21 @@
    "tokens": 4245000,
    "usd_estimate": 0.085
   },
+  "determinism_rerun": {
+   "embed_query": {
+    "calls": 396,
+    "tokens": 6200,
+    "usd": 0.000396
+   },
+   "metered": "spend_calls (ADR-031 decision 9)",
+   "rerank": {
+    "calls": 200,
+    "tokens": 2244574,
+    "usd": 0.04499
+   },
+   "usd": 0.045386
+  },
+  "m1_9a_total_usd": 0.092639,
   "s1_embedding": {
    "budget": "voyage_day exempt while the backfill is open (S1's ingest_file jobs carry the seed's priority 100; ADR-017, Part 04 \u00a74.14); voyage_month and variable_month bound it",
    "calls": 3871,
@@ -109,7 +186,23 @@
    "tokens_per_listable_document": 345.6,
    "usd": 1.238009
   },
-  "total_usd_estimate": 1.32
+  "s1_embedding_after_repair": {
+   "calls": 3928,
+   "spec": "84 M tokens at 349 a document, $1.68 (at most $2.26)",
+   "tokens": 64166144,
+   "tokens_per_listable_document": 344.8,
+   "usd": 1.285262
+  },
+  "s1_repair": {
+   "budget": "voyage_day not charged (the repair's embed jobs carry the default priority 100, the backfill exemption of Part 04 \u00a74.14); voyage_month and variable_month bound it",
+   "calls": 57,
+   "embed_failed": 0,
+   "embed_jobs": 57,
+   "projection": "2,370,523 tokens x $0.02/1M = $0.0474 (stop at $0.50)",
+   "tokens": 2361229,
+   "usd": 0.047253
+  },
+  "total_usd_estimate": 1.41
  },
  "voyage_training_opt_out_at": "2026-12-07T16:16:28Z",
  "w": "2026-12-01T00:00:00Z"

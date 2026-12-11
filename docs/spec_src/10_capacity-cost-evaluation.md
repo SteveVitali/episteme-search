@@ -338,7 +338,7 @@ Evaluation is offline, on a frozen snapshot, because the live window moves the b
 | Set | Items | Source | Labels |
 |---|---|---|---|
 | **GS-T** topical search | 120 | Luna drafts a query and a narrative (what counts as relevant, the as-of date) from a stratified anchor; Opus reviews (accept, edit, reject) | graded qrels (§10.8) |
-| GS-K known-item | 400 | the anchor's headline, or its 3 rarest keywords | the anchor and its syndication group |
+| GS-K known-item | 400 | the anchor's headline, or its 3 rarest keywords | the anchor and its syndication group; the labeler is exactly `construction:anchor-syndication-group` (Q-105) |
 | GS-U post-snapshot | 24 | anchors from the 7 days after S1 ends | "nothing relevant", confirmed by Luna and Opus |
 | GS-M similar | 30 seeds | stratified documents | top 10 judged |
 | **GA** answerable Ask | 50 | Luna drafts from multi-document stories; Astra (`gpt-6.2-astra`) reviews (Q-104) | judge, labelers, deterministic checks |
@@ -373,9 +373,12 @@ Evaluation is offline, on a frozen snapshot, because the live window moves the b
 
 An item carries `item_id`, `set`, `text` (absent for GS-K), `narrative`, `as_of`, `anchors` (`url_key`),
 `anchor_outlet`, `anchor_date`, `tags`, `split`, `labeler`, `provisional` and its labels. `labeler` is one of
-`judge:<model>@<prompt>`, `reference:claude-opus-5.5-xhigh@<prompt>`, `consensus:<a>+<b>` or `operator` (settlement
-only). A committed mapping file ties the fields to Episteme's `GoldenExample`. The tier-1 validator checks the schema,
-the split rules, the reserve share and the tag minimums.
+`judge:<model>@<prompt>`, `reference:claude-opus-5.5-xhigh@<prompt>`, `consensus:<a>+<b>`, `operator` (settlement
+only) or `construction:<rule>` (Q-105). A construction label follows deterministically from how the set was built,
+never from a human's or a model's judgment: it is never recorded as `operator`, carries no settlement, and is no model
+label, so it brings no banner by itself. Its rules form a closed registry; GS-K's is `anchor-syndication-group`. A
+committed mapping file ties the fields to Episteme's `GoldenExample`. The tier-1 validator checks the schema (the
+labeler vocabulary included, and GS-K's labeler), the split rules, the reserve share and the tag minimums.
 
 ## 10.8 Relevance labels and judge calibration
 
@@ -765,7 +768,7 @@ model-label banner and, for answer evaluation, the known limitation that the jud
 | REQ-D3-01 | MUST | M1 | S1 is 21 consecutive days of CC-NEWS ingested by the product pipeline at pinned versions; git holds its text-free manifest (§10.6); evaluation runs at S1's watermark. | Re-materialization reproduces the `url_key` set and body hashes; two runs give identical ranked ids. | 14_D3 |
 | REQ-D3-02 | MUST | M0 | No article text, HTML or headline is under `eval/` in git. Article text in evaluation stores, labeling payloads and session transcripts lives at most 97 days per copy, from fetch. | A CI scan of `eval/` outside authored-query files; a purge test on a dated copy; a bucket lifecycle test once the bucket exists. | 14_D3; 18_F3; Q-57 |
 | REQ-D3-03 | MUST | M1 | Golden sets follow §10.7's composition and tag minimums. GS-T drafts are reviewed by Opus, GA drafts by Astra; GA-N is drafted by Luna and reviewed by Astra. σ is re-derived (GS-T from the first judged runs, GA from the pilot), and GS-T grows to the derived n if σ > 0.13. | Validator counts; the reports state σ and n. | 14_D3; 18_F3; Q-56, Q-104 |
-| REQ-D3-04 | MUST | M0 | Items reference documents by `url_key` and carry `split`, anchor outlet and date, `provisional`, and `labeler`, one of `judge:<model>@<prompt>`, `reference:claude-opus-5.5-xhigh@<prompt>`, `consensus:<a>+<b>` or `operator` (settlement only). They map to Episteme's `GoldenExample`. Files with model labels carry the banner. | Schema test; field-mapping test; banner test. | 14_D3; 18_F3 |
+| REQ-D3-04 | MUST | M0 | Items reference documents by `url_key` and carry `split`, anchor outlet and date, `provisional`, and `labeler`, one of `judge:<model>@<prompt>`, `reference:claude-opus-5.5-xhigh@<prompt>`, `consensus:<a>+<b>`, `operator` (settlement only) or `construction:<rule>` (no judgment; GS-K's is exactly `construction:anchor-syndication-group`, Q-105). They map to Episteme's `GoldenExample`. Files with model labels carry the banner. | Schema test; field-mapping test; banner test. | 14_D3; 18_F3; Q-105 |
 | REQ-D3-05 | MUST | M0 | Splits follow §10.7 (day cut, outlet holdout, 20% reserve unread until R6), validated in tier-1 CI. | Failing fixtures for outlet overlap, a non-chronological item, a reserve under 20%. | 14_D3 |
 | REQ-D3-06 | MUST | M1 | Relevance labels follow §10.8: depth-20 pools from five runs, grades 0 to 3, copies inherit, no denied text sent, denied documents unjudged and removed by condensed lists, `judged@10` ≥ 0.95 for reported runs. | Pool-builder test; a deny canary absent from judge payloads; condensed-list metric test. | 14_D3; 18_F3 |
 | REQ-D3-07 | MUST | M1 | Luna labels relevance and drafts; Terra judges faithfulness; Sol and Astra give the Answer reference labels. OpenAI calls use `store: false`; no Google call is made; schemas are strict; judge effort is `low`; Batch files are deleted; returned model strings are recorded. | Request snapshot on fake clients; deletion test; reports show model strings. | 14_D3; 18_F3; Q-70, Q-104 |

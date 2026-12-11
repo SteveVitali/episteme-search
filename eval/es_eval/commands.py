@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 from collections.abc import Callable
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -56,6 +56,7 @@ def add_commands(commands: Any) -> None:
     manifest.add_argument("--dsn", required=True)
     manifest.add_argument("--work", type=Path, default=None)
     manifest.add_argument("--out", type=Path, default=MANIFEST)
+    _add_repair_commands(steps)
     remat = steps.add_parser("rematerialize", help="read the manifest's records again and compare (REQ-D3-01)")
     remat.add_argument("--manifest", type=Path, default=MANIFEST)
     remat.add_argument("--dir", type=Path, default=None, help="the 97-day text store (default: the user cache)")
@@ -92,6 +93,22 @@ def add_commands(commands: Any) -> None:
     _add_run_commands(commands)
 
 
+def _add_repair_commands(steps: Any) -> None:
+    """M1.9a's ``s1 repair`` and ``s1 compare`` (ADR-031)."""
+    repaired = steps.add_parser("repair", help="embed S1's orphans with the fixed code (M1.9a, ADR-031; paid)")
+    repaired.add_argument("--dsn", required=True)
+    repaired.add_argument("--env-file", type=Path, default=None, help="the operator's evaluation environment file")
+    repaired.add_argument(
+        "--fix-commit", required=True, help="the commit of ADR-031's fix; must be an ancestor of HEAD"
+    )
+    repaired.add_argument("--work", type=Path, default=None, help="where the repair record is kept (the user cache)")
+    repaired.add_argument("--max-usd", type=float, default=s1.REPAIR_MAX_USD, help="stop before passing this spend")
+    repaired.add_argument("--plan", action="store_true", help="count and project only: no call, nothing written")
+    compared = steps.add_parser("compare", help="rows added, removed and changed (by field) between two manifests")
+    compared.add_argument("old", type=Path)
+    compared.add_argument("new", type=Path)
+
+
 def _add_run_commands(commands: Any) -> None:
     """M1.9's steps on S1 (``es_eval.searcheval``): GS-T drafting, the review packets and the determinism check."""
     drafted = commands.add_parser("draft", help="GS-T drafts by Luna from S1's anchors (paid; M1.9)")
@@ -108,6 +125,13 @@ def _add_run_commands(commands: Any) -> None:
     review.add_argument("--drafts", type=Path, default=REPO / "eval" / "golden" / "drafts" / "gs-t.jsonl")
     review.add_argument("--manifest", type=Path, default=MANIFEST)
     review.add_argument("--out", required=True, type=Path, help="the packets' directory (outside git)")
+
+    repin = commands.add_parser("repin", help="re-pin the GS-T drafts to a rewritten manifest, never redrawn (M1.9a)")
+    repin.add_argument("set", choices=["gs-t"])
+    repin.add_argument("--dsn", required=True)
+    repin.add_argument("--manifest", type=Path, default=MANIFEST)
+    repin.add_argument("--drafts", type=Path, default=REPO / "eval" / "golden" / "drafts" / "gs-t.jsonl")
+    repin.add_argument("--report", type=Path, default=REPO / "eval" / "reports" / "m1.9-drafting-gs-t.json")
 
     det = commands.add_parser("determinism", help="S1 headlines through the pipeline twice (REQ-D3-01; M1.9)")
     det.add_argument("--dsn", required=True, help="the evaluation database as es_owner (reads the sample)")
@@ -132,9 +156,16 @@ def _s1(args: argparse.Namespace) -> int:
         work = _work(args)
         pins = Pins(**json.loads((work / "pins.json").read_text(encoding="utf-8")))
         with psycopg.connect(args.dsn) as conn:
-            header = s1.write_manifest(conn, work / "digests.jsonl", args.out, pins)
+            header = s1.write_manifest(conn, work / "digests.jsonl", args.out, pins, s1.read_repair(work))
         print(f"s1 manifest: {header['documents']} documents, watermark {header['read_model_watermark']} -> {args.out}")
         return 0
+    if args.s1_command == "compare":
+        _old_header, old_rows = s1.read_manifest(args.old)
+        _new_header, new_rows = s1.read_manifest(args.new)
+        print(json.dumps(s1.manifest_changes(old_rows, new_rows), sort_keys=True))
+        return 0
+    if args.s1_command == "repair":
+        return _repair(args)
     if args.s1_command == "build":  # pragma: no cover -- the archive, the extract service and Voyage: M1.9
         pins = Pins(args.commit, args.extraction_vid, args.registry_version, args.space_id)
         work = _work(args)
@@ -159,6 +190,42 @@ def _s1(args: argparse.Namespace) -> int:
           f"missing {len(done.url_keys_missing)}, extra {len(done.url_keys_extra)}, "
           f"body mismatch {len(done.body_mismatch)}")  # pragma: no cover  # fmt: skip
     return 0 if done.reproduced else 1  # pragma: no cover
+
+
+def _repair(args: argparse.Namespace, voyage: Callable[[Any], Any] | None = None) -> int:
+    """``s1 repair`` (M1.9a): ``--plan`` counts and projects with no call; otherwise the repair runs, refused unless the
+    working tree is clean and holds ``--fix-commit``. ``voyage`` replaces the real client (tests)."""
+    with psycopg.connect(args.dsn) as conn:
+        plan = s1.plan_repair(conn)
+    print(f"s1 repair: {plan.orphans} orphan(s), {plan.others} other document(s) needing a vector, {plan.held} "
+          f"pending in a live embed job; projected {plan.tokens} tokens (estimate {plan.estimated_tokens}), "
+          f"${plan.usd:.4f}")  # fmt: skip
+    if args.plan:
+        return 0
+    if plan.usd > args.max_usd:  # the operator's stop: no call when the projection is over the cap
+        raise s1.S1BuildError(f"refused: the projection ${plan.usd:.4f} is over ${args.max_usd:.2f}; stop and ask")
+    head = s1.require_fix(REPO, args.fix_commit)
+    if voyage is None:  # pragma: no cover -- the real client: M1.9a's run
+        environment = read_environment_file(args.env_file)
+
+        def voyage(gate: Any) -> Any:
+            return s1.voyage_eval_client(environment, gate)
+
+    result = s1.repair(args.dsn, voyage=voyage, commit=head, work=_work(args), cap_usd=args.max_usd,
+                       at=lambda: datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))  # fmt: skip
+    print(f"s1 repair: {result.orphans} orphan(s) in {len(result.keys)} embed job(s); embedded {result.embedded}, "
+          f"failed {result.failed}; {result.calls} call(s), {result.tokens} tokens, ${result.usd:.6f}")  # fmt: skip
+    return 0
+
+
+def _repin(args: argparse.Namespace, _clock: Clock) -> int:
+    """``es-eval repin gs-t`` (M1.9a): the drafts re-pinned to the rewritten manifest, never redrawn."""
+    _header, rows = s1.read_manifest(args.manifest)
+    with psycopg.connect(args.dsn) as conn:
+        done = searcheval.repin_drafts(conn, args.drafts, args.report, args.manifest, (r["url_key"] for r in rows))
+    print(f"repin: {done['anchors']} anchor(s) checked; manifest_sha256 {done['manifest_sha256']} "
+          f"(changed: {done['changed']}); previous {done['previous_manifest_sha256']}")  # fmt: skip
+    return 0
 
 
 def _plan(paths: list[Path]) -> int:
@@ -197,12 +264,12 @@ def _manifest_pins(path: Path) -> tuple[date, int, str]:
 
 
 def _draft(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- Luna: M1.9's run
-    first_day, watermark, digest = _manifest_pins(args.manifest)
+    first_day, manifest_watermark, digest = _manifest_pins(args.manifest)
+    # A repaired S1 moves the manifest's watermark; the draw keeps the one its report recorded (M1.9a, ADR-031).
+    watermark = searcheval.draw_watermark(args.report, manifest_watermark)
     environment = read_environment_file(args.env_file)
     with psycopg.connect(args.dsn) as conn:
-        candidates, ids = searcheval.anchor_candidates(conn, first_day, watermark)
-        drawn = drafting.draw_anchors(candidates, "GS-T", seed=args.seed, n=drafting.drafts_needed("GS-T"))
-        planned = drafting.assign_styles(drawn, seed=args.seed)
+        candidates, ids, planned = searcheval.plan_gs_t(conn, first_day, watermark, args.seed)
         read = read_documents(conn, [ids[a.url_key] for a, _s, _t in planned], watermark, Purpose.DRAFTING)
     views = {a.url_key: read[ids[a.url_key]] for a, _s, _t in planned}
 
@@ -217,7 +284,12 @@ def _draft(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -
         )  # fmt: skip
 
     header = searcheval.golden_header("GS-T", "draft", digest, first_day, labelled=False)
-    extra = {"set": "GS-T", "seed": args.seed, "candidates": len(candidates), "drawn": len(planned),
+
+    def planned_ids() -> list[str]:
+        return [drafting.draft_id("GS-T", a) for a, _s, _t in planned]
+
+    record = searcheval.draw_record(args.report, args.out, planned_ids())
+    extra = {"set": "GS-T", "seed": args.seed, "candidates": len(candidates), **record,
              "watermark": watermark, "manifest_sha256": digest, "words": DEEP_DETAIL_WORDS}  # fmt: skip
 
     def drafted() -> searcheval.DraftingRun:
@@ -240,7 +312,8 @@ def _draft(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -
             more = read_documents(conn, [ids[a.url_key] for a, _s in extras], watermark, Purpose.DRAFTING)
         views.update({a.url_key: more[ids[a.url_key]] for a, _s in extras})
         planned += drafting.top_up_styles(planned, [a for a, _s in extras])
-        extra.update({"drawn": len(planned), "top_up_rounds": round_})
+        extra.update({**searcheval.draw_record(args.report, args.out, planned_ids()),
+                      "top_up_rounds": max(round_, record["top_up_rounds"])})  # fmt: skip
         run = drafted()
     if short := drafting.reserve_short(d.split for d in run.drafts.values()):
         print(f"draft: the reserve is still {short} item(s) short after three top-up rounds")
@@ -308,7 +381,7 @@ def _determinism(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no 
 
 
 RUN_STEPS: dict[str, Callable[[argparse.Namespace, Clock], int]] = {
-    "draft": _draft, "review": _review, "determinism": _determinism,
+    "draft": _draft, "review": _review, "determinism": _determinism, "repin": _repin,
 }  # fmt: skip
 
 

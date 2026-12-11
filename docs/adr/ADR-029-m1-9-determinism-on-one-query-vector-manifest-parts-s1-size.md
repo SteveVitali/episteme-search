@@ -59,3 +59,5 @@ ADR-028's revisit trigger.
 Voyage documents bit-reproducible embeddings (then two embeds become a stronger check), or the operator rules that
 REQ-D3-01 means live runs; or the scan of `eval/` learns to read compressed files; or the operator asks for S1 to
 be rebuilt to the derived size.
+
+Superseded in part by ADR-031 (2026-12-09): decision 3.

@@ -1,6 +1,6 @@
 {
  "banner": "model-labelled, not human-validated",
- "manifest_sha256": "a8cbbecbfda1681709d38288f3e1e0204876ee10bef099d8c8d2b796cc29e3b6",
+ "manifest_sha256": "4c42117c5ab8117b9faaf3a29a437390b1bcfabbd8840511abe869e75bb6e4a5",
  "queries": 100,
  "query_source": "S1 headlines, seeded, read at run time (not stored)",
  "runs": [
@@ -18,12 +18,12 @@
    "voyage_calls": {},
    "voyage_tokens": 0,
    "watermarks": [
-    179236
+    186458
    ]
   },
   {
    "holds": false,
-   "identical": 83,
+   "identical": 64,
    "mode": "hybrid",
    "queries": 100,
    "required": false,
@@ -33,11 +33,11 @@
    },
    "shared_embedding": false,
    "voyage_calls": {
-    "embed_query": 200
+    "embed_query": 198
    },
-   "voyage_tokens": 2934,
+   "voyage_tokens": 3100,
    "watermarks": [
-    179236
+    186458
    ]
   },
   {
@@ -52,16 +52,16 @@
    },
    "shared_embedding": true,
    "voyage_calls": {
-    "embed_query": 100
+    "embed_query": 99
    },
-   "voyage_tokens": 1467,
+   "voyage_tokens": 1550,
    "watermarks": [
-    179236
+    186458
    ]
   },
   {
    "holds": false,
-   "identical": 34,
+   "identical": 31,
    "mode": "hybrid",
    "queries": 100,
    "required": false,
@@ -71,17 +71,17 @@
    },
    "shared_embedding": true,
    "voyage_calls": {
-    "embed_query": 100,
+    "embed_query": 99,
     "rerank": 200
    },
-   "voyage_tokens": 2117229,
+   "voyage_tokens": 2246124,
    "watermarks": [
-    179236
+    186458
    ]
   }
  ],
  "seed": 20261209,
  "snapshot": "S1",
  "voyage_training_opt_out_at": "2026-12-07T16:16:28Z",
- "watermark": 179236
+ "watermark": 186458
 }

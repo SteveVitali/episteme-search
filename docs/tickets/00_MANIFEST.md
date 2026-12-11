@@ -1100,6 +1100,24 @@ ledger is frozen and was not edited.
   item 4). The research ledger and design notes are frozen and unedited · approver: the operator, **"Drop Gemini
   now"** and **"Yes, drop Gemini, two OpenAI labelers"** (GATE DECISIONS 2026-12-08T07:19:09Z; the cap rise read as
   at most $3.50 over $19.50) · Q-104 · ADR: `docs/adr/ADR-027-m1-8c-drop-gemini-two-openai-labelers.md`.
+- 2026-12-09 · Part 10 §10.7 (the item paragraph's `labeler` vocabulary; the set table's GS-K row), §10.17 (REQ-D3-04);
+  Appendix A (regenerated); Appendix B (new row Q-105; the register's preamble); the status block (v1.4 and its delta),
+  the decisions-summary row "Who labels evaluation data?" and the Q ranges of Part 0, Part 11 and Appendix B;
+  `docs/spec_src/requirements.csv`; `docs/spec_src/check_spec.py` (the Q pin 104 → 105) · before: four labeler kinds
+  (`judge:`, `reference:`, `consensus:`, `operator`); GS-K's labels had no kind that was not a human's or a model's
+  judgment, so GS-K was held back (D-M1.9-2, ADR-028 decision 7); S1's 186,078 documents sat below §10.6's derived
+  0.20 to 0.35 M with no ruling (D-M1.9-4 (b), ADR-029 decision 3) → after: a fifth kind, `construction:<rule>`, for a
+  label that follows deterministically from how a set was built, from a closed registry of rules (one today,
+  `anchor-syndication-group`); never `operator`, not a model label (no banner by itself), no settlement; GS-K's
+  labeler is exactly `construction:anchor-syndication-group`; S1's size accepted as built, §10.6's rule and derived
+  range unchanged and no extension made. **Not wording-only: requirements change.** Amended in place (id kept,
+  `amended_by` gains Q-105, "; Q-105: …" appended to its `amendment` cell): REQ-D3-04 (already amended, so §0.2's
+  counts are unchanged); none added or withdrawn. Q-56 is not superseded. Tickets updated by appended `> Amended 2026-12-09`
+  notes: M1.9 (`Depends on` gains M1.9a; GS-K's labeler; S1 the repaired snapshot), M0.9 (REQ-D3-04), M0.3
+  (deliverable 4 and AC 4's no-op, ADR-031) and M1.5 (`embed_stall`'s orphan clause, ADR-031). The research ledger
+  and design notes are frozen and unedited · approver: the operator, **"Add a construction kind (Recommended)"**
+  (D-M1.9-2) and **"Accept as built (Recommended)"** (D-M1.9-4 (b)) (GATE DECISIONS 2026-12-09T06:10:18Z) · Q-105 ·
+  ADR: `docs/adr/ADR-032-m1-9a-construction-labeler-kind-v1-4-q-105.md`.
 
 ## Decomposition decisions
 

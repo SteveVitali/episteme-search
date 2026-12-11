@@ -476,3 +476,15 @@ path = "eval/manifests/s1.part-001.jsonl"
 rule = "secret"
 line = '"payload_sha256": "25cf601c5dfbcf9109259690'
 reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "legal-posture"
+line = '"body_sha256": "246d4f26ad854c5ca89d002a'
+reason = "a URL slug of a news headline (a company's chief legal officer, a job title) in S1's manifest, not a legal posture (M1.9a's repaired rows)"
+
+[[allow]]
+path = "eval/manifests/s1.part-002.jsonl"
+rule = "legal-posture"
+line = '"body_sha256": "e31a4ef1c092bd93a7aaa3dd'
+reason = "a URL slug of a news headline (a company's chief legal officer, a job title) in S1's manifest, not a legal posture (M1.9a's repaired rows)"

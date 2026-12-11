@@ -104,3 +104,5 @@ More than 100,000 jobs a day (§3.8's "Revisit when"; then index the `embed` key
 M0.4 adds the rights lock (it should be taken through `FencedStep.take(RIGHTS)`); M0.8 lands the first production
 kinds and `es-admin job cancel`; a second worker process runs routinely rather than only during a deploy; 0002
 changes the worker's role; a step legitimately needs to sit idle in its transaction for longer than its lease.
+
+Superseded in part by ADR-031 (2026-12-09)
