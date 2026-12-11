@@ -28,6 +28,7 @@ from es_eval.calibration import Pair
 __all__ = [
     "Comparison",
     "Verdict",
+    "bm25_unions",
     "calibration_pairs",
     "collapse_by_group",
     "compare",
@@ -154,6 +155,33 @@ def collapse_by_group(ranked: Sequence[str], group_of: Mapping[str, str | None])
             seen.add(group)
             kept.append(key)
     return kept
+
+
+def bm25_unions(  # noqa: PLR0917 -- gate_unions' inputs and the group map
+    bm25: Mapping[str, Sequence[str]],
+    group_of: Mapping[str, str | None],
+    copies: Mapping[str, Mapping[str, str]],
+    denied: Mapping[str, Collection[str]],
+    labelled: Mapping[str, Collection[str]],
+    queries: Iterable[str],
+) -> dict[str, list[str]]:
+    """The pairs Opus labels so that §10.9's BM25 gap reads ``bm25s``'s top 10 judged (M1.9 pass 6; D-M1.9-10): each
+    query's ``bm25s`` list collapsed by syndication group as the report scores it (:func:`collapse_by_group`), the
+    documents the judge view cannot show removed first (as ``judged@10`` removes them), its top 10, a copy standing for
+    its pool member, in rank order, without the pairs Opus has already labelled. Queries left with nothing to label
+    are omitted."""
+    out: dict[str, list[str]] = {}
+    for q in queries:
+        shown = [k for k in collapse_by_group(bm25.get(q, []), group_of) if k not in denied.get(q, ())]
+        chosen: list[str] = []
+        for key in shown[:GATE_TOP]:
+            member = copies.get(q, {}).get(key, key)
+            if member in chosen or member in denied.get(q, ()) or member in labelled.get(q, ()):
+                continue
+            chosen.append(member)
+        if chosen:
+            out[q] = chosen
+    return out
 
 
 @dataclass(frozen=True)

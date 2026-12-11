@@ -1,0 +1,158 @@
+{
+ "banner": "model-labelled, not human-validated",
+ "finished": "2026-12-11T05:51:52Z",
+ "golden_sha256": "5f6a8119cccfca51d51715be38b86c86e4d9711532e3b068acee82f33a17fa16",
+ "group": "base",
+ "manifest_sha256": "4c42117c5ab8117b9faaf3a29a437390b1bcfabbd8840511abe869e75bb6e4a5",
+ "queries": 212,
+ "ranked_where": "outside git (\u00a710.6)",
+ "set": "GS-T",
+ "shipped_config_sha256": "53632688f6c38021d4073adb85f07c5ce290b65a7b1d0d88f0582b66208a75a2",
+ "snapshot": "S1",
+ "splits": [
+  "dev",
+  "test"
+ ],
+ "started": "2026-12-11T05:50:24Z",
+ "variants": {
+  "dense": {
+   "candidates": null,
+   "collapse": true,
+   "exact": false,
+   "head_words": null,
+   "minmax": false,
+   "mode": "semantic",
+   "ndoc": false,
+   "recency": "neutral",
+   "relax": null,
+   "rerank": false,
+   "reranked": 0,
+   "retried": 0,
+   "rrf_k": null,
+   "seconds": 4.8,
+   "served": {
+    "semantic": 212
+   },
+   "weights": null
+  },
+  "dense_exact": {
+   "candidates": null,
+   "collapse": true,
+   "exact": true,
+   "head_words": null,
+   "minmax": false,
+   "mode": "semantic",
+   "ndoc": false,
+   "recency": "neutral",
+   "relax": null,
+   "rerank": false,
+   "reranked": 0,
+   "retried": 0,
+   "rrf_k": null,
+   "seconds": 36.3,
+   "served": {
+    "semantic": 212
+   },
+   "weights": null
+  },
+  "hybrid": {
+   "candidates": null,
+   "collapse": true,
+   "exact": false,
+   "head_words": null,
+   "minmax": false,
+   "mode": "hybrid",
+   "ndoc": false,
+   "recency": "neutral",
+   "relax": null,
+   "rerank": false,
+   "reranked": 0,
+   "retried": 0,
+   "rrf_k": null,
+   "seconds": 7.2,
+   "served": {
+    "hybrid": 212
+   },
+   "weights": null
+  },
+  "hybrid_rerank": {
+   "candidates": null,
+   "collapse": true,
+   "exact": false,
+   "head_words": null,
+   "minmax": false,
+   "mode": "hybrid",
+   "ndoc": false,
+   "recency": "neutral",
+   "relax": null,
+   "rerank": true,
+   "reranked": 212,
+   "retried": 0,
+   "rrf_k": null,
+   "seconds": 16.5,
+   "served": {
+    "hybrid": 212
+   },
+   "weights": null
+  },
+  "lexical": {
+   "candidates": null,
+   "collapse": true,
+   "exact": false,
+   "head_words": null,
+   "minmax": false,
+   "mode": "lexical",
+   "ndoc": false,
+   "recency": "neutral",
+   "relax": null,
+   "rerank": false,
+   "reranked": 0,
+   "retried": 0,
+   "rrf_k": null,
+   "seconds": 4.0,
+   "served": {
+    "lexical": 212
+   },
+   "weights": null
+  },
+  "production": {
+   "candidates": null,
+   "collapse": true,
+   "exact": false,
+   "head_words": null,
+   "minmax": false,
+   "mode": "hybrid",
+   "ndoc": false,
+   "recency": null,
+   "relax": null,
+   "rerank": null,
+   "reranked": 212,
+   "retried": 0,
+   "rrf_k": null,
+   "seconds": 19.2,
+   "served": {
+    "hybrid": 212
+   },
+   "weights": null
+  }
+ },
+ "voyage": {
+  "calls": {
+   "embed": 0,
+   "rerank": 0
+  },
+  "latency_ms": {
+   "embed": [],
+   "rerank": []
+  },
+  "tokens": {
+   "embed": 0,
+   "rerank": 0
+  }
+ },
+ "voyage_training_opt_out_at": "2026-12-07T16:16:28Z",
+ "watermark": 186458,
+ "watermarks_read": [
+  186458
+ ]
+}

@@ -1,0 +1,31 @@
+{
+ "added": 145,
+ "banner": "model-labelled, not human-validated",
+ "frozen_before": 120,
+ "golden_sha256": "5f6a8119cccfca51d51715be38b86c86e4d9711532e3b068acee82f33a17fa16",
+ "golden_sha256_before": "d249f4376bd935db965b24239ffccc2287cbb7c80eaf6ad0806d593713c534c2",
+ "grades_sha256": "26fa20a979d3712034940adcebc196658825dd7b0e090ce1c2e9c7ee039f8478",
+ "items": 265,
+ "labels": "Luna's pool grades on the added items (provisional, as on the frozen ones; \u00a710.8 'Luna fails': the gates read Opus's union labels)",
+ "pools_sha256": "4a4ab244b12ff0cf9e21cd7fb638949594f063689eb33b25e930d31e56bf8872",
+ "problems": [],
+ "selected_sha256": "64c523c904aa417f2d9c4d82ccd2fceb139bc4f8050ba5e8b4dcd376d9abad75",
+ "set": "GS-T",
+ "splits": {
+  "dev": 159,
+  "reserve": 53,
+  "test": 53
+ },
+ "tags": {
+  "broad": 48,
+  "deep-detail": 31,
+  "local": 102,
+  "rare-identifier": 92,
+  "style:agent": 45,
+  "style:entity": 78,
+  "style:keyword": 76,
+  "style:question": 66,
+  "time-sensitive": 203
+ },
+ "what": "GS-T grown to the derived n (\u00a710.7 'Power'; ADR-038)"
+}

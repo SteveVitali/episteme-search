@@ -115,14 +115,20 @@ def add_commands(commands: Any) -> None:  # noqa: PLR0915 -- one parser per step
     un = commands.add_parser("unions", help="Opus packets for GS-T's gate-deciding unions when Luna fails (§10.8)")
     un.add_argument("--golden", type=Path, default=GS_T)
     un.add_argument("--splits", nargs="+", default=["dev", "test"], help="the gate queries (the reserve at R6)")
-    un.add_argument("--runs", required=True, type=Path, help="the first judged runs ({run: {query: url_keys}})")
+    un.add_argument("--runs", type=Path, default=None, help="the first judged runs ({run: {query: url_keys}})")
     un.add_argument("--pools", required=True, type=Path, help="the pools (copies, denied and unreadable documents)")
     un.add_argument("--reference", required=True, nargs="+", type=Path, help="Opus's labels so far (not asked twice)")
     un.add_argument("--dsn", required=True)
     un.add_argument("--manifest", type=Path, default=MANIFEST)
     un.add_argument("--seed", required=True, type=int)
     un.add_argument("--out", required=True, type=Path, help="the packets' directory (outside git: article text)")
-    un.add_argument("--report", type=Path, default=REPORTS / "m1.9-gate-unions.json")
+    un.add_argument("--bm25", type=Path, default=None,
+                    help="`es-eval bm25` lists: label bm25s's top 10 instead (§10.9 BM25 gap; D-M1.9-10)")  # fmt: skip
+    un.add_argument("--prefix", default=None, help="the packets' name (default union, or bm25 with --bm25)")
+    un.add_argument("--union-out", type=Path, default=None,
+                    help="write the pairs here (outside git); the report holds their counts and sha256")  # fmt: skip
+    un.add_argument("--report", type=Path, default=None,
+                    help="default m1.9-gate-unions.json, or m1.9-bm25-unions.json with --bm25")  # fmt: skip
 
     me = commands.add_parser("measure", help="Appendix G's M1.9 measurements (tokens a word, Voyage latency, pools)")
     me.add_argument("--dsn", required=True)
@@ -822,19 +828,37 @@ def _measure(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no cove
     return 0
 
 
-def _unions(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no cover -- reads S1: M1.9's run
+def _unions(args: argparse.Namespace, _clock: Clock) -> int:  # noqa: PLR0915  # pragma: no cover -- M1.9's run
     """The gate-deciding unions as Opus session packets (§10.8 "Luna fails": Opus labels them, Luna labels no gate
     input), with the pairs the reference slice already labelled left out."""
+    mode = "union" if args.bm25 is None else "bm25"
+    prefix = args.prefix or mode
+    out_report = args.report or REPORTS / ("m1.9-gate-unions.json" if args.bm25 is None else "m1.9-bm25-unions.json")
+    if args.bm25 is None and args.runs is None:
+        raise SystemExit("unions: the gate unions need --runs")
+    reference._outside_git(args.out)
+    if args.union_out is not None:
+        reference._outside_git(args.union_out.parent)
     watermark, digest = _manifest_pins(args.manifest)
     items = {str(i["item_id"]): i for i in variant_queries(golden.read_golden_file(args.golden).items, args.splits)}
-    ranked = json.loads(args.runs.read_text(encoding="utf-8"))
+    ranked = {} if args.runs is None else json.loads(args.runs.read_text(encoding="utf-8"))
     found = json.loads(args.pools.read_text(encoding="utf-8"))
     copies = {q: dict(p["copies"]) for q, p in found.items()}
     denied = {q: set(p["denied"]) | set(p.get("unreadable", [])) for q, p in found.items()}
     labelled = _by_query([row for path in args.reference for row in read_labels(path)])
-    union = searchgates.gate_unions(ranked, copies, denied, labelled, sorted(items))
     prompt = _prompt()
     with psycopg.connect(args.dsn, autocommit=True) as conn:
+        if args.bm25 is None:
+            union = searchgates.gate_unions(ranked, copies, denied, labelled, sorted(items))
+            what = "the gate-deciding unions (top 10 of hybrid and hybrid_rerank) Opus labels when Luna fails"
+            lists = {"runs_sha256": searchruns.file_sha256(args.runs)}
+        else:  # the report's collapsed bm25s lists, so the packets hold exactly the pairs its judged@10 reads
+            bm25 = json.loads(args.bm25.read_text(encoding="utf-8"))["bm25"]
+            listed = sorted({k for q in items for k in bm25.get(q, [])})
+            group_of = {k: m.group for k, m in pools.read_members(conn, listed).items()}
+            union = searchgates.bm25_unions(bm25, group_of, copies, denied, labelled, sorted(items))
+            what = "bm25s's top 10 (collapsed by group) without an Opus label, for §10.9's BM25 gap (D-M1.9-10)"
+            lists = {"bm25_sha256": searchruns.file_sha256(args.bm25)}
         keys = sorted({k for keys in union.values() for k in keys})
         ids: dict[str, UUID] = {str(k): i for k, i in conn.execute(_KEYS_TO_IDS, [keys]).fetchall()}
         views = read_documents(conn, list(ids.values()), watermark, Purpose.RELEVANCE)
@@ -845,18 +869,29 @@ def _unions(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no cover
         query = reference.Query(q, str(items[q]["text"]), str(items[q]["narrative"]))
         batches.append((query, [views[ids[k]] for k in readable], {ids[k]: k for k in readable}))
     words = {q: searchruns.judge_words(items[q]) for q in union}
-    written = reference.export(batches, prompt, args.out, seed=args.seed, prefix="union", words=words)
+    written = reference.export(batches, prompt, args.out, seed=args.seed, prefix=prefix, words=words)
     already = {q: len(labelled.get(q, {})) for q in sorted(items)}
     report = {"banner": golden.BANNER, "set": "GS-T", "splits": list(args.splits), "seed": args.seed,
-              "what": "the gate-deciding unions (top 10 of hybrid and hybrid_rerank) Opus labels when Luna fails",
-              "manifest_sha256": digest, "watermark": watermark, "golden_sha256": searchruns.file_sha256(args.golden),
-              "runs_sha256": searchruns.file_sha256(args.runs), "prompt_version": prompt.version,
+              "what": what, "manifest_sha256": digest, "watermark": watermark,
+              "golden_sha256": searchruns.file_sha256(args.golden), **lists,
+              "reference_sha256": {p.name: searchruns.file_sha256(p) for p in args.reference},
+              "prompt_version": prompt.version,
               "prompt_sha256": prompt.sha256, "gate_queries": len(items), "queries": len(union),
-              "pairs": sum(len(b[1]) for b in batches), "union": union,
+              "pairs": sum(len(b[1]) for b in batches),
               "unreadable": {q: v for q, v in unreadable.items() if v},
               "already_labelled_queries": sum(1 for v in already.values() if v), "packets": written,
               "packets_where": "outside git (article text; 97 days from fetch)"}  # fmt: skip
-    args.report.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    if args.union_out is None:
+        report["union"] = union
+    else:  # url_keys can carry headline slugs: the committed report holds counts and the file's digest (§10.6)
+        kept_aside = report.pop("unreadable")
+        args.union_out.write_text(json.dumps({"union": union, "unreadable": kept_aside}, indent=1, sort_keys=True)
+                                  + "\n", encoding="utf-8")  # fmt: skip
+        report["union_counts"] = {q: len(keys) for q, keys in sorted(union.items())}
+        report["unreadable_counts"] = {q: len(keys) for q, keys in sorted(kept_aside.items())}
+        report["union_sha256"] = searchruns.file_sha256(args.union_out)
+        report["union_where"] = "outside git, beside the packets"
+    out_report.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(f"unions: {report['queries']} of {len(items)} gate queries, {report['pairs']} pairs in {len(written)} "
           f"packet(s); {report['already_labelled_queries']} queries already in the reference slice")  # fmt: skip
     return 0

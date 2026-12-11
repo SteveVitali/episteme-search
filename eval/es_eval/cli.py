@@ -18,7 +18,7 @@ from pathlib import Path
 
 from es.clock import SYSTEM_CLOCK, Clock
 from es_eval import commands as tools
-from es_eval import early_vm, gaterun, golden, postsnapshot, recordings, spend, store
+from es_eval import early_vm, gaterun, golden, growth, postsnapshot, recordings, spend, store
 
 __all__ = ["main"]
 
@@ -39,6 +39,7 @@ def _parser() -> argparse.ArgumentParser:
     gaterun.add_commands(commands)
     recordings.add_commands(commands)
     postsnapshot.add_commands(commands)
+    growth.add_commands(commands)
     return parser
 
 
@@ -94,6 +95,8 @@ def main(argv: Sequence[str] | None = None, clock: Clock = SYSTEM_CLOCK) -> int:
         return recordings.RUN_STEPS[args.step](args, clock)
     if args.command == "gs-u":
         return postsnapshot.RUN_STEPS[args.step](args, clock)
+    if args.command == "grow":
+        return growth.RUN_STEPS[args.step](args, clock)
     if args.command in gaterun.RUN_STEPS:
         return gaterun.RUN_STEPS[args.command](args, clock)
     if args.command in ("s1", "plan", "export", "label", "import"):

@@ -59,9 +59,11 @@ __all__ = [
     "drafts_needed",
     "draw_anchors",
     "draw_post_anchors",
+    "growth_want",
     "kept_items",
     "reserve_short",
     "review_packets",
+    "select_growth",
     "select_items",
     "top_up_reserve",
     "top_up_splits",
@@ -264,14 +266,16 @@ def top_up_splits(
     admit: Collection[str],
     label: str,
     held_seed: int | None = None,
+    size: int | None = None,
 ) -> list[tuple[Anchor, str]]:
     """More anchors for each split in ``want`` (dev, test, reserve) after a draw, from the anchors in ``admit`` only
     (M1.9: the deep-detail top-up admits anchors whose body runs well past 400 words): dev anchors from
     :func:`draw_anchors`' dev pool, test and reserve anchors from its held-out test pool (the same seeded division of
     outlets), none already drawn, under the topic cap counted over the drawn anchors, by the same scope and day rules,
     seeded by ``seed`` and ``label``. ``held_seed`` is the seed :func:`draw_anchors` ran with (default ``seed``): the
-    held-out outlets are that draw's, whatever this top-up's seed. Deterministic for the same inputs."""
-    size = SIZES[set_name]
+    held-out outlets are that draw's, whatever this top-up's seed. ``size`` is the set's size the topic cap is a share
+    of (default §10.7's planned size; a grown GS-T passes its derived n). Deterministic for the same inputs."""
+    size = size or SIZES[set_name]
     eligible = [a for a in candidates if a.eligible]
     division = seed if held_seed is None else held_seed
     held = _held_outlets(eligible, random.Random(f"{division}:{set_name}"))  # noqa: S311 -- draw_anchors' own division
@@ -505,4 +509,61 @@ def select_items(kept: Sequence[Mapping[str, Any]], set_name: str, *, seed: int)
                  if held[tag] < minimum]  # fmt: skip
     if problems:
         raise ValueError(f"the kept {set_name} items cannot make the frozen set: {'; '.join(problems)}")
+    return sorted(chosen, key=lambda item: str(item["item_id"]))
+
+
+# ---- GS-T's growth to the derived n (§10.7 "Power"; M1.9 pass 6, ADR-038) -----------------------------------------
+
+
+def growth_want(
+    frozen_splits: Iterable[str], n: int, per_kept: float = DRAFTS_PER_KEPT
+) -> tuple[dict[str, int], dict[str, int]]:
+    """What a grown set of ``n`` items needs beyond the frozen one: the kept items each split must add to reach the
+    60/20/20 shares of ``n`` (§10.7 "Shares"), and the drafts to draw for them, ``per_kept`` a kept item (§10.7: about
+    1.6). ``ValueError`` when the frozen set already holds more of a split than ``n``'s share (a set never shrinks)."""
+    held = Counter(frozen_splits)
+    shares = split_shares(n)
+    over = [split for split, want in shares.items() if held[split] > want]
+    if over:
+        raise ValueError(f"the frozen set already holds more {', '.join(over)} items than {n}'s 60/20/20 shares")
+    kept = {split: shares[split] - held[split] for split in shares}
+    return kept, {split: math.ceil(k * per_kept) for split, k in kept.items()}
+
+
+def select_growth(
+    kept: Sequence[Mapping[str, Any]], frozen: Sequence[Mapping[str, Any]], set_name: str, n: int, *, seed: int
+) -> list[dict[str, Any]]:
+    """The items a grown set adds to its frozen items, from the reviewed growth drafts kept: each split filled to the
+    60/20/20 shares of ``n``; inside a split, each style (GS-T's family) toward its share of the grown split first
+    (§10.7's style counts scaled to ``n``; a style the frozen items already over-fill takes none), the rest in seeded
+    order. The frozen items are never changed or dropped. ``ValueError`` naming what is short (draft more for it)
+    when the grown set cannot meet §10.7's composition, its tag minimums or the topic cap."""
+    rng = random.Random(f"{seed}:{set_name}:grow")  # noqa: S311 -- a seeded choice, not a secret
+    family = FAMILIES.get(set_name, {})
+    frozen_ids = {str(item["item_id"]) for item in frozen}
+    pool = [dict(item) for item in kept if str(item["item_id"]) not in frozen_ids]
+    rng.shuffle(pool)
+    want, _drafts = growth_want((str(item["split"]) for item in frozen), n)
+    shares = split_shares(n)
+    chosen: list[dict[str, Any]] = []
+    for split, k in want.items():
+        part = [item for item in pool if item["split"] == split]
+        have = Counter(tag for item in frozen if item["split"] == split for tag in item["tags"] if tag in family)
+        styles = _largest_remainder(shares[split], family) if family else {}
+        taken: list[dict[str, Any]] = []
+        for tag, target in sorted(styles.items(), key=lambda st: (have[st[0]] - st[1], st[0])):  # most short first
+            matching = [item for item in part if tag in item["tags"]][: max(0, min(target - have[tag], k - len(taken)))]
+            taken += matching
+            part = [item for item in part if item not in matching]
+        taken += part[: k - len(taken)]
+        if len(taken) < k:
+            raise ValueError(f"the kept {set_name} growth drafts hold {len(taken)} {split} items, {k} wanted")
+        chosen += taken
+    grown = [*(dict(item) for item in frozen), *chosen]
+    problems = composition_problems(GoldenFile({}, grown), set_name)
+    held = Counter(tag for item in grown for tag in item["tags"])
+    problems += [f"{tag}: {held[tag]} items, at least {minimum}" for tag, minimum in SETS[set_name].minimums.items()
+                 if held[tag] < minimum]  # fmt: skip
+    if problems:
+        raise ValueError(f"the grown {set_name} cannot be made from the kept drafts: {'; '.join(problems)}")
     return sorted(chosen, key=lambda item: str(item["item_id"]))
