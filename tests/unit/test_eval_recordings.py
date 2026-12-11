@@ -145,3 +145,21 @@ def test_the_committed_recordings_cover_the_slice_and_hold_no_text() -> None:
         assert all(len(str(k)) == 64 for k in data["keys"])  # sha256 keys, no text
     scores = json.loads(recordings.RERANK.read_text(encoding="utf-8"))["scores"]
     assert scores and all(len(k) == 64 and isinstance(v, float) for k, v in scores.items())
+
+
+def test_document_coverage_finds_a_slice_document_without_its_recorded_vector() -> None:
+    from es.vendors.voyage import DIMENSION, MODEL
+
+    stored = np.asarray([0.5, -0.25], dtype=np.float16)
+    docs = {"a.example/x": ("input x", stored, 3, 3), "a.example/y": ("input y", stored, 3, 3),
+            "a.example/copy": ("input x", stored, 3, 3)}  # fmt: skip
+    keys = {t: embed_key(MODEL, DIMENSION, "document", t) for t in ("input x", "input y")}
+    full = {keys["input x"]: (0.5, -0.25), keys["input y"]: (0.5, -0.25)}
+    assert recordings.document_coverage(docs, full)["covered"]
+    gap = recordings.document_coverage(docs, {keys["input x"]: (0.5, -0.25)})
+    assert gap["missing"] == ["a.example/y"] and not gap["covered"]
+    off = recordings.document_coverage(docs, {**full, keys["input y"]: (0.5, 0.25)})
+    assert off["differ"] == ["a.example/y"] and off["missing"] == [] and not off["covered"]
+    twin = {**docs, "a.example/copy": ("input x", np.asarray([0.5, -0.2499], dtype=np.float16), 3, 3)}
+    near = recordings.document_coverage(twin, full)  # a syndicated copy embedded apart: its sibling's vector serves
+    assert near["covered"] and near["twins"] == 1 and near["twins_min_cosine"] >= recordings.CHECK_COSINE

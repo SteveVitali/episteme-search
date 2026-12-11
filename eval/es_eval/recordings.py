@@ -51,6 +51,7 @@ __all__ = [
     "CI_GS_T",
     "DISTRACTORS",
     "MAX_DOCUMENTS",
+    "document_coverage",
     "select_gs_k",
     "select_gs_t",
     "slice_documents",
@@ -224,6 +225,11 @@ def add_commands(commands: Any) -> None:
     rec.add_argument("--vectors", type=Path, default=VECTORS)
     rec.add_argument("--rerank", type=Path, default=RERANK)
     rec.add_argument("--report", type=Path, default=REPORT)
+    ver = steps.add_parser("verify", help="every slice document's vector is recorded, as stored (no vendor call)")
+    ver.add_argument("--dsn", required=True, help="the slice database (owner)")
+    ver.add_argument("--slice", type=Path, default=SLICE)
+    ver.add_argument("--vectors", type=Path, default=VECTORS)
+    ver.add_argument("--report", type=Path, default=REPORT)
 
 
 def _read_items(path: Path) -> list[Mapping[str, Any]]:
@@ -445,6 +451,55 @@ def read_vectors(path: Path) -> dict[str, tuple[float, ...]]:
         return {str(k): tuple(float(x) for x in v) for k, v in zip(data["keys"], data["vectors"], strict=True)}
 
 
+def document_coverage(
+    docs: Mapping[str, tuple[str, np.ndarray, int, int]], recorded: Mapping[str, Sequence[float]]
+) -> dict[str, Any]:
+    """Whether the recordings serve every slice document's vector: each document's replay key (its embedding input,
+    :func:`document_inputs`) is recorded with its stored float16 vector. Documents sharing an input (syndicated
+    copies) share one key, and S1 embedded each separately, so Voyage's call-to-call variation (ADR-029) gives them
+    slightly different vectors: such a twin is served its sibling's vector and counts as covered at cosine
+    :data:`CHECK_COSINE` or more. The replay-only pass of ``record`` reads the query vectors and rerank scores; this is
+    the check for the document vectors eval-replay loads."""
+    from es.vendors.voyage import DIMENSION, MODEL  # noqa: PLC0415
+    from es_eval.variants import embed_key  # noqa: PLC0415
+
+    missing: list[str] = []
+    differ: list[str] = []
+    twins: list[str] = []
+    low = 1.0
+    for url_key, (text, stored, _tokens, _reported) in sorted(docs.items()):
+        key = embed_key(MODEL, DIMENSION, "document", text)
+        if key not in recorded:
+            missing.append(url_key)
+            continue
+        served = np.asarray(recorded[key], dtype=np.float16)
+        if np.array_equal(served, stored):
+            continue
+        a, b = served.astype(np.float32), stored.astype(np.float32)
+        cosine = float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b)))
+        low = min(low, cosine)
+        (twins if cosine >= CHECK_COSINE else differ).append(url_key)
+    return {"documents": len(docs), "missing": missing, "differ": differ, "twins": len(twins),
+            "twins_min_cosine": round(low, 6), "covered": not missing and not differ}  # fmt: skip
+
+
+def _verify(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no cover -- reads the slice database
+    from es.ingest.tokenizer import voyage_tokenizer  # noqa: PLC0415
+
+    sliced = json.loads(args.slice.read_text(encoding="utf-8"))
+    with psycopg.connect(args.dsn, autocommit=True) as conn:
+        docs = document_inputs(conn.execute(writerside.EMBEDDED, [_slice_keys(sliced)]).fetchall(), voyage_tokenizer())
+    coverage = document_coverage(docs, read_vectors(args.vectors))
+    report = json.loads(args.report.read_text(encoding="utf-8"))
+    report["document_vectors"] = {**coverage, "vectors_sha256": searchruns.file_sha256(args.vectors),
+                                  "commit": _commit(REPO)}  # fmt: skip
+    args.report.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"ci-slice verify: {coverage['documents']} documents, {len(coverage['missing'])} missing, "
+          f"{len(coverage['differ'])} differ, {coverage['twins']} served a twin's vector "
+          f"(min cosine {coverage['twins_min_cosine']})")  # fmt: skip
+    return 0 if coverage["covered"] else 1
+
+
 def _record(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- Voyage: M1.9's run
     return asyncio.run(_record_async(args, clock))
 
@@ -625,4 +680,4 @@ async def _record_async(args: argparse.Namespace, clock: Clock) -> int:  # pragm
     return 0 if ok else 1
 
 
-RUN_STEPS = {"select": _select, "db": _db, "record": _record}
+RUN_STEPS = {"select": _select, "db": _db, "record": _record, "verify": _verify}

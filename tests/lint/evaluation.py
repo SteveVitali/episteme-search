@@ -3,8 +3,9 @@
 ``check_eval_text`` (REQ-D3-02): no article text, HTML or headline under ``eval/`` (the working tree the ``test`` job
 checks out). Only the kinds of file it can read are allowed there (Python, the data suffixes, Markdown, ``.gitkeep``,
 and the recordings' ``.npz``); any other suffix, and any other file that is not UTF-8 (a compressed or binary file),
-is refused. An ``.npz`` (the CI recordings' float16 vectors, §10.12; M1.9) is read without pickles and may hold only
-numeric arrays and string arrays of sha256 keys or lowercase single words (a vector's kind). It refuses HTML markup and
+is refused. An ``.npz`` (the CI recordings' float16 vectors, §10.12; M1.9) is read without pickles and must have the
+recordings' one shape: exactly ``keys`` (sha256 replay keys), ``kinds`` (``document`` or ``query``) and ``vectors``
+(float16 rows), so no member can carry text as bytes, numbers or words. It refuses HTML markup and
 HTML files anywhere under ``eval/``; in data files (JSON, JSON Lines, CSV, TSV, TOML, YAML) a field named for article
 text; and in JSON, JSON Lines, CSV and TSV values, a run of prose (25 or more words, nearly all of them plain words).
 In the authored-query files (``eval/golden/*.jsonl``) an item's own ``text``, ``narrative`` and ``settlement`` are
@@ -24,6 +25,7 @@ import io
 import json
 import re
 import tomllib
+import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -54,27 +56,37 @@ _DATA_SUFFIXES = frozenset({".json", ".jsonl", ".csv", ".tsv", ".toml", ".yaml",
 _PROSE_SUFFIXES = frozenset({".json", ".jsonl", ".csv", ".tsv"})
 _READABLE_SUFFIXES = _DATA_SUFFIXES | {".py", ".md"}
 _READABLE_NAMES = frozenset({".gitkeep"})
-_NPZ_STRING = re.compile(r"[0-9a-f]{64}|[a-z]{1,16}")  # a replay key (sha256) or a vector's kind
+_NPZ_KEY = re.compile(r"[0-9a-f]{64}")  # a replay key (sha256)
+_NPZ_KINDS = frozenset({"document", "query"})
+
+
+def _npz_problem(data: Any) -> str | None:
+    """The recordings' one shape (``es_eval.recordings.write_vectors``): exactly ``keys`` (sha256 replay keys),
+    ``kinds`` (``document`` or ``query``) and ``vectors`` (float16, one row a key); anything else may carry text."""
+    if sorted(data.files) != ["keys", "kinds", "vectors"]:
+        return f"members {sorted(data.files)}, not exactly keys, kinds and vectors"
+    keys, kinds, vectors = data["keys"], data["kinds"], data["vectors"]
+    if keys.dtype.kind != "U" or keys.ndim != 1 or not all(_NPZ_KEY.fullmatch(str(k)) for k in keys):
+        return "keys that are not sha256 replay keys"
+    if kinds.dtype.kind != "U" or kinds.shape != keys.shape or not {str(k) for k in kinds} <= _NPZ_KINDS:
+        return "kinds other than document and query"
+    if vectors.dtype != "float16" or vectors.ndim != 2 or vectors.shape[0] != keys.shape[0]:
+        return "vectors that are not float16 rows, one a key"
+    return None
 
 
 def _check_npz(rel: str, path: Path) -> Iterator[Violation]:
-    """The recordings' arrays: numbers, keys and kinds only; a pickle, an object array or any other string fails."""
+    """The recordings' arrays, read without pickles, in their one shape (:func:`_npz_problem`); a pickle, an object
+    array, another member or any other string fails."""
     import numpy as np  # only the recordings need it
 
     try:
         with np.load(path, allow_pickle=False) as data:
-            for name in data.files:
-                array = data[name]
-                if array.dtype.kind in "biuf":
-                    continue
-                if array.dtype.kind != "U":
-                    yield Violation(rel, 0, "eval-text", f"an .npz array {name!r} of kind {array.dtype.kind!r}")
-                    continue
-                bad = next((str(v) for v in array.ravel() if not _NPZ_STRING.fullmatch(str(v))), None)
-                if bad is not None:
-                    yield Violation(rel, 0, "eval-text", f"an .npz string in {name!r} that is not a key or kind")
-    except ValueError, OSError:
-        yield Violation(rel, 0, "eval-text", "an .npz file the scan cannot read without pickles (REQ-D3-02)")
+            problem = _npz_problem(data)
+    except ValueError, OSError, zipfile.BadZipFile:
+        problem = "a file the scan cannot read without pickles (REQ-D3-02)"
+    if problem is not None:
+        yield Violation(rel, 0, "eval-text", f"an .npz recording with {problem}")
 
 
 # An authored item's own words: the query, its narrative and an operator's settlement (eval/es_eval/golden.py).

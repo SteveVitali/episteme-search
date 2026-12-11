@@ -1,5 +1,15 @@
 {
  "banner": "model-labelled, not human-validated",
+ "document_vectors": {
+  "commit": "932a14ed16866dc049b0048a29553248e2637ad4+dirty",
+  "covered": true,
+  "differ": [],
+  "documents": 1367,
+  "missing": [],
+  "twins": 109,
+  "twins_min_cosine": 0.999966,
+  "vectors_sha256": "8f0a1844f3d31ba527cbc9eb8c14aee9447fec4176749f9784c0cc7c5b2e538d"
+ },
  "documents": 1367,
  "embed_check": {
   "documents": 64,

@@ -18,7 +18,7 @@ from pathlib import Path
 
 from es.clock import SYSTEM_CLOCK, Clock
 from es_eval import commands as tools
-from es_eval import early_vm, gaterun, golden, recordings, spend, store
+from es_eval import early_vm, gaterun, golden, postsnapshot, recordings, spend, store
 
 __all__ = ["main"]
 
@@ -38,6 +38,7 @@ def _parser() -> argparse.ArgumentParser:
     tools.add_commands(commands)
     gaterun.add_commands(commands)
     recordings.add_commands(commands)
+    postsnapshot.add_commands(commands)
     return parser
 
 
@@ -91,6 +92,8 @@ def main(argv: Sequence[str] | None = None, clock: Clock = SYSTEM_CLOCK) -> int:
         return tools.RUN_STEPS[args.command](args, clock)
     if args.command == "ci-slice":
         return recordings.RUN_STEPS[args.step](args, clock)
+    if args.command == "gs-u":
+        return postsnapshot.RUN_STEPS[args.step](args, clock)
     if args.command in gaterun.RUN_STEPS:
         return gaterun.RUN_STEPS[args.command](args, clock)
     if args.command in ("s1", "plan", "export", "label", "import"):
