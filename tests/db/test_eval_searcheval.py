@@ -419,3 +419,112 @@ def test_a_re_pin_is_refused_for_an_anchor_not_listed_not_listable_or_past_the_d
     report.write_text(json.dumps({"watermark": int(seq[0]), "manifest_sha256": "0" * 64}), encoding="utf-8")
     with pytest.raises(searcheval.RepinError, match="not listable"):
         searcheval.repin_drafts(conn, drafts, report, manifest, [gone])
+
+
+# ---- M1.9 pass 2: the deep-detail top-up (ADR-034) ----------------------------------------------------------------
+
+
+def test_the_deep_top_up_drafts_long_anchors_drops_untagged_drafts_and_replays_its_plan(
+    conn: Conn, tmp_path: Path
+) -> None:
+    first = (datetime.now(UTC) - timedelta(days=5)).date()
+    inside = datetime.combine(first, datetime.min.time(), UTC) + timedelta(days=1)
+    source = outlet(conn, "river.example")
+    long_body = " ".join([FILLER] * 40)  # about 800 words
+    names = ["a", "b", "c", "short"]
+    bodies = [long_body, long_body, long_body, FILLER]
+    ids = dict(zip(names, store(conn, source, [
+        Doc(f"Story {n} about the county budget vote", inside, body, url_key=f"river.example/news/{n}")
+        for n, body in zip(names, bodies, strict=True)
+    ]), strict=True))  # fmt: skip
+    row = conn.execute("SELECT max(ingest_seq) FROM documents").fetchone()
+    assert row is not None
+    watermark = int(row[0])
+    assert searcheval.long_anchors(conn, watermark, 700) == {f"river.example/news/{n}" for n in "abc"}
+    seq_c = conn.execute("SELECT ingest_seq FROM documents WHERE url_key = 'river.example/news/c'").fetchone()
+    assert seq_c is not None
+    assert searcheval.long_anchors(conn, int(seq_c[0]) - 1, 700) == {f"river.example/news/{n}" for n in "ab"}
+
+    anchors = {n: Anchor(f"river.example/news/{n}", "river.example", "national", 2, "topic:news") for n in names}
+    report = tmp_path / "deep.json"
+    planned = [(anchors[n], "dev", "keyword") for n in "abc"]
+    report.write_text(json.dumps({"planned": [[a.url_key, s, t] for a, s, t in planned]}), encoding="utf-8")
+    assert searcheval.plan_deep_top_up(list(anchors.values()), [], [], {"dev": 9}, seed=1, report=report) == planned
+    with pytest.raises(ValueError, match="no candidates now"):
+        searcheval.plan_deep_top_up([anchors["a"]], [], [], {"dev": 9}, seed=1, report=report)
+
+    views = read_documents(conn, list(ids.values()), watermark, Purpose.DRAFTING)
+    by_key = {f"river.example/news/{n}": views[ids[n]] for n in names}
+
+    def answer(body: Any) -> dict[str, Any]:
+        tags = ["local"] if "Story b" in body["input"] else ["deep-detail", "local"]  # b's draft forgets the tag
+        return {"query": "county budget vote", "narrative": "Relevant: the vote.", "as_of": first.isoformat(),
+                "style": "keyword", "tags": tags}  # fmt: skip
+
+    record = write_passing_record(tmp_path)
+    fake = FakeOpenAI(returned="gpt-6-luna", answer=answer)
+
+    def open_style(style: str, n: int) -> Any:
+        return open_session(
+            run_id=f"t-{style}", role="drafting", prompt=Prompt("draft-gs-t-keyword-deep-1", "Draft deep."),
+            schema_name="d", schema=DRAFT_SCHEMAS["GS-T"],
+            plan=PlannedCall("1", "openai", "gpt-6-luna", 8_000, 4_000, count=n), connect=lambda: fake,
+            record=vendors.load_record(record), ledger=SpendLedger(tmp_path / "ledger.jsonl"),
+            prices=spend.read_prices(record),
+        )  # fmt: skip
+
+    header = searcheval.golden_header("GS-T", "draft", "0" * 64, first, labelled=False)
+    out = tmp_path / "gs-t.jsonl"
+    kwargs: dict[str, Any] = {"out": out, "report": report, "header": header, "first_day": first,
+                              "now": lambda: "2026-12-09T12:00:00Z", "words": DEEP_DETAIL_WORDS,
+                              "extra": {"planned": [[a.url_key, s, t] for a, s, t in planned]},
+                              "require_tag": searcheval.DEEP_TAG}  # fmt: skip
+    run = searcheval.draft_gs_t(planned, by_key, open_style, **kwargs)
+    assert sorted(run.drafts) == sorted(draft_id("GS-T", anchors[n]) for n in "ac")
+    assert run.untagged == [draft_id("GS-T", anchors["b"])]  # paid, dropped, never written
+    assert json.loads(report.read_text(encoding="utf-8"))["untagged"] == run.untagged
+    assert all("deep-detail" in item["tags"] for item in golden.read_golden_file(out).items)
+    calls = len(fake.requests)
+    searcheval.draft_gs_t(planned, by_key, open_style, **kwargs)
+    assert len(fake.requests) == calls  # a rerun drafts nothing: kept and untagged anchors are done
+
+
+# ---- M1.9 pass 2: GS-K by construction (§10.7; Q-105) -------------------------------------------------------------
+
+
+def test_gs_k_known_items_are_the_anchor_and_its_group_at_the_watermark(conn: Conn) -> None:
+    from tests.db.test_search_pipeline import group
+
+    first = (datetime.now(UTC) - timedelta(days=5)).date()
+    inside = datetime.combine(first, datetime.min.time(), UTC) + timedelta(days=1)
+    source = outlet(conn, "river.example")
+    a, b, c, solo = store(conn, source, [Doc(f"Story {n}", inside, FILLER, url_key=f"river.example/news/{n}")
+                                         for n in ("a", "b", "c", "solo")])  # fmt: skip
+    group(conn, [a, b, c], a)
+    seq = conn.execute("SELECT ingest_seq FROM documents WHERE document_id = %s", [c]).fetchone()
+    assert seq is not None
+    keys = ["river.example/news/a", "river.example/news/solo"]
+    at_all = searcheval.syndication_groups(conn, keys, 10**9)
+    assert at_all == {"river.example/news/a": [f"river.example/news/{n}" for n in "abc"],
+                      "river.example/news/solo": ["river.example/news/solo"]}  # fmt: skip
+    before_c = searcheval.syndication_groups(conn, keys, int(seq[0]) - 1)  # a later member is not yet known
+    assert "river.example/news/c" not in before_c["river.example/news/a"]
+    assert solo
+
+
+def test_a_drawn_gs_k_set_validates_under_the_construction_labeler_half_each_mode() -> None:
+    from es_eval.drafting import draw_anchors
+
+    from tests.unit.test_eval_drafting import _candidates
+
+    drawn = draw_anchors(_candidates(per_day=8), "GS-K", seed=5)
+    groups = {a.url_key: [a.url_key] for a, _s in drawn}
+    first = date(2026, 11, 10)
+    items = searcheval.gs_k_items(drawn, groups, first, seed=5, labelled_at="2026-12-09T15:00:00Z")
+    header = searcheval.golden_header("GS-K", "frozen", "0" * 64, first, labelled=False)
+    assert golden.validate_golden_file(golden.GoldenFile(header, items)) == []
+    modes = [item["labels"]["mode"] for item in items]
+    assert len(items) == 400 and modes.count("headline") == modes.count("rare-keywords") == 200
+    assert all(item["labeler"] == golden.GS_K_LABELER and not item["provisional"] for item in items)
+    assert all("text" not in item and "narrative" not in item for item in items)  # no headline is committed
+    assert searcheval.gs_k_items(drawn, groups, first, seed=5, labelled_at="2026-12-09T15:00:00Z") == items

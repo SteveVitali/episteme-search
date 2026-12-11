@@ -1,0 +1,261 @@
+{
+ "banner": "model-labelled, not human-validated",
+ "copied": [
+  "gs-t-d31ca07fbd5",
+  "gs-t-d3af0495994",
+  "gs-t-d7b6db7b1cf",
+  "gs-t-d8978ee2b5d",
+  "gs-t-dbc9af7bde3",
+  "gs-t-dd9be9c5714"
+ ],
+ "drafts": 204,
+ "long_candidates": 44546,
+ "manifest_sha256": "4c42117c5ab8117b9faaf3a29a437390b1bcfabbd8840511abe869e75bb6e4a5",
+ "min_words": 700,
+ "planned": [
+  [
+   "www.wfae.org/united-states-world/2026-11-10/house-republicans-to-elect-a-new-leader-as-they-look-to-rebuild-from-midterm-defeat",
+   "dev",
+   "agent"
+  ],
+  [
+   "www.kbia.org/missouri-news/2026-11-11/dozens-of-immigrant-children-in-kc-face-fast-tracked-deportation-after-losing-protections",
+   "dev",
+   "keyword"
+  ],
+  [
+   "www.wskg.org/npr-food/2026-11-12/a-tour-of-italy-3-simple-recipes-to-bring-home",
+   "dev",
+   "question"
+  ],
+  [
+   "www.kjzz.org/the-show/2026-11-13/soapbox-amanda-kehrberg-swings-between-living-in-the-moment-and-filming-it-for-instagram",
+   "dev",
+   "entity"
+  ],
+  [
+   "www.krwg.org/national-news/2026-11-14/hegseths-failed-impeachment-was-a-warning-to-democrats-where-will-they-go-from-here",
+   "dev",
+   "question"
+  ],
+  [
+   "www.timesleader.com/sports/1765581/jets-qb-smith-injured-replaced-by-klubnik-in-loss-to-bills",
+   "dev",
+   "keyword"
+  ],
+  [
+   "www.kjzz.org/npr-top-stories/2026-11-16/raye-and-rosalia-lead-the-2027-grammy-nominations",
+   "dev",
+   "question"
+  ],
+  [
+   "www.kdlg.org/as-heard-on-npr/2026-11-17/im-a-human-doctor-with-human-intelligence-but-i-sure-do-like-my-ai-notetaker",
+   "dev",
+   "agent"
+  ],
+  [
+   "www.kjzz.org/npr-top-stories/2026-11-18/openai-announces-new-ai-safety-program-researchers-worry-it-wont-be-enough",
+   "dev",
+   "keyword"
+  ],
+  [
+   "www.kjzz.org/the-show/2026-11-19/arizona-wants-to-host-nasas-proposed-space-academy-a-steering-committee-member-explains-why",
+   "dev",
+   "entity"
+  ],
+  [
+   "www.si.com/college/usc/football/indiana-hoosiers-curt-cignetti-impressed-lincoln-riley-usc-trojans-one-key-reason",
+   "dev",
+   "keyword"
+  ],
+  [
+   "www.si.com/nba/knicks/onsi/grading-every-knick-after-117-85-win-over-milwaukee-bucks-01m74ghg7qc7",
+   "dev",
+   "entity"
+  ],
+  [
+   "comicbook.com/comics/list/5-dc-villains-whose-pure-evil-makes-them-truly-unnerving/",
+   "dev",
+   "entity"
+  ],
+  [
+   "comicbook.com/gaming/news/doom-veterans-establish-new-studio-following-id-software-layoffs/",
+   "dev",
+   "entity"
+  ],
+  [
+   "www.si.com/college/oregon/football/oregon-ducks-needs-teams-win-lose-college-football-playoff-hopes",
+   "dev",
+   "question"
+  ],
+  [
+   "www.si.com/college/lsu/football/the-good-bad-and-ugly-of-lsu-loss-to-texas",
+   "dev",
+   "keyword"
+  ],
+  [
+   "www.wknofm.org/news-from-npr/2026-11-24/unpacking-president-trumps-financial-stake-in-nvidia",
+   "test",
+   "entity"
+  ],
+  [
+   "www.kgou.org/business-and-economy/2026-11-25/in-a-time-of-rising-costs-one-thanksgiving-commodity-is-cheaper-cannabis",
+   "test",
+   "agent"
+  ],
+  [
+   "www.nepm.org/national-world-news/2026-11-26/storms-disrupt-thanksgiving-travel-and-fcc-violated-abcs-free-speech-judge-says",
+   "test",
+   "question"
+  ],
+  [
+   "wysu.org/npr-national-news/2026-11-27/17-films-to-see-before-new-years-from-oscar-bait-to-blockbusters",
+   "test",
+   "entity"
+  ],
+  [
+   "www.kclu.org/politics/2026-11-28/new-wave-of-democratic-attorneys-general-may-reshape-the-justice-system",
+   "test",
+   "keyword"
+  ],
+  [
+   "www.kcur.org/environment-agriculture/2026-11-28/iowa-farmer-sue-dyer-on-life-after-a-chemical-explosion-left-safety-in-question",
+   "test",
+   "question"
+  ],
+  [
+   "www.kcur.org/housing-development-section/2026-11-30/kansas-city-monorail-april-2027-ballot",
+   "test",
+   "entity"
+  ],
+  [
+   "www.wknofm.org/news-from-npr/2026-11-24/bleeding-birth-defects-congo-residents-sue-over-alleged-mining-pollution",
+   "test",
+   "keyword"
+  ],
+  [
+   "www.kclu.org/national-and-global/2026-11-25/army-detonates-nearly-five-tons-of-lead-based-explosives-in-iowa",
+   "reserve",
+   "agent"
+  ],
+  [
+   "www.hppr.org/hppr-news/2026-11-26/christmas-tree-arrives-at-kansas-governors-mansion-as-lieutenant-governor-opines-on-economic-work",
+   "reserve",
+   "entity"
+  ],
+  [
+   "pjmedia.com/stephen-kruiser/2026/11/24/the-morning-briefing-egads-sotomayor-wants-scotus-decisions-to-become-feelings-journals-n4959623",
+   "reserve",
+   "keyword"
+  ],
+  [
+   "www.broadwayworld.com/bwwtv/article/Hallmark-to-Debut-Video-Podcast-HALLMARK-MOMENTS-WITH-MELISSA-PETERMAN-20261125",
+   "reserve",
+   "entity"
+  ],
+  [
+   "www.rotoballer.com/player-news/david-peterson-rockies-agree-on-two-year-deal/2004781",
+   "reserve",
+   "entity"
+  ],
+  [
+   "www.rotoballer.com/player-news/j-k-dobbins-is-droppable-amid-suspension-declining-workload/2005723",
+   "reserve",
+   "keyword"
+  ],
+  [
+   "www.broadwayworld.com/maine/article/Review-PAULA-POUNDSTONE-at-Jonathans-In-Ogunquit-20261128",
+   "reserve",
+   "question"
+  ],
+  [
+   "www.rotoballer.com/player-news/jakobe-walter-suits-up-against-denver-on-sunday/2007783",
+   "reserve",
+   "question"
+  ]
+ ],
+ "seed": 20261209,
+ "sessions": [
+  {
+   "anchors": 9,
+   "calls": 9,
+   "effort": "low",
+   "failed": 0,
+   "input_tokens": 20426,
+   "model_requested": "gpt-6-luna",
+   "model_returned": [
+    "gpt-6-luna"
+   ],
+   "output_tokens": 3128,
+   "prompt_sha256": "f52590b5e50c9b3b77a76d3106dc416bd304fd1cfc20db41fb64d53d77bd27f7",
+   "prompt_version": "draft-gs-t-keyword-deep-1",
+   "provider": "openai",
+   "role": "drafting",
+   "style": "keyword",
+   "usd": "0.003608"
+  },
+  {
+   "anchors": 11,
+   "calls": 11,
+   "effort": "low",
+   "failed": 0,
+   "input_tokens": 24208,
+   "model_requested": "gpt-6-luna",
+   "model_returned": [
+    "gpt-6-luna"
+   ],
+   "output_tokens": 3929,
+   "prompt_sha256": "7eeade15eda1e3cb432972145ad58022e12b8227ace41b45252dc70a54e3e0b7",
+   "prompt_version": "draft-gs-t-entity-deep-1",
+   "provider": "openai",
+   "role": "drafting",
+   "style": "entity",
+   "usd": "0.004385"
+  },
+  {
+   "anchors": 8,
+   "calls": 8,
+   "effort": "low",
+   "failed": 0,
+   "input_tokens": 19693,
+   "model_requested": "gpt-6-luna",
+   "model_returned": [
+    "gpt-6-luna"
+   ],
+   "output_tokens": 2534,
+   "prompt_sha256": "5e04c3c136f63aa244663112ed2d29872f5f074463886f988f7c02c7ebc4427a",
+   "prompt_version": "draft-gs-t-question-deep-1",
+   "provider": "openai",
+   "role": "drafting",
+   "style": "question",
+   "usd": "0.003236"
+  },
+  {
+   "anchors": 4,
+   "calls": 4,
+   "effort": "low",
+   "failed": 0,
+   "input_tokens": 7916,
+   "model_requested": "gpt-6-luna",
+   "model_returned": [
+    "gpt-6-luna"
+   ],
+   "output_tokens": 1632,
+   "prompt_sha256": "e059aa337eb9e48a16024bc2d64f57268ab9a057a8882af20c073ac1a8b40b43",
+   "prompt_version": "draft-gs-t-agent-deep-1",
+   "provider": "openai",
+   "role": "drafting",
+   "style": "agent",
+   "usd": "0.001608"
+  }
+ ],
+ "set": "GS-T",
+ "tag": "deep-detail",
+ "want": {
+  "dev": 16,
+  "reserve": 8,
+  "test": 8
+ },
+ "watermark": 179236,
+ "words": 2000
+}

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections import Counter
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -19,8 +20,9 @@ import psycopg
 
 from es.clock import Clock
 from es.extract.service import DEFAULT_SOCKET
-from es_eval import drafting, golden, judges, reference, s1, searcheval, store
-from es_eval.audit import DEEP_DETAIL_WORDS, Purpose, read_documents
+from es_eval import calibration, drafting, golden, judges, pools, reference, s1, searcheval, searchruns, store
+from es_eval.audit import DEEP_DETAIL_WORDS, JUDGE_WORDS, Purpose, read_documents
+from es_eval.drafting import Anchor
 from es_eval.fingerprint import Prompt
 from es_eval.keys import read_environment_file
 from es_eval.s1 import Pins
@@ -34,6 +36,10 @@ MANIFEST = REPO / "eval" / "manifests" / "s1.jsonl"
 # answer with Luna's low-effort reasoning (§10.14 line 1).
 DRAFT_MAX_INPUT = 8_000
 DRAFT_MAX_OUTPUT = 4_000
+# A judge call's worst case (§10.14 line 2): the prompt, the query and 10 documents of up to 2,000 words (a deep-detail
+# query's view), and the strict grades with Luna's low-effort reasoning.
+JUDGE_MAX_INPUT = 45_000
+JUDGE_MAX_OUTPUT = 6_000
 
 
 def add_commands(commands: Any) -> None:
@@ -91,6 +97,7 @@ def add_commands(commands: Any) -> None:
     imported.add_argument("--record", required=True, type=Path, help="JSONL run record: model, effort, packet hash")
     imported.add_argument("--reviews", action="store_true", help="draft-review packets: write the reviews by draft id")
     _add_run_commands(commands)
+    _add_pool_commands(commands)
 
 
 def _add_repair_commands(steps: Any) -> None:
@@ -120,11 +127,36 @@ def _add_run_commands(commands: Any) -> None:
     drafted.add_argument("--out", type=Path, default=REPO / "eval" / "golden" / "drafts" / "gs-t.jsonl")
     drafted.add_argument("--report", type=Path, default=REPO / "eval" / "reports" / "m1.9-drafting-gs-t.json")
 
+    drawn = commands.add_parser("draw", help="GS-K's known items by construction from S1 (no vendor call; M1.9)")
+    drawn.add_argument("set", choices=["gs-k"])
+    drawn.add_argument("--dsn", required=True)
+    drawn.add_argument("--manifest", type=Path, default=MANIFEST)
+    drawn.add_argument("--seed", required=True, type=int)
+    drawn.add_argument("--out", type=Path, default=REPO / "eval" / "golden" / "gs-k.jsonl")
+
+    deep = commands.add_parser("draft-deep", help="GS-T's deep-detail top-up drafts by Luna (paid; M1.9, ADR-034)")
+    deep.add_argument("set", choices=["gs-t"])
+    deep.add_argument("--dsn", required=True)
+    deep.add_argument("--env-file", required=True, type=Path, help="the operator's evaluation environment file")
+    deep.add_argument("--manifest", type=Path, default=MANIFEST)
+    deep.add_argument("--seed", required=True, type=int)
+    for split in ("dev", "test", "reserve"):
+        deep.add_argument(f"--{split}", required=True, type=int, help=f"deep-detail anchors to draw for {split}")
+    deep.add_argument("--min-words", type=int, default=searcheval.DEEP_MIN_WORDS)
+    deep.add_argument("--out", type=Path, default=REPO / "eval" / "golden" / "drafts" / "gs-t.jsonl")
+    deep.add_argument("--main-report", type=Path, default=REPO / "eval" / "reports" / "m1.9-drafting-gs-t.json")
+    deep.add_argument("--report", type=Path, default=REPO / "eval" / "reports" / "m1.9-drafting-gs-t-deep.json")
+
     review = commands.add_parser("review", help="export the GS-T draft-review packets for `es-eval label` (M1.9)")
     review.add_argument("--dsn", required=True)
     review.add_argument("--drafts", type=Path, default=REPO / "eval" / "golden" / "drafts" / "gs-t.jsonl")
     review.add_argument("--manifest", type=Path, default=MANIFEST)
     review.add_argument("--out", required=True, type=Path, help="the packets' directory (outside git)")
+    review.add_argument("--only", type=Path, default=None, help="a drafting report: review only the drafts it planned")
+    review.add_argument("--prompt", default=searcheval.REVIEW_PROMPT, help="the review prompt's version")
+    review.add_argument("--packets", type=int, default=drafting.REVIEW_PACKETS)
+    review.add_argument("--prefix", default="review")
+    review.add_argument("--words", type=int, default=JUDGE_WORDS, choices=[JUDGE_WORDS, DEEP_DETAIL_WORDS])
 
     repin = commands.add_parser("repin", help="re-pin the GS-T drafts to a rewritten manifest, never redrawn (M1.9a)")
     repin.add_argument("set", choices=["gs-t"])
@@ -141,6 +173,77 @@ def _add_run_commands(commands: Any) -> None:
     det.add_argument("--n", type=int, default=100)
     det.add_argument("--seed", required=True, type=int)
     det.add_argument("--out", type=Path, default=REPO / "eval" / "reports" / "m1.9-determinism.json")
+
+
+def _add_pool_commands(commands: Any) -> None:
+    """M1.9 pass 2's steps (``es_eval.searchruns``): the kept items, the runs and Luna's judgments of their pools."""
+    kept = commands.add_parser("kept", help="the reviewed GS-T drafts as items (outside git), before the freeze (M1.9)")
+    kept.add_argument("set", choices=["gs-t"])
+    kept.add_argument("--drafts", type=Path, default=REPO / "eval" / "golden" / "drafts" / "gs-t.jsonl")
+    kept.add_argument("--reviews", required=True, nargs="+", type=Path, help="`es-eval import --reviews` outputs")
+    kept.add_argument("--out", required=True, type=Path)
+
+    ran = commands.add_parser("runs", help="§10.8's runs of a golden file's queries on S1 (Voyage; M1.9)")
+    ran.add_argument("--golden", required=True, type=Path, help="the queries: a golden file (header and items)")
+    ran.add_argument("--dsn", required=True, help="the evaluation database as es_owner (the opt-out date)")
+    ran.add_argument("--dsn-api", required=True, help="the evaluation database as es_api (the pipeline's role)")
+    ran.add_argument("--env-file", required=True, type=Path)
+    ran.add_argument("--manifest", type=Path, default=MANIFEST)
+    ran.add_argument("--out", required=True, type=Path, help="the ranked url_key lists (outside git)")
+    ran.add_argument("--report", required=True, type=Path)
+
+    judged = commands.add_parser("judge", help="Luna's grades of the runs' pools, in Batch (paid; M1.9)")
+    judged.add_argument("--golden", required=True, type=Path)
+    judged.add_argument("--runs", required=True, type=Path, help="`es-eval runs` output")
+    judged.add_argument("--dsn", required=True)
+    judged.add_argument("--env-file", required=True, type=Path)
+    judged.add_argument("--manifest", type=Path, default=MANIFEST)
+    judged.add_argument("--seed", required=True, type=int)
+    judged.add_argument("--run-id", required=True, help="the ledger's run id (one a judging run)")
+    judged.add_argument("--grades", required=True, type=Path, help="Luna's grades (outside git; resumed when present)")
+    judged.add_argument("--pools", required=True, type=Path, help="the pools (outside git)")
+    judged.add_argument("--report", required=True, type=Path)
+
+    frozen = commands.add_parser("freeze", help="GS-T frozen from the reviewed drafts, with Luna's grades (M1.9)")
+    frozen.add_argument("set", choices=["gs-t"])
+    frozen.add_argument("--dsn", required=True)
+    frozen.add_argument("--drafts", type=Path, default=REPO / "eval" / "golden" / "drafts" / "gs-t.jsonl")
+    frozen.add_argument("--reviews", required=True, nargs="+", type=Path, help="`es-eval import --reviews` outputs")
+    frozen.add_argument("--manifest", type=Path, default=MANIFEST)
+    frozen.add_argument("--main-report", type=Path, default=REPO / "eval" / "reports" / "m1.9-drafting-gs-t.json")
+    frozen.add_argument("--seed", required=True, type=int)
+    frozen.add_argument("--grades", type=Path, default=None, help="`es-eval judge` grades (outside git)")
+    frozen.add_argument("--pools", type=Path, default=None, help="`es-eval judge` pools (outside git)")
+    frozen.add_argument("--out", type=Path, default=REPO / "eval" / "golden" / "gs-t.jsonl")
+    frozen.add_argument("--report", type=Path, default=REPO / "eval" / "reports" / "m1.9-freeze-gs-t.json")
+
+    sliced = commands.add_parser("slice", help="the reference slice and retest packets of frozen GS-T (M1.9)")
+    sliced.add_argument("set", choices=["gs-t"])
+    sliced.add_argument("--golden", type=Path, default=REPO / "eval" / "golden" / "gs-t.jsonl")
+    sliced.add_argument("--runs", required=True, type=Path)
+    sliced.add_argument("--pools", required=True, type=Path)
+    sliced.add_argument("--grades", required=True, type=Path)
+    sliced.add_argument("--dsn", required=True)
+    sliced.add_argument("--manifest", type=Path, default=MANIFEST)
+    sliced.add_argument("--seed", required=True, type=int)
+    sliced.add_argument("--out", required=True, type=Path, help="the reference packets' directory (outside git)")
+    sliced.add_argument("--retest-out", required=True, type=Path, help="the retest packets' directory (outside git)")
+    sliced.add_argument("--report", type=Path, default=REPO / "eval" / "reports" / "m1.9-reference-slice.json")
+
+
+def _read_grades(path: Path) -> dict[str, dict[str, int]]:
+    grades: dict[str, dict[str, int]] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        row = json.loads(line)
+        grades.setdefault(str(row["query_id"]), {})[str(row["url_key"])] = int(row["grade"])
+    return grades
+
+
+def _read_pools(path: Path) -> dict[str, pools.Pool]:
+    found = json.loads(path.read_text(encoding="utf-8"))
+    return {q: pools.Pool(q, judge=list(p["judge"]), copies=dict(p["copies"]),
+                          denied=set(p["denied"]) | set(p.get("unreadable", [])))
+            for q, p in found.items()}  # fmt: skip
 
 
 def _work(args: argparse.Namespace) -> Path:
@@ -325,18 +428,327 @@ def _draft(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -
     return 1 if problems else 0
 
 
+def _kept(args: argparse.Namespace, clock: Clock) -> int:
+    """``es-eval kept gs-t``: the accepted and edited drafts as items (``drafting.kept_items``), written outside git
+    for the runs and the judging that precede the freeze; every draft must have its review."""
+    drafted = golden.read_golden_file(args.drafts)
+    first_day = date.fromisoformat(drafted.header["s1_first_day"])
+    drafts = searcheval.drafts_from_items(drafted.items, first_day)
+    reviews: dict[str, dict[str, Any]] = {}
+    for path in args.reviews:
+        reviews.update(json.loads(path.read_text(encoding="utf-8")))
+    stamp = clock.now().strftime("%Y-%m-%dT%H:%M:%SZ")
+    items = drafting.kept_items([d for d in drafts if d.draft_id in reviews], reviews, first_day, stamp)
+    header = {**drafted.header, "banner": golden.BANNER}
+    reference._outside_git(args.out.parent)
+    searcheval.write_golden(args.out, header, sorted(items, key=lambda item: str(item["item_id"])))
+    print(f"kept: {len(items)} of {len(reviews)} reviewed draft(s); {len(drafts) - len(reviews)} not yet reviewed")
+    return 0
+
+
+def _shipped_settings() -> Any:
+    from es.config.search import load_search_settings  # noqa: PLC0415 -- the product's settings, read at run time
+
+    return load_search_settings()
+
+
+def _runs(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- Voyage: M1.9's run
+    from es.search.pipeline import SearchPipeline  # noqa: PLC0415
+    from es.search.query_embedding import QueryEmbedder  # noqa: PLC0415
+    from es.search.rerank import Reranker  # noqa: PLC0415
+    from es.vendors.voyage import OptOutGate  # noqa: PLC0415
+
+    _first_day, watermark, digest = _manifest_pins(args.manifest)
+    environment = read_environment_file(args.env_file)
+    queries = [(str(item["item_id"]), str(item["text"])) for item in golden.read_golden_file(args.golden).items]
+    with psycopg.connect(args.dsn) as conn:
+        opt_out = conn.execute("SELECT value #>> '{}' FROM policy_config WHERE key = 'voyage_training_opt_out_at'")
+        opt_out_at = (opt_out.fetchone() or [None])[0]
+
+    def factory(connections: Any, settings: Any, cache: Any, spec: searchruns.RunSpec) -> Any:
+        gate = OptOutGate()
+        client = s1.voyage_eval_client(environment, gate)
+        reranker = Reranker(lambda: client, gate=gate, settings=settings.rerank)
+        embedder = QueryEmbedder(lambda: client, gate=gate, cache=cache)
+        dense = searchruns.ExactDenseRetriever() if spec.exact else None
+        return SearchPipeline(connections, embedder, reranker, settings=settings, dense=dense)
+
+    shipped = _shipped_settings()
+    started = clock.now().strftime("%Y-%m-%dT%H:%M:%SZ")
+    runs = searchruns.run_queries(args.dsn_api, queries, factory, shipped)
+    reference._outside_git(args.out.parent)
+    args.out.write_text(json.dumps(runs.ranked, sort_keys=True) + "\n", encoding="utf-8")
+    plan = {name: {**spec.__dict__, "served": runs.served[name], "reranked": runs.reranked.get(name, 0),
+                   "rerank_enabled": searchruns.settings_for(spec, shipped).rerank.rerank_enabled,
+                   "recency_floor": searchruns.settings_for(spec, shipped).recency.recency_floor}
+            for name, spec in searchruns.RUN_PLAN.items()}  # fmt: skip
+    report = {"banner": golden.BANNER, "snapshot": "S1", "manifest_sha256": digest, "watermark": watermark,
+              "watermarks_read": sorted(runs.watermarks), "voyage_training_opt_out_at": opt_out_at,
+              "golden_sha256": searchruns.file_sha256(args.golden), "queries": len(queries), "started": started,
+              "finished": clock.now().strftime("%Y-%m-%dT%H:%M:%SZ"), "runs": plan,
+              "voyage_calls": runs.voyage_calls, "voyage_tokens": runs.voyage_tokens,
+              "ranked_sha256": searchruns.file_sha256(args.out), "ranked_where": "outside git (§10.6)"}  # fmt: skip
+    args.report.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    print(
+        f"runs: {len(queries)} queries x {len(searchruns.RUN_PLAN)} runs; watermarks {sorted(runs.watermarks)}; "
+        f"served {json.dumps(runs.served, sort_keys=True)}; Voyage {runs.voyage_calls} {runs.voyage_tokens} tokens"
+    )
+    wrong = searchruns.fallbacks(runs, len(queries), shipped_rerank=shipped.rerank.rerank_enabled)
+    for problem in wrong:
+        print(f"runs: {problem}")
+    return 0 if runs.watermarks == {watermark} and not wrong else 1
+
+
+_KEYS_TO_IDS = "SELECT url_key, document_id FROM listable_documents WHERE url_key = ANY (%s)"
+
+
+def _judge(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- Luna: M1.9's run
+    _first_day, watermark, digest = _manifest_pins(args.manifest)
+    environment = read_environment_file(args.env_file)
+    items = {str(item["item_id"]): item for item in golden.read_golden_file(args.golden).items}
+    ranked = json.loads(args.runs.read_text(encoding="utf-8"))
+    ranked = {name: {q: keys for q, keys in lists.items() if q in items} for name, lists in ranked.items()}
+    prompt = Prompt(searchruns.RELEVANCE_PROMPT,
+                    (searcheval.PROMPTS / f"{searchruns.RELEVANCE_PROMPT}.md").read_text(encoding="utf-8"))  # fmt: skip
+    done: dict[str, dict[str, int]] = {}
+    if args.grades.exists():
+        for line in args.grades.read_text(encoding="utf-8").splitlines():
+            row = json.loads(line)
+            done.setdefault(row["query_id"], {})[row["url_key"]] = int(row["grade"])
+    rounds: list[int] = []
+    with psycopg.connect(args.dsn, autocommit=True) as conn:  # reads only; a Batch wait holds no transaction
+        pooled_keys = sorted({k for lists in ranked.values() for keys in lists.values() for k in keys[:20]})
+        members = pools.read_members(conn, pooled_keys)
+        pooled = searchruns.pool_queries(ranked, members)
+
+        def read_views(keys: Any) -> dict[str, Any]:
+            ids: dict[str, UUID] = {str(k): i for k, i in conn.execute(_KEYS_TO_IDS, [list(keys)]).fetchall()}
+            views = read_documents(conn, list(ids.values()), watermark, Purpose.RELEVANCE)
+            by_id = {i: k for k, i in ids.items()}
+            return {by_id[i]: view for i, view in views.items()}
+
+        def open_judge(n: int) -> judges.JudgeSession:
+            rounds.append(n)
+            return judges.open_session(
+                run_id=f"{args.run_id}-r{len(rounds)}", role="relevance", prompt=prompt, schema_name="relevance_grades",
+                schema=searchruns.JUDGE_SCHEMA,
+                plan=PlannedCall("2", "openai", "gpt-6-luna", JUDGE_MAX_INPUT, JUDGE_MAX_OUTPUT, count=n, batch=True),
+                connect=lambda: judges.openai_transport(environment), watermark=watermark, calibrating=True,
+                clock=clock,
+            )  # fmt: skip
+
+        reference._outside_git(args.grades.parent)
+
+        def save(judged: searchruns.Judged) -> None:  # after every round: no paid grade is lost
+            searchruns.write_jsonl(args.grades, [{"query_id": q, "url_key": k, "grade": g}
+                                                 for q, grades in sorted(judged.grades.items())
+                                                 for k, g in sorted(grades.items())])  # fmt: skip
+
+        judged = searchruns.judge_pools(items, pooled, read_views, open_judge, seed=args.seed, done=done, save=save)
+    save(judged)
+    args.pools.write_text(json.dumps({q: {"judge": p.judge, "copies": p.copies, "denied": sorted(p.denied),
+                                          "unreadable": judged.unreadable.get(q, [])}
+                                      for q, p in sorted(pooled.items())}, sort_keys=True) + "\n",
+                          encoding="utf-8")  # fmt: skip
+    graded = [g for grades in judged.grades.values() for g in grades.values()]
+    sizes = sorted(len(p.judge) for p in pooled.values())
+    report = {"banner": golden.BANNER, "snapshot": "S1", "manifest_sha256": digest, "watermark": watermark,
+              "golden_sha256": searchruns.file_sha256(args.golden), "runs_sha256": searchruns.file_sha256(args.runs),
+              "queries": len(pooled), "seed": args.seed, "prompt_version": prompt.version,
+              "prompt_sha256": prompt.sha256, "pooled_to_judge": sum(sizes),
+              "pool_size": {"min": sizes[0], "median": sizes[len(sizes) // 2], "max": sizes[-1]} if sizes else {},
+              "copies": sum(len(p.copies) for p in pooled.values()),
+              "denied": sum(len(p.denied) for p in pooled.values()),
+              "unreadable": sum(len(v) for v in judged.unreadable.values()), "judged": len(graded),
+              "grades": {str(g): graded.count(g) for g in (0, 1, 2, 3)}, "failed_calls": judged.failed_calls,
+              "already_judged": sum(len(v) for v in done.values()), "sessions": judged.sessions,
+              "provisional": "calibration input: Luna's labels count only after calibration passes (§10.8)",
+              "grades_sha256": searchruns.file_sha256(args.grades), "grades_where": "outside git (§10.6)",
+              "pools_sha256": searchruns.file_sha256(args.pools)}  # fmt: skip
+    args.report.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"judge: {len(pooled)} pools, {sum(sizes)} to judge, {len(graded)} graded, {judged.failed_calls} failed "
+          f"call(s) after retry, {report['unreadable']} unreadable; grades {report['grades']}")  # fmt: skip
+    return 0
+
+
+def _freeze(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- reads S1: M1.9's run
+    """``es-eval freeze gs-t``: the frozen GS-T (ADR-034), Luna's grades on its items when given."""
+    drafted = golden.read_golden_file(args.drafts)
+    first_day, manifest_watermark, digest = _manifest_pins(args.manifest)
+    watermark = searcheval.draw_watermark(args.main_report, manifest_watermark)
+    drafts = searcheval.drafts_from_items(drafted.items, first_day)
+    reviews: dict[str, dict[str, Any]] = {}
+    for path in args.reviews:
+        reviews.update(json.loads(path.read_text(encoding="utf-8")))
+    with psycopg.connect(args.dsn) as conn:
+        keys = sorted({d.anchor.url_key for d in drafts})
+        ids: dict[str, UUID] = {str(k): i for k, i in conn.execute(_KEYS_TO_IDS, [keys]).fetchall()}
+        read = read_documents(conn, list(ids.values()), watermark, Purpose.DRAFTING)
+    views = {k: read[i] for k, i in ids.items() if i in read}
+
+    def copies(item: dict[str, Any]) -> bool:
+        return searcheval.copies_anchor({"query": item["text"], "narrative": item["narrative"]},
+                                        views[item["anchors"][0]])  # fmt: skip
+
+    if (args.grades is None) != (args.pools is None):
+        print("freeze: --grades and --pools go together (copies inherit and unreadable documents drop by the pools)")
+        return 2
+    grades = None
+    if args.grades is not None:
+        judged = _read_grades(args.grades)
+        pooled = _read_pools(args.pools)
+        grades = {q: pools.grades_with_copies(pooled[q], g) if q in pooled else g for q, g in judged.items()}
+    stamp = clock.now().strftime("%Y-%m-%dT%H:%M:%SZ")
+    labeler = f"judge:gpt-6-luna@{searchruns.RELEVANCE_PROMPT}"
+    done = searcheval.freeze_gs_t(drafts, reviews, first_day, seed=args.seed, labelled_at=stamp, copies=copies,
+                                  grades=grades, labeler=labeler)  # fmt: skip
+    searcheval.write_golden(args.out, searcheval.golden_header("GS-T", "frozen", digest, first_day, labelled=True),
+                            done.items)  # fmt: skip
+    problems = golden.validate_file(args.out)
+    tags = Counter(t for item in done.items for t in item["tags"] if not t.startswith("topic:"))
+    report = {"banner": golden.BANNER, "set": "GS-T", "seed": args.seed, "manifest_sha256": digest,
+              "drafts": len(drafts), "verdicts": dict(Counter(done.verdicts.values())), "kept": done.kept,
+              "copied_after_edit": done.copied, "frozen": len(done.items),
+              "splits": dict(Counter(str(item["split"]) for item in done.items)), "tags": dict(sorted(tags.items())),
+              "labels": "Luna's grades (provisional until calibration)" if grades is not None else "none yet",
+              "golden_sha256": searchruns.file_sha256(args.out), "problems": [str(p) for p in problems]}  # fmt: skip
+    args.report.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"freeze: {len(done.items)} of {done.kept} kept ({len(done.copied)} copied after an edit); splits "
+          f"{report['splits']}; validator: {len(problems)} problem(s)")  # fmt: skip
+    for problem in problems:
+        print(f"freeze: {problem}")
+    return 1 if problems else 0
+
+
+def _slice(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no cover -- reads S1: M1.9's run
+    """``es-eval slice gs-t``: §10.8's reference slice (40 queries) and its retest (80 pairs), as packets."""
+    _first_day, watermark, digest = _manifest_pins(args.manifest)
+    items = {str(item["item_id"]): item for item in golden.read_golden_file(args.golden).items}
+    ranked = json.loads(args.runs.read_text(encoding="utf-8"))
+    pooled, grades = _read_pools(args.pools), _read_grades(args.grades)
+    chosen = calibration.reference_queries(list(items.values()), seed=args.seed)
+    pairs = {q: searchruns.slice_documents(pooled[q], {name: lists.get(q, []) for name, lists in ranked.items()},
+                                           grades.get(q, {}), seed=args.seed) for q in chosen}  # fmt: skip
+    retest = calibration.retest_pairs([(q, k) for q, keys in pairs.items() for k in keys], seed=args.seed)
+    prompt = Prompt(searchruns.RELEVANCE_PROMPT,
+                    (searcheval.PROMPTS / f"{searchruns.RELEVANCE_PROMPT}.md").read_text(encoding="utf-8"))  # fmt: skip
+    words = {q: searchruns.judge_words(items[q]) for q in chosen}
+    with psycopg.connect(args.dsn) as conn:
+        keys = sorted({k for keys in pairs.values() for k in keys})
+        ids: dict[str, UUID] = {str(k): i for k, i in conn.execute(_KEYS_TO_IDS, [keys]).fetchall()}
+        views = read_documents(conn, list(ids.values()), watermark, Purpose.RELEVANCE)
+
+    def batches(wanted: dict[str, list[str]]) -> list[Any]:
+        out = []
+        for q, url_keys in sorted(wanted.items()):
+            item = items[q]
+            by_id = {ids[k]: k for k in url_keys}
+            out.append((reference.Query(q, str(item["text"]), str(item["narrative"])),
+                        [views[ids[k]] for k in url_keys], by_id))  # fmt: skip
+        return out
+
+    retested: dict[str, list[str]] = {}
+    for q, k in retest:
+        retested.setdefault(q, []).append(k)
+    written = reference.export(batches(pairs), prompt, args.out, seed=args.seed, prefix="ref", words=words)
+    rewritten = reference.export(batches(retested), prompt, args.retest_out, seed=args.seed, prefix="retest",
+                                 words=words)  # fmt: skip
+    report = {"banner": golden.BANNER, "set": "GS-T", "seed": args.seed, "manifest_sha256": digest,
+              "watermark": watermark, "golden_sha256": searchruns.file_sha256(args.golden),
+              "prompt_version": prompt.version, "prompt_sha256": prompt.sha256, "queries": len(pairs),
+              "pairs": sum(map(len, pairs.values())), "slice": pairs, "packets": written,
+              "retest_pairs": [[q, k] for q, k in retest], "retest_packets": rewritten,
+              "packets_where": "outside git (article text; 97 days from fetch)"}  # fmt: skip
+    args.report.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"slice: {len(pairs)} queries, {report['pairs']} pairs in {len(written)} packet(s); retest {len(retest)} "
+          f"pairs in {len(rewritten)} packet(s)")  # fmt: skip
+    return 0
+
+
+def _draw(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- reads S1: M1.9's run
+    """``es-eval draw gs-k``: 400 anchors drawn at S1's watermark (the manifest's), labelled by construction."""
+    first_day, watermark, digest = _manifest_pins(args.manifest)
+    with psycopg.connect(args.dsn) as conn:
+        candidates, _ids = searcheval.anchor_candidates(conn, first_day, watermark)
+        drawn = drafting.draw_anchors(candidates, "GS-K", seed=args.seed)
+        groups = searcheval.syndication_groups(conn, [a.url_key for a, _s in drawn], watermark)
+    stamp = clock.now().strftime("%Y-%m-%dT%H:%M:%SZ")
+    items = searcheval.gs_k_items(drawn, groups, first_day, seed=args.seed, labelled_at=stamp)
+    header = searcheval.golden_header("GS-K", "frozen", digest, first_day, labelled=False)
+    searcheval.write_golden(args.out, header, items)
+    problems = golden.validate_file(args.out)
+    grouped = sum(len(item["labels"]["group"]) > 1 for item in items)
+    print(f"draw: {len(items)} GS-K item(s) at watermark {watermark}, {grouped} in a syndication group of two or more; "
+          f"validator: {len(problems)} problem(s)")  # fmt: skip
+    for problem in problems:
+        print(f"draw: {problem}")
+    return 1 if problems else 0
+
+
+def _draft_deep(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- Luna: M1.9's run
+    """GS-T's deep-detail top-up (ADR-034): long anchors drawn per split past every anchor drawn so far, at the GS-T
+    draw's watermark; one deep-detail session a style; drafts appended to the drafts file, its own report."""
+    first_day, manifest_watermark, digest = _manifest_pins(args.manifest)
+    watermark = searcheval.draw_watermark(args.main_report, manifest_watermark)
+    environment = read_environment_file(args.env_file)
+    main = json.loads(args.main_report.read_text(encoding="utf-8"))
+    with psycopg.connect(args.dsn) as conn:
+        candidates, ids, planned_main = searcheval.plan_gs_t(conn, first_day, watermark, int(main["seed"]))
+        known = {str(item["item_id"]) for item in golden.read_golden_file(args.out).items} | set(main["copied"])
+        drawn = [a for a, _s, _t in planned_main] + [a for a in candidates if drafting.draft_id("GS-T", a) in known]
+        long_keys = searcheval.long_anchors(conn, watermark, args.min_words)
+        want = {"dev": args.dev, "test": args.test, "reserve": args.reserve}
+        planned = searcheval.plan_deep_top_up(candidates, drawn, long_keys, want, seed=args.seed, report=args.report,
+                                              held_seed=int(main["seed"]))  # fmt: skip
+        read = read_documents(conn, [ids[a.url_key] for a, _s, _t in planned], watermark, Purpose.DRAFTING)
+    views = {a.url_key: read[ids[a.url_key]] for a, _s, _t in planned}
+
+    def open_style_session(style: str, n: int) -> judges.JudgeSession:
+        version = searcheval.DEEP_PROMPTS[style]
+        prompt = Prompt(version, (searcheval.PROMPTS / f"{version}.md").read_text(encoding="utf-8"))
+        return judges.open_session(
+            run_id=f"m1.9-draft-gs-t-deep-{style}", role="drafting", prompt=prompt, schema_name="gs_t_draft",
+            schema=drafting.DRAFT_SCHEMAS["GS-T"],
+            plan=PlannedCall("1", "openai", "gpt-6-luna", DRAFT_MAX_INPUT, DRAFT_MAX_OUTPUT, count=n),
+            connect=lambda: judges.openai_transport(environment), watermark=watermark, clock=clock,
+        )  # fmt: skip
+
+    header = searcheval.golden_header("GS-T", "draft", digest, first_day, labelled=False)
+    extra = {"set": "GS-T", "tag": searcheval.DEEP_TAG, "seed": args.seed, "want": want, "min_words": args.min_words,
+             "long_candidates": len(long_keys), "watermark": watermark, "manifest_sha256": digest,
+             "words": DEEP_DETAIL_WORDS, "planned": [[a.url_key, s, t] for a, s, t in planned]}  # fmt: skip
+    run = searcheval.draft_gs_t(
+        planned, views, open_style_session, out=args.out, report=args.report, header=header, first_day=first_day,
+        now=lambda: clock.now().strftime("%Y-%m-%dT%H:%M:%SZ"), words=DEEP_DETAIL_WORDS, extra=extra,
+        require_tag=searcheval.DEEP_TAG,
+    )  # fmt: skip
+    planned_ids = {drafting.draft_id("GS-T", a) for a, _s, _t in planned}
+    kept = sorted(planned_ids & set(run.drafts))
+    problems = golden.validate_file(args.out)
+    print(f"draft-deep: {len(kept)} kept of {len(planned)} drawn, {len(planned_ids & set(run.copied))} copied, "
+          f"{len(planned_ids & set(run.untagged))} untagged; validator: {len(problems)} problem(s)")  # fmt: skip
+    for problem in problems:
+        print(f"draft-deep: {problem}")
+    return 1 if problems else 0
+
+
 def _review(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no cover -- reads S1: M1.9's run
     first_day, watermark, _digest = _manifest_pins(args.manifest)
     drafts = searcheval.drafts_from_items(golden.read_golden_file(args.drafts).items, first_day)
+    if args.only is not None:  # a later batch: the drafts its report planned (the deep-detail top-up, ADR-034)
+        planned = json.loads(args.only.read_text(encoding="utf-8"))["planned"]
+        wanted = {drafting.draft_id("GS-T", Anchor(key, "", "", 0, "")) for key, _split, _style in planned}
+        drafts = [d for d in drafts if d.draft_id in wanted]
     keys = [d.anchor.url_key for d in drafts]
     with psycopg.connect(args.dsn) as conn:
         rows = conn.execute("SELECT document_id, url_key FROM listable_documents WHERE url_key = ANY (%s)", [keys])
         by_id = {row[0]: row[1] for row in rows.fetchall()}
         views = read_documents(conn, list(by_id), watermark, Purpose.RELEVANCE)
     by_key = {by_id[i]: view for i, view in views.items()}
-    version = searcheval.REVIEW_PROMPT
+    version = args.prompt
     prompt = Prompt(version, (searcheval.PROMPTS / f"{version}.md").read_text(encoding="utf-8"))
-    written = drafting.review_packets(drafts, by_key, prompt, directory=args.out)
+    written = drafting.review_packets(drafts, by_key, prompt, directory=args.out, packets=args.packets,
+                                      prefix=args.prefix, words=args.words)  # fmt: skip
     print(f"review: {len(written)} packet(s) for {len(drafts)} draft(s) -> {args.out}")
     return 0
 
@@ -381,7 +793,8 @@ def _determinism(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no 
 
 
 RUN_STEPS: dict[str, Callable[[argparse.Namespace, Clock], int]] = {
-    "draft": _draft, "review": _review, "determinism": _determinism, "repin": _repin,
+    "draw": _draw, "kept": _kept, "runs": _runs, "judge": _judge, "draft": _draft, "draft-deep": _draft_deep,
+    "review": _review, "determinism": _determinism, "repin": _repin, "freeze": _freeze, "slice": _slice,
 }  # fmt: skip
 
 
@@ -396,6 +809,8 @@ def command(args: argparse.Namespace, clock: Clock) -> int:
         run = reference.label(args.packets, args.results, marker=args.marker, limit=args.limit, clock=clock)
         print(f"label: {len(run.labelled)} labelled, {len(run.skipped)} already done, {len(run.failed)} kept aside "
               f"(.err, run again next pass), stopped: {run.stopped}")  # fmt: skip
+        if run.error is not None:
+            print(f"label: stopped on a failed session, rerun to resume: {run.error}")
         return 1 if run.failed else 0
     args.labels.parent.mkdir(parents=True, exist_ok=True)
     if args.reviews:

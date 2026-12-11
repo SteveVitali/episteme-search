@@ -17,7 +17,8 @@ REQ-F3-09 and REQ-F3-19, served here and stamped by M1.9; Q-56, Q-71; HUMAN-H5; 
   ``apiKeyHelper`` (a key takes precedence over the login, and bills). The sessions get a constructed environment
   (home, user, a ``PATH`` to ``claude`` and ``node``), never the operator's shell's, so no key of the shell reaches
   them; ``--no-session-persistence`` keeps no transcript. A session that errs or answers outside the schema is kept
-  aside (``<packet>.err``) and runs again on the next pass.
+  aside (``<packet>.err``) and runs again on the next pass; one that exits non-zero (a usage limit, a lost login)
+  is kept aside with its exit code and stderr, and stops the loop.
 - :func:`import_results` (``es-eval import``) reads only JSON that is valid under the packet's schema and grades each of
   the packet's documents once, from a session that answered as Opus 5.5, and records for every packet the model string
   the session answered with, the effort and the packet's SHA-256 (:class:`PacketRecord`); a packet changed since its
@@ -46,7 +47,7 @@ import jsonschema
 
 from es.clock import SYSTEM_CLOCK, Clock
 from es.ops.copy_cache import CacheInsideRepositoryError, _inside_a_worktree
-from es_eval.audit import AuthoredItem, DocumentView, relevance_payload
+from es_eval.audit import JUDGE_WORDS, AuthoredItem, DocumentView, relevance_payload
 from es_eval.fingerprint import Prompt
 
 __all__ = [
@@ -59,6 +60,7 @@ __all__ = [
     "PacketRecord",
     "Query",
     "ReferenceLabel",
+    "SessionFailedError",
     "check_environment",
     "check_marker",
     "check_retest",
@@ -92,6 +94,15 @@ _KEY_VALUE = re.compile(r"sk-ant-[A-Za-z0-9_-]{8,}")
 
 class LabelRefusedError(RuntimeError):
     """The reference sessions may not start, or a result may not be imported."""
+
+
+class SessionFailedError(RuntimeError):
+    """A ``claude`` session exited non-zero or ran out of time (a usage limit, a lost login): its exit and stderr are
+    kept in ``<packet>.err`` and the loop stops, since the next packet's session would fail the same way."""
+
+    def __init__(self, returncode: int | None, stderr: str, stdout: str = "") -> None:
+        super().__init__(f"the session exited {returncode}: {stderr.strip()[-500:] or '(no stderr)'}")
+        self.returncode, self.stderr, self.stdout = returncode, stderr, stdout
 
 
 @dataclass(frozen=True)
@@ -156,10 +167,12 @@ def export(
     seed: int,
     prefix: str = "ref",
     forbidden: Iterable[str] = (),
+    words: Mapping[str, int] | None = None,
 ) -> dict[str, str]:
     """Write the query-document pairs as packets of 10 (a packet may span queries), each query's documents in a seeded
     random order. ``queries`` yields the query, the views read for it (``es_eval.audit.read_documents``, purpose
-    relevance) and their ``url_key`` by document id. ``prefix`` names the packets (``retest`` for a retest). Returns
+    relevance) and their ``url_key`` by document id. ``prefix`` names the packets (``retest`` for a retest). ``words``
+    gives a query's judge-view length by its id (2,000 for a deep-detail query, as Luna saw it; 600 otherwise). Returns
     each packet's SHA-256 by packet id."""
     _outside_git(directory).mkdir(parents=True, exist_ok=True)
     banned = tuple(forbidden)
@@ -177,7 +190,9 @@ def export(
         for group in by_query.values():
             query = group[0][0]
             item = AuthoredItem(query.item_id, f"{query.text}\nWhat counts as relevant: {query.narrative}")
-            parts.append(relevance_payload(prompt, item, [view for _q, view, _k in group], forbidden=banned).text)
+            length = (words or {}).get(query.item_id, JUDGE_WORDS)
+            parts.append(relevance_payload(prompt, item, [view for _q, view, _k in group], forbidden=banned,
+                                           words=length).text)  # fmt: skip
         ids = [str(view.document_id) for _q, view, _k in packet_pairs]
         packet_id = f"{prefix}-{n:03d}"
         packet = {
@@ -266,12 +281,22 @@ def session_command(schema: Mapping[str, Any]) -> list[str]:
 type Runner = Callable[[Sequence[str], str, Mapping[str, str]], str]
 
 
-def run_session(command: Sequence[str], prompt: str, environment: Mapping[str, str]) -> str:  # pragma: no cover
+def run_session(command: Sequence[str], prompt: str, environment: Mapping[str, str]) -> str:
     """The real session: ``claude`` with the prompt on stdin (outside tests only; the operator starts the loop)."""
-    done = subprocess.run(  # noqa: S603
-        list(command), input=prompt, env=dict(environment), capture_output=True, text=True, check=True, timeout=7_200
-    )
+    try:
+        done = subprocess.run(  # noqa: S603
+            list(command), input=prompt, env=dict(environment), capture_output=True, text=True, check=False,
+            timeout=7_200,
+        )  # fmt: skip
+    except subprocess.TimeoutExpired as exc:
+        raise SessionFailedError(None, _text(exc.stderr) or "timed out after 7,200 s", _text(exc.stdout)) from None
+    if done.returncode != 0:
+        raise SessionFailedError(done.returncode, done.stderr, done.stdout)
     return done.stdout
+
+
+def _text(raw: str | bytes | None) -> str:
+    return raw.decode("utf-8", "replace") if isinstance(raw, bytes) else raw or ""
 
 
 @dataclass
@@ -280,6 +305,7 @@ class LabelRun:
     skipped: list[str]
     stopped: bool
     failed: list[str] = field(default_factory=list)  # sessions kept aside (``.err``), run again on the next pass
+    error: str | None = None  # a session that exited non-zero: the loop stopped there (``SessionFailedError``)
 
 
 def label(
@@ -293,7 +319,9 @@ def label(
     clock: Clock = SYSTEM_CLOCK,
 ) -> LabelRun:
     """The loop: one fresh session per unfinished packet, in packet order; resumable and stoppable. A session that
-    errs or answers outside the packet's schema is written to ``<packet>.err`` and is not finished."""
+    errs or answers outside the packet's schema is written to ``<packet>.err`` and is not finished; one that exits
+    non-zero (``SessionFailedError``: its exit code and stderr go to ``<packet>.err``) also stops the loop, which a
+    rerun resumes."""
     env = session_environment() if environment is None else dict(environment)
     session = runner or run_session
     check_marker(marker, clock)
@@ -311,9 +339,18 @@ def label(
         if (results / STOP_FILE).exists() or (limit is not None and len(run.labelled) + len(run.failed) >= limit):
             run.stopped = True
             break
-        output = session(session_command(packet["json_schema"]), f"{packet['instructions']}\n\n{packet['input']}", env)
         result = {"packet_id": packet["packet_id"], "packet_sha256": _sha256(path), "model_requested": MODEL,
                   "effort": EFFORT, "labelled_at": clock.now().isoformat().replace("+00:00", "Z")}  # fmt: skip
+        try:
+            output = session(session_command(packet["json_schema"]), f"{packet['instructions']}\n\n{packet['input']}",
+                             env)  # fmt: skip
+        except SessionFailedError as exc:
+            target.with_suffix(".err").write_text(json.dumps({**result, "error": str(exc), "exit": exc.returncode,
+                                                              "stderr": exc.stderr, "output": exc.stdout}),
+                                                  encoding="utf-8")  # fmt: skip
+            run.failed.append(packet["packet_id"])
+            run.stopped, run.error = True, str(exc)
+            break
         try:
             result["session"] = json.loads(output)
             _checked(packet, result["session"])
