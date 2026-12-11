@@ -1,0 +1,83 @@
+{
+ "banner": "model-labelled, not human-validated",
+ "luna_tokens": {
+  "calls": 180,
+  "documents_a_call": 10,
+  "input_a_call": 7944.794444444445,
+  "input_tokens": 1430063,
+  "output_a_call": 407.4166666666667,
+  "output_tokens": 73335,
+  "reports": [
+   "m1.9-judging-gs-t.json",
+   "m1.9-judging-gs-t-frozen.json",
+   "m1.9-judging-gs-t-frozen-resume.json",
+   "m1.9-judging-repeat.json"
+  ]
+ },
+ "pools": {
+  "m1.9-judging-gs-t-frozen-resume.json": {
+   "max": 50,
+   "median": 38,
+   "min": 12
+  },
+  "m1.9-judging-gs-t-frozen.json": {
+   "max": 50,
+   "median": 38,
+   "min": 12
+  },
+  "m1.9-judging-gs-t.json": {
+   "max": 50,
+   "median": 37,
+   "min": 1
+  }
+ },
+ "snapshot": "S1",
+ "tokens_a_word": {
+  "all": {
+   "documents": 10000,
+   "tokens": 3540387,
+   "tokens_a_document": 354.0387,
+   "tokens_a_word": 1.3167810231683494,
+   "words": 2688668
+  },
+  "assumed": 1.3,
+  "first": 10000,
+  "full_text": {
+   "documents": 7350,
+   "tokens": 3421485,
+   "tokens_a_document": 465.5081632653061,
+   "tokens_a_word": 1.3152298635176354,
+   "words": 2601435
+  },
+  "teaser_only": {
+   "documents": 2650,
+   "tokens": 118902,
+   "tokens_a_document": 44.86867924528302,
+   "tokens_a_word": 1.3630392168101522,
+   "words": 87233
+  },
+  "what": "Voyage's reported input tokens over the words of the cut embedding input"
+ },
+ "voyage_latency": {
+  "note": "every real call of the pass-4 runs; rerank calls send only the window's unscored documents, so many carry fewer than 50",
+  "query_embedding": {
+   "calls": 396,
+   "deadline_ms": 800.0,
+   "max_ms": 396.3,
+   "p50_ms": 111.9,
+   "p95_ms": 208.1,
+   "p99_ms": 249.4,
+   "past_deadline": 0.0
+  },
+  "rerank": {
+   "calls": 1222,
+   "deadline_ms": 1000.0,
+   "max_ms": 784.9,
+   "p50_ms": 136.7,
+   "p95_ms": 281.7,
+   "p99_ms": 408.4,
+   "past_deadline": 0.0
+  },
+  "where": "the build machine (residential network), not the VM: M4c.7 measures from the VM"
+ }
+}

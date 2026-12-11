@@ -1,0 +1,38 @@
+{
+ "already_judged": 0,
+ "banner": "model-labelled, not human-validated",
+ "failed_calls": 0,
+ "golden_sha256": "d249f4376bd935db965b24239ffccc2287cbb7c80eaf6ad0806d593713c534c2",
+ "grades_sha256": "b5a9bb47f6a63e7161c11548eea51488ae742d3daeb307a367550838caa60cab",
+ "grades_where": "outside git (\u00a710.6)",
+ "judged": 714,
+ "manifest_sha256": "4c42117c5ab8117b9faaf3a29a437390b1bcfabbd8840511abe869e75bb6e4a5",
+ "pairs": 714,
+ "prompt_sha256": "ed042518f7ff4152799ef5a30967d2f30412757fe2bec26b159ce67026d512b7",
+ "prompt_version": "rel-1",
+ "queries": 40,
+ "seed": 20261210,
+ "sessions": [
+  {
+   "calls": 80,
+   "effort": "low",
+   "failed": 0,
+   "input_tokens": 527548,
+   "model_requested": "gpt-6-luna",
+   "model_returned": [
+    "gpt-6-luna"
+   ],
+   "output_tokens": 33965,
+   "prompt_sha256": "ed042518f7ff4152799ef5a30967d2f30412757fe2bec26b159ce67026d512b7",
+   "prompt_version": "rel-1",
+   "provider": "openai",
+   "role": "relevance",
+   "usd": "0.034870"
+  }
+ ],
+ "slice_sha256": "12c128b114a243f9b2e36166cb79e90ec3651d44e2b6e2cfed8caeaa1eb73d84",
+ "snapshot": "S1",
+ "unreadable": 0,
+ "watermark": 186458,
+ "what": "Luna's repeat judgment of the reference pairs (\u00a710.8 'Luna repeat agreement')"
+}

@@ -1,0 +1,160 @@
+{
+ "banner": "model-labelled, not human-validated",
+ "finished": "2026-12-10T20:44:29Z",
+ "golden_sha256": "d249f4376bd935db965b24239ffccc2287cbb7c80eaf6ad0806d593713c534c2",
+ "group": "head",
+ "manifest_sha256": "4c42117c5ab8117b9faaf3a29a437390b1bcfabbd8840511abe869e75bb6e4a5",
+ "queries": 96,
+ "ranked_where": "outside git (\u00a710.6)",
+ "set": "GS-T",
+ "snapshot": "S1",
+ "splits": [
+  "dev",
+  "test"
+ ],
+ "started": "2026-12-10T20:40:06Z",
+ "variants": {
+  "head_120": {
+   "candidates": null,
+   "collapse": true,
+   "exact": false,
+   "head_words": 120,
+   "minmax": false,
+   "mode": "hybrid",
+   "ndoc": false,
+   "recency": null,
+   "relax": null,
+   "rerank": null,
+   "reranked": 96,
+   "retried": 0,
+   "rrf_k": null,
+   "seconds": 62.6,
+   "served": {
+    "hybrid": 96
+   },
+   "weights": null
+  },
+  "head_200": {
+   "candidates": null,
+   "collapse": true,
+   "exact": false,
+   "head_words": 200,
+   "minmax": false,
+   "mode": "hybrid",
+   "ndoc": false,
+   "recency": null,
+   "relax": null,
+   "rerank": null,
+   "reranked": 96,
+   "retried": 0,
+   "rrf_k": null,
+   "seconds": 69.8,
+   "served": {
+    "hybrid": 96
+   },
+   "weights": null
+  },
+  "head_400": {
+   "candidates": null,
+   "collapse": true,
+   "exact": false,
+   "head_words": 400,
+   "minmax": false,
+   "mode": "hybrid",
+   "ndoc": false,
+   "recency": null,
+   "relax": null,
+   "rerank": null,
+   "reranked": 96,
+   "retried": 0,
+   "rrf_k": null,
+   "seconds": 70.4,
+   "served": {
+    "hybrid": 96
+   },
+   "weights": null
+  },
+  "head_60": {
+   "candidates": null,
+   "collapse": true,
+   "exact": false,
+   "head_words": 60,
+   "minmax": false,
+   "mode": "hybrid",
+   "ndoc": false,
+   "recency": null,
+   "relax": null,
+   "rerank": null,
+   "reranked": 96,
+   "retried": 0,
+   "rrf_k": null,
+   "seconds": 58.0,
+   "served": {
+    "hybrid": 96
+   },
+   "weights": null
+  }
+ },
+ "voyage": {
+  "calls": {
+   "embed": 0,
+   "rerank": 42
+  },
+  "latency_ms": {
+   "embed": [],
+   "rerank": [
+    75.2,
+    80.2,
+    80.7,
+    82.3,
+    87.5,
+    87.9,
+    89.7,
+    91.1,
+    92.8,
+    96.2,
+    105.3,
+    110.3,
+    113.4,
+    118.9,
+    119.0,
+    121.6,
+    126.0,
+    130.1,
+    131.3,
+    131.4,
+    137.4,
+    140.1,
+    140.3,
+    144.7,
+    145.0,
+    147.1,
+    152.1,
+    164.5,
+    167.1,
+    170.1,
+    180.3,
+    187.0,
+    194.4,
+    204.4,
+    216.4,
+    218.1,
+    221.9,
+    227.7,
+    263.1,
+    281.7,
+    396.8,
+    457.9
+   ]
+  },
+  "tokens": {
+   "embed": 0,
+   "rerank": 20031
+  }
+ },
+ "voyage_training_opt_out_at": "2026-12-07T16:16:28Z",
+ "watermark": 186458,
+ "watermarks_read": [
+  186458
+ ]
+}

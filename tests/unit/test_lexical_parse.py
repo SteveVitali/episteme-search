@@ -172,7 +172,7 @@ def test_the_shipped_settings_are_the_spec_values() -> None:
         "dense": {"candidates": 200},  # M1.5
         "fusion": {"rrf_weights": [1, 1]},  # M1.6a: §5.1.4's launch values
         "rerank": {"rerank_enabled": True, "rerank_window": 50},
-        "recency": {"recency_floor": 0.75, "recency_half_life_h": 72},
+        "recency": {"recency_floor": 0.75, "recency_half_life_h": 336},  # M1.9: the recency grid's adopted half-life
     }
     assert load_search_settings() == parse_search_settings(shipped)
     assert load_search_settings().lexical == LexicalSettings(20, Fraction(3, 5))

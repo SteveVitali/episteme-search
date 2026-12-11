@@ -23,4 +23,5 @@ rerank_window = 50           # §5.6.2: W, from 20 to 100 (07_C2 D9); the 256-to
 
 [recency]
 recency_floor = 0.75         # §5.6.4: m's floor (07_C2 D8, assumed until tuned at M1.9)
-recency_half_life_h = 72     # §5.6.4: m's half-life in hours (07_C2 D8, assumed until tuned at M1.9)
+recency_half_life_h = 336    # §5.6.4: m's half-life in hours; 72 assumed, tuned at M1.9 (§10.9's recency grid:
+                             # eval/reports/m1.9-search-gates.md, ADR-036)
