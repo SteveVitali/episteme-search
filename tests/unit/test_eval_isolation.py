@@ -87,6 +87,35 @@ def test_the_scan_fails_on_planted_article_text(tmp_path: Path, rel: str, conten
     assert [v.rule for v in found] == ["eval-text"] and message in found[0].message, found
 
 
+def test_an_npz_recording_holds_only_keys_kinds_and_float16_vectors(tmp_path: Path) -> None:
+    import numpy as np
+
+    target = tmp_path / "eval" / "fixtures" / "ci"
+    target.mkdir(parents=True)
+    np.savez(target / "vectors.npz", keys=np.asarray(["a" * 64]), kinds=np.asarray(["document"]),
+             vectors=np.zeros((1, 4), dtype=np.float16))  # fmt: skip
+    assert check_eval_text(tmp_path) == []
+    words = ["the", "harbor", "council", "voted", "on", "tuesday"]
+    bad = {
+        "text": {"keys": np.asarray(["The harbor council voted on Tuesday"])},
+        "objects": {"keys": np.asarray(["a" * 64]), "kinds": np.asarray(["document"]),
+                    "vectors": np.asarray([{"body": "words"}], dtype=object)},
+        "bytes": {"keys": np.asarray(["a" * 64]), "kinds": np.asarray(["document"]),
+                  "vectors": np.frombuffer(b"The harbor council", dtype=np.uint8).reshape(1, -1)},
+        "words": {"keys": np.asarray(["a" * 64] * 6), "kinds": np.asarray(words),
+                  "vectors": np.zeros((6, 4), dtype=np.float16)},
+        "extra": {"keys": np.asarray(["a" * 64]), "kinds": np.asarray(["query"]),
+                  "vectors": np.zeros((1, 4), dtype=np.float16), "notes": np.arange(3)},
+    }  # fmt: skip
+    for name, arrays in bad.items():
+        np.savez(target / f"{name}.npz", **arrays)  # type: ignore[arg-type]
+    (target / "fake.npz").write_bytes(b"not a zip at all")
+    found = dict(sorted((v.path.rsplit("/", 1)[1], v.message) for v in check_eval_text(tmp_path)))
+    assert sorted(found) == sorted([f"{n}.npz" for n in bad] + ["fake.npz"])
+    assert "pickles" in found["objects.npz"] and "pickles" in found["fake.npz"]
+    assert "float16" in found["bytes.npz"] and "kinds" in found["words.npz"] and "members" in found["extra.npz"]
+
+
 def test_authored_query_files_and_placeholders_are_not_article_text(tmp_path: Path) -> None:
     query = " ".join(["what did the harbor council decide about the winter ferry schedule"] * 3)
     _plant(tmp_path, "eval/golden/gs_t.jsonl", '{"text": "' + query + '"}\n')

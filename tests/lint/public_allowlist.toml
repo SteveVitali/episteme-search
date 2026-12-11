@@ -512,3 +512,33 @@ path = "eval/reports/m1.9-reference-slice.json"
 rule = "secret"
 line = 'shapiro-says-state-will-enshrine-abortion'
 reason = "a URL slug of a news headline (a state abbreviation) in the reference slice's url_keys, not a key (M1.9 pass 3)"
+
+[[allow]]
+path = "eval/fixtures/ci/slice.json"
+rule = "secret"
+line = '^\s+"www\.breitbart\.com/politics/2026/11/23/.*shapiro-says-state-will-enshrine'
+reason = "a public article's url_key whose slug begins with the Pennsylvania governor's abbreviation; not a key"
+
+[[allow]]
+path = "eval/golden/gs-u.jsonl"
+rule = "legal-posture"
+line = '"item_id": "gs-u-19d87fe9f6"'
+reason = "a GS-U item whose Opus grades are keyed by a news article's url_key whose headline slug names a company's lawyer; not a legal posture (M1.9 pass 5)"
+
+[[allow]]
+path = "eval/golden/gs-u.jsonl"
+rule = "legal-posture"
+line = '"item_id": "gs-u-6fc5f88c47"'
+reason = "a GS-U item whose Opus grades are keyed by a news article's url_key whose headline slug names a company's lawyer; not a legal posture (M1.9 pass 5)"
+
+[[allow]]
+path = "eval/golden/gs-u.jsonl"
+rule = "legal-posture"
+line = '"item_id": "gs-u-91f75f0d04"'
+reason = "a GS-U item whose Opus grades are keyed by a news article's url_key whose headline slug names a company's lawyer; not a legal posture (M1.9 pass 5)"
+
+[[allow]]
+path = "eval/golden/gs-u.jsonl"
+rule = "legal-posture"
+line = '"item_id": "gs-u-a3bc7d460c"'
+reason = "a GS-U item whose Opus grades are keyed by a news article's url_key whose headline slug names a company's lawyer; not a legal posture (M1.9 pass 5)"

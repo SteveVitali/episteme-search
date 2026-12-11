@@ -58,6 +58,7 @@ __all__ = [
     "draftable",
     "drafts_needed",
     "draw_anchors",
+    "draw_post_anchors",
     "kept_items",
     "reserve_short",
     "review_packets",
@@ -101,6 +102,8 @@ DRAFT_SCHEMAS: Mapping[str, dict[str, Any]] = {
                    "tags": {"type": "array", "items": {"type": "string", "enum": _GA_TAGS}}}),
     "GA-N": _strict({"question": _TEXT, "narrative": _TEXT, "as_of": _TEXT}),
 }  # fmt: skip
+# GS-U's drafts are GS-T-shaped queries about a post-snapshot anchor (M1.9 pass 5; ADR-037): the same schema.
+DRAFT_SCHEMAS = {**DRAFT_SCHEMAS, "GS-U": DRAFT_SCHEMAS["GS-T"]}
 REVIEW_SCHEMA = _strict({
     "reviews": {"type": "array", "items": _strict({
         "draft_id": _TEXT, "verdict": {"type": "string", "enum": ["accept", "edit", "reject"]},
@@ -187,6 +190,34 @@ def draw_anchors(
     test = _pick(test_pool, shares["test"] + shares["reserve"], rng, topics, cap)
     reserve = set(rng.sample(range(len(test)), shares["reserve"]))
     return [(a, "dev") for a in dev] + [(a, "reserve" if i in reserve else "test") for i, a in enumerate(test)]
+
+
+def draw_post_anchors(
+    candidates: Iterable[Anchor], set_name: str, *, seed: int, n: int, more: Sequence[Mapping[str, int]] = ()
+) -> list[tuple[Anchor, str]]:
+    """A set's anchors from the days after S1 (GS-U), with their splits: the same outlet holdout, scope quotas, day
+    round-robin and topic cap as :func:`draw_anchors`, but no day cut (the set is not tuned on; its split is for
+    reporting, §10.7 "Exempt"), so dev and held-out anchors share the post-snapshot days. Each of ``more`` is a later
+    round's count by split, drawn after the first ``n`` (and earlier rounds) from the anchors left, by its own seeded
+    generator: a later round never changes an earlier one, so drafts already paid for keep their anchors and splits."""
+    rng = random.Random(f"{seed}:{set_name}")  # noqa: S311 -- a seeded draw, not a secret
+    eligible = [a for a in candidates if a.eligible]
+    held = _held_outlets(eligible, rng)
+    shares = split_shares(n)
+    topics: Counter[str] = Counter()
+    cap = math.floor(TOPIC_CAP * n)
+    dev = _pick([a for a in eligible if a.outlet not in held], shares["dev"], rng, topics, cap)
+    test = _pick([a for a in eligible if a.outlet in held], shares["test"] + shares["reserve"], rng, topics, cap)
+    reserve = set(rng.sample(range(len(test)), shares["reserve"]))
+    drawn = [(a, "dev") for a in dev] + [(a, "reserve" if i in reserve else "test") for i, a in enumerate(test)]
+    for round_, want in enumerate(more, start=1):
+        later = random.Random(f"{seed}:{set_name}:more-{round_}")  # noqa: S311 -- a seeded draw, not a secret
+        cap = math.floor(TOPIC_CAP * (len(drawn) + sum(want.values())))
+        for split in ("dev", "test", "reserve"):
+            taken = {a.url_key for a, _s in drawn}
+            pool = [a for a in eligible if a.url_key not in taken and (a.outlet in held) == (split != "dev")]
+            drawn += [(a, split) for a in _pick(pool, want.get(split, 0), later, topics, cap)]
+    return drawn
 
 
 def _held_outlets(eligible: Sequence[Anchor], rng: random.Random) -> set[str]:

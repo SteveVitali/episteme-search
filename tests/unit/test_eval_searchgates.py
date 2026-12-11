@@ -343,3 +343,40 @@ def test_a_run_that_does_not_count_is_never_adopted_and_an_unjudged_bm25_is_unde
     gap = report["bm25_gap"]
     assert gap["rule_met"] and not gap["bm25_counts"] and not gap["opens_pg_textsearch_spike"]
     assert "undecided" in gatereport.render(report)
+
+
+def test_with_opus_gate_labels_sigma_and_rho_read_only_them_and_tuning_keeps_lunas_grades() -> None:
+    """§10.8 "Luna fails" (REQ-F3-11): the gate-deciding readings take the Opus labels of the unions and no Luna grade;
+    the triggers take Opus's label where there is one; the tuning comparisons keep Luna's pool grades."""
+    gs_t = [_item(i, "dev" if i < 4 else "test", ["time-sensitive", "deep-detail"]) for i in range(6)]
+    gs_k = [{"item_id": "k1", "split": "dev", "tags": ["mode:headline"], "anchors": ["ka"],
+             "labels": {"group": ["ka"]}}]  # fmt: skip
+    luna = {f"t{i}": {"a": 3, "b": 1, "c": 0} for i in range(6)}
+    opus = {f"t{i}": {"a": 0, "b": 1, "c": 3} if i < 5 else {"a": 3, "b": 1, "c": 0} for i in range(6)}  # 5 reversed
+    first = {"hybrid": {f"t{i}": ["a", "b", "c"] for i in range(6)},
+             "hybrid_rerank": {f"t{i}": ["c", "b", "a"] for i in range(6)}}  # fmt: skip
+    runs_t = {name: first["hybrid"] for name in ("production", "hybrid", "lexical", "recency_0.6_24h")}
+    runs_t["dense"] = {f"t{i}": ["a", "b"] for i in range(6)}  # the binary leg misses c, Opus's relevant document
+    runs_t["dense_exact"] = {f"t{i}": ["a", "c"] for i in range(6)}
+    runs_k = {name: {"k1": ["ka"]} for name in ("production", "dense", "dense_exact")}
+    kwargs: dict[str, Any] = {"gs_t": gs_t, "gs_k": gs_k, "first_runs": first, "runs_t": runs_t, "runs_k": runs_k,
+                              "bm25": first["hybrid_rerank"], "grades": luna, "denied": {}, "group_of": {}, "seed": 5,
+                              "shipped": {}}  # fmt: skip
+    without = gatereport.build(**kwargs)
+    with_opus = gatereport.build(**kwargs, gate_grades=opus)
+    # sigma: rerank lifts c to the top. Luna says that loses, Opus says it wins.
+    assert without["power"]["labels"] == "judge" and without["power"]["judge_reading"] is None
+    assert with_opus["power"]["labels"] == "reference"
+    assert with_opus["power"]["judge_reading"]["sigma"] == without["power"]["sigma"] == 0.0  # Luna: every Δ alike
+    assert with_opus["power"]["sigma"] > 0.0  # Opus: five gains and one loss
+    luna_delta = searchgates.sigma_deltas(first["hybrid"], first["hybrid_rerank"], luna, [f"t{i}" for i in range(6)])
+    assert all(d < 0 for d in luna_delta.values())
+    # rho's GS-T part: the binary leg keeps a (Luna's only relevant document) and misses c (Opus's).
+    assert with_opus["rho"]["by_set_at_200"]["GS-T"]["rho_at_200"] == pytest.approx(1 / 6)  # only t5 keeps it
+    assert without["rho"]["by_set_at_200"]["GS-T"]["rho_at_200"] == 1.0
+    # The BM25 gap reads Opus where labelled: bm25s (c first) beats lexical (a first) under Opus, loses under Luna.
+    assert with_opus["bm25_gap"]["dev_test"]["delta"] > 0 > without["bm25_gap"]["dev_test"]["delta"]
+    # Tuning keeps Luna's grades: the recency variant's comparison is the same either way.
+    assert with_opus["recency"] == without["recency"]
+    assert with_opus["labels_by_section"]["tuning"] == "judge"
+    assert "Luna fails" in gatereport.render(with_opus) and "Luna fails" not in gatereport.render(without)

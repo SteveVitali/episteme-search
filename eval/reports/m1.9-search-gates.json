@@ -11,53 +11,53 @@
   "bm25_counts": false,
   "bm25_judged_at_10": 0.5486979166666667,
   "dev": {
-   "base": 0.49941565608096716,
-   "delta": 0.09862185565644904,
-   "lower": 0.037991433485492464,
+   "base": 0.5030107640111429,
+   "delta": 0.11961360762942233,
+   "lower": 0.05735863562867319,
    "n": 72,
    "slices": [
     {
-     "mean_delta": 0.005666727505702586,
+     "mean_delta": 0.031200960130449745,
      "n": 17,
      "tag": "broad"
     },
     {
-     "mean_delta": -0.016434474910495416,
+     "mean_delta": 0.040880406438807436,
      "n": 16,
      "tag": "deep-detail"
     },
     {
-     "mean_delta": 0.10576615740379097,
+     "mean_delta": 0.11745421547250043,
      "n": 36,
      "tag": "local"
     },
     {
-     "mean_delta": 0.17877311094145049,
+     "mean_delta": 0.20110004363370007,
      "n": 30,
      "tag": "rare-identifier"
     },
     {
-     "mean_delta": 0.5513673981845347,
+     "mean_delta": 0.5932791715182132,
      "n": 12,
      "tag": "style:agent"
     },
     {
-     "mean_delta": -0.055779180549867045,
+     "mean_delta": -0.04027621663113414,
      "n": 21,
      "tag": "style:entity"
     },
     {
-     "mean_delta": 0.00579126447928874,
+     "mean_delta": 0.02687317293263337,
      "n": 21,
      "tag": "style:keyword"
     },
     {
-     "mean_delta": 0.0852283925851144,
+     "mean_delta": 0.09857186715379815,
      "n": 18,
      "tag": "style:question"
     },
     {
-     "mean_delta": 0.16292829418095506,
+     "mean_delta": 0.18228451333349774,
      "n": 52,
      "tag": "time-sensitive"
     },
@@ -72,17 +72,17 @@
      "tag": "topic:as-heard-on-npr"
     },
     {
-     "mean_delta": 0.11341153620329714,
+     "mean_delta": 0.08419900940177605,
      "n": 1,
      "tag": "topic:atlanta"
     },
     {
-     "mean_delta": -0.017807886942354634,
+     "mean_delta": 0.0838234762231867,
      "n": 1,
      "tag": "topic:business"
     },
     {
-     "mean_delta": 0.10496795589878916,
+     "mean_delta": 0.0,
      "n": 1,
      "tag": "topic:business-finance-and-tech"
     },
@@ -92,12 +92,12 @@
      "tag": "topic:chicago"
     },
     {
-     "mean_delta": 0.1634678808909986,
+     "mean_delta": 0.25787599281636736,
      "n": 3,
      "tag": "topic:college"
     },
     {
-     "mean_delta": 0.1328358995203882,
+     "mean_delta": 0.07071438191119694,
      "n": 1,
      "tag": "topic:colorado"
     },
@@ -112,7 +112,7 @@
      "tag": "topic:detroit"
     },
     {
-     "mean_delta": 0.04170961393135264,
+     "mean_delta": 0.08048578494502934,
      "n": 1,
      "tag": "topic:environment"
     },
@@ -132,42 +132,42 @@
      "tag": "topic:missouri-news"
     },
     {
-     "mean_delta": 0.27660761709635845,
+     "mean_delta": 0.3636815075327224,
      "n": 2,
      "tag": "topic:mlb"
     },
     {
-     "mean_delta": -0.19731541947479364,
+     "mean_delta": -0.20973340370318208,
      "n": 1,
      "tag": "topic:national-news"
     },
     {
-     "mean_delta": 0.8477844380605735,
+     "mean_delta": 1.0,
      "n": 1,
      "tag": "topic:nba"
     },
     {
-     "mean_delta": 0.15284801780068508,
+     "mean_delta": 0.17658130217689127,
      "n": 10,
      "tag": "topic:news"
     },
     {
-     "mean_delta": -0.35106842466815336,
+     "mean_delta": -0.3091461834685191,
      "n": 1,
      "tag": "topic:news-from-npr"
     },
     {
-     "mean_delta": 0.1174188551725986,
+     "mean_delta": 0.060471416877564,
      "n": 3,
      "tag": "topic:nfl"
     },
     {
-     "mean_delta": 0.7722220184524681,
+     "mean_delta": 0.8690888517142825,
      "n": 1,
      "tag": "topic:nhl"
     },
     {
-     "mean_delta": 0.023408415380070314,
+     "mean_delta": 0.0179517884502513,
      "n": 16,
      "tag": "topic:none"
     },
@@ -177,101 +177,101 @@
      "tag": "topic:npr-food"
     },
     {
-     "mean_delta": -0.12969109490104092,
+     "mean_delta": -0.028873808506285986,
      "n": 3,
      "tag": "topic:npr-news"
     },
     {
-     "mean_delta": -0.22411873782838437,
+     "mean_delta": -0.09891522552439667,
      "n": 2,
      "tag": "topic:npr-top-stories"
     },
     {
-     "mean_delta": -0.16369335487380976,
+     "mean_delta": -0.008053213676746718,
      "n": 1,
      "tag": "topic:philadelphia"
     },
     {
-     "mean_delta": -0.08008065245489748,
+     "mean_delta": -0.05575404741443424,
      "n": 1,
      "tag": "topic:politics"
     },
     {
-     "mean_delta": 0.3112406756315992,
+     "mean_delta": 0.08728994500689302,
      "n": 1,
      "tag": "topic:show"
     },
     {
-     "mean_delta": 0.35381647678440026,
+     "mean_delta": 0.3840770196279405,
      "n": 8,
      "tag": "topic:sports"
     },
     {
-     "mean_delta": -0.03453833425950492,
+     "mean_delta": 0.0188044488761972,
      "n": 2,
      "tag": "topic:the-show"
     },
     {
-     "mean_delta": 0.0,
+     "mean_delta": -0.005487467061601525,
      "n": 1,
      "tag": "topic:uncategorized"
     }
    ],
    "split": "dev",
-   "upper": 0.16165909993842534,
-   "variant": 0.5980375117374161,
+   "upper": 0.1845764223948981,
+   "variant": 0.6226243716405652,
    "worst_slice": "style:entity",
-   "worst_slice_delta": -0.055779180549867045,
+   "worst_slice_delta": -0.04027621663113414,
    "worst_slice_holds": false
   },
   "dev_test": {
-   "base": 0.494482504744498,
-   "delta": 0.08950425707604244,
-   "lower": 0.03738604725494509,
+   "base": 0.4976429449824982,
+   "delta": 0.10478856019762268,
+   "lower": 0.05185333820917183,
    "n": 96,
    "slices": [
     {
-     "mean_delta": -0.03449491054292849,
+     "mean_delta": -0.011485085964253173,
      "n": 21,
      "tag": "broad"
     },
     {
-     "mean_delta": -0.05775670565639519,
+     "mean_delta": -0.004202239338191408,
      "n": 22,
      "tag": "deep-detail"
     },
     {
-     "mean_delta": 0.09562029576198604,
+     "mean_delta": 0.10094931981827816,
      "n": 47,
      "tag": "local"
     },
     {
-     "mean_delta": 0.16145065881021456,
+     "mean_delta": 0.17590318043139933,
      "n": 41,
      "tag": "rare-identifier"
     },
     {
-     "mean_delta": 0.5519403310753435,
+     "mean_delta": 0.5700926920797056,
      "n": 16,
      "tag": "style:agent"
     },
     {
-     "mean_delta": -0.03863808437129289,
+     "mean_delta": -0.018185254567258554,
      "n": 28,
      "tag": "style:entity"
     },
     {
-     "mean_delta": -0.004489791266757126,
+     "mean_delta": 0.009211466240511581,
      "n": 28,
      "tag": "style:keyword"
     },
     {
-     "mean_delta": 0.04037266249833258,
+     "mean_delta": 0.04956186578522522,
      "n": 24,
      "tag": "style:question"
     },
     {
-     "mean_delta": 0.1472803173986957,
+     "mean_delta": 0.16082985695900398,
      "n": 68,
      "tag": "time-sensitive"
     },
@@ -286,12 +286,12 @@
      "tag": "topic:as-heard-on-npr"
     },
     {
-     "mean_delta": 0.11341153620329714,
+     "mean_delta": 0.08419900940177605,
      "n": 1,
      "tag": "topic:atlanta"
     },
     {
-     "mean_delta": -0.017807886942354634,
+     "mean_delta": 0.0838234762231867,
      "n": 1,
      "tag": "topic:business"
     },
@@ -301,12 +301,12 @@
      "tag": "topic:business-and-economy"
     },
     {
-     "mean_delta": 0.10496795589878916,
+     "mean_delta": 0.0,
      "n": 1,
      "tag": "topic:business-finance-and-tech"
     },
     {
-     "mean_delta": 0.6993575954873925,
+     "mean_delta": 0.598734082692713,
      "n": 1,
      "tag": "topic:bwwtv"
     },
@@ -316,12 +316,12 @@
      "tag": "topic:chicago"
     },
     {
-     "mean_delta": 0.1634678808909986,
+     "mean_delta": 0.25787599281636736,
      "n": 3,
      "tag": "topic:college"
     },
     {
-     "mean_delta": 0.1328358995203882,
+     "mean_delta": 0.07071438191119694,
      "n": 1,
      "tag": "topic:colorado"
     },
@@ -336,12 +336,12 @@
      "tag": "topic:detroit"
     },
     {
-     "mean_delta": 0.04170961393135264,
+     "mean_delta": 0.08048578494502934,
      "n": 1,
      "tag": "topic:environment"
     },
     {
-     "mean_delta": -0.2762472796065259,
+     "mean_delta": -0.4451139561863883,
      "n": 1,
      "tag": "topic:environment-agriculture"
     },
@@ -361,7 +361,7 @@
      "tag": "topic:missouri-news"
     },
     {
-     "mean_delta": 0.27660761709635845,
+     "mean_delta": 0.3636815075327224,
      "n": 2,
      "tag": "topic:mlb"
     },
@@ -371,47 +371,47 @@
      "tag": "topic:music"
     },
     {
-     "mean_delta": -0.19731541947479364,
+     "mean_delta": -0.20973340370318208,
      "n": 1,
      "tag": "topic:national-news"
     },
     {
-     "mean_delta": -0.1530917529665552,
+     "mean_delta": -0.03236839868736878,
      "n": 1,
      "tag": "topic:national-world-news"
     },
     {
-     "mean_delta": 0.8477844380605735,
+     "mean_delta": 1.0,
      "n": 1,
      "tag": "topic:nba"
     },
     {
-     "mean_delta": 0.09713481844528316,
+     "mean_delta": 0.11730803676112878,
      "n": 1,
      "tag": "topic:new-jersey"
     },
     {
-     "mean_delta": 0.15393847196321628,
+     "mean_delta": 0.15810841350878774,
      "n": 14,
      "tag": "topic:news"
     },
     {
-     "mean_delta": -0.29771032450440954,
+     "mean_delta": -0.19899491040163833,
      "n": 3,
      "tag": "topic:news-from-npr"
     },
     {
-     "mean_delta": 0.1174188551725986,
+     "mean_delta": 0.060471416877564,
      "n": 3,
      "tag": "topic:nfl"
     },
     {
-     "mean_delta": 0.7722220184524681,
+     "mean_delta": 0.8690888517142825,
      "n": 1,
      "tag": "topic:nhl"
     },
     {
-     "mean_delta": 0.06896615019135799,
+     "mean_delta": 0.061267248619071735,
      "n": 21,
      "tag": "topic:none"
     },
@@ -421,42 +421,42 @@
      "tag": "topic:npr-food"
     },
     {
-     "mean_delta": -0.0731701138018255,
+     "mean_delta": -0.03739707143586152,
      "n": 2,
      "tag": "topic:npr-national-news"
     },
     {
-     "mean_delta": -0.17537372085523267,
+     "mean_delta": -0.10835179793774248,
      "n": 5,
      "tag": "topic:npr-news"
     },
     {
-     "mean_delta": -0.22411873782838437,
+     "mean_delta": -0.09891522552439667,
      "n": 2,
      "tag": "topic:npr-top-stories"
     },
     {
-     "mean_delta": -0.16369335487380976,
+     "mean_delta": -0.008053213676746718,
      "n": 1,
      "tag": "topic:philadelphia"
     },
     {
-     "mean_delta": -0.031822785569200124,
+     "mean_delta": -0.04213413686004433,
      "n": 2,
      "tag": "topic:player-news"
     },
     {
-     "mean_delta": -0.08008065245489748,
+     "mean_delta": -0.05575404741443424,
      "n": 1,
      "tag": "topic:politics"
     },
     {
-     "mean_delta": 0.3112406756315992,
+     "mean_delta": 0.08728994500689302,
      "n": 1,
      "tag": "topic:show"
     },
     {
-     "mean_delta": 0.35381647678440026,
+     "mean_delta": 0.3840770196279405,
      "n": 8,
      "tag": "topic:sports"
     },
@@ -466,73 +466,74 @@
      "tag": "topic:the-conversation"
     },
     {
-     "mean_delta": -0.03453833425950492,
+     "mean_delta": 0.0188044488761972,
      "n": 2,
      "tag": "topic:the-show"
     },
     {
-     "mean_delta": 0.0,
+     "mean_delta": -0.005487467061601525,
      "n": 1,
      "tag": "topic:uncategorized"
     }
    ],
    "split": "dev+test",
-   "upper": 0.14415625324906678,
-   "variant": 0.5839867618205404,
-   "worst_slice": "deep-detail",
-   "worst_slice_delta": -0.05775670565639519,
-   "worst_slice_holds": false
+   "upper": 0.16117920979985836,
+   "variant": 0.602431505180121,
+   "worst_slice": "style:entity",
+   "worst_slice_delta": -0.018185254567258554,
+   "worst_slice_holds": true
   },
+  "lexical_judged_at_10": 1.0,
   "opens_pg_textsearch_spike": false,
   "rule_met": true,
   "test": {
-   "base": 0.47968305073509027,
-   "delta": 0.06215146133482269,
-   "lower": -0.040624400567735405,
+   "base": 0.4815394878965646,
+   "delta": 0.0603134179022238,
+   "lower": -0.03610819410944448,
    "n": 24,
    "slices": [
     {
-     "mean_delta": -0.2051818722496106,
+     "mean_delta": -0.1929007818667406,
      "n": 4,
      "tag": "broad"
     },
     {
-     "mean_delta": -0.16794932097879456,
+     "mean_delta": -0.12442262807685499,
      "n": 6,
      "tag": "deep-detail"
     },
     {
-     "mean_delta": 0.06241565766153352,
+     "mean_delta": 0.046933297677187104,
      "n": 11,
      "tag": "local"
     },
     {
-     "mean_delta": 0.11420760754320747,
+     "mean_delta": 0.10718446260694274,
      "n": 11,
      "tag": "rare-identifier"
     },
     {
-     "mean_delta": 0.5536591297477693,
+     "mean_delta": 0.5005332537641829,
      "n": 4,
      "tag": "style:agent"
     },
     {
-     "mean_delta": 0.012785204164429619,
+     "mean_delta": 0.048087631624368195,
      "n": 7,
      "tag": "style:entity"
     },
     {
-     "mean_delta": -0.03533295850489472,
+     "mean_delta": -0.04377365383585379,
      "n": 7,
      "tag": "style:keyword"
     },
     {
-     "mean_delta": -0.09419452776201286,
+     "mean_delta": -0.0974681383204936,
      "n": 6,
      "tag": "style:question"
     },
     {
-     "mean_delta": 0.09642439285635296,
+     "mean_delta": 0.09110222374189933,
      "n": 16,
      "tag": "time-sensitive"
     },
@@ -542,12 +543,12 @@
      "tag": "topic:business-and-economy"
     },
     {
-     "mean_delta": 0.6993575954873925,
+     "mean_delta": 0.598734082692713,
      "n": 1,
      "tag": "topic:bwwtv"
     },
     {
-     "mean_delta": -0.2762472796065259,
+     "mean_delta": -0.4451139561863883,
      "n": 1,
      "tag": "topic:environment-agriculture"
     },
@@ -557,42 +558,42 @@
      "tag": "topic:music"
     },
     {
-     "mean_delta": -0.1530917529665552,
+     "mean_delta": -0.03236839868736878,
      "n": 1,
      "tag": "topic:national-world-news"
     },
     {
-     "mean_delta": 0.09713481844528316,
+     "mean_delta": 0.11730803676112878,
      "n": 1,
      "tag": "topic:new-jersey"
     },
     {
-     "mean_delta": 0.15666460736954438,
+     "mean_delta": 0.1119261918385289,
      "n": 4,
      "tag": "topic:news"
     },
     {
-     "mean_delta": -0.2710312744225377,
+     "mean_delta": -0.14391927386819794,
      "n": 2,
      "tag": "topic:news-from-npr"
     },
     {
-     "mean_delta": 0.2147509015874786,
+     "mean_delta": 0.19987672115929714,
      "n": 5,
      "tag": "topic:none"
     },
     {
-     "mean_delta": -0.0731701138018255,
+     "mean_delta": -0.03739707143586152,
      "n": 2,
      "tag": "topic:npr-national-news"
     },
     {
-     "mean_delta": -0.24389765978652025,
+     "mean_delta": -0.22756878208492723,
      "n": 2,
      "tag": "topic:npr-news"
     },
     {
-     "mean_delta": -0.031822785569200124,
+     "mean_delta": -0.04213413686004433,
      "n": 2,
      "tag": "topic:player-news"
     },
@@ -603,19 +604,19 @@
     }
    ],
    "split": "test",
-   "upper": 0.17405437876342153,
-   "variant": 0.541834512069913,
+   "upper": 0.16326168530168325,
+   "variant": 0.5418529057987883,
    "worst_slice": "time-sensitive",
-   "worst_slice_delta": 0.09642439285635296,
+   "worst_slice_delta": 0.09110222374189933,
    "worst_slice_holds": true
   }
  },
  "deep_detail": {
-  "dense_recall_at_100": 0.4560500105954652,
-  "lexical_recall_at_100": 0.5343520116247389,
+  "dense_recall_at_100": 0.4797589405543951,
+  "lexical_recall_at_100": 0.5394996417723691,
   "queries": 22,
   "reopens_embedding_input": false,
-  "trail": 0.0783020010292737
+  "trail": 0.05974070121797398
  },
  "fusion": {
   "hybrid_k100": {
@@ -4099,18 +4100,35 @@
   "grades_sha256": {
    "gs-t-luna.jsonl": "98131dc8df5059684409bf066a6c05ec8603ec935ee743a45e09524e8acdb163"
   },
+  "opus_sha256": {
+   "gs-t-reference-labels.jsonl": "2eef299cdd9b1c3ef0faea9184ac5fbd1eb620195fde0e912d5a0a8afbb91746",
+   "union-labels.jsonl": "3761c9408245e2b54cc2c2734ef2cdcd9f0c1cc7b230a60221e446cb08045438"
+  },
   "pools_sha256": "14ad281c4f1ec3d85deebdf45bb6e129958b947ef5b071d3335c30a83140743c"
+ },
+ "labels_by_section": {
+  "bm25_gap_deep_detail": "reference where labelled, else judge",
+  "known_item": "construction",
+  "power": "reference",
+  "rho": "reference + construction",
+  "tuning": "judge"
  },
  "power": {
   "delta": 0.03,
   "grows": true,
   "growth_above": 0.13,
-  "n": 261,
+  "judge_reading": {
+   "n": 261,
+   "queries": 96,
+   "sigma": 0.19463357167637552
+  },
+  "labels": "reference",
+  "n": 265,
   "planned": 120,
   "queries": 96,
   "runs": "hybrid_rerank - hybrid, the first judged runs",
-  "sigma": 0.19463357167637552,
-  "size": 261
+  "sigma": 0.19606019047813042,
+  "size": 265
  },
  "recency": {
   "recency_0.6_168h": {
@@ -17707,10 +17725,10 @@
     "rho_at_200": 0.9833333333333333
    },
    "GS-T": {
-    "binary_recall": 0.6896321403277876,
-    "exact_recall": 0.6888156575608737,
-    "queries": 96,
-    "rho_at_200": 1.0011853429258637
+    "binary_recall": 0.715454620147278,
+    "exact_recall": 0.710603554152595,
+    "queries": 94,
+    "rho_at_200": 1.006826684114278
    }
   },
   "ladder_complete": true,
@@ -17720,7 +17738,7 @@
    {
     "c": 200,
     "passes": true,
-    "rho": 0.9865575960744764
+    "rho": 0.9876116677871494
    }
   ]
  },

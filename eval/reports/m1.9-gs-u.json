@@ -1,0 +1,87 @@
+{
+ "banner": "model-labelled, not human-validated",
+ "confirmed_by": "Opus alone (Luna fails; the operator's ruling of 2026-12-10, ADR-037)",
+ "days": {
+  "2026-12-01": 4,
+  "2026-12-03": 5,
+  "2026-12-04": 5,
+  "2026-12-05": 5,
+  "2026-12-06": 1,
+  "2026-12-07": 4
+ },
+ "drafts": 46,
+ "golden_sha256": "a7ecdc776c086765e57796f8679a73510713dcba63c1781c3860e9bffaaf020a",
+ "kept": 24,
+ "labeler": "reference:claude-opus-5.5-xhigh@rel-1",
+ "max_grade": {
+  "gs-u-1060015bc5": 1,
+  "gs-u-1812d7daac": 1,
+  "gs-u-19d87fe9f6": 1,
+  "gs-u-1a63c8b6fc": 1,
+  "gs-u-23e30bb03d": 1,
+  "gs-u-3398fd8a7d": 1,
+  "gs-u-3617c17486": 0,
+  "gs-u-4804afcf7c": 1,
+  "gs-u-491f628ea0": 1,
+  "gs-u-4fb44e1f4b": 0,
+  "gs-u-6c69118b9b": 0,
+  "gs-u-6c8fe9347d": 1,
+  "gs-u-6fc5f88c47": 1,
+  "gs-u-91f75f0d04": 1,
+  "gs-u-9e7ea74f55": 0,
+  "gs-u-a081998f81": 1,
+  "gs-u-a3bc7d460c": 1,
+  "gs-u-b047614331": 1,
+  "gs-u-bf1c34129c": 1,
+  "gs-u-c5f3d9f197": 1,
+  "gs-u-e879ad471b": 1,
+  "gs-u-f3a19ccd4b": 1,
+  "gs-u-f67921afba": 0,
+  "gs-u-f6b5c0c95b": 0
+ },
+ "not_kept": {
+  "gs-u-d03c2503ce1": "topic-cap",
+  "gs-u-d0637f860e5": "s1-relevant",
+  "gs-u-d1375342aef": "surplus",
+  "gs-u-d234c8a84ed": "s1-relevant",
+  "gs-u-d375653cea3": "surplus",
+  "gs-u-d3f8303f7c1": "surplus",
+  "gs-u-d4beaf06de0": "surplus",
+  "gs-u-d682f300749": "s1-relevant",
+  "gs-u-d68326df34e": "surplus",
+  "gs-u-d86ca48001e": "s1-relevant",
+  "gs-u-d9a555431d4": "surplus",
+  "gs-u-d9c94598629": "s1-relevant",
+  "gs-u-da34d74c9b9": "surplus",
+  "gs-u-da5f6b85ffb": "surplus",
+  "gs-u-dad13736b3e": "s1-relevant",
+  "gs-u-db418cf5570": "surplus",
+  "gs-u-db847689dfa": "s1-relevant",
+  "gs-u-db94f64debd": "surplus",
+  "gs-u-dbf6a5f6ba0": "surplus",
+  "gs-u-dc26052ba23": "s1-relevant",
+  "gs-u-dd9d6d379b1": "s1-relevant",
+  "gs-u-deefb77af32": "surplus"
+ },
+ "problems": [],
+ "reasons": {
+  "s1-relevant": 9,
+  "surplus": 12,
+  "topic-cap": 1
+ },
+ "scopes": {
+  "local": 19,
+  "national": 5
+ },
+ "set": "GS-U",
+ "short_by_split": {
+  "dev": 0,
+  "reserve": 0,
+  "test": 0
+ },
+ "splits": {
+  "dev": 14,
+  "reserve": 5,
+  "test": 5
+ }
+}
