@@ -29,6 +29,7 @@ import pytest
 __all__ = [
     "NETWORK_TEST_DIRS",
     "SocketBlockedError",
+    "block_process_egress",
     "is_loopback_host",
     "require_loopback_dsn",
 ]
@@ -142,6 +143,12 @@ class _Guard:
 
 
 _GUARD = _Guard()
+
+
+def block_process_egress() -> None:
+    """The same guard for a whole process outside pytest, installed for good: ``eval-replay``'s measure steps run with
+    egress blocked (Part 10 §10.12; REQ-D3-22), so only loopback and Unix sockets connect."""
+    _Guard().install(pytest.MonkeyPatch())
 
 
 @pytest.fixture(scope="session", autouse=True)

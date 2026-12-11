@@ -1,0 +1,267 @@
+"""``eval-replay``'s pure parts, tier 1 with no network (spec Part 10 §10.12; REQ-D3-21, REQ-D3-22, REQ-D3-24; M1.10):
+the comparator against planted regressions and an improvement, the plan proxy against a planted plan change, the
+filter invariant against a planted dropped filter, the cold-cache rule, the cache key and the slice's records.
+
+``baseline.json`` and ``plans.json`` are evaluation artifacts: the tests below read their shape and that they belong
+to the committed slice and recordings, never a metric value (BM-TEST-01)."""
+
+from __future__ import annotations
+
+import copy
+import json
+import socket
+from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from uuid import UUID, uuid4
+
+import pytest
+from es_eval import recordings, replay, searchruns
+
+from tests.fakes.voyage import FakeVoyage, UnrecordedCallError, rerank_replay_key
+from tests.support import netguard
+
+
+def _metrics(t: dict[str, float], k: dict[str, float]) -> dict[str, Any]:
+    return {"gs_t": {"mean": sum(t.values()) / len(t), "per_query": t},
+            "gs_k": {"mean": sum(k.values()) / len(k), "per_query": k}}  # fmt: skip
+
+
+BASE = _metrics({"t1": 0.8, "t2": 0.6, "t3": 0.4}, {"k1": 1.0, "k2": 0.5, "k3": 1.0})
+
+
+def test_an_identical_run_passes_with_no_annotation() -> None:
+    result = replay.compare(BASE, copy.deepcopy(BASE))
+    assert result.passed and not result.annotations
+
+
+def test_a_mean_ndcg_drop_past_one_hundredth_fails() -> None:
+    run = _metrics({"t1": 0.78, "t2": 0.58, "t3": 0.39}, {"k1": 1.0, "k2": 0.5, "k3": 1.0})  # mean -0.0167
+    result = replay.compare(BASE, run)
+    assert not result.passed and any("mean nDCG@10 dropped" in f for f in result.failures)
+
+
+def test_a_drop_within_the_tolerance_passes() -> None:
+    run = _metrics({"t1": 0.79, "t2": 0.6, "t3": 0.4}, {"k1": 1.0, "k2": 0.5, "k3": 1.0})  # mean -0.0033
+    assert replay.compare(BASE, run).passed
+
+
+def test_one_query_losing_two_tenths_fails_even_when_the_mean_holds() -> None:
+    run = _metrics({"t1": 0.6, "t2": 0.7, "t3": 0.5}, {"k1": 1.0, "k2": 0.5, "k3": 1.0})  # t1 -0.2, mean unchanged
+    result = replay.compare(BASE, run)
+    assert result.failures == ["t1 lost 0.2000 nDCG@10 (0.8000 -> 0.6000)"]
+
+
+def test_a_gs_k_mrr_drop_fails() -> None:
+    run = _metrics({"t1": 0.8, "t2": 0.6, "t3": 0.4}, {"k1": 0.5, "k2": 0.5, "k3": 1.0})
+    assert any("GS-K MRR@10 dropped" in f for f in replay.compare(BASE, run).failures)
+
+
+def test_an_improvement_passes_with_an_annotation() -> None:
+    run = _metrics({"t1": 0.9, "t2": 0.6, "t3": 0.4}, {"k1": 1.0, "k2": 1.0, "k3": 1.0})
+    result = replay.compare(BASE, run)
+    assert result.passed
+    assert any("mean nDCG@10 improved" in a for a in result.annotations)
+    assert any("GS-K MRR@10 improved" in a for a in result.annotations)
+
+
+def test_a_changed_query_set_fails() -> None:
+    run = copy.deepcopy(BASE)
+    run["gs_k"]["per_query"]["k4"] = 1.0
+    assert not replay.compare(BASE, run).passed
+
+
+def _explain(nodes: Sequence[tuple[str, str | None]], hit: int, read: int) -> list[dict[str, Any]]:
+    """A nested EXPLAIN JSON: each node the parent of the next."""
+    plan: dict[str, Any] | None = None
+    for node_type, index in reversed(nodes):
+        node: dict[str, Any] = {"Node Type": node_type, "Plans": [plan] if plan else []}
+        if index:
+            node["Index Name"] = index
+        plan = node
+    assert plan is not None
+    plan.update({"Shared Hit Blocks": hit, "Shared Read Blocks": read})
+    return [{"Plan": plan, "Planning": {"Shared Hit Blocks": 999}}]
+
+
+GIN = [("Limit", None), ("Sort", None), ("Bitmap Heap Scan", None), ("Bitmap Index Scan", "search_text_tsv")]
+SEQ = [("Limit", None), ("Sort", None), ("Seq Scan", None)]
+
+
+def test_plan_shape_reads_node_types_in_pre_order_and_buffers_without_planning() -> None:
+    shape = replay.plan_shape(_explain(GIN, 30, 10))
+    assert shape == {"nodes": ["Limit", "Sort", "Bitmap Heap Scan", "Bitmap Index Scan on search_text_tsv"],
+                     "shared_buffers": 40}  # fmt: skip
+
+
+def test_a_dropped_gin_index_fails_the_plan_check() -> None:
+    recorded = {"q": [replay.plan_shape(_explain(GIN, 40, 0))]}
+    dropped = {"q": [replay.plan_shape(_explain(SEQ, 40, 0))]}
+    assert replay.compare_plans(recorded, recorded) == []
+    failures = replay.compare_plans(recorded, dropped)
+    assert len(failures) == 1 and "Seq Scan" in failures[0]
+
+
+def test_shared_buffers_within_a_quarter_pass_and_beyond_fail() -> None:
+    recorded = {"q": [replay.plan_shape(_explain(GIN, 100, 0))]}
+    assert replay.compare_plans(recorded, {"q": [replay.plan_shape(_explain(GIN, 60, 65))]}) == []  # 125
+    over = replay.compare_plans(recorded, {"q": [replay.plan_shape(_explain(GIN, 126, 0))]})
+    assert len(over) == 1 and "shared buffers" in over[0]
+
+
+def test_a_missing_statement_or_query_fails_the_plan_check() -> None:
+    one = replay.plan_shape(_explain(GIN, 10, 0))
+    assert replay.compare_plans({"q": [one, one]}, {"q": [one]})
+    assert replay.compare_plans({"q": [one]}, {"r": [one]})
+
+
+NOW = datetime(2026, 11, 20, tzinfo=UTC)  # synthetic: a fixture instant, not a recorded event
+
+
+def test_the_filter_invariant_flags_a_dropped_filter() -> None:
+    a, b = uuid4(), uuid4()
+    rows = [(uuid4(), a, NOW), (uuid4(), b, NOW)]
+    assert replay.filter_violations(replay.Filter("ok", sources=(a, b)), rows) == []
+    assert len(replay.filter_violations(replay.Filter("sources", sources=(a,)), rows)) == 1
+    assert len(replay.filter_violations(replay.Filter("exclude", exclude_sources=(b,)), rows)) == 1
+    dates = replay.Filter("dates", published_after=NOW + timedelta(hours=1), published_before=NOW + timedelta(days=1))
+    assert len(replay.filter_violations(dates, rows)) == 2
+    assert replay.filter_violations(replay.Filter("upper", published_before=NOW), rows)  # the bound is exclusive
+
+
+def test_the_date_filter_spans_two_whole_days_around_the_median() -> None:
+    lo, hi = replay.window_bounds([NOW, NOW + timedelta(days=5, hours=3), NOW - timedelta(days=9)])
+    assert (lo, hi) == (NOW - timedelta(days=1), NOW + timedelta(days=1))
+
+
+@pytest.mark.parametrize(
+    ("event", "ref", "hit", "action"),
+    [
+        ("pull_request", "refs/pull/7/merge", True, "measure"),
+        ("pull_request", "refs/pull/7/merge", False, "cold"),
+        ("schedule", "refs/heads/main", False, "materialize"),
+        ("workflow_dispatch", "refs/heads/main", False, "materialize"),
+        ("workflow_dispatch", "refs/heads/feature", False, "cold"),
+        ("schedule", "refs/heads/main", True, "measure"),
+    ],
+)
+def test_the_cold_cache_rule(event: str, ref: str, hit: bool, action: str) -> None:
+    """Only the job on main materializes (and so writes the cache); a cold pull request is "not run, cold cache"."""
+    assert replay.decide(event, ref, hit) == action
+
+
+def test_the_decide_step_writes_its_action_and_says_not_run_on_a_cold_cache(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from es_eval import cli
+
+    out = tmp_path / "out"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    assert (
+        cli.main(["replay", "decide", "--event", "pull_request", "--ref", "refs/pull/1/merge", "--cache-hit", ""]) == 0
+    )
+    assert "not run, cold cache" in capsys.readouterr().out
+    assert out.read_text(encoding="utf-8") == "action=cold\n"
+
+
+def test_the_cache_key_names_the_manifest_the_extractor_and_the_month() -> None:
+    key = replay.cache_key("ab" * 32, "trafilatura-2.0.0/default-v1", "2026-12")
+    assert key == "eval-replay-abababababababab-trafilatura-2.0.0-default-v1-2026-12"
+    assert replay.cache_key("ab" * 32, "trafilatura-2.0.0/default-v1", "2027-01") != key
+    with pytest.raises(ValueError, match="YYYY-MM"):
+        replay.cache_key("ab" * 32, "v", "2026-12-11")
+
+
+def _row(url_key: str, warc: str, offset: int) -> dict[str, Any]:
+    return {"url_key": url_key, "warc": warc, "offset": offset, "length": 10, "payload_sha256": "0" * 64}
+
+
+W1 = "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261120074041-00014.warc.gz"
+W2 = "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261110000000-00001.warc.gz"
+
+
+def test_slice_entries_group_by_file_in_offset_order_and_refuse_a_missing_row() -> None:
+    sliced = {"documents": {"pool": ["a.example/1", "b.example/2"], "distractor": ["c.example/3"]}}
+    rows = [_row("a.example/1", W1, 500), _row("x.example/9", W1, 1), _row("b.example/2", W1, 100),
+            _row("c.example/3", W2, 7)]  # fmt: skip
+    entries = replay.slice_entries(sliced, rows)
+    assert list(entries) == [W2, W1]
+    assert [e.offset for e in entries[W1]] == [100, 500]
+    with pytest.raises(ValueError, match="no manifest row"):
+        replay.slice_entries(sliced, rows[:2])
+
+
+def test_the_committed_slice_resolves_to_manifest_records_within_the_limit() -> None:
+    sliced, header, entries = replay._slice_and_rows()
+    assert sum(len(v) for v in entries.values()) == sliced["counts"]["total"] <= recordings.MAX_DOCUMENTS
+    assert header["extraction_vid"]
+
+
+def test_the_plan_queries_are_ten_of_the_slice_of_each_shape() -> None:
+    sliced = json.loads(recordings.SLICE.read_text(encoding="utf-8"))
+    chosen = replay.plan_query_ids(sliced)
+    assert len(chosen) == replay.PLAN_QUERIES == len(set(chosen))
+    modes = {r["item_id"]: r["mode"] for r in sliced["gs_k"]}
+    assert sum(q.startswith("gs-t-") for q in chosen) == 4
+    assert sorted(modes[q] for q in chosen if q in modes) == ["headline"] * 3 + ["rare-keywords"] * 3
+
+
+def test_the_baseline_and_plans_belong_to_the_committed_slice_and_recordings() -> None:
+    """Shape and provenance only (evaluation artifacts; no metric value is pinned): rewritten in the pull request that
+    changes the slice, the recordings or the ranking (§10.12 "Compare")."""
+    sliced = json.loads(recordings.SLICE.read_text(encoding="utf-8"))
+    baseline = json.loads(replay.BASELINE.read_text(encoding="utf-8"))
+    plans = json.loads(replay.PLANS.read_text(encoding="utf-8"))
+    for body in (baseline, plans):
+        assert body["slice_sha256"] == searchruns.file_sha256(recordings.SLICE)
+        assert body["recordings"] == {"vectors_sha256": searchruns.file_sha256(recordings.VECTORS),
+                                      "rerank_sha256": searchruns.file_sha256(recordings.RERANK)}  # fmt: skip
+        assert "eval/reports/" in body["reason"]
+    assert set(baseline["gs_t"]["per_query"]) == {r["item_id"] for r in sliced["gs_t"]}
+    assert set(baseline["gs_k"]["per_query"]) == {r["item_id"] for r in sliced["gs_k"]}
+    assert set(plans["queries"]) == set(replay.plan_query_ids(sliced))
+    assert all(s["nodes"] and s["shared_buffers"] > 0 for shapes in plans["queries"].values() for s in shapes)
+
+
+def test_replay_mode_fails_and_notes_an_unrecorded_rerank_pair() -> None:
+    fake = FakeVoyage(mode="replay", scores={rerank_replay_key("m", "q", "known"): 0.25})
+    assert fake.rerank("q", ["known"], model="m").scores == (0.25,)
+    with pytest.raises(UnrecordedCallError):
+        fake.rerank("q", ["known", "other"], model="m")
+    assert fake.misses == [rerank_replay_key("m", "q", "other")]
+    with pytest.raises(UnrecordedCallError):
+        fake.embed(["no vector"], model="m", input_type="query", output_dimension=1024, output_dtype="float")
+    assert len(fake.misses) == 2
+
+
+def test_the_measure_step_blocks_egress_before_anything_else(monkeypatch: pytest.MonkeyPatch) -> None:
+    """REQ-D3-22: ``replay run`` installs the process-wide socket guard first (here a sentinel stands in for it)."""
+    from es_eval import cli
+
+    class Blocked(Exception):
+        pass
+
+    def sentinel() -> None:
+        raise Blocked
+
+    monkeypatch.setattr(netguard, "block_process_egress", sentinel)
+    with pytest.raises(Blocked):
+        cli.main(["replay", "run", "--dsn", "postgresql://es_owner@db.example:5432/x"])
+
+
+def test_the_process_guard_refuses_a_remote_address_and_admits_loopback() -> None:
+    with pytest.MonkeyPatch.context() as mp:
+        guard = netguard._Guard()  # the guard block_process_egress installs, here undone at the end
+        guard.install(mp)
+        sock = socket.socket()
+        try:
+            with pytest.raises(netguard.SocketBlockedError):
+                sock.connect(("192.0.2.1", 443))
+            assert netguard.is_loopback_host("127.0.0.1")
+        finally:
+            sock.close()
+
+
+def test_a_uuid_round_trips_in_the_filter_rows() -> None:
+    document = UUID(int=1)
+    assert replay.filter_violations(replay.Filter("x", exclude_sources=(document,)), [(uuid4(), document, NOW)])

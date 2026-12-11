@@ -1,4 +1,4 @@
-# Make targets of spec §11.3. Later targets (eval-replay, s1) arrive with their owners.
+# Make targets of spec §11.3. Later targets (s1) arrive with their owners.
 # `make test` runs the `test` job's list locally, so a red build is reproducible without CI minutes (§11.4.1);
 # .github/workflows/ci.yml runs the same targets, one step each.
 
@@ -21,7 +21,8 @@ ES_TEST_DSN ?= postgresql://es_owner@127.0.0.1:$(ES_TEST_DB_PORT)/postgres
 export ES_TEST_DSN
 
 .PHONY: sync lock-check ruff mypy lint-harness lint migrations worksheet-check testdb testdb-down pytest \
-	contract canary openapi schema-snapshot test up down fixtures es-eval local-secrets
+	contract canary openapi schema-snapshot test up down fixtures es-eval local-secrets \
+	eval-replay eval-replay-materialize eval-replay-measure
 
 sync:
 	$(UV) sync --locked --extra dev
@@ -43,6 +44,17 @@ lint-harness:
 # project is virtual, so no console script is installed). No subcommand calls a vendor at M0.
 es-eval:
 	PYTHONPATH=.:eval $(RUN) python -m es_eval $(ARGS)
+
+# `eval-replay` (Part 10 §10.12; M1.10): materialize the CI slice into the copy cache (the one network step, the
+# archive only; `ES_CCNEWS_CONTACT_URL` set), then replay it with egress blocked against the Postgres layer's server.
+# `make eval-replay-measure ARGS="--write-baseline --reason '... eval/reports/<report>'"` rewrites the baseline.
+eval-replay: eval-replay-materialize eval-replay-measure
+
+eval-replay-materialize:
+	$(RUN) pytest -m network tests/network/eval_replay
+
+eval-replay-measure: testdb
+	PYTHONPATH=.:eval $(RUN) python -m es_eval replay run --dsn "$(ES_TEST_DSN)" $(ARGS)
 
 # `make lint`: the static checks (ruff, mypy and the one lint harness of §11.3, the migration lint among its rows).
 lint: ruff mypy lint-harness

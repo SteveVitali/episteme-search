@@ -1,0 +1,113 @@
+# `eval-replay` (spec §11.6; Part 10 §10.12; REQ-D3-21, REQ-D3-22, REQ-D3-24; M1.10, ADR-039): the CI slice of
+# M1.9 replayed through the real pipeline with FakeVoyage in strict replay, with no paid call and no key.
+# - Materialization is the job's only network step to the archive: single ranged reads of the slice's records, only
+#   to data.commoncrawl.org, at Part 04 §4.3's rate, with its own 15-minute limit. The copy goes to the Actions cache
+#   under (manifest hash, extraction_vid, UTC month), and only the job on `main` writes it, because a pull request's
+#   cache is readable only by its own re-runs. A pull request with a cold cache reports "not run, cold cache".
+# - The measure step (`make eval-replay-measure`) runs with egress blocked: the socket guard of §11.4.3 for the whole
+#   process, and a loopback database only. It fails on an unrecorded call, two passes that differ, a regression past
+#   §10.12's tolerances against eval/fixtures/ci/baseline.json, a broken invariant, or a plan off plans.json.
+# - The scheduled run obeys the minutes throttle of §11.6 (ops/ci/minutes.py, shared with `nightly`): it runs when
+#   `main` changed, daily, weekly above 1,800 minutes in the month. M3.8 adds the Ask replay to this job.
+name: eval-replay
+
+on:
+  pull_request:
+    paths:
+      - "es/search/**"
+      - "es/llm/**"
+      - "es/ingest/**"
+      - "es/db/migrations/**"
+      - "eval/**"
+      - .github/workflows/eval-replay.yml
+  schedule:
+    - cron: "53 4 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  minutes:
+    name: minutes
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      run: ${{ steps.report.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Minutes report and throttle
+        id: report
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          python3 ops/ci/minutes.py --repo "$GITHUB_REPOSITORY" --workflow eval-replay.yml --work-job eval-replay
+          --sha "$GITHUB_SHA" --event "$GITHUB_EVENT_NAME"
+
+  eval-replay:
+    name: eval-replay
+    needs: minutes
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.minutes.outputs.run == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: "0.12.6"
+          enable-cache: true
+          cache-python: true
+      - name: uv sync --locked
+        run: make sync
+      # The Postgres layer's server (spec §11.4.2), on loopback: the replay's database.
+      - name: Test database
+        run: make testdb
+      - name: Cache key
+        id: key
+        run: echo "key=$(PYTHONPATH=.:eval uv run --no-sync python -m es_eval replay key)" >> "$GITHUB_OUTPUT"
+      - name: Restore the materialized slice
+        id: restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/episteme-search/eval-replay
+          key: ${{ steps.key.outputs.key }}
+      - name: Decide
+        id: decide
+        env:
+          CACHE_HIT: ${{ steps.restore.outputs.cache-hit }}
+        run: >-
+          PYTHONPATH=.:eval uv run --no-sync python -m es_eval replay decide --event "$GITHUB_EVENT_NAME"
+          --ref "$GITHUB_REF" --cache-hit "$CACHE_HIT"
+      - name: Not run, cold cache
+        if: steps.decide.outputs.action == 'cold'
+        run: |
+          echo "::notice title=eval-replay::not run, cold cache (only the job on main writes it)"
+          echo "eval-replay: **not run, cold cache** (key ${{ steps.key.outputs.key }}; only the job on main writes it)" >> "$GITHUB_STEP_SUMMARY"
+      # The only network step: the archive's user agent carries a contact URL, configuration (a repository variable),
+      # never in the repository (Part 04 §4.3).
+      - name: Materialize the slice (network)
+        if: steps.decide.outputs.action == 'materialize'
+        timeout-minutes: 15
+        env:
+          ES_CCNEWS_CONTACT_URL: ${{ vars.ES_CCNEWS_CONTACT_URL }}
+        run: uv run --no-sync pytest -m network tests/network/eval_replay
+      - name: Save the materialized slice (main only)
+        if: steps.decide.outputs.action == 'materialize' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/episteme-search/eval-replay
+          key: ${{ steps.key.outputs.key }}
+      - name: Replay, egress blocked
+        if: steps.decide.outputs.action != 'cold'
+        timeout-minutes: 12
+        run: make eval-replay-measure

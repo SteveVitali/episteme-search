@@ -4,7 +4,8 @@ is ``PYTHONPATH=.:eval python -m es_eval``.
 At M0 it validates golden files, reports spend against the stop rule and manages the 97-day text store. M1.8b adds
 ``s1 create|build|manifest|rematerialize``, ``plan``, ``export``, ``label`` and ``import`` (``es_eval.commands``);
 the runs are M1.9's and M3.9's. M1.9 adds ``draft``, ``review`` and ``determinism`` (``es_eval.searcheval``).
-``early-vm`` is M1.11's early measurement (``es_eval.early_vm``). Only ``draft`` (Luna), ``determinism`` and
+``early-vm`` is M1.11's early measurement (``es_eval.early_vm``); ``replay`` is M1.10's ``eval-replay``
+(``es_eval.replay``). Only ``draft`` (Luna), ``determinism`` and
 ``s1 build`` (Voyage) call a vendor, through the gates of ``es_eval.judges`` and ``es_eval.s1``, with the key from the
 operator's environment file.
 """
@@ -18,7 +19,7 @@ from pathlib import Path
 
 from es.clock import SYSTEM_CLOCK, Clock
 from es_eval import commands as tools
-from es_eval import early_vm, gaterun, golden, growth, postsnapshot, recordings, spend, store
+from es_eval import early_vm, gaterun, golden, growth, postsnapshot, recordings, replay, spend, store
 
 __all__ = ["main"]
 
@@ -40,6 +41,7 @@ def _parser() -> argparse.ArgumentParser:
     recordings.add_commands(commands)
     postsnapshot.add_commands(commands)
     growth.add_commands(commands)
+    replay.add_commands(commands)
     return parser
 
 
@@ -97,6 +99,8 @@ def main(argv: Sequence[str] | None = None, clock: Clock = SYSTEM_CLOCK) -> int:
         return postsnapshot.RUN_STEPS[args.step](args, clock)
     if args.command == "grow":
         return growth.RUN_STEPS[args.step](args, clock)
+    if args.command == "replay":
+        return replay.RUN_STEPS[args.step](args, clock)
     if args.command in gaterun.RUN_STEPS:
         return gaterun.RUN_STEPS[args.command](args, clock)
     if args.command in ("s1", "plan", "export", "label", "import"):

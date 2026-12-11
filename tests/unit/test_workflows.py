@@ -1,4 +1,5 @@
-"""The CI workflow set (spec §11.6; REQ-E1-09, REQ-E1-10, REQ-D2-01; I-8): ci, images, nightly."""
+"""The CI workflow set (spec §11.6; REQ-E1-09, REQ-E1-10, REQ-D2-01, REQ-D3-21, REQ-D3-22; I-8): ci, images, nightly,
+eval-replay."""
 
 from __future__ import annotations
 
@@ -49,7 +50,7 @@ def expand(targets: dict[str, list[str]], name: str) -> list[str]:
 
 
 def test_the_workflow_set() -> None:
-    assert {"ci.yml", "images.yml", "nightly.yml"} <= set(WORKFLOW_FILES)
+    assert {"ci.yml", "eval-replay.yml", "images.yml", "nightly.yml"} <= set(WORKFLOW_FILES)
 
 
 @pytest.mark.parametrize("name", WORKFLOW_FILES)
@@ -80,7 +81,8 @@ def test_actions_are_pinned_by_commit(name: str) -> None:
     for job in workflow["jobs"].values():
         for step in job["steps"]:
             if "uses" in step:
-                assert re.fullmatch(r"[\w.\-]+/[\w.\-]+@[0-9a-f]{40}", step["uses"]), step["uses"]
+                # owner/repo[/sub-action]@<40-hex commit> (actions/cache/restore and /save are sub-actions)
+                assert re.fullmatch(r"[\w.\-]+/[\w.\-]+(/[\w.\-]+)?@[0-9a-f]{40}", step["uses"]), step["uses"]
 
 
 def test_no_edge_range_job() -> None:
@@ -243,6 +245,70 @@ def test_nightly_runs_its_locator_tests_against_the_test_database_with_a_configu
     assert network["env"]["ES_CCNEWS_CONTACT_URL"] == "${{ vars.ES_CCNEWS_CONTACT_URL }}"
     assert network["env"]["ES_TEST_DSN"].startswith("postgresql://es_owner@127.0.0.1:")
     assert "pytest -m network tests/network/nightly" in network["run"]
+
+
+# ---- eval-replay.yml (M1.10; Part 10 §10.12) -------------------------------------------------------------------
+
+
+def _replay_steps() -> list[dict[str, Any]]:
+    return steps(load("eval-replay.yml"), "eval-replay")
+
+
+def test_eval_replay_runs_on_section_11_6_paths_and_nightly_under_the_minutes_throttle() -> None:
+    workflow = load("eval-replay.yml")
+    on = triggers(workflow)
+    paths = set(on["pull_request"]["paths"])
+    assert {"es/search/**", "es/llm/**", "es/ingest/**", "es/db/migrations/**", "eval/**"} <= paths
+    assert on["schedule"] and "workflow_dispatch" in on
+    report = next(s for s in steps(workflow, "minutes") if s.get("id") == "report")
+    assert "ops/ci/minutes.py" in report["run"] and "--work-job eval-replay" in report["run"]
+    assert "--workflow eval-replay.yml" in report["run"]
+    assert workflow["jobs"]["minutes"]["if"] == "github.event_name != 'pull_request'"
+    work = workflow["jobs"]["eval-replay"]
+    assert work["name"] == "eval-replay" and work["needs"] == "minutes"  # the job minutes.py looks for
+    assert "needs.minutes.outputs.run == 'true'" in work["if"] and "github.event_name == 'pull_request'" in work["if"]
+
+
+def test_eval_replay_materialization_is_the_only_network_step_and_reaches_the_archive_only() -> None:
+    """REQ-D3-22: one step selects the `network` tests, it alone holds the archive's contact URL, it runs only when
+    the job materializes, under its own 15-minute limit; the step after it saves the cache on main only."""
+    work = _replay_steps()
+    network = [s for s in work if "-m network" in s.get("run", "") or "ES_CCNEWS_CONTACT_URL" in str(s.get("env"))]
+    assert len(network) == 1
+    step = network[0]
+    assert step["run"].strip() == "uv run --no-sync pytest -m network tests/network/eval_replay"
+    assert step["env"] == {"ES_CCNEWS_CONTACT_URL": "${{ vars.ES_CCNEWS_CONTACT_URL }}"}
+    assert step["if"] == "steps.decide.outputs.action == 'materialize'"
+    assert step["timeout-minutes"] == 15
+    saves = [s for s in work if str(s.get("uses", "")).startswith("actions/cache/save@")]
+    assert len(saves) == 1 and "github.ref == 'refs/heads/main'" in saves[0]["if"]
+    assert not any(str(s.get("uses", "")).startswith("actions/cache@") for s in work)  # its post step would save
+    restore = next(s for s in work if str(s.get("uses", "")).startswith("actions/cache/restore@"))
+    assert restore["with"]["key"] == saves[0]["with"]["key"] == "${{ steps.key.outputs.key }}"
+    assert restore["with"]["path"] == saves[0]["with"]["path"] == "~/.cache/episteme-search/eval-replay"
+    # The archive host is the client's pin (Part 04 §4.3), not a workflow literal.
+    from es.sources.ccnews.client import CCNEWS_HOST
+
+    assert CCNEWS_HOST == "data.commoncrawl.org"
+
+
+def test_eval_replay_measures_with_egress_blocked_after_materialization_and_skips_a_cold_pull_request() -> None:
+    work = _replay_steps()
+    names = [s.get("name") for s in work]
+    measure = next(s for s in work if s.get("name") == "Replay, egress blocked")
+    assert measure["run"].strip() == "make eval-replay-measure"
+    assert measure["if"] == "steps.decide.outputs.action != 'cold'" and "env" not in measure
+    assert names.index("Materialize the slice (network)") < names.index("Replay, egress blocked")
+    makefile = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
+    recipe = makefile.split("\neval-replay-measure:", 1)[1].split("\n\n", 1)[0]
+    assert "es_eval replay run" in recipe  # `replay run` installs the process-wide socket guard first
+    cold = next(s for s in work if s.get("name") == "Not run, cold cache")
+    assert cold["if"] == "steps.decide.outputs.action == 'cold'" and "not run, cold cache" in cold["run"]
+    decide = next(s for s in work if s.get("id") == "decide")
+    assert "replay decide" in decide["run"] and decide["env"]["CACHE_HIT"] == "${{ steps.restore.outputs.cache-hit }}"
+    # After the materialize step, nothing but the cache save and the measure runs.
+    after = work[names.index("Materialize the slice (network)") + 1 :]
+    assert [s.get("name") for s in after] == ["Save the materialized slice (main only)", "Replay, egress blocked"]
 
 
 def test_worksheet_check_is_a_test_step() -> None:

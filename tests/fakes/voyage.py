@@ -4,7 +4,9 @@
   texts that share words have a higher cosine; rerank scores by lexical overlap. Deterministic: the same text gives
   the same vector in any process (the per-token directions are seeded by BLAKE2b of the token).
 - **replay**: strict. A call's key is ``sha256(model, dims, input_type, text)``; a text with no recorded vector fails
-  ``unrecorded-call``.
+  ``unrecorded-call``. A rerank score is keyed ``sha256(model, query, document)`` in ``scores`` (``eval-replay``'s
+  recordings, Part 10 §10.12); a pair with no recorded score fails ``unrecorded-call`` too. Every miss is also noted
+  in ``misses``, because the search pipeline degrades on a vendor error instead of raising (§5.6.3).
 - **faults**: ``timeout``, ``429``, ``5xx`` and a batch answered ``400``, queued with ``fail_next`` and raised by the
   next calls in order; ``fail_texts`` answers ``400`` to any batch holding one of its texts (the embed stage's bisection
   finds the one document that fails alone).
@@ -43,7 +45,7 @@ from es.vendors.voyage import (
 from es.worker.queue import PermanentJobError
 from tests.fakes.recording import Recording
 
-__all__ = ["FAULTS", "FakeVoyage", "UnrecordedCallError", "replay_key"]
+__all__ = ["FAULTS", "FakeVoyage", "UnrecordedCallError", "replay_key", "rerank_replay_key"]
 
 FAULTS = {
     "timeout": VoyageTimeoutError,
@@ -63,6 +65,11 @@ class UnrecordedCallError(PermanentJobError):
 
 def replay_key(model: str, dims: int, input_type: str, text: str) -> str:
     return hashlib.sha256("\x00".join((model, str(dims), input_type, text)).encode()).hexdigest()
+
+
+def rerank_replay_key(model: str, query: str, document: str) -> str:
+    """One rerank score's key, as ``es_eval.variants.rerank_key`` records it."""
+    return hashlib.sha256("\x00".join((model, query, document)).encode()).hexdigest()
 
 
 @cache
@@ -99,6 +106,8 @@ class FakeVoyage(Recording):
     token_counts: list[int] = field(default_factory=list)
     fail_texts: set[str] = field(default_factory=set)
     before_call: Callable[[], None] | None = None
+    scores: Mapping[str, float] = field(default_factory=dict)  # replay mode's rerank recordings
+    misses: list[str] = field(default_factory=list)  # replay mode: every key it had no recording for
 
     def __post_init__(self) -> None:
         if self.mode not in ("projection", "replay"):
@@ -149,8 +158,11 @@ class FakeVoyage(Recording):
         self.record("rerank", query=query, documents=list(documents), model=model, timeout=timeout)
         if self.faults:
             raise FAULTS[self.faults.pop(0)]()
-        words = {w.lower() for w in _WORD.findall(query)}
-        scores = [len(words & {w.lower() for w in _WORD.findall(d)}) / (len(words) or 1) for d in documents]
+        if self.mode == "replay":
+            scores = [self._score(model, query, d) for d in documents]
+        else:
+            words = {w.lower() for w in _WORD.findall(query)}
+            scores = [len(words & {w.lower() for w in _WORD.findall(d)}) / (len(words) or 1) for d in documents]
         query_tokens = self.tokenizer.counts([query])[0]
         tokens = sum(self.tokenizer.counts(list(documents))) + query_tokens * len(documents)
         return RerankResult(tuple(scores), tokens)
@@ -160,8 +172,16 @@ class FakeVoyage(Recording):
             return project(text)
         key = replay_key(model, dims, input_type, text)
         if key not in self.recordings:
+            self.misses.append(key)
             raise UnrecordedCallError(key)
         return self.recordings[key]
+
+    def _score(self, model: str, query: str, document: str) -> float:
+        key = rerank_replay_key(model, query, document)
+        if key not in self.scores:
+            self.misses.append(key)
+            raise UnrecordedCallError(key)
+        return self.scores[key]
 
     @property
     def embedded_texts(self) -> list[str]:

@@ -45,4 +45,13 @@ documents only through those views and seals what it read; clients send only aud
 Nothing here holds article text, headlines or HTML (lint row `eval-text`; I-6). Text that evaluation re-materializes
 lives outside the repository in the 97-day store (`es_eval.store`; §10.6).
 
+## `eval-replay` in CI (M1.10)
+
+The `eval-replay` workflow (spec Part 10 §10.12) replays the CI slice of `eval/fixtures/ci/` with no key and no paid
+call. `make eval-replay-materialize` reads the slice's records from Common Crawl into the copy cache outside the
+repository (`ES_CCNEWS_CONTACT_URL` set; the job's one network step). `make eval-replay-measure` then ingests them
+with FakeVoyage in strict replay, runs two passes and compares them with `baseline.json` and `plans.json`, with egress
+blocked. A deliberate ranking change rewrites both in its own pull request:
+`make eval-replay-measure ARGS="--write-baseline --reason '<why>, see eval/reports/<snapshot report>'"`.
+
 Run the commands with `make es-eval ARGS="…"`.
