@@ -57,6 +57,7 @@ SET = "GS-U"
 DRAFT_PROMPT = "draft-gs-u-1"
 DRAFTS = 48  # about two drafts a kept item: a draft S1 answers is replaced (§10.8 "a disagreeing item is replaced")
 CONFIRM_DEPTH = 10  # the top 10 of each of §10.8's five runs
+REQUIRED = "required.json"  # each draft's readable union members, by url_key (outside git, beside the packets)
 DRAFT_MAX_INPUT = 8_000
 DRAFT_MAX_OUTPUT = 4_000
 REPO = Path(__file__).resolve().parents[2]
@@ -193,6 +194,7 @@ def add_commands(commands: Any) -> None:
     fr = steps.add_parser("freeze", help="the first 24 drafts Opus finds nothing relevant for, as gs-u.jsonl")
     fr.add_argument("--drafts", required=True, type=Path)
     fr.add_argument("--confirmation", type=Path, default=REPORTS / "m1.9-gs-u-confirmation.json")
+    fr.add_argument("--required", required=True, type=Path, help=f"the export's {REQUIRED} (beside the packets)")
     fr.add_argument("--drafting-report", type=Path, default=REPORTS / "m1.9-drafting-gs-u.json")
     fr.add_argument("--opus", required=True, nargs="+", type=Path, help="`es-eval import` labels of the packets")
     fr.add_argument("--out", type=Path, default=GS_U)
@@ -293,14 +295,20 @@ def _export(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no cover
         batches.append((query, [views[ids[k]] for k in asked[q]], {ids[k]: k for k in asked[q]}))
     words = {q: searchruns.judge_words(items[q]) for q in union}
     written = reference.export(batches, prompt, args.out, seed=args.seed, prefix=args.prefix, words=words)
+    # The members by url_key stay outside git beside the packets (a url_key's slug is headline words); the report
+    # holds their counts and the file's digest, which `freeze` checks.
+    required_path = args.out / REQUIRED
+    required_path.write_text(json.dumps(required, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     report = {"banner": golden.BANNER, "set": SET, "seed": args.seed, "depth": CONFIRM_DEPTH, "runs": list(pools.RUNS),
               "what": "each GS-U draft's confirmation union on S1 (top 10 of the five runs), labelled by Opus alone",
               "manifest_sha256": digest, "watermark": watermark, "drafts_sha256": searchruns.file_sha256(args.drafts),
               "runs_sha256": searchruns.file_sha256(args.runs), "prompt_version": prompt.version,
               "prompt_sha256": prompt.sha256, "queries": len(union), "pairs": sum(len(v) for v in required.values()),
               "asked": sum(len(v) for v in asked.values()), "prefix": args.prefix,
-              "required": required, "left_out": {q: [k for k in union[q] if k not in required[q]] for q in union
-                                                 if len(union[q]) != len(required[q])},
+              "required_sha256": searchruns.file_sha256(required_path), "required_where": f"outside git: {REQUIRED}",
+              "required_counts": {q: len(v) for q, v in sorted(required.items())},
+              "left_out_counts": {q: len(union[q]) - len(required[q]) for q in sorted(union)
+                                  if len(union[q]) != len(required[q])},
               "packets": written, "packets_where": "outside git (article text; 97 days from fetch)"}  # fmt: skip
     args.report.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(f"gs-u export: {report['queries']} drafts, {report['pairs']} pairs, {report['asked']} asked in "
@@ -316,6 +324,10 @@ def _freeze(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover 
     if confirmation["drafts_sha256"] != searchruns.file_sha256(args.drafts):
         print("gs-u freeze: the confirmation was exported from other drafts; run `es-eval runs` and `gs-u export`")
         return 1
+    if confirmation["required_sha256"] != searchruns.file_sha256(args.required):
+        print(f"gs-u freeze: {args.required} is not the confirmation's {REQUIRED}")
+        return 1
+    required = json.loads(args.required.read_text(encoding="utf-8"))
     drafting_report = json.loads(args.drafting_report.read_text(encoding="utf-8"))
     present = {str(i["item_id"]) for i in drafts.items}
     order = [q for q in drafting_report["draw_order"] if q in present]
@@ -323,7 +335,7 @@ def _freeze(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover 
     topics = {str(i["item_id"]): next((t for t in i["tags"] if t.startswith("topic:")), "topic:none")
               for i in drafts.items}  # fmt: skip
     splits = {str(i["item_id"]): str(i["split"]) for i in drafts.items}
-    kept, why = select_standing(order, confirmation["required"], opus, topics=topics, splits=splits)
+    kept, why = select_standing(order, required, opus, topics=topics, splits=splits)
     stamp = clock.now().strftime("%Y-%m-%dT%H:%M:%SZ")
     items = gs_u_items(drafts.items, kept, opus, stamp)
     full = len(kept) == golden.SIZES[SET]
