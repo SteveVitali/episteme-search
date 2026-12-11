@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -17,16 +18,22 @@ from uuid import UUID
 import psycopg
 
 from es.clock import Clock
-from es_eval import golden, reference, s1, store
-from es_eval.audit import Purpose, read_documents
+from es.extract.service import DEFAULT_SOCKET
+from es_eval import drafting, golden, judges, reference, s1, searcheval, store
+from es_eval.audit import DEEP_DETAIL_WORDS, Purpose, read_documents
 from es_eval.fingerprint import Prompt
 from es_eval.keys import read_environment_file
 from es_eval.s1 import Pins
+from es_eval.spend import PlannedCall
 
 __all__ = ["add_commands", "command"]
 
 REPO = Path(__file__).resolve().parents[2]
 MANIFEST = REPO / "eval" / "manifests" / "s1.jsonl"
+# A drafting call's worst case (the stop rule prices it): the prompt and one 2,000-word view, and the strict JSON
+# answer with Luna's low-effort reasoning (§10.14 line 1).
+DRAFT_MAX_INPUT = 8_000
+DRAFT_MAX_OUTPUT = 4_000
 
 
 def add_commands(commands: Any) -> None:
@@ -40,6 +47,7 @@ def add_commands(commands: Any) -> None:
     build.add_argument("--files", required=True, type=Path, help="a file listing S1's CC-NEWS WARC paths, one a line")
     build.add_argument("--env-file", required=True, type=Path, help="the operator's evaluation environment file")
     build.add_argument("--work", type=Path, default=None, help="pins and payload digests (default: the user cache)")
+    build.add_argument("--extract-socket", type=Path, default=DEFAULT_SOCKET, help="the extract service's socket")
     for name in ("--commit", "--extraction-vid"):
         build.add_argument(name, required=True)
     for name in ("--registry-version", "--space-id"):
@@ -51,6 +59,9 @@ def add_commands(commands: Any) -> None:
     remat = steps.add_parser("rematerialize", help="read the manifest's records again and compare (REQ-D3-01)")
     remat.add_argument("--manifest", type=Path, default=MANIFEST)
     remat.add_argument("--dir", type=Path, default=None, help="the 97-day text store (default: the user cache)")
+    remat.add_argument("--extract-socket", type=Path, default=DEFAULT_SOCKET, help="the extract service's socket")
+    remat.add_argument("--sample", type=int, default=None, help="a seeded sample of this many records (default: all)")
+    remat.add_argument("--seed", type=int, default=0, help="the sample's seed")
 
     planned = commands.add_parser("plan", help="the evaluation plan of golden files: split fields and counts")
     planned.add_argument("paths", nargs="+", type=Path)
@@ -78,6 +89,34 @@ def add_commands(commands: Any) -> None:
     imported.add_argument("--labels", required=True, type=Path, help="JSONL of reference labels (no text)")
     imported.add_argument("--record", required=True, type=Path, help="JSONL run record: model, effort, packet hash")
     imported.add_argument("--reviews", action="store_true", help="draft-review packets: write the reviews by draft id")
+    _add_run_commands(commands)
+
+
+def _add_run_commands(commands: Any) -> None:
+    """M1.9's steps on S1 (``es_eval.searcheval``): GS-T drafting, the review packets and the determinism check."""
+    drafted = commands.add_parser("draft", help="GS-T drafts by Luna from S1's anchors (paid; M1.9)")
+    drafted.add_argument("set", choices=["gs-t"])
+    drafted.add_argument("--dsn", required=True)
+    drafted.add_argument("--env-file", required=True, type=Path, help="the operator's evaluation environment file")
+    drafted.add_argument("--manifest", type=Path, default=MANIFEST)
+    drafted.add_argument("--seed", required=True, type=int)
+    drafted.add_argument("--out", type=Path, default=REPO / "eval" / "golden" / "drafts" / "gs-t.jsonl")
+    drafted.add_argument("--report", type=Path, default=REPO / "eval" / "reports" / "m1.9-drafting-gs-t.json")
+
+    review = commands.add_parser("review", help="export the GS-T draft-review packets for `es-eval label` (M1.9)")
+    review.add_argument("--dsn", required=True)
+    review.add_argument("--drafts", type=Path, default=REPO / "eval" / "golden" / "drafts" / "gs-t.jsonl")
+    review.add_argument("--manifest", type=Path, default=MANIFEST)
+    review.add_argument("--out", required=True, type=Path, help="the packets' directory (outside git)")
+
+    det = commands.add_parser("determinism", help="S1 headlines through the pipeline twice (REQ-D3-01; M1.9)")
+    det.add_argument("--dsn", required=True, help="the evaluation database as es_owner (reads the sample)")
+    det.add_argument("--dsn-api", required=True, help="the evaluation database as es_api (the pipeline's role)")
+    det.add_argument("--env-file", required=True, type=Path)
+    det.add_argument("--manifest", type=Path, default=MANIFEST)
+    det.add_argument("--n", type=int, default=100)
+    det.add_argument("--seed", required=True, type=int)
+    det.add_argument("--out", type=Path, default=REPO / "eval" / "reports" / "m1.9-determinism.json")
 
 
 def _work(args: argparse.Namespace) -> Path:
@@ -105,16 +144,18 @@ def _s1(args: argparse.Namespace) -> int:
         files = [line.strip() for line in args.files.read_text(encoding="utf-8").splitlines() if line.strip()]
         result = s1.build(
             args.dsn, files, pins, commit=s1.current_commit(REPO), digests=work / "digests.jsonl",
-            **s1.production_inputs(lambda gate: s1.voyage_eval_client(environment, gate)),
+            **s1.production_inputs(lambda gate: s1.voyage_eval_client(environment, gate), args.extract_socket),
         )  # fmt: skip
         print(f"s1 build: {len(result.files_run)} file(s) run, {len(result.files_skipped)} already done, "
               f"{result.embed_jobs} embed job(s), {result.documents} listable documents")  # fmt: skip
         return 0
     header, rows = s1.read_manifest(args.manifest)  # pragma: no cover -- reads the archive
-    inputs = s1.production_inputs(None)  # pragma: no cover
-    done = s1.rematerialize(rows, inputs["client"], store.text_store(args.dir), inputs["extract"],
+    inputs = s1.production_inputs(None, args.extract_socket)  # pragma: no cover
+    sample = s1.sample_rows(rows, args.sample, args.seed)  # pragma: no cover
+    done = s1.rematerialize(sample, inputs["client"], store.text_store(args.dir), inputs["extract"],
                             inputs["pipeline"]())  # pragma: no cover  # fmt: skip
-    print(f"s1 rematerialize: {done.checked} of {header['documents']} records; reproduced: {done.reproduced}; "
+    print(f"s1 rematerialize: {done.checked} of {header['documents']} records (seed {args.seed}); "
+          f"reproduced: {done.reproduced}; "
           f"missing {len(done.url_keys_missing)}, extra {len(done.url_keys_extra)}, "
           f"body mismatch {len(done.body_mismatch)}")  # pragma: no cover  # fmt: skip
     return 0 if done.reproduced else 1  # pragma: no cover
@@ -144,6 +185,131 @@ def _export(args: argparse.Namespace) -> int:
     written = reference.export(batches, prompt, args.out, seed=args.seed, prefix=args.prefix)
     print(f"export: {len(written)} packet(s) -> {args.out}")
     return 0
+
+
+def _manifest_pins(path: Path) -> tuple[date, int, str]:
+    header, _rows = s1.read_manifest(path)
+    return (
+        date.fromisoformat(header["first_day"]),
+        int(header["read_model_watermark"]),
+        searcheval.manifest_digest(path),
+    )
+
+
+def _draft(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- Luna: M1.9's run
+    first_day, watermark, digest = _manifest_pins(args.manifest)
+    environment = read_environment_file(args.env_file)
+    with psycopg.connect(args.dsn) as conn:
+        candidates, ids = searcheval.anchor_candidates(conn, first_day, watermark)
+        drawn = drafting.draw_anchors(candidates, "GS-T", seed=args.seed, n=drafting.drafts_needed("GS-T"))
+        planned = drafting.assign_styles(drawn, seed=args.seed)
+        read = read_documents(conn, [ids[a.url_key] for a, _s, _t in planned], watermark, Purpose.DRAFTING)
+    views = {a.url_key: read[ids[a.url_key]] for a, _s, _t in planned}
+
+    def open_style_session(style: str, n: int) -> judges.JudgeSession:
+        version = searcheval.DRAFT_PROMPTS[style]
+        prompt = Prompt(version, (searcheval.PROMPTS / f"{version}.md").read_text(encoding="utf-8"))
+        return judges.open_session(
+            run_id=f"m1.9-draft-gs-t-{style}", role="drafting", prompt=prompt, schema_name="gs_t_draft",
+            schema=drafting.DRAFT_SCHEMAS["GS-T"],
+            plan=PlannedCall("1", "openai", "gpt-6-luna", DRAFT_MAX_INPUT, DRAFT_MAX_OUTPUT, count=n),
+            connect=lambda: judges.openai_transport(environment), watermark=watermark, clock=clock,
+        )  # fmt: skip
+
+    header = searcheval.golden_header("GS-T", "draft", digest, first_day, labelled=False)
+    extra = {"set": "GS-T", "seed": args.seed, "candidates": len(candidates), "drawn": len(planned),
+             "watermark": watermark, "manifest_sha256": digest, "words": DEEP_DETAIL_WORDS}  # fmt: skip
+
+    def drafted() -> searcheval.DraftingRun:
+        return searcheval.draft_gs_t(
+            planned, views, open_style_session, out=args.out, report=args.report, header=header,
+            first_day=first_day, now=lambda: clock.now().strftime("%Y-%m-%dT%H:%M:%SZ"), words=DEEP_DETAIL_WORDS,
+            extra=extra,
+        )  # fmt: skip
+
+    run = drafted()
+    # Dropped copies can leave the kept drafts under 20% reserve: draw more reserve anchors from the same held-out
+    # pool and draft them, at most three rounds; a rerun tops up the same anchors (ADR-030).
+    for round_ in range(1, 4):
+        short = drafting.reserve_short(d.split for d in run.drafts.values())
+        if not short:
+            break
+        taken = drafting.drawn_so_far(candidates, "GS-T", [a for a, _s, _t in planned], run.drafts.values(), run.copied)
+        extras = drafting.top_up_reserve(candidates, "GS-T", seed=args.seed, drawn=taken, want=short, round_=round_)
+        with psycopg.connect(args.dsn) as conn:
+            more = read_documents(conn, [ids[a.url_key] for a, _s in extras], watermark, Purpose.DRAFTING)
+        views.update({a.url_key: more[ids[a.url_key]] for a, _s in extras})
+        planned += drafting.top_up_styles(planned, [a for a, _s in extras])
+        extra.update({"drawn": len(planned), "top_up_rounds": round_})
+        run = drafted()
+    if short := drafting.reserve_short(d.split for d in run.drafts.values()):
+        print(f"draft: the reserve is still {short} item(s) short after three top-up rounds")
+    problems = golden.validate_file(args.out)
+    print(f"draft: {len(run.drafts)} kept of {len(planned)} drawn, {len(run.copied)} dropped for copying the anchor; "
+          f"validator: {len(problems)} problem(s)")  # fmt: skip
+    for problem in problems:
+        print(f"draft: {problem}")
+    return 1 if problems else 0
+
+
+def _review(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no cover -- reads S1: M1.9's run
+    first_day, watermark, _digest = _manifest_pins(args.manifest)
+    drafts = searcheval.drafts_from_items(golden.read_golden_file(args.drafts).items, first_day)
+    keys = [d.anchor.url_key for d in drafts]
+    with psycopg.connect(args.dsn) as conn:
+        rows = conn.execute("SELECT document_id, url_key FROM listable_documents WHERE url_key = ANY (%s)", [keys])
+        by_id = {row[0]: row[1] for row in rows.fetchall()}
+        views = read_documents(conn, list(by_id), watermark, Purpose.RELEVANCE)
+    by_key = {by_id[i]: view for i, view in views.items()}
+    version = searcheval.REVIEW_PROMPT
+    prompt = Prompt(version, (searcheval.PROMPTS / f"{version}.md").read_text(encoding="utf-8"))
+    written = drafting.review_packets(drafts, by_key, prompt, directory=args.out)
+    print(f"review: {len(written)} packet(s) for {len(drafts)} draft(s) -> {args.out}")
+    return 0
+
+
+def _determinism(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no cover -- Voyage: M1.9's run
+    from es.search.pipeline import SearchPipeline  # noqa: PLC0415
+    from es.search.query_embedding import QueryEmbedder  # noqa: PLC0415
+    from es.search.rerank import Reranker  # noqa: PLC0415
+    from es.vendors.voyage import OptOutGate  # noqa: PLC0415
+
+    _first_day, watermark, digest = _manifest_pins(args.manifest)
+    environment = read_environment_file(args.env_file)
+    with psycopg.connect(args.dsn) as conn:
+        queries = searcheval.headline_sample(conn, watermark, args.n, args.seed)
+        opt_out = conn.execute("SELECT value #>> '{}' FROM policy_config WHERE key = 'voyage_training_opt_out_at'")
+        opt_out_at = (opt_out.fetchone() or [None])[0]
+
+    def factory(connections: Any, settings: Any, cache: Any) -> Any:
+        gate = OptOutGate()
+        client = s1.voyage_eval_client(environment, gate)
+        reranker = Reranker(lambda: client, gate=gate, settings=settings.rerank)
+        embedder = QueryEmbedder(lambda: client, gate=gate, cache=cache)
+        return SearchPipeline(connections, embedder, reranker, settings=settings)
+
+    # REQ-D3-01 reads runs 0 and 2: lexical, and hybrid on one query vector. Run 1 (each run embeds) measures Voyage's
+    # call-to-call variance and run 3 adds rerank's; both are reported, not required (ADR-028, note of 2026-12-09).
+    plan = searcheval.DETERMINISM_PLAN
+    runs = [searcheval.determinism(args.dsn_api, queries, factory, mode=step.mode, rerank=step.rerank,
+                                   share_embedding=step.shared) for step in plan]  # fmt: skip
+    report = {"banner": golden.BANNER, "snapshot": "S1", "manifest_sha256": digest, "watermark": watermark,
+              "seed": args.seed, "voyage_training_opt_out_at": opt_out_at,
+              "queries": len(queries), "query_source": "S1 headlines, seeded, read at run time (not stored)",
+              "runs": [{**r.__dict__, "holds": r.holds, "required": step.required}
+                       for r, step in zip(runs, plan, strict=True)]}  # fmt: skip
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(report, indent=1, sort_keys=True, default=dict) + "\n", encoding="utf-8")
+    for r in runs:
+        print(f"determinism: {r.mode} rerank={r.rerank} shared_embedding={r.shared_embedding}: "
+              f"{r.identical} of {r.queries} identical; served {r.served}")  # fmt: skip
+    print(f"determinism: every run at S1's watermark {watermark}: {all(r.watermarks == (watermark,) for r in runs)}")
+    return 0 if searcheval.determinism_passes(runs, plan, watermark) else 1
+
+
+RUN_STEPS: dict[str, Callable[[argparse.Namespace, Clock], int]] = {
+    "draft": _draft, "review": _review, "determinism": _determinism,
+}  # fmt: skip
 
 
 def command(args: argparse.Namespace, clock: Clock) -> int:

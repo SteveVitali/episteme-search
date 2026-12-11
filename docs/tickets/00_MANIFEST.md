@@ -128,6 +128,7 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 27a | `27a_M1.8c__drop-gemini-two-openai-labelers.md` | M1 | ticket | run-time insert (operator decision 2026-12-08T07:19:09Z): Google's Gemini API leaves evaluation; gpt-6.2-astra becomes the second answer labeler beside gpt-6.2-sol and the GA/GA-N draft reviewer; spec v1.3 (Q-104; requirements amended, not wording-only); roles, reviewers, spend lines 11–15 and the cap ($19.50 + Δ, Δ ≤ $3.50), vendor gate refusing Google, keys, `google-genai` out of the eval extra and `uv.lock`, lints and tests; `eval/vendor_passes.toml` records HUMAN-H4's OpenAI pass and Astra's price read (Astra `pending`) | Gate status: the operator decisions (copied) · after HUMAN-H4 is closed · stop and ask if Δ > $3.50 or the OpenAI read differs |
 | 28 | `28_HUMAN-H5__opus-reference-labeling.md` | M1 | human | §11.8 H5: Opus reference labeling sessions (model-improvement off, no Anthropic API key in the environment), started with one loop command; a retest sitting a day later; done during M1.9 | operator act · blocks M1.9's second pass; GATE-G1 |
 | 29 | `29_M1.9__search-evaluation-run.md` | M1 | ticket | §11.2 M1.9: Search evaluation run: S1, Opus reference sessions (H5), ρ, baseline, recordings (ag (H3–H5), two passes ⊕ M1.10) | Gate status: HUMAN-H3, H4, H5 · two passes (RETURN PASS between them) |
+| 29a | `29a_M1.9a__enqueue-embed-fix-s1-repair-construction-labeler.md` | M1 | ticket | run-time insert (operator decisions 2026-12-09T06:10:18Z, D-M1.9-4 and D-M1.9-2): `enqueue_embed` never drops a batch whose key a live `embed` job holds, and the 6-hour sweep re-enqueues documents left in no job (product fix within §3.8.1's key rule; ADR-031); S1's 7,222 un-embedded documents embedded with the fixed code (`es-eval s1 repair`, Voyage ≈ $0.05), the manifest rewritten, the GS-T drafts re-pinned (never redrawn), REQ-D3-01's checks rerun; spec v1.4 (Q-105): the `construction:<rule>` labeler kind in §10.7 and REQ-D3-04 for GS-K, S1's size accepted as built (§10.6 unchanged); the label validator accepts the kind; closes D-M1.9-2 and D-M1.9-4 (d ⊕ ag) | Gate status: the three rulings (copied) · after M1.9 pass 1, before M1.9 pass 2 · stop and ask above $0.50 projected or on a key-rule change |
 | 30 | `30_M1.10__eval-replay-ci-gate.md` | M1 | ticket | §11.2 M1.10: `eval-replay` CI gate (d) | landing barrier: chain on `main` first (§11.1) · M1 exit report |
 | 31 | `31_GATE-G1__search-quality-after-m1.md` | M1 | gate | §11.9 GATE-G1, after M1: rows 1 to 7 quoted verbatim (ρ, known-item MRR@10, Luna vs the Opus reference, Opus retest, two eval-replay passes, canary at M1 exit) | STOP: operator disposition · `readouts/GATE-G1.md` |
 | 32 | `32_M2.1__document-reads-similar-aliases-gs-m.md` | M2 | ticket | §11.2 M2.1 ⊕ M2.2 (merged; manifest Phase-4 adversarial review): EP-02, EP-03, EP-04: document reads, aliases, provenance, similar documents; GS-M; M2 exit (d) | landing barrier: the M1 chain on `main` first (§11.1) · M2 exit report |
@@ -1538,3 +1539,62 @@ Each is also recorded in the named contract, which stops and asks rather than gu
   - the stale manifest passages (H4's keys in § Shared decisions, the M0.1 wheel item in § Open problems) are
     named, along with M0.1 and Appendix C;
   - each contract note names the line it replaces.
+- 2026-12-09 · Round 1 · insert `29a_M1.9a__enqueue-embed-fix-s1-repair-construction-labeler.md` (M1.9a, Sequence
+  29a of 86) after M1.9 (pass 1 done, gate-pending) and before M1.10. It runs before M1.9 pass 2 and does not wait for
+  HUMAN-H5. It rests on the operator's decisions (ledger GATE DECISIONS 2026-12-09T06:10:18Z):
+  - D-M1.9-4 (a): "Fix + repair S1 (Recommended)";
+  - D-M1.9-4 (b): "Accept as built (Recommended)";
+  - D-M1.9-2: "Add a construction kind (Recommended)".
+
+  The fourth row of that time (HUMAN-H5 item 1's check procedure) is not this insert's. The contract was authored by
+  `decompose-spec mode=extend` scoped to this insert (Phase 3 contract, Phase 4 fresh-context review). Scope:
+  - **The fix.** `enqueue_embed` and `_enqueue_embeds` never drop a batch whose key a live `embed` job holds. The new
+    job carries every document, headed by one whose key is free; a queued job is relied on only under its row lock; a
+    running one makes the call retry. The key's form and §3.8.1's rule are unchanged, and a key-rule change is
+    stop-and-ask. `embed_stall` also re-enqueues `pending` documents that sit in no embed job (the defect's footprint
+    only; D-M1.5-1's terminal-job and lexical-only backlog stays the operator's).
+  - **The repair.** A new `es-eval s1 repair` embeds S1's 7,222 orphans with the fixed code (Voyage, projected about
+    $0.10 with one determinism rerun; stop and ask above $0.50; §10.14's Voyage line and the database's
+    `voyage_month` and `variable_month`, not Q-27's $22.52). The manifest is rewritten with an additive repair
+    record and the ingest pin kept. The GS-T drafts are re-pinned, never redrawn: a rerun draws at the recorded
+    watermark 179236 with no call, and the exported review packets are untouched. REQ-D3-01's re-materialization and
+    determinism checks are rerun. The database's 97-day bound stays 2027-03-15T08:49:56Z.
+  - **The amendment.** Spec v1.3 → v1.4 under Q-105, not wording-only: REQ-D3-04 is amended in place. §10.7 gains
+    the `construction:<rule>` labeler kind, a label that follows deterministically from how the set was built: never
+    a human's or a model's judgment, never `operator`, not a model label. GS-K's labeler is exactly
+    `construction:anchor-syndication-group`. The size ruling is recorded in Q-105, with §10.6 unchanged.
+  - **The validator and the records.** The label validator and the `GoldenExample` mapping take the kind. ADR-031
+    covers the fix and the repair, and ADR-032 the amendment. Superseded-in-part lines go on ADR-004, -017, -028 and
+    -029, and notes are appended to M1.9, M0.9, M0.3 and M1.5.
+  - **Deferrals.** D-M1.9-2 and D-M1.9-4 go to DONE when the insert lands.
+
+  Depends on M1.9 pass 1. M1.9 gains it in `Depends on` through the worker's appended note. It owns no requirement
+  id. Size: 1,500 changed lines, working set ≈ 85k of 90k. It is not split, because the repair needs the fix, the
+  re-pin needs the repair's manifest, and pass 2 needs all of it. Pre-declared cut: M1.9a-a (fix, labeler kind,
+  amendment, their tests, ADR-032; offline) → M1.9a-b (the paid repair, manifest, re-pin, checks, ADR-031, notes,
+  DEFERRALS). No row moved, no file renamed. `nextTicket` becomes M1.9a; `returnPass` stays HUMAN-H5, M1.9.
+
+  Phase-4 review: a fresh-context subagent returned 17 findings (1 blocker, 7 should-fix, 9 nits). Applied:
+  - the sweep clause scoped to `pending` documents in no job, distinguished from D-M1.5-1 with a test that it touches
+    neither class of that row, with ADR-017 supersession and an M1.5 note added, and its basis stated (the operator's
+    insert brief asks for the sweep test);
+  - the race in leaving out queued-held documents: the new job carries every document, and a relied-on queued job is
+    row-locked (with a claim-interleaving test);
+  - §4.12's full "Needs a vector" predicate, with a 0-count precondition for `live` documents with NULL `space_id`;
+  - the rerun after the re-pin plans 192 anchors, with no top-up round and the report's draw record kept;
+  - DONE, not CLOSED; D-M1.9-2's ρ and MRR words pointed at M1.9's own deliverables 8 and 9, with a 400-item GS-K
+    fixture;
+  - the public-lint allowlist re-keyed for a fourth manifest part;
+  - the spend corrected to one determinism run (about $0.043), with the cap read stated;
+  - the spec AC checked by file and heading range;
+  - a named injection point for the collision test;
+  - the appendix preamble date, the front-matter row 118 disposition and REQ-C1-09 added;
+  - GS-K's model-kind refusal given a §10.7 basis;
+  - changed pass-1 manifest rows counted;
+  - the retry bound stated in ADR-031;
+  - `--fix-commit` as the ancestor source;
+  - the budget raised from 1,000 to 1,500 lines.
+
+  Kept against the review:
+  - Q-105 records the size ruling (the operator's insert brief asks for it; §10.6 is unchanged);
+  - the determinism rerun runs ADR-029's four steps (the brief asks for "the determinism check"; about $0.043).

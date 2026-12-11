@@ -29,6 +29,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import random
 import subprocess
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
@@ -43,6 +44,7 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from psycopg_pool import AsyncConnectionPool
 
 from es.extract.client import ExtractClient
+from es.extract.service import DEFAULT_SOCKET
 from es.ingest.counters import Counts
 from es.ingest.embed import EmbedStage, make_embed_handler
 from es.ingest.run import make_ingest_handler
@@ -83,14 +85,20 @@ __all__ = [
     "read_manifest",
     "rematerialize",
     "require_opt_out",
+    "sample_rows",
     "voyage_eval_client",
     "window_end",
     "write_manifest",
+    "write_manifest_rows",
 ]
 
 S1_DAYS = 21
 MARK = "es-eval S1 window"  # the comment on the evaluation search_window(): "<MARK> W=<instant>"
 MANIFEST_SCHEMA = "es-s1-manifest/1"
+# A manifest longer than this is written as its header plus parts of this many rows, each a plain JSONL file beside it
+# (M1.9, ADR-028 note of 2026-12-09): S1's 178,856 rows are 106 MB, over the host's 100 MB a file, and the text scan of
+# eval/ reads plain files only (REQ-D3-02). 60,000 rows are about 36 MB.
+MANIFEST_PART_ROWS = 60_000
 OPT_OUT_KEY = "voyage_training_opt_out_at"
 _LEASE = timedelta(hours=2)
 _WORKER = "es-eval-s1"
@@ -427,10 +435,14 @@ def default_work_dir() -> Path:
     return default_cache_dir("s1")
 
 
-def production_inputs(voyage: Callable[[OptOutGate], VoyageClient] | None) -> dict[str, Any]:  # pragma: no cover
+def production_inputs(
+    voyage: Callable[[OptOutGate], VoyageClient] | None, extract_socket: Path = DEFAULT_SOCKET
+) -> dict[str, Any]:  # pragma: no cover
     """The real archive client (refused in test and drill modes), the sandboxed extract service and the production
-    pipeline, as ``s1 build`` and ``s1 rematerialize`` use them on the build machine."""
-    inputs: dict[str, Any] = {"client": production_client(), "extract": ExtractClient().extract,
+    pipeline, as ``s1 build`` and ``s1 rematerialize`` use them on the build machine. ``extract_socket`` is where the
+    extract service listens: the product's path in its container, or the path a build machine reaches it at (M1.9's
+    build machine runs the service in its container and the build beside it, ADR-028)."""
+    inputs: dict[str, Any] = {"client": production_client(), "extract": ExtractClient(extract_socket).extract,
                               "pipeline": production_pipeline}  # fmt: skip
     if voyage is not None:
         inputs["voyage"] = voyage
@@ -485,16 +497,82 @@ def write_manifest(conn: Conn, digests: Path, out: Path, pins: Pins) -> dict[str
         "last_day": (w - timedelta(days=1)).date().isoformat(), "w": _w_text(w),
         "read_model_watermark": int(watermark[0]) if watermark else 0, **asdict(pins), "documents": len(lines),
     }  # fmt: skip
+    return write_manifest_rows(out, header, lines)
+
+
+def _jsonl(rows: Iterable[Mapping[str, Any]]) -> str:
+    return "".join(json.dumps(row, sort_keys=True) + "\n" for row in rows)
+
+
+def _part_name(out: Path, index: int) -> str:
+    return f"{out.stem}.part-{index:03d}{out.suffix}"
+
+
+def write_manifest_rows(
+    out: Path, header: dict[str, Any], rows: Sequence[Mapping[str, Any]], part_rows: int = MANIFEST_PART_ROWS
+) -> dict[str, Any]:
+    """Write ``header`` and ``rows`` to ``out``: one file while the rows fit in ``part_rows``; otherwise ``out`` holds
+    the header alone, naming its parts (``<stem>.part-NNN<suffix>`` beside it, in row order) with each part's row count
+    and sha256, and each part holds its rows. Returns the header as written."""
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text("".join(json.dumps(row, sort_keys=True) + "\n" for row in [header, *lines]), encoding="utf-8")
+    for stale in out.parent.glob(f"{out.stem}.part-*{out.suffix}"):
+        stale.unlink()
+    if len(rows) <= part_rows:
+        out.write_text(_jsonl([header, *rows]), encoding="utf-8")
+        return header
+    parts = []
+    for index, start in enumerate(range(0, len(rows), part_rows)):
+        body = _jsonl(rows[start : start + part_rows]).encode("utf-8")
+        name = _part_name(out, index)
+        (out.parent / name).write_bytes(body)
+        parts.append({"file": name, "rows": len(rows[start : start + part_rows]),
+                      "sha256": hashlib.sha256(body).hexdigest()})  # fmt: skip
+    header = {**header, "parts": parts}
+    out.write_text(_jsonl([header]), encoding="utf-8")
     return header
 
 
+def sample_rows(rows: Sequence[Mapping[str, Any]], n: int | None, seed: int) -> list[Mapping[str, Any]]:
+    """A seeded sample of ``n`` manifest rows in ``url_key`` order (all of them when ``n`` is None or covers them):
+    re-materializing every record would copy the whole snapshot into the 97-day store, so REQ-D3-01's check on the
+    build machine reads a sample (M1.9, ADR-028)."""
+    ordered = sorted(rows, key=lambda row: str(row["url_key"]))
+    if n is None or n >= len(ordered):
+        return ordered
+    if n < 1:
+        raise ValueError("a sample of at least one record")
+    return sorted(random.Random(seed).sample(ordered, n), key=lambda row: str(row["url_key"]))  # noqa: S311 (a seeded draw)
+
+
+def _rows_of(text: str) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in text.splitlines() if line.strip()]
+
+
 def read_manifest(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    """The header and the rows, from one file or from the parts its header names (each checked against its row count
+    and sha256, and the total against ``documents``)."""
+    rows = _rows_of(path.read_text(encoding="utf-8"))
     if not rows or rows[0].get("schema") != MANIFEST_SCHEMA:
         raise ValueError(f"{path}: not an S1 manifest ({MANIFEST_SCHEMA})")
-    return rows[0], rows[1:]
+    header = rows[0]
+    if "parts" not in header:
+        if len(rows) - 1 != header.get("documents"):
+            raise ValueError(f"{path}: {len(rows) - 1} rows, the header says {header.get('documents')}")
+        return header, rows[1:]
+    if len(rows) > 1:
+        raise ValueError(f"{path}: a header with parts holds no rows")
+    found: list[dict[str, Any]] = []
+    for part in header["parts"]:
+        body = (path.parent / part["file"]).read_bytes()
+        if hashlib.sha256(body).hexdigest() != part["sha256"]:
+            raise ValueError(f"{part['file']}: its sha256 is not the header's")
+        part_rows = _rows_of(body.decode("utf-8"))
+        if len(part_rows) != part["rows"]:
+            raise ValueError(f"{part['file']}: {len(part_rows)} rows, the header says {part['rows']}")
+        found.extend(part_rows)
+    if len(found) != header.get("documents"):
+        raise ValueError(f"{path}: {len(found)} rows in its parts, the header says {header.get('documents')}")
+    return header, found
 
 
 @dataclass

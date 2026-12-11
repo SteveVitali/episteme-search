@@ -98,3 +98,381 @@ path = "docs/build/reports/digests/2026-12-08.md"
 rule = "home-path"
 line = "Anthropic-key-named variable; ~?/?\\.claude/settings\\.json has no apiKeyHelper"
 reason = "the append-only operator digest (BM-HIST-01) naming the generic Claude Code settings file"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "secret"
+line = '"body_sha256": "5046448e4875ee2006ac26cd'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "secret"
+line = '"body_sha256": "02952c627dc8243f2bef20b9'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "legal-posture"
+line = '"body_sha256": "d538a9ba48afc321d0040b04'
+reason = "a URL slug of a news headline (a company's name) in S1's manifest, not a legal posture"
+
+[[allow]]
+path = "eval/manifests/s1.part-002.jsonl"
+rule = "secret"
+line = '"body_sha256": "054efa804d2c8583559ebed0'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-002.jsonl"
+rule = "secret"
+line = '"body_sha256": "643fac36b13d1b2b13abb536'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-002.jsonl"
+rule = "secret"
+line = '"body_sha256": "412cd9e09ac51344dee0a540'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-002.jsonl"
+rule = "secret"
+line = '"body_sha256": "1b5791ab40cb2029cfafc0d1'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-002.jsonl"
+rule = "secret"
+line = '"body_sha256": "5f1765d83db01f5dd1ffeb00'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-002.jsonl"
+rule = "secret"
+line = '"body_sha256": "6f06499281ea3929083c9ee4'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-002.jsonl"
+rule = "secret"
+line = '"body_sha256": "f81665157037998f96a65c75'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-002.jsonl"
+rule = "secret"
+line = '"body_sha256": "64cf8bc773da9363b6e1c398'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-002.jsonl"
+rule = "secret"
+line = '"body_sha256": "7b7f5b22e370925b68300c0d'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-002.jsonl"
+rule = "secret"
+line = '"body_sha256": "945037fe960ef3788c90e7cf'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-002.jsonl"
+rule = "secret"
+line = '"body_sha256": "622fd818d40e8f418b36bdf5'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-000.jsonl"
+rule = "legal-posture"
+line = '"payload_sha256": "0d25e1393cb0aa93e3dcd598'
+reason = "a URL slug of a news headline in S1's manifest, not a legal posture"
+
+[[allow]]
+path = "eval/manifests/s1.part-000.jsonl"
+rule = "legal-posture"
+line = '"payload_sha256": "5278883b88b1a9b5b958faf7'
+reason = "a URL slug of a news headline in S1's manifest, not a legal posture"
+
+[[allow]]
+path = "eval/manifests/s1.part-000.jsonl"
+rule = "legal-posture"
+line = '"payload_sha256": "e2da0c09e191ffd82c64fdf8'
+reason = "a URL slug of a news headline in S1's manifest, not a legal posture"
+
+[[allow]]
+path = "eval/manifests/s1.part-000.jsonl"
+rule = "legal-posture"
+line = '"payload_sha256": "5a1bf2bb55faa6826833bd28'
+reason = "a URL slug of a news headline in S1's manifest, not a legal posture"
+
+[[allow]]
+path = "eval/manifests/s1.part-000.jsonl"
+rule = "secret"
+line = '"payload_sha256": "5023078e7d3e03c0f409bed4'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-000.jsonl"
+rule = "secret"
+line = '"payload_sha256": "5b0f28c5eb986092f7d3b04b'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-000.jsonl"
+rule = "secret"
+line = '"payload_sha256": "7e54321cfce670583258cb6c'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-000.jsonl"
+rule = "secret"
+line = '"payload_sha256": "3cc493e443f265d93171a125'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-000.jsonl"
+rule = "secret"
+line = '"payload_sha256": "bc48b7bb3051acfbe77b7095'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-000.jsonl"
+rule = "secret"
+line = '"payload_sha256": "3706b22443ac15eebe5a3ea3'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-000.jsonl"
+rule = "secret"
+line = '"payload_sha256": "350739702f407e1fa6933eca'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-000.jsonl"
+rule = "secret"
+line = '"payload_sha256": "b69c070c967a019859b4dcb5'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-000.jsonl"
+rule = "secret"
+line = '"payload_sha256": "833b49c11841d450a4e8c8c0'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-000.jsonl"
+rule = "secret"
+line = '"payload_sha256": "8508932a525b7fbfb729871e'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-000.jsonl"
+rule = "secret"
+line = '"payload_sha256": "2fee383508913665619c2f91'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-000.jsonl"
+rule = "legal-posture"
+line = '"payload_sha256": "1024ae912dc1e527ff28ec3e'
+reason = "a URL slug of a news headline in S1's manifest, not a legal posture"
+
+[[allow]]
+path = "eval/manifests/s1.part-000.jsonl"
+rule = "legal-posture"
+line = '"payload_sha256": "bcd5005837a567ce243f3907'
+reason = "a URL slug of a news headline in S1's manifest, not a legal posture"
+
+[[allow]]
+path = "eval/manifests/s1.part-000.jsonl"
+rule = "legal-posture"
+line = '"payload_sha256": "4015de4bb19d796ae677480e'
+reason = "a URL slug of a news headline in S1's manifest, not a legal posture"
+
+[[allow]]
+path = "eval/manifests/s1.part-000.jsonl"
+rule = "legal-posture"
+line = '"payload_sha256": "6c3c3b95c8e0d5a6b112b48b'
+reason = "a URL slug of a news headline in S1's manifest, not a legal posture"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "secret"
+line = '"payload_sha256": "e3120d83afa33aaf765f1cf7'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "secret"
+line = '"payload_sha256": "207fb7295d978f9962279b65'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "legal-posture"
+line = '"payload_sha256": "92428dc7c074bb18ec8e0ccd'
+reason = "a URL slug of a news headline in S1's manifest, not a legal posture"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "secret"
+line = '"payload_sha256": "e06c126d32275f611f26a4a5'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "secret"
+line = '"payload_sha256": "ab703e02f188352b67fe7df7'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "legal-posture"
+line = '"payload_sha256": "0e47ccfe961f9ed094342a54'
+reason = "a URL slug of a news headline in S1's manifest, not a legal posture"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "legal-posture"
+line = '"payload_sha256": "d055dd336fe0ac16532428ee'
+reason = "a URL slug of a news headline in S1's manifest, not a legal posture"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "secret"
+line = '"payload_sha256": "a1164c3493da7813aef3afaa'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "legal-posture"
+line = '"payload_sha256": "585e4dbb40d148ade4d38534'
+reason = "a URL slug of a news headline in S1's manifest, not a legal posture"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "secret"
+line = '"payload_sha256": "95010ebd18e29451bf143a26'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "secret"
+line = '"payload_sha256": "40603ef076789048fe27c8e2'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "secret"
+line = '"payload_sha256": "89e3b00bc06916ace1177c05'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "legal-posture"
+line = '"payload_sha256": "5a2e57cb7d6fb4e87a7ac3c7'
+reason = "a URL slug of a news headline in S1's manifest, not a legal posture"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "secret"
+line = '"payload_sha256": "ca998f78f89345171ce12122'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "secret"
+line = '"payload_sha256": "d2fd348471afffa07fbef754'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "secret"
+line = '"payload_sha256": "5ca579d48c3e4e10fbfc53a5'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "legal-posture"
+line = '"payload_sha256": "ae046a01bfbf12746c427cf8'
+reason = "a URL slug of a news headline in S1's manifest, not a legal posture"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "legal-posture"
+line = '"payload_sha256": "3484210d2268310115f51c07'
+reason = "a URL slug of a news headline in S1's manifest, not a legal posture"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "secret"
+line = '"payload_sha256": "d439459a401fb619016ec7ae'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "secret"
+line = '"payload_sha256": "e5468b879b9c37d621e774fc'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "secret"
+line = '"payload_sha256": "2b56c33c606d9c66c341042c'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "secret"
+line = '"payload_sha256": "b0683529ffa52c73cfc33efc'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "secret"
+line = '"payload_sha256": "3512808e0b0f3e0bbf9c370d'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "legal-posture"
+line = '"payload_sha256": "08541e3342139ffb2db94e2d'
+reason = "a URL slug of a news headline in S1's manifest, not a legal posture"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "legal-posture"
+line = '"payload_sha256": "9cde8c729b19c0e5b73b6122'
+reason = "a URL slug of a news headline in S1's manifest, not a legal posture"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "legal-posture"
+line = '"payload_sha256": "92a52932591a98e8f0b0144c'
+reason = "a URL slug of a news headline in S1's manifest, not a legal posture"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "secret"
+line = '"payload_sha256": "dc160227c931910322e414c7'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "legal-posture"
+line = '"payload_sha256": "3dc15bd60d1c7bd2214ec47e'
+reason = "a URL slug of a news headline in S1's manifest, not a legal posture"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "legal-posture"
+line = '"payload_sha256": "f7a4baf358de833b423c0443'
+reason = "a URL slug of a news headline in S1's manifest, not a legal posture"
+
+[[allow]]
+path = "eval/manifests/s1.part-001.jsonl"
+rule = "secret"
+line = '"payload_sha256": "25cf601c5dfbcf9109259690'
+reason = "a URL slug of a news headline (a company or state abbreviation) in S1's manifest, not a key"

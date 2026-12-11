@@ -3,8 +3,10 @@ is ``PYTHONPATH=.:eval python -m es_eval``.
 
 At M0 it validates golden files, reports spend against the stop rule and manages the 97-day text store. M1.8b adds
 ``s1 create|build|manifest|rematerialize``, ``plan``, ``export``, ``label`` and ``import`` (``es_eval.commands``);
-the runs are M1.9's and M3.9's. ``early-vm`` is M1.11's early measurement
-(``es_eval.early_vm``). Nothing here calls a vendor or reads a key.
+the runs are M1.9's and M3.9's. M1.9 adds ``draft``, ``review`` and ``determinism`` (``es_eval.searcheval``).
+``early-vm`` is M1.11's early measurement (``es_eval.early_vm``). Only ``draft`` (Luna), ``determinism`` and
+``s1 build`` (Voyage) call a vendor, through the gates of ``es_eval.judges`` and ``es_eval.s1``, with the key from the
+operator's environment file.
 """
 
 from __future__ import annotations
@@ -83,6 +85,8 @@ def main(argv: Sequence[str] | None = None, clock: Clock = SYSTEM_CLOCK) -> int:
         return _spend()
     if args.command == "early-vm":
         return early_vm.command(args, clock)
+    if args.command in tools.RUN_STEPS:
+        return tools.RUN_STEPS[args.command](args, clock)
     if args.command in ("s1", "plan", "export", "label", "import"):
         return tools.command(args, clock)
     return _cache(args.action, args.dir, clock)

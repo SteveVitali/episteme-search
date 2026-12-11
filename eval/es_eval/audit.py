@@ -240,9 +240,11 @@ def relevance_payload(
 
 
 def drafting_payload(
-    prompt: Prompt, documents: Sequence[DocumentView], *, forbidden: Iterable[str] = ()
+    prompt: Prompt, documents: Sequence[DocumentView], *, forbidden: Iterable[str] = (), words: int = JUDGE_WORDS
 ) -> AuditedPayload:
-    return audit(Payload(Purpose.DRAFTING, prompt, tuple(documents)), forbidden=forbidden)
+    """A drafter's payload; ``words`` is the judge view's length (§10.8), 2,000 when the drafter must see past the
+    first 400 words to tag a deep-detail query (M1.9, ADR-028)."""
+    return audit(Payload(Purpose.DRAFTING, prompt, tuple(documents), words), forbidden=forbidden)
 
 
 def faithfulness_payload(

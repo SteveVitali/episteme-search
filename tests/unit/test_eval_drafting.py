@@ -142,3 +142,55 @@ def test_ga_and_ga_n_drafts_are_reviewed_by_astra_not_claude_and_not_the_drafter
     assert reviewer.provider == "openai" and reviewer.model == "gpt-6.2-astra"
     assert reviewer.model != ROLES["drafting"].model and f"judge:{ROLES['drafting'].model}" == drafting.DRAFTER
     assert not reviewer.model.startswith("claude") and reviewer.purpose is Purpose.ANSWER_LABEL
+
+
+# ---- the reserve top-up (M1.9, ADR-030: dropped copies can leave the kept drafts under 20% reserve) ---------------
+
+
+def test_reserve_short_counts_what_20_percent_needs() -> None:
+    assert drafting.reserve_short(["dev"] * 106 + ["test"] * 36 + ["reserve"] * 35) == 1  # S1's first run: 35 of 177
+    assert drafting.reserve_short(["dev"] * 106 + ["test"] * 36 + ["reserve"] * 36) == 0  # 36 of 178: 20.2%
+    assert drafting.reserve_short(["dev"] * 8) == 2 and drafting.reserve_short([]) == 0
+    assert drafting.reserve_short(["dev"] * 3 + ["reserve"]) == 0  # exactly 20%
+
+
+def test_the_top_up_draws_new_held_out_test_day_anchors_deterministically() -> None:
+    candidates = _candidates()
+    drawn = draw_anchors(candidates, "GS-T", seed=7, n=drafts_needed("GS-T"))
+    anchors = [a for a, _s in drawn]
+    extras = drafting.top_up_reserve(candidates, "GS-T", seed=7, drawn=anchors, want=3)
+    held_outlets = {a.outlet for a, s in drawn if s != "dev"}
+    assert [s for _a, s in extras] == ["reserve"] * 3
+    assert all(a.day >= 15 and a.outlet in held_outlets and a.eligible for a, _s in extras)  # the same test pool
+    assert not {a.url_key for a, _s in extras} & {a.url_key for a in anchors}  # none drawn twice
+    assert drafting.top_up_reserve(candidates, "GS-T", seed=7, drawn=anchors, want=3) == extras  # a rerun: same
+    again = drafting.top_up_reserve(candidates, "GS-T", seed=7, drawn=anchors + [a for a, _s in extras], want=3,
+                                    round_=2)  # fmt: skip
+    assert not {a.url_key for a, _s in again} & {a.url_key for a, _s in extras}  # round 2 draws past round 1
+    assert draw_anchors(candidates, "GS-T", seed=7, n=drafts_needed("GS-T")) == drawn  # the draw itself is unchanged
+
+
+def test_a_rerun_excludes_earlier_top_up_anchors_kept_or_dropped() -> None:
+    candidates = _candidates()
+    anchors = [a for a, _s in draw_anchors(candidates, "GS-T", seed=7, n=drafts_needed("GS-T"))]
+    first = [a for a, _s in drafting.top_up_reserve(candidates, "GS-T", seed=7, drawn=anchors, want=2)]
+    kept = drafting.Draft(drafting.draft_id("GS-T", first[0]), "GS-T", first[0], "reserve", {}, "judge:x@p")
+    copied = [drafting.draft_id("GS-T", first[1])]
+    drawn = drafting.drawn_so_far(candidates, "GS-T", anchors, [kept], copied)  # a rerun rebuilds only the main draw
+    assert {a.url_key for a in drawn} == {a.url_key for a in anchors} | {a.url_key for a in first}
+    again = drafting.top_up_reserve(candidates, "GS-T", seed=7, drawn=drawn, want=2)
+    assert not {a.url_key for a, _s in again} & {a.url_key for a in first}  # the rerun draws past them
+
+
+def test_the_top_up_keeps_the_topic_cap_over_everything_drawn() -> None:
+    candidates = [a for a in _candidates() if a.topic == "topic:t0" or a.day <= 14]  # held-out days: one topic only
+    drawn = [Anchor(f"x{i}.example/1", f"x{i}.example", "local", 1, "topic:t0") for i in range(30)]  # cap: 30 of 120
+    with pytest.raises(ValueError, match="anchors can be drawn"):
+        drafting.top_up_reserve(candidates, "GS-T", seed=7, drawn=drawn, want=1)
+
+
+def test_top_up_styles_fill_the_reserve_style_furthest_under_its_share() -> None:
+    a = [Anchor(f"o.example/{i}", "o.example", "local", 16, "topic:t1") for i in range(4)]
+    planned = [(a[0], "reserve", "keyword"), (a[1], "reserve", "keyword"), (a[2], "dev", "agent")]
+    styled = drafting.top_up_styles(planned, [a[3]])
+    assert styled == [(a[3], "reserve", "entity")]  # entity (35) is furthest under; keyword already holds two
