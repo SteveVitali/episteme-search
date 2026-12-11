@@ -31,7 +31,9 @@ __all__ = [
     "RUN_STEPS",
     "add_commands",
     "calibration_report",
+    "keywords_at",
     "known_item_queries",
+    "rare_keyword_positions",
     "read_labels",
     "render_calibration",
     "variant_queries",
@@ -100,7 +102,9 @@ def add_commands(commands: Any) -> None:  # noqa: PLR0915 -- one parser per step
     gt.add_argument("--gs-k-runs", required=True, type=Path, help="`es-eval variants` lists of GS-K")
     gt.add_argument("--bm25", required=True, type=Path)
     gt.add_argument("--pools", required=True, type=Path)
-    gt.add_argument("--grades", required=True, nargs="+", type=Path)
+    gt.add_argument("--grades", required=True, nargs="+", type=Path, help="the tuning pools' grades (Luna's)")
+    gt.add_argument("--opus", nargs="+", type=Path, default=None,
+                    help="`es-eval import` labels of the reference slice and the gate unions (§10.8)")  # fmt: skip
     gt.add_argument("--calibration", type=Path, default=REPORTS / "m1.9-calibration.json")
     gt.add_argument("--dsn", required=True)
     gt.add_argument("--seed", required=True, type=int)
@@ -542,13 +546,26 @@ def rare_keywords(
     """A GS-K ``rare-keywords`` query (§10.7): the ``k`` headline words whose lexemes are rarest on S1 (fewest
     documents, then the lexeme; one word a lexeme; stop words carry none), kept in headline order and stripped of
     surrounding punctuation, so no word reads as a search operator."""
-    first: dict[str, tuple[int, str]] = {}
+    words = {n: word for n, word, _lexeme in tokens}
+    return keywords_at(words, rare_keyword_positions(tokens, ndoc, k))
+
+
+def rare_keyword_positions(
+    tokens: Sequence[tuple[int, str, str | None]], ndoc: Mapping[str, int], k: int = RARE_KEYWORDS
+) -> list[int]:
+    """The headline positions (1-based, whitespace-split) of :func:`rare_keywords`' words, in headline order: what the
+    CI slice keeps instead of the query (M1.10 rebuilds it from the materialized headline with :func:`keywords_at`)."""
+    first: dict[str, int] = {}
     for n, word, lexeme in tokens:
-        clean = word.strip(_PUNCTUATION)
-        if lexeme and clean and lexeme not in first:
-            first[lexeme] = (n, clean)
+        if lexeme and word.strip(_PUNCTUATION) and lexeme not in first:
+            first[lexeme] = n
     chosen = sorted(first, key=lambda lexeme: (ndoc.get(lexeme, 0), lexeme))[:k]
-    return " ".join(word for _n, word in sorted(first[lexeme] for lexeme in chosen))
+    return sorted(first[lexeme] for lexeme in chosen)
+
+
+def keywords_at(words: Mapping[int, str], positions: Sequence[int]) -> str:
+    """The query of those headline positions: each word stripped of surrounding punctuation, in headline order."""
+    return " ".join(words[n].strip(_PUNCTUATION) for n in sorted(positions))
 
 
 def known_item_queries(
@@ -673,6 +690,10 @@ def _gates(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no cover 
                             denied=set(p["denied"]) | set(p.get("unreadable", [])))
               for q, p in found.items()}  # fmt: skip
     grades = {q: pools.grades_with_copies(pooled[q], g) if q in pooled else dict(g) for q, g in judged.items()}
+    gate_grades = None
+    if args.opus:
+        opus = _by_query([row for path in args.opus for row in read_labels(path)])
+        gate_grades = {q: pools.grades_with_copies(pooled[q], g) if q in pooled else dict(g) for q, g in opus.items()}
     denied = {q: set(p.denied) for q, p in pooled.items()}
     keys = sorted({k for lists in (runs_t, runs_k, {"bm25": bm25}) for by_q in lists.values()
                    for ks in by_q.values() for k in ks})  # fmt: skip
@@ -699,10 +720,12 @@ def _gates(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no cover 
         group_of=group_of,
         seed=args.seed,
         shipped=shipped,
+        gate_grades=gate_grades,
     )
     cal = json.loads(args.calibration.read_text(encoding="utf-8")) if args.calibration.exists() else None
     report["labels"] = {"calibration": None if cal is None else {"passes": cal["passes"], "switch": cal["switch"]},
                         "grades_sha256": {p.name: searchruns.file_sha256(p) for p in args.grades},
+                        "opus_sha256": {p.name: searchruns.file_sha256(p) for p in args.opus or ()},
                         "pools_sha256": searchruns.file_sha256(args.pools)}  # fmt: skip
     report["inputs_sha256"] = {
         p.name: searchruns.file_sha256(p)

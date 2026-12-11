@@ -87,6 +87,21 @@ def test_the_scan_fails_on_planted_article_text(tmp_path: Path, rel: str, conten
     assert [v.rule for v in found] == ["eval-text"] and message in found[0].message, found
 
 
+def test_an_npz_recording_may_hold_numbers_keys_and_kinds_only(tmp_path: Path) -> None:
+    import numpy as np
+
+    target = tmp_path / "eval" / "fixtures" / "ci"
+    target.mkdir(parents=True)
+    np.savez(target / "vectors.npz", keys=np.asarray(["a" * 64]), kinds=np.asarray(["document"]),
+             vectors=np.zeros((1, 4), dtype=np.float16))  # fmt: skip
+    assert check_eval_text(tmp_path) == []
+    np.savez(target / "text.npz", keys=np.asarray(["The harbor council voted on Tuesday"]))
+    np.savez(target / "objects.npz", rows=np.asarray([{"body": "words"}], dtype=object))
+    found = sorted((v.path, v.message) for v in check_eval_text(tmp_path))
+    assert [p for p, _m in found] == ["eval/fixtures/ci/objects.npz", "eval/fixtures/ci/text.npz"]
+    assert "pickles" in found[0][1] and "not a key or kind" in found[1][1]
+
+
 def test_authored_query_files_and_placeholders_are_not_article_text(tmp_path: Path) -> None:
     query = " ".join(["what did the harbor council decide about the winter ferry schedule"] * 3)
     _plant(tmp_path, "eval/golden/gs_t.jsonl", '{"text": "' + query + '"}\n')

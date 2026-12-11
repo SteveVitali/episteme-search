@@ -69,7 +69,19 @@ def build(  # noqa: PLR0915 -- one report, every section of §10.9
     group_of: Mapping[str, str | None],
     seed: int,
     shipped: Mapping[str, Any],
+    gate_grades: Grades | None = None,
 ) -> dict[str, Any]:
+    """The report. ``grades`` are the tuning pools' (Luna's, §10.8 "Luna keeps the tuning pools"). ``gate_grades``,
+    when given, are the Opus labels of the gate-deciding unions (§10.8 "Luna fails"; REQ-F3-11): then sigma and GS-T's
+    part of rho read only them (with GS-K's construction labels, Luna labels no gate input), the BM25 gap and the
+    deep-detail trigger read the Opus label where there is one and Luna's elsewhere, and the tuning comparisons keep
+    Luna's grades. Without them every section reads ``grades`` (Luna passed, or no union sitting yet)."""
+    gate_g: Grades = grades if gate_grades is None else gate_grades
+    trigger_g: Grades = (
+        grades
+        if gate_grades is None
+        else {q: {**grades.get(q, {}), **gate_grades.get(q, {})} for q in sorted(set(grades) | set(gate_grades))}
+    )
     tags = {str(i["item_id"]): list(i["tags"]) for i in gs_t}
     dev, test = _ids(gs_t, "dev"), _ids(gs_t, "test")
     gate = dev + test
@@ -89,8 +101,13 @@ def build(  # noqa: PLR0915 -- one report, every section of §10.9
                 searchgates.compare(base, variant, ids[1], t, split="test", seed=seed))  # fmt: skip
 
     # sigma and n (§10.7 "Power"): the first judged runs, over the gate queries (dev + test).
-    deltas = searchgates.sigma_deltas(first_runs["hybrid"], first_runs["hybrid_rerank"], grades, gate, denied)
+    deltas = searchgates.sigma_deltas(first_runs["hybrid"], first_runs["hybrid_rerank"], gate_g, gate, denied)
     power = metrics.power(list(deltas.values()), planned=len(gs_t))
+    judge_power = None
+    if gate_grades is not None:  # Luna's provisional reading beside it, for the record (it decides nothing)
+        judge_deltas = searchgates.sigma_deltas(first_runs["hybrid"], first_runs["hybrid_rerank"], grades, gate, denied)
+        jp = metrics.power(list(judge_deltas.values()), planned=len(gs_t))
+        judge_power = {"sigma": jp.sigma, "n": jp.n, "queries": len(judge_deltas)}
 
     # The runs of the shipped code on S1 (pass 4), scored.
     table = {}
@@ -122,8 +139,8 @@ def build(  # noqa: PLR0915 -- one report, every section of §10.9
     # rho (§10.9; Part 05 §5.3.5): GS-T (grade >= 2) and GS-K (the known items), the ladder until 0.97.
     def rho_at(c: int) -> float:
         name = "dense" if c == 200 else f"dense_c{c}"
-        b_t, e_t = searchgates.rho_values({q: runs_t[name][q] for q in gate}, runs_t["dense_exact"], grades, denied, {})
-        b_k, e_k = searchgates.rho_values(runs_k[name], runs_k["dense_exact"], grades, denied, targets)
+        b_t, e_t = searchgates.rho_values({q: runs_t[name][q] for q in gate}, runs_t["dense_exact"], gate_g, denied, {})
+        b_k, e_k = searchgates.rho_values(runs_k[name], runs_k["dense_exact"], gate_g, denied, targets)
         return metrics.rho(b_t + b_k, e_t + e_k)
 
     available = [c for c in metrics.C_LADDER if ("dense" if c == 200 else f"dense_c{c}") in runs_t
@@ -136,7 +153,7 @@ def build(  # noqa: PLR0915 -- one report, every section of §10.9
     )
     for label, by_variant, ids, tg in sets:
         b, e = searchgates.rho_values(
-            {q: by_variant["dense"][q] for q in ids}, by_variant["dense_exact"], grades, denied, tg
+            {q: by_variant["dense"][q] for q in ids}, by_variant["dense_exact"], gate_g, denied, tg
         )
         by_set[label] = {"rho_at_200": metrics.rho(b, e), "queries": sum(x is not None for x in e),
                          "binary_recall": _mean(b), "exact_recall": _mean(e)}  # fmt: skip
@@ -151,16 +168,18 @@ def build(  # noqa: PLR0915 -- one report, every section of §10.9
 
     # BM25 gap (offline bm25s, collapsed by group as the product's lists are) and deep detail.
     bm = {q: searchgates.collapse_by_group(bm25[q], group_of) for q in gate if q in bm25}
-    lexical = ndcg(runs_t["lexical"])
-    gap = both(lexical, searchgates.per_query(bm, grades, denied), (dev, test), tags)
-    gap_all = searchgates.compare(lexical, searchgates.per_query(bm, grades, denied), gate, tags, split="dev+test",
-                                  seed=seed)  # fmt: skip
-    bm_judged = [(bm[q], grades.get(q, {}), denied.get(q, ())) for q in bm]
+    lexical_lists = {q: runs_t["lexical"][q] for q in gate if q in runs_t["lexical"]}
+    lexical = searchgates.per_query(lexical_lists, trigger_g, denied)
+    bm_scored = searchgates.per_query(bm, trigger_g, denied)
+    gap = both(lexical, bm_scored, (dev, test), tags)
+    gap_all = searchgates.compare(lexical, bm_scored, gate, tags, split="dev+test", seed=seed)
+    bm_judged = [(bm[q], trigger_g.get(q, {}), denied.get(q, ())) for q in bm]
+    lexical_judged = [(keys, trigger_g.get(q, {}), denied.get(q, ())) for q, keys in lexical_lists.items()]
     deep_ids = _ids(gs_t, tag=DEEP)
     deep_ids = [q for q in deep_ids if q in gate]
 
     def recall(name: str, ids: Sequence[str]) -> float | None:
-        return _mean([metrics.recall_at_100(runs_t[name][q], grades.get(q, {}), denied.get(q, ())) for q in ids])
+        return _mean([metrics.recall_at_100(runs_t[name][q], trigger_g.get(q, {}), denied.get(q, ())) for q in ids])
 
     deep = {"queries": len(deep_ids), "dense_recall_at_100": recall("dense", deep_ids),
             "lexical_recall_at_100": recall("lexical", deep_ids)}  # fmt: skip
@@ -217,7 +236,15 @@ def build(  # noqa: PLR0915 -- one report, every section of §10.9
         "shipped": dict(shipped),
         "power": {"sigma": power.sigma, "n": power.n, "planned": power.planned, "grows": power.grows,
                   "size": power.size, "queries": len(deltas), "delta": metrics.GATE_DELTA,
-                  "growth_above": metrics.SIGMA_GROWTH, "runs": "hybrid_rerank - hybrid, the first judged runs"},
+                  "growth_above": metrics.SIGMA_GROWTH, "runs": "hybrid_rerank - hybrid, the first judged runs",
+                  "labels": "judge" if gate_grades is None else "reference", "judge_reading": judge_power},
+        "labels_by_section": {
+            "power": "judge" if gate_grades is None else "reference",
+            "rho": "judge + construction" if gate_grades is None else "reference + construction",
+            "known_item": "construction",
+            "bm25_gap_deep_detail": "judge" if gate_grades is None else "reference where labelled, else judge",
+            "tuning": "judge",
+        },
         "runs_gs_t": table,
         "runs_gs_k": k_table,
         "known_item": {"headline_mrr_at_10": headline, "threshold": KNOWN_ITEM_MRR,
@@ -226,6 +253,7 @@ def build(  # noqa: PLR0915 -- one report, every section of §10.9
         "rho": rho,
         "bm25_gap": {"dev": _cmp(gap[0]), "test": _cmp(gap[1]), "dev_test": _cmp(gap_all),
                      "bm25_judged_at_10": pools.run_judged_at_10(bm_judged) if bm_judged else None,
+                     "lexical_judged_at_10": pools.run_judged_at_10(lexical_judged) if lexical_judged else None,
                      "bm25_counts": bool(bm_judged) and pools.counts(bm_judged),
                      "rule_met": gap_all.delta >= BM25_GAP and gap_all.lower > 0,
                      "opens_pg_textsearch_spike": (bool(bm_judged) and pools.counts(bm_judged)
@@ -238,6 +266,19 @@ def build(  # noqa: PLR0915 -- one report, every section of §10.9
     }  # fmt: skip
 
 
+_LABELS_LINE = {
+    "judge": "Relevance grades are Luna's (`judge:gpt-6-luna@rel-1`); GS-K's labels are by construction.",
+    "reference": 'Luna failed calibration (`m1.9-calibration.md`), so §10.8 "Luna fails" applies: sigma and GS-T\'s '
+    "part of rho read only the Opus labels of the gate-deciding unions (`reference:claude-opus-5.5-xhigh@rel-1`), "
+    "GS-K's labels are by construction, the BM25 gap and deep detail read Opus's label where there is one and Luna's "
+    "elsewhere, and the tuning comparisons read Luna's pool grades (Luna keeps the tuning pools).",
+}
+
+
+def _labels_line(by_section: Mapping[str, str] | None) -> str:
+    return _LABELS_LINE["reference" if by_section and by_section.get("power") == "reference" else "judge"]
+
+
 def _f(value: float | None, places: int = 4) -> str:
     return "n/a" if value is None else f"{value:.{places}f}"
 
@@ -248,9 +289,8 @@ def render(report: Mapping[str, Any]) -> str:
     lines = [
         "# M1.9 — search evaluation on S1: sigma and n, rho, known items and §10.9's checks",
         "",
-        f"**{report['banner']}.** Relevance grades are Luna's (`judge:gpt-6-luna@rel-1`) under its calibration against "
-        "the Opus reference (`m1.9-calibration.md`); GS-K's labels are by construction. Dev and test only; the reserve "
-        "is unread until R6.",
+        f"**{report['banner']}.** " + _labels_line(report.get("labels_by_section")) + " Dev and test only; the "
+        "reserve is unread until R6.",
         "",
         "Shipped configuration: " + ", ".join(f"`{k}` {v}" for k, v in sorted(report["shipped"].items())) + ".",
         "",
@@ -262,6 +302,12 @@ def render(report: Mapping[str, Any]) -> str:
             f"sigma passes {p['growth_above']}: GS-T grows to {p['size']}."
             if p["grows"]
             else f"sigma is not above {p['growth_above']}: GS-T stays at {p['planned']}."
+        )
+        + (
+            ""
+            if not p.get("judge_reading")
+            else f" On Luna's pool grades (provisional, deciding nothing) sigma was {_f(p['judge_reading']['sigma'])}, "
+            f"n = {p['judge_reading']['n']}."
         ),
         "",
         "## rho (REQ-C2-09, REQ-D3-14; Part 05 §5.3.5)",
@@ -310,7 +356,9 @@ def render(report: Mapping[str, Any]) -> str:
         "",
         f"Offline `bm25s` minus `lexical`, nDCG@10 on dev + test: {bm['dev_test']['delta']:+.4f} (one-sided 95% lower "
         f"bound {bm['dev_test']['lower']:+.4f}; dev {bm['dev']['delta']:+.4f}, test {bm['test']['delta']:+.4f}); "
-        f"`bm25s` judged@10 {_f(bm['bm25_judged_at_10'], 3)}. Revisit verdict: "
+        f"`bm25s` judged@10 {_f(bm['bm25_judged_at_10'], 3)}"
+        + ("" if bm.get("lexical_judged_at_10") is None else f", `lexical` {_f(bm['lexical_judged_at_10'], 3)}")
+        + ". Revisit verdict: "
         + (
             "the gap opens the `pg_textsearch` spike."
             if bm["opens_pg_textsearch_spike"]

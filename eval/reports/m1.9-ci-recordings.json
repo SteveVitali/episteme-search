@@ -1,0 +1,91 @@
+{
+ "banner": "model-labelled, not human-validated",
+ "documents": 1367,
+ "embed_check": {
+  "documents": 64,
+  "min_cosine": 0.9999521534656076
+ },
+ "finished": "2026-12-11T00:07:52Z",
+ "manifest_sha256": "4c42117c5ab8117b9faaf3a29a437390b1bcfabbd8840511abe869e75bb6e4a5",
+ "passes": {
+  "identical_ranked_ids": true,
+  "replay_only_identical": true,
+  "replay_served": {
+   "hybrid+rerank": 120
+  },
+  "served": {
+   "hybrid+rerank": 240
+  }
+ },
+ "provenance": {
+  "commit": "8e340d34662d327b88f2eb8f2a4c0780103edd12+dirty",
+  "dimensions": 1024,
+  "embedding_model": "voyage-4-lite",
+  "input_builder_sha256": {
+   "embed.py": "af3fbc1519c9a47fccd254504f177f1a96fa2339e93d8c67552b7afbe5e3ae1b",
+   "texts.py": "112f408e2e8ae75f81b9ae8554ecf394ff2a1f65bf1d4ec86ca455d07e9cc61c",
+   "tokenizer.py": "256fc47891ddf12e47fae9541ed6ddf1297911cfc27ba7c4f807e635abd92d1b"
+  },
+  "rerank_model": "rerank-3-lite",
+  "search_config_sha256": "53632688f6c38021d4073adb85f07c5ce290b65a7b1d0d88f0582b66208a75a2"
+ },
+ "queries": 120,
+ "rerank": {
+  "file": "rerank.json",
+  "pairs": 22199,
+  "sha256": "6686bcc42963deac6860363f8cf783fdbf30e7a691401079cd76442de5042017",
+  "superset_pairs": 24429
+ },
+ "slice_sha256": "f08f6272839514c9d3748297b10f3e403ede896bf1b5689a5d5901559e96c6dc",
+ "snapshot": "S1",
+ "started": "2026-12-11T00:06:57Z",
+ "token_check": {
+  "documents": 1367,
+  "local_minus_reported": {
+   "0": 238,
+   "1": 410,
+   "2": 630,
+   "3": 73,
+   "4": 14,
+   "6": 2
+  },
+  "note": "the model tokenizer counts a few more tokens than Voyage reports; not a text check"
+ },
+ "vectors": {
+  "documents": 1222,
+  "dtype": "float16",
+  "file": "vectors.npz",
+  "missing_queries": [],
+  "queries": 119,
+  "sha256": "8f0a1844f3d31ba527cbc9eb8c14aee9447fec4176749f9784c0cc7c5b2e538d"
+ },
+ "voyage": {
+  "added_over_prior": {
+   "prior_caches": [
+    "gs-t-cache.jsonl",
+    "gs-k-cache.jsonl",
+    "trial-cache.jsonl"
+   ],
+   "scores": 21387,
+   "tokens_upper_bound": {
+    "embed": 26077,
+    "rerank": 4451657
+   },
+   "usd_upper_bound": 0.0896,
+   "vectors": 0
+  },
+  "this_run": {
+   "calls": {
+    "embed": 0,
+    "rerank": 0
+   },
+   "tokens": {
+    "embed": 0,
+    "rerank": 0
+   }
+  }
+ },
+ "voyage_training_opt_out_at": "2026-12-07T16:16:28Z",
+ "watermark": 186458,
+ "where": "vectors, scores and the slice manifest in eval/fixtures/ci (no text); the slice database outside git"
+}

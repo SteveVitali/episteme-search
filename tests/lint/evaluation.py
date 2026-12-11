@@ -1,8 +1,10 @@
 """The evaluation rows of the one lint harness (spec Part 10 §10.6, §10.15; Part 11 §11.3).
 
 ``check_eval_text`` (REQ-D3-02): no article text, HTML or headline under ``eval/`` (the working tree the ``test`` job
-checks out). Only the kinds of file it can read are allowed there (Python, the data suffixes, Markdown, ``.gitkeep``);
-any other suffix, and any file that is not UTF-8 (a compressed or binary file), is refused. It refuses HTML markup and
+checks out). Only the kinds of file it can read are allowed there (Python, the data suffixes, Markdown, ``.gitkeep``,
+and the recordings' ``.npz``); any other suffix, and any other file that is not UTF-8 (a compressed or binary file),
+is refused. An ``.npz`` (the CI recordings' float16 vectors, §10.12; M1.9) is read without pickles and may hold only
+numeric arrays and string arrays of sha256 keys or lowercase single words (a vector's kind). It refuses HTML markup and
 HTML files anywhere under ``eval/``; in data files (JSON, JSON Lines, CSV, TSV, TOML, YAML) a field named for article
 text; and in JSON, JSON Lines, CSV and TSV values, a run of prose (25 or more words, nearly all of them plain words).
 In the authored-query files (``eval/golden/*.jsonl``) an item's own ``text``, ``narrative`` and ``settlement`` are
@@ -52,6 +54,29 @@ _DATA_SUFFIXES = frozenset({".json", ".jsonl", ".csv", ".tsv", ".toml", ".yaml",
 _PROSE_SUFFIXES = frozenset({".json", ".jsonl", ".csv", ".tsv"})
 _READABLE_SUFFIXES = _DATA_SUFFIXES | {".py", ".md"}
 _READABLE_NAMES = frozenset({".gitkeep"})
+_NPZ_STRING = re.compile(r"[0-9a-f]{64}|[a-z]{1,16}")  # a replay key (sha256) or a vector's kind
+
+
+def _check_npz(rel: str, path: Path) -> Iterator[Violation]:
+    """The recordings' arrays: numbers, keys and kinds only; a pickle, an object array or any other string fails."""
+    import numpy as np  # only the recordings need it
+
+    try:
+        with np.load(path, allow_pickle=False) as data:
+            for name in data.files:
+                array = data[name]
+                if array.dtype.kind in "biuf":
+                    continue
+                if array.dtype.kind != "U":
+                    yield Violation(rel, 0, "eval-text", f"an .npz array {name!r} of kind {array.dtype.kind!r}")
+                    continue
+                bad = next((str(v) for v in array.ravel() if not _NPZ_STRING.fullmatch(str(v))), None)
+                if bad is not None:
+                    yield Violation(rel, 0, "eval-text", f"an .npz string in {name!r} that is not a key or kind")
+    except ValueError, OSError:
+        yield Violation(rel, 0, "eval-text", "an .npz file the scan cannot read without pickles (REQ-D3-02)")
+
+
 # An authored item's own words: the query, its narrative and an operator's settlement (eval/es_eval/golden.py).
 _AUTHORED_PATHS = frozenset({".text", ".narrative", ".settlement"})
 _PLAIN_WORD = re.compile(r"[A-Za-z][a-z]*(['\u2019][a-z]+)?[.,;:!?)\"\u201d]?|[\"\u201c(]?[A-Za-z][a-z]*")
@@ -129,6 +154,9 @@ def _check_file(root: Path, path: Path) -> Iterator[Violation]:
     suffix = path.suffix.lower()
     if suffix in _HTML_SUFFIXES:
         yield Violation(rel, 0, "eval-text", "an HTML or XML file under eval/ (REQ-D3-02)")
+        return
+    if suffix == ".npz":
+        yield from _check_npz(rel, path)
         return
     if suffix not in _READABLE_SUFFIXES and path.name not in _READABLE_NAMES:
         yield Violation(rel, 0, "eval-text", f"a {suffix or 'suffix-less'} file the scan cannot read")

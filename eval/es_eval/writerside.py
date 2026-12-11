@@ -9,11 +9,15 @@ and all of ``search_text`` as the writer side does. The read lints name this mod
   (Appendix G "M1.9": tokens a word from the first 10,000 documents; §5.13 item 3).
 - :data:`NDOC`: each lexeme's document frequency over every listable row, a full ``ts_stat`` pass (what the daily
   ``lexeme_df`` job's sample estimates, §5.2.5).
+- :data:`EMBEDDED`: a document's embedding input fields beside its stored vector and the tokens Voyage reported, as
+  the embed stage reads them (``es.ingest.embed``'s step 1), for the CI recordings (§10.12; ``es_eval.recordings``).
+- :data:`CANONICAL`, :data:`OUTSIDE` and :data:`LEFT`: the CI slice's group canonicals, and the clone's documents
+  outside the slice that the product's one deleter (``purge_documents``) removes, then what is left (M1.9, ADR-037).
 """
 
 from __future__ import annotations
 
-__all__ = ["FIRST_DOCS", "HEAD_TSV", "NDOC", "head_join"]
+__all__ = ["CANONICAL", "EMBEDDED", "FIRST_DOCS", "HEAD_TSV", "LEFT", "NDOC", "OUTSIDE", "head_join"]
 
 HEAD_TSV = (
     "setweight(to_tsvector('english', coalesce(d.title, '')), 'A') || "
@@ -44,3 +48,17 @@ SELECT d.title, d.publisher_description, t.body, t.body IS NULL, e.input_tokens
 """
 
 NDOC = "SELECT word, ndoc FROM ts_stat('SELECT tsv FROM search_text WHERE listable')"
+
+EMBEDDED = """
+SELECT d.url_key, d.title, d.publisher_description, d.content_class::text, t.body, e.emb::text, e.input_tokens
+  FROM documents d JOIN doc_embeddings e USING (document_id) LEFT JOIN document_texts t USING (document_id)
+ WHERE d.url_key = ANY (%s) ORDER BY d.url_key
+"""
+
+CANONICAL = """
+SELECT d.url_key, c.url_key FROM documents d JOIN documents c
+    ON c.syndication_group_id = d.syndication_group_id AND c.is_group_canonical
+ WHERE d.url_key = ANY (%s) AND c.document_id <> d.document_id AND c.status = 'live'
+"""
+OUTSIDE = "SELECT document_id FROM documents WHERE NOT (url_key = ANY (%s))"
+LEFT = "SELECT count(*), count(*) FILTER (WHERE status = 'live') FROM documents"
