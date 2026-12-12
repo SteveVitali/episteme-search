@@ -19,7 +19,7 @@ projectStatus:   BLOCKED                 # NOT_STARTED | IN_PROGRESS | BLOCKED |
 nextTicket:      M1.10               # eval-replay CI gate; landing barrier first: the chain through M1.9 (PRs #27 to #33) on main (the operator's merge tool); then M1 exit report, GATE-G1
 lastCompleted:   M1.9                # pass 6: GS-T grown to 265; the BM25 gap settled (pg_textsearch spike opens, D-M1.9-12, out of this build)
 blockedOn:       M1.10 local warm run: host asleep on battery (DarkWake windows of 180 s every ~15 min) and S3 503 SlowDown on uncached range reads; 71 of 1,367 slice records cached. Needs an awake machine on mains power, then `make eval-replay-materialize` (resumable) and the warm run  # REAL blocks only; a pending gate is a RETURN PASS row
-pauseRequested:  true 
+pauseRequested:  false
 returnPass:      HUMAN-H5, M1.10  # comma-separated ticket ids only
 manifest:        docs/tickets/00_MANIFEST.md
 canonicalSpec:   docs/episteme-search-spec.md
@@ -34,7 +34,7 @@ autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-11T17:18:54Z
+updatedAt:       2026-12-12T04:09:35Z
 ```
 
 ## OPEN FINDINGS
@@ -253,3 +253,4 @@ updatedAt:       2026-12-11T17:18:54Z
 - 2026-12-11T08:09:02Z — repair — record: the M1.9 pass 6 done entry (2026-12-11T06:43:30Z) reads `/bin/zsh.064525` and `/bin/zsh.235655` where it means the dollar amounts $0.064525 (Luna's growth drafts) and $0.235655 (Luna's pool grades): the worker's shell expanded `$0` in its write; the true figures are in `docs/build/runs/M1.9.md` (AC-10) and `docs/build/pr/M1.9.md`, Q-27 total $0.737274 of $22.52 · the entry is append-only and stays as written · the landing barrier for M1.10 met: PRs #27 to #33 merged to main by the operator's merge tool (main 94971cb; #33 merged as 94971cb) · next → M1.10 · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-11T17:04:22Z — M1.10 blocked — build/m1.10-eval-replay-ci-gate @ 5394941 (WIP commit, pushed; no PR) · base: build/m1.9-pass6-gs-t-growth-bm25s @ 1d789b9 · landing barrier met (b0d4f53 on `origin/main` @ 94971cb) · written: `.github/workflows/eval-replay.yml`, `es-eval replay` (key, decide, materialize, run), the measure (two passes, comparator, invariants, plan proxy), FakeVoyage strict rerank replay with recorded misses, the process egress guard, the workflow lint, the network-marked materialize test; lint clean, 122 unit tests pass, 1 fails as expected until `baseline.json` exists; `make canary` 7 passed · not written: `baseline.json`, `plans.json`, ADR-039, D-M1.10-1, M1-EXIT.md, PR · block: the host sleeps on battery (pmset: DarkWake, 180 s cap, ~15 min apart), so the materializer, the full suite and the warm run cannot finish; uncached range reads also get S3 503 SlowDown; 71 of 1,367 records cached (the copy cache keeps them); nothing left running · CI: none (no PR) · layer: locally-green (unit files only) · prod touched: none · deferrals +0/−0 · next: M1.10 again once the machine stays awake (runs/M1.10.md "Block")
 - 2026-12-11T17:18:54Z — pause — on the operator's word "pause" (chat, received shortly before 2026-12-11T17:18:41Z, the clock read when the recorder stopped the fetch) · the drive was not running (M1.10 blocked 17:06:45Z); the slice fetch loop (`materialize-loop.sh`, outside the repository), which the recorder had re-started at 17:07:09Z after the host came onto AC power, was stopped at 17:18:41Z with 115 of 1,367 slice records in the copy cache (resumable) · pauseRequested → true; blockedOn unchanged (the archive's 503 throttle remains; the host-asleep cause is gone while on AC power) · on resume: re-run the fetch loop, then clear the block once the slice is complete and re-dispatch M1.10 · harness: claude-code/claude-opus-5-5/headless
+- 2026-12-12T04:09:35Z — resume — on the operator's word "resume" (chat, received shortly before 2026-12-12T04:09:29Z) · pauseRequested → false · the slice fetch loop (`materialize-loop.sh`, outside the repository) re-started by the recorder at 2026-12-12T04:09:35Z from 115 of 1,367 records (host on AC power); blockedOn unchanged until the slice is complete, then cleared as a repair entry and M1.10 re-dispatched · harness: claude-code/claude-opus-5-5/headless
