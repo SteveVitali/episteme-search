@@ -13,11 +13,14 @@ and all of ``search_text`` as the writer side does. The read lints name this mod
   the embed stage reads them (``es.ingest.embed``'s step 1), for the CI recordings (§10.12; ``es_eval.recordings``).
 - :data:`CANONICAL`, :data:`OUTSIDE` and :data:`LEFT`: the CI slice's group canonicals, and the clone's documents
   outside the slice that the product's one deleter (``purge_documents``) removes, then what is left (M1.9, ADR-037).
+- :data:`TEASERS`: ``eval-replay``'s teaser-only invariant (§10.12 "Invariants"; M1.10, ADR-039): teaser-only
+  documents, and those with a body lexeme (weight D) in either lexical vector or a stored body, which ingest must
+  never write (Part 04, Q-33). It reads every row of the search tables and ``document_texts``, as the writer side does.
 """
 
 from __future__ import annotations
 
-__all__ = ["CANONICAL", "EMBEDDED", "FIRST_DOCS", "HEAD_TSV", "LEFT", "NDOC", "OUTSIDE", "head_join"]
+__all__ = ["CANONICAL", "EMBEDDED", "FIRST_DOCS", "HEAD_TSV", "LEFT", "NDOC", "OUTSIDE", "TEASERS", "head_join"]
 
 HEAD_TSV = (
     "setweight(to_tsvector('english', coalesce(d.title, '')), 'A') || "
@@ -62,3 +65,12 @@ SELECT d.url_key, c.url_key FROM documents d JOIN documents c
 """
 OUTSIDE = "SELECT document_id FROM documents WHERE NOT (url_key = ANY (%s))"
 LEFT = "SELECT count(*), count(*) FILTER (WHERE status = 'live') FROM documents"
+
+TEASERS = """
+SELECT count(*) FILTER (WHERE s.teaser_only),
+       count(*) FILTER (WHERE s.teaser_only AND (ts_filter(t.tsv, '{d}') <> ''::tsvector
+                                                 OR ts_filter(t.tsv_head, '{d}') <> ''::tsvector)),
+       count(*) FILTER (WHERE s.teaser_only AND EXISTS (SELECT 1 FROM document_texts x
+                                                        WHERE x.document_id = s.document_id))
+  FROM search_docs s JOIN search_text t USING (document_id)
+"""

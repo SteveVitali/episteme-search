@@ -77,7 +77,8 @@ ARTICLE_WRITERS = {
     "es/ops/": "the gate and the operator's commands",
     "es/shell/purge.py": "purge",
     "eval/es_eval/writerside.py": "the evaluation's rebuilds of writer-side values: tsv_head at other head "
-    "lengths, the embed stage's input tokens, the full lexeme frequencies (M1.9, ADR-036)",
+    "lengths, the embed stage's input tokens, the full lexeme frequencies (M1.9, ADR-036); eval-replay's teaser-only "
+    "check (M1.10, ADR-039)",
 }
 PROMPT_MODULES = ("es/llm/",)  # §3.5.4: prompt builder, summary input and validity read llm_eligible_documents
 RERANK_BUILDER = "es/search/rerank.py"  # §3.5.4's one named exception: document_texts joined to listable_documents
