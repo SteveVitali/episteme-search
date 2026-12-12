@@ -296,6 +296,7 @@ def add_commands(commands: Any) -> None:
     dec.add_argument("--event", required=True)
     dec.add_argument("--ref", required=True)
     dec.add_argument("--cache-hit", default="")
+    dec.add_argument("--github-output", type=Path, default=None, help="append `action=<...>` here (the job's outputs)")
     mat = steps.add_parser("materialize", help="the slice's records into the copy cache (network: the archive only)")
     mat.add_argument("--cache", type=Path, default=None)
     run = steps.add_parser("run", help="ingest, plans, two passes, compare, invariants (egress blocked)")
@@ -304,6 +305,8 @@ def add_commands(commands: Any) -> None:
     run.add_argument("--report", type=Path, default=REPORT)
     run.add_argument("--write-baseline", action="store_true", help="rewrite baseline.json and plans.json")
     run.add_argument("--reason", default="", help="with --write-baseline: why, citing a report under eval/reports/")
+    run.add_argument("--annotate", action="store_true", help="print failures and notes as Actions annotations")
+    run.add_argument("--summary", type=Path, default=None, help="append the result here (the job's step summary)")
 
 
 def _cache_dir(path: Path | None) -> Path:
@@ -327,12 +330,10 @@ def _key(args: argparse.Namespace, clock: Clock) -> int:
 
 
 def _decide(args: argparse.Namespace, _clock: Clock) -> int:
-    import os  # noqa: PLC0415
-
     action = decide(args.event, args.ref, args.cache_hit == "true")
     print(f"eval-replay: {'not run, cold cache' if action == 'cold' else action}")
-    if os.environ.get("GITHUB_OUTPUT"):
-        with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as out:
+    if args.github_output is not None:  # the workflow passes $GITHUB_OUTPUT: evaluation reads no variable itself
+        with args.github_output.open("a", encoding="utf-8") as out:
             out.write(f"action={action}\n")
     return 0
 
@@ -370,7 +371,7 @@ def _run(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- 
     ok = replay_run.conclude(report, write_baseline=args.write_baseline, reason=args.reason, clock=clock)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=1, sort_keys=True, default=str) + "\n", encoding="utf-8")
-    replay_run.summarize(report)
+    replay_run.summarize(report, annotate=args.annotate, summary=args.summary)
     return 0 if ok else 1
 
 

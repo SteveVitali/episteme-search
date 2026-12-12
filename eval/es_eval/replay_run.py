@@ -15,6 +15,7 @@ from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import replace
 from datetime import date, datetime
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -412,10 +413,9 @@ def conclude(report: dict[str, Any], *, write_baseline: bool, reason: str, clock
     return not fail
 
 
-def summarize(report: Mapping[str, Any]) -> None:
-    """The job's log and, under Actions, its step summary and annotations."""
-    import os  # noqa: PLC0415
-
+def summarize(report: Mapping[str, Any], *, annotate: bool = False, summary: Path | None = None) -> None:
+    """The job's log; under Actions (the Makefile passes ``--annotate`` and ``--summary $GITHUB_STEP_SUMMARY``), its
+    annotations and step summary."""
     m = report.get("metrics", {})
     lines = [
         f"eval-replay: {'PASS' if not report['failures'] else 'FAIL'}",
@@ -428,11 +428,11 @@ def summarize(report: Mapping[str, Any]) -> None:
         *(f"- note: {a}" for a in report["annotations"]),
     ]
     print("\n".join(lines))
-    if os.environ.get("GITHUB_ACTIONS") == "true":
+    if annotate:
         for f in report["failures"]:
             print(f"::error title=eval-replay::{f}")
         for a in report["annotations"]:
             print(f"::notice title=eval-replay::{a}")
-        if os.environ.get("GITHUB_STEP_SUMMARY"):
-            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
-                out.write("\n".join(lines) + "\n")
+    if summary is not None:
+        with summary.open("a", encoding="utf-8") as out:
+            out.write("\n".join(lines) + "\n")

@@ -230,15 +230,13 @@ def test_the_cold_cache_rule(event: str, ref: str, hit: bool, action: str) -> No
 
 
 def test_the_decide_step_writes_its_action_and_says_not_run_on_a_cold_cache(
-    tmp_path: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Any, capsys: pytest.CaptureFixture[str]
 ) -> None:
     from es_eval import cli
 
     out = tmp_path / "out"
-    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
-    assert (
-        cli.main(["replay", "decide", "--event", "pull_request", "--ref", "refs/pull/1/merge", "--cache-hit", ""]) == 0
-    )
+    argv = ["replay", "decide", "--event", "pull_request", "--ref", "refs/pull/1/merge", "--cache-hit", ""]
+    assert cli.main([*argv, "--github-output", str(out)]) == 0
     assert "not run, cold cache" in capsys.readouterr().out
     assert out.read_text(encoding="utf-8") == "action=cold\n"
 
@@ -366,3 +364,19 @@ def test_block_process_egress_blocks_a_fresh_process_for_good() -> None:
     out = subprocess.run([sys.executable, "-c", _EGRESS], cwd=REPO_ROOT, capture_output=True, text=True, check=True,
                          timeout=60)  # fmt: skip
     assert out.stdout.strip() == "blocked", out.stderr
+
+
+def test_the_summary_goes_to_the_step_summary_and_annotations_only_when_asked(
+    tmp_path: Any, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from es_eval import replay_run
+
+    report = {"failures": ["q lost 0.5000 MRR@10"], "annotations": ["note"], "search_s": 1, "measure_s": 2,
+              "ingest": {"files": 1, "embed_jobs": 1, "ingest_s": 1, "embed_s": 1}, "passes": {}}  # fmt: skip
+    replay_run.summarize(report)
+    assert "::error" not in capsys.readouterr().out
+    summary = tmp_path / "summary.md"
+    replay_run.summarize(report, annotate=True, summary=summary)
+    out = capsys.readouterr().out
+    assert "::error title=eval-replay::q lost 0.5000 MRR@10" in out and "::notice title=eval-replay::note" in out
+    assert summary.read_text(encoding="utf-8").startswith("eval-replay: FAIL\n")

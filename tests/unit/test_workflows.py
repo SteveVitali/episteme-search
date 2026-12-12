@@ -316,6 +316,8 @@ def test_eval_replay_measures_with_egress_blocked_after_materialization_and_skip
     assert cold["if"] == "steps.decide.outputs.action == 'cold'" and "not run, cold cache" in cold["run"]
     decide = next(s for s in work if s.get("id") == "decide")
     assert "replay decide" in decide["run"] and decide["env"]["CACHE_HIT"] == "${{ steps.restore.outputs.cache-hit }}"
+    assert '--github-output "$GITHUB_OUTPUT"' in decide["run"]  # evaluation code reads no variable itself
+    assert '$(if $(GITHUB_STEP_SUMMARY),--annotate --summary "$(GITHUB_STEP_SUMMARY)")' in recipe
     # After the materialize step, nothing but the cache save and the measure runs.
     after = work[names.index("Materialize the slice (network)") + 1 :]
     assert [s.get("name") for s in after] == ["Save the materialized slice (main only)", "Replay, egress blocked"]

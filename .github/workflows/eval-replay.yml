@@ -99,7 +99,7 @@ jobs:
           CACHE_HIT: ${{ steps.restore.outputs.cache-hit }}
         run: >-
           PYTHONPATH=.:eval uv run --no-sync python -m es_eval replay decide --event "$GITHUB_EVENT_NAME"
-          --ref "$GITHUB_REF" --cache-hit "$CACHE_HIT"
+          --ref "$GITHUB_REF" --cache-hit "$CACHE_HIT" --github-output "$GITHUB_OUTPUT"
       - name: Not run, cold cache
         if: steps.decide.outputs.action == 'cold'
         run: |

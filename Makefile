@@ -54,7 +54,8 @@ eval-replay-materialize:
 	$(RUN) pytest -m network tests/network/eval_replay
 
 eval-replay-measure: testdb
-	PYTHONPATH=.:eval $(RUN) python -m es_eval replay run --dsn "$(ES_TEST_DSN)" $(ARGS)
+	PYTHONPATH=.:eval $(RUN) python -m es_eval replay run --dsn "$(ES_TEST_DSN)" \
+	  $(if $(GITHUB_STEP_SUMMARY),--annotate --summary "$(GITHUB_STEP_SUMMARY)") $(ARGS)
 
 # `make lint`: the static checks (ruff, mypy and the one lint harness of §11.3, the migration lint among its rows).
 lint: ruff mypy lint-harness
