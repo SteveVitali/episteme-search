@@ -16,11 +16,11 @@
 
 ```
 projectStatus:   IN_PROGRESS              # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      GATE-G1             # gate: the orchestrator drafts docs/build/readouts/GATE-G1.md from the named evidence; operator disposition; D-M1.10-1 (eval-replay's first run on main) holds row 6
+nextTicket:      GATE-G1             # gate pending: readout docs/build/readouts/GATE-G1.md drafted (agent-drafted sha256 1a7694d481e1); awaits the operator's disposition in their own words; row 6 waits on D-M1.10-1; 20 OPEN M0/M1 deferrals
 lastCompleted:   M1.10               # eval-replay CI gate (PR #34): local warm run PASS, planted tie-break, filter, GIN fail; M1 exit report
 blockedOn:                          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
-returnPass:      HUMAN-H5, M1.10  # comma-separated ticket ids only
+returnPass:      HUMAN-H5, M1.10, GATE-G1  # comma-separated ticket ids only
 manifest:        docs/tickets/00_MANIFEST.md
 canonicalSpec:   docs/episteme-search-spec.md
 memoryRoot:      docs/build
@@ -34,7 +34,7 @@ autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-12T22:19:21Z
+updatedAt:       2026-12-12T22:43:02Z
 ```
 
 ## OPEN FINDINGS
@@ -173,6 +173,12 @@ updatedAt:       2026-12-12T22:19:21Z
 | HUMAN-H5 | the transcripts and the ticks (operator act; D-M1.9-6) | confirm that the label sessions' transcripts are deleted (every sitting ran with `--no-session-persistence`, the last 2026-12-11T06:20:24Z); tick H5's checklist yourself; nothing else is owed | say in chat that it is done; the words go to GATE DECISIONS |
 | M1.10 | AC-5, D-M1.10-1 (operator act; before GATE-G1 row 6) | land PR #34 on `main` with the merge tool; set the repository variable `ES_CCNEWS_CONTACT_URL` to the archive contact URL (Settings → Secrets and variables → Actions → Variables; the same act D-M1.4-1 owes for `nightly`); then wait for the scheduled `eval-replay` (04:53 UTC) or start it with `gh workflow run eval-replay.yml --ref main` | when that run on `main` is green (materialize, save, then `eval-replay: PASS` with identical passes), say so in chat; the recorder reads the run and closes D-M1.10-1 |
 
+- 2026-12-12T22:43:02Z — GATE-G1 reached: the orchestrator drafted `docs/build/readouts/GATE-G1.md` (Status: PENDING; agent-drafted sha256 1a7694d481e1). Reading: rows 1, 2, 4, 5 and 7 meet; row 3 fails (Luna's repeat agreement 0.817 < 0.90; row 4's fallback taken); row 6 is owed on `main` (D-M1.10-1); 20 OPEN deferrals are scoped to M0 and M1. The HUMAN-H5 and M1.10 rows above are carried unchanged; the GATE-G1 row below is added. A pending gate, not a block.
+
+| ticket | gates | what the operator must do | re-run line |
+|---|---|---|---|
+| GATE-G1 | operator disposition (§11.9; BM-GATE-03) | read `docs/build/readouts/GATE-G1.md` and answer its five questions in your own words: (1) whether row 4 stands in for the failed row 3, or Q-80 makes the gate not passable; (2) row 6: the M1.10 row above, then say when the first `eval-replay` on `main` is green; (3) a ruling on D-M1.5-1 (trigger: GATE-G1); (4) HUMAN-H5's confirmation and ticks, and the ticks of H3 item 3 and H20 item 3; (5) for each OPEN M0/M1 deferral owed by a later seam or outside the chain, a re-scope, WONTFIX or a waiver by ADR, or keep the gate shut; then the disposition: PASSED, SKIPPED-BY-OPERATOR, or NOT-PASSABLE with what would pass it; confirm the agent-drafted text by quoting sha256 1a7694d481e1 | answer in chat; the recorder appends your words to GATE DECISIONS and the readout's Signature, then re-run `drive-build.sh --ledger docs/build/LEDGER.md --yolo` (next row M2.1, behind the M1 landing barrier) |
+
 ## PHASE LOG — Round 1
 
 <!-- The LAST region and the only append target: new entries go at EOF; a new round opens
@@ -263,3 +269,4 @@ updatedAt:       2026-12-12T22:19:21Z
 - 2026-12-12T04:09:35Z — resume — on the operator's word "resume" (chat, received shortly before 2026-12-12T04:09:29Z) · pauseRequested → false · the slice fetch loop (`materialize-loop.sh`, outside the repository) re-started by the recorder at 2026-12-12T04:09:35Z from 115 of 1,367 records (host on AC power); blockedOn unchanged until the slice is complete, then cleared as a repair entry and M1.10 re-dispatched · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-12T20:57:02Z — repair — block cleared: M1.10 local warm run (host asleep on battery; the archive's 503 throttle) · the host on AC power and awake since 2026-12-11T17:07Z; the resumable slice fetch (`materialize-loop.sh`, outside the repository) re-run by the recorder through the throttle (115 → 957 by 2026-12-12T08:55:55Z, then complete): `materialize: 1367 records` at 2026-12-12T20:53:31Z, all 1,367 slice records in the copy cache · nothing in the repository changed by the fetch · for the re-dispatched worker: the public-safety lint reports 3 `public:home-path` findings in the WIP commit 5394941 (`.github/workflows/eval-replay.yml:82`, `:108`, `tests/unit/test_workflows.py:288`) to fix before the PR · next → M1.10 (from the warm run) · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-12 — M1.10 done — build/m1.10-eval-replay-ci-gate · PR #34 · base: build/m1.9-pass6-gs-t-growth-bm25s @ 1d789b9 (main @ 94971cb plus the docs-only repair) · `eval-replay` workflow and `es-eval replay` (key, decide, materialize, run); FakeVoyage strict rerank replay; the process egress guard; `baseline.json` (metrics + whole ranked-list digests) and `plans.json` generated at 26a9b16 with no paid call; local warm run PASS 118.3 s, passes identical over 120 queries; planted tie-break, dropped filter, dropped GIN index each FAIL; the PR's own run reads "not run, cold cache"; M1 exit report `docs/build/readouts/M1-EXIT.md` (agent-drafted sha256 601e1ca11a06) · **Verify:** make lint clean; pytest 2,988 passed, 2 skipped; make contract 220 passed, 1 failed (the pre-existing EP-01 fuzz example, OPEN FINDINGS OSS.1; nothing under es/ or tests/contract changed); make canary 7 passed; fresh-context review: 1 bug, 4 of 5 risks fixed (the fifth in ADR-039) · **Deferrals:** opened D-M1.10-1 (AC-5: first run on main; needs D-M1.4-1's variable) · **Deviations:** whole-list ranked-id comparison stricter than §10.12's tolerances, needed for REQ-D3-21's tie-break clause; wider path filter; size ≈ 1,030 + 510 test lines against 900 (ADR-039) · chainTip → build/m1.10-eval-replay-ci-gate · next → GATE-G1 (operator disposition; row 6 waits on D-M1.10-1) · ci: pass #34@64ac90e (test 49032571895; eval-replay 49032571802) · live: gate-pending · layer: fixture-verified · harness: claude-code/claude-opus-5-5/headless
+- 2026-12-12T22:43:02Z — GATE-G1 pause (gate pending) — no branch · no PR · chain tip build/m1.10-eval-replay-ci-gate @ 49577bd (PR #34 open) · readout `docs/build/readouts/GATE-G1.md` drafted from the marker's named evidence (M1.9's calibration and search-gates reports, M1.10, M1.11, HUMAN H3/H4/H5/H20, M1-EXIT.md; `make canary` re-run 7 passed between 22:40:37Z and 22:41:41Z) · reading: row 1 ρ 0.9915 at C 200 meets; row 2 MRR@10 0.8450 meets; row 3 fails (repeat agreement 0.817); row 4 fallback taken, meets; row 5 Opus retest κ 1.000, Luna 0.099 below, meets; row 6 not run on `main` (PR #34 unmerged, `ES_CCNEWS_CONTACT_URL` unset, D-M1.10-1 OPEN); row 7 meets · 20 OPEN deferrals scoped to M0/M1 (§11.9; DEFERRALS rule 4) · no operator words received: no GATE DECISIONS row written; RETURN PASS: GATE-G1 added · **Verify:** ci-boundary --no-wait: pass #34@49577bd (test 49034721352; eval-replay 49034721287, "not run, cold cache") · **Deferrals:** none opened or closed · **Deviations:** none · chainTip → build/m1.10-eval-replay-ci-gate (unchanged) · next → GATE-G1 (operator disposition) · ci: pass #34@49577bd · layer: none · harness: claude-code/claude-opus-5-5/headless
