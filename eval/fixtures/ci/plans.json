@@ -1,0 +1,507 @@
+{
+ "commit": "26a9b16b90dd58d5bf87601969992ad7ef0704c1",
+ "queries": {
+  "gs-k-00eec441c5": [
+   {
+    "nodes": [
+     "Limit",
+     "Sort",
+     "WindowAgg",
+     "Hash Join",
+     "Seq Scan",
+     "Hash",
+     "Limit",
+     "Sort",
+     "Seq Scan"
+    ],
+    "shared_buffers": 498
+   },
+   {
+    "nodes": [
+     "Limit",
+     "Limit",
+     "Sort",
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan on search_text_tsv",
+     "Aggregate",
+     "CTE Scan",
+     "Sort",
+     "Nested Loop",
+     "Limit",
+     "CTE Scan",
+     "Index Scan on search_text_pkey"
+    ],
+    "shared_buffers": 15
+   },
+   {
+    "nodes": [
+     "Limit",
+     "Limit",
+     "Sort",
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan on search_text_tsv",
+     "Aggregate",
+     "CTE Scan",
+     "Sort",
+     "Nested Loop",
+     "Limit",
+     "CTE Scan",
+     "Index Scan on search_text_pkey"
+    ],
+    "shared_buffers": 23
+   }
+  ],
+  "gs-k-074c295132": [
+   {
+    "nodes": [
+     "Limit",
+     "Sort",
+     "WindowAgg",
+     "Hash Join",
+     "Seq Scan",
+     "Hash",
+     "Limit",
+     "Sort",
+     "Seq Scan"
+    ],
+    "shared_buffers": 498
+   },
+   {
+    "nodes": [
+     "Limit",
+     "Limit",
+     "Sort",
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan on search_text_tsv",
+     "Aggregate",
+     "CTE Scan",
+     "Sort",
+     "Nested Loop",
+     "Limit",
+     "CTE Scan",
+     "Index Scan on search_text_pkey"
+    ],
+    "shared_buffers": 39
+   },
+   {
+    "nodes": [
+     "Limit",
+     "Limit",
+     "Sort",
+     "Seq Scan",
+     "Aggregate",
+     "CTE Scan",
+     "Sort",
+     "Nested Loop",
+     "Limit",
+     "CTE Scan",
+     "Index Scan on search_text_pkey"
+    ],
+    "shared_buffers": 3758
+   }
+  ],
+  "gs-k-090a563fde": [
+   {
+    "nodes": [
+     "Limit",
+     "Sort",
+     "WindowAgg",
+     "Hash Join",
+     "Seq Scan",
+     "Hash",
+     "Limit",
+     "Sort",
+     "Seq Scan"
+    ],
+    "shared_buffers": 498
+   },
+   {
+    "nodes": [
+     "Limit",
+     "Limit",
+     "Sort",
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan on search_text_tsv",
+     "Aggregate",
+     "CTE Scan",
+     "Sort",
+     "Nested Loop",
+     "Limit",
+     "CTE Scan",
+     "Index Scan on search_text_pkey"
+    ],
+    "shared_buffers": 25
+   },
+   {
+    "nodes": [
+     "Limit",
+     "Limit",
+     "Sort",
+     "Seq Scan",
+     "Aggregate",
+     "CTE Scan",
+     "Sort",
+     "Nested Loop",
+     "Limit",
+     "CTE Scan",
+     "Index Scan on search_text_pkey"
+    ],
+    "shared_buffers": 3770
+   }
+  ],
+  "gs-k-0e86933a96": [
+   {
+    "nodes": [
+     "Limit",
+     "Sort",
+     "WindowAgg",
+     "Hash Join",
+     "Seq Scan",
+     "Hash",
+     "Limit",
+     "Sort",
+     "Seq Scan"
+    ],
+    "shared_buffers": 498
+   },
+   {
+    "nodes": [
+     "Limit",
+     "Limit",
+     "Sort",
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan on search_text_tsv",
+     "Aggregate",
+     "CTE Scan",
+     "Sort",
+     "Nested Loop",
+     "Limit",
+     "CTE Scan",
+     "Index Scan on search_text_pkey"
+    ],
+    "shared_buffers": 23
+   },
+   {
+    "nodes": [
+     "Limit",
+     "Limit",
+     "Sort",
+     "Seq Scan",
+     "Aggregate",
+     "CTE Scan",
+     "Sort",
+     "Nested Loop",
+     "Limit",
+     "CTE Scan",
+     "Index Scan on search_text_pkey"
+    ],
+    "shared_buffers": 3806
+   }
+  ],
+  "gs-k-11e9b462ca": [
+   {
+    "nodes": [
+     "Limit",
+     "Sort",
+     "WindowAgg",
+     "Hash Join",
+     "Seq Scan",
+     "Hash",
+     "Limit",
+     "Sort",
+     "Seq Scan"
+    ],
+    "shared_buffers": 498
+   },
+   {
+    "nodes": [
+     "Limit",
+     "Limit",
+     "Sort",
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan on search_text_tsv",
+     "Aggregate",
+     "CTE Scan",
+     "Sort",
+     "Nested Loop",
+     "Limit",
+     "CTE Scan",
+     "Index Scan on search_text_pkey"
+    ],
+    "shared_buffers": 11
+   },
+   {
+    "nodes": [
+     "Limit",
+     "Limit",
+     "Sort",
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan on search_text_tsv",
+     "Aggregate",
+     "CTE Scan",
+     "Sort",
+     "Nested Loop",
+     "Limit",
+     "CTE Scan",
+     "Index Scan on search_text_pkey"
+    ],
+    "shared_buffers": 38
+   }
+  ],
+  "gs-k-131ef998cb": [
+   {
+    "nodes": [
+     "Limit",
+     "Sort",
+     "WindowAgg",
+     "Hash Join",
+     "Seq Scan",
+     "Hash",
+     "Limit",
+     "Sort",
+     "Seq Scan"
+    ],
+    "shared_buffers": 498
+   },
+   {
+    "nodes": [
+     "Limit",
+     "Limit",
+     "Sort",
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan on search_text_tsv",
+     "Aggregate",
+     "CTE Scan",
+     "Sort",
+     "Nested Loop",
+     "Limit",
+     "CTE Scan",
+     "Index Scan on search_text_pkey"
+    ],
+    "shared_buffers": 11
+   },
+   {
+    "nodes": [
+     "Limit",
+     "Limit",
+     "Sort",
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan on search_text_tsv",
+     "Aggregate",
+     "CTE Scan",
+     "Sort",
+     "Nested Loop",
+     "Limit",
+     "CTE Scan",
+     "Index Scan on search_text_pkey"
+    ],
+    "shared_buffers": 22
+   }
+  ],
+  "gs-t-077ff5b0db": [
+   {
+    "nodes": [
+     "Limit",
+     "Sort",
+     "WindowAgg",
+     "Hash Join",
+     "Seq Scan",
+     "Hash",
+     "Limit",
+     "Sort",
+     "Seq Scan"
+    ],
+    "shared_buffers": 498
+   },
+   {
+    "nodes": [
+     "Limit",
+     "Limit",
+     "Sort",
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan on search_text_tsv",
+     "Aggregate",
+     "CTE Scan",
+     "Sort",
+     "Nested Loop",
+     "Limit",
+     "CTE Scan",
+     "Index Scan on search_text_pkey"
+    ],
+    "shared_buffers": 23
+   },
+   {
+    "nodes": [
+     "Limit",
+     "Limit",
+     "Sort",
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan on search_text_tsv",
+     "Aggregate",
+     "CTE Scan",
+     "Sort",
+     "Nested Loop",
+     "Limit",
+     "CTE Scan",
+     "Index Scan on search_text_pkey"
+    ],
+    "shared_buffers": 104
+   }
+  ],
+  "gs-t-087c7ef55e": [
+   {
+    "nodes": [
+     "Limit",
+     "Sort",
+     "WindowAgg",
+     "Hash Join",
+     "Seq Scan",
+     "Hash",
+     "Limit",
+     "Sort",
+     "Seq Scan"
+    ],
+    "shared_buffers": 498
+   },
+   {
+    "nodes": [
+     "Limit",
+     "Limit",
+     "Sort",
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan on search_text_tsv",
+     "Aggregate",
+     "CTE Scan",
+     "Sort",
+     "Nested Loop",
+     "Limit",
+     "CTE Scan",
+     "Index Scan on search_text_pkey"
+    ],
+    "shared_buffers": 21
+   },
+   {
+    "nodes": [
+     "Limit",
+     "Limit",
+     "Sort",
+     "Seq Scan",
+     "Aggregate",
+     "CTE Scan",
+     "Sort",
+     "Nested Loop",
+     "Limit",
+     "CTE Scan",
+     "Index Scan on search_text_pkey"
+    ],
+    "shared_buffers": 3872
+   }
+  ],
+  "gs-t-093e9d7b15": [
+   {
+    "nodes": [
+     "Limit",
+     "Sort",
+     "WindowAgg",
+     "Hash Join",
+     "Seq Scan",
+     "Hash",
+     "Limit",
+     "Sort",
+     "Seq Scan"
+    ],
+    "shared_buffers": 498
+   },
+   {
+    "nodes": [
+     "Limit",
+     "Limit",
+     "Sort",
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan on search_text_tsv",
+     "Aggregate",
+     "CTE Scan",
+     "Sort",
+     "Nested Loop",
+     "Limit",
+     "CTE Scan",
+     "Index Scan on search_text_pkey"
+    ],
+    "shared_buffers": 34
+   },
+   {
+    "nodes": [
+     "Limit",
+     "Limit",
+     "Sort",
+     "Seq Scan",
+     "Aggregate",
+     "CTE Scan",
+     "Sort",
+     "Nested Loop",
+     "Limit",
+     "CTE Scan",
+     "Index Scan on search_text_pkey"
+    ],
+    "shared_buffers": 3803
+   }
+  ],
+  "gs-t-0ed5c4b2da": [
+   {
+    "nodes": [
+     "Limit",
+     "Sort",
+     "WindowAgg",
+     "Hash Join",
+     "Seq Scan",
+     "Hash",
+     "Limit",
+     "Sort",
+     "Seq Scan"
+    ],
+    "shared_buffers": 498
+   },
+   {
+    "nodes": [
+     "Limit",
+     "Limit",
+     "Sort",
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan on search_text_tsv",
+     "Aggregate",
+     "CTE Scan",
+     "Sort",
+     "Nested Loop",
+     "Limit",
+     "CTE Scan",
+     "Index Scan on search_text_pkey"
+    ],
+    "shared_buffers": 19
+   },
+   {
+    "nodes": [
+     "Limit",
+     "Limit",
+     "Sort",
+     "Seq Scan",
+     "Aggregate",
+     "CTE Scan",
+     "Sort",
+     "Nested Loop",
+     "Limit",
+     "CTE Scan",
+     "Index Scan on search_text_pkey"
+    ],
+    "shared_buffers": 3839
+   }
+  ]
+ },
+ "reason": "the first baseline: M1.9 recordings replayed at the current settings (config/search.toml), see eval/reports/m1.9-ci-recordings.json",
+ "recordings": {
+  "rerank_sha256": "6686bcc42963deac6860363f8cf783fdbf30e7a691401079cd76442de5042017",
+  "vectors_sha256": "8f0a1844f3d31ba527cbc9eb8c14aee9447fec4176749f9784c0cc7c5b2e538d"
+ },
+ "slice_sha256": "f08f6272839514c9d3748297b10f3e403ede896bf1b5689a5d5901559e96c6dc",
+ "what": "eval-replay's latency proxy (\u00a710.12): node types and shared buffers a leg statement",
+ "written_at": "2026-12-12T21:35:26Z"
+}
