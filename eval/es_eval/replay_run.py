@@ -2,8 +2,8 @@
 constants and the command line are ``es_eval.replay``'s; this module drives the database and the shipped pipeline.
 
 Order: a fresh evaluation database; ingest of the cached records (the product's ``ingest_file`` handler over a source
-that reads the copy cache, S3 and S4 in process) and the embed stage on FakeVoyage in strict replay; ``VACUUM
-ANALYZE``; the latency proxy; two passes; the filter invariants (rerank off, so a filtered list needs no score the
+that reads the copy cache, S3 and S4 in process) and the embed stage on FakeVoyage in strict replay; ``VACUUM (FULL,
+ANALYZE)``; the latency proxy; two passes; the filter invariants (rerank off, so a filtered list needs no score the
 superset lacks); the teaser-only check; an injected suppression last (it changes the corpus).
 """
 
@@ -240,7 +240,10 @@ async def measure(dsn: str, cache: CopyCache, clock: Clock) -> dict[str, Any]:  
         titles: dict[str, str] = dict(
             conn.execute(recordings._ANCHOR_TITLES, [[r["anchor"] for r in sliced["gs_k"]]]).fetchall()
         )
-        conn.execute("VACUUM (ANALYZE)")
+        # FULL rewrites every table and index compactly: the embed stage's updates, page pruning and autovacuum leave
+        # free space where their timing puts it, which moves a small statement's shared buffers past 25% between two
+        # fresh databases (35 against 25 read at M1.10); the latency proxy compares the plans, not that noise.
+        conn.execute("VACUUM (FULL, ANALYZE)")
     if report["ingest"]["vids"] != [header["extraction_vid"]]:
         fail.append(f"extraction_vid {report['ingest']['vids']} is not S1's {header['extraction_vid']}: re-record")
     if set(names.values()) != keep:
@@ -269,10 +272,11 @@ async def measure(dsn: str, cache: CopyCache, clock: Clock) -> dict[str, Any]:  
             await pipe.search(SearchRequest(by_id[query_id], mode="hybrid"))
             plans[query_id] = await _explain(target, seen)
         report["plans"] = plans
-        # Two passes (REQ-D3-21): rerank replayed; every search must be served hybrid and reranked.
-        shipped = _pipeline(pool, client, gate, settings)
+        # Two passes (REQ-D3-21): rerank replayed; every search must be served hybrid and reranked. Each pass has its
+        # own pipeline, so the second embeds its queries again instead of reading the first pass's cache.
         passes, served = [], Counter[str]()
         for _ in range(2):
+            shipped = _pipeline(pool, client, gate, settings)
             ranked, counts = await _search_all(shipped, queries, lambda q: SearchRequest(q, mode="hybrid"), names)
             passes.append(ranked)
             served.update(counts)
@@ -289,15 +293,13 @@ async def measure(dsn: str, cache: CopyCache, clock: Clock) -> dict[str, Any]:  
         report["invariants"] = {
             "filters": await _filters(pool, client, gate, unranked, queries=queries[:20], target=target)
         }
-        fail.extend(report["invariants"]["filters"]["violations"])
     report["invariants"]["teaser_only"] = _teasers(target)
-    if report["invariants"]["teaser_only"]["violations"]:
-        fail.append(f"teaser-only documents with body tokens: {report['invariants']['teaser_only']['violations']}")
     report["invariants"]["suppression"] = await _suppression(
         target, client, gate, unranked, queries=queries[:20], ranked=passes[0]
     )
-    if report["invariants"]["suppression"]["ranked_after"]:
-        fail.append(f"suppressed documents still ranked: {report['invariants']['suppression']['ranked_after']}")
+    fail.extend(replay.invariant_failures(report["invariants"]))
+    if client.misses:  # the invariant searches too: a miss anywhere fails
+        fail.append(f"unrecorded-call: {len(client.misses)} key(s) the recordings lack, by the end of the run")
     report["search_s"] = round(time.monotonic() - measured, 1)
     report["measure_s"] = round(time.monotonic() - started, 1)  # the whole step: §10.12's limit counts from here
     report["finished"] = clock.now().strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -338,8 +340,9 @@ async def _suppression(target: str, client: Any, gate: Any, settings: Any, *, qu
         await pool.wait()
         back = {v: k for k, v in names.items()}
         pipe = _pipeline(pool, client, gate, settings)
-        after, _ = await _search_all(pipe, queries, lambda q: SearchRequest(q, mode="hybrid"), back)
-    return {"removed": len(removed), "ranked_after": sorted({k for r in after.values() for k in r} & set(removed))}
+        after, served = await _search_all(pipe, queries, lambda q: SearchRequest(q, mode="hybrid"), back)
+    return {"removed": len(removed), "ranked_after": sorted({k for r in after.values() for k in r} & set(removed)),
+            "degraded": sum(n for mode, n in served.items() if mode != "hybrid")}  # fmt: skip
 
 
 async def _filters(pool: Any, client: Any, gate: Any, settings: Any, *, queries: Sequence[tuple[str, str]],
@@ -351,9 +354,10 @@ async def _filters(pool: Any, client: Any, gate: Any, settings: Any, *, queries:
         meta = {UUID(str(r[0])): (UUID(str(r[1])), r[2]) for r in conn.execute(
             "SELECT document_id, outlet_id, published_at FROM listable_documents").fetchall()}  # fmt: skip
     violations: list[str] = []
-    checked = 0
+    checked = degraded = 0
     for query_id, text in queries:
         free = await pipe.search(SearchRequest(text, mode="hybrid"))
+        degraded += f"{free.served}" != "hybrid"
         if not free.ids:
             continue
         outlet = meta[free.ids[0]][0]
@@ -367,7 +371,8 @@ async def _filters(pool: Any, client: Any, gate: Any, settings: Any, *, queries:
                                                   published_before=f.published_before))  # fmt: skip
             violations += replay.filter_violations(f, [(i, *meta[i]) for i in got.ids])
             checked += len(got.ids)
-    return {"requests": 3 * len(queries), "results_checked": checked, "violations": violations}
+            degraded += f"{got.served}" != "hybrid"
+    return {"requests": 3 * len(queries), "results_checked": checked, "degraded": degraded, "violations": violations}
 
 
 _TEASERS = """

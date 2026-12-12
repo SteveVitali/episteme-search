@@ -19,6 +19,14 @@ on:
       - "es/ingest/**"
       - "es/db/migrations/**"
       - "eval/**"
+      # Beyond §10.12's list, what else moves the replayed ranking: the search settings, the source's pre-filter and
+      # extractor, the suppression and read predicates, the domain rules and the fake the replay runs on.
+      - config/search.toml
+      - "es/config/**"
+      - "es/sources/**"
+      - "es/db/**"
+      - "es/domain/**"
+      - tests/fakes/voyage.py
       - .github/workflows/eval-replay.yml
   schedule:
     - cron: "53 4 * * *"
@@ -62,6 +70,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The copy cache (`es.ops.copy_cache.default_cache_dir`) under the runner's temp directory: the path the Actions
+      # cache restores and saves below (a job-level `env` cannot read the `runner` context).
+      - name: Copy cache location
+        run: echo "XDG_CACHE_HOME=$RUNNER_TEMP/xdg-cache" >> "$GITHUB_ENV"
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: "0.12.6"
@@ -79,7 +91,7 @@ jobs:
         id: restore
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/episteme-search/eval-replay
+          path: ${{ runner.temp }}/xdg-cache/episteme-search/eval-replay
           key: ${{ steps.key.outputs.key }}
       - name: Decide
         id: decide
@@ -105,7 +117,7 @@ jobs:
         if: steps.decide.outputs.action == 'materialize' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/episteme-search/eval-replay
+          path: ${{ runner.temp }}/xdg-cache/episteme-search/eval-replay
           key: ${{ steps.key.outputs.key }}
       - name: Replay, egress blocked
         if: steps.decide.outputs.action != 'cold'

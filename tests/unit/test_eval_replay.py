@@ -9,7 +9,10 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import socket
+import subprocess
+import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -20,11 +23,14 @@ from es_eval import recordings, replay, searchruns
 
 from tests.fakes.voyage import FakeVoyage, UnrecordedCallError, rerank_replay_key
 from tests.support import netguard
+from tests.support.pins import REPO_ROOT
 
 
-def _metrics(t: dict[str, float], k: dict[str, float]) -> dict[str, Any]:
+def _metrics(t: dict[str, float], k: dict[str, float], moved: Sequence[str] = ()) -> dict[str, Any]:
+    """Metrics as ``query_metrics`` writes them; ``moved`` queries carry another ranked top 10."""
+    ranked = {q: replay.ranked_digest(["b", "a"] if q in moved else ["a", "b"]) for q in [*t, *k]}
     return {"gs_t": {"mean": sum(t.values()) / len(t), "per_query": t},
-            "gs_k": {"mean": sum(k.values()) / len(k), "per_query": k}}  # fmt: skip
+            "gs_k": {"mean": sum(k.values()) / len(k), "per_query": k}, "ranked_top10": ranked}  # fmt: skip
 
 
 BASE = _metrics({"t1": 0.8, "t2": 0.6, "t3": 0.4}, {"k1": 1.0, "k2": 0.5, "k3": 1.0})
@@ -63,6 +69,46 @@ def test_an_improvement_passes_with_an_annotation() -> None:
     assert result.passed
     assert any("mean nDCG@10 improved" in a for a in result.annotations)
     assert any("GS-K MRR@10 improved" in a for a in result.annotations)
+
+
+def test_a_gs_k_query_losing_two_tenths_fails_even_when_the_mean_holds() -> None:
+    run = _metrics({"t1": 0.8, "t2": 0.6, "t3": 0.4}, {"k1": 0.5, "k2": 1.0, "k3": 1.0})  # k1 -0.5, k2 +0.5
+    assert "k1 lost 0.5000 MRR@10 (1.0000 -> 0.5000)" in replay.compare(BASE, run).failures
+
+
+def test_a_changed_order_with_no_metric_change_fails() -> None:
+    """REQ-D3-21: a changed RRF tie-break reorders documents of equal grade, so no metric moves; the ranked top 10
+    does."""
+    run = _metrics({"t1": 0.8, "t2": 0.6, "t3": 0.4}, {"k1": 1.0, "k2": 0.5, "k3": 1.0}, moved=["t2"])
+    result = replay.compare(BASE, run)
+    assert not result.passed
+    assert result.failures[0].startswith("the ranked top 10 changed on 1 query (e.g. t2) with no metric improvement")
+
+
+def test_a_changed_order_that_improves_passes_with_an_annotation() -> None:
+    run = _metrics({"t1": 0.9, "t2": 0.6, "t3": 0.4}, {"k1": 1.0, "k2": 0.5, "k3": 1.0}, moved=["t1", "k2"])
+    result = replay.compare(BASE, run)
+    assert result.passed
+    assert "the ranked top 10 changed on 2 queries (e.g. k2)" in result.annotations
+
+
+def test_a_changed_order_within_the_tolerance_but_lower_fails() -> None:
+    run = _metrics({"t1": 0.79, "t2": 0.6, "t3": 0.4}, {"k1": 1.0, "k2": 0.5, "k3": 1.0}, moved=["t1"])
+    assert not replay.compare(BASE, run).passed
+
+
+def test_the_ranked_digest_reads_the_order_of_the_top_ten_only() -> None:
+    ten = [f"u{i}" for i in range(10)]
+    assert replay.ranked_digest(ten) == replay.ranked_digest([*ten, "u10"])
+    assert replay.ranked_digest(ten) != replay.ranked_digest([ten[1], ten[0], *ten[2:]])
+    assert len(replay.ranked_digest(ten)) == 16
+
+
+def test_query_metrics_digest_every_query_s_ranking() -> None:
+    ranked = {"t1": ["a", "b"], "k1": ["b", "a"]}
+    out = replay.query_metrics(ranked, {"t1": {"a": 2}}, {"k1": ["a"]})
+    assert out["ranked_top10"] == {"k1": replay.ranked_digest(["b", "a"]), "t1": replay.ranked_digest(["a", "b"])}
+    assert out["gs_k"]["per_query"] == {"k1": 0.5}
 
 
 def test_a_changed_query_set_fails() -> None:
@@ -127,6 +173,37 @@ def test_the_filter_invariant_flags_a_dropped_filter() -> None:
     dates = replay.Filter("dates", published_after=NOW + timedelta(hours=1), published_before=NOW + timedelta(days=1))
     assert len(replay.filter_violations(dates, rows)) == 2
     assert replay.filter_violations(replay.Filter("upper", published_before=NOW), rows)  # the bound is exclusive
+
+
+INVARIANTS: dict[str, dict[str, Any]] = {
+    "filters": {"violations": [], "results_checked": 40, "degraded": 0},
+    "teaser_only": {"teaser_only": 3, "violations": 0},
+    "suppression": {"removed": 2, "ranked_after": [], "degraded": 0},
+}
+
+
+def test_held_and_exercised_invariants_pass() -> None:
+    assert replay.invariant_failures(INVARIANTS) == []
+
+
+@pytest.mark.parametrize(
+    ("part", "field", "value", "expect"),
+    [
+        ("filters", "violations", ["q sources: d from outlet o, outside the sources filter"], "outside the sources"),
+        ("filters", "results_checked", 0, "filter invariant not exercised"),
+        ("filters", "degraded", 1, "filter invariant not exercised"),
+        ("teaser_only", "violations", 1, "teaser-only documents with body tokens"),
+        ("teaser_only", "teaser_only", 0, "teaser-only invariant not exercised"),
+        ("suppression", "ranked_after", ["u1"], "suppressed documents still ranked"),
+        ("suppression", "removed", 0, "suppression invariant not exercised"),
+        ("suppression", "degraded", 2, "suppression invariant not exercised"),
+    ],
+)
+def test_a_broken_or_vacuous_invariant_fails(part: str, field: str, value: Any, expect: str) -> None:
+    invariants = copy.deepcopy(INVARIANTS)
+    invariants[part][field] = value
+    failures = replay.invariant_failures(invariants)
+    assert len(failures) == 1 and expect in failures[0]
 
 
 def test_the_date_filter_spans_two_whole_days_around_the_median() -> None:
@@ -216,9 +293,11 @@ def test_the_baseline_and_plans_belong_to_the_committed_slice_and_recordings() -
         assert body["slice_sha256"] == searchruns.file_sha256(recordings.SLICE)
         assert body["recordings"] == {"vectors_sha256": searchruns.file_sha256(recordings.VECTORS),
                                       "rerank_sha256": searchruns.file_sha256(recordings.RERANK)}  # fmt: skip
-        assert "eval/reports/" in body["reason"]
+        cited = re.findall(r"eval/reports/[\w./-]+", body["reason"])
+        assert cited and all((REPO_ROOT / c).is_file() for c in cited)  # the update rule's citation (ADR-039)
     assert set(baseline["gs_t"]["per_query"]) == {r["item_id"] for r in sliced["gs_t"]}
     assert set(baseline["gs_k"]["per_query"]) == {r["item_id"] for r in sliced["gs_k"]}
+    assert set(baseline["ranked_top10"]) == {r["item_id"] for r in [*sliced["gs_t"], *sliced["gs_k"]]}
     assert set(plans["queries"]) == set(replay.plan_query_ids(sliced))
     assert all(s["nodes"] and s["shared_buffers"] > 0 for shapes in plans["queries"].values() for s in shapes)
 
@@ -265,3 +344,23 @@ def test_the_process_guard_refuses_a_remote_address_and_admits_loopback() -> Non
 def test_a_uuid_round_trips_in_the_filter_rows() -> None:
     document = UUID(int=1)
     assert replay.filter_violations(replay.Filter("x", exclude_sources=(document,)), [(uuid4(), document, NOW)])
+
+
+_EGRESS = """
+import socket
+from tests.support.netguard import SocketBlockedError, block_process_egress
+
+block_process_egress()
+try:
+    socket.create_connection(("192.0.2.1", 443), timeout=1)
+except SocketBlockedError:
+    print("blocked")
+"""
+
+
+def test_block_process_egress_blocks_a_fresh_process_for_good() -> None:
+    """REQ-D3-22: the guard `replay run` installs first holds for the whole process, outside pytest (a fresh
+    interpreter, so the session's own guard is not what refuses)."""
+    out = subprocess.run([sys.executable, "-c", _EGRESS], cwd=REPO_ROOT, capture_output=True, text=True, check=True,
+                         timeout=60)  # fmt: skip
+    assert out.stdout.strip() == "blocked", out.stderr

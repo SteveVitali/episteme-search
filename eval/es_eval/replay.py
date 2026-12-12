@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import re
 import time
@@ -49,7 +50,9 @@ __all__ = [
     "compare_plans",
     "decide",
     "filter_violations",
+    "invariant_failures",
     "plan_shape",
+    "ranked_digest",
     "slice_entries",
 ]
 
@@ -128,12 +131,18 @@ class Comparison:
 
 
 def compare(baseline: Mapping[str, Any], current: Mapping[str, Any]) -> Comparison:
-    """§10.12 "Compare": fail if mean nDCG@10 drops by more than 0.01, any query loses 0.2 or more, or GS-K MRR@10 drops
-    by more than 0.01; an improvement passes with an annotation. A query the baseline has and the run lacks (or the
-    reverse) fails: the slice changed without a new baseline."""
+    """§10.12 "Compare": fail if mean nDCG@10 drops by more than 0.01, any query (GS-T nDCG@10 or GS-K MRR@10) loses
+    0.2 or more, or GS-K MRR@10 drops by more than 0.01; an improvement passes with an annotation. A query the baseline
+    has and the run lacks (or the reverse) fails: the slice changed without a new baseline.
+
+    The replay is deterministic, so the ranked top 10 is compared too (``ranked_top10``, a digest a query; ADR-039): a
+    changed order with no improvement fails (REQ-D3-21's "a changed RRF tie-break fails", which moves no grade), and a
+    deliberate ranking change rewrites ``baseline.json`` in its own pull request."""
     out = Comparison()
-    for part in ("gs_t", "gs_k"):
-        if set(baseline[part]["per_query"]) != set(current[part]["per_query"]):
+    for part in ("gs_t", "gs_k", "ranked_top10"):
+        if set(baseline[part] if part == "ranked_top10" else baseline[part]["per_query"]) != set(
+            current[part] if part == "ranked_top10" else current[part]["per_query"]
+        ):
             out.failures.append(f"{part}: the run's queries are not the baseline's (rewrite baseline.json)")
     if out.failures:
         return out
@@ -143,10 +152,21 @@ def compare(baseline: Mapping[str, Any], current: Mapping[str, Any]) -> Comparis
             out.failures.append(f"{name} dropped {was - now:.4f} ({was:.4f} -> {now:.4f}), past {limit}")
         elif now - was > FLOAT_TOLERANCE:
             out.annotations.append(f"{name} improved {now - was:+.4f} ({was:.4f} -> {now:.4f})")
-    for query, was in sorted(baseline["gs_t"]["per_query"].items()):
-        now = float(current["gs_t"]["per_query"][query])
-        if float(was) - now >= QUERY_NDCG_LOSS - FLOAT_TOLERANCE:
-            out.failures.append(f"{query} lost {float(was) - now:.4f} nDCG@10 ({float(was):.4f} -> {now:.4f})")
+    for part, metric in (("gs_t", "nDCG@10"), ("gs_k", "MRR@10")):
+        for query, was in sorted(baseline[part]["per_query"].items()):
+            now = float(current[part]["per_query"][query])
+            if float(was) - now >= QUERY_NDCG_LOSS - FLOAT_TOLERANCE:
+                out.failures.append(f"{query} lost {float(was) - now:.4f} {metric} ({float(was):.4f} -> {now:.4f})")
+    changed = sorted(q for q, digest in baseline["ranked_top10"].items() if current["ranked_top10"][q] != digest)
+    if changed:
+        what = (
+            f"the ranked top 10 changed on {len(changed)} quer{'y' if len(changed) == 1 else 'ies'} (e.g. {changed[0]})"
+        )
+        if out.annotations and not out.failures:
+            out.annotations.append(what)
+        elif not out.failures:
+            out.failures.append(f"{what} with no metric improvement: a deliberate ranking change rewrites "
+                                "baseline.json in its pull request (--write-baseline)")  # fmt: skip
     return out
 
 
@@ -217,6 +237,27 @@ def filter_violations(f: Filter, rows: Iterable[tuple[UUID, UUID, datetime]]) ->
     return bad
 
 
+def invariant_failures(invariants: Mapping[str, Any]) -> list[str]:
+    """§10.12 "Invariants" as failures: a filter broken, a teaser-only document with body tokens, a suppressed document
+    ranked; and any of the three not exercised (no filtered result read, no teaser-only document, nothing suppressed,
+    or a search not served hybrid), because an empty or degraded list holds every invariant vacuously."""
+    filters, teasers, suppression = invariants["filters"], invariants["teaser_only"], invariants["suppression"]
+    out = list(filters["violations"])
+    if not filters["results_checked"] or filters["degraded"]:
+        out.append(f"filter invariant not exercised: {filters['results_checked']} results checked, "
+                   f"{filters['degraded']} searches not served hybrid")  # fmt: skip
+    if teasers["violations"]:
+        out.append(f"teaser-only documents with body tokens: {teasers['violations']}")
+    if not teasers["teaser_only"]:
+        out.append("teaser-only invariant not exercised: the slice ingested no teaser-only document")
+    if suppression["ranked_after"]:
+        out.append(f"suppressed documents still ranked: {suppression['ranked_after']}")
+    if not suppression["removed"] or suppression["degraded"]:
+        out.append(f"suppression invariant not exercised: {suppression['removed']} removed, "
+                   f"{suppression['degraded']} searches not served hybrid")  # fmt: skip
+    return out
+
+
 def query_metrics(
     ranked: Mapping[str, Sequence[str]], gs_t: Mapping[str, Mapping[str, int]], gs_k: Mapping[str, Sequence[str]]
 ) -> dict[str, Any]:
@@ -225,7 +266,14 @@ def query_metrics(
     t = {q: round(metrics.ndcg_at_10(ranked[q], gs_t[q]), 6) for q in sorted(gs_t)}
     k = {q: round(metrics.mrr_at_10(ranked[q], set(gs_k[q])), 6) for q in sorted(gs_k)}
     return {"gs_t": {"mean": round(sum(t.values()) / len(t), 6), "per_query": t},
-            "gs_k": {"mean": round(sum(k.values()) / len(k), 6), "per_query": k}}  # fmt: skip
+            "gs_k": {"mean": round(sum(k.values()) / len(k), 6), "per_query": k},
+            "ranked_top10": {q: ranked_digest(ranked[q]) for q in sorted({*gs_t, *gs_k})}}  # fmt: skip
+
+
+def ranked_digest(ranked: Sequence[str]) -> str:
+    """A query's ranked top 10 (``url_key`` values, in order) as 16 hex digits of SHA-256: the baseline records the
+    order without listing it."""
+    return hashlib.sha256("\n".join(ranked[:10]).encode()).hexdigest()[:16]
 
 
 def plan_query_ids(sliced: Mapping[str, Any], n: int = PLAN_QUERIES) -> list[str]:

@@ -259,6 +259,8 @@ def test_eval_replay_runs_on_section_11_6_paths_and_nightly_under_the_minutes_th
     on = triggers(workflow)
     paths = set(on["pull_request"]["paths"])
     assert {"es/search/**", "es/llm/**", "es/ingest/**", "es/db/migrations/**", "eval/**"} <= paths
+    # What else moves the replayed ranking (ADR-039): the settings, the source, the read predicates, the fake.
+    assert {"config/search.toml", "es/config/**", "es/sources/**", "es/db/**", "tests/fakes/voyage.py"} <= paths
     assert on["schedule"] and "workflow_dispatch" in on
     report = next(s for s in steps(workflow, "minutes") if s.get("id") == "report")
     assert "ops/ci/minutes.py" in report["run"] and "--work-job eval-replay" in report["run"]
@@ -285,7 +287,15 @@ def test_eval_replay_materialization_is_the_only_network_step_and_reaches_the_ar
     assert not any(str(s.get("uses", "")).startswith("actions/cache@") for s in work)  # its post step would save
     restore = next(s for s in work if str(s.get("uses", "")).startswith("actions/cache/restore@"))
     assert restore["with"]["key"] == saves[0]["with"]["key"] == "${{ steps.key.outputs.key }}"
-    assert restore["with"]["path"] == saves[0]["with"]["path"] == "~/.cache/episteme-search/eval-replay"
+    # The copy cache's base (es.ops.copy_cache.default_cache_dir) is set through GITHUB_ENV before the cache steps: a
+    # job-level `env` cannot read the `runner` context, and the path is never a home path in the repository.
+    names = [s.get("name") for s in work]
+    where = next(s for s in work if s.get("name") == "Copy cache location")
+    assert where["run"].strip() == 'echo "XDG_CACHE_HOME=$RUNNER_TEMP/xdg-cache" >> "$GITHUB_ENV"'
+    assert names.index("Copy cache location") < names.index("Restore the materialized slice")
+    assert "env" not in load("eval-replay.yml")["jobs"]["eval-replay"]
+    path = "${{ runner.temp }}/xdg-cache/episteme-search/eval-replay"
+    assert restore["with"]["path"] == saves[0]["with"]["path"] == path
     # The archive host is the client's pin (Part 04 §4.3), not a workflow literal.
     from es.sources.ccnews.client import CCNEWS_HOST
 
