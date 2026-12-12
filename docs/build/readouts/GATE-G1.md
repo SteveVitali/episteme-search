@@ -166,3 +166,12 @@ GATE DECISIONS row: <date -u +%FT%TZ> | GATE-G1
 Operator confirmation of agent-drafted text (verbatim, <date -u +%FT%TZ>): "<words>" — covers sha256:<first 12>
 Signed by: the operator. Recorded by <harness/model>, which does not sign.
 -->
+
+<!-- agent-drafted:begin sha256=53bee95350c5046f35eba759e2fdd71387929494b6dd1132f0e4ecab4daf3402 -->
+**Addendum (agent-drafted by the orchestrator, claude-code/claude-opus-5-5/headless, 2026-12-12T22:45:29Z): a fact read after the
+reading above was drafted.** PR #34 (M1.10) was merged to `main` by the operator's account at 2026-12-12T22:41:04Z
+(`origin/main` @ 2f6f877; its `ci` push run 49035735865 in progress at 2026-12-12T22:45:10Z). Row 6 is still owed:
+`eval-replay` runs on `main` on its schedule or by dispatch, not on push; no `eval-replay` run on `main` exists at
+2026-12-12T22:45:10Z, and `gh variable list` still returns no repository variable (`ES_CCNEWS_CONTACT_URL` unset). Of
+question 2, the landing is done; the variable and the first green run on `main` remain (D-M1.10-1 OPEN).
+<!-- agent-drafted:end -->
