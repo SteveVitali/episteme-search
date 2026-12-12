@@ -27,10 +27,10 @@ from tests.support.pins import REPO_ROOT
 
 
 def _metrics(t: dict[str, float], k: dict[str, float], moved: Sequence[str] = ()) -> dict[str, Any]:
-    """Metrics as ``query_metrics`` writes them; ``moved`` queries carry another ranked top 10."""
+    """Metrics as ``query_metrics`` writes them; ``moved`` queries carry another ranked list."""
     ranked = {q: replay.ranked_digest(["b", "a"] if q in moved else ["a", "b"]) for q in [*t, *k]}
     return {"gs_t": {"mean": sum(t.values()) / len(t), "per_query": t},
-            "gs_k": {"mean": sum(k.values()) / len(k), "per_query": k}, "ranked_top10": ranked}  # fmt: skip
+            "gs_k": {"mean": sum(k.values()) / len(k), "per_query": k}, "ranked_ids": ranked}  # fmt: skip
 
 
 BASE = _metrics({"t1": 0.8, "t2": 0.6, "t3": 0.4}, {"k1": 1.0, "k2": 0.5, "k3": 1.0})
@@ -77,19 +77,19 @@ def test_a_gs_k_query_losing_two_tenths_fails_even_when_the_mean_holds() -> None
 
 
 def test_a_changed_order_with_no_metric_change_fails() -> None:
-    """REQ-D3-21: a changed RRF tie-break reorders documents of equal grade, so no metric moves; the ranked top 10
-    does."""
+    """REQ-D3-21: a changed RRF tie-break reorders the fused tail past the rerank window, so no metric moves; the
+    ranked ids do."""
     run = _metrics({"t1": 0.8, "t2": 0.6, "t3": 0.4}, {"k1": 1.0, "k2": 0.5, "k3": 1.0}, moved=["t2"])
     result = replay.compare(BASE, run)
     assert not result.passed
-    assert result.failures[0].startswith("the ranked top 10 changed on 1 query (e.g. t2) with no metric improvement")
+    assert result.failures[0].startswith("the ranked ids changed on 1 query (e.g. t2) with no metric improvement")
 
 
 def test_a_changed_order_that_improves_passes_with_an_annotation() -> None:
     run = _metrics({"t1": 0.9, "t2": 0.6, "t3": 0.4}, {"k1": 1.0, "k2": 0.5, "k3": 1.0}, moved=["t1", "k2"])
     result = replay.compare(BASE, run)
     assert result.passed
-    assert "the ranked top 10 changed on 2 queries (e.g. k2)" in result.annotations
+    assert "the ranked ids changed on 2 queries (e.g. k2)" in result.annotations
 
 
 def test_a_changed_order_within_the_tolerance_but_lower_fails() -> None:
@@ -97,17 +97,19 @@ def test_a_changed_order_within_the_tolerance_but_lower_fails() -> None:
     assert not replay.compare(BASE, run).passed
 
 
-def test_the_ranked_digest_reads_the_order_of_the_top_ten_only() -> None:
-    ten = [f"u{i}" for i in range(10)]
-    assert replay.ranked_digest(ten) == replay.ranked_digest([*ten, "u10"])
-    assert replay.ranked_digest(ten) != replay.ranked_digest([ten[1], ten[0], *ten[2:]])
-    assert len(replay.ranked_digest(ten)) == 16
+def test_the_ranked_digest_reads_the_whole_order() -> None:
+    sixty = [f"u{i}" for i in range(60)]
+    swapped_tail = [*sixty[:50], sixty[51], sixty[50], *sixty[52:]]  # a tie broken the other way past the window
+    assert replay.ranked_digest(sixty) == replay.ranked_digest(list(sixty))
+    assert replay.ranked_digest(sixty) != replay.ranked_digest(swapped_tail)
+    assert replay.ranked_digest(sixty) != replay.ranked_digest(sixty[:59])
+    assert len(replay.ranked_digest(sixty)) == 16
 
 
 def test_query_metrics_digest_every_query_s_ranking() -> None:
     ranked = {"t1": ["a", "b"], "k1": ["b", "a"]}
     out = replay.query_metrics(ranked, {"t1": {"a": 2}}, {"k1": ["a"]})
-    assert out["ranked_top10"] == {"k1": replay.ranked_digest(["b", "a"]), "t1": replay.ranked_digest(["a", "b"])}
+    assert out["ranked_ids"] == {"k1": replay.ranked_digest(["b", "a"]), "t1": replay.ranked_digest(["a", "b"])}
     assert out["gs_k"]["per_query"] == {"k1": 0.5}
 
 
@@ -297,7 +299,7 @@ def test_the_baseline_and_plans_belong_to_the_committed_slice_and_recordings() -
         assert cited and all((REPO_ROOT / c).is_file() for c in cited)  # the update rule's citation (ADR-039)
     assert set(baseline["gs_t"]["per_query"]) == {r["item_id"] for r in sliced["gs_t"]}
     assert set(baseline["gs_k"]["per_query"]) == {r["item_id"] for r in sliced["gs_k"]}
-    assert set(baseline["ranked_top10"]) == {r["item_id"] for r in [*sliced["gs_t"], *sliced["gs_k"]]}
+    assert set(baseline["ranked_ids"]) == {r["item_id"] for r in [*sliced["gs_t"], *sliced["gs_k"]]}
     assert set(plans["queries"]) == set(replay.plan_query_ids(sliced))
     assert all(s["nodes"] and s["shared_buffers"] > 0 for shapes in plans["queries"].values() for s in shapes)
 

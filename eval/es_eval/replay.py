@@ -135,13 +135,14 @@ def compare(baseline: Mapping[str, Any], current: Mapping[str, Any]) -> Comparis
     0.2 or more, or GS-K MRR@10 drops by more than 0.01; an improvement passes with an annotation. A query the baseline
     has and the run lacks (or the reverse) fails: the slice changed without a new baseline.
 
-    The replay is deterministic, so the ranked top 10 is compared too (``ranked_top10``, a digest a query; ADR-039): a
-    changed order with no improvement fails (REQ-D3-21's "a changed RRF tie-break fails", which moves no grade), and a
-    deliberate ranking change rewrites ``baseline.json`` in its own pull request."""
+    The replay is deterministic, so each query's whole ranked list is compared too (``ranked_ids``, a digest a query;
+    ADR-039): a changed order with no improvement fails. That is how REQ-D3-21's "a changed RRF tie-break fails" is
+    seen: rerank orders the top 50 by its scores, so a fusion tie-break moves no grade and shows only in the fused
+    tail past the rerank window. A deliberate ranking change rewrites ``baseline.json`` in its own pull request."""
     out = Comparison()
-    for part in ("gs_t", "gs_k", "ranked_top10"):
-        if set(baseline[part] if part == "ranked_top10" else baseline[part]["per_query"]) != set(
-            current[part] if part == "ranked_top10" else current[part]["per_query"]
+    for part in ("gs_t", "gs_k", "ranked_ids"):
+        if set(baseline[part] if part == "ranked_ids" else baseline[part]["per_query"]) != set(
+            current[part] if part == "ranked_ids" else current[part]["per_query"]
         ):
             out.failures.append(f"{part}: the run's queries are not the baseline's (rewrite baseline.json)")
     if out.failures:
@@ -157,11 +158,9 @@ def compare(baseline: Mapping[str, Any], current: Mapping[str, Any]) -> Comparis
             now = float(current[part]["per_query"][query])
             if float(was) - now >= QUERY_NDCG_LOSS - FLOAT_TOLERANCE:
                 out.failures.append(f"{query} lost {float(was) - now:.4f} {metric} ({float(was):.4f} -> {now:.4f})")
-    changed = sorted(q for q, digest in baseline["ranked_top10"].items() if current["ranked_top10"][q] != digest)
+    changed = sorted(q for q, digest in baseline["ranked_ids"].items() if current["ranked_ids"][q] != digest)
     if changed:
-        what = (
-            f"the ranked top 10 changed on {len(changed)} quer{'y' if len(changed) == 1 else 'ies'} (e.g. {changed[0]})"
-        )
+        what = f"the ranked ids changed on {len(changed)} quer{'y' if len(changed) == 1 else 'ies'} (e.g. {changed[0]})"
         if out.annotations and not out.failures:
             out.annotations.append(what)
         elif not out.failures:
@@ -267,13 +266,13 @@ def query_metrics(
     k = {q: round(metrics.mrr_at_10(ranked[q], set(gs_k[q])), 6) for q in sorted(gs_k)}
     return {"gs_t": {"mean": round(sum(t.values()) / len(t), 6), "per_query": t},
             "gs_k": {"mean": round(sum(k.values()) / len(k), 6), "per_query": k},
-            "ranked_top10": {q: ranked_digest(ranked[q]) for q in sorted({*gs_t, *gs_k})}}  # fmt: skip
+            "ranked_ids": {q: ranked_digest(ranked[q]) for q in sorted({*gs_t, *gs_k})}}  # fmt: skip
 
 
 def ranked_digest(ranked: Sequence[str]) -> str:
-    """A query's ranked top 10 (``url_key`` values, in order) as 16 hex digits of SHA-256: the baseline records the
-    order without listing it."""
-    return hashlib.sha256("\n".join(ranked[:10]).encode()).hexdigest()[:16]
+    """A query's ranked ids (``url_key`` values, in served order, the whole list) as 16 hex digits of SHA-256: the
+    baseline records the order without listing it."""
+    return hashlib.sha256("\n".join(ranked).encode()).hexdigest()[:16]
 
 
 def plan_query_ids(sliced: Mapping[str, Any], n: int = PLAN_QUERIES) -> list[str]:
