@@ -25,7 +25,7 @@ from es.clock import Clock
 from es.ops.copy_cache import CopyCache
 from es.sources.ccnews.locator import LocatorEntry, read
 from es.sources.port import Checkpoint, Discovered, Item, RecordPointer, WorkUnit
-from es_eval import gaterun, golden, recordings, replay, searchruns
+from es_eval import gaterun, golden, recordings, replay, searchruns, writerside
 
 __all__ = ["CachedRecords", "conclude", "measure", "summarize"]
 
@@ -70,10 +70,6 @@ class CachedRecords:
                          extraction_vid=vid, records=pointers)  # fmt: skip
 
 
-_OPT_OUT = (
-    "INSERT INTO policy_config (key, value, changed_by) "
-    "VALUES ('voyage_training_opt_out_at', to_jsonb(%s::text), 'eval-replay')"
-)
 _INGESTED_THROUGH = (
     "INSERT INTO instance_state (key, value) VALUES ('ingested_through', to_jsonb(%s::text)) "
     "ON CONFLICT (key) DO UPDATE SET value = excluded.value"
@@ -85,6 +81,7 @@ async def _ingest(dsn: str, cache: CopyCache, entries: Mapping[str, Sequence[Loc
     from es.ingest.embed import EmbedStage, make_embed_handler  # noqa: PLC0415
     from es.ingest.run import make_ingest_handler  # noqa: PLC0415
     from es.ingest.write import read_outlets  # noqa: PLC0415
+    from es.ops.policy import parse_value, set_policy  # noqa: PLC0415
     from es.registry.hosts import HostMatcher  # noqa: PLC0415
     from es.sources.ccnews.adapter import production_pipeline, unit_of  # noqa: PLC0415
     from es.worker import queue  # noqa: PLC0415
@@ -101,7 +98,9 @@ async def _ingest(dsn: str, cache: CopyCache, entries: Mapping[str, Sequence[Loc
             await s1._space_and_registry(conn, pins, None)
             # The opt-out M1.9's recordings were paid under (I-4: the embed stage reads it before any call), and S1's
             # ingested_through, from which recency measures age (ADR-039).
-            await conn.execute(_OPT_OUT, [opt_out_at])
+            opt_out = parse_value(s1.OPT_OUT_KEY, opt_out_at)
+            why = "the opt-out the CI recordings were paid under (eval/reports/m1.9-ci-recordings.json)"
+            await set_policy(conn, s1.OPT_OUT_KEY, opt_out, actor="eval-replay", reason=why)
             await conn.execute(_INGESTED_THROUGH, [replay.S1_INGESTED_THROUGH])
             outlets = await read_outlets(conn)
             for path in entries:
@@ -375,21 +374,11 @@ async def _filters(pool: Any, client: Any, gate: Any, settings: Any, *, queries:
     return {"requests": 3 * len(queries), "results_checked": checked, "degraded": degraded, "violations": violations}
 
 
-_TEASERS = """
-SELECT count(*) FILTER (WHERE s.teaser_only),
-       count(*) FILTER (WHERE s.teaser_only AND (ts_filter(t.tsv, '{d}') <> ''::tsvector
-                                                 OR ts_filter(t.tsv_head, '{d}') <> ''::tsvector)),
-       count(*) FILTER (WHERE s.teaser_only AND EXISTS (SELECT 1 FROM document_texts x
-                                                        WHERE x.document_id = s.document_id))
-  FROM search_docs s JOIN search_text t USING (document_id)
-"""
-
-
 def _teasers(target: str) -> dict[str, Any]:
     """Teaser-only documents carry no body tokens (§10.12 "Invariants"): no weight-D lexeme in either lexical vector
     and no stored body (Part 04, Q-33)."""
     with psycopg.connect(target, autocommit=True) as conn:
-        row = conn.execute(_TEASERS).fetchone()
+        row = conn.execute(writerside.TEASERS).fetchone()
     if row is None:
         raise RuntimeError("the teaser-only check returned no row")
     teasers, with_tokens, with_body = (int(x) for x in row)
