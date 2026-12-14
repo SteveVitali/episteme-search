@@ -16,11 +16,11 @@
 
 ```
 projectStatus:   IN_PROGRESS              # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M1.10b              # run-time insert (GATE DECISIONS 2026-12-14T20:41:38Z ADR-040 seeding: yes): docs/tickets/30b_M1.10b__eval-replay-month-seeding.md; gate-pending again 2026-12-14T21:44:25Z: the eviction term meets a new fact (unused entries outlive 7 + 1 days; RETURN PASS); land before 2027-01-01T00:00Z; then M2.1
+nextTicket:      M1.10b              # re-runs from the amended contract (decompose-spec mode=extend on GATE DECISIONS 2026-12-14T21:56:59Z, "CI deletes last month's copies"): docs/tickets/30b_M1.10b__eval-replay-month-seeding.md; land before 2027-01-01T00:00Z; then M2.1
 lastCompleted:   GATE-G1             # SKIPPED-BY-OPERATOR 2026-12-14T20:41:38Z (open: D-M1.4-1, D-M1.10-1, D-M1.9-6); M1.10a done 2026-12-14 (PR #35)
 blockedOn:                          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
-returnPass:      HUMAN-H5, M1.10, GATE-G1, M1.10b  # comma-separated ticket ids only
+returnPass:      HUMAN-H5, M1.10, GATE-G1  # comma-separated ticket ids only
 manifest:        docs/tickets/00_MANIFEST.md
 canonicalSpec:   docs/episteme-search-spec.md
 memoryRoot:      docs/build
@@ -34,7 +34,7 @@ autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-14T21:56:59Z
+updatedAt:       2026-12-14T22:10:57Z
 ```
 
 ## OPEN FINDINGS
@@ -215,6 +215,8 @@ updatedAt:       2026-12-14T21:56:59Z
 |---|---|---|---|
 | M1.10b | deliverable 4's eviction term, second question (stop-and-ask; before 2027-01-01T00:00Z, the landing deadline) | read `docs/build/runs/M1.10b.md` § "Attempt 2", "The question", and answer in your own words: (1) count 30 days of unused-entry life, with a monthly recorder check of the cache list before each horizon (recommended; the horizons become 2027-02-07 for December, 2027-03-10 for January and 2027-04-07 for February, replacing AC-1's and AC-6's dates); (2) keep 7 + 1 days as the contract wrote it (not recommended: entries here already outlive it); (3) a `main`-only job with `actions: write` deletes the previous month's entries (a contract amendment first); or (4) drop seeding | answer in chat or GATE DECISIONS, then re-run `drive-build.sh --ledger docs/build/LEDGER.md --yolo` (M1.10b starts again from its contract, with the term you choose) |
 
+- 2026-12-14T22:10:57Z — M1.10b answered and its contract amended: the operator's answer (GATE DECISIONS 2026-12-14T21:56:59Z, "CI deletes last month's copies") is applied to `docs/tickets/30b_M1.10b__eval-replay-month-seeding.md` through decompose-spec mode=extend (manifest § Plan extensions, the 2026-12-14 M1.10b amendment line). A job on `main` alone holding `actions: write` deletes earlier months' `eval-replay` entries, and the horizon counts that deletion's timing, not GitHub's eviction. The M1.10b row above is closed. M1.10b re-runs from the amended contract (nextTicket), landing before 2027-01-01T00:00Z. `returnPass` reads HUMAN-H5, M1.10, GATE-G1.
+
 ## PHASE LOG — Round 1
 
 <!-- The LAST region and the only append target: new entries go at EOF; a new round opens
@@ -320,3 +322,4 @@ updatedAt:       2026-12-14T21:56:59Z
 - 2026-12-14T21:38:06Z — repair — gate answers: M1.10b deliverable 4 ("Keep 7 as a standing rule") and a standing ext:merge-in-order pre-authorization (GATE DECISIONS 2026-12-14T21:38:06Z); next → M1.10b (re-run from its contract) · returnPass: HUMAN-H5, M1.10, GATE-G1 · harness: claude-code/claude-opus-5-5/orchestrator
 - 2026-12-14T21:44:25Z — M1.10b gate-pending — no branch (`build/m1.10b-eval-replay-month-seeding` created at 2026-12-14T21:40:02Z and deleted with no commit) · no PR · base: chain tip build/m1.10a-eval-replay-resumable-materialization @ cbdc95f · re-run on the answer of 2026-12-14T21:38:06Z, stopped before any code: the eviction term meets a new fact (orchestrate-build §4; the contract's deliverable 4) · the repository's `/actions/caches` list (read 2026-12-14T21:40Z–21:41:57Z) holds 24 of its 43 entries unaccessed for more than 7 days; the oldest, last accessed 2026-12-03T07:12:29Z, has gone 11 d 14 h unused; 2.58 of 10 GB; retention setting still 7 · deliverable 8 re-read: no recorded retention date covers the CI cache · question with four answers (30 days with a monthly recorder check, recommended; keep 7 + 1; a deleting `main`-only job; drop seeding) in `docs/build/runs/M1.10b.md` § Attempt 2 (agent-drafted sha256 6d1e7fc42708) · **Verify:** baseline 101 passed (locally-green); sources re-read as cited in the run ledger · **Deferrals:** none opened or closed · **Deviations:** none · chainTip → build/m1.10a-eval-replay-resumable-materialization (unchanged) · next → M1.10b (returnPass: HUMAN-H5, M1.10, GATE-G1, M1.10b) · ci: n/a (no PR) · layer: none · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-14T21:56:59Z — repair — gate answer: M1.10b deliverable 4 attempt 2, "CI deletes last month's copies" (GATE DECISIONS 2026-12-14T21:56:59Z); the contract is amended next (decompose-spec mode=extend), then M1.10b re-runs · returnPass: HUMAN-H5, M1.10, GATE-G1, M1.10b · harness: claude-code/claude-opus-5-5/orchestrator
+- 2026-12-14T22:10:57Z — M1.10b amended — no branch · no PR · base: chain tip build/m1.10a-eval-replay-resumable-materialization @ 28aa9f9 · on the operator's decision (GATE DECISIONS 2026-12-14T21:56:59Z, M1.10b deliverable 4 attempt 2, "CI deletes last month's copies (Recommended)"), through decompose-spec mode=extend scoped to the one contract, amended in place before any code (id, sequence, branch unchanged); manifest chain row updated and a Plan extensions line added · scope change: horizon = next month's start + 7-day window + 1-day deletion cadence + 2-day margin (Dec 2027-01-11, Jan 2027-02-11, Mar 2027-04-11), GitHub's eviction no longer a term (the 21:38:06Z rule kept only as a fallback reading; its stop-and-ask retired); new deliverable 9, a `main`-only job alone holding `actions: write` that deletes earlier months' `eval-replay` entries once `main` holds the current month key or at the seed window's end, and superseded partials, deciding from `main`'s entries only, recomputed every run (failed or skipped deletions retried), late deletions an error; new deliverable 10, the job-level permission pinned by a workflow lint; AC-9 (deletion plan, Dec/Jan/Mar), AC-10 (lint); AC-8 adds the deletion read (December's entries gone before 2027-01-11); stop-and-ask if the deletion API refuses the job's `GITHUB_TOKEN`; 1,600 lines, ≈ 72k of 90k · **Verify:** Phase-4 fresh-context review (1 blocker, 5 should-fix, 4 nits; all applied; manifest § Plan extensions); check-build-memory and public lint clean · **Deferrals:** none opened or closed (AC-8's row is the run's) · **Deviations:** none · chainTip → build/m1.10a-eval-replay-resumable-materialization (unchanged) · next → M1.10b (re-runs from the amended contract) · returnPass: HUMAN-H5, M1.10, GATE-G1 · harness: claude-code/claude-opus-5-5/headless

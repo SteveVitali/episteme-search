@@ -132,7 +132,7 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 30 | `30_M1.10__eval-replay-ci-gate.md` | M1 | ticket | §11.2 M1.10: `eval-replay` CI gate (d) | landing barrier: chain on `main` first (§11.1) · M1 exit report |
 | 30a | `30a_M1.10a__eval-replay-resumable-materialization.md` | M1 | ticket | run-time insert (operator decision 2026-12-14T17:13:04Z, GATE-G1 row 6): `eval-replay`'s materialization on `main` resumable across runs: each run on `main` saves what it verified under a run-unique partial key (also after a failed or timed-out fetch), the next restores the newest partial of the month key by prefix and continues; measured only on a complete, verified slice, else "materializing: k of 1,367"; §4.3's rate, single ranged reads and the `main`-only write kept; the minutes throttle counts a materializing run as not completed (d) | live read on `main` after landing: a DEFERRALS row closed by the GATE-G1 unit |
 | 31 | `31_GATE-G1__search-quality-after-m1.md` | M1 | gate | §11.9 GATE-G1, after M1: rows 1 to 7 quoted verbatim (ρ, known-item MRR@10, Luna vs the Opus reference, Opus retest, two eval-replay passes, canary at M1 exit) | STOP: operator disposition · `readouts/GATE-G1.md` |
-| 30b | `30b_M1.10b__eval-replay-month-seeding.md` | M1 | ticket | run-time insert (operator decision 2026-12-14T20:41:38Z, GATE-G1 "ADR-040 seeding": "Yes, seed from last month (Recommended)"): when the current UTC month has no entry, `main` restores the previous month's newest complete (else newest partial) copy as a seed, inside a 7-day window; every record is verified as a fresh fetch is, and pruned by an allowlist (not in the slice, unverified, expired, or with a 97-day bound before the month's horizon: the next month's start + 7-day window + 7-day eviction + margin); only the missing records are fetched; saves under the current month's keys only, from a computed save decision; §4.3's rate, single ranged reads, the `main`-only write, the 15-minute limit and measure-only-when-complete kept; ADR-042 supersedes ADR-039/040's "at most a month old" in part (d) | landing: before 2027-01-01T00:00Z (before the first January run on `main`) · live read: a DEFERRALS row closed by the first January run on `main` that restores December's copy |
+| 30b | `30b_M1.10b__eval-replay-month-seeding.md` | M1 | ticket | run-time insert (operator decision 2026-12-14T20:41:38Z, GATE-G1 "ADR-040 seeding": "Yes, seed from last month (Recommended)"): when the current UTC month has no entry, `main` restores the previous month's newest complete (else newest partial) copy as a seed, inside a 7-day window; every record is verified as a fresh fetch is, and pruned by an allowlist (not in the slice, unverified, expired, or with a 97-day bound before the month's horizon: the next month's start + 7-day window + 1-day deletion cadence + 2-day margin; amended 2026-12-14 on GATE DECISIONS 2026-12-14T21:56:59Z, replacing the 7-day eviction term); only the missing records are fetched; saves under the current month's keys only, from a computed save decision; on `main` a separate job, alone holding `actions: write` (job level, lint-pinned), deletes earlier months' `eval-replay` entries once the month's complete copy is saved or at the seed window's end, and the month's superseded partials, deciding only from `main`'s entries; §4.3's rate, single ranged reads, the `main`-only write, the 15-minute limit and measure-only-when-complete kept; ADR-042 supersedes ADR-039/040's "at most a month old" in part (d) | landing: before 2027-01-01T00:00Z (before the first January run on `main`) · live read: a DEFERRALS row closed by the first January run on `main` that seeds from December, with December's entries deleted |
 | 32 | `32_M2.1__document-reads-similar-aliases-gs-m.md` | M2 | ticket | §11.2 M2.1 ⊕ M2.2 (merged; manifest Phase-4 adversarial review): EP-02, EP-03, EP-04: document reads, aliases, provenance, similar documents; GS-M; M2 exit (d) | landing barrier: the M1 chain on `main` first (§11.1) · M2 exit report |
 | 33 | `33_M3.1__admission-quotas-metering.md` | M3 | ticket | §11.2 M3.1: Admission, quotas, metering, `rerank_daily` (d) | landing barrier: the M2 chain on `main` first (§11.1) |
 | 34 | `34_M3.2__usage-endpoint-quota-headers-idempotency.md` | M3 | ticket | §11.2 M3.2: EP-15, quota headers, idempotency (d ⊕ M3.1) | — |
@@ -1742,3 +1742,58 @@ Each is also recorded in the named contract, which stops and asks rather than gu
   - clock wording, a horizon-failing fixture and a boundary-equality case, "all of them" in February, "warm only
     if the seed is complete", I-6 versus Q-57's bound, `--month` refused with `--github-output`, and a cut order
     for the size budget.
+- 2026-12-14 · Round 1 · amend `30b_M1.10b__eval-replay-month-seeding.md` (M1.10b; id, sequence, file and branch
+  unchanged) in place, before any code: both attempts stopped before coding, so no executed contract is rewritten. On
+  the operator's decision, ledger GATE DECISIONS 2026-12-14T21:56:59Z (M1.10b, "deliverable 4, attempt 2"): "CI
+  deletes last month's copies (Recommended)". It supersedes for the horizon the 7-day reading of
+  2026-12-14T21:38:06Z ("Keep 7 as a standing rule"). Authored by `decompose-spec mode=extend` scoped to this one
+  contract (Phase 3 contract, Phase 4 fresh-context review). The reason: attempt 2 read 24 of the repository's 43
+  Actions cache entries unused for more than 7 days, the oldest 11 d 14 h (`docs/build/runs/M1.10b.md`). So
+  GitHub's eviction cannot bound how long a seeded entry holds a copy. What changed:
+  - deliverable 4: the horizon of month M is the first instant of M+1 + `SEED_WINDOW` (7 d) + `DELETION_CADENCE`
+    (1 d, the daily schedule; the deletion job is not throttled) + `DELETION_MARGIN` (2 d). December's horizon is
+    2027-01-11, January's 2027-02-11 and March's 2027-04-11. GitHub's eviction is no longer a term. The 21:38:06Z
+    rule survives only as a fallback reading, its stop-and-ask on a longer retention setting is retired, and the
+    ADR states the residual risk of no run on `main`;
+  - deliverable 9 (new): a separate job on `main`. It has `needs` on `eval-replay` and the condition `!cancelled()`,
+    not a pull request, `refs/heads/main`. It holds no cache step and installs nothing, and runs a standard-library
+    module under `ops/ci/`. It lists `eval-replay-` entries and deletes, by a pure plan:
+    - earlier months' entries, once `main` holds the current month key or the seed window has ended (until then it
+      keeps only the previous month's seed-readable entry);
+    - the current month's superseded partials;
+    - late deletions past a horizon, reported as an error.
+
+    Unparseable or future-month keys on `main` fail the job. Only `main`'s entries decide what is kept. The plan is
+    recomputed from the live list on every run, so a failed or skipped deletion is retried. Stop-and-ask if the
+    cache-deletion API cannot be called with the job's `GITHUB_TOKEN`;
+  - deliverable 10 (new): `actions: write` is held at job level by that job alone, with an exact condition, the key
+    passed only through `env`, no `secrets.` or `vars.`, and no `pull_request_target`, `workflow_run` or
+    `workflow_call` trigger. It is pinned by a workflow lint over every workflow, and the ADR states the trust
+    boundary;
+  - the ACs:
+    - AC-1, AC-3 and AC-6 take the new dates;
+    - AC-9 (new): the deletion plan at December, January and March instants, including other refs, a late deletion
+      and a fake transport;
+    - AC-10 (new): the permission lint;
+    - AC-8 adds the deletion read: December's entries gone before 2027-01-11. Its pre-January proxy is the first
+      run on `main` deleting December's superseded partials with the token;
+  - size: 1,600 lines, ≈ 72k of 90k; not split.
+
+  Landing deadline unchanged: before 2027-01-01T00:00Z, ahead of the scheduled run at 04:53 UTC. `nextTicket` stays
+  M1.10b (it re-runs from the amended contract). M1.10b's RETURN PASS row is closed, and `returnPass` reads HUMAN-H5,
+  M1.10, GATE-G1. The chain row's scope is updated to match. Dispatch: headless, Opus 5.5, 1M, effort high.
+
+  Phase-4 review (fresh-context subagent): 1 blocker, 5 should-fix and 4 nits, all applied. Every date was
+  re-computed and found correct.
+  - the plan decided "complete" and "newest" from every ref, so a pull request's planted entry could delete `main`'s
+    seed. Now only `main`'s entries decide (blocker);
+  - "never silent" was narrowed to "visible at the next run on `main`", with the no-run risk stated;
+  - future-month keys are handled;
+  - the untrusted key input is pinned to `env` and validated, the condition is an exact string, and `workflow_call`
+    is forbidden;
+  - this manifest line and the chain row were added;
+  - the size budget rose from 1,400 to 1,600;
+  - the refill timing was corrected to two to three months, and AC-6's March fixture now uses fetch times from
+    2026-12-04;
+  - a landing after the horizon, and AC-8's proxy when nothing is superseded, are covered;
+  - the trust-boundary limit of a same-repository pull request is stated.
