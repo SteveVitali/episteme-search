@@ -16,11 +16,11 @@
 
 ```
 projectStatus:   IN_PROGRESS              # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M1.10a              # inserted before GATE-G1 (GATE DECISIONS 2026-12-14T17:13:04Z): eval-replay materialization resumable on main; then GATE-G1 (readout drafted, agent-drafted sha256 1a7694d481e1; row 6 waits on D-M1.10-1)
-lastCompleted:   M1.10               # eval-replay CI gate (PR #34): local warm run PASS, planted tie-break, filter, GIN fail; M1 exit report
+nextTicket:      GATE-G1             # operator disposition (§11.9); readout drafted (agent-drafted sha256 1a7694d481e1, 53bee95350c5); row 6 now waits on D-M1.10-1 and D-M1.10a-1 (PR #35 on main, then the resumable runs)
+lastCompleted:   M1.10a              # eval-replay materialization resumable on main (PR #35): partial saves, in-step deadline, --work-step; ADR-040
 blockedOn:                          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
-returnPass:      HUMAN-H5, M1.10, GATE-G1  # comma-separated ticket ids only
+returnPass:      HUMAN-H5, M1.10, M1.10a, GATE-G1  # comma-separated ticket ids only
 manifest:        docs/tickets/00_MANIFEST.md
 canonicalSpec:   docs/episteme-search-spec.md
 memoryRoot:      docs/build
@@ -28,13 +28,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m1.10-eval-replay-ci-gate
+chainTip:        build/m1.10a-eval-replay-resumable-materialization
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-14T17:31:31Z
+updatedAt:       2026-12-14T18:24:38Z
 ```
 
 ## OPEN FINDINGS
@@ -184,6 +184,12 @@ updatedAt:       2026-12-14T17:31:31Z
 |---|---|---|---|
 | GATE-G1 | operator disposition (§11.9; BM-GATE-03) | read `docs/build/readouts/GATE-G1.md` and answer its five questions in your own words: (1) whether row 4 stands in for the failed row 3, or Q-80 makes the gate not passable; (2) row 6: the M1.10 row above, then say when the first `eval-replay` on `main` is green; (3) a ruling on D-M1.5-1 (trigger: GATE-G1); (4) HUMAN-H5's confirmation and ticks, and the ticks of H3 item 3 and H20 item 3; (5) for each OPEN M0/M1 deferral owed by a later seam or outside the chain, a re-scope, WONTFIX or a waiver by ADR, or keep the gate shut; then the disposition: PASSED, SKIPPED-BY-OPERATOR, or NOT-PASSABLE with what would pass it; confirm the agent-drafted text by quoting sha256 1a7694d481e1 | answer in chat; the recorder appends your words to GATE DECISIONS and the readout's Signature, then re-run `drive-build.sh --ledger docs/build/LEDGER.md --yolo` (next row M2.1, behind the M1 landing barrier) |
 
+- 2026-12-14T18:24:38Z — M1.10a ran (PR #35). The M1.10 row of the table of 2026-12-12T22:19:21Z stays (D-M1.10-1, its check restated for the resumable job); M1.10a's AC-7 is an operator act after landing, added below. HUMAN-H5 and GATE-G1 are carried unchanged.
+
+| ticket | gates | what the operator must do | re-run line |
+|---|---|---|---|
+| M1.10a | AC-7, D-M1.10a-1 (operator act: landing; then the recorder's dispatches; before GATE-G1 row 6) | land PR #35 on `main` with the merge tool (after the chain's docs-only commits of `build/m1.10-eval-replay-ci-gate`); then the scheduled `eval-replay` (04:53 UTC) and the recorder's dispatches on `main` (GATE DECISIONS 2026-12-14T16:53:10Z Q2 and 17:13:04Z; only when no `eval-replay` run on `main` is queued or in progress, none above 1,800 minutes in the UTC month) accumulate the slice; a question for you, raised in GATE-G1's readout: whether a new month's key may be seeded from the previous month's copy (ADR-040, Consequences; the local throttle reading was about one record a minute) | when a run on `main` shows a partial save and a later run restores it and grows, or one run completes the slice, the recorder reads them and closes D-M1.10a-1; D-M1.10-1 closes on the first run on `main` that measures the complete slice (`eval-replay: PASS`) |
+
 ## PHASE LOG — Round 1
 
 <!-- The LAST region and the only append target: new entries go at EOF; a new round opens
@@ -278,3 +284,4 @@ updatedAt:       2026-12-14T17:31:31Z
 - 2026-12-12T22:45:29Z — GATE-G1 note — read after the readout's draft: PR #34 merged to `main` by the operator's account at 2026-12-12T22:41:04Z (`origin/main` @ 2f6f877; `ci` push run 49035735865 in progress); no `eval-replay` run on `main` yet and `ES_CCNEWS_CONTACT_URL` still unset, so row 6 and D-M1.10-1 stay owed; appended to the readout as a second agent-drafted block (sha256 53bee95350c5) · the digest's "chain descends from it: NO" is the merge-commit landing pattern of every prior digest (external-state: chain-merged through M1.10), not a new block · operator digest written (2026-12-12T22:44:39Z) · next → GATE-G1 (operator disposition) · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-14T17:31:31Z — M1.10a inserted — no branch · no PR · base: chain tip build/m1.10-eval-replay-ci-gate @ 86be172 · on the operator's decision (GATE DECISIONS 2026-12-14T17:13:04Z, GATE-G1 row 6, "Insert a fix ticket (Recommended)") and the dispatch leave of 2026-12-14T16:53:10Z (Q2), through decompose-spec mode=extend scoped to the two 2026-12-14 inserts: `30a_M1.10a__eval-replay-resumable-materialization.md` (Sequence 30a, after M1.10, before GATE-G1), chain row under Round 1 and a Plan extensions line; scope: each run on `main` saves what it verified under a run-unique partial key (also after a failed or timed-out fetch), restores the newest partial of the month key, measures only a complete verified slice (else "materializing: k of 1,367"), §4.3's rate and the `main`-only write kept, the throttle's `--work-step`; AC-7 (live partial save and continuing restore on `main`) is a DEFERRALS row the GATE-G1 unit closes; 1,000 lines, ≈ 50k of 90k · **Verify:** Phase-4 fresh-context review (2 blockers, 11 should-fix, 8 nits across both inserts; applied but two kept, manifest § Plan extensions); check-build-memory exit 0 · **Deferrals:** none opened or closed · **Deviations:** none · chainTip → build/m1.10-eval-replay-ci-gate (unchanged) · next → M1.10a (returnPass unchanged: HUMAN-H5, M1.10, GATE-G1) · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-14T17:31:31Z — M3.4a inserted — no branch · no PR · base: chain tip @ 86be172 · on the operator's decision (GATE DECISIONS 2026-12-14T16:53:10Z, Q3, "Re-scope to a later ticket (Recommended)"), through the same decompose-spec mode=extend run: `36a_M3.4a__re-enqueue-dead-embed-backlog.md` (Sequence 36a, after M3.4, before M3.5), chain row under Round 1 and a Plan extensions line; scope (D-M1.5-1): a stage-bound `embed_stall` gives a new `embed` job to a document that needs a vector whose newest surviving holder is `dead` or purged, per-batch non-counting budget and opt-out precheck, `_STALE` ages by the newest holder (§3.5.1); placed after M3.4 by dependency (the budget reader and configuration), no unstarted ticket owning the embed sweep; D-M1.5-1's closing seam is GATE-G2; 900 lines, ≈ 50k of 90k · **Verify:** the same Phase-4 review; check-build-memory exit 0 · **Deferrals:** D-M1.5-1 re-scoped by an appended note (owner M3.4a, seam GATE-G2), still OPEN; none opened or closed · **Deviations:** none · chainTip unchanged · next → M1.10a (unchanged by this insert) · harness: claude-code/claude-opus-5-5/headless
+- 2026-12-14 — M1.10a done — branch build/m1.10a-eval-replay-resumable-materialization · PR #35 · base build/m1.10-eval-replay-ci-gate @ c415221 · eval-replay's materialization accumulates across runs on main: `es-eval replay status` (cached, unexpired, digest-verified count), `replay materialize` fetches only the missing records under a 10-min in-step deadline binding inside a retry chain (throttle-stopped runs exit 0), partial saves under `<month key>-partial-<run id>-<attempt>` (`always()`, `grew == 'true'`), month-key save only when complete, measure only when complete, atomic `CopyCache.put`, `minutes.py --work-step` (nightly unchanged), no cancel-in-progress on main; ADR-040 (ADR-039 superseded in part) · **Verify:** unit 135 (×4) + 227; `make test` 3,014 passed (EP-01 contract example the only failure, pre-existing, OPEN FINDINGS OSS.1); canary 7; lint clean; live local: 3 of 4 missing records fetched against the archive, stopped at the deadline, exit 0; measure PASS 160.4 s on the full cache, refusal on the partial; fresh-context review (0 blockers, 3 should-fix, all applied) · **Deferrals:** opened D-M1.10a-1 (AC-7, live on main after landing); D-M1.10-1 check restated (note), still OPEN · **Deviations:** none from the design; two additive files outside Touched (locator `verify_member`, known_item `client_from_env(**options)`) · finding: about one record a minute under the throttle locally, so a month may not complete inside the 1,800-minute throttle (ADR-040; GATE-G1 reads the first runs on main and raises month seeding) · chainTip → build/m1.10a-eval-replay-resumable-materialization · next → GATE-G1 (returnPass: HUMAN-H5, M1.10, M1.10a, GATE-G1) · ci: pass #35@02c297a (test 49357586661; images 49357586558; eval-replay 49357586704) · layer: engineered · harness: claude-code/claude-opus-5-5/headless
