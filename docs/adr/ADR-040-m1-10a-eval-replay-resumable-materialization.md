@@ -127,3 +127,5 @@ row 6) that the fetch be made resumable so that "scheduled and dispatched runs a
 - The operator rules on month seeding.
 - M3.8 extends this job with the Ask replay (it inherits these decisions).
 - §10.12's materialize limit, the cache key tuple or §4.3's rate or backoff changes.
+
+Superseded by ADR-042 (2026-12-14) in part, M1.10b: §2's last sentence ("a copy is at most a month old"); the Consequences "The month boundary", "The month-seeding option" and "Actions cache use" (a new month seeds from the previous month's copy, and a `main`-only job deletes earlier months' entries); and the Alternative "Deleting old partial entries".

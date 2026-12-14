@@ -14,7 +14,7 @@ import yaml
 from tests.support.pins import REPO_ROOT
 
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
-WORKFLOW_FILES = sorted(p.name for p in WORKFLOWS.glob("*.yml"))
+WORKFLOW_FILES = sorted(p.name for p in WORKFLOWS.iterdir() if p.suffix in (".yml", ".yaml"))
 
 
 @cache
@@ -325,7 +325,7 @@ def test_eval_replay_materialization_is_the_only_network_step_and_reaches_the_ar
     cache_steps = [
         s for s in work if str(s.get("uses", "")).startswith(("actions/cache/save@", "actions/cache/restore@"))
     ]
-    assert len(cache_steps) == 3 and all(s["with"]["path"] == path for s in cache_steps)
+    assert len(cache_steps) == 4 and all(s["with"]["path"] == path for s in cache_steps)  # two restores, two saves
     # The archive host is the client's pin (Part 04 §4.3), not a workflow literal.
     from es.sources.ccnews.client import CCNEWS_HOST
 
@@ -353,16 +353,17 @@ def test_eval_replay_restores_the_month_key_then_its_newest_partial_and_decides_
                              "COMPLETE": "${{ steps.status.outputs.complete }}"}  # fmt: skip
     assert "replay decide" in decide["run"] and '--complete "$COMPLETE"' in decide["run"]
     assert '--github-output "$GITHUB_OUTPUT"' in decide["run"]  # evaluation code reads no variable itself
-    assert "cache-matched-key" not in (WORKFLOWS / "eval-replay.yml").read_text(encoding="utf-8")
+    # ADR-042 narrows this pin: `cache-matched-key` is read only by the seed restore's condition and the prune step.
+    assert "cache-matched-key" not in str(decide) and "cache-matched-key" not in str(by["Save decision"])
     names = [s.get("name") for s in work]
     assert names.index("Restore the materialized slice") < names.index("Slice status") < names.index("Decide")
     assert names.index("Decide") < names.index("Materialize the slice (network)")
 
 
 def test_eval_replay_saves_only_on_main_a_run_unique_partial_after_any_fetch_and_the_month_key_when_complete() -> None:
-    """ADR-040: every save is gated on `main`; the partial save runs after a failed or timed-out fetch (`always()`),
-    only when the copy grew (a string output) and is incomplete, under a key unique to the run; the month-key save
-    needs a complete, verified slice and no exact hit."""
+    """ADR-040, as ADR-042 computes it: every save is gated on `main` and runs after a failed or timed-out fetch
+    (`always()`); the partial save under a key unique to the run, the month-key save under the month key; which one
+    (if any) is the `Save decision` step's `save` (unit-tested in `replay.save_decision`)."""
     by = _by_name(_replay_steps())
     saves = [s for s in _replay_steps() if str(s.get("uses", "")).startswith("actions/cache/save@")]
     assert len(saves) == 2
@@ -374,19 +375,17 @@ def test_eval_replay_saves_only_on_main_a_run_unique_partial_after_any_fetch_and
     assert '--since "$RESTORED"' in after["run"] and after["env"] == {"RESTORED": "${{ steps.status.outputs.have }}"}
     assert "--summary" in after["run"] and "--annotate" in after["run"]
     partial = by["Save the partial slice (main only)"]
-    cond = _flat(partial["if"])
-    assert cond.startswith("always() && ")
-    assert "steps.after.outputs.grew == 'true'" in cond and "steps.after.outputs.complete == 'false'" in cond
+    assert _flat(partial["if"]) == "always() && steps.save.outputs.save == 'partial' && github.ref == 'refs/heads/main'"
     assert (
         partial["with"]["key"] == "${{ steps.key.outputs.key }}-partial-${{ github.run_id }}-${{ github.run_attempt }}"
     )
     month = by["Save the materialized slice (main only)"]
-    cond = _flat(month["if"])
+    assert _flat(month["if"]) == "always() && steps.save.outputs.save == 'month' && github.ref == 'refs/heads/main'"
     assert month["with"]["key"] == "${{ steps.key.outputs.key }}"
-    assert "steps.restore.outputs.cache-hit != 'true'" in cond and COMPLETE in cond
     names = [s.get("name") for s in _replay_steps()]
-    order = ["Materialize the slice (network)", "Slice status after the fetch", "Save the partial slice (main only)",
-             "Save the materialized slice (main only)", "Test database", MEASURE_STEP]  # fmt: skip
+    order = ["Materialize the slice (network)", "Slice status after the fetch", "Save decision",
+             "Save the partial slice (main only)", "Save the materialized slice (main only)", "Test database",
+             MEASURE_STEP]  # fmt: skip
     assert [n for n in names if n in order] == order
 
 
@@ -416,6 +415,125 @@ def test_eval_replay_never_cancels_on_main_and_its_throttle_counts_only_a_measur
     assert MEASURE_STEP in _by_name(_replay_steps())
     nightly = next(s for s in steps(load("nightly.yml"), "minutes") if s.get("id") == "report")
     assert "--work-step" not in nightly["run"]  # nightly's throttle is unchanged
+
+
+# ---- eval-replay.yml: the month seed and the deletion job (M1.10b, ADR-042) ------------------------------------------
+
+SEED_STEP = "Restore last month's copy as a seed (main only)"
+PRUNE_STEP = "Prune the copy (main only)"
+CLEANUP = "cache-cleanup"
+CLEANUP_IF = "${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}"
+CHECKOUT = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+
+
+def test_eval_replay_seeds_a_new_month_only_on_main_inside_the_window_after_a_current_month_miss() -> None:
+    """AC-5: the seed restore is a separate restore of `seed_key` (exact, then its newest partial), on `main` only,
+    inside the window, when the current-month restore matched nothing; the prune runs after both restores and before
+    the status, and is the only other reader of `cache-matched-key`; `decide` reads the current-month `cache-hit`."""
+    from es_eval import replay
+
+    work = _replay_steps()
+    by = _by_name(work)
+    names = [s.get("name") for s in work]
+    key = by["Cache key"]
+    assert key["id"] == "key"
+    assert key["run"].strip() == (
+        'PYTHONPATH=.:eval uv run --no-sync python -m es_eval replay key --github-output "$GITHUB_OUTPUT"'
+    )
+    assert "echo" not in key["run"]  # the command writes every output itself, `key` once
+    assert load("eval-replay.yml")["jobs"]["eval-replay"]["outputs"] == {"key": "${{ steps.key.outputs.key }}"}
+    seed = by[SEED_STEP]
+    assert seed["id"] == "seed" and seed["uses"].startswith("actions/cache/restore@")
+    assert seed["with"]["key"] == "${{ steps.key.outputs.seed_key }}"
+    assert seed["with"]["restore-keys"] == "${{ steps.key.outputs.seed_key }}" + replay.PARTIAL_SEPARATOR
+    assert _flat(seed["if"]) == (
+        "github.event_name != 'pull_request' && github.ref == 'refs/heads/main' "
+        "&& steps.key.outputs.seed_allowed == 'true' && steps.restore.outputs.cache-matched-key == ''"
+    )
+    prune = by[PRUNE_STEP]
+    assert prune["id"] == "prune"
+    assert _flat(prune["if"]) == "github.event_name != 'pull_request' && github.ref == 'refs/heads/main'"
+    assert prune["env"] == {"HORIZON": "${{ steps.key.outputs.horizon }}",
+                            "CURRENT_MATCHED": "${{ steps.restore.outputs.cache-matched-key }}",
+                            "SEED_MATCHED": "${{ steps.seed.outputs.cache-matched-key }}"}  # fmt: skip
+    assert "es_eval replay prune" in prune["run"] and '--github-output "$GITHUB_OUTPUT"' in prune["run"]
+    assert "${{" not in prune["run"]  # the matched keys and the horizon arrive through `env` only
+    order = ["Cache key", "Restore the materialized slice", SEED_STEP, PRUNE_STEP, "Slice status", "Decide"]
+    assert [n for n in names if n in order] == order
+    readers = [s.get("name") for s in work if "cache-matched-key" in str(s)]
+    assert readers == [SEED_STEP, PRUNE_STEP]
+    assert by["Decide"]["env"]["CACHE_HIT"] == "${{ steps.restore.outputs.cache-hit }}"
+    assert "steps.seed" not in str(by["Decide"]) and "steps.seed" not in str(by["Save decision"])
+    assert "seed_key" not in str([s for s in work if str(s.get("uses", "")).startswith("actions/cache/save@")])
+    for step in work:
+        if str(step.get("uses", "")).startswith("actions/cache/save@"):
+            assert step["with"]["key"].startswith("${{ steps.key.outputs.key }}"), step
+    save = by["Save decision"]
+    assert save["id"] == "save" and _flat(save["if"]).startswith("always() && ")
+    assert "es_eval replay save-decision" in save["run"] and '--github-output "$GITHUB_OUTPUT"' in save["run"]
+    assert save["env"]["CACHE_HIT"] == "${{ steps.restore.outputs.cache-hit }}"
+    assert save["env"]["SEEDED"] == "${{ steps.prune.outputs.seeded }}"
+    for job_id, job in load("eval-replay.yml")["jobs"].items():  # only the eval-replay job touches the Actions cache
+        if job_id != "eval-replay":
+            assert not any("actions/cache" in str(s.get("uses", "")) for s in job["steps"]), job_id
+
+
+def _job_permissions(workflow: dict[str, Any]) -> dict[str, Any]:
+    return {job_id: job.get("permissions") for job_id, job in workflow["jobs"].items()}
+
+
+@pytest.mark.parametrize("name", WORKFLOW_FILES)
+def test_only_the_cache_cleanup_job_holds_a_write_permission(name: str) -> None:
+    """AC-10 (I-8): every workflow's own permissions are read-only maps; no job widens them, except `cache-cleanup`
+    of eval-replay.yml, which holds exactly `actions: write` and `contents: read`; no trigger hands a pull request's
+    code a write token or another workflow's context."""
+    workflow = load(name)
+    top = workflow["permissions"]
+    assert isinstance(top, dict) and all(level == "read" for level in top.values()), top
+    if name == "eval-replay.yml":
+        assert top == {"contents": "read", "actions": "read"}
+    on = triggers(workflow)
+    assert not {"pull_request_target", "workflow_run", "workflow_call"} & set(on), name
+    for job_id, permissions in _job_permissions(workflow).items():
+        if permissions is None:
+            continue
+        if (name, job_id) == ("eval-replay.yml", CLEANUP):
+            assert permissions == {"actions": "write", "contents": "read"}
+            continue
+        assert isinstance(permissions, dict), (name, job_id, permissions)  # never `write-all` or `read-all`
+        for scope, level in permissions.items():
+            assert level in ("read", "none") and (level == "none" or top.get(scope) == "read"), (name, job_id, scope)
+    writers = [
+        (name, j) for j, p in _job_permissions(workflow).items() if isinstance(p, dict) and "write" in p.values()
+    ]
+    assert writers == ([("eval-replay.yml", CLEANUP)] if name == "eval-replay.yml" else [])
+
+
+def test_the_cache_cleanup_job_runs_only_on_main_installs_nothing_and_reads_its_key_through_env() -> None:
+    """AC-10: one exact condition (no pull request reaches the job), after `eval-replay`; the pinned checkout without
+    credentials; one `run` of the standard-library module on the runner's Python; the untrusted key only in `env`;
+    no secret and no variable."""
+    workflow = load("eval-replay.yml")
+    job = workflow["jobs"][CLEANUP]
+    assert job["if"] == CLEANUP_IF
+    assert job["needs"] == ["minutes", "eval-replay"] and job["timeout-minutes"] <= 5
+    text = yaml.safe_dump(job)
+    assert "secrets." not in text and "vars." not in text
+    uses = [s for s in job["steps"] if "uses" in s]
+    assert len(uses) == 1 and uses[0]["uses"] == CHECKOUT and uses[0]["with"] == {"persist-credentials": False}
+    runs = [s for s in job["steps"] if "run" in s]
+    assert len(runs) == 1 and len(job["steps"]) == 2
+    step = runs[0]
+    assert step["run"].strip() == 'python3 ops/ci/eval_replay_cache.py --repo "$GITHUB_REPOSITORY"'
+    assert "${{" not in step["run"]
+    assert not re.search(r"\b(uv|pip|make)\b", step["run"])
+    assert step["env"] == {"GITHUB_TOKEN": "${{ github.token }}",
+                           "EVAL_REPLAY_KEY": "${{ needs.eval-replay.outputs.key }}"}  # fmt: skip
+    raw = (WORKFLOWS / "eval-replay.yml").read_text(encoding="utf-8")
+    assert raw.count("needs.eval-replay.outputs.key") == 1  # only in that `env`
+    code = [line for line in raw.splitlines() if not line.lstrip().startswith("#")]
+    assert sum(line.strip() == "actions: write" for line in code) == 1  # the job's own, nowhere else
+    assert Path(REPO_ROOT, "ops/ci/eval_replay_cache.py").is_file()
 
 
 def test_worksheet_check_is_a_test_step() -> None:

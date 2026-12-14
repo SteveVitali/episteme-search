@@ -15,6 +15,15 @@
 #   and saved under the month key, only when it is complete and verified. A run stopped by throttling or by its
 #   in-step deadline reports "not run, materializing: k of N" and does not count as completed for the throttle
 #   (--work-step), so the next scheduled run continues.
+# - Seeded across months on `main` (M1.10b, ADR-042): when the current UTC month has no entry, inside its first 7 days
+#   (the seed window) `main` restores the previous month's copy (its month key, else its newest partial). A prune keeps
+#   only the slice's verified records whose 97-day bound is at or after the month's horizon (the next month's start +
+#   the 7-day window + 1 day of deletion cadence + 2 days of margin), so only what is missing is fetched; saves go to the
+#   current month's keys only. Pull requests never seed.
+# - The job `cache-cleanup` (main only) is the one job holding `actions: write`, at job level: it deletes earlier
+#   months' `eval-replay-` entries once the month's copy is saved or the seed window ends, and the month's superseded
+#   partials (ops/ci/eval_replay_cache.py, standard library, the runner's Python, the workflow's own GITHUB_TOKEN), so
+#   no Actions cache entry outlives the horizon its records were admitted against. A late deletion fails the job.
 name: eval-replay
 
 on:
@@ -74,6 +83,8 @@ jobs:
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.minutes.outputs.run == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    outputs:
+      key: ${{ steps.key.outputs.key }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -89,9 +100,11 @@ jobs:
           cache-python: true
       - name: uv sync --locked
         run: make sync
+      # One clock reading: `key` (the month key), `seed_key` (the previous month's), `seed_allowed` and `horizon`
+      # (ADR-042). The steps below read them and never recompute the month.
       - name: Cache key
         id: key
-        run: echo "key=$(PYTHONPATH=.:eval uv run --no-sync python -m es_eval replay key)" >> "$GITHUB_OUTPUT"
+        run: PYTHONPATH=.:eval uv run --no-sync python -m es_eval replay key --github-output "$GITHUB_OUTPUT"
       # `key` is the month key; after an exact miss the cache also prefix-matches `restore-keys`, the month key's
       # partial copies, newest first. `cache-hit` is true only on an exact match (ADR-040).
       - name: Restore the materialized slice
@@ -101,6 +114,31 @@ jobs:
           path: ${{ runner.temp }}/xdg-cache/episteme-search/eval-replay
           key: ${{ steps.key.outputs.key }}
           restore-keys: ${{ steps.key.outputs.key }}-partial-
+      # The seed restore (ADR-042): on `main` only, inside the seed window, when the current month matched nothing:
+      # the previous month key exactly, else its newest partial. Its `cache-hit` is never read.
+      - name: Restore last month's copy as a seed (main only)
+        id: seed
+        if: >-
+          github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+          && steps.key.outputs.seed_allowed == 'true' && steps.restore.outputs.cache-matched-key == ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/xdg-cache/episteme-search/eval-replay
+          key: ${{ steps.key.outputs.seed_key }}
+          restore-keys: ${{ steps.key.outputs.seed_key }}-partial-
+      # The admission rule (ADR-042), on every run on `main`: an allowlist of the slice's verified records whose
+      # 97-day bound is at or after the month's horizon; everything else in the copy cache is deleted.
+      - name: Prune the copy (main only)
+        id: prune
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          HORIZON: ${{ steps.key.outputs.horizon }}
+          CURRENT_MATCHED: ${{ steps.restore.outputs.cache-matched-key }}
+          SEED_MATCHED: ${{ steps.seed.outputs.cache-matched-key }}
+        run: >-
+          PYTHONPATH=.:eval uv run --no-sync python -m es_eval replay prune --horizon "$HORIZON"
+          --current-matched-key "$CURRENT_MATCHED" --seed-matched-key "$SEED_MATCHED" --github-output "$GITHUB_OUTPUT"
+          --summary "$GITHUB_STEP_SUMMARY"
       - name: Slice status
         id: status
         run: >-
@@ -136,18 +174,31 @@ jobs:
         run: >-
           PYTHONPATH=.:eval uv run --no-sync python -m es_eval replay status --since "$RESTORED"
           --github-output "$GITHUB_OUTPUT" --annotate --summary "$GITHUB_STEP_SUMMARY"
+      # The save rule is computed (ADR-042), not written as conditions here: `save` is month, partial or none.
+      - name: Save decision
+        id: save
+        if: always() && steps.status.outcome == 'success'
+        env:
+          CACHE_HIT: ${{ steps.restore.outputs.cache-hit }}
+          SEEDED: ${{ steps.prune.outputs.seeded }}
+          STATUS_COMPLETE: ${{ steps.status.outputs.complete }}
+          STATUS_HAVE: ${{ steps.status.outputs.have }}
+          AFTER_COMPLETE: ${{ steps.after.outputs.complete }}
+          AFTER_GREW: ${{ steps.after.outputs.grew }}
+          AFTER_HAVE: ${{ steps.after.outputs.have }}
+        run: >-
+          PYTHONPATH=.:eval uv run --no-sync python -m es_eval replay save-decision --event "$GITHUB_EVENT_NAME"
+          --ref "$GITHUB_REF" --cache-hit "$CACHE_HIT" --seeded "$SEEDED" --status-complete "$STATUS_COMPLETE"
+          --status-have "$STATUS_HAVE" --after-complete "$AFTER_COMPLETE" --after-grew "$AFTER_GREW"
+          --after-have "$AFTER_HAVE" --github-output "$GITHUB_OUTPUT"
       - name: Save the partial slice (main only)
-        if: >-
-          always() && github.ref == 'refs/heads/main' && steps.after.outputs.complete == 'false'
-          && steps.after.outputs.grew == 'true'
+        if: always() && steps.save.outputs.save == 'partial' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/xdg-cache/episteme-search/eval-replay
           key: ${{ steps.key.outputs.key }}-partial-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Save the materialized slice (main only)
-        if: >-
-          always() && github.ref == 'refs/heads/main' && steps.restore.outputs.cache-hit != 'true'
-          && (steps.status.outputs.complete == 'true' || steps.after.outputs.complete == 'true')
+        if: always() && steps.save.outputs.save == 'month' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/xdg-cache/episteme-search/eval-replay
@@ -164,3 +215,25 @@ jobs:
           && (steps.status.outputs.complete == 'true' || steps.after.outputs.complete == 'true')
         timeout-minutes: 12
         run: make eval-replay-measure
+
+  # The one job holding a write permission (ADR-042): `actions: write`, at job level, on `main` only (a pull request
+  # never reaches it). It installs nothing, restores no cache and runs only the standard-library module with the
+  # runner's Python; the `eval-replay` job's `key` reaches it only through `env` and is checked against the key grammar.
+  cache-cleanup:
+    name: cache-cleanup
+    needs: [minutes, eval-replay]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Delete superseded eval-replay cache entries
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EVAL_REPLAY_KEY: ${{ needs.eval-replay.outputs.key }}
+        run: python3 ops/ci/eval_replay_cache.py --repo "$GITHUB_REPOSITORY"

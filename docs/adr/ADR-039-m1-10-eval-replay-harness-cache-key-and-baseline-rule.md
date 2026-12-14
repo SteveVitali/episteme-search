@@ -126,3 +126,5 @@ filter and suppression invariants run when rerank scores exist only for the reco
   local ones.
 
 Superseded by ADR-040 (2026-12-14) in part, M1.10a: §2 (the job's network step is now `es-eval replay materialize`, resumable; the `network` test stays the local full check) and §4 (the cold rule also reads the slice's completeness; `main` saves partial copies under run-unique keys); the cache key (§3) and the `main`-only write stand.
+
+Superseded by ADR-042 (2026-12-14) in part, M1.10b: §3's docstring claim that a copy is "at most a month old" (a copy under a month key is now at most about 97 days old, never past its bound; the key tuple is unchanged), and the Consequence that a new UTC month leaves pull requests cold until `main` runs (a seeded month is warm after its first run on `main` if the seed is still complete after the prune).
