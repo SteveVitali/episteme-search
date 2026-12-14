@@ -775,3 +775,367 @@ def test_put_writes_through_a_temporary_file_and_a_rename(monkeypatch: pytest.Mo
     assert [t for _s, t in renamed] == ["abc.bin", "abc.json"]  # the data before the record
     assert all(s.startswith(".abc.") and s.endswith(".tmp") for s, _t in renamed)
     assert cache.get("abc") == b"data"
+
+
+# ---- M1.10b (ADR-042): a new UTC month seeded from the previous month's copy, tier 1 with no network ----------------
+# The month arithmetic, the window, the horizon and the key grammar have one definition (ops/ci/eval_replay_cache.py),
+# shared with the deletion job. Every instant below is synthetic.
+
+from ops.ci import eval_replay_cache as cache_months  # noqa: E402 -- grouped with the tests that read it
+
+
+def _at(text: str) -> datetime:
+    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+def test_the_key_step_writes_the_month_pair_the_window_and_the_horizon_from_one_clock_reading(
+    tmp_path: Any, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """AC-1: the committed slice's key, its previous month's key, the window and the horizon, each written once, as
+    strings; `--month` still prints that month's key and is refused with `--github-output`."""
+    from es_eval import cli
+
+    sliced = json.loads(recordings.SLICE.read_text(encoding="utf-8"))
+    cases = [("2027-01-01T00:00:00Z", "2027-01", "2026-12", "true", "2027-02-11T00:00:00Z"),
+             ("2027-01-07T23:59:59Z", "2027-01", "2026-12", "true", "2027-02-11T00:00:00Z"),
+             ("2027-01-08T00:00:00Z", "2027-01", "2026-12", "false", "2027-02-11T00:00:00Z"),
+             ("2027-01-31T23:59:59Z", "2027-01", "2026-12", "false", "2027-02-11T00:00:00Z"),
+             ("2026-12-14T00:00:00Z", "2026-12", "2026-11", "false", "2027-01-11T00:00:00Z"),
+             ("2027-03-01T04:53:00Z", "2027-03", "2027-02", "true", "2027-04-11T00:00:00Z")]  # fmt: skip
+    for n, (instant, month, previous, allowed, horizon) in enumerate(cases):
+        out = tmp_path / f"out-{n}"
+        assert cli.main(["replay", "key", "--github-output", str(out)], clock=FakeClock(_at(instant))) == 0
+        printed = capsys.readouterr().out.strip()
+        lines = out.read_text(encoding="utf-8").splitlines()
+        assert [line.split("=", 1)[0] for line in lines] == ["key", "seed_key", "seed_allowed", "horizon"]
+        values = dict(line.split("=", 1) for line in lines)
+        assert printed == values["key"] and values["key"].endswith(f"-{month}")
+        assert values["key"].startswith(f"eval-replay-{sliced['manifest_sha256'][:16]}-")
+        assert values["seed_key"] == values["key"].removesuffix(month) + previous
+        assert (values["seed_allowed"], values["horizon"]) == (allowed, horizon)
+    assert cli.main(["replay", "key", "--month", "2026-11"], clock=FakeClock(_at("2027-01-01T00:00:00Z"))) == 0
+    assert capsys.readouterr().out.strip().endswith("-2026-11")
+    with pytest.raises(SystemExit, match="refused"):
+        cli.main(["replay", "key", "--month", "2026-11", "--github-output", str(tmp_path / "x")])
+    assert not (tmp_path / "x").exists()
+
+
+def test_the_month_window_horizon_and_key_grammar_have_one_definition() -> None:
+    """AC-1 (deliverable 1): replay.py imports the standard-library module the deletion job runs, and keeps no copy."""
+    assert Path(cache_months.__file__).resolve() == REPO_ROOT / "ops" / "ci" / "eval_replay_cache.py"
+    assert vars(replay)["cache_months"] is cache_months and replay.PARTIAL_SEPARATOR is cache_months.PARTIAL_SEPARATOR
+    assert replay.cache_key("ab" * 32, "trafilatura-2.0.0/default-v1", "2026-12") == cache_months.month_key(
+        "ab" * 32, "trafilatura-2.0.0/default-v1", "2026-12"
+    )
+    source = (REPO_ROOT / "eval" / "es_eval" / "replay.py").read_text(encoding="utf-8")
+    for definition in ("timedelta(days=7)", "SEED_WINDOW =", "DELETION_", "eval-replay-{", r"\d{4}-\d{2}"):
+        assert definition not in source, definition
+
+
+_CANDIDATES = ("current_exact", "current_partials", "previous_exact", "previous_partials")
+
+
+@pytest.mark.parametrize(
+    ("event", "ref"),
+    [
+        ("schedule", "refs/heads/main"),
+        ("workflow_dispatch", "refs/heads/main"),
+        ("pull_request", "refs/pull/7/merge"),
+        ("workflow_dispatch", "refs/heads/feature"),
+    ],
+)
+def test_the_restore_order_over_every_combination(event: str, ref: str) -> None:
+    """AC-2: the current month always wins over a seed; the previous complete copy over its partial; a seed only on
+    `main`, inside the window."""
+    on_main = event != "pull_request" and ref == "refs/heads/main"
+    for allowed, *flags in itertools.product((True, False), *[(True, False)] * 4):
+        have = dict(zip(_CANDIDATES, flags, strict=True))
+        got = replay.restore_choice(event=event, ref=ref, seed_allowed=allowed, **have)
+        if have["current_exact"]:
+            want: str | None = "current"
+        elif have["current_partials"]:
+            want = "current-partial"
+        elif not (on_main and allowed):
+            want = None
+        elif have["previous_exact"]:
+            want = "seed"
+        else:
+            want = "seed-partial" if have["previous_partials"] else None
+        assert got == want, (allowed, have)
+
+
+def test_a_december_entry_left_by_a_failed_deletion_is_never_restored_after_the_window() -> None:
+    """AC-2: on 2027-01-20 the window is closed, so December's month key is not a seed whatever the list holds."""
+    late = _at("2027-01-20T04:53:00Z")
+    assert not cache_months.seed_allowed(late)
+    assert replay.restore_choice(event="schedule", ref="refs/heads/main", seed_allowed=cache_months.seed_allowed(late),
+                                 current_exact=False, current_partials=False, previous_exact=True,
+                                 previous_partials=True) is None  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("event", "ref"),
+    [
+        ("schedule", "refs/heads/main"),
+        ("workflow_dispatch", "refs/heads/main"),
+        ("pull_request", "refs/pull/7/merge"),
+        ("schedule", "refs/heads/feature"),
+    ],
+)
+def test_decide_and_the_save_decision_over_every_combination(event: str, ref: str) -> None:
+    """AC-4: (event, ref, current exact hit, seeded, complete, grew, have), ADR-040's cases included."""
+    on_main = event != "pull_request" and ref == "refs/heads/main"
+    for hit, seeded, complete, grew, have in itertools.product((True, False), (True, False), (True, False),
+                                                               (True, False), (0, 5)):  # fmt: skip
+        save = replay.save_decision(event=event, ref=ref, cache_hit=hit, seeded=seeded, complete=complete, grew=grew,
+                                    have=have)  # fmt: skip
+        action = replay.decide(event, ref, hit, complete)
+        if not on_main:
+            assert save == "none" and action in {"measure", "cold"}  # a pull request never fetches or saves
+            assert (action == "measure") == (hit and complete)
+            continue
+        assert action == ("measure" if complete else "materialize")
+        if complete:
+            assert save == ("none" if hit else "month")
+        else:
+            assert save == ("partial" if grew or (seeded and have > 0) else "none")
+    main = {"event": "schedule", "ref": "refs/heads/main"}
+    assert replay.save_decision(**main, cache_hit=False, seeded=True, complete=True, grew=False, have=4) == "month"
+    assert replay.decide("schedule", "refs/heads/main", False, True) == "measure"  # a complete seed measures
+    assert replay.save_decision(**main, cache_hit=False, seeded=True, complete=False, grew=False, have=3) == "partial"
+    assert replay.save_decision(**main, cache_hit=False, seeded=True, complete=False, grew=False, have=0) == "none"
+    assert replay.save_decision(**main, cache_hit=False, seeded=False, complete=False, grew=False, have=3) == "none"
+
+
+def test_the_save_decision_step_reads_the_latest_status(tmp_path: Any) -> None:
+    """AC-4: the status after the fetch when the fetch ran, else the first status; `grew` only from the fetch."""
+    from es_eval import cli
+
+    out = tmp_path / "out"
+    base = ["replay", "save-decision", "--event", "schedule", "--ref", "refs/heads/main", "--cache-hit", "",
+            "--github-output", str(out)]  # fmt: skip
+    assert cli.main([*base, "--seeded", "true", "--status-complete", "true", "--status-have", "4"]) == 0
+    assert cli.main([*base, "--seeded", "true", "--status-complete", "false", "--status-have", "2",
+                     "--after-complete", "false", "--after-grew", "false", "--after-have", "2"]) == 0  # fmt: skip
+    assert cli.main([*base, "--seeded", "", "--status-complete", "false", "--status-have", "2",
+                     "--after-complete", "true", "--after-grew", "true", "--after-have", "4"]) == 0  # fmt: skip
+    assert cli.main([*base, "--seeded", "", "--status-complete", "false", "--status-have", "2"]) == 0
+    pr = ["replay", "save-decision", "--event", "pull_request", "--ref", "refs/pull/7/merge", "--github-output",
+          str(out), "--status-complete", "true", "--status-have", "4"]  # fmt: skip
+    assert cli.main(pr) == 0
+    assert out.read_text(encoding="utf-8") == "save=month\nsave=partial\nsave=month\nsave=none\nsave=none\n"
+
+
+def _put_at(directory: Path, when: str, key: str, data: bytes) -> None:
+    CopyCache(directory, FakeClock(_at(when))).put(key, data)
+
+
+JANUARY = "2027-01-05T04:53:00Z"
+JANUARY_HORIZON = cache_months.horizon("2027-01")
+
+
+def test_the_prune_keeps_verified_slice_records_whose_bound_meets_the_horizon(tmp_path: Any) -> None:
+    """AC-3: a December record and one whose bound equals January's horizon are kept, one bound a day earlier is
+    deleted; no kept fetch time changes; the status then counts only the kept records."""
+    data, entries = _fixture_entries()
+    directory = tmp_path / "c"
+    _put_at(directory, "2026-12-14T19:00:00Z", entries[0].key, _member(data, entries[0]))
+    _put_at(directory, "2026-11-06T00:00:00Z", entries[1].key, _member(data, entries[1]))  # bound 2027-02-11T00:00Z
+    _put_at(directory, "2026-11-05T00:00:00Z", entries[2].key, _member(data, entries[2]))  # bound 2027-02-10T00:00Z
+    assert _at("2027-02-11T00:00:00Z") == JANUARY_HORIZON
+    cache = CopyCache(directory, FakeClock(_at(JANUARY)))
+    before = {e.key: cache.entry(e.key) for e in entries[:2]}
+    result = replay.prune(cache, entries, JANUARY_HORIZON)
+    assert result.kept == 2 and {f"{entries[2].key}.bin", f"{entries[2].key}.json"} <= set(result.removed)
+    assert {e.key: cache.entry(e.key) for e in entries[:2]} == before  # fetch times unchanged
+    status = replay.slice_status(cache, entries)
+    assert status.have == 2 and status.missing == (entries[2], entries[3])  # what the materialize step fetches
+    assert sorted(p.name for p in directory.iterdir()) == sorted(
+        ["CACHEDIR.TAG", *(f"{e.key}{s}" for e in entries[:2] for s in (".bin", ".json"))]
+    )
+
+
+@pytest.mark.parametrize(
+    "defect", ["not-in-slice", "sha256", "digest", "torn", "expired", "tmp", "orphan-bin", "dir", "no-bin", "odd-json"]
+)
+def test_the_prune_is_an_allowlist(tmp_path: Any, defect: str) -> None:
+    """AC-3: a stray record, a SHA-256 or manifest-digest mismatch, torn metadata, an expired record, a planted
+    temporary file, an orphan `.bin` and a directory are each deleted; `CACHEDIR.TAG` and the good record stay."""
+    data, entries = _fixture_entries()
+    directory = tmp_path / "c"
+    _put_at(directory, "2026-12-20T00:00:00Z", entries[0].key, _member(data, entries[0]))
+    bad = entries[3]
+    if defect == "not-in-slice":
+        _put_at(directory, "2026-12-20T00:00:00Z", "stray-record", b"third-party text")
+    elif defect == "sha256":
+        _put_at(directory, "2026-12-20T00:00:00Z", bad.key, _member(data, bad))
+        (directory / f"{bad.key}.bin").write_bytes(_member(data, entries[2]))
+    elif defect == "digest":
+        _put_at(directory, "2026-12-20T00:00:00Z", bad.key, _member(data, entries[2]))  # not the manifest's payload
+    elif defect == "torn":
+        _put_at(directory, "2026-12-20T00:00:00Z", bad.key, _member(data, bad))
+        (directory / f"{bad.key}.json").write_text('{"fetched_at": "2026-12', encoding="utf-8")
+    elif defect == "expired":
+        _put_at(directory, "2026-09-20T00:00:00Z", bad.key, _member(data, bad))  # 107 days old in January
+    elif defect == "tmp":
+        (directory / f".{bad.key}.bin.0badc0de.tmp").write_bytes(b"x")
+    elif defect == "orphan-bin":
+        (directory / "orphan.bin").write_bytes(b"third-party text")
+    elif defect == "no-bin":  # a record whose `.bin` is missing
+        _put_at(directory, "2026-12-20T00:00:00Z", bad.key, _member(data, bad))
+        (directory / f"{bad.key}.bin").unlink()
+    elif defect == "odd-json":  # a name the copy cache refuses as a key: `purge` raises, the allowlist removes it
+        (directory / "Stray.json").write_text('{"fetched_at": "2026-12-20T00:00:00+00:00"}', encoding="utf-8")
+    else:
+        (directory / "nested").mkdir()
+        (directory / "nested" / "copy.bin").write_bytes(b"third-party text")
+    cache = CopyCache(directory, FakeClock(_at(JANUARY)))
+    result = replay.prune(cache, entries, JANUARY_HORIZON)
+    assert result.kept == 1 and result.removed
+    assert sorted(p.name for p in directory.iterdir()) == sorted(
+        ["CACHEDIR.TAG", f"{entries[0].key}.bin", f"{entries[0].key}.json"]
+    )
+    assert replay.slice_status(cache, entries).missing == tuple(entries[1:])
+
+
+def test_the_prune_step_writes_seeded_and_the_restored_key(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from es_eval import cli
+
+    data, entries = _fixture_entries()
+    monkeypatch.setattr(replay, "_flat_entries", lambda: entries)
+    _put_at(tmp_path / "c", "2026-12-20T00:00:00Z", entries[0].key, _member(data, entries[0]))
+    dec = "eval-replay-4c42117c5ab8117b-trafilatura-2.0.0-default-v1-2026-12"
+    out, summary = tmp_path / "out", tmp_path / "summary"
+    common = ["replay", "prune", "--cache", str(tmp_path / "c"), "--horizon", "2027-02-11T00:00:00Z",
+              "--github-output", str(out), "--summary", str(summary)]  # fmt: skip
+    clock = FakeClock(_at("2027-01-01T04:53:00Z"))
+    assert cli.main([*common, "--current-matched-key", "", "--seed-matched-key", dec], clock=clock) == 0
+    assert cli.main([*common, "--current-matched-key", dec.replace("2026-12", "2027-01")], clock=clock) == 0
+    assert cli.main(common, clock=clock) == 0
+    jan = dec.replace("2026-12", "2027-01")
+    assert out.read_text(encoding="utf-8").splitlines() == [
+        "seeded=true", f"restored_from={dec}", "seeded=false", f"restored_from={jan}", "seeded=false", "restored_from="
+    ]  # fmt: skip
+    text = capsys.readouterr().out
+    assert f"::notice title=eval-replay::seeded from {dec}; the prune kept 1 slice records" in text
+    assert summary.read_text(encoding="utf-8").count("eval-replay: ") == 3
+    with pytest.raises(SystemExit, match="not an eval-replay key"):
+        cli.main([*common, "--seed-matched-key", "setup-uv-x"], clock=clock)
+
+
+# ---- AC-6: the month boundary, offline ------------------------------------------------------------------------------
+
+_SLICE_MANIFEST = "4c42117c5ab8117b" + "0" * 48
+_SLICE_VID = "trafilatura-2.0.0/default-v1"
+
+
+def _entry(key: str, created: str, ident: int) -> cache_months.CacheEntry:
+    return cache_months.CacheEntry(ident, key, cache_months.MAIN, _at(created))
+
+
+def _ranges(entries: Sequence[LocatorEntry]) -> list[str]:
+    return [f"bytes={e.offset}-{e.offset + e.length - 1}" for e in entries]
+
+
+def _a_run_on_main(
+    tmp_path: Any, now: str, entries: list[LocatorEntry], archive: Archive, *, previous_exact: bool,
+    previous_partials: bool, deadline_s: float = 10_000.0,
+) -> dict[str, Any]:  # fmt: skip
+    """One scheduled run on `main` with nothing of the current month: keys, restore choice, prune, status, fetch,
+    status, save decision (the directory holds what the seed restore restored)."""
+    clock = FakeClock(_at(now))
+    outputs = replay.key_outputs(_SLICE_MANIFEST, _SLICE_VID, clock.now())
+    choice = replay.restore_choice(event="schedule", ref="refs/heads/main", seed_allowed=outputs["seed_allowed"] ==
+                                   "true", current_exact=False, current_partials=False, previous_exact=previous_exact,
+                                   previous_partials=previous_partials)  # fmt: skip
+    cache = CopyCache(tmp_path / "c", clock)
+    pruned = replay.prune(cache, entries, _at(outputs["horizon"]))
+    status = replay.slice_status(cache, entries)
+    action = replay.decide("schedule", "refs/heads/main", False, status.complete)  # the seed's hit is never read
+    deadline = replay.Deadline(deadline_s, archive.now)
+    fetched = replay.fetch_missing(archive.client(deadline), cache, status.missing, deadline,
+                                   sleep=deadline_sleeper_spy(archive, deadline), rng=_seeded())  # fmt: skip
+    after = replay.slice_status(cache, entries)
+    save = replay.save_decision(event="schedule", ref="refs/heads/main", cache_hit=False, seeded=choice is not None,
+                                complete=after.complete, grew=after.have > status.have, have=after.have)  # fmt: skip
+    return {"outputs": outputs, "choice": choice, "pruned": pruned, "status": status, "action": action,
+            "fetched": fetched, "after": after, "save": save, "cache": cache}  # fmt: skip
+
+
+def test_january_seeds_from_december_fetches_only_what_is_missing_and_deletes_december(tmp_path: Any) -> None:
+    """AC-6, January: December's partial copy (one record torn, one absent) seeds January's first run; the fetch asks
+    exactly for the pruned and absent records, one after another; the save goes to January's keys only, and the
+    deletion plan then deletes every December entry in the same run."""
+    data, entries = _fixture_entries()
+    directory = tmp_path / "c"
+    _put_at(directory, "2026-12-14T19:00:00Z", entries[0].key, _member(data, entries[0]))
+    _put_at(directory, "2026-12-20T04:53:00Z", entries[1].key, _member(data, entries[1]))
+    _put_at(directory, "2026-12-21T04:53:00Z", entries[2].key, _member(data, entries[2]))
+    (directory / f"{entries[2].key}.json").write_text('{"fetched_at": "2026-12', encoding="utf-8")  # torn
+    december = [_entry(replay.cache_key(_SLICE_MANIFEST, _SLICE_VID, "2026-12") + f"-partial-{n}-1",
+                       f"2026-12-{14 + n}T19:00:00Z", n) for n in (1, 2, 3)]  # fmt: skip
+    archive = Archive(data)
+    run = _a_run_on_main(tmp_path, "2027-01-01T04:53:00Z", entries, archive, previous_exact=False,
+                         previous_partials=True)  # fmt: skip
+    outputs = run["outputs"]
+    assert outputs["key"].endswith("-2027-01") and outputs["seed_key"].endswith("-2026-12")
+    assert run["choice"] == "seed-partial" and run["pruned"].kept == 2
+    assert run["status"].missing == (entries[2], entries[3]) and run["action"] == "materialize"
+    assert [r for _t, r in archive.requests] == _ranges(entries[2:])  # only the pruned and absent records
+    times = [t for t, _r in archive.requests]
+    assert all(b - a >= 1 / 3 - 1e-6 for a, b in itertools.pairwise(times))  # sequential, at §4.3's rate
+    assert run["after"].complete and run["save"] == "month"  # complete: measured, saved under January's month key
+    saved = _entry(outputs["key"], "2027-01-01T05:15:00Z", 10)
+    assert saved.key.endswith("-2027-01") and "-2026-12" not in saved.key
+    plan = cache_months.plan([*december, saved], _at("2027-01-01T05:20:00Z"), outputs["key"])
+    assert {d.entry.key for d in plan.deletions} == {e.key for e in december} and not plan.failed
+
+
+def test_a_january_run_that_stays_incomplete_saves_a_partial_and_december_s_seed_waits_for_the_window(
+    tmp_path: Any,
+) -> None:
+    """AC-6, January: throttled at its deadline, the seeded run saves a January partial and is not measured; the plan
+    keeps December's seed-readable entry until 2027-01-08T00:00:00Z and deletes it on the first run at or after it."""
+    data, entries = _fixture_entries()
+    _put_at(tmp_path / "c", "2026-12-14T19:00:00Z", entries[0].key, _member(data, entries[0]))
+    december = [_entry(replay.cache_key(_SLICE_MANIFEST, _SLICE_VID, "2026-12") + f"-partial-{n}-1",
+                       f"2026-12-{14 + n}T19:00:00Z", n) for n in (1, 2)]  # fmt: skip
+    archive = Archive(data, [206] + [503] * 1000)
+    run = _a_run_on_main(tmp_path, "2027-01-01T04:53:00Z", entries, archive, previous_exact=False,
+                         previous_partials=True, deadline_s=30.0)  # fmt: skip
+    assert run["fetched"].stopped == "deadline" and run["after"].have == 2 and not run["after"].complete
+    assert run["save"] == "partial"  # not measured: the measure needs a complete slice
+    partial = _entry(run["outputs"]["key"] + "-partial-777-1", "2027-01-01T05:15:00Z", 10)
+    listed = [*december, partial]
+    kept = cache_months.plan(listed, _at("2027-01-01T05:20:00Z"), run["outputs"]["key"])
+    assert {d.entry.key for d in kept.deletions} == {december[0].key}  # the older December partial only
+    at_window = cache_months.plan(listed, _at("2027-01-08T00:00:00Z"), run["outputs"]["key"])
+    assert {d.entry.key for d in at_window.deletions} == {e.key for e in december} and not at_window.failed
+
+
+def test_march_drops_every_december_fetched_record_refetches_the_slice_and_reports_january_late(tmp_path: Any) -> None:
+    """AC-6, March: a February copy of December-fetched records (on or after 2026-12-04T00:00Z, the earliest a
+    February copy can hold) seeds March; March's horizon drops all of them; the fetch asks for the whole slice; the
+    plan deletes January's entries, late."""
+    data, entries = _fixture_entries()
+    for n, entry in enumerate(entries):
+        _put_at(tmp_path / "c", f"2026-12-{4 + n:02d}T00:00:00Z", entry.key, _member(data, entry))
+    february_horizon = cache_months.horizon("2027-02")
+    feb_check = replay.prune(CopyCache(tmp_path / "c", FakeClock(_at("2027-02-20T04:53:00Z"))), entries,
+                             february_horizon)  # fmt: skip
+    assert feb_check.kept == len(entries)  # a February copy could hold them all
+    archive = Archive(data)
+    run = _a_run_on_main(tmp_path, "2027-03-01T04:53:00Z", entries, archive, previous_exact=True,
+                         previous_partials=False)  # fmt: skip
+    assert run["outputs"]["horizon"] == "2027-04-11T00:00:00Z" and run["choice"] == "seed"
+    assert run["pruned"].kept == 0 and run["status"].missing == tuple(entries)
+    assert [r for _t, r in archive.requests] == _ranges(entries)
+    assert run["save"] == "month" and run["outputs"]["key"].endswith("-2027-03")
+    listed = [_entry(replay.cache_key(_SLICE_MANIFEST, _SLICE_VID, "2027-01"), "2027-01-01T05:15:00Z", 1),
+              _entry(replay.cache_key(_SLICE_MANIFEST, _SLICE_VID, "2027-02"), "2027-02-01T05:15:00Z", 2),
+              _entry(run["outputs"]["key"], "2027-03-01T05:15:00Z", 3)]  # fmt: skip
+    plan = cache_months.plan(listed, _at("2027-03-01T05:20:00Z"), run["outputs"]["key"])
+    assert {d.entry.key for d in plan.deletions} == {listed[0].key, listed[1].key}
+    assert {d.entry.key for d in plan.late} == {listed[0].key} and plan.failed

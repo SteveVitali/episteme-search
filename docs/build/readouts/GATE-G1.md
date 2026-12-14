@@ -175,3 +175,45 @@ reading above was drafted.** PR #34 (M1.10) was merged to `main` by the operator
 2026-12-12T22:45:10Z, and `gh variable list` still returns no repository variable (`ES_CCNEWS_CONTACT_URL` unset). Of
 question 2, the landing is done; the variable and the first green run on `main` remain (D-M1.10-1 OPEN).
 <!-- agent-drafted:end -->
+
+<!-- agent-drafted:begin sha256=a3c85a5f989ef74009092a11923c6ea96d2dcd7658f13c6faabbf0f0fca7c702 -->
+**Addendum 2 (agent-drafted by the orchestrator, claude-code/claude-opus-5-5/headless, 2026-12-14T18:49:26Z): facts read since
+addendum 1.** The operator answered questions 1, 2, 3 and 5 (GATE DECISIONS 2026-12-14T16:53:10Z) and decided row 6's
+path (17:13:04Z). Q1: row 4 stands in for the failed row 3. Q2: the recorder set `ES_CCNEWS_CONTACT_URL`
+(2026-12-14T16:54:03Z) and dispatched `eval-replay` on `main` (run 49340756689); it failed on the archive's 503
+SlowDown, as did the two scheduled runs before it (on the unset variable). Q3: D-M1.5-1 is re-scoped to M3.4a
+(GATE-G2). Q5: the recorder wrote ADR-041 (2026-12-14T18:49:26Z), which waives 16 rows for GATE-G1 and re-scopes each to
+its closing gate (each row carries a dated note). The 17:13:04Z decision inserted M1.10a, which ran (PR #35, open,
+base `main`, ci pass @ aa0a8da). Read at 2026-12-14T18:49:26Z: PR #35 is unmerged (`origin/main` @ 2f6f877); no `eval-replay`
+run on `main` since 49340756689; no `nightly` since the variable was set (next scheduled 04:23 UTC). OPEN rows
+scoped to M0/M1 that still hold this gate shut: D-M1.4-1 (the first green `nightly`), D-M1.10-1 and D-M1.10a-1
+(row 6: PR #35 landed, then runs on `main` that accumulate and complete the slice), and D-M1.9-6 (question 4:
+HUMAN-H5's confirmation and ticks; the H3 and H20 item-3 ticks also remain). Still owed in the operator's own words:
+question 4, ADR-040's month-seeding question (whether a new month's key may be seeded from the previous month's copy),
+the gate's disposition, and the confirmation of the agent-drafted hashes (1a7694d481e1, 53bee95350c5 and this
+block's).
+<!-- agent-drafted:end -->
+
+<!-- agent-drafted:begin sha256=9bab524ac765f3302f7b6c5a6e9cd0a9b53336faf3b9ffc1826392ccc6bc3b0c -->
+**Addendum 3 (agent-drafted by the orchestrator, claude-code/claude-opus-5-5/headless, 2026-12-14T20:30:39Z): row 6, read on
+`main` after PR #35 landed.** PR #35 (M1.10a) was merged to `main` by the operator's account at 2026-12-14T18:47:09Z
+(`origin/main` @ eab1509). Under the leave of GATE DECISIONS 2026-12-14T16:53:10Z (Q2) and 17:13:04Z, the recorder
+dispatched `eval-replay` on `main` eight times, one at a time (none queued or in progress at each dispatch). Every
+run concluded success; each fetch stopped at its in-step deadline and saved a run-unique partial key that the next
+run restored. Slice after each run (of 1,367): 49365268859 15; 49367707586 310; 49370379866 496; 49372997194 531;
+49375672665 534; 49377800780 560; 49380370942 745; 49382974552 768 (20:30:11Z). The growth per run varied from 3 to
+295 records (the archive's 503 SlowDown). D-M1.10a-1 is DONE: its two-run check is met by the first two runs. D-M1.10-1
+stays OPEN: the slice is incomplete, so no measure has run. The minutes report of the last run reads 1,261 Linux job
+minutes this month against the 1,800 throttle; a run costs about 12 minutes. 599 records remain: about 3 more runs at the best rate seen (295 per run), about 20 at the
+median (about 30). The month key changes at 2027-01-01T00:00Z, and a new month's key starts from nothing unless
+ADR-040's seeding question is answered yes. Row 6 then reads the first run whose slice is complete and whose
+measure logs `eval-replay: PASS` with identical passes. The scheduled run (04:53 UTC daily) and further recorder
+dispatches under the same leave continue the accumulation.
+<!-- agent-drafted:end -->
+
+**Disposition (operator, 2026-12-14T20:41:38Z): SKIPPED-BY-OPERATOR.** The operator's words, verbatim: "Skip G1 now" (chat, 2026-12-14T20:41:38Z),
+answering whether GATE-G1 should hold until it can pass, be skipped now, or be recorded not passable. Open at the
+skip: D-M1.4-1 (the first green `nightly`), D-M1.10-1 (row 6: slice 768 of 1,367 on `main`), D-M1.9-6 (question 4:
+"Not yet, I'll do it later"). ADR-040's seeding question: "Yes, seed from last month (Recommended)" → insert M1.10b.
+The skip confirms none of the agent-drafted blocks above (1a7694d481e1, 53bee95350c5, a3c85a5f989e, 9bab524ac765).
+GATE-G1 stays on `returnPass` and is re-presented once those rows close.

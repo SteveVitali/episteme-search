@@ -12,6 +12,11 @@
   (:class:`Deadline`), exiting 0 with ``materializing: k of N`` when throttling or the deadline stopped it; the workflow
   saves each run's progress under a run-unique partial key and restores the newest one. Only a complete, verified
   slice is measured (``run`` refuses anything else).
+- **Seeded across months on ``main``** (M1.10b, ADR-042): when the current UTC month has no entry, ``main`` restores the
+  previous month's copy inside the seed window (:func:`restore_choice`); ``prune`` (:func:`prune`) then keeps only the
+  slice's verified records whose 97-day bound is at or after the month's horizon, so the fetch adds only what is
+  missing; :func:`save_decision` saves under the current month's keys only. The months, the window, the horizon and
+  the key grammar have one definition, ``ops/ci/eval_replay_cache.py``, which the deletion job on ``main`` shares.
 - **Measure** (``run``; egress blocked by the socket guard of §11.4.3, installed for the whole process): a fresh
   evaluation database (S1's window, registry and space, ``es_eval.s1.create``), the product's ingest over the cached
   records (S3 to S4 in process, P1 to P6) and its embed stage on FakeVoyage in strict replay of the committed
@@ -31,11 +36,12 @@ import hashlib
 import json
 import random
 import re
+import shutil
 import time
 import zlib
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -51,6 +57,7 @@ from es.sources.ccnews.client import CcNewsClient, TokenBucket, UpstreamUnavaila
 from es.sources.ccnews.locator import LocatorEntry, read, verify_member
 from es.sources.ccnews.reader import ReadInterruptedError, read_record
 from es_eval import golden, metrics, recordings, searchruns
+from ops.ci import eval_replay_cache as cache_months
 
 __all__ = [
     "BASELINE",
@@ -61,6 +68,7 @@ __all__ = [
     "DeadlineBucket",
     "DeadlineReachedError",
     "FetchResult",
+    "Pruned",
     "SliceStatus",
     "cache_key",
     "compare",
@@ -71,7 +79,10 @@ __all__ = [
     "filter_violations",
     "invariant_failures",
     "plan_shape",
+    "prune",
     "ranked_digest",
+    "restore_choice",
+    "save_decision",
     "slice_entries",
     "slice_status",
 ]
@@ -87,8 +98,9 @@ GS_K = REPO / "eval" / "golden" / "gs-k.jsonl"
 DATABASE = "es_eval_replay"
 CACHE_NAME = "eval-replay"  # the copy cache's directory under the user cache (CI: the runner's, restored by key)
 # The partial copies on `main` (ADR-040): `<month key>-partial-<run id>-<run attempt>`, restored by the prefix
-# `<month key>-partial-`, so a partial copy never crosses the (manifest hash, extraction_vid, UTC month) tuple.
-PARTIAL_SEPARATOR = "-partial-"
+# `<month key>-partial-`, so a partial copy never crosses the (manifest hash, extraction_vid, UTC month) tuple. The key
+# grammar is the deletion job's too (ADR-042): one definition, in ops/ci/eval_replay_cache.py.
+PARTIAL_SEPARATOR = cache_months.PARTIAL_SEPARATOR
 # §10.12 "Materialize": the step's own 15-minute limit is the workflow's `timeout-minutes` (the hard stop). The step
 # stops itself earlier: no request or backoff sleep starts past the deadline, which leaves the slowest request the
 # client can make (connect 30 s, write 30 s, then the response and two body reads at up to 60 s each) and the
@@ -131,16 +143,16 @@ def slice_entries(sliced: Mapping[str, Any], rows: Iterable[Mapping[str, Any]]) 
 
 def cache_key(manifest_sha256: str, extraction_vid: str, month: str) -> str:
     """The Actions cache key of the materialized slice (§10.12 "Materialize"): one per manifest, extractor and UTC
-    month, so a cached copy is at most a month old and a new extractor or manifest never reads an old copy."""
-    if not re.fullmatch(r"\d{4}-\d{2}", month):
-        raise ValueError(f"month {month!r} is YYYY-MM")
-    vid = re.sub(r"[^A-Za-z0-9.]+", "-", extraction_vid).strip("-")
-    return f"eval-replay-{manifest_sha256[:16]}-{vid}-{month}"
+    month, so a new extractor or manifest never reads an old copy. Since ADR-042 a month's entry may hold copies seeded
+    from the previous month, so a copy under a month key is at most about 97 days old, never past its own bound (the
+    prune's horizon), no longer "at most a month old"."""
+    return cache_months.month_key(manifest_sha256, extraction_vid, month)
 
 
 def decide(event: str, ref: str, cache_hit: bool, complete: bool) -> str:
-    """What the job does (ADR-039 §4, ADR-040). ``cache_hit`` is the restore's exact match on the month key (never a
-    prefix match on a partial copy); ``complete`` is :func:`slice_status` over what was restored.
+    """What the job does (ADR-039 §4, ADR-040). ``cache_hit`` is the current-month restore's exact match on the month
+    key (never a prefix match on a partial copy, and never the seed restore's hit on the previous month's key, ADR-042);
+    ``complete`` is :func:`slice_status` over what was restored (and pruned).
 
     - A pull request, or any ref but ``main``: ``measure`` only on an exact hit with a complete slice; otherwise
       ``cold``, which reports "not run, cold cache" (it never fetches and never writes a cache).
@@ -150,6 +162,56 @@ def decide(event: str, ref: str, cache_hit: bool, complete: bool) -> str:
     if event == "pull_request" or ref != "refs/heads/main":
         return "measure" if cache_hit and complete else "cold"
     return "measure" if complete else "materialize"
+
+
+def _on_main(event: str, ref: str) -> bool:
+    return event != "pull_request" and ref == cache_months.MAIN
+
+
+def restore_choice(
+    *,
+    event: str,
+    ref: str,
+    seed_allowed: bool,
+    current_exact: bool,
+    current_partials: bool,
+    previous_exact: bool,
+    previous_partials: bool,
+) -> str | None:
+    """Which copy the job restores (ADR-040 §2, ADR-042), the first match in order: the current month key exactly
+    (``current``), the current month's newest partial (``current-partial``); then, on ``main`` only, inside the seed
+    window and only when the current month matched nothing, the previous month key exactly (``seed``), else the
+    previous month's newest partial (``seed-partial``). None: nothing restored. The workflow mirrors it: the
+    current-month restore, then a separate seed restore whose condition is ``main``, ``seed_allowed`` and an empty
+    ``cache-matched-key`` of the first."""
+    if current_exact:
+        return "current"
+    if current_partials:
+        return "current-partial"
+    if not (_on_main(event, ref) and seed_allowed):
+        return None
+    if previous_exact:
+        return "seed"
+    if previous_partials:
+        return "seed-partial"
+    return None
+
+
+def save_decision(*, event: str, ref: str, cache_hit: bool, seeded: bool, complete: bool, grew: bool, have: int) -> str:
+    """What the job saves (ADR-040 §1 and §4, ADR-042): ``month``, ``partial`` or ``none``, always under the current
+    month's keys and only on ``main``. ``cache_hit`` is the current-month restore's exact hit; ``complete``, ``grew``
+    and ``have`` are the latest status (after the fetch when it ran).
+
+    - ``month``: the copy is complete and verified and the current month key was not an exact hit (a complete seed is
+      saved under the current month key in the run that restored it).
+    - ``partial``: the copy is incomplete and either grew this run, or the run seeded and the pruned copy holds a record
+      (so the first seeded run gives the month an entry of its own).
+    - ``none``: anything else, and always off ``main``."""
+    if not _on_main(event, ref):
+        return "none"
+    if complete:
+        return "none" if cache_hit else "month"
+    return "partial" if grew or (seeded and have > 0) else "none"
 
 
 # ---- the resumable materialization (M1.10a, ADR-040) -----------------------------------------------------------------
@@ -191,6 +253,46 @@ def slice_status(cache: CopyCache, entries: Sequence[LocatorEntry]) -> SliceStat
     """Count the slice's verified records (REQ-D3-22); "complete" means every one verifies."""
     missing = tuple(e for e in entries if not record_verified(cache, e))
     return SliceStatus(len(entries) - len(missing), len(entries), missing)
+
+
+_CACHEDIR_TAG = "CACHEDIR.TAG"
+
+
+@dataclass(frozen=True)
+class Pruned:
+    """``kept``: the slice records the prune kept; ``removed``: every name it deleted from the directory."""
+
+    kept: int
+    removed: tuple[str, ...]
+
+
+def prune(cache: CopyCache, entries: Sequence[LocatorEntry], horizon: datetime) -> Pruned:
+    """The admission rule on ``main`` (ADR-042), an allowlist in two stages: ``CopyCache.purge`` (expired records, data
+    without a readable record, writes stopped before their rename), then every name in the cache directory is deleted
+    except ``CACHEDIR.TAG`` and the ``.bin``/``.json`` pairs of the records kept. A record is kept only if it is in the
+    slice, verifies (:func:`record_verified`: unexpired, its bytes match its SHA-256 and the manifest's digest) and its
+    97-day bound (its fetch time plus the cache's ``max_age``, the ``expired`` test) is at or after ``horizon``. No
+    kept record's fetch time changes; a removed record counts as missing and is fetched again."""
+    try:
+        removed = list(cache.purge())
+    except ValueError:  # a record file whose name is no copy-cache key: the allowlist below removes it
+        removed = []
+    keep: set[str] = set()
+    for entry in entries:
+        record = cache.entry(entry.key)
+        if record is not None and record.fetched_at + cache.max_age >= horizon and record_verified(cache, entry):
+            keep.add(entry.key)
+    allowed = {_CACHEDIR_TAG} | {f"{key}{suffix}" for key in keep for suffix in (".bin", ".json")}
+    if cache.directory.is_dir():
+        for path in sorted(cache.directory.iterdir()):
+            if path.name in allowed and path.is_file() and not path.is_symlink():
+                continue
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path)
+            else:
+                path.unlink(missing_ok=True)
+            removed.append(path.name)
+    return Pruned(len(keep), tuple(removed))
 
 
 class DeadlineReachedError(Exception):
@@ -472,7 +574,17 @@ def add_commands(commands: Any) -> None:
     rep = commands.add_parser("replay", help="eval-replay: the CI slice replayed with no paid call (§10.12; M1.10)")
     steps = rep.add_subparsers(dest="step", required=True)
     key = steps.add_parser("key", help="print the Actions cache key of the materialized slice")
-    key.add_argument("--month", default=None, help="YYYY-MM (default: the clock's UTC month)")
+    key.add_argument("--month", default=None, help="YYYY-MM (default: the clock's UTC month; not with --github-output)")
+    key.add_argument("--github-output", type=Path, default=None,
+                     help="append key, seed_key, seed_allowed and horizon here, from one clock reading")  # fmt: skip
+    pru = steps.add_parser("prune", help="on main: keep only the slice's verified records whose 97-day bound is at or "
+                           "after the month's horizon; delete everything else in the copy cache")  # fmt: skip
+    pru.add_argument("--cache", type=Path, default=None)
+    pru.add_argument("--horizon", required=True, help="the key step's `horizon` (ISO-8601 UTC)")
+    pru.add_argument("--current-matched-key", default="", help="the current-month restore's `cache-matched-key`")
+    pru.add_argument("--seed-matched-key", default="", help="the seed restore's `cache-matched-key`")
+    pru.add_argument("--github-output", type=Path, default=None, help="append seeded and restored_from here")
+    pru.add_argument("--summary", type=Path, default=None, help="append the restore and prune line here")
     stat = steps.add_parser("status", help="count the slice's cached, unexpired, verified records")
     stat.add_argument("--cache", type=Path, default=None)
     stat.add_argument("--github-output", type=Path, default=None, help="append have, total, complete (and grew) here")
@@ -487,6 +599,17 @@ def add_commands(commands: Any) -> None:
     dec.add_argument("--cache-hit", default="", help="the restore's `cache-hit` (an exact month-key match)")
     dec.add_argument("--complete", default="", help="the status step's `complete`")
     dec.add_argument("--github-output", type=Path, default=None, help="append `action=<...>` here (the job's outputs)")
+    sav = steps.add_parser("save-decision", help="month, partial or none; writes `save` to GITHUB_OUTPUT when set")
+    sav.add_argument("--event", required=True)
+    sav.add_argument("--ref", required=True)
+    sav.add_argument("--cache-hit", default="", help="the current-month restore's `cache-hit`")
+    sav.add_argument("--seeded", default="", help="the prune step's `seeded`")
+    sav.add_argument("--status-complete", default="")
+    sav.add_argument("--status-have", default="")
+    sav.add_argument("--after-complete", default="", help="empty when the fetch did not run")
+    sav.add_argument("--after-grew", default="")
+    sav.add_argument("--after-have", default="")
+    sav.add_argument("--github-output", type=Path, default=None)
     mat = steps.add_parser("materialize", help="the slice's missing records into the copy cache (network: the archive "
                            "only); stops itself at the deadline")  # fmt: skip
     mat.add_argument("--cache", type=Path, default=None)
@@ -517,9 +640,69 @@ def _slice_and_rows() -> tuple[dict[str, Any], dict[str, Any], dict[str, list[Lo
     return sliced, header, slice_entries(sliced, rows)
 
 
+def _utc_text(instant: datetime) -> str:
+    return instant.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def key_outputs(manifest_sha256: str, extraction_vid: str, now: datetime) -> dict[str, str]:
+    """The key step's outputs from one clock reading (ADR-042): the current month key, the previous month's
+    (``seed_key``), whether the seed window is open and the current month's admission horizon, all strings."""
+    key = cache_key(manifest_sha256, extraction_vid, cache_months.month_of(now))
+    return {
+        "key": key,
+        "seed_key": cache_months.seed_key(key),
+        "seed_allowed": "true" if cache_months.seed_allowed(now) else "false",
+        "horizon": _utc_text(cache_months.horizon(cache_months.month_of(now))),
+    }
+
+
 def _key(args: argparse.Namespace, clock: Clock) -> int:
+    if args.month is not None and args.github_output is not None:
+        raise SystemExit("eval-replay key: --month with --github-output is refused (the window and the horizon come "
+                         "from the clock)")  # fmt: skip
     sliced, header, _ = _slice_and_rows()
-    print(cache_key(sliced["manifest_sha256"], header["extraction_vid"], args.month or clock.now().strftime("%Y-%m")))
+    if args.month is not None:
+        print(cache_key(sliced["manifest_sha256"], header["extraction_vid"], args.month))
+        return 0
+    outputs = key_outputs(sliced["manifest_sha256"], header["extraction_vid"], clock.now())
+    print(outputs["key"])
+    _append(args.github_output, "".join(f"{name}={value}\n" for name, value in outputs.items()))
+    return 0
+
+
+def _matched(value: str, which: str) -> str:
+    if value and cache_months.parse_key(value) is None:
+        raise SystemExit(f"eval-replay prune: the {which} restore's matched key is not an eval-replay key")
+    return value
+
+
+def _prune(args: argparse.Namespace, clock: Clock) -> int:
+    horizon = datetime.fromisoformat(args.horizon.replace("Z", "+00:00"))
+    if horizon.tzinfo is None:
+        raise SystemExit("eval-replay prune: --horizon is a UTC instant")
+    horizon = horizon.astimezone(UTC)
+    current = _matched(args.current_matched_key, "current-month")
+    seed = "" if current else _matched(args.seed_matched_key, "seed")
+    result = prune(CopyCache(_cache_dir(args.cache), clock), _flat_entries(), horizon)
+    restored = current or seed
+    what = (f"seeded from {seed}" if seed else f"restored {current}") if restored else "nothing restored"
+    line = (f"{what}; the prune kept {result.kept:,} slice records with a bound at or after {_utc_text(horizon)} and "
+            f"removed {len(result.removed):,} names")  # fmt: skip
+    print(f"::notice title=eval-replay::{line}")
+    _append(args.summary, f"eval-replay: {line}\n")
+    _append(args.github_output, f"seeded={'true' if seed else 'false'}\nrestored_from={restored}\n")
+    return 0
+
+
+def _save_decision(args: argparse.Namespace, _clock: Clock) -> int:
+    fetched = args.after_complete != ""  # the status after the fetch, when the fetch ran, is the latest
+    complete = (args.after_complete if fetched else args.status_complete) == "true"
+    have = args.after_have if fetched else args.status_have
+    save = save_decision(event=args.event, ref=args.ref, cache_hit=args.cache_hit == "true",
+                         seeded=args.seeded == "true", complete=complete, grew=fetched and args.after_grew == "true",
+                         have=int(have) if have.isdigit() else 0)  # fmt: skip
+    print(f"eval-replay: save {save}")
+    _append(args.github_output, f"save={save}\n")
     return 0
 
 
@@ -613,7 +796,15 @@ def _run(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- 
     return 0 if ok else 1
 
 
-RUN_STEPS = {"key": _key, "status": _status, "decide": _decide, "materialize": _materialize, "run": _run}
+RUN_STEPS = {
+    "key": _key,
+    "prune": _prune,
+    "status": _status,
+    "decide": _decide,
+    "save-decision": _save_decision,
+    "materialize": _materialize,
+    "run": _run,
+}
 
 
 # Shared with replay_run (kept here so the pure parts and their constants live in one module).

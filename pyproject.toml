@@ -82,7 +82,7 @@ line-length = 120
 # neither formatted nor linted here (ADR-007).
 extend-exclude = ["docs", "ops/ci/extraction_gate/benchmark_gate.py"]
 # CI runs these with the runner's system Python (3.12) before uv is set up (spec §11.6; OSS.1, ADR-025).
-per-file-target-version = { "tests/lint/public.py" = "py312", "ops/ci/docs_only.py" = "py312" }
+per-file-target-version = { "tests/lint/public.py" = "py312", "ops/ci/docs_only.py" = "py312", "ops/ci/eval_replay_cache.py" = "py312" }
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "PT", "SIM", "RUF", "DTZ", "PL"]
