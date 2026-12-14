@@ -175,3 +175,21 @@ reading above was drafted.** PR #34 (M1.10) was merged to `main` by the operator
 2026-12-12T22:45:10Z, and `gh variable list` still returns no repository variable (`ES_CCNEWS_CONTACT_URL` unset). Of
 question 2, the landing is done; the variable and the first green run on `main` remain (D-M1.10-1 OPEN).
 <!-- agent-drafted:end -->
+
+<!-- agent-drafted:begin sha256=a3c85a5f989ef74009092a11923c6ea96d2dcd7658f13c6faabbf0f0fca7c702 -->
+**Addendum 2 (agent-drafted by the orchestrator, claude-code/claude-opus-5-5/headless, 2026-12-14T18:49:26Z): facts read since
+addendum 1.** The operator answered questions 1, 2, 3 and 5 (GATE DECISIONS 2026-12-14T16:53:10Z) and decided row 6's
+path (17:13:04Z). Q1: row 4 stands in for the failed row 3. Q2: the recorder set `ES_CCNEWS_CONTACT_URL`
+(2026-12-14T16:54:03Z) and dispatched `eval-replay` on `main` (run 49340756689); it failed on the archive's 503
+SlowDown, as did the two scheduled runs before it (on the unset variable). Q3: D-M1.5-1 is re-scoped to M3.4a
+(GATE-G2). Q5: the recorder wrote ADR-041 (2026-12-14T18:49:26Z), which waives 16 rows for GATE-G1 and re-scopes each to
+its closing gate (each row carries a dated note). The 17:13:04Z decision inserted M1.10a, which ran (PR #35, open,
+base `main`, ci pass @ aa0a8da). Read at 2026-12-14T18:49:26Z: PR #35 is unmerged (`origin/main` @ 2f6f877); no `eval-replay`
+run on `main` since 49340756689; no `nightly` since the variable was set (next scheduled 04:23 UTC). OPEN rows
+scoped to M0/M1 that still hold this gate shut: D-M1.4-1 (the first green `nightly`), D-M1.10-1 and D-M1.10a-1
+(row 6: PR #35 landed, then runs on `main` that accumulate and complete the slice), and D-M1.9-6 (question 4:
+HUMAN-H5's confirmation and ticks; the H3 and H20 item-3 ticks also remain). Still owed in the operator's own words:
+question 4, ADR-040's month-seeding question (whether a new month's key may be seeded from the previous month's copy),
+the gate's disposition, and the confirmation of the agent-drafted hashes (1a7694d481e1, 53bee95350c5 and this
+block's).
+<!-- agent-drafted:end -->
