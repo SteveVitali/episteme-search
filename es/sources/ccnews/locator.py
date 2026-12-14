@@ -28,7 +28,7 @@ from es.sources.ccnews.client import CcNewsClient
 from es.sources.ccnews.poller import WARC_PATH
 from es.sources.ccnews.reader import CaptureRecord, parse_member, read_record
 
-__all__ = ["LocatorEntry", "LocatorMismatchError", "load_locators", "materialize", "read"]
+__all__ = ["LocatorEntry", "LocatorMismatchError", "load_locators", "materialize", "read", "verify_member"]
 
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 _FIELDS = frozenset({"path", "offset", "length", "payload_sha256"})
@@ -82,6 +82,11 @@ def _verified(entry: LocatorEntry, member: bytes) -> CaptureRecord:
     if hashlib.sha256(capture.payload).hexdigest() != entry.payload_sha256:
         raise LocatorMismatchError(f"{entry.key}: the payload does not match the locator")
     return capture
+
+
+def verify_member(entry: LocatorEntry, member: bytes) -> CaptureRecord:
+    """The capture in ``member`` when it is the record ``entry`` names; ``LocatorMismatchError`` otherwise."""
+    return _verified(entry, member)
 
 
 def materialize(client: CcNewsClient, cache: CopyCache, entries: Iterable[LocatorEntry]) -> list[str]:

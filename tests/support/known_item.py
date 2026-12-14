@@ -25,6 +25,7 @@ import sys
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from warcio.archiveiterator import ArchiveIterator
 
@@ -55,11 +56,13 @@ class Article:
     body: str
 
 
-def client_from_env() -> CcNewsClient:
+def client_from_env(**options: Any) -> CcNewsClient:
+    """The production client with the contact URL from ``ES_CCNEWS_CONTACT_URL``; ``options`` are the client's (the
+    eval-replay materialize step passes its deadline-bound bucket and sleeper, ADR-040)."""
     contact = os.environ.get("ES_CCNEWS_CONTACT_URL", "").strip()
     if not contact:
         raise RuntimeError("ES_CCNEWS_CONTACT_URL is not set: the archive's user agent carries a contact URL (§4.3)")
-    return CcNewsClient.production(contact)
+    return CcNewsClient.production(contact, **options)
 
 
 def _article(capture: CaptureRecord, entry: LocatorEntry) -> Article | None:

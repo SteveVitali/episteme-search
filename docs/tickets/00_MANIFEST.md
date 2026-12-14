@@ -130,12 +130,14 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 29 | `29_M1.9__search-evaluation-run.md` | M1 | ticket | §11.2 M1.9: Search evaluation run: S1, Opus reference sessions (H5), ρ, baseline, recordings (ag (H3–H5), two passes ⊕ M1.10) | Gate status: HUMAN-H3, H4, H5 · two passes (RETURN PASS between them) |
 | 29a | `29a_M1.9a__enqueue-embed-fix-s1-repair-construction-labeler.md` | M1 | ticket | run-time insert (operator decisions 2026-12-09T06:10:18Z, D-M1.9-4 and D-M1.9-2): `enqueue_embed` never drops a batch whose key a live `embed` job holds, and the 6-hour sweep re-enqueues documents left in no job (product fix within §3.8.1's key rule; ADR-031); S1's 7,222 un-embedded documents embedded with the fixed code (`es-eval s1 repair`, Voyage ≈ $0.05), the manifest rewritten, the GS-T drafts re-pinned (never redrawn), REQ-D3-01's checks rerun; spec v1.4 (Q-105): the `construction:<rule>` labeler kind in §10.7 and REQ-D3-04 for GS-K, S1's size accepted as built (§10.6 unchanged); the label validator accepts the kind; closes D-M1.9-2 and D-M1.9-4 (d ⊕ ag) | Gate status: the three rulings (copied) · after M1.9 pass 1, before M1.9 pass 2 · stop and ask above $0.50 projected or on a key-rule change |
 | 30 | `30_M1.10__eval-replay-ci-gate.md` | M1 | ticket | §11.2 M1.10: `eval-replay` CI gate (d) | landing barrier: chain on `main` first (§11.1) · M1 exit report |
+| 30a | `30a_M1.10a__eval-replay-resumable-materialization.md` | M1 | ticket | run-time insert (operator decision 2026-12-14T17:13:04Z, GATE-G1 row 6): `eval-replay`'s materialization on `main` resumable across runs: each run on `main` saves what it verified under a run-unique partial key (also after a failed or timed-out fetch), the next restores the newest partial of the month key by prefix and continues; measured only on a complete, verified slice, else "materializing: k of 1,367"; §4.3's rate, single ranged reads and the `main`-only write kept; the minutes throttle counts a materializing run as not completed (d) | live read on `main` after landing: a DEFERRALS row closed by the GATE-G1 unit |
 | 31 | `31_GATE-G1__search-quality-after-m1.md` | M1 | gate | §11.9 GATE-G1, after M1: rows 1 to 7 quoted verbatim (ρ, known-item MRR@10, Luna vs the Opus reference, Opus retest, two eval-replay passes, canary at M1 exit) | STOP: operator disposition · `readouts/GATE-G1.md` |
 | 32 | `32_M2.1__document-reads-similar-aliases-gs-m.md` | M2 | ticket | §11.2 M2.1 ⊕ M2.2 (merged; manifest Phase-4 adversarial review): EP-02, EP-03, EP-04: document reads, aliases, provenance, similar documents; GS-M; M2 exit (d) | landing barrier: the M1 chain on `main` first (§11.1) · M2 exit report |
 | 33 | `33_M3.1__admission-quotas-metering.md` | M3 | ticket | §11.2 M3.1: Admission, quotas, metering, `rerank_daily` (d) | landing barrier: the M2 chain on `main` first (§11.1) |
 | 34 | `34_M3.2__usage-endpoint-quota-headers-idempotency.md` | M3 | ticket | §11.2 M3.2: EP-15, quota headers, idempotency (d ⊕ M3.1) | — |
 | 35 | `35_M3.3__llm-module-reserve-and-settle.md` | M3 | ticket | §11.2 M3.3: LLM module, prices, reserve and settle, pinned clients (d) | — |
 | 36 | `36_M3.4__llm-budgets-pacing-shutoff.md` | M3 | ticket | §11.2 M3.4: LLM budgets, pacing, shut-off (d ⊕ M3.3) | — |
+| 36a | `36a_M3.4a__re-enqueue-dead-embed-backlog.md` | M3 | ticket | run-time insert (operator decision 2026-12-14T16:53:10Z, Q3; D-M1.5-1): `embed_stall` gives a new `embed` job to a document that needs a vector whose `embed` job is `dead` (or purged after dying), in §4.12's batches, only when the embed slot's own budget and opt-out check would admit; the late vector bumps `ingest_seq` (d) | closes D-M1.5-1 (its closing seam: GATE-G2) |
 | 37 | `37_M3.5__ask-json.md` | M3 | ticket | §11.2 M3.5: Ask (JSON): pack, abstain, protocol, citations, gate, refusals, injection (d) | Gate status: HUMAN-H21 (cue-list port; Q-102) |
 | 38 | `38_M3.6__ask-streaming-deadlines.md` | M3 | ticket | §11.2 M3.6: Ask streaming, deadlines, leases, disconnect (d) | — |
 | 39 | `39_M3.7__summaries-and-policy-configuration.md` | M3 | ticket | §11.2 M3.7: Summaries and the versioned policy configuration (d) | — |
@@ -1616,3 +1618,76 @@ Each is also recorded in the named contract, which stops and asks rather than gu
   Kept against the review:
   - Q-105 records the size ruling (the operator's insert brief asks for it; §10.6 is unchanged);
   - the determinism rerun runs ADR-029's four steps (the brief asks for "the determinism check"; about $0.043).
+- 2026-12-14 · Round 1 · insert `30a_M1.10a__eval-replay-resumable-materialization.md` (M1.10a, Sequence 30a of 86)
+  after M1.10 and before GATE-G1, on the operator's decision (ledger GATE DECISIONS 2026-12-14T17:13:04Z, gate
+  "row 6": "Insert a fix ticket (Recommended)"), with the dispatch leave of 2026-12-14T16:53:10Z (Q2). Authored by
+  `decompose-spec mode=extend` scoped to the two 2026-12-14 inserts (Phase 3 contracts, one Phase 4 fresh-context
+  review covering both). The reason: run 49340756689 on `main` failed in its materialize step on the archive's 503
+  SlowDown, and the workflow saves the copy cache only after a wholly successful fetch, so the slice can never finish
+  in CI. Scope:
+  - each run on `main` saves what it verified under a run-unique partial key, also after a failed or timed-out
+    fetch;
+  - the next run restores the newest partial of the same month key by prefix;
+  - the measure runs only on a complete, verified slice; otherwise the run reports "materializing: k of 1,367";
+  - §4.3's rate and single ranged reads to `data.commoncrawl.org`, the `main`-only write, §10.12's 15-minute
+    limit and pull requests' "not run, cold cache" are kept;
+  - an in-step deadline binds inside the client's retry chain;
+  - `CopyCache.put` becomes atomic;
+  - concurrency on `main` no longer cancels in progress;
+  - `ops/ci/minutes.py --work-step` counts a materializing run, or a run from an earlier UTC month, as not
+    completed;
+  - D-M1.10-1's check is restated as an appended note;
+  - an ADR, with the month-boundary refill and the month-seeding option for the operator.
+
+  Depends on M1.10. Owns no requirement id (REQ-D3-21 and -22 stay indexed to M1.10). AC-7, the live read on `main`
+  of a partial save and a later restore that continues, needs the PR landed: it is the ticket's own DEFERRALS row,
+  closed by the GATE-G1 unit, and GATE-G1 row 6 then reads the first complete run (D-M1.10-1). Size: 1,000 changed
+  lines, working set ≈ 50k of 90k; not split. No row moved, no file renamed; `nextTicket` becomes M1.10a and
+  `returnPass` is unchanged (HUMAN-H5, M1.10, GATE-G1). Dispatch: headless, Opus 5.5, 1M, effort high.
+- 2026-12-14 · Round 1 · insert `36a_M3.4a__re-enqueue-dead-embed-backlog.md` (M3.4a, Sequence 36a of 86) after
+  M3.4 and before M3.5, on the operator's decision (ledger GATE DECISIONS 2026-12-14T16:53:10Z, Q3: "Re-scope to a
+  later ticket (Recommended)"; the option read: name a later ticket, picked through decompose-spec mode=extend, that
+  re-enqueues dead `embed` jobs, and its gate becomes the closing seam). Scope (D-M1.5-1):
+  - `embed_stall`, made stage-bound through a factory, gives an ordinary `embed` job to a document that needs a
+    vector (§4.12), has no live holder, and whose newest surviving holder is `dead` or purged;
+  - batches follow §4.12's Queue row at priority 100, with a per-batch, non-counting precheck of the opt-out and
+    the budget rows (`room` against the stage's estimate; the stage's own check stays the only spend gate);
+  - `_STALE` ages a document by its newest holding job (§3.5.1);
+  - an ADR, with supersede lines on ADR-017 and ADR-031, notes on M0.8, M1.5 and M1.9a, and D-M1.5-1 flipped to
+    DONE.
+
+  Placement by dependency: the code it touches landed in M0 and M1, and the budget reader and configuration are
+  M3.4's to reshape, so it follows M3.4. No unstarted ticket owns the embed sweep (M3.4 owns the LLM budgets; M4c.9
+  only reads `backfill_open`), so this is a new row, not an amendment. **D-M1.5-1's closing seam is GATE-G2**, the
+  first milestone gate after the row, which falls before M4a.2's monitors read late `ingest_seq` bumps and before
+  production's backfill (HUMAN-H19). Owns no requirement id (REQ-C3-15, REQ-C2-16 and REQ-D2-03 stay indexed to
+  M1.5). Size: 900 changed lines, working set ≈ 50k of 90k; not split. FakeVoyage only, no paid call. No row moved,
+  no file renamed. Dispatch: headless, Opus 5.5, 1M, effort high.
+
+  Phase-4 review of both inserts (fresh-context subagent): 2 blockers, 11 should-fix and 8 nits, all applied except
+  the two below. M1.10a:
+  - the deadline binds inside the retry chain through a deadline-aware sleeper, and AC-2 tests a mid-chain deadline
+    (blocker);
+  - a `grew` string output replaces a numeric comparison of outputs;
+  - `decide` reads `cache-hit` only, since the bare key prefix-matches partials;
+  - the concurrency wording is corrected (one pending run per group), and the recorder dispatches only when no run
+    is pending;
+  - D-M1.10-1's check is restated by note;
+  - the month boundary: the throttle's month scope, the minutes departure from §10.12's assumed 465, and the
+    seeding option raised to the operator at GATE-G1;
+  - AC-7's single-run branch;
+  - `es-eval replay materialize` is pinned as the CI entry, keeping the network test's full assertion;
+  - the 10 GB cache cap.
+
+  M3.4a:
+  - `_STALE` ages by the newest holder, since the dead job made AC-2 fail (blocker);
+  - the precheck is non-counting (`allows` counts refusals), and `read_budget`'s row creation is stated;
+  - the stage-bound factory and the estimate are defined;
+  - purged holders are accepted whatever their state;
+  - the precheck runs per batch and stops at the first refusal;
+  - the soft M3.4 dependency is stated;
+  - the outage loop is stated in the ADR.
+
+  Kept against the review: the placement after M3.4, not just after GATE-G1 (it avoids reworking the precheck; both
+  close at GATE-G2), and month-seeding stays out of scope, as an operator question (it changes ADR-039's
+  month-age rule).

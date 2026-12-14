@@ -124,3 +124,5 @@ filter and suppression invariants run when rerank scores exist only for the reco
 - The CI slice, its recordings, the extractor or the Postgres image changes (a new key, baseline or plans).
 - The first runs on `main` show the measure past 6 minutes on the 2-core runner, or plan shapes that differ from the
   local ones.
+
+Superseded by ADR-040 (2026-12-14) in part, M1.10a: §2 (the job's network step is now `es-eval replay materialize`, resumable; the `network` test stays the local full check) and §4 (the cold rule also reads the slice's completeness; `main` saves partial copies under run-unique keys); the cache key (§3) and the `main`-only write stand.
