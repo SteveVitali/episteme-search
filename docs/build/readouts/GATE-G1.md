@@ -210,3 +210,10 @@ ADR-040's seeding question is answered yes. Row 6 then reads the first run whose
 measure logs `eval-replay: PASS` with identical passes. The scheduled run (04:53 UTC daily) and further recorder
 dispatches under the same leave continue the accumulation.
 <!-- agent-drafted:end -->
+
+**Disposition (operator, 2026-12-14T20:41:38Z): SKIPPED-BY-OPERATOR.** The operator's words, verbatim: "Skip G1 now" (chat, 2026-12-14T20:41:38Z),
+answering whether GATE-G1 should hold until it can pass, be skipped now, or be recorded not passable. Open at the
+skip: D-M1.4-1 (the first green `nightly`), D-M1.10-1 (row 6: slice 768 of 1,367 on `main`), D-M1.9-6 (question 4:
+"Not yet, I'll do it later"). ADR-040's seeding question: "Yes, seed from last month (Recommended)" → insert M1.10b.
+The skip confirms none of the agent-drafted blocks above (1a7694d481e1, 53bee95350c5, a3c85a5f989e, 9bab524ac765).
+GATE-G1 stays on `returnPass` and is re-presented once those rows close.
