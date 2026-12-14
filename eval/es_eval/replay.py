@@ -6,6 +6,12 @@
   each payload checked against its digest, at Part 04 §4.3's rate (the archive client's host bucket). The workflow
   keeps that directory in the Actions cache under :func:`cache_key` (manifest hash, ``extraction_vid``, UTC month),
   written only on ``main``; :func:`decide` is the cold-cache rule.
+- **Resumable on ``main``** (M1.10a, ADR-040): the archive throttles (503 SlowDown), so the slice is materialized
+  across runs. ``status`` (:func:`slice_status`) counts the records that are cached, unexpired and verified;
+  ``materialize`` fetches only the missing ones (:func:`fetch_missing`) and stops itself at an in-step deadline
+  (:class:`Deadline`), exiting 0 with ``materializing: k of N`` when throttling or the deadline stopped it; the workflow
+  saves each run's progress under a run-unique partial key and restores the newest one. Only a complete, verified
+  slice is measured (``run`` refuses anything else).
 - **Measure** (``run``; egress blocked by the socket guard of §11.4.3, installed for the whole process): a fresh
   evaluation database (S1's window, registry and space, ``es_eval.s1.create``), the product's ingest over the cached
   records (S3 to S4 in process, P1 to P6) and its embed stage on FakeVoyage in strict replay of the committed
@@ -23,9 +29,11 @@ import argparse
 import asyncio
 import hashlib
 import json
+import random
 import re
 import time
-from collections.abc import Iterable, Mapping, Sequence
+import zlib
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -35,25 +43,37 @@ from uuid import UUID
 import psycopg
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
+from warcio.exceptions import ArchiveLoadFailed
 
 from es.clock import Clock
 from es.ops.copy_cache import CopyCache, default_cache_dir
-from es.sources.ccnews.locator import LocatorEntry
+from es.sources.ccnews.client import CcNewsClient, TokenBucket, UpstreamUnavailableError
+from es.sources.ccnews.locator import LocatorEntry, read, verify_member
+from es.sources.ccnews.reader import ReadInterruptedError, read_record
 from es_eval import golden, metrics, recordings, searchruns
 
 __all__ = [
     "BASELINE",
+    "PARTIAL_SEPARATOR",
     "PLANS",
     "Comparison",
+    "Deadline",
+    "DeadlineBucket",
+    "DeadlineReachedError",
+    "FetchResult",
+    "SliceStatus",
     "cache_key",
     "compare",
     "compare_plans",
+    "deadline_sleeper",
     "decide",
+    "fetch_missing",
     "filter_violations",
     "invariant_failures",
     "plan_shape",
     "ranked_digest",
     "slice_entries",
+    "slice_status",
 ]
 
 REPO = recordings.REPO
@@ -66,6 +86,15 @@ GS_T = REPO / "eval" / "golden" / "gs-t.jsonl"
 GS_K = REPO / "eval" / "golden" / "gs-k.jsonl"
 DATABASE = "es_eval_replay"
 CACHE_NAME = "eval-replay"  # the copy cache's directory under the user cache (CI: the runner's, restored by key)
+# The partial copies on `main` (ADR-040): `<month key>-partial-<run id>-<run attempt>`, restored by the prefix
+# `<month key>-partial-`, so a partial copy never crosses the (manifest hash, extraction_vid, UTC month) tuple.
+PARTIAL_SEPARATOR = "-partial-"
+# §10.12 "Materialize": the step's own 15-minute limit is the workflow's `timeout-minutes` (the hard stop). The step
+# stops itself earlier: no request or backoff sleep starts past the deadline, which leaves the slowest request the
+# client can make (connect 30 s, write 30 s, then the response and two body reads at up to 60 s each) and the
+# process's start inside it.
+MATERIALIZE_LIMIT_S = 15 * 60
+MATERIALIZE_DEADLINE_S = 10 * 60
 
 # §10.12 "Compare": mean nDCG@10 may drop by at most 0.01, no query may lose 0.2 or more, GS-K MRR@10 at most 0.01.
 MEAN_NDCG_DROP = 0.01
@@ -109,15 +138,167 @@ def cache_key(manifest_sha256: str, extraction_vid: str, month: str) -> str:
     return f"eval-replay-{manifest_sha256[:16]}-{vid}-{month}"
 
 
-def decide(event: str, ref: str, cache_hit: bool) -> str:
-    """What the job does: ``measure`` on a warm cache; ``materialize`` (then measure) when cold on ``main``; ``cold``
-    on a pull request with a cold cache, which reports "not run, cold cache" (a pull request's cache would be readable
-    only by its own re-runs, so it never materializes or writes one)."""
-    if cache_hit:
-        return "measure"
+def decide(event: str, ref: str, cache_hit: bool, complete: bool) -> str:
+    """What the job does (ADR-039 §4, ADR-040). ``cache_hit`` is the restore's exact match on the month key (never a
+    prefix match on a partial copy); ``complete`` is :func:`slice_status` over what was restored.
+
+    - A pull request, or any ref but ``main``: ``measure`` only on an exact hit with a complete slice; otherwise
+      ``cold``, which reports "not run, cold cache" (it never fetches and never writes a cache).
+    - ``main``: ``measure`` when the restored slice is complete (an exact hit, or a partial copy that is already
+      whole, which the job then saves under the month key); otherwise ``materialize``, which fetches what is missing
+      and measures only if the slice is then complete."""
     if event == "pull_request" or ref != "refs/heads/main":
-        return "cold"
-    return "materialize"
+        return "measure" if cache_hit and complete else "cold"
+    return "measure" if complete else "materialize"
+
+
+# ---- the resumable materialization (M1.10a, ADR-040) -----------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class SliceStatus:
+    """How much of the slice the copy cache holds: ``have`` records cached, unexpired and verified against their
+    manifest digest, of ``total`` (the slice's own count); ``missing`` in the slice's order."""
+
+    have: int
+    total: int
+    missing: tuple[LocatorEntry, ...]
+
+    @property
+    def complete(self) -> bool:
+        return self.have == self.total
+
+    @property
+    def line(self) -> str:
+        return f"{'complete' if self.complete else 'materializing'}: {self.have:,} of {self.total:,}"
+
+
+# What an absent, expired, torn or foreign copy raises when read and verified: it counts as missing.
+_UNVERIFIED = (LookupError, ValueError, TypeError, OSError, EOFError, zlib.error, ArchiveLoadFailed)
+
+
+def record_verified(cache: CopyCache, entry: LocatorEntry) -> bool:
+    """The record is in the cache, under 97 days old, its bytes match their recorded SHA-256 and its payload matches
+    the manifest's (``locator.read``)."""
+    try:
+        read(cache, entry)
+    except _UNVERIFIED:
+        return False
+    return True
+
+
+def slice_status(cache: CopyCache, entries: Sequence[LocatorEntry]) -> SliceStatus:
+    """Count the slice's verified records (REQ-D3-22); "complete" means every one verifies."""
+    missing = tuple(e for e in entries if not record_verified(cache, e))
+    return SliceStatus(len(entries) - len(missing), len(entries), missing)
+
+
+class DeadlineReachedError(Exception):
+    """The materialization's in-step deadline: no request and no backoff sleep starts past it."""
+
+
+@dataclass(frozen=True)
+class Deadline:
+    """A point on a monotonic clock (``now``, injectable for tests)."""
+
+    at: float
+    now: Callable[[], float] = time.monotonic
+
+    @classmethod
+    def after(cls, seconds: float, now: Callable[[], float] = time.monotonic) -> Deadline:
+        return cls(now() + seconds, now)
+
+    def passed(self) -> bool:
+        return self.now() >= self.at
+
+    def check(self) -> None:
+        if self.passed():
+            raise DeadlineReachedError("the in-step deadline")
+
+
+def deadline_sleeper(deadline: Deadline, sleep: Callable[[float], None] = time.sleep) -> Callable[[float], None]:
+    """The client's backoff sleeper bound by ``deadline``: a sleep that would end at or past it raises
+    :class:`DeadlineReachedError` instead of sleeping, so the deadline binds inside a retry chain."""
+
+    def sleeper(seconds: float) -> None:
+        if deadline.now() + seconds >= deadline.at:
+            raise DeadlineReachedError(f"a {seconds:.1f} s backoff would end past the in-step deadline")
+        sleep(seconds)
+
+    return sleeper
+
+
+class DeadlineBucket(TokenBucket):
+    """The archive's host bucket behind a deadline. Every token still comes from ``bucket`` (the process's one bucket
+    for the host, so §4.3's rate is unchanged); a request starts only if the deadline has not passed once the token is
+    taken. Its own token state is never used."""
+
+    def __init__(self, bucket: TokenBucket, deadline: Deadline) -> None:
+        super().__init__(bucket.rate)
+        self.bucket = bucket
+        self.deadline = deadline
+
+    def acquire(self) -> None:
+        self.bucket.acquire()
+        self.deadline.check()
+
+
+@dataclass(frozen=True)
+class FetchResult:
+    """``fetched`` records this run; ``restarts``: chains begun again after the client gave up on a record (8 tries
+    throttled or timed out) or a read broke inside the body; ``stopped`` is ``"deadline"`` when the deadline ended the
+    run with records still missing, else None."""
+
+    fetched: int
+    restarts: int
+    stopped: str | None
+
+
+def fetch_missing(
+    client: CcNewsClient,
+    cache: CopyCache,
+    missing: Sequence[LocatorEntry],
+    deadline: Deadline,
+    *,
+    sleep: Callable[[float], None] | None = None,
+    rng: random.Random | None = None,
+) -> FetchResult:
+    """Fetch ``missing`` one record at a time, in order, each by a single ranged read through ``client`` (its host
+    bucket and §4.3's backoff, unchanged), verify it against its manifest digest and cache it.
+
+    A record whose chain the client ends (``UpstreamUnavailableError``: 8 tries of 503, 429, another 5xx or a
+    timeout) is begun again after the policy's next jittered wait, as is one whose body read broke
+    (``ReadInterruptedError``, after a base-step jittered wait), while the deadline allows; nothing raises the rate.
+    The deadline (the client's bucket and sleeper should be :class:`DeadlineBucket` and :func:`deadline_sleeper` on the
+    same deadline) ends the run with what it fetched kept.
+    Any other error propagates and fails the step: a digest mismatch (``LocatorMismatchError``), another status
+    (``UnexpectedResponseError``, ``ObjectChangedError``), a code error."""
+    wait = sleep if sleep is not None else deadline_sleeper(deadline)
+    jitter = rng or random.Random()  # noqa: S311 -- backoff jitter, not a secret
+    fetched = restarts = 0
+    for entry in missing:
+        while True:
+            try:
+                deadline.check()
+                member = read_record(client, entry.path, entry.offset, entry.length)
+            except DeadlineReachedError:
+                return FetchResult(fetched, restarts, "deadline")
+            except (UpstreamUnavailableError, ReadInterruptedError) as stopped:
+                restarts += 1
+                # Before the new chain, the policy's next wait: after an ended chain, the one its ninth try would
+                # have had (full jitter up to min(cap, base · 2^(tries-1)), as the queue's retry waits); after a
+                # broken body read, the first step's. Only ever slower than the rate, never faster.
+                failures = client.backoff.tries if isinstance(stopped, UpstreamUnavailableError) else 1
+                try:
+                    wait(client.backoff.delay(failures, jitter))
+                except DeadlineReachedError:
+                    return FetchResult(fetched, restarts, "deadline")
+                continue
+            verify_member(entry, member)
+            cache.put(entry.key, member)
+            fetched += 1
+            break
+    return FetchResult(fetched, restarts, None)
 
 
 @dataclass
@@ -292,13 +473,26 @@ def add_commands(commands: Any) -> None:
     steps = rep.add_subparsers(dest="step", required=True)
     key = steps.add_parser("key", help="print the Actions cache key of the materialized slice")
     key.add_argument("--month", default=None, help="YYYY-MM (default: the clock's UTC month)")
+    stat = steps.add_parser("status", help="count the slice's cached, unexpired, verified records")
+    stat.add_argument("--cache", type=Path, default=None)
+    stat.add_argument("--github-output", type=Path, default=None, help="append have, total, complete (and grew) here")
+    stat.add_argument("--since", type=int, default=None,
+                      help="the count restored before the fetch: writes grew=true|false and, when incomplete, the "
+                           "materializing outcome")  # fmt: skip
+    stat.add_argument("--annotate", action="store_true", help="the materializing outcome as an Actions notice")
+    stat.add_argument("--summary", type=Path, default=None, help="append the materializing outcome here")
     dec = steps.add_parser("decide", help="the cold-cache rule; writes `action` to GITHUB_OUTPUT when set")
     dec.add_argument("--event", required=True)
     dec.add_argument("--ref", required=True)
-    dec.add_argument("--cache-hit", default="")
+    dec.add_argument("--cache-hit", default="", help="the restore's `cache-hit` (an exact month-key match)")
+    dec.add_argument("--complete", default="", help="the status step's `complete`")
     dec.add_argument("--github-output", type=Path, default=None, help="append `action=<...>` here (the job's outputs)")
-    mat = steps.add_parser("materialize", help="the slice's records into the copy cache (network: the archive only)")
+    mat = steps.add_parser("materialize", help="the slice's missing records into the copy cache (network: the archive "
+                           "only); stops itself at the deadline")  # fmt: skip
     mat.add_argument("--cache", type=Path, default=None)
+    mat.add_argument("--deadline-s", type=float, default=MATERIALIZE_DEADLINE_S,
+                     help=f"stop starting requests after this many seconds (default {MATERIALIZE_DEADLINE_S}; the "
+                          f"step's hard stop is {MATERIALIZE_LIMIT_S})")  # fmt: skip
     run = steps.add_parser("run", help="ingest, plans, two passes, compare, invariants (egress blocked)")
     run.add_argument("--dsn", required=True, help="a loopback Postgres server (owner); the database is replaced")
     run.add_argument("--cache", type=Path, default=None)
@@ -329,30 +523,70 @@ def _key(args: argparse.Namespace, clock: Clock) -> int:
     return 0
 
 
+def _append(path: Path | None, text: str) -> None:
+    if path is not None:  # the workflow passes $GITHUB_OUTPUT / $GITHUB_STEP_SUMMARY: evaluation reads no variable
+        with path.open("a", encoding="utf-8") as out:
+            out.write(text)
+
+
+def _flat_entries() -> list[LocatorEntry]:
+    _sliced, _header, entries = _slice_and_rows()
+    return [e for path in entries for e in entries[path]]
+
+
+def _status(args: argparse.Namespace, clock: Clock) -> int:
+    status = slice_status(CopyCache(_cache_dir(args.cache), clock), _flat_entries())
+    print(f"eval-replay: {status.line}")
+    outputs = f"have={status.have}\ntotal={status.total}\ncomplete={'true' if status.complete else 'false'}\n"
+    if args.since is not None:
+        outputs += f"grew={'true' if status.have > args.since else 'false'}\n"  # a string: conditions compare strings
+        if not status.complete:
+            line = f"not run, {status.line} ({max(status.have - args.since, 0):,} fetched this run)"
+            if args.annotate:
+                print(f"::notice title=eval-replay::{line}")
+            _append(args.summary, f"eval-replay: **{line}**\n")
+    _append(args.github_output, outputs)
+    return 0
+
+
 def _decide(args: argparse.Namespace, _clock: Clock) -> int:
-    action = decide(args.event, args.ref, args.cache_hit == "true")
+    action = decide(args.event, args.ref, args.cache_hit == "true", args.complete == "true")
     print(f"eval-replay: {'not run, cold cache' if action == 'cold' else action}")
-    if args.github_output is not None:  # the workflow passes $GITHUB_OUTPUT: evaluation reads no variable itself
-        with args.github_output.open("a", encoding="utf-8") as out:
-            out.write(f"action={action}\n")
+    _append(args.github_output, f"action={action}\n")
     return 0
 
 
 def materialize_slice(client: Any, cache: CopyCache) -> tuple[int, int]:
-    """Fetch every slice record not already cached (§10.12 "Materialize"); returns (records, fetched)."""
+    """Fetch every slice record not already cached, failing on the first error (§10.12 "Materialize"; the `network`
+    test's local full check, ADR-040); returns (records, fetched)."""
     from es.sources.ccnews.locator import materialize  # noqa: PLC0415
 
-    _sliced, _header, entries = _slice_and_rows()
-    flat = [e for path in entries for e in entries[path]]
+    flat = _flat_entries()
     return len(flat), len(materialize(client, cache, flat))
 
 
-def _materialize(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- the network step
+def _materialize(args: argparse.Namespace, clock: Clock) -> int:
+    """The job's network step (ADR-040): fetch the missing records until the slice is complete or the deadline stops
+    the run; exit 0 either way, failing only on a non-throttle error (raised)."""
+    from es.sources.ccnews.client import CCNEWS_HOST, host_bucket  # noqa: PLC0415
     from tests.support.known_item import client_from_env  # noqa: PLC0415
 
     started = time.monotonic()
-    total, fetched = materialize_slice(client_from_env(), CopyCache(_cache_dir(args.cache), clock))
-    print(f"eval-replay materialize: {total} records, {fetched} fetched, {time.monotonic() - started:.0f} s")
+    deadline = Deadline(started + args.deadline_s)
+    sleeper = deadline_sleeper(deadline)
+    try:  # §4.3: the contact URL is configuration; without it nothing is fetched and the step fails
+        client = client_from_env(bucket=DeadlineBucket(host_bucket(CCNEWS_HOST), deadline), sleep=sleeper)
+    except RuntimeError as refused:
+        raise SystemExit(f"eval-replay materialize: {refused}") from None
+    cache = CopyCache(_cache_dir(args.cache), clock)
+    cache.purge()  # expired copies, records without a readable age, writes stopped before their rename (I-6)
+    with client:
+        before = slice_status(cache, _flat_entries())
+        result = fetch_missing(client, cache, before.missing, deadline, sleep=sleeper)
+    after = SliceStatus(before.have + result.fetched, before.total, before.missing[result.fetched :])
+    stopped = " (stopped at the in-step deadline)" if result.stopped else ""
+    print(f"eval-replay materialize: {after.line}; {result.fetched:,} fetched this run, {result.restarts} chain(s) "
+          f"begun again, {time.monotonic() - started:.0f} s{stopped}")  # fmt: skip
     return 0
 
 
@@ -361,6 +595,10 @@ def _run(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- 
 
     block_process_egress()  # §10.12: the measure steps run with egress blocked (REQ-D3-22)
     require_loopback_dsn(args.dsn)
+    status = slice_status(CopyCache(_cache_dir(args.cache), clock), _flat_entries())
+    if not status.complete:  # behind the workflow's condition (ADR-040): a partial slice is never measured
+        raise SystemExit(f"eval-replay: the copy cache is not complete and verified ({status.line}); "
+                         "materialize the slice first")  # fmt: skip
     if args.write_baseline:
         cited = re.findall(r"eval/reports/[\w./-]+", args.reason)
         if not cited or not all((REPO / c).is_file() for c in cited):
@@ -375,7 +613,7 @@ def _run(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- 
     return 0 if ok else 1
 
 
-RUN_STEPS = {"key": _key, "decide": _decide, "materialize": _materialize, "run": _run}
+RUN_STEPS = {"key": _key, "status": _status, "decide": _decide, "materialize": _materialize, "run": _run}
 
 
 # Shared with replay_run (kept here so the pure parts and their constants live in one module).

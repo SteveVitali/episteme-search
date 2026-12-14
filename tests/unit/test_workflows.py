@@ -61,7 +61,10 @@ def test_every_workflow_runs_on_ubuntu_24_04_and_cancels_superseded_runs(name: s
         assert job.get("timeout-minutes"), (name, job_id)
     concurrency = workflow["concurrency"]
     assert "github.ref" in concurrency["group"]
-    assert concurrency["cancel-in-progress"] is True
+    if name == "eval-replay.yml":  # never cancelled on `main` (ADR-040); pull requests cancel, as everywhere
+        assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
+    else:
+        assert concurrency["cancel-in-progress"] is True
 
 
 @pytest.mark.parametrize("name", WORKFLOW_FILES)
@@ -271,22 +274,46 @@ def test_eval_replay_runs_on_section_11_6_paths_and_nightly_under_the_minutes_th
     assert "needs.minutes.outputs.run == 'true'" in work["if"] and "github.event_name == 'pull_request'" in work["if"]
 
 
+MEASURE_STEP = "Replay, egress blocked"
+COMPLETE = "(steps.status.outputs.complete == 'true' || steps.after.outputs.complete == 'true')"
+
+
+def _by_name(work: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    return {s["name"]: s for s in work if "name" in s}
+
+
+def _flat(condition: str) -> str:
+    return " ".join(str(condition).split())
+
+
 def test_eval_replay_materialization_is_the_only_network_step_and_reaches_the_archive_only() -> None:
-    """REQ-D3-22: one step selects the `network` tests, it alone holds the archive's contact URL, it runs only when
-    the job materializes, under its own 15-minute limit; the step after it saves the cache on main only."""
+    """REQ-D3-22 (M1.10a, ADR-040): one step holds the archive's contact URL and runs `es-eval replay materialize`,
+    only when the job materializes, under its own 15-minute limit; no step selects the `network` tests."""
     work = _replay_steps()
-    network = [s for s in work if "-m network" in s.get("run", "") or "ES_CCNEWS_CONTACT_URL" in str(s.get("env"))]
+    marks = ("-m network", "replay materialize", "eval-replay-materialize", "tests/network")
+    network = [
+        s for s in work if any(m in s.get("run", "") for m in marks) or "ES_CCNEWS_CONTACT_URL" in str(s.get("env"))
+    ]
     assert len(network) == 1
     step = network[0]
-    assert step["run"].strip() == "uv run --no-sync pytest -m network tests/network/eval_replay"
+    assert step["name"] == "Materialize the slice (network)"
+    assert step["run"].strip() == "PYTHONPATH=.:eval uv run --no-sync python -m es_eval replay materialize"
     assert step["env"] == {"ES_CCNEWS_CONTACT_URL": "${{ vars.ES_CCNEWS_CONTACT_URL }}"}
     assert step["if"] == "steps.decide.outputs.action == 'materialize'"
     assert step["timeout-minutes"] == 15
-    saves = [s for s in work if str(s.get("uses", "")).startswith("actions/cache/save@")]
-    assert len(saves) == 1 and "github.ref == 'refs/heads/main'" in saves[0]["if"]
+    from es_eval import replay
+
+    # The in-step deadline leaves the slowest request (connect, then response and body reads) inside the hard stop.
+    from es.sources.ccnews.client import CcNewsClient
+
+    assert step["timeout-minutes"] * 60 == replay.MATERIALIZE_LIMIT_S
+    with CcNewsClient.fixture("http://127.0.0.1:9") as client:  # the client's own timeouts (no request is made)
+        timeout = client.http.timeout
+    assert timeout.connect is not None and timeout.write is not None and timeout.read is not None
+    # 30 s to connect, 30 s to write, then the response and two body reads at up to 60 s each.
+    slowest = timeout.connect + timeout.write + 3 * timeout.read
+    assert replay.MATERIALIZE_DEADLINE_S + slowest + 60 <= replay.MATERIALIZE_LIMIT_S  # 60 s: the process's start
     assert not any(str(s.get("uses", "")).startswith("actions/cache@") for s in work)  # its post step would save
-    restore = next(s for s in work if str(s.get("uses", "")).startswith("actions/cache/restore@"))
-    assert restore["with"]["key"] == saves[0]["with"]["key"] == "${{ steps.key.outputs.key }}"
     # The copy cache's base (es.ops.copy_cache.default_cache_dir) is set through GITHUB_ENV before the cache steps: a
     # job-level `env` cannot read the `runner` context, and the path is never a home path in the repository.
     names = [s.get("name") for s in work]
@@ -295,32 +322,100 @@ def test_eval_replay_materialization_is_the_only_network_step_and_reaches_the_ar
     assert names.index("Copy cache location") < names.index("Restore the materialized slice")
     assert "env" not in load("eval-replay.yml")["jobs"]["eval-replay"]
     path = "${{ runner.temp }}/xdg-cache/episteme-search/eval-replay"
-    assert restore["with"]["path"] == saves[0]["with"]["path"] == path
+    cache_steps = [
+        s for s in work if str(s.get("uses", "")).startswith(("actions/cache/save@", "actions/cache/restore@"))
+    ]
+    assert len(cache_steps) == 3 and all(s["with"]["path"] == path for s in cache_steps)
     # The archive host is the client's pin (Part 04 §4.3), not a workflow literal.
     from es.sources.ccnews.client import CCNEWS_HOST
 
     assert CCNEWS_HOST == "data.commoncrawl.org"
 
 
-def test_eval_replay_measures_with_egress_blocked_after_materialization_and_skips_a_cold_pull_request() -> None:
+def test_eval_replay_restores_the_month_key_then_its_newest_partial_and_decides_on_an_exact_hit() -> None:
+    """ADR-040: `key` is the month key and `restore-keys` its partial prefix (month key + PARTIAL_SEPARATOR), so a
+    partial copy of another month, manifest or extractor is never restored; `decide` reads `cache-hit` (an exact
+    match) and the status step's `complete`, never `cache-matched-key`."""
+    from es_eval import replay
+
     work = _replay_steps()
+    by = _by_name(work)
+    restore = by["Restore the materialized slice"]
+    assert restore["uses"].startswith("actions/cache/restore@") and restore["id"] == "restore"
+    assert restore["with"]["key"] == "${{ steps.key.outputs.key }}"
+    assert restore["with"]["restore-keys"] == "${{ steps.key.outputs.key }}" + replay.PARTIAL_SEPARATOR
+    assert replay.PARTIAL_SEPARATOR == "-partial-"
+    status = by["Slice status"]
+    assert status["id"] == "status" and "es_eval replay status" in status["run"]
+    assert '--github-output "$GITHUB_OUTPUT"' in status["run"] and "--since" not in status["run"]
+    decide = by["Decide"]
+    assert decide["env"] == {"CACHE_HIT": "${{ steps.restore.outputs.cache-hit }}",
+                             "COMPLETE": "${{ steps.status.outputs.complete }}"}  # fmt: skip
+    assert "replay decide" in decide["run"] and '--complete "$COMPLETE"' in decide["run"]
+    assert '--github-output "$GITHUB_OUTPUT"' in decide["run"]  # evaluation code reads no variable itself
+    assert "cache-matched-key" not in (WORKFLOWS / "eval-replay.yml").read_text(encoding="utf-8")
     names = [s.get("name") for s in work]
-    measure = next(s for s in work if s.get("name") == "Replay, egress blocked")
-    assert measure["run"].strip() == "make eval-replay-measure"
-    assert measure["if"] == "steps.decide.outputs.action != 'cold'" and "env" not in measure
-    assert names.index("Materialize the slice (network)") < names.index("Replay, egress blocked")
+    assert names.index("Restore the materialized slice") < names.index("Slice status") < names.index("Decide")
+    assert names.index("Decide") < names.index("Materialize the slice (network)")
+
+
+def test_eval_replay_saves_only_on_main_a_run_unique_partial_after_any_fetch_and_the_month_key_when_complete() -> None:
+    """ADR-040: every save is gated on `main`; the partial save runs after a failed or timed-out fetch (`always()`),
+    only when the copy grew (a string output) and is incomplete, under a key unique to the run; the month-key save
+    needs a complete, verified slice and no exact hit."""
+    by = _by_name(_replay_steps())
+    saves = [s for s in _replay_steps() if str(s.get("uses", "")).startswith("actions/cache/save@")]
+    assert len(saves) == 2
+    for save in saves:
+        assert "github.ref == 'refs/heads/main'" in _flat(save["if"])
+    after = by["Slice status after the fetch"]
+    assert after["id"] == "after" and _flat(after["if"]).startswith("always() && ")
+    assert "steps.decide.outputs.action == 'materialize'" in after["if"]
+    assert '--since "$RESTORED"' in after["run"] and after["env"] == {"RESTORED": "${{ steps.status.outputs.have }}"}
+    assert "--summary" in after["run"] and "--annotate" in after["run"]
+    partial = by["Save the partial slice (main only)"]
+    cond = _flat(partial["if"])
+    assert cond.startswith("always() && ")
+    assert "steps.after.outputs.grew == 'true'" in cond and "steps.after.outputs.complete == 'false'" in cond
+    assert (
+        partial["with"]["key"] == "${{ steps.key.outputs.key }}-partial-${{ github.run_id }}-${{ github.run_attempt }}"
+    )
+    month = by["Save the materialized slice (main only)"]
+    cond = _flat(month["if"])
+    assert month["with"]["key"] == "${{ steps.key.outputs.key }}"
+    assert "steps.restore.outputs.cache-hit != 'true'" in cond and COMPLETE in cond
+    names = [s.get("name") for s in _replay_steps()]
+    order = ["Materialize the slice (network)", "Slice status after the fetch", "Save the partial slice (main only)",
+             "Save the materialized slice (main only)", "Test database", MEASURE_STEP]  # fmt: skip
+    assert [n for n in names if n in order] == order
+
+
+def test_eval_replay_measures_with_egress_blocked_only_a_complete_slice_and_skips_a_cold_pull_request() -> None:
+    work = _replay_steps()
+    by = _by_name(work)
+    measure = by[MEASURE_STEP]
+    assert measure["run"].strip() == "make eval-replay-measure" and "env" not in measure
+    assert _flat(measure["if"]) == f"steps.decide.outputs.action != 'cold' && {COMPLETE}"
+    assert _flat(by["Test database"]["if"]) == _flat(measure["if"])  # materialize-only runs start no database
+    assert by["Test database"]["run"].strip() == "make testdb"
     makefile = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
     recipe = makefile.split("\neval-replay-measure:", 1)[1].split("\n\n", 1)[0]
     assert "es_eval replay run" in recipe  # `replay run` installs the process-wide socket guard first
-    cold = next(s for s in work if s.get("name") == "Not run, cold cache")
-    assert cold["if"] == "steps.decide.outputs.action == 'cold'" and "not run, cold cache" in cold["run"]
-    decide = next(s for s in work if s.get("id") == "decide")
-    assert "replay decide" in decide["run"] and decide["env"]["CACHE_HIT"] == "${{ steps.restore.outputs.cache-hit }}"
-    assert '--github-output "$GITHUB_OUTPUT"' in decide["run"]  # evaluation code reads no variable itself
     assert '$(if $(GITHUB_STEP_SUMMARY),--annotate --summary "$(GITHUB_STEP_SUMMARY)")' in recipe
-    # After the materialize step, nothing but the cache save and the measure runs.
-    after = work[names.index("Materialize the slice (network)") + 1 :]
-    assert [s.get("name") for s in after] == ["Save the materialized slice (main only)", "Replay, egress blocked"]
+    cold = by["Not run, cold cache"]
+    assert cold["if"] == "steps.decide.outputs.action == 'cold'" and "not run, cold cache" in cold["run"]
+
+
+def test_eval_replay_never_cancels_on_main_and_its_throttle_counts_only_a_measured_run() -> None:
+    """ADR-040: the minutes job passes the measure step's exact name as `--work-step`, so a materializing run does not
+    count as completed; concurrency cancels pull requests only."""
+    workflow = load("eval-replay.yml")
+    assert workflow["concurrency"]["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
+    report = next(s for s in steps(workflow, "minutes") if s.get("id") == "report")
+    assert f'--work-step "{MEASURE_STEP}"' in report["run"]
+    assert MEASURE_STEP in _by_name(_replay_steps())
+    nightly = next(s for s in steps(load("nightly.yml"), "minutes") if s.get("id") == "report")
+    assert "--work-step" not in nightly["run"]  # nightly's throttle is unchanged
 
 
 def test_worksheet_check_is_a_test_step() -> None:

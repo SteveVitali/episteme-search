@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -27,6 +28,7 @@ __all__ = ["MAX_AGE", "CacheInsideRepositoryError", "CopyCache", "CopyExpiredErr
 MAX_AGE = timedelta(days=97)
 _CACHEDIR_TAG = "Signature: 8a477f597d28d172789f06886806bc55\n# episteme-search copy cache: never back up\n"
 _KEY = re.compile(r"[a-z0-9][a-z0-9._-]{0,127}")
+_TMP_SUFFIX = ".tmp"  # a write in progress: `.<key>.<bin|json>.<8 hex>.tmp`, never matched as an entry
 
 
 class CopyExpiredError(LookupError):
@@ -86,18 +88,41 @@ class CopyCache:
         if not tag.exists():  # the cache directory convention: backup tools that honour it skip the directory
             tag.write_text(_CACHEDIR_TAG, encoding="ascii")
         entry = Entry(key, self.clock.now(), hashlib.sha256(data).hexdigest(), len(data))
-        data_path.write_bytes(data)
         meta = {"fetched_at": entry.fetched_at.isoformat(), "sha256": entry.sha256, "size": entry.size}
-        meta_path.write_text(json.dumps(meta, sort_keys=True), encoding="utf-8")
+        # Atomic (M1.10a, ADR-040): each file is written to a temporary name in the same directory and renamed into
+        # place, the data before the record. A write stopped part-way (a step's hard stop) leaves either the old
+        # entry, or new data with no record or with the old record (whose SHA-256 then refuses it): never a torn file
+        # that reads as a copy.
+        self._replace(data_path, data)
+        self._replace(meta_path, json.dumps(meta, sort_keys=True).encode("utf-8"))
         return entry
 
+    @staticmethod
+    def _replace(path: Path, data: bytes) -> None:
+        tmp = path.with_name(f".{path.name}.{secrets.token_hex(4)}{_TMP_SUFFIX}")
+        try:
+            with tmp.open("wb") as fh:
+                fh.write(data)
+                fh.flush()
+                os.fsync(fh.fileno())
+            tmp.replace(path)
+        finally:
+            tmp.unlink(missing_ok=True)
+
     def entry(self, key: str) -> Entry | None:
+        """The entry's record, or None when it has none or the record is unreadable (its age is then unknown, so the
+        copy reads as absent and is fetched again; ``purge`` deletes it)."""
         _, meta_path = self._paths(key)
         try:
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        except FileNotFoundError:
+            fetched_at = datetime.fromisoformat(meta["fetched_at"])
+            if fetched_at.tzinfo is None:  # a record this cache did not write: its age cannot be compared
+                return None
+            return Entry(key, fetched_at, str(meta["sha256"]), int(meta["size"]))
+        except OSError:  # absent, or not a readable file
             return None
-        return Entry(key, datetime.fromisoformat(meta["fetched_at"]), meta["sha256"], int(meta["size"]))
+        except ValueError, KeyError, TypeError:  # torn or foreign: no readable record (UnicodeDecodeError included)
+            return None
 
     def expired(self, entry: Entry) -> bool:
         return self.clock.now() - entry.fetched_at >= self.max_age
@@ -140,6 +165,9 @@ class CopyCache:
                 if not orphan.with_suffix(".json").exists():
                     orphan.unlink()
                     removed.append(orphan.stem)
+            for partial in self.directory.glob(f".*{_TMP_SUFFIX}"):  # a write stopped before its rename (age unknown)
+                partial.unlink(missing_ok=True)
+                removed.append(partial.name)
         return removed
 
     def clear(self) -> None:

@@ -45,3 +45,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-037](ADR-037-m1-9-pass-5-opus-gate-readings-ci-recordings-and-gs-u.md) | M1.9 pass 5: the gate readings move to Opus's labels, how the CI recordings are made, and how GS-U is drafted and confirmed | M1.9 | Accepted |
 | [ADR-038](ADR-038-m1-9-pass-6-gs-t-growth-and-the-bm25-gap-settled.md) | M1.9 pass 6: how GS-T grows to the derived n, which labels its added items carry, and how the BM25 gap is settled | M1.9 | Accepted |
 | [ADR-039](ADR-039-m1-10-eval-replay-harness-cache-key-and-baseline-rule.md) | M1.10: the `eval-replay` harness and job, its cache key and `main`-only write, and the baseline update rule | M1.10 | Accepted |
+| [ADR-040](ADR-040-m1-10a-eval-replay-resumable-materialization.md) | M1.10a: `eval-replay`'s materialization resumable across runs on `main` | M1.10a | Accepted |

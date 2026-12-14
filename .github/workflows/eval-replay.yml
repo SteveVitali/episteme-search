@@ -9,6 +9,12 @@
 #   §10.12's tolerances against eval/fixtures/ci/baseline.json, a broken invariant, or a plan off plans.json.
 # - The scheduled run obeys the minutes throttle of §11.6 (ops/ci/minutes.py, shared with `nightly`): it runs when
 #   `main` changed, daily, weekly above 1,800 minutes in the month. M3.8 adds the Ask replay to this job.
+# - Resumable on `main` (M1.10a, ADR-040): the archive throttles, so the slice accumulates across runs. Each run on
+#   `main` saves what it verified under a run-unique partial key (also after a failed or timed-out fetch), the next
+#   restores the newest partial of the month key by prefix and fetches only what is missing; the slice is measured,
+#   and saved under the month key, only when it is complete and verified. A run stopped by throttling or by its
+#   in-step deadline reports "not run, materializing: k of N" and does not count as completed for the throttle
+#   (--work-step), so the next scheduled run continues.
 name: eval-replay
 
 on:
@@ -32,9 +38,11 @@ on:
     - cron: "53 4 * * *"
   workflow_dispatch:
 
+# On `main` a run is never cancelled by a newer one: two runs never fetch at once (§4.3's rate is per host) and a run
+# cannot be cut off before its partial save; a newer pending run replaces an older pending one. Pull requests cancel.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -58,7 +66,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
           python3 ops/ci/minutes.py --repo "$GITHUB_REPOSITORY" --workflow eval-replay.yml --work-job eval-replay
-          --sha "$GITHUB_SHA" --event "$GITHUB_EVENT_NAME"
+          --work-step "Replay, egress blocked" --sha "$GITHUB_SHA" --event "$GITHUB_EVENT_NAME"
 
   eval-replay:
     name: eval-replay
@@ -81,45 +89,78 @@ jobs:
           cache-python: true
       - name: uv sync --locked
         run: make sync
-      # The Postgres layer's server (spec §11.4.2), on loopback: the replay's database.
-      - name: Test database
-        run: make testdb
       - name: Cache key
         id: key
         run: echo "key=$(PYTHONPATH=.:eval uv run --no-sync python -m es_eval replay key)" >> "$GITHUB_OUTPUT"
+      # `key` is the month key; after an exact miss the cache also prefix-matches `restore-keys`, the month key's
+      # partial copies, newest first. `cache-hit` is true only on an exact match (ADR-040).
       - name: Restore the materialized slice
         id: restore
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/xdg-cache/episteme-search/eval-replay
           key: ${{ steps.key.outputs.key }}
+          restore-keys: ${{ steps.key.outputs.key }}-partial-
+      - name: Slice status
+        id: status
+        run: >-
+          PYTHONPATH=.:eval uv run --no-sync python -m es_eval replay status --github-output "$GITHUB_OUTPUT"
       - name: Decide
         id: decide
         env:
           CACHE_HIT: ${{ steps.restore.outputs.cache-hit }}
+          COMPLETE: ${{ steps.status.outputs.complete }}
         run: >-
           PYTHONPATH=.:eval uv run --no-sync python -m es_eval replay decide --event "$GITHUB_EVENT_NAME"
-          --ref "$GITHUB_REF" --cache-hit "$CACHE_HIT" --github-output "$GITHUB_OUTPUT"
+          --ref "$GITHUB_REF" --cache-hit "$CACHE_HIT" --complete "$COMPLETE" --github-output "$GITHUB_OUTPUT"
       - name: Not run, cold cache
         if: steps.decide.outputs.action == 'cold'
         run: |
           echo "::notice title=eval-replay::not run, cold cache (only the job on main writes it)"
-          echo "eval-replay: **not run, cold cache** (key ${{ steps.key.outputs.key }}; only the job on main writes it)" >> "$GITHUB_STEP_SUMMARY"
+          echo "eval-replay: **not run, cold cache** (key ${{ steps.key.outputs.key }}; only the job on main writes it; the newest copy of main's restored here holds ${{ steps.status.outputs.have }} of ${{ steps.status.outputs.total }} records)" >> "$GITHUB_STEP_SUMMARY"
       # The only network step: the archive's user agent carries a contact URL, configuration (a repository variable),
-      # never in the repository (Part 04 §4.3).
+      # never in the repository (Part 04 §4.3). It fetches only the missing records and stops itself at an in-step
+      # deadline under this limit, exiting 0 when throttling or the deadline stopped it.
       - name: Materialize the slice (network)
         if: steps.decide.outputs.action == 'materialize'
         timeout-minutes: 15
         env:
           ES_CCNEWS_CONTACT_URL: ${{ vars.ES_CCNEWS_CONTACT_URL }}
-        run: uv run --no-sync pytest -m network tests/network/eval_replay
+        run: PYTHONPATH=.:eval uv run --no-sync python -m es_eval replay materialize
+      # Runs after a failed or timed-out fetch too: what was verified is counted and saved.
+      - name: Slice status after the fetch
+        id: after
+        if: always() && steps.decide.outputs.action == 'materialize'
+        env:
+          RESTORED: ${{ steps.status.outputs.have }}
+        run: >-
+          PYTHONPATH=.:eval uv run --no-sync python -m es_eval replay status --since "$RESTORED"
+          --github-output "$GITHUB_OUTPUT" --annotate --summary "$GITHUB_STEP_SUMMARY"
+      - name: Save the partial slice (main only)
+        if: >-
+          always() && github.ref == 'refs/heads/main' && steps.after.outputs.complete == 'false'
+          && steps.after.outputs.grew == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/xdg-cache/episteme-search/eval-replay
+          key: ${{ steps.key.outputs.key }}-partial-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Save the materialized slice (main only)
-        if: steps.decide.outputs.action == 'materialize' && github.ref == 'refs/heads/main'
+        if: >-
+          always() && github.ref == 'refs/heads/main' && steps.restore.outputs.cache-hit != 'true'
+          && (steps.status.outputs.complete == 'true' || steps.after.outputs.complete == 'true')
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/xdg-cache/episteme-search/eval-replay
           key: ${{ steps.key.outputs.key }}
+      # The Postgres layer's server (spec §11.4.2), on loopback: the replay's database, started only to measure.
+      - name: Test database
+        if: >-
+          steps.decide.outputs.action != 'cold'
+          && (steps.status.outputs.complete == 'true' || steps.after.outputs.complete == 'true')
+        run: make testdb
       - name: Replay, egress blocked
-        if: steps.decide.outputs.action != 'cold'
+        if: >-
+          steps.decide.outputs.action != 'cold'
+          && (steps.status.outputs.complete == 'true' || steps.after.outputs.complete == 'true')
         timeout-minutes: 12
         run: make eval-replay-measure
