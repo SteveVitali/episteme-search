@@ -193,3 +193,20 @@ question 4, ADR-040's month-seeding question (whether a new month's key may be s
 the gate's disposition, and the confirmation of the agent-drafted hashes (1a7694d481e1, 53bee95350c5 and this
 block's).
 <!-- agent-drafted:end -->
+
+<!-- agent-drafted:begin sha256=9bab524ac765f3302f7b6c5a6e9cd0a9b53336faf3b9ffc1826392ccc6bc3b0c -->
+**Addendum 3 (agent-drafted by the orchestrator, claude-code/claude-opus-5-5/headless, 2026-12-14T20:30:39Z): row 6, read on
+`main` after PR #35 landed.** PR #35 (M1.10a) was merged to `main` by the operator's account at 2026-12-14T18:47:09Z
+(`origin/main` @ eab1509). Under the leave of GATE DECISIONS 2026-12-14T16:53:10Z (Q2) and 17:13:04Z, the recorder
+dispatched `eval-replay` on `main` eight times, one at a time (none queued or in progress at each dispatch). Every
+run concluded success; each fetch stopped at its in-step deadline and saved a run-unique partial key that the next
+run restored. Slice after each run (of 1,367): 49365268859 15; 49367707586 310; 49370379866 496; 49372997194 531;
+49375672665 534; 49377800780 560; 49380370942 745; 49382974552 768 (20:30:11Z). The growth per run varied from 3 to
+295 records (the archive's 503 SlowDown). D-M1.10a-1 is DONE: its two-run check is met by the first two runs. D-M1.10-1
+stays OPEN: the slice is incomplete, so no measure has run. The minutes report of the last run reads 1,261 Linux job
+minutes this month against the 1,800 throttle; a run costs about 12 minutes. 599 records remain: about 3 more runs at the best rate seen (295 per run), about 20 at the
+median (about 30). The month key changes at 2027-01-01T00:00Z, and a new month's key starts from nothing unless
+ADR-040's seeding question is answered yes. Row 6 then reads the first run whose slice is complete and whose
+measure logs `eval-replay: PASS` with identical passes. The scheduled run (04:53 UTC daily) and further recorder
+dispatches under the same leave continue the accumulation.
+<!-- agent-drafted:end -->
