@@ -287,7 +287,7 @@ class Claude:
 
     async def _reserve(self, call: spend.SpendCall, amount: int, unit: AccountUnit | None) -> None:
         if unit is not None:
-            await self._take(unit)
+            await self.take(unit)
         try:
             async with self._connect() as conn:
                 await spend.reserve(conn, call, amount, self._budgets)
@@ -298,8 +298,9 @@ class Claude:
                 raise spend.budget_exhausted(exc.rows, exc.at) from exc  # the cause tells a retry nothing was sent
             raise
 
-    async def _take(self, unit: AccountUnit) -> None:
-        """Take the account's unit. A caller cancelled meanwhile cannot know whether the write went through, so it lets
+    async def take(self, unit: AccountUnit) -> None:
+        """Take the account's unit, as the reservation does for a caller that has not yet (a summary's route takes it
+        before the cache row, §6.8). A caller cancelled meanwhile cannot know whether the write went through, so it lets
         the write end and gives back what it took."""
         taking = self._closing.start(unit.take())
         try:

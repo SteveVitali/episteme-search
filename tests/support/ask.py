@@ -1,5 +1,5 @@
-"""A world for the Ask tests (M3.5): the application as production builds it, admission, idempotency and metering
-included, over FakeClaude, FakeVoyage and a small synthetic corpus (I-6).
+"""A world for the Ask and summary tests (M3.5, M3.7): the application as production builds it, admission, idempotency
+and metering included, over FakeClaude, FakeVoyage and a small synthetic corpus (I-6).
 
 ``asking`` is what the registry-driven tests need for EP-06 beside their own key store: a meter whose account exists and
 services that hold a Claude client. Both retry a failed call at once (``QUICK``); ``AskWorld.limit`` changes any limit
@@ -19,7 +19,7 @@ from es.api.app import create_app
 from es.api.sse import EVENT_STREAM
 from es.clock import FakeClock
 from es.config.quotas import Quotas
-from es.llm.limits import ASK_CALL, load_limits
+from es.llm.limits import ASK_CALL, SUMMARY_CALL, load_limits
 from es.shell.idempotency import IdempotencyStore
 from es.shell.keys import PgKeyStore
 from es.shell.leaks import PgRevoker
@@ -37,7 +37,9 @@ from tests.support.sse import Streamed, post_stream
 
 __all__ = ["BODIES", "QUESTION", "QUICK", "AskWorld", "ask_world", "asking", "cited", "lines", "reply"]
 
-QUICK = replace(load_limits(), ask=replace(ASK_CALL, backoff_s=(0.0, 0.0)))
+QUICK = replace(
+    load_limits(), ask=replace(ASK_CALL, backoff_s=(0.0, 0.0)), summary=replace(SUMMARY_CALL, backoff_s=(0.0, 0.0))
+)
 
 QUESTION = "Lakemont harbor ferry timetable changed?"  # every word is in every title, so relevance is equal
 TITLE = "Lakemont harbor ferry timetable changed"
@@ -61,7 +63,8 @@ def reply(*units: str, **changes: Any) -> Reply:
 def asking(
     dsn: str, account: UUID, *, fake: FakeClaude | None = None, services: Any = None, caps: Any = None
 ) -> dict[str, Any]:
-    """``create_app``'s ``services`` and ``metering`` for an application that serves EP-06 to ``account``."""
+    """``create_app``'s ``services`` and ``metering`` for an application that serves EP-05 and EP-06 to
+    ``account``."""
     with psycopg.connect(dsn) as conn:
         conn.execute(
             "INSERT INTO accounts (account_id, github_user_id, github_login, tos_version, tos_accepted_at, "
@@ -96,10 +99,28 @@ class AskWorld:
             "/v1/ask", json={"question": question, **body}, headers=dict(headers or {})
         )
 
-    def limit(self, *, ask: Mapping[str, Any] | None = None, **changes: Any) -> None:
-        """Change limits of a generation (``GenerationLimits``); ``ask`` changes the Ask call's (``CallLimits``)."""
+    def limit(
+        self, *, ask: Mapping[str, Any] | None = None, summary: Mapping[str, Any] | None = None, **changes: Any
+    ) -> None:
+        """Change limits of a generation (``GenerationLimits``); ``ask`` and ``summary`` change their call's
+        (``CallLimits``)."""
         services = self.app.state.es.services
-        services.limits = replace(services.limits, ask=replace(services.limits.ask, **(ask or {})), **changes)
+        now = services.limits
+        services.limits = replace(
+            now, ask=replace(now.ask, **(ask or {})), summary=replace(now.summary, **(summary or {})), **changes
+        )
+
+    def summarize(
+        self, name: str = "d1", *, key: str | None = None, headers: Mapping[str, str] | None = None, **request: Any
+    ) -> Any:
+        """EP-05 for a document by its name, or by its wire id."""
+        from tests.support.api import client
+
+        return client(self.app, key=key or self.key).post(self.summary_path(name), headers=dict(headers or {}),
+                                                          **request)  # fmt: skip
+
+    def summary_path(self, name: str) -> str:
+        return f"/v1/documents/{self.wire(name) if name in self.docs else name}/summary"
 
     async def stream(self, question: str = QUESTION, **how: Any) -> Streamed:
         """One streamed Ask, read as ``how`` says (``tests.support.sse.post_stream``). What arrived is checked against

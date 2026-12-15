@@ -649,6 +649,7 @@ def test_every_event_names_the_registry_entry_route_and_operation_that_served_it
     for entry in REGISTRY:
         if entry.public:
             continue
+        owner(world.db, "DELETE FROM rate_limits")  # every entry with the whole burst
         path = entry.path.replace("{document_id}", f"doc_{world.docs['a0']}")
         by_endpoint: dict[int, dict[str, Any]] = {
             1: {"q": "harbor ferry", "first": 3}, 3: {"ids": f"doc_{world.docs['a1']}"}, 4: {"first": 3}
@@ -660,6 +661,12 @@ def test_every_event_names_the_registry_entry_route_and_operation_that_served_it
                 asked = client(world.app, key=world.keys[0]).post(path, json=body)
                 assert asked.status_code == 200, asked.text
                 calls.append((entry, variant.variant, asked))
+            continue
+        if entry.endpoint_id == 5:  # a generation, then the cached summary
+            for variant in entry.metering:
+                made = client(world.app, key=world.keys[0]).post(path)
+                assert made.status_code == 200, made.text
+                calls.append((entry, variant.variant, made))
             continue
         first = world.get(path, **params)
         assert first.status_code == 200, entry.ep_id

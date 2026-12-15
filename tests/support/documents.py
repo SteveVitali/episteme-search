@@ -15,12 +15,14 @@ from uuid import UUID
 import psycopg
 
 from es.db.summaries import SummaryVersions
+from es.llm.summary_cache import InForce
 from tests.db.search_rows import Doc, outlet
 
 __all__ = [
     "BODY",
     "FIXTURE_DOCUMENT",
     "FIXTURE_VERSIONS",
+    "FixtureInForce",
     "alias",
     "cards",
     "plant_summary",
@@ -30,8 +32,14 @@ __all__ = [
 ]
 
 FIXTURE_DOCUMENT = UUID("01900000-0000-7000-8000-000000000000")
-# The current summary versions a test plants rows under (M3.7 wires the real ones; ADR-043 §2).
+# The summary versions a test plants rows under, and the reader that says they are in force (ADR-043 §2).
 FIXTURE_VERSIONS = SummaryVersions(model="fixture-model", prompt_version=1, guard_version=1)
+
+
+class FixtureInForce(InForce):
+    async def read(self, conn: Any) -> SummaryVersions | None:
+        return FIXTURE_VERSIONS
+
 
 type Conn = psycopg.Connection[Any]
 

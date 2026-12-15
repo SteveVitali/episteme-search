@@ -204,7 +204,8 @@ class FakeClaude(Recording):
         elif path == MESSAGES:
             usage = {"input_tokens": self.count(body) - system_prompt().tokens,
                      "cache_read_input_tokens": system_prompt().tokens}  # fmt: skip
-            made = self.respond(body) if self.respond is not None else stream(message(usage=usage))
+            said = "Synthetic line." if "Task: SUMMARY" in body["messages"][0]["content"] else "Synthetic line. [D1]"
+            made = self.respond(body) if self.respond is not None else stream(message(said, usage=usage))
             reply = self.replies.pop(0) if self.replies else made
         else:
             raise AssertionError(f"FakeClaude has no {path}")

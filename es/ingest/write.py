@@ -565,6 +565,9 @@ async def _ladder(batch: _Batch, p: Prepared, document_id: UUID, outlet: Outlet,
     counts.add({"review_pairs": outcome.review_pairs, "common_source_overlap": outcome.common_source_overlap})
 
 
+_DELETE_SUMMARY = "DELETE FROM summaries WHERE document_id = %s"
+
+
 async def _recapture(
     batch: _Batch, p: Prepared, record: RightsRecord, outlet: Outlet, stored: Mapping[str, Any]
 ) -> None:
@@ -605,6 +608,16 @@ async def _recapture(
         await _replaced(batch, document_id, DocumentText(title, description, None, True), stored["status"])
     elif merged.columns() != old.columns():
         await conn.execute("SELECT sync_search_rows(%s::uuid[])", [[document_id]])
+        if _restricts(old, merged):  # Part 02 §2.5: a tightening deletes the summary, whatever the capture's class
+            await conn.execute(_DELETE_SUMMARY, [document_id])
+
+
+def _restricts(old: RightsRecord, merged: RightsRecord) -> bool:
+    """Whether a capture tightened the document's rights. Other columns can change with them the same: the signals
+    seen, the registry's and the rules' versions."""
+    return (old.ai_input, old.blurb_allowed, old.blurb_max_chars) != (
+        merged.ai_input, merged.blurb_allowed, merged.blurb_max_chars,
+    )  # fmt: skip
 
 
 async def _stored_title(conn: AsyncConn, document_id: UUID) -> tuple[str, str | None]:
@@ -621,7 +634,7 @@ async def _replaced(batch: _Batch, document_id: UUID, text: DocumentText, status
     deleted, the vector cleared (``search_docs.space_id`` and ``code`` NULL), ``sync_search_rows``; a live document
     takes a new clock value, since what a search returns for it changed (§3.4)."""
     await batch.write_texts(document_id, text)
-    await batch.conn.execute("DELETE FROM summaries WHERE document_id = %s", [document_id])
+    await batch.conn.execute(_DELETE_SUMMARY, [document_id])
     if status == "live":
         batch.republish.append(document_id)
     else:

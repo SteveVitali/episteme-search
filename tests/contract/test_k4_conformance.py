@@ -3,7 +3,8 @@
 Over fixtures with known bodies (``canary.warc.gz``, full-text and paywalled), every surface that exists is called with
 the blurb switch off and on: every registry entry; EP-01 (M1.6b) runs a query that matches the fixture pages, so its
 hits are checked as document cards; EP-02 and EP-04 (M2.1) are called for every fixture document, and EP-03 for all
-of them, 25 ids to a call. Then:
+of them, 25 ids to a call; EP-06 and, for every document until the day's quota ends, EP-05 (M3.7) call a Claude that
+copies every body it is sent. Then:
 
 - no string outside the classes ``metadata``, ``publisher_blurb`` and ``user`` shares a run of k = 10 normalized
   words (the shared normalizer, ``es.guard.verbatim``) with any fixture body;
@@ -22,6 +23,7 @@ from es.api.app import create_app
 from es.api.registry import REGISTRY
 from es.guard.verbatim import K, grams, words
 from tests.db.jobs import connect
+from tests.fakes.claude import FakeClaude
 from tests.fakes.voyage import FakeVoyage
 from tests.pipeline.conftest import archive, client, sleeps, test_clock
 from tests.support.api import FIXTURE_ACCOUNT, fixture_keys, url, valid_body, valid_params
@@ -29,6 +31,7 @@ from tests.support.api import client as api_client
 from tests.support.ask import asking
 from tests.support.canary import (
     classified_strings,
+    copying,
     ingest_canary_file,
     serve_canary_file,
     set_blurb_switch,
@@ -43,7 +46,7 @@ __all__ = ["archive", "client", "sleeps", "test_clock"]  # the pipeline layer's 
 TEXT_CLASSES = frozenset({"metadata", "publisher_blurb", "user"})
 BODIES = [p.body_text for p in canary_pages()]
 SEARCH = {"q": "local report", "first": "25"}  # EP-01 over the fixture pages (their titles), M1.6b
-DOCUMENT_ENDPOINTS = frozenset({2, 3, 4})  # called per fixture document below (M2.1)
+DOCUMENT_ENDPOINTS = frozenset({2, 3, 4, 5})  # called per fixture document below (M2.1)
 
 
 def k4_violations(found: Sequence[tuple[str, str, str]], bodies: Sequence[str], k: int = K) -> list[tuple[str, str]]:
@@ -97,7 +100,9 @@ def test_no_surface_carries_a_body_run_and_metadata_is_stored_metadata(
     run(ingest_canary_file(db.dsn, client, FakeVoyage()))
     run(set_blurb_switch(db.dsn, switch))
     stored = run(_stored(db.dsn))
-    app = create_app(registry=REGISTRY, keys=fixture_keys(), **asking(db.dsn, FIXTURE_ACCOUNT))
+    app = create_app(
+        registry=REGISTRY, keys=fixture_keys(), **asking(db.dsn, FIXTURE_ACCOUNT, fake=FakeClaude(respond=copying))
+    )
     doc, c = app.openapi(), api_client(app)
     calls = [(e.path, c.request(e.method, url(e), params=SEARCH if e.endpoint_id == 1 else valid_params(e),
                               json=valid_body(e)))
@@ -111,6 +116,10 @@ def test_no_surface_carries_a_body_run_and_metadata_is_stored_metadata(
     calls += [("/v1/documents", c.get("/v1/documents", params={"ids": ",".join(ids[n : n + 25])}))
               for n in range(0, len(ids), 25)]  # fmt: skip
     assert all(r.status_code == 200 for _, r in calls)
+    summaries = [("/v1/documents/{document_id}/summary", c.post(f"/v1/documents/{i}/summary")) for i in stored]
+    assert {r.status_code for _, r in summaries} <= {200, 409, 429}  # 409: no summary may be made of it
+    calls += [(path, r) for path, r in summaries if r.status_code == 200]
+    assert calls[-1][0].endswith("/summary")
     found = [s for path, r in calls for s in classified_strings(doc, r.request.method, path, 200, r.json())]
     assert k4_violations(found, BODIES) == []
     assert metadata_mismatches([r.json() for _, r in calls], stored) == []

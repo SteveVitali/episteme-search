@@ -8,7 +8,7 @@ frees leases; a holder that died loses its lease at ``expires_at``.
   ``rate-limited`` with ``quota`` ``ask_concurrent`` or ``summary_concurrent``, and the seconds to expiry.
 - ``claude_slot``: ``claude_slots`` of six fixed rows, one a Claude stream on the VM, whatever the worker or the route.
   Refusal: 503 ``service-unavailable``. An Ask takes one after its abstain test and before its ``ask_daily`` unit; a
-  summary (M3.7) before its reservation, and holds it over a regeneration.
+  summary before its reservation, and holds it over a regeneration.
 
 The database clock decides expiry. ``expire_short`` deletes the rows that lapsed (``expire``), which frees nothing: the
 statement takes an expired row over.

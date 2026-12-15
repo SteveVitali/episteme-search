@@ -14,7 +14,7 @@ from tests.db.search_rows import Doc, outlet
 from tests.fakes.voyage import FakeVoyage
 from tests.support.api import NOW, client, fixture_keys
 from tests.support.database import Database
-from tests.support.documents import BODY, FIXTURE_VERSIONS
+from tests.support.documents import BODY, FixtureInForce
 from tests.support.pipeline import record_opt_out, run
 from tests.support.search import scalar, search_services
 
@@ -76,7 +76,7 @@ def world_of(db: Database) -> World:
         group(conn, [docs["b1"], docs["g1"]], docs["b1"])
     clock, embed, rerank = FakeClock(NOW), FakeVoyage(), FakeVoyage()
     services = replace(
-        search_services(db.dsn, clock=clock, embed=embed, rerank=rerank), summary_versions=FIXTURE_VERSIONS
+        search_services(db.dsn, clock=clock, embed=embed, rerank=rerank), summary_versions=FixtureInForce()
     )
     app = create_app(clock=clock, keys=fixture_keys(), services=services)
     return World(db, app, clock, embed, rerank, now, outlets, docs)

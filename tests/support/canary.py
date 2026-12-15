@@ -5,12 +5,14 @@
 - ``set_blurb_switch`` turns the blurb switch on or off through the audited write function, citing a fixture ruling
   (``TEST_RULINGS``: the committed register allows only ``false``, so a test can turn the switch on only this way);
 - ``classified_strings`` walks a response body beside its OpenAPI schema and yields every string with the verbatim
-  class its member declares (§1.9.3), which K4 and the canary matrix read.
+  class its member declares (§1.9.3), which K4 and the canary matrix read;
+- ``copying`` is a Claude that copies every document it is sent.
 """
 
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
 
@@ -18,20 +20,24 @@ import psycopg
 
 from es.api.wire import VERBATIM
 from es.config.policy import Ruling
+from es.llm.summarize import STRICTER
 from es.ops.policy import set_policy
 from es.sources.ccnews.adapter import unit_of
 from es.sources.ccnews.reader import parse_member
 from es.sources.ccnews.records import RecordInput, from_capture
 from tests.db.jobs import connect
+from tests.fakes.claude import Reply, message, stream
 from tests.fakes.voyage import FakeVoyage
 from tests.support.fixture_server import FixtureServer
 from tests.support.pipeline import age_delta, ccnews_source, load_fixture_registry, run_embeds, run_source
 from tests.support.warcgen import CANARY_FILES, FIXTURES, MANIFEST
 
 __all__ = [
+    "OWN_SENTENCE",
     "TEST_RULINGS",
     "canary_records",
     "classified_strings",
+    "copying",
     "ingest_canary_file",
     "serve_canary_file",
     "set_blurb_switch",
@@ -149,3 +155,23 @@ def classified_strings(
 
 def strings(found: Sequence[tuple[str, str, str]], *classes: str) -> list[str]:
     return [text for cls, _, text in found if cls in classes]
+
+
+# ---------------------------------------------------------------------------------------------------- a copying Claude
+
+OWN_SENTENCE = "Somebody posted it."
+OWN_SUMMARY = "Somebody posted something somewhere."  # no word of it is in a fixture body: it passes at k = 1
+_ELEMENT = re.compile(r"<document id=\"D(\d+)\".*?</document>", re.S)
+_TAG = re.compile(r"<[^>]+>")
+
+
+def copying(body: Any) -> Reply:
+    """A Claude that copies every document it was sent, whole, one a line, then says one thing of its own (M3.5: the
+    copy fixtures of M3 exit (1)). Asked for a summary (M3.7) it copies the document, then, told again not to, writes
+    its own sentence. That copy is one sentence, so the gate cannot cut it to a run shorter than k."""
+    sent = body["messages"][0]["content"]
+    if "Task: SUMMARY" in sent:
+        copy = " ".join(_TAG.sub(" ", sent).replace(".", "").split())
+        return stream(message(OWN_SUMMARY if STRICTER in sent else copy))
+    copies = [f"{' '.join(_TAG.sub(' ', m.group()).split())} [D{m.group(1)}]" for m in _ELEMENT.finditer(sent)]
+    return stream(message("\n".join([*copies, f"{OWN_SENTENCE} [D1]"])))

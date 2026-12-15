@@ -39,7 +39,9 @@ from tests.fakes.claude import FakeClaude
 from tests.support.api import assert_problem, client
 from tests.support.claude import SETTINGS, block, fitted, open_claude, seed_budgets, spend_rows
 from tests.support.claude import send as send_claude
+from tests.support.documents import plant_summary
 from tests.support.shell import owner
+from tests.support.summary import versions_in_force
 
 _ = (world, seam)
 ASK = "/v1/ask"
@@ -237,7 +239,8 @@ def test_a_generation_outside_metering_is_a_bug_not_a_free_call() -> None:
 
 def _served(w: World) -> dict[str, Any]:
     """Every other registry entry's answer, later pages included: status, notices and what it holds (not its
-    cursors, ids of the call or the time)."""
+    cursors, ids of the call or the time). EP-05's is a cached summary: a generation needs the budget
+    (``test_summary_endpoint.py`` has its 503)."""
     params: dict[int, dict[str, Any]] = {
         1: {"q": "harbor ferry schedule", "first": 3}, 3: {"ids": f"doc_{w.docs['a1']}"}, 4: {"first": 3},
     }  # fmt: skip
@@ -252,8 +255,12 @@ def _served(w: World) -> dict[str, Any]:
     for entry in REGISTRY:
         if entry.endpoint_id == 6:  # the one that needs the budget: tests/db/test_ask_turn.py has its 503
             continue
+        owner(w.db, "DELETE FROM rate_limits")  # every entry with the whole burst
         path = entry.path.replace("{document_id}", f"doc_{w.docs['a0']}")
-        assert entry.method == "GET", f"{entry.ep_id}: add its request (EP-05 is M3.7's leg)"
+        if entry.endpoint_id == 5:
+            keep(entry.ep_id, client(w.app, key=w.keys[0]).post(path))
+            continue
+        assert entry.method == "GET", f"{entry.ep_id}: add its request"
         given = params.get(entry.endpoint_id, {})
         first = w.get(path, **given)
         keep(entry.ep_id, first)
@@ -267,12 +274,14 @@ def test_every_endpoint_answers_the_same_with_the_llm_budget_at_zero(
 ) -> None:
     """The whole service configured with ``llm_month`` 0: each endpoint but Ask answers as it does with the shipped
     budget, a first page still reranked, and only EP-15's ``llm_features`` changes."""
+    good = versions_in_force(world.db)
+    with world.db.connect() as conn:
+        plant_summary(conn, world.docs["a0"], versions=good)
     before = _served(world)
     assert {status for status, *_ in before.values()} == {200}
     zero = replace(BudgetConfig.from_quotas(), llm_month=0)
     monkeypatch.setattr(BudgetConfig, "from_quotas", classmethod(lambda cls, quotas=None: zero))
     owner(world.db, "DELETE FROM spend_budgets")
-    owner(world.db, "DELETE FROM rate_limits")  # the burst the first round used
     app, _meter = metered_app(world.db)
     fake = FakeClaude()
     claude = open_claude(world.db.dsn, fake, {"llm_month": 0})

@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import logging
 import math
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
@@ -47,6 +47,7 @@ __all__ = [
     "Settlement",
     "SpendCall",
     "Usage",
+    "any_paid",
     "block_in_force",
     "budget_exhausted",
     "clear_past_block",
@@ -323,6 +324,18 @@ async def settle(conn: AsyncConn, call_id: UUID, settlement: Settlement) -> bool
     if settled > reserved:  # usage beyond what count_tokens said: the ledger keeps the true cost (ADR-046 §7)
         log.error("ALERT llm-settled-above-reservation call %s: %d over %d", call_id, settled, reserved)
     return True
+
+
+_PAID = """
+SELECT EXISTS (SELECT 1 FROM spend_calls WHERE call_id = ANY (%s) AND (state = 'reserved' OR settled_micro_usd > 0))
+"""
+
+
+async def any_paid(conn: AsyncConn, call_ids: Sequence[UUID]) -> bool:
+    """Whether one of the calls cost something (Part 06 §6.8 "What counts"). One that is not settled yet will: the sweep
+    settles it at its full amount."""
+    row = await (await conn.execute(_PAID, [list(call_ids)])).fetchone()
+    return row is not None and bool(row[0])
 
 
 # ---- the sweep and the vendor block ---------------------------------------------------------------------------

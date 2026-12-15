@@ -6,7 +6,7 @@ Part 06 §6.1, §6.2, §6.15; REQ-B2-10, REQ-A2-04, REQ-C4-02, REQ-C4-04, REQ-C4
   document whose ``ai_input`` is not ``allow`` all the same. The lint row ``prompt-builder`` keeps article SQL and the
   construction of a request out of every other module, and this one never imports the SDK.
 - **Building.** ``build`` renders the user turn of §6.15 and fixes every setting of §6.1's table. Which documents enter,
-  and how their bodies are cut, is the caller's (the Ask pack M3.5, the summary input M3.7): a caller passes ranked
+  and how their bodies are cut, is the caller's (``es.llm.pack``, ``es.llm.summarize``): a caller passes ranked
   ``DocumentBlock``s, with ``body`` already cut.
 - **The input cap.** ``fit`` is §6.2's loop over those ranked blocks. Only a ``FittedRequest`` can be sent, and
   ``call_claude`` refuses one whose size is below the system prompt's or over its route's cap.
@@ -210,6 +210,12 @@ class TokenCounter(Protocol):
     """``call_claude`` bound to one call's context: the request's token count, or None where it failed or was slow."""
 
     async def __call__(self, request: ClaudeRequest) -> int | None: ...
+
+
+async def uncounted(request: ClaudeRequest) -> int | None:
+    """A count not asked for: ``fit`` then decides by the byte bound."""
+    del request
+    return None
 
 
 async def fit(

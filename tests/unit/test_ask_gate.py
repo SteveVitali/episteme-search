@@ -324,7 +324,7 @@ def test_units_that_meet_after_a_retraction_are_read_by_the_guard_again() -> Non
     assert gate.drops == {Drop.UNRESOLVABLE: 1, Drop.VERBATIM: 1} and gate.checked == 4
 
 
-# ---- summary mode (M3.7 calls it) -----------------------------------------------------------------------------------
+# ---- summary mode ---------------------------------------------------------------------------------------------------
 
 DOCUMENT = block(1, BODY)
 
@@ -360,6 +360,9 @@ def test_a_long_summary_is_cut_at_a_sentence_end_and_an_unfinished_line_is_left_
     assert gate_summary(" ".join([sentence] * 3), DOCUMENT, K).text == " ".join([sentence] * 2)
     cut = gate_summary("Boats will run earlier.\nThe pl", DOCUMENT, K, truncated=True)
     assert cut.text == "Boats will run earlier."
+    assert summary_refusal("end_turn", cut) is None
+    for stop in ("max_tokens", "model_context_window_exceeded"):  # §6.8: such a stop fails, whatever was said before it
+        assert summary_refusal(stop, cut) == "quality_gate_failed"
     assert gate_summary("Boats will r", DOCUMENT, K, truncated=True).failed is Drop.UNCITED
 
 

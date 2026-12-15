@@ -2436,6 +2436,47 @@
         "title": "SingleEnvelope[Document]",
         "type": "object"
       },
+      "SingleEnvelope_SummaryData_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SummaryData",
+            "x-episteme-verbatim": "never"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Freshness"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "title": "Notices",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "read_model_watermark": {
+            "minimum": 0.0,
+            "title": "Read Model Watermark",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "data",
+          "read_model_watermark",
+          "notices"
+        ],
+        "title": "SingleEnvelope[SummaryData]",
+        "type": "object"
+      },
       "Source": {
         "additionalProperties": false,
         "properties": {
@@ -2583,6 +2624,42 @@
           "provenance"
         ],
         "title": "Summary",
+        "type": "object"
+      },
+      "SummaryBody": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "SummaryBody",
+        "type": "object"
+      },
+      "SummaryData": {
+        "additionalProperties": false,
+        "properties": {
+          "cache": {
+            "enum": [
+              "hit",
+              "generated"
+            ],
+            "title": "Cache",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/Summary",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "document_id",
+          "summary",
+          "cache"
+        ],
+        "title": "SummaryData",
         "type": "object"
       },
       "SummaryProvenance": {
@@ -3460,6 +3537,86 @@
           "later_page": "read_daily"
         },
         "x-episteme-scope": "read:documents"
+      }
+    },
+    "/v1/documents/{document_id}/summary": {
+      "post": {
+        "operationId": "ep_05",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "pattern": "^doc_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          },
+          {
+            "$ref": "#/components/parameters/Episteme-Api-Version"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SummaryBody"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleEnvelope_SummaryData_"
+                }
+              }
+            },
+            "description": "Success",
+            "headers": {
+              "Episteme-Api-Version": {
+                "$ref": "#/components/headers/Episteme-Api-Version"
+              },
+              "Episteme-Quota": {
+                "$ref": "#/components/headers/Episteme-Quota"
+              },
+              "Episteme-Request-Id": {
+                "$ref": "#/components/headers/Episteme-Request-Id"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Summarize one document",
+        "x-episteme-endpoint-class": {
+          "generated": "synthesis",
+          "hit": "live_read"
+        },
+        "x-episteme-quota": {
+          "generated": "summary_daily",
+          "hit": "read_daily"
+        },
+        "x-episteme-scope": "summarize:documents"
       }
     },
     "/v1/openapi.json": {

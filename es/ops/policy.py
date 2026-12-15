@@ -15,8 +15,9 @@ only after a recorded operator ruling: ``ruling`` names an entry of ``config/pol
 is absent until the operator records the time Voyage's training opt-out took effect (§2.10, Q-41), in UTC, never
 later than now.
 
-A restricting change's ``restrict_policy`` safety record and ``--mirror-later`` are M4c.5a's (Q-90); REQ-B2-05's
-cross-key versioning proof is M3.7's; the rest of §8.12's keys arrive with M4b.4.
+A change of ``verbatim_guard_k`` also writes the ``guard`` version of the new k, which ends every cached summary (§2.2,
+``es.llm.summary_cache``). A restricting change's ``restrict_policy`` safety record and ``--mirror-later`` are M4c.5a's
+(Q-90); the rest of §8.12's keys arrive with M4b.4.
 """
 
 from __future__ import annotations
