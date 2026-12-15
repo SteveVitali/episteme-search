@@ -248,9 +248,10 @@ async def answer(
     A turn that is cut has unwound when this returns, unless the deadline cut it and the database does not answer: then
     the problem goes out in time, and the turn frees what it holds when it can."""
     ends_at = received_at + svc.limits.ask_deadline_s - svc.limits.margin_s
-    turn = svc.closing.start(_turn(
+    work = _turn(
         svc, question, search, max_documents, unit, clock=_Clock(turn_id, received_at), ends_at=ends_at, events=events
-    ))  # fmt: skip
+    )
+    turn = svc.closing.start(work, shared=True)  # the response's check asks which display policy the turn read
     try:
         async with asyncio.timeout(max(0.0, ends_at - time.monotonic())):
             return await asyncio.shield(turn)

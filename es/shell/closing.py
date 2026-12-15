@@ -24,9 +24,12 @@ class Closing:
     def __init__(self) -> None:
         self._open: set[asyncio.Future[Any]] = set()  # the loop holds its tasks weakly
 
-    def start[T](self, work: Coroutine[Any, Any, T]) -> asyncio.Task[T]:
-        """``work`` in a task of its own."""
-        task = asyncio.get_running_loop().create_task(work, name="closing")
+    def start[T](self, work: Coroutine[Any, Any, T], *, shared: bool = False) -> asyncio.Task[T]:
+        """``work`` in a task of its own. The task gets a copy of the caller's context variables; with ``shared`` it
+        gets the caller's own, so that the caller reads what ``work`` sets."""
+        caller = asyncio.current_task() if shared else None
+        context = caller.get_context() if caller is not None else None
+        task = asyncio.get_running_loop().create_task(work, name="closing", context=context)
         self._open.add(task)
         task.add_done_callback(self._open.discard)
         return task

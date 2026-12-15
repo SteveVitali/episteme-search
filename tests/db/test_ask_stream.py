@@ -36,7 +36,8 @@ from tests.db.test_metering import age_counter, counters, events
 from tests.db.test_usage_quota_headers import quota
 from tests.fakes.claude import Reply, broken, failure, in_pieces, message, paced, recorded
 from tests.support.api import assert_problem
-from tests.support.ask import QUESTION, AskWorld, ask_world, lines, reply
+from tests.support.ask import BODIES, QUESTION, AskWorld, ask_world, lines, reply
+from tests.support.canary import set_blurb_switch
 from tests.support.database import Database
 from tests.support.pipeline import run, until
 from tests.support.shell import owner
@@ -125,6 +126,18 @@ def test_a_stream_is_whole_sentences_and_ends_in_the_json_answer(world: AskWorld
             del body["data"][name]
         del body["data"]["provenance"]["retrieved_at"], body["freshness"]
     assert done == json_
+
+
+def test_a_turn_shows_descriptions_while_the_switch_is_on(db: Database) -> None:
+    """§2.3: the check on the response knows the policy that the turn read, in both forms."""
+    run(set_blurb_switch(db.dsn, True))
+    blurb = "What the board decided."
+    world = ask_world(db, {"d1": {"body": BODIES[0], "description": blurb}})
+    world.claude.replies = [reply(f"{FIRST} [D1]"), reply(f"{FIRST} [D1]")]
+    seen, json_ = run(world.stream()), world.ask()
+    assert seen.names == ["turn", "documents", "sentence", "done"] and json_.status_code == 200, json_.text
+    for given in (seen.one("documents"), seen.one("done")["data"], json_.json()["data"]):
+        assert [d["publisher_blurb"] for d in given["documents"]] == [blurb]
 
 
 CASES: list[tuple[str, list[str], str | None, int]] = [
