@@ -24,7 +24,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time
-from typing import TYPE_CHECKING, Annotated, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal, Protocol
 from uuid import UUID
 
 import psycopg
@@ -36,7 +36,9 @@ from es.api.projection import DisplayPolicy, DocumentCard, load_cards, read_disp
 from es.api.registry import METERING_VARIANT, EndpointClass, EndpointEntry, Metering, Quota, Scope
 from es.api.services import ApiServices, services, unavailable
 from es.api.strict import EndpointRequest, StrictModel
+from es.api.summaries import cached_summaries
 from es.api.wire import NEVER, ServiceTime
+from es.db.summaries import SummaryVersions
 from es.ids import IdPrefix, InvalidIdError, parse_id
 from es.search.frozen import FrozenSet, freeze, lookup, newest_order
 from es.search.pipeline import SearchRequest, SearchResult, stored_instant
@@ -53,8 +55,12 @@ __all__ = [
     "SearchPage",
     "SearchQuery",
     "SearchRequestModel",
+    "account_of",
+    "freshness",
     "freshness_of",
+    "frozen_page",
     "hydrate",
+    "parameter_notices",
     "registrable_domain",
     "resolve_sources",
 ]
@@ -228,18 +234,27 @@ class Hit:
 
 
 async def hydrate(
-    conn: psycopg.AsyncConnection[Any], frozen: FrozenSet, after_rank: int, first: int, policy: DisplayPolicy
+    conn: psycopg.AsyncConnection[Any],
+    frozen: FrozenSet,
+    after_rank: int,
+    first: int,
+    policy: DisplayPolicy,
+    *,
+    versions: SummaryVersions | None = None,
 ) -> tuple[list[Hit], bool]:
     """The first ``first`` listable documents after ``after_rank``, in the set's order, with their original ranks, and
     whether a listable document follows them. An id-only probe through ``listable_documents`` over the rest of the set
     (at most 100 ids) picks them; only those get cards (M1.3's projection, through the view again). A document that
-    fails is skipped (a gap in ``rank``) and the page fills from later ranks; nothing is re-ranked."""
+    fails is skipped (a gap in ``rank``) and the page fills from later ranks; nothing is re-ranked. Each card's summary
+    comes from the one validity read (``es.api.summaries``, M2.1) at ``versions``."""
     rest = list(enumerate(frozen.document_ids, start=1))[after_rank:]
     rows = await (await conn.execute(_LISTABLE, [[document_id for _, document_id in rest]])).fetchall()
     listable = {row[0] for row in rows}
     chosen = [(rank, document_id) for rank, document_id in rest if document_id in listable][: first + 1]
     page = chosen[:first]
-    cards = {card.document_id: card for card in await load_cards(conn, [d for _, d in page], policy)}
+    ids = [d for _, d in page]
+    summaries = await cached_summaries(conn, ids, versions)
+    cards = {card.document_id: card for card in await load_cards(conn, ids, policy, summaries)}
     hits: list[Hit] = []
     for rank, document_id in page:
         card = cards.get(f"{IdPrefix.DOCUMENT.value}_{document_id}")
@@ -279,7 +294,8 @@ def _key(ctx: AdmissionContext) -> KeyRecord | None:
     return outcome(ctx).key
 
 
-def _account(ctx: AdmissionContext) -> UUID:
+def account_of(ctx: AdmissionContext) -> UUID:
+    """The calling key's account (a frozen set belongs to it)."""
     key = _key(ctx)
     if key is None:  # steps 4 to 7 admitted the request, so step 5 found the key
         raise RuntimeError("EP-01 reached without an authenticated key")
@@ -300,7 +316,17 @@ def _notice_dicts(result: SearchResult, extra: Notices) -> list[dict[str, Any]]:
     return [n.model_dump(mode="json", exclude_none=True) for n in notices.as_list()]
 
 
-def _parameter_notices(query: SearchQuery, resolved: Resolved, window_start: datetime | None) -> Notices:
+class DateBounds(Protocol):
+    """A request's two date bounds (EP-01's and EP-04's queries)."""
+
+    @property
+    def published_after(self) -> datetime | None: ...
+    @property
+    def published_before(self) -> datetime | None: ...
+
+
+def parameter_notices(query: DateBounds, resolved: Resolved, window_start: datetime | None) -> Notices:
+    """``unknown-source`` and ``window-clamped`` for EP-01's filters (EP-04 shares them, M2.1)."""
     notices = Notices()
     for path, unknown in (("sources", resolved.unknown_sources), ("exclude_sources", resolved.unknown_excluded)):
         if unknown:
@@ -317,27 +343,36 @@ def _parameter_notices(query: SearchQuery, resolved: Resolved, window_start: dat
     return notices
 
 
-def _page(
-    ctx: AdmissionContext, query: SearchQuery, frozen: FrozenSet, hits: list[Hit], *, more: bool, fresh: Freshness
-) -> SearchPage:
-    digest = frozen.params_hash
+def frozen_page(
+    ctx: AdmissionContext, frozen: FrozenSet, hits: list[Hit], *, after_given: bool, more: bool
+) -> tuple[list[Edge[SearchHit]], PageInfo]:
+    """A frozen-set page's edges (each hit's cursor names the set, its rank and the hash) and page info; the set's
+    notices are repeated into the request's (§5.7.1 step 3). EP-01 and EP-04 share it."""
     edges = [
         Edge[SearchHit](
             node=SearchHit(**dict(h.card), rank=h.rank, score=h.score),
-            cursor=FrozenCursor(frozen.set_id, h.rank, digest).encode(),
+            cursor=FrozenCursor(frozen.set_id, h.rank, frozen.params_hash).encode(),
         )
         for h in hits
     ]
     for n in frozen.notices:
         ctx.notices.add(n["code"], n["message"], path=n.get("path"), details=n.get("details"))
+    info = PageInfo(
+        has_next_page=more,
+        has_previous_page=after_given,
+        start_cursor=edges[0].cursor if edges else None,
+        end_cursor=edges[-1].cursor if edges else None,
+    )
+    return edges, info
+
+
+def _page(
+    ctx: AdmissionContext, query: SearchQuery, frozen: FrozenSet, hits: list[Hit], *, more: bool, fresh: Freshness
+) -> SearchPage:
+    edges, info = frozen_page(ctx, frozen, hits, after_given=query.after is not None, more=more)
     return SearchPage(
         edges=edges,
-        page_info=PageInfo(
-            has_next_page=more,
-            has_previous_page=query.after is not None,
-            start_cursor=edges[0].cursor if edges else None,
-            end_cursor=edges[-1].cursor if edges else None,
-        ),
+        page_info=info,
         search=SearchMeta(
             retrieval=frozen.retrieval,  # type: ignore[arg-type]  # a retrieval_mode value, read back from the row
             sort=query.sort,
@@ -370,16 +405,16 @@ async def _first_page(ctx: AdmissionContext, svc: ApiServices, query: SearchQuer
         await svc.meter(exc.calls)  # a call made before the failure was billed (step 11)
         raise unavailable() from exc
     items = newest_order(result.items) if query.sort == "newest" else result.items
-    notices = _notice_dicts(result, _parameter_notices(query, resolved, result.window_start))
+    notices = _notice_dicts(result, parameter_notices(query, resolved, result.window_start))
     now = svc.clock.now()
     try:
         async with svc.connections.connection() as conn, conn.transaction():  # step 10, READ COMMITTED
             policy = await read_display_policy(conn)
             frozen = await freeze(
-                conn, account_id=_account(ctx), retrieval=result.served, watermark=result.watermark, items=items,
+                conn, account_id=account_of(ctx), retrieval=result.served, watermark=result.watermark, items=items,
                 notices=notices, params_hash=_hash(query), now=now, lifetime=svc.lifetime,
             )  # fmt: skip
-            hits, more = await hydrate(conn, frozen, 0, query.first, policy)
+            hits, more = await hydrate(conn, frozen, 0, query.first, policy, versions=svc.summary_versions)
     except psycopg.Error as exc:
         raise unavailable() from exc
     finally:
@@ -398,14 +433,14 @@ async def _later_page(ctx: AdmissionContext, svc: ApiServices, query: SearchQuer
         raise invalid_cursor()
     try:
         async with svc.connections.connection() as conn, conn.transaction():
-            frozen = await lookup(conn, cursor.set_id, _account(ctx), svc.clock.now())
+            frozen = await lookup(conn, cursor.set_id, account_of(ctx), svc.clock.now())
             if (
                 frozen is None or frozen.kind != "search" or frozen.anchor_id is not None
                 or not same_hash(frozen.params_hash, digest) or cursor.rank > len(frozen.document_ids)
             ):  # fmt: skip
                 raise invalid_cursor()
             policy = await read_display_policy(conn)
-            hits, more = await hydrate(conn, frozen, cursor.rank, query.first, policy)
+            hits, more = await hydrate(conn, frozen, cursor.rank, query.first, policy, versions=svc.summary_versions)
             fresh = await freshness_of(conn)
     except psycopg.Error as exc:
         raise unavailable() from exc

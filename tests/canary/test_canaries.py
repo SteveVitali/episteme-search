@@ -6,10 +6,11 @@ paywalled bodies, ``DENY_TEASER`` in the headline and description of a paywalled
 The test also sends a ``QUERY`` canary as a query value, a ``KEY`` canary as a Bearer credential and in a URL, and runs
 the application with a ``SECRET`` canary as its ``ip_key`` file.
 
-With the blurb switch off and on, after P1 to P6 on FakeVoyage, every registry entry and the fixture document surfaces
-are called (each a case of the coverage rule, ``tests/canary/coverage.py``), then each canary is looked for in every
-response body and header, every log record of the session, the metrics registry, FakeVoyage's recorded inputs and every
-table. Each may appear only in its allowed stores; and the allowed stores do hold it, so the scan is live.
+With the blurb switch off and on, after P1 to P6 on FakeVoyage, every registry entry is called, EP-02 to EP-04 for
+every fixture document (each entry a case of the coverage rule, ``tests/canary/coverage.py``); then each canary is
+looked for in every response body and header, every log record of the session, the metrics registry, FakeVoyage's
+recorded inputs and every table. Each may appear only in its allowed stores; and the allowed stores do hold it, so
+the scan is live.
 """
 
 from __future__ import annotations
@@ -35,7 +36,6 @@ from tests.support.api import client, fixture_keys, url, valid_params
 from tests.support.canary import (
     canary_records,
     classified_strings,
-    display_entries,
     ingest_canary_file,
     serve_canary_file,
     set_policy_values,
@@ -94,7 +94,7 @@ async def _document_ids(dsn: str) -> list[str]:
 
 def _call_every_surface(app: Any, entries: Iterable[EndpointEntry], ids: list[str]) -> list[tuple[Any, str, str]]:
     """Every entry, plainly, with a ``QUERY`` canary in its query and a ``KEY`` canary as credential and in its URL;
-    the document surfaces for every listable document and for all of them at once. Returns (response, operation path,
+    the document surfaces for every listable document (EP-03 25 ids to a call). Returns (response, operation path,
     endpoint id)."""
     plain, stranger = client(app), client(app, key=KEY)
     responses = []
@@ -102,7 +102,10 @@ def _call_every_surface(app: Any, entries: Iterable[EndpointEntry], ids: list[st
         if entry.endpoint_id == 2:
             responses += [(plain.get(f"/v1/documents/{i}"), entry.path, entry.ep_id) for i in ids]
         elif entry.endpoint_id == 3:
-            responses.append((plain.get("/v1/documents", params={"ids": ",".join(ids)}), entry.path, entry.ep_id))
+            responses += [(plain.get("/v1/documents", params={"ids": ",".join(ids[n : n + 25])}), entry.path,
+                           entry.ep_id) for n in range(0, len(ids), 25)]  # fmt: skip
+        elif entry.endpoint_id == 4:
+            responses += [(plain.get(f"/v1/documents/{i}/similar"), entry.path, entry.ep_id) for i in ids]
         else:
             responses.append((plain.request(entry.method, url(entry), params=valid_params(entry)), entry.path,
                               entry.ep_id))  # fmt: skip
@@ -141,7 +144,7 @@ def test_document_canaries_reach_only_their_allowed_stores(
     shows = switch and POLICY_STATES[state].get("blurb_cap_chars", 300) > 0
     ids = run(_document_ids(db.dsn))
     assert len(ids) == len(PAGES)
-    entries = (*REGISTRY, *display_entries(db.dsn))
+    entries = REGISTRY
     search_embed, search_rerank = FakeVoyage(), FakeVoyage()  # EP-01's query embedding and rerank (M1.6b)
     services = search_services(db.dsn, embed=search_embed, rerank=search_rerank)
     app = create_app(registry=entries, keys=fixture_keys(), ip_key=SECRET.encode(), services=services)
@@ -149,7 +152,7 @@ def test_document_canaries_reach_only_their_allowed_stores(
     assert document_violations(doc, entries) == []  # REQ-B2-01's schema rules hold in this policy state too
     responses = _call_every_surface(app, entries, ids)
     served = {ep for response, _, ep in responses if response.status_code == 200}
-    assert served == {e.ep_id for e in entries}  # every registry entry and document surface answered (the cases)
+    assert served == {e.ep_id for e in entries}  # every registry entry answered (the cases)
 
     # Responses: no body of any kind, no description while the switch is off (and only as the blurb while it is on),
     # the DENY_TEASER headline only as a title; no query text, key or secret, in a body or a header.
@@ -243,7 +246,7 @@ def test_every_surface_has_a_case_and_every_case_exists() -> None:
 def test_a_surface_without_a_case_fails_the_coverage_check() -> None:
     """A planted registry entry, MCP tool, webhook event, console route and log sink without a case each fail; so
     does a case for a surface that is gone, and a case naming a test that does not exist."""
-    planted = ["endpoint:EP-02", "mcp:search_documents", "webhook:monitor.match", "route:GET /console", "log:es/x.py"]
+    planted = ["endpoint:EP-05", "mcp:search_documents", "webhook:monitor.match", "route:GET /console", "log:es/x.py"]
     found = coverage_violations([*surfaces(), *planted])
     assert [f"{s}: no canary case (§11.5.2)" for s in planted] == [f for f in found if "no canary case" in f]
     stale = {**CASES, "endpoint:EP-99": CASES["endpoint:EP-16"]}

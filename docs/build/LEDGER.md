@@ -16,11 +16,11 @@
 
 ```
 projectStatus:   IN_PROGRESS              # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M2.1                # docs/tickets/32_M2.1__document-reads-similar-aliases-gs-m.md (landing barrier: the M1 chain on `main` first, §11.1; PR #36 lands before 2027-01-01T00:00Z)
-lastCompleted:   M1.10b              # done 2026-12-14 (PR #36; D-M1.10b-1 OPEN, live after landing); GATE-G1 SKIPPED-BY-OPERATOR 2026-12-14T20:41:38Z
+nextTicket:      M3.1                # docs/tickets/33_M3.1__admission-quotas-metering.md (landing barrier: the M2 chain on `main` first, §11.1: PR #37)
+lastCompleted:   M2.1                # done 2026-12-15 (PR #37, pass #37@a823425); M2 exit report docs/build/readouts/M2-EXIT.md PENDING; D-M2.1-1 OPEN (M3.9)
 blockedOn:                          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
-returnPass:      HUMAN-H5, M1.10, GATE-G1  # comma-separated ticket ids only
+returnPass:      HUMAN-H5, M1.10, GATE-G1, M2.1  # comma-separated ticket ids only
 manifest:        docs/tickets/00_MANIFEST.md
 canonicalSpec:   docs/episteme-search-spec.md
 memoryRoot:      docs/build
@@ -28,13 +28,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m1.10b-eval-replay-month-seeding
+chainTip:        build/m2.1-document-reads-similar-aliases
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-14T22:56:23Z
+updatedAt:       2026-12-15T00:20:12Z
 ```
 
 ## OPEN FINDINGS
@@ -217,6 +217,10 @@ updatedAt:       2026-12-14T22:56:23Z
 
 - 2026-12-14T22:10:57Z — M1.10b answered and its contract amended: the operator's answer (GATE DECISIONS 2026-12-14T21:56:59Z, "CI deletes last month's copies") is applied to `docs/tickets/30b_M1.10b__eval-replay-month-seeding.md` through decompose-spec mode=extend (manifest § Plan extensions, the 2026-12-14 M1.10b amendment line). A job on `main` alone holding `actions: write` deletes earlier months' `eval-replay` entries, and the horizon counts that deletion's timing, not GitHub's eviction. The M1.10b row above is closed. M1.10b re-runs from the amended contract (nextTicket), landing before 2027-01-01T00:00Z. `returnPass` reads HUMAN-H5, M1.10, GATE-G1.
 
+| ticket | gates | what the operator must do | re-run line |
+|---|---|---|---|
+| M2.1 | M2 exit report (Status PENDING; agent-drafted sha256 6b5d74d579fd); M3.1's landing barrier | land PR #37 on `main` (the merge tool; `ext:merge-in-order`), read `docs/build/readouts/M2-EXIT.md` and sign or answer it; note: GS-M is committed unlabelled, its verdict waits on D-M2.1-1 (M3.9, before GATE-G2), and a generated summary's `provenance.source_id` is null (ADR-043 §3, a spec reading) | after PR #37 lands, re-run `drive-build.sh --ledger docs/build/LEDGER.md` (next: M3.1) |
+
 ## PHASE LOG — Round 1
 
 <!-- The LAST region and the only append target: new entries go at EOF; a new round opens
@@ -324,3 +328,4 @@ updatedAt:       2026-12-14T22:56:23Z
 - 2026-12-14T21:56:59Z — repair — gate answer: M1.10b deliverable 4 attempt 2, "CI deletes last month's copies" (GATE DECISIONS 2026-12-14T21:56:59Z); the contract is amended next (decompose-spec mode=extend), then M1.10b re-runs · returnPass: HUMAN-H5, M1.10, GATE-G1, M1.10b · harness: claude-code/claude-opus-5-5/orchestrator
 - 2026-12-14T22:10:57Z — M1.10b amended — no branch · no PR · base: chain tip build/m1.10a-eval-replay-resumable-materialization @ 28aa9f9 · on the operator's decision (GATE DECISIONS 2026-12-14T21:56:59Z, M1.10b deliverable 4 attempt 2, "CI deletes last month's copies (Recommended)"), through decompose-spec mode=extend scoped to the one contract, amended in place before any code (id, sequence, branch unchanged); manifest chain row updated and a Plan extensions line added · scope change: horizon = next month's start + 7-day window + 1-day deletion cadence + 2-day margin (Dec 2027-01-11, Jan 2027-02-11, Mar 2027-04-11), GitHub's eviction no longer a term (the 21:38:06Z rule kept only as a fallback reading; its stop-and-ask retired); new deliverable 9, a `main`-only job alone holding `actions: write` that deletes earlier months' `eval-replay` entries once `main` holds the current month key or at the seed window's end, and superseded partials, deciding from `main`'s entries only, recomputed every run (failed or skipped deletions retried), late deletions an error; new deliverable 10, the job-level permission pinned by a workflow lint; AC-9 (deletion plan, Dec/Jan/Mar), AC-10 (lint); AC-8 adds the deletion read (December's entries gone before 2027-01-11); stop-and-ask if the deletion API refuses the job's `GITHUB_TOKEN`; 1,600 lines, ≈ 72k of 90k · **Verify:** Phase-4 fresh-context review (1 blocker, 5 should-fix, 4 nits; all applied; manifest § Plan extensions); check-build-memory and public lint clean · **Deferrals:** none opened or closed (AC-8's row is the run's) · **Deviations:** none · chainTip → build/m1.10a-eval-replay-resumable-materialization (unchanged) · next → M1.10b (re-runs from the amended contract) · returnPass: HUMAN-H5, M1.10, GATE-G1 · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-14T22:56:23Z — M1.10b done — build/m1.10b-eval-replay-month-seeding · PR #36 · base build/m1.10a-eval-replay-resumable-materialization @ b2400e0 · on `main`, a new UTC month with no entry restores the previous month's copy inside its first 7 days (a separate seed restore); a prune keeps only the slice's verified records whose 97-day bound reaches the month's horizon (next month + 7-day window + 1-day cadence + 2-day margin; Dec 2027-01-11, Jan 2027-02-11, Mar 2027-04-11); a computed save decision saves under current-month keys only; a `main`-only `cache-cleanup` job, the only job with `actions: write` (job level), deletes earlier months' and superseded `eval-replay-` entries by id (late deletions fail it); one definition in `ops/ci/eval_replay_cache.py` (stdlib), imported by `replay.py`; ADR-042 (ADR-039/040 superseded in part) · **Verify:** unit 2,332 passed (locally-green); ruff, mypy, lint harness, public lint clean; independent fresh-context review (0 blockers, 2 should-fix, 8 nits; all applied or recorded); deliverable 8 and 9 stop-and-ask reads, none met; PR's own `eval-replay` PASS on an exact `…-2026-12` hit, seed/prune/`cache-cleanup` skipped · **Deferrals:** opened D-M1.10b-1 (AC-8, live after landing); none closed · **Deviations:** `pyproject.toml` one line outside Touched (py312 target) · recorded only: run 49407204076 on `main` completed December's slice and measured PASS (22:24Z; D-M1.10-1 untouched, the recorder's) · chainTip → build/m1.10b-eval-replay-month-seeding · next → M2.1 · ci: pass #36@2805cc9 (images 49412090966; test 49412090956; eval-replay 49412091007) · layer: engineered (AC-8 gate-pending, D-M1.10b-1) · harness: claude-code/claude-opus-5-5/headless
+- 2026-12-15T00:20:12Z — M2.1 done — build/m2.1-document-reads-similar-aliases · PR #37 · base main (= build/m1.10b-eval-replay-month-seeding @ 3a3cb59; PR #36 merged as 32c4dbe) · EP-02, EP-03, EP-04 registered: by-id read, url/ids lookup (url_canon/1, ≤ 25 ids, ids-not-found), similar documents (§5.8 on stored vectors, no Voyage/model call, 409 no_embedding); one alias function (§3.10, survivor must be listable); one summary validity read (fails closed until M3.3; lint summary-validity); M1.3's fixture document entries replaced by the real endpoints; GS-M report committed unlabelled (30 seeds × 10, 0 paid calls, verdict undecided); M2 exit report PENDING; ADR-043 · **Verify:** lint clean; pytest 3,103 passed; contract 283 + the inherited EP-01 fuzz example (OPEN FINDINGS, OSS.1); shapes ok; canary 7; fresh-context review 0 blockers, 4 should-fix fixed with tests; 4 mutation checks fail their tests · **Deferrals:** closed D-M1.7b-1; D-M1.9-3 PARTIAL; opened D-M2.1-1 (V, GS-M labels, M3.9 before GATE-G2) · **Deviations:** `scan_sql` takes `extra` predicates (ADR-043 §7); 1,121 product + 1,215 test lines vs 1,300 (ADR-043 §8) · chainTip → build/m2.1-document-reads-similar-aliases · next → M3.1 (landing barrier: PR #37 on `main`) · ci: pass #37@a823425 (test 49426242987; eval-replay 49426243018) · live: n-a · layer: engineered · harness: claude-code/claude-opus-5-5/headless

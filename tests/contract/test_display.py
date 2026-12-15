@@ -1,10 +1,10 @@
 """§11.5.1 row 4's content half and Part 02 §2.1's table (REQ-B2-01, REQ-B2-03, REQ-B2-37, REQ-B2-42; M1.3 AC-1 to
 AC-3; M1.1b's ``test_verbatim.py`` holds the declaration half).
 
-The schema test enumerates every response model of the application's OpenAPI document (the registry's, and the
-projection's ``DocumentCard`` and ``Document`` behind the fixture document surfaces until M2.1 registers EP-02 and
-EP-03) and fails on a member fed from the body, lede, passages or raw HTML; on a float array; on an image, thumbnail or
-``og:image`` URL; and on a member of a projection model outside §2.1's table. Each case is planted and fails, and an
+The schema test enumerates every response model of the application's OpenAPI document (the registry's, the
+projection's ``DocumentCard`` and ``Document`` among them since M2.1 registered EP-02 to EP-04) and fails on a member
+fed from the body, lede, passages or raw HTML; on a float array; on an image, thumbnail or ``og:image`` URL; and on a
+member of a projection model outside §2.1's table. Each case is planted and fails, and an
 application whose model breaks a rule does not start; a response whose blurb the policy did not allow is withheld as
 ``contract-violation`` with the switch off and on.
 """
@@ -28,18 +28,23 @@ from tests.fakes.voyage import FakeVoyage
 from tests.pipeline.conftest import archive, client, sleeps, test_clock
 from tests.support.api import client as api_client
 from tests.support.api import fixture_keys
-from tests.support.canary import display_entries, ingest_canary_file, serve_canary_file, set_policy_values
+from tests.support.canary import ingest_canary_file, serve_canary_file, set_policy_values
 from tests.support.canary_pages import DESCRIPTION_SOURCE, SNIPPET, canary_pages
 from tests.support.database import Database
+from tests.support.documents import cards
 from tests.support.fixture_server import FixtureServer
 from tests.support.pipeline import run
+from tests.support.search import search_services
 
 __all__ = ["archive", "client", "sleeps", "test_clock"]  # the pipeline layer's fixtures, used here
 
 
 def _app_doc() -> tuple[dict[str, Any], tuple[EndpointEntry, ...]]:
-    entries = (*REGISTRY, *display_entries("postgresql://unused"))
-    return copy.deepcopy(create_app(registry=entries, keys=fixture_keys()).openapi()), entries
+    return copy.deepcopy(create_app(registry=REGISTRY, keys=fixture_keys()).openapi()), REGISTRY
+
+
+def _documents_app(dsn: str) -> Any:
+    return api_client(create_app(registry=REGISTRY, keys=fixture_keys(), services=search_services(dsn)))
 
 
 def test_every_response_model_is_enumerated_and_passes() -> None:
@@ -63,8 +68,7 @@ def test_the_projection_models_hold_exactly_section_2_1_s_members() -> None:
 
 def _plant(doc: dict[str, Any], model: str, name: str, member: dict[str, Any]) -> list[str]:
     doc["components"]["schemas"][model]["properties"][name] = member
-    entries = (*REGISTRY, *display_entries("postgresql://unused"))
-    return [f for f in document_violations(doc, entries) if f.startswith(f"{model}.{name}")]
+    return [f for f in document_violations(doc, REGISTRY) if f.startswith(f"{model}.{name}")]
 
 
 @pytest.mark.parametrize("name", ["body", "lede", "passages", "highlights", "raw_html", "snippet", "full_text"])
@@ -125,8 +129,7 @@ class ImageCard(DocumentCard):
 
 @pytest.mark.parametrize("model", [LeakyCard, ImageCard])
 def test_an_application_whose_response_model_breaks_the_rules_does_not_start(model: type[DocumentCard]) -> None:
-    _, entries = _app_doc()
-    read = entries[-2]
+    read = next(e for e in REGISTRY if e.endpoint_id == 2)
     envelope = SingleEnvelope[model]  # type: ignore[valid-type]
     broken = EndpointEntry(
         read.endpoint_id, read.method, read.path, read.success_status, read.scope, read.metering, read.mcp_tool,
@@ -134,7 +137,7 @@ def test_an_application_whose_response_model_breaks_the_rules_does_not_start(mod
         carries_documents=True,
     )  # fmt: skip
     with pytest.raises(RuntimeError, match="the OpenAPI document breaks its rules"):
-        create_app(registry=(*REGISTRY, broken), keys=fixture_keys())
+        create_app(registry=tuple(broken if e is read else e for e in REGISTRY), keys=fixture_keys())
 
 
 def test_document_extends_the_card_with_section_1_9_1_s_members() -> None:
@@ -152,9 +155,8 @@ def test_a_blurb_the_policy_did_not_allow_is_withheld_as_contract_violation(
     serve_canary_file(archive)
     run(ingest_canary_file(db.dsn, client, FakeVoyage()))
     run(set_policy_values(db.dsn, {"display_publisher_description": switch, "blurb_cap_chars": 50}))
-    app = create_app(registry=(*REGISTRY, *display_entries(db.dsn)), keys=fixture_keys())
-    c = api_client(app)
-    ids = [d["document_id"] for d in c.get("/v1/documents", params={"ids": _ids(db)}).json()["data"]["documents"]]
+    c = _documents_app(db.dsn)
+    ids = [d["document_id"] for d in cards(c, _ids(db))][:25]
     assert ids and c.get(f"/v1/documents/{ids[0]}").status_code == 200
     monkeypatch.setattr(es.api.projection, "blurb", lambda description, **_: "x" * 80 if switch else "leaked")
     for response in (c.get(f"/v1/documents/{ids[0]}"), c.get("/v1/documents", params={"ids": ",".join(ids)})):
@@ -163,17 +165,15 @@ def test_a_blurb_the_policy_did_not_allow_is_withheld_as_contract_violation(
         assert "leaked" not in response.text and "x" * 80 not in response.text
 
 
-def _ids(db: Database) -> str:
+def _ids(db: Database) -> list[str]:
     with db.connect() as conn:
-        return ",".join(f"doc_{r[0]}" for r in conn.execute("SELECT document_id FROM listable_documents").fetchall())
+        return [f"doc_{r[0]}" for r in conn.execute("SELECT document_id FROM listable_documents").fetchall()]
 
 
-def _blurbs(c: Any, ids: str) -> dict[str, Any]:
-    response = c.get("/v1/documents", params={"ids": ids})
-    assert response.status_code == 200, response.text
-    cards = response.json()["data"]["documents"]
-    assert all("publisher_blurb" in card for card in cards)  # null while off, never absent
-    return {card["url"].rsplit("/", 1)[-1]: card["publisher_blurb"] for card in cards}
+def _blurbs(c: Any, ids: list[str]) -> dict[str, Any]:
+    found = cards(c, ids)
+    assert all("publisher_blurb" in card for card in found)  # null while off, never absent
+    return {card["url"].rsplit("/", 1)[-1]: card["publisher_blurb"] for card in found}
 
 
 def _cut_of(blurb: str, description: str, limit: int) -> bool:
@@ -192,7 +192,7 @@ def test_each_description_source_and_snippet_directive_reaches_the_blurb(
     ``blurb_off`` withholds every blurb of that outlet."""
     serve_canary_file(archive)
     run(ingest_canary_file(db.dsn, client, FakeVoyage()))
-    c = api_client(create_app(registry=(*REGISTRY, *display_entries(db.dsn)), keys=fixture_keys()))
+    c = _documents_app(db.dsn)
     ids = _ids(db)
     assert set(_blurbs(c, ids).values()) == {None}  # the shipped default: the switch off
     run(set_policy_values(db.dsn, {"display_publisher_description": True}))

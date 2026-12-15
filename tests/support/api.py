@@ -33,6 +33,7 @@ from es.clock import FakeClock
 from es.ids import IdPrefix
 from es.shell.admission import AdmissionContext
 from es.shell.keys import ALL_SCOPES, KeyRecord, checksum, secret_sha256
+from tests.support.documents import FIXTURE_DOCUMENT, seed_fixture_document, wire
 from tests.support.search import search_services
 
 PROBLEM_SCHEMA = Problem.model_json_schema()
@@ -261,8 +262,8 @@ def registered() -> tuple[EndpointEntry, ...]:
 
 
 # The parameters an entry requires, so the registry-driven tests can call it into its success leg (M1.6b: EP-01's
-# ``q``). An entry absent here requires none.
-VALID_PARAMS: dict[int, dict[str, str]] = {1: {"q": "harbor ferry"}}
+# ``q``; M2.1: EP-03's ``ids``, the fixture document). An entry absent here requires none.
+VALID_PARAMS: dict[int, dict[str, str]] = {1: {"q": "harbor ferry"}, 3: {"ids": wire(FIXTURE_DOCUMENT)}}
 
 
 def valid_params(entry: EndpointEntry, **overrides: str) -> dict[str, str]:
@@ -271,7 +272,9 @@ def valid_params(entry: EndpointEntry, **overrides: str) -> dict[str, str]:
 
 
 def db_app(dsn: str, **kwargs: Any) -> FastAPI:
-    """The production registry over the database ``dsn``: EP-01 and EP-07 served by ``search_services`` (M1.6b)."""
+    """The production registry over the database ``dsn``: EP-01, EP-07 (M1.6b) and EP-02 to EP-04 (M2.1) served by
+    ``search_services``, with the fixture document every ``{document_id}`` of ``url`` names stored."""
+    seed_fixture_document(dsn)
     kwargs.setdefault("clock", FakeClock(NOW))
     kwargs.setdefault("keys", fixture_keys())
     kwargs.setdefault("services", search_services(dsn))
@@ -279,8 +282,9 @@ def db_app(dsn: str, **kwargs: Any) -> FastAPI:
 
 
 def url(entry: EndpointEntry) -> str:
-    """A concrete URL for ``entry``: each path parameter filled with a well-formed id of its kind."""
+    """A concrete URL for ``entry``: each path parameter filled with a well-formed id of its kind (a document id is
+    ``FIXTURE_DOCUMENT``, which ``db_app`` stores)."""
     path = entry.path
     for name, prefix in (("document_id", "doc"), ("monitor_id", "mon")):
-        path = path.replace("{" + name + "}", f"{prefix}_01900000-0000-7000-8000-000000000000")
+        path = path.replace("{" + name + "}", f"{prefix}_{FIXTURE_DOCUMENT}")
     return path

@@ -4,9 +4,6 @@
   archive, with S4 in process and FakeVoyage, so every document canary class sits where the pipeline puts it;
 - ``set_blurb_switch`` turns the blurb switch on or off through the audited write function, citing a fixture ruling
   (``TEST_RULINGS``: the committed register allows only ``false``, so a test can turn the switch on only this way);
-- ``display_entries`` are fixture-only registry entries shaped as EP-02 (one ``Document``) and EP-03 (cards by id),
-  whose handlers serve the fixture documents through the one projection (``es.api.projection``); they stand for the
-  document surfaces until M2.1 registers them and never enter ``es.api.registry.REGISTRY``;
 - ``classified_strings`` walks a response body beside its OpenAPI schema and yields every string with the verbatim
   class its member declares (§1.9.3), which K4 and the canary matrix read.
 """
@@ -16,20 +13,12 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
-from uuid import UUID
 
 import psycopg
-from pydantic import BaseModel, ConfigDict, Field
 
-from es.api.envelope import EnvelopeKind, Freshness, SingleEnvelope
-from es.api.projection import Document, DocumentCard, load_cards, load_document, read_display_policy
-from es.api.registry import EndpointClass, EndpointEntry, Metering, Quota, Scope
-from es.api.strict import EndpointRequest, StrictModel, TypedId
-from es.api.wire import NEVER, VERBATIM
+from es.api.wire import VERBATIM
 from es.config.policy import Ruling
-from es.ids import IdPrefix
 from es.ops.policy import set_policy
-from es.shell.admission import AdmissionContext
 from es.sources.ccnews.adapter import unit_of
 from es.sources.ccnews.reader import parse_member
 from es.sources.ccnews.records import RecordInput, from_capture
@@ -43,7 +32,6 @@ __all__ = [
     "TEST_RULINGS",
     "canary_records",
     "classified_strings",
-    "display_entries",
     "ingest_canary_file",
     "serve_canary_file",
     "set_blurb_switch",
@@ -104,82 +92,6 @@ async def set_policy_values(dsn: str, values: Mapping[str, Any]) -> None:
 async def set_blurb_switch(dsn: str, on: bool) -> None:
     """The blurb switch to ``on`` through the audited write."""
     await set_policy_values(dsn, {"display_publisher_description": on})
-
-
-# ---- fixture document surfaces --------------------------------------------------------------------------------
-
-
-class _DocPath(StrictModel):
-    document_id: TypedId(IdPrefix.DOCUMENT)  # type: ignore[valid-type]
-
-
-class _DocRequest(EndpointRequest):
-    path: _DocPath
-
-
-class _IdsQuery(StrictModel):
-    ids: list[TypedId(IdPrefix.DOCUMENT)] = Field(min_length=1, max_length=100)  # type: ignore[valid-type]
-
-
-class _IdsRequest(EndpointRequest):
-    query: _IdsQuery
-
-
-class DocumentCards(BaseModel):
-    """A fixture list shape (EP-03's real envelope is M2.1's)."""
-
-    model_config = ConfigDict(extra="forbid")
-    documents: list[DocumentCard] = Field(json_schema_extra=NEVER)
-
-
-def _parsed(ctx: AdmissionContext) -> Any:
-    assert ctx.parsed is not None  # step 8 ran before the handler
-    return ctx.parsed
-
-
-def _id(value: Any) -> UUID:
-    return value if isinstance(value, UUID) else UUID(str(value).split("_", 1)[-1])
-
-
-def display_entries(dsn: str) -> tuple[EndpointEntry, EndpointEntry]:
-    """EP-02- and EP-03-shaped fixture entries over ``dsn`` (each request opens its own connection)."""
-
-    async def one(ctx: AdmissionContext) -> SingleEnvelope[Document]:
-        async with await psycopg.AsyncConnection.connect(dsn, autocommit=True) as conn:
-            policy = await read_display_policy(conn)
-            document = await load_document(conn, _id(_parsed(ctx).path.document_id), policy)
-            freshness = await _freshness(conn)
-        if document is None:
-            from es.api.problems import not_found
-
-            raise not_found()
-        return SingleEnvelope[Document](data=document, read_model_watermark=1, freshness=freshness, notices=[])
-
-    async def many(ctx: AdmissionContext) -> SingleEnvelope[DocumentCards]:
-        async with await psycopg.AsyncConnection.connect(dsn, autocommit=True) as conn:
-            policy = await read_display_policy(conn)
-            cards = await load_cards(conn, [_id(i) for i in _parsed(ctx).query.ids], policy)
-            freshness = await _freshness(conn)
-        return SingleEnvelope[DocumentCards](
-            data=DocumentCards(documents=cards), read_model_watermark=1, freshness=freshness, notices=[]
-        )
-
-    metering = (Metering("default", Quota.READ_DAILY, EndpointClass.LIVE_READ),)
-    read = EndpointEntry(
-        2, "GET", "/v1/documents/{document_id}", 200, Scope.READ_DOCUMENTS, metering, None, False, _DocRequest,
-        SingleEnvelope[Document], one, EnvelopeKind.SINGLE, carries_documents=True,
-    )  # fmt: skip
-    listed = EndpointEntry(
-        3, "GET", "/v1/documents", 200, Scope.READ_DOCUMENTS, metering, None, False, _IdsRequest,
-        SingleEnvelope[DocumentCards], many, EnvelopeKind.SINGLE, carries_documents=True,
-    )  # fmt: skip
-    return read, listed
-
-
-async def _freshness(conn: psycopg.AsyncConnection[Any]) -> Freshness:
-    row = await (await conn.execute("SELECT now(), now() - (SELECT search_window())")).fetchone()
-    assert row is not None
-    return Freshness(ingested_through=row[0], window_start=row[1])
 
 
 # ---- strings by verbatim class ----------------------------------------------------------------------------------

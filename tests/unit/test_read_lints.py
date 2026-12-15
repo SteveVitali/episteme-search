@@ -15,6 +15,7 @@ from tests.lint.reads import (
     check_lexical_rank,
     check_mirror_writer,
     check_read_relations,
+    check_summary_validity,
     check_window_expiry,
     check_window_reader,
 )
@@ -27,6 +28,7 @@ ROWS = {
     "mirror-writer": check_mirror_writer,
     "lexical-rank": check_lexical_rank,
     "window-expiry": check_window_expiry,
+    "summary-validity": check_summary_validity,
 }
 
 
@@ -144,6 +146,18 @@ PLANTED = [
 ]  # fmt: skip
 
 
+PLANTED += [
+    # REQ-A3-30 (M2.1): a second reading of the cache, wherever it sits, in any form.
+    ("summary-validity", "es/api/x.py", 'SQL = "SELECT text FROM summaries WHERE document_id = %s"\n'),
+    ("summary-validity", "es/api/y.py",
+     'SQL = "SELECT d.title, s.text FROM listable_documents d LEFT JOIN summaries s USING (document_id)"\n'),
+    ("summary-validity", "es/llm/z.py", 'SQL = "SELECT s.state FROM llm_eligible_documents d, summaries s"\n'),
+    ("summary-validity", "es/db/suppressions.py",
+     'SQL = "DELETE FROM summaries WHERE document_id IN (SELECT document_id FROM summaries WHERE x)"\n'),
+    ("summary-validity", "eval/es_eval/x.py", 'SQL = "SELECT count(*) FROM public.summaries"\n'),
+]  # fmt: skip
+
+
 @pytest.mark.parametrize(("rule", "rel", "source"), PLANTED, ids=[f"{r}:{p}" for r, p, _ in PLANTED])
 def test_a_planted_violation_fails_its_row(tmp_path: Path, rule: str, rel: str, source: str) -> None:
     assert _found(rule, _plant(tmp_path, rel, source)) == [(rel, rule)]
@@ -207,6 +221,15 @@ ALLOWED = [
      "  CHECK (every <= make_interval(mins => 30)));\n"
      "-- documents leave after interval '97 days', by the retention job\n"),
     ("window-expiry", "es/worker/x.py", 'SQL = "DELETE FROM jobs WHERE finished_at <= now() - interval \'7 days\'"\n'),
+]  # fmt: skip
+
+
+ALLOWED += [
+    ("summary-validity", "es/db/summaries.py",
+     'SQL = "SELECT s.text FROM summaries s JOIN llm_eligible_documents d USING (document_id)"\n'),
+    ("summary-validity", "es/db/suppressions.py", 'SQL = "DELETE FROM summaries WHERE document_id = ANY (%s)"\n'),
+    ("summary-validity", "es/api/x.py", 'raise LookupError("no row in summaries")\n'),  # prose
+    ("summary-validity", "es/db/migrations/0099_x.sql", "CREATE INDEX s ON summaries (generated_at);\n"),
 ]  # fmt: skip
 
 

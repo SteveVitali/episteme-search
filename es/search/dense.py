@@ -83,9 +83,11 @@ def search_docs_predicates(filters: LexicalFilters) -> str:
     )
 
 
-def scan_sql(filters: LexicalFilters) -> str:
-    """The statement with exactly the predicates in use."""
-    return _SCAN.format(predicates=search_docs_predicates(filters), length=LIST_LENGTH)
+def scan_sql(filters: LexicalFilters, extra: str = "") -> str:
+    """The statement with exactly the predicates in use. ``extra`` appends predicate fragments (each starting with
+    `` AND``) inside the inner query, before its ``LIMIT``: similar documents' ``document_id <> $self`` and group rule
+    (Part 05 §5.8, ``es.search.similar``)."""
+    return _SCAN.format(predicates=search_docs_predicates(filters) + extra, length=LIST_LENGTH)
 
 
 @dataclass(frozen=True, slots=True)

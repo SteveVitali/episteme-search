@@ -35,6 +35,11 @@ it is added there.
   not a literal), and nothing else fixes an expiry. A bound of a day or less (Q-65's 24-hour idempotency CHECK) is
   not a window.
 
+- ``summary-validity`` (REQ-A3-30; Part 06 §6.8 "Validity"; M2.1): one statement decides which ``summaries`` row is
+  valid, ``es/db/summaries.py``'s. No other product code reads ``summaries`` (after ``FROM``, ``JOIN`` or a comma of
+  a ``FROM`` list); a ``DELETE FROM summaries`` (suppression, the ingest re-resolution) is a write, not a read. The
+  generator's lease writer (M3.3) joins ``SUMMARY_READERS`` with its reason.
+
 Scanned text: the string literals of Python files (docstrings left out, an f-string read whole with ``{}`` for its
 fields, so a statement built around a constant fragment keeps its table and its clauses together), and SQL files with
 their comments blanked. A fragment that begins with ``AND`` or ``OR`` is a predicate appended to a statement that
@@ -56,10 +61,12 @@ __all__ = [
     "MIRRORED_COLUMNS",
     "PROMPT_MODULES",
     "RERANK_BUILDER",
+    "SUMMARY_READERS",
     "check_bounded_search",
     "check_lexical_rank",
     "check_mirror_writer",
     "check_read_relations",
+    "check_summary_validity",
     "check_window_expiry",
     "check_window_reader",
     "sql_texts",
@@ -90,6 +97,8 @@ WINDOW_DAYS_NAMERS = {
     "es/config/policy.py": "the seed",
     INIT_MIGRATION: "search_window() and the CHECK",
 }
+# The modules that read the summary cache (REQ-A3-30): the one validity read.
+SUMMARY_READERS = {"es/db/summaries.py": "the one validity read of Part 06 §6.8 (M2.1)"}
 # 0001's sync_search_rows mirrors these columns of documents (Part 03 §3.5.4 "One writer of the mirror").
 MIRRORED_COLUMNS = frozenset(
     {"outlet_id", "published_at", "syndication_group_id", "is_group_canonical", "ai_input", "teaser_only", "listable"}
@@ -612,4 +621,34 @@ def check_window_expiry(root: Path) -> list[Violation]:
                         "a literal interval over a day: the window is window_days through search_window() (REQ-F3-03)",
                     )
                 )
+    return found
+
+
+# --------------------------------------------------------------------------------------------------------------
+# summary-validity (REQ-A3-30)
+
+_DELETE_SUMMARIES = re.compile(r"^\s*delete\s+from\s+(?:only\s+)?(?:\"?public\"?\.)?\"?summaries\b", re.I)
+
+
+def check_summary_validity(root: Path) -> list[Violation]:
+    found: list[Violation] = []
+    for path, rel in _files(root, _PRODUCT):
+        if rel in SUMMARY_READERS or rel.startswith(_MIGRATIONS):
+            continue
+        for first, text in sql_texts(root, path):
+            if not _sqlish(text, path.suffix):
+                continue
+            for offset, statement in _statements(text):
+                deleted = _DELETE_SUMMARIES.match(statement)
+                for at, name in relations(statement):
+                    if name != "summaries" or (deleted and at < deleted.end()):
+                        continue
+                    found.append(
+                        Violation(
+                            rel,
+                            _line(first, text, offset + at),
+                            "summary-validity",
+                            "reads summaries: es/db/summaries.py holds the one validity read (REQ-A3-30)",
+                        )
+                    )
     return found

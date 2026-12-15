@@ -111,13 +111,14 @@ def test_a_planted_overlap_outside_the_shared_column_fails(kind: str, name: str)
 
 
 def test_a_registry_entry_on_an_episteme_only_path_or_tool_fails() -> None:
-    """Through the registry itself: a fixture entry on Episteme's watchlist path, and one naming its `ask` tool."""
-    _, create, read = fixture_entries()
+    """Through the registry itself: a fixture entry on Episteme's watchlist path, and EP-02 (M2.1) naming its `ask`
+    tool."""
+    _, create, _read = fixture_entries()
     on_watchlists = replace(create, path="/v1/watchlists")
     names = names_here((*REGISTRY, on_watchlists), MCP_TOOLS)
     assert "Paths: /v1/watchlists reuses Episteme's /v1/watchlists… (§1.15)" in name_violations(names)
-    tool = replace(read, mcp_tool="ask")
-    names = names_here((*REGISTRY, tool), {"ask": tool.endpoint_id})
+    tool = replace(next(e for e in REGISTRY if e.endpoint_id == 2), mcp_tool="ask")
+    names = names_here((*(e for e in REGISTRY if e.endpoint_id != 2), tool), {"ask": tool.endpoint_id})
     assert "MCP tools: ask reuses Episteme's ask (§1.15)" in name_violations(names)
 
 
