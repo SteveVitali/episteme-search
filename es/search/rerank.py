@@ -8,8 +8,9 @@ REQ-D2-03's "rerank stops first"; I-4, I-13).
   ``ai_input = deny`` are included (Q-63). The text goes only to Voyage.
 - **Order of checks** (``Reranker.check``, before the read): ``rerank_enabled`` (off is a product setting: no notice);
   ``hybrid`` or ``semantic`` served; a non-empty window; the opt-out date; the Voyage budget, which refuses rerank
-  first, while room is below the embedding reserve (§5.11.1); one ``rerank_daily`` unit (from M3, Part 08 §8.6); then
-  the call.
+  first, while room is below the embedding reserve (§5.11.1); one ``rerank_daily`` unit (M3.1: the pipeline takes it
+  through the request's ``RerankAllowance`` just before the call, Part 08 §8.6; reason ``quota`` beyond it); then the
+  call.
 - **The call** (step 8, ``Reranker.rerank``): ``rerank-3-lite``, ``q`` as typed, no transaction open, 1.0 s from the
   start of the call, no retry.
 - **Failure**: a timeout, an error, or a response that does not score every document sent leaves the fused order, with
@@ -26,7 +27,7 @@ import asyncio
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 from uuid import UUID
 
 import psycopg
@@ -49,6 +50,7 @@ __all__ = [
     "DEADLINE_S",
     "INPUT_SQL",
     "NOT_RUN",
+    "RerankAllowance",
     "RerankOutcome",
     "RerankSkipped",
     "Reranker",
@@ -104,6 +106,20 @@ class RerankOutcome:
     def reranked(self) -> bool:
         return self.relevance is not None
 
+    @property
+    def settled(self) -> bool:
+        """A call was billed and is metered ``settled`` (§5.11.2), so its ``rerank_daily`` unit stays (§5.11.1)."""
+        return any(not call.orphaned for call in self.calls)
+
+
+class RerankAllowance(Protocol):
+    """The caller's ``rerank_daily`` (M3.1's ``es.shell.metering.RerankAllowance``). ``take`` returns None when the
+    unit is taken, else the skip reason (``quota``: used up; ``unavailable``: the counter could not be read)."""
+
+    async def take(self) -> SkipReason | None: ...
+
+    async def give_back(self) -> None: ...
+
 
 NOT_RUN = RerankOutcome()  # off, served lexical, or an empty window: no call and no notice
 
@@ -145,7 +161,7 @@ class Reranker:
             return RerankOutcome(skipped=RerankSkipped("unavailable"))
         if not prep.budget.allows(Stage.RERANK):  # the first stage to yield (§5.11.1)
             return RerankOutcome(skipped=RerankSkipped("budget"))
-        return None  # the rerank_daily unit joins here at M3 (Part 08 §8.6; reason "quota")
+        return None  # then the rerank_daily unit, taken just before the call (SearchPipeline._rerank, M3.1)
 
     async def rerank(  # noqa: PLR0911 -- one return per outcome of §5.6.3's failure row
         self, q: str, documents: Sequence[tuple[UUID, DocumentText]], caller: Caller | None = None

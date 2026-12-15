@@ -159,7 +159,7 @@ def test_settlement_fails_open(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.ERROR, logger="es.api"):
         response = client(fixture_app(chain=chain)).get(DOC_URL)
     assert response.status_code == 200
-    assert any(r.getMessage() == "usage-write-failed" for r in caplog.records)
+    assert any(r.getMessage() == "ALERT usage-write-failed" for r in caplog.records)  # §8.6 event, §8.12 alert
 
 
 @pytest.mark.parametrize("step", [Step.HOST_FIREWALL, Step.HANDLER])

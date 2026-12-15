@@ -1,0 +1,6 @@
+# config/metering.toml: the values of spec Part 08 §8.6 that are "assumed, in configuration", read only through
+# es/config/metering.py. The quota values themselves are config/quotas.toml's (Part 10 §10.5).
+
+[quota_check]                  # the nightly counter-versus-ledger check (Part 08 §8.6; Part 03 §3.9.1)
+positive_drift_alert = 20      # units: a closed day's total positive drift above this alerts (assumed); any negative
+                               # drift alerts whatever this says

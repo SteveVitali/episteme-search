@@ -49,3 +49,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-041](ADR-041-gate-g1-waiver-later-seam-deferrals-re-scoped.md) | GATE-G1: sixteen M0/M1 deferrals owed by later seams or outside the chain are waived for GATE-G1 and re-scoped to their closing gates | GATE-G1 (recorder's act, on the operator's decision in GATE DECISIONS 2026-12-14T16:53:10Z, Q5) | Accepted |
 | [ADR-042](ADR-042-m1-10b-eval-replay-month-seeding-and-cache-deletion.md) | M1.10b: `eval-replay`'s new UTC month seeded from the previous month's copy, and the deletion job on `main` | M1.10b | Accepted |
 | [ADR-043](ADR-043-m2-1-document-reads-similar-aliases.md) | M2.1: the document reads, similar documents and aliases: the decisions the ticket owns | M2.1 | Accepted |
+| [ADR-044](ADR-044-m3-1-admission-quotas-metering.md) | M3.1: daily quotas, settlement and the usage ledger: the decisions the ticket owns | M3.1 | Accepted |

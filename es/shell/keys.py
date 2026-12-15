@@ -232,7 +232,8 @@ async def mint_key(
         ).fetchone()
         if row is None:
             raise MintError("no such account")
-        cap = quotas.plan(str(row[0])).integer("keys_active")
+        plan = str(row[0])
+        cap = quotas.plan(plan).integer("keys_active")
         count = await (
             await conn.execute(
                 "SELECT count(*) FROM api_keys WHERE account_id = %s AND status = 'active'", [account_id]
@@ -241,7 +242,7 @@ async def mint_key(
         if count is not None and int(count[0]) >= cap:
             raise MintError(f"the account already has {cap} active keys (keys_active)")
         try:
-            await charge_key_mint(conn, ip_key, account_id, quotas)
+            await charge_key_mint(conn, ip_key, account_id, quotas, plan)
         except KeyMintRefused as exc:
             raise MintError(str(exc)) from None
         key = generate_key()

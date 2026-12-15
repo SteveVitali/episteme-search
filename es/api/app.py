@@ -60,12 +60,23 @@ from es.config.edge import EdgeSettings, load_edge
 from es.config.secrets import SecretFiles, database_conninfo
 from es.config.settings import Settings
 from es.db.window import require_window
-from es.shell.admission import DB_UNAVAILABLE_RETRY_AFTER_S, AdmissionChain, AdmissionContext, Hook, Step
+from es.shell.admission import (
+    DB_UNAVAILABLE_RETRY_AFTER_S,
+    DEFER_SETTLEMENT,
+    SETTLE_AT_CLOSE,
+    SETTLED,
+    STARTED,
+    AdmissionChain,
+    AdmissionContext,
+    Hook,
+    Step,
+)
 from es.shell.auth import install_authentication
 from es.shell.client_ip import resolve_client
 from es.shell.keys import KeyStore, PgKeyStore
 from es.shell.leaks import LeakGuard, PgRevoker, Revoker
 from es.shell.limits import ApiRate, PerIpLayer, PerIpRefusal
+from es.shell.metering import METERING, QuotaMeter
 
 __all__ = [
     "API_POOL_MAX",
@@ -151,6 +162,7 @@ class ApiState:
     leaks: LeakGuard = field(default_factory=LeakGuard)  # step 2's detection and step 3's revocation
     services: ApiServices | None = None  # the database-backed endpoints' (EP-01, EP-07; es.api.services)
     brand: Brand = BRAND  # config/brand.toml: the problem-type base and the deprecation link
+    metering: QuotaMeter | None = None  # steps 11 and 13 (M3.1; es.shell.metering)
 
 
 def _matcher(path: str) -> re.Pattern[str]:
@@ -269,8 +281,14 @@ def _endpoint(state: ApiState, entry: EndpointEntry) -> Callable[[Request], Any]
         await state.chain.run_after_transport(ctx)
         payload = await entry.handler(ctx)
         content = b"" if entry.response_model is None else _render(state, entry, payload)
-        await state.chain.settle(ctx, entry.success_status)
-        ctx.extras["settled"] = True
+        if ctx.extras.get(DEFER_SETTLEMENT):  # a stream settles at its close, a disconnect included (§8.6)
+
+            async def settle_at_close(status: int) -> None:
+                await state.chain.settle(ctx, status)
+
+            ctx.extras[SETTLE_AT_CLOSE] = settle_at_close
+        else:  # JSON: settle after the handler, before the body is sent (§8.6)
+            await state.chain.settle(ctx, entry.success_status)
         return Response(
             content, status_code=entry.success_status, headers=ctx.response_headers,
             media_type="application/json" if content else None,
@@ -322,6 +340,7 @@ class ApiMiddleware:
         token = request_id_var.set(request_id)
         started = time.monotonic()
         ctx = self._context(request_id, scope, receive)
+        ctx.extras[STARTED] = started
         sent: dict[str, Any] = {"status": None}
         scope.setdefault("state", {})["es_ctx"] = ctx
         if not _is_v1(ctx.path):
@@ -379,6 +398,8 @@ class ApiMiddleware:
         )  # fmt: skip
         if self.state.services is not None:
             ctx.extras[SERVICES] = self.state.services
+        if self.state.metering is not None:
+            ctx.extras[METERING] = self.state.metering
         quiet = self.state.edge.client_ip.quiet_paths if self.state.edge else frozenset()
         ctx.extras["client_ip"] = resolve_client(scope, mode=self.state.mode, quiet_paths=quiet)
         ctx.extras["scheme"] = scope.get("scheme", "http")  # https behind the proxy (X-Forwarded-Proto, trusted)
@@ -449,7 +470,7 @@ class ApiMiddleware:
         if sent["status"] is not None:  # the response already started: nothing more can be said
             log.error("a refusal after the response started: %s", problem.spec.slug)
             return
-        if ctx.entry is not None and not ctx.extras.get("settled") and not PerIpLayer.refused(ctx):
+        if ctx.entry is not None and not ctx.extras.get(SETTLED) and not PerIpLayer.refused(ctx):
             await self.state.chain.settle(ctx, problem.status)
         version = (ctx.api_version or current_version(self.state.versions)).version
         body = render_problem(
@@ -500,6 +521,7 @@ def create_app(
     lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]] | None = None,
     services: ApiServices | None = None,
     brand: Brand = BRAND,
+    metering: QuotaMeter | None = None,
 ) -> FastAPI:
     """The application: one route per registry entry, the admission chain with steps 2 to 9 installed, and the
     registry check and the OpenAPI lint run once at start-up (an application that fails either does not start).
@@ -511,7 +533,8 @@ def create_app(
     database, as the framework's tests build). ``services`` are the database-backed endpoints' (``es.api.services``,
     EP-01 and EP-07); without them those endpoints answer 503 ``service-unavailable``. ``brand`` is
     ``config/brand.toml``'s public names: the title, the OpenAPI document's server URL, the problem-type base and
-    the deprecation link."""
+    the deprecation link. ``metering`` is steps 11 and 13 (daily quotas, refunds, the usage ledger, ``rerank_daily``;
+    ``es.shell.metering``); without it nothing is charged or recorded (an application without a database)."""
     install_log_context()
     problems = registry_violations(registry)
     if problems:
@@ -525,7 +548,7 @@ def create_app(
         clock, versions, registry, chain, matchers=[(_matcher(e.path), e) for e in registry],
         mode=mode, edge=edge, ip_key=ip_key, keys=keys,
         per_ip=per_ip or PerIpLayer(edge.l1b, edge.l2, clock), leaks=LeakGuard(revoker),
-        response_checks=[display_check], services=services, brand=brand,
+        response_checks=[display_check], services=services, brand=brand, metering=metering,
     )  # fmt: skip
     chain.install(Step.TRANSPORT, transport_checks(state))
     chain.install(Step.TRANSPORT, state.leaks.detect, first=True)
@@ -536,6 +559,9 @@ def create_app(
     chain.install(Step.VALIDATION, validate(state))
     if api_rate is not None:
         chain.install(Step.API_RATE, api_rate)
+    if metering is not None:
+        chain.install(Step.DAILY_QUOTA, metering.daily_quota)
+        chain.install(Step.SETTLEMENT, metering.settle)
     app = FastAPI(
         title=brand.api_title, version=current_version(versions).version,
         openapi_url=None, docs_url=None, redoc_url=None, lifespan=lifespan,
@@ -593,7 +619,7 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
     """The ``api`` service's application: settings from the environment, ``ip_key`` through the secret-file reader
     (refused at start-up when absent outside ``ES_MODE=test``), and the key store, the leak revoker and step 9's
     ``api_rate`` on a pool of at most ``API_POOL_MAX`` autocommit connections as ``es_api``, opened and closed with the
-    application, and the search services on the same pool (``es.api.services.production_services``)."""
+    application, the search services and steps 11 and 13 (``es.shell.metering.QuotaMeter``) on the same pool."""
     settings, files = start_inputs(settings, files)
     ip_key = files.require("es-app-keys.ip_key")
     pool: AsyncConnectionPool[Any] = AsyncConnectionPool(
@@ -616,5 +642,5 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
 
     return create_app(
         keys=PgKeyStore(pool), mode=settings.mode, ip_key=ip_key, revoker=PgRevoker(pool),
-        api_rate=ApiRate(pool, ip_key), lifespan=lifespan, services=services,
+        api_rate=ApiRate(pool, ip_key), lifespan=lifespan, services=services, metering=QuotaMeter(pool.connection),
     )  # fmt: skip

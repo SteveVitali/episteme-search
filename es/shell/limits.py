@@ -478,7 +478,14 @@ class ApiRate:
             raise ValueError("ip_key is empty")
         self.pool = pool
         self.ip_key = ip_key
-        self.limit = api_rate_limit((quotas or load_quotas()).plan(DEFAULT_PLAN))  # M3.1 selects by accounts.plan
+        self.quotas = quotas or load_quotas()
+        self.limits = {name: api_rate_limit(values) for name, values in self.quotas.plans.items()}
+
+    def limit_for(self, plan: str) -> GcraLimit:
+        """The class-1 limit of ``accounts.plan`` (M3.1's plan selection); an unknown plan is refused."""
+        if plan not in self.limits:
+            self.quotas.plan(plan)  # raises QuotasError, naming the plans
+        return self.limits[plan]
 
     async def __call__(self, ctx: AdmissionContext) -> None:
         key = outcome(ctx).key
@@ -487,7 +494,8 @@ class ApiRate:
         async with self.pool.connection() as conn:
             if not conn.autocommit:  # §8.5: the statement autocommits; no transaction spans it and steps 10, 11
                 raise RuntimeError("api_rate needs an autocommit connection")
-            result = await gcra(conn, account_subject(self.ip_key, key.account_id), API_RATE, self.limit)
+            limit = self.limit_for(key.plan)
+            result = await gcra(conn, account_subject(self.ip_key, key.account_id), API_RATE, limit)
         if not result.admitted:
             raise ProblemError(
                 "rate-limited", "This account's request rate is exceeded; retry later.",

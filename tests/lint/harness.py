@@ -510,6 +510,7 @@ CONFIG_READERS = {
     "search.toml": "es/config/search.py",
     "prices.toml": "es/config/prices.py",
     "brand.toml": "es/config/brand.py",
+    "metering.toml": "es/config/metering.py",
 }
 
 

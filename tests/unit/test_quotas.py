@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 import tomllib
 from pathlib import Path
@@ -111,3 +112,46 @@ def test_a_second_reader_or_copy_fails_the_grep(tmp_path: Path) -> None:
     _plant(tmp_path, "tests/unit/test_x.py", 'PATH = "config/quotas.toml"\n')  # tests may read it
     found = sorted(f"{v.path}:{v.line}" for v in check_config_readers(tmp_path))
     assert found == ["es/shell/limits.py:3", "eval/es_eval/bench.py:1", "ops/quotas.toml:0"]
+
+
+# ---- M3.1 AC1: the values output.md §11 lists (REQ-D2-05, REQ-F3-02) ----------------------------------------------
+
+OUTPUT = (REPO_ROOT / "docs" / "design" / "capacity" / "output.md").read_text(encoding="utf-8")
+
+
+def _section_11_rows() -> dict[str, tuple[str, str]]:
+    """``output.md`` §11's quota table: quota name → (value cell, basis cell), the worksheet's generated output."""
+    section = OUTPUT.split("## 11. Per-feature quotas", 1)[1].split("\n## ", 1)[0]
+    rows: dict[str, tuple[str, str]] = {}
+    for line in section.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) == 4 and cells[0].startswith("`"):
+            rows[cells[0].split("`")[1]] = (cells[2].strip("*"), cells[3])
+    return rows
+
+
+def test_every_quota_output_md_section_11_lists_equals_the_free_plan() -> None:
+    """REQ-D2-05 and REQ-F3-02: Ask 3 and summaries 10 a day, the rest unchanged, as ``output.md`` §11 lists them
+    (``rate_minute``'s cell is "60, burst 10"; ``monitors_active`` names its global cap beside it)."""
+    rows, free = _section_11_rows(), load_quotas().plan()
+    assert set(rows) == {"ask_daily", "summary_daily", "ask_concurrent", "search_daily", "rerank_daily", "read_daily",
+                         "rate_minute", "monitors_active", "keys_active"}  # fmt: skip
+    assert rows["ask_daily"][0] == "3" and rows["summary_daily"][0] == "10"  # Q-55
+    for quota, (value, _) in rows.items():
+        if quota == "rate_minute":
+            minute, burst = (int(v) for v in re.findall(r"\d+", value))
+            assert (free["rate_minute"], free["rate_burst"]) == (minute, burst)
+        else:
+            assert free[quota] == int(value.replace(",", "")), quota
+    service = load_quotas().service
+    assert "global 5,000" in rows["monitors_active"][1] and service["monitors_global"] == 5000
+
+
+def test_rerank_daily_is_sized_by_rerank_account_share() -> None:
+    """REQ-D2-04's value: floor50(rerank_account_share x the affordable reranked pages a day), as §11's basis cell
+    states it (``rerank_account_share`` is the worksheet's assumption, 25%)."""
+    basis = _section_11_rows()["rerank_daily"][1]
+    match = re.search(r"floor50\((\d+)% x ([\d,]+) affordable", basis)
+    assert match is not None, basis
+    share, affordable = int(match[1]) / 100, int(match[2].replace(",", ""))
+    assert load_quotas().plan().integer("rerank_daily") == math.floor(share * affordable / 50) * 50 == 250

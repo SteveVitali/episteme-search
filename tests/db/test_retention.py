@@ -105,7 +105,7 @@ def test_retention_deletes_past_the_window_keeps_inside_and_a_second_run_deletes
         assert all(n >= 1 for n in dependent_counts(conn, docs[d]).values())
     second = _retention(db)
     assert second.documents == 0 and second.batches == 0
-    assert second.deleted == dict.fromkeys(("ingest_files", "dedup_sketches", "dedup_review_pairs", "jobs"), 0)
+    assert second.deleted == dict.fromkeys([name for name, _, _ in retention_module._STEPS], 0)
     assert existing(conn, list(docs.values())) == {docs[d] for d in kept}
     assert conn.execute(
         "SELECT count(*) FROM documents WHERE published_at < now() - interval '97 days'"
@@ -407,6 +407,10 @@ def test_the_steps_run_in_section_3_6_1s_order(db: Database, conn: Conn) -> None
         "dedup_sketches",
         "dedup_review_pairs",
         "jobs",
+        "usage_daily_fold",  # M3.1: the fold precedes the events' cut (Part 08 §8.6)
+        "usage_events",
+        "quota_counters",
+        "usage_daily",
     ]
     o = new_outlet(conn, "order.example")
     expired = aged(conn, o, 95)
