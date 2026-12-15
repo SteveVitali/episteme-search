@@ -17,8 +17,8 @@
 
 ```
 projectStatus:   IN_PROGRESS              # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M3.4b               # docs/tickets/36b_M3.4b__resume-interrupted-archive-reads.md; forks from build/m3.4a-re-enqueue-dead-embed-backlog
-lastCompleted:   M3.4a                # done 2026-12-15 (PR #42, pass #42@954f15c); ADR-048; D-M1.5-1 closed, D-M3.4a-1 opened
+nextTicket:      M3.5                # docs/tickets/37_M3.5__ask-json.md; forks from build/m3.4b-resume-interrupted-archive-reads
+lastCompleted:   M3.4b                # done 2026-12-15 (PR #43, pass #43@582614d); ADR-049; no deferral opened or closed (D-M1.4-1 waits for a green nightly on main)
 blockedOn:                          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
 returnPass:      HUMAN-H5, M1.10, GATE-G1  # comma-separated ticket ids only
@@ -29,13 +29,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m3.4a-re-enqueue-dead-embed-backlog
+chainTip:        build/m3.4b-resume-interrupted-archive-reads
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-15T09:49:32Z
+updatedAt:       2026-12-15T10:53:57Z
 ```
 
 ## OPEN FINDINGS
@@ -356,3 +356,4 @@ updatedAt:       2026-12-15T09:49:32Z
 - 2026-12-15T07:45:09Z — repair — `nightly` re-run 49488268838 failed as the scheduled run did (interrupted archive read); OPEN FINDINGS row added; the operator's answer (GATE DECISIONS 2026-12-15T07:42:24Z) inserts M3.4b after M3.4a (authored next) · next → M3.4a · returnPass: HUMAN-H5, M1.10, GATE-G1 · harness: claude-code/claude-opus-5-5/orchestrator
 - 2026-12-15T07:55:05Z — M3.4b inserted — no branch · no PR · base: chain tip build/m3.4-llm-budgets-pacing-shutoff @ bba02a1 · on the operator's decision (GATE DECISIONS 2026-12-15T07:42:24Z, GATE-G1 / D-M1.4-1, "Insert a fix ticket next (Recommended)"), through decompose-spec mode=extend scoped to the insert: `36b_M3.4b__resume-interrupted-archive-reads.md` (Sequence 36b, after M3.4a, before M3.5), chain row under Round 1 and a Plan extensions line · scope: the CC-NEWS reader resumes a ranged read that breaks inside the body, asking only for the missing bytes, pinned by the first answer's `ETag` and length, within one count of §4.3's 8 tries and through the host's bucket; spec reading: a resume is the same read continued, never a parallel range (§4.3, §4.4; no spec row changes); 600 lines, ≈ 40k of 90k · **Verify:** Phase-4 fresh-context review (0 blockers, 7 should-fix, 6 nits; all applied); check-build-memory and public lint clean · **Deferrals:** none opened or closed; D-M1.4-1 gets a note naming M3.4b and stays OPEN (closed by the first green `nightly` on `main` after landing); the OPEN FINDINGS row of 2026-12-15 (GATE-G1 / D-M1.4-1) is owned by M3.4b and stays open until that read · **Deviations:** none · chainTip → build/m3.4-llm-budgets-pacing-shutoff (unchanged) · next → M3.4a (unchanged) · returnPass: HUMAN-H5, M1.10, GATE-G1 · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-15T09:49:32Z — M3.4a done — build/m3.4a-re-enqueue-dead-embed-backlog · PR #42 · base main @ 9d2f908 (PR #41 merged; forks from chain tip 92b4caf) · `embed_stall`'s third clause: a document that needs a vector and that no live `embed` job holds gets a new job by its newest job's state (`dead`, `succeeded`, purged at the next sweep; `failed` an hour after it failed; `cancelled` never, counted); one Voyage request a batch, only while the embed slot's own opt-out and budget check admits it, uncounted, costs and free tokens added up across the sweep, stop at the first refusal; the 6-hour age follows the newest holder; `make_embed_stall_handler(stage)`; ADR-048 (ADR-017, ADR-031 superseded in part) · **Verify:** lint clean; CI full suite pass; affected suites 324 passed locally; fresh-context review 0 blockers, 2 should-fix (one a slow sweep on a large backlog, reproduced and fixed), 2 nits, all taken; 45 mutation checks, 4 test gaps closed, 1 equivalent · **Deferrals:** closed D-M1.5-1; opened D-M3.4a-1 (operator, GATE-G2: does the 6-hour age run on across replacements) · **Deviations:** none; 1,019 code lines vs 1,050 · chainTip → build/m3.4a-re-enqueue-dead-embed-backlog · next → M3.4b (returnPass unchanged: HUMAN-H5, M1.10, GATE-G1) · ci: pass #42@954f15c (eval-replay 49509788281; test 49509788295) · live: fixture-only · layer: fixture-verified · harness: claude-code/claude-opus-5-5/headless
+- 2026-12-15T10:53:57Z — M3.4b done — build/m3.4b-resume-interrupted-archive-reads · PR #43 · base main @ ccba254 (PR #42 merged; forks from chain tip 2582151) · a ranged CC-NEWS read that breaks inside the body closes the broken response and asks for the missing bytes, pinned by the first answer's `ETag` and total length; 503s, refused connections and broken bodies of one read share §4.3's 8 tries, backoff and bucket; a changed object is `object_changed`, a read nothing pins is not resumed; single records, segments and the corrupt scan read through one function; ADR-049 (ADR-006, ADR-040 superseded in part) · **Verify:** lint clean; CI full suite pass; affected suites pass locally; fresh-context review 0 blockers, 1 should-fix (a break at the end of a clamped segment passed for the end of the file; fixed, tested), 3 nits; 30 mutation checks, 2 equivalent survivors · **Deferrals:** none opened or closed; D-M1.4-1 noted with PR #43, stays OPEN until the first green `nightly` on `main` after landing (AC-9, live read pending) · **Deviations:** 812 code lines vs 600, mostly tests; one refusal added to the contract's list (a first answer whose `ETag` is not the caller's) · chainTip → build/m3.4b-resume-interrupted-archive-reads · next → M3.5 (returnPass unchanged: HUMAN-H5, M1.10, GATE-G1) · ci: pass #43@582614d (test 49521318673; images 49521318654; eval-replay 49521318984) · live: fixture-only · layer: fixture-verified · harness: claude-code/claude-opus-5-5/headless
