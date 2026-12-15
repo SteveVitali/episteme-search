@@ -6,7 +6,7 @@ paywalled bodies, ``DENY_TEASER`` in the headline and description of a paywalled
 The test also sends a ``QUERY`` canary as a query value, a ``KEY`` canary as a Bearer credential and in a URL, and runs
 the application with a ``SECRET`` canary as its ``ip_key`` file.
 
-With the blurb switch off and on, after P1 to P6 on FakeVoyage, every registry entry is called, EP-02 to EP-04 for
+With the blurb switch off and on, after P1 to P6 on FakeVoyage, every registry entry is called, EP-02 to EP-05 for
 every fixture document and EP-06 as JSON and as a stream (each entry a case of the coverage rule,
 ``tests/canary/coverage.py``); then each canary is looked for in every response body and header, every log record of
 the session, the metrics registry, FakeVoyage's recorded inputs and every table. Each may appear only in its allowed
@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 from collections.abc import Iterable
 from typing import Any
 
@@ -34,14 +33,16 @@ from es.ops.admin import main as admin_main
 from es.shell.keys import BODY_LENGTH, checksum
 from tests.canary.coverage import CASES, coverage_violations, surfaces
 from tests.db.jobs import connect
-from tests.fakes.claude import FakeClaude, Reply, message, stream
+from tests.fakes.claude import FakeClaude
 from tests.fakes.voyage import FakeVoyage
 from tests.pipeline.test_extract_service import faulted, running
 from tests.support.api import FIXTURE_ACCOUNT, client, fixture_keys, url, valid_body, valid_params
 from tests.support.ask import asking
 from tests.support.canary import (
+    OWN_SENTENCE,
     canary_records,
     classified_strings,
+    copying,
     ingest_canary_file,
     serve_canary_file,
     set_policy_values,
@@ -67,9 +68,6 @@ WEBHOOK_SECRET = canary("SECRET", "webhook-secret")
 
 TEST_CLIENT_LOGGER = "httpx2"
 ASK_QUESTION = "What does the notice at the town hall say?"
-OWN_SENTENCE = "Somebody posted it."
-_ELEMENT = re.compile(r"<document id=\"D(\d+)\".*?</document>", re.S)
-_TAG = re.compile(r"<[^>]+>")
 
 # §11.5.2's "may reach" over the stores this stage has: tables, FakeVoyage; every other store is "never".
 ALLOWED_TABLES = {
@@ -80,14 +78,6 @@ ALLOWED_TABLES = {
     "TEASER_BODY": set(),
 }
 REACHES_VOYAGE = {"BODY", "DENY_BODY", "DESC", "DENY_TEASER"}
-
-
-def copying(body: Any) -> Reply:
-    """A Claude that copies every document it was sent, whole, one a line, then says one thing of its own (M3.5: the
-    copy fixtures of M3 exit (1))."""
-    sent = body["messages"][0]["content"]
-    copies = [f"{' '.join(_TAG.sub(' ', m.group()).split())} [D{m.group(1)}]" for m in _ELEMENT.finditer(sent)]
-    return stream(message("\n".join([*copies, f"{OWN_SENTENCE} [D1]"])))
 
 
 def _words(*classes: str) -> dict[str, str]:
@@ -135,6 +125,8 @@ def _call_every_surface(app: Any, entries: Iterable[EndpointEntry], ids: list[st
                            entry.ep_id) for n in range(0, len(ids), 25)]  # fmt: skip
         elif entry.endpoint_id == 4:
             responses += [(plain.get(f"/v1/documents/{i}/similar"), entry.path, entry.ep_id) for i in ids]
+        elif entry.endpoint_id == 5:
+            responses += [(plain.post(f"/v1/documents/{i}/summary"), entry.path, entry.ep_id) for i in ids]
         else:
             responses.append((plain.request(entry.method, url(entry), params=valid_params(entry),
                                             json=valid_body(entry)), entry.path, entry.ep_id))  # fmt: skip
@@ -364,7 +356,7 @@ def test_every_surface_has_a_case_and_every_case_exists() -> None:
 def test_a_surface_without_a_case_fails_the_coverage_check() -> None:
     """A planted registry entry, MCP tool, webhook event, console route and log sink without a case each fail; so
     does a case for a surface that is gone, and a case naming a test that does not exist."""
-    planted = ["endpoint:EP-05", "mcp:search_documents", "webhook:monitor.match", "route:GET /console", "log:es/x.py"]
+    planted = ["endpoint:EP-08", "mcp:search_documents", "webhook:monitor.match", "route:GET /console", "log:es/x.py"]
     found = coverage_violations([*surfaces(), *planted])
     assert [f"{s}: no canary case (§11.5.2)" for s in planted] == [f for f in found if "no canary case" in f]
     stale = {**CASES, "endpoint:EP-99": CASES["endpoint:EP-16"]}

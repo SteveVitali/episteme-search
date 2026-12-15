@@ -1,6 +1,6 @@
 """The leases of ``inflight_leases`` (M3.6 AC4, AC9; REQ-C4-13, REQ-C4-19; spec Part 06 §6.7, Part 03 §3.6.1): one Ask
 and one summary an account, a fixed number of Claude streams, what lapses and what is freed. The HTTP legs run the
-whole admission chain; the summary route itself is M3.7's."""
+whole admission chain; the summary route's are ``test_summary_endpoint.py``'s."""
 
 from __future__ import annotations
 

@@ -96,7 +96,7 @@ def test_a_document_that_left_llm_eligible_documents_has_no_valid_row(
 
 
 def test_without_current_versions_nothing_is_valid(conn: Conn, db: Database, docs: list[UUID]) -> None:
-    """Until M3.7 supplies the current versions the read fails closed (ADR-043 §2)."""
+    """Before the guard's version is registered the read fails closed (ADR-043 §2)."""
     plant_summary(conn, docs[0])
     assert _valid(db, docs, versions=None) == {}
     assert _valid(db, [], versions=FIXTURE_VERSIONS) == {}

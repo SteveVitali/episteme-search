@@ -23,6 +23,7 @@ from es.api.registry import PER_TOOL_SCOPE, EndpointEntry, Scope
 from es.shell.admission import AdmissionChain, AdmissionContext, Step
 from es.shell.keys import ALL_SCOPES
 from tests.support.api import (
+    FIXTURE_ACCOUNT,
     FixtureKeyStore,
     assert_problem,
     client,
@@ -33,8 +34,8 @@ from tests.support.api import (
     url,
     valid_params,
 )
+from tests.support.ask import asking
 from tests.support.database import Database
-from tests.support.search import search_services
 
 
 @dataclass(frozen=True)
@@ -85,8 +86,8 @@ def _call(
 
     chain = AdmissionChain()
     chain.install(Step.VALIDATION, at_validation)
-    services = search_services(dsn) if dsn is not None else None  # the handlers of EP-01 and EP-07 read a database
-    app = fixture_app(keys=store, registry=tuple(registry), chain=chain, services=services)
+    wired = asking(dsn, FIXTURE_ACCOUNT) if dsn is not None else {}  # what the handlers need: a database, Claude
+    app = fixture_app(keys=store, registry=tuple(registry), chain=chain, **wired)
     response = client(app, key=key).request(
         entry.method, url(entry), params=valid_params(entry), json={} if entry.method == "POST" else None
     )

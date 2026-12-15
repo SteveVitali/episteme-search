@@ -283,8 +283,8 @@ def valid_body(entry: EndpointEntry) -> dict[str, Any] | None:
 
 def db_app(dsn: str, **kwargs: Any) -> FastAPI:
     """The production registry over the database ``dsn``: EP-01, EP-07 (M1.6b) and EP-02 to EP-04 (M2.1) served by
-    ``search_services``, with the fixture document every ``{document_id}`` of ``url`` names stored; and, for EP-06
-    (M3.5), the meter and a Claude client on a ``FakeClaude`` of its own."""
+    ``search_services``, with the fixture document every ``{document_id}`` of ``url`` names stored; and, for EP-05
+    (M3.7) and EP-06 (M3.5), the meter and a Claude client on a ``FakeClaude`` of its own."""
     from tests.support.ask import asking
 
     seed_fixture_document(dsn)

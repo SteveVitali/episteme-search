@@ -661,6 +661,12 @@ def test_every_event_names_the_registry_entry_route_and_operation_that_served_it
                 assert asked.status_code == 200, asked.text
                 calls.append((entry, variant.variant, asked))
             continue
+        if entry.endpoint_id == 5:  # a generation, then the cached summary
+            for variant in entry.metering:
+                made = client(world.app, key=world.keys[0]).post(path)
+                assert made.status_code == 200, made.text
+                calls.append((entry, variant.variant, made))
+            continue
         first = world.get(path, **params)
         assert first.status_code == 200, entry.ep_id
         calls.append((entry, entry.metering[0].variant, first))
