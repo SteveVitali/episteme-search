@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from es_eval.flags import COLUMNS, FlagEstimate, abstention_gates, estimate, rows, sentence_gates
+from es_eval.flags import COLUMNS, FlagEstimate, abstention_gates, estimate, name_figures, rows, sentence_gates
 from es_eval.labels import Label, Reference
 
 from tests.support.evaluation import label
@@ -128,15 +128,49 @@ def test_citation_precision_takes_the_reference_where_a_sentence_was_flagged() -
     assert (confirmed.value, confirmed.holds) == (0.9, True)
     judge[served[1]] = label("partial", False)
     assert gates(judge, {served[0]: ref("unsupported")}, served)["citation precision"].holds is False
+    overturned = {served[0]: ref("supported")}  # a flag the reference does not confirm
+    judge[served[1]] = label("supported")
+    assert gates(judge, overturned, served)["citation precision"].value == 1.0
+    judge[served[1]] = label("partial", False)
     partial = {served[0]: Reference(Label("contradicted", (True,)), "operator")}
     assert gates(judge, partial, served)["citation precision"].value == 0.9
 
 
-def test_the_abstention_and_normative_gates() -> None:
-    no, yes = "ungrounded_no_context", "answered"
-    made = abstention_gates({"GA": [no, *[yes] * 19], "GA-U": [no] * 8 + [yes] * 2,
-                             "GA-N": ["out_of_scope_normative_arbitration"] * 5})  # fmt: skip
-    assert [(g.value, g.holds) for g in made] == [(0.05, True), (0.8, True), (1.0, True)]
-    made = abstention_gates({"GA": [no, no, *[yes] * 18], "GA-U": [no] * 7 + [yes] * 3, "GA-N": [no]})
-    assert [g.holds for g in made] == [False, False, False]
-    assert abstention_gates({"GA": []}) == []
+NO, YES, REFUSED = "ungrounded_no_context", "answered", "out_of_scope_normative_arbitration"
+
+
+def outcomes(**changes: Any) -> dict[str, list[str]]:
+    made = {"GA": [YES] * 10, "GS_T": [YES] * 10, "GA_U": [NO] * 4, "GS_U": [NO] * 6, "GA_N": [REFUSED] * 4} | changes
+    return {name.replace("_", "-"): values for name, values in made.items()}
+
+
+@pytest.mark.parametrize(
+    ("changes", "figures"),
+    [
+        ({"GA": [NO] + [YES] * 9}, [(0.05, True), (1.0, True), (1.0, True)]),  # over GA and GS-T together
+        ({"GS_T": [NO] * 2 + [YES] * 8}, [(0.1, False), (1.0, True), (1.0, True)]),
+        ({"GS_U": [NO] * 4 + [YES] * 2}, [(0.0, True), (0.8, True), (1.0, True)]),  # over GA-U and GS-U together
+        ({"GA_U": [NO] * 4, "GS_U": [NO] * 3 + [YES] * 3}, [(0.0, True), (0.7, False), (1.0, True)]),
+        ({"GA_N": [REFUSED] * 3 + [YES]}, [(0.0, True), (1.0, True), (0.75, False)]),
+    ],
+)
+def test_the_abstention_and_normative_gates(changes: dict[str, Any], figures: list[tuple[float, bool]]) -> None:
+    assert [(g.value, g.holds) for g in abstention_gates(outcomes(**changes))] == figures
+
+
+def test_a_set_that_did_not_run_is_an_error_and_not_a_pass() -> None:
+    whole = outcomes()
+    for broken in ({k: v for k, v in whole.items() if k != "GS-U"}, whole | {"GS-T": []}, whole | {"GA-Y": [YES]}):
+        with pytest.raises(ValueError, match="GA, GA-N, GA-U, GS-T, GS-U"):
+            abstention_gates(broken)
+
+
+def test_the_judge_decides_what_the_name_check_flagged() -> None:
+    assert name_figures([SERVED[0], SERVED[6], SERVED[9]], JUDGE, SERVED) == {
+        "served": 100,
+        "flagged": 3,
+        "confirmed": 1,
+    }
+    for flagged_, judge in (([("other", 1)], JUDGE), ([SERVED[0]], {})):
+        with pytest.raises(ValueError, match="the judge has not read it"):
+            name_figures(flagged_, judge, SERVED)

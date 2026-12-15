@@ -70,12 +70,14 @@ __all__ = [
     "outside_git",
     "payload",
     "prompt_of",
+    "read_labels",
     "read_packets",
     "read_settlements",
     "record_competence",
     "require_separate",
     "settle",
     "settle_command",
+    "write_labels",
     "write_packets",
 ]
 
@@ -146,6 +148,11 @@ class Label:
     label: str
     citations: tuple[bool, ...]  # one verdict a citation, in the sentence's order
     names_person: bool = False
+
+
+def _digest(sentence: Sentence) -> str:
+    """Which sentence a settlement is about. Item ids come back in every run, with other sentences under them."""
+    return hashlib.sha256(json.dumps([sentence.text, *map(str, sentence.citations)]).encode()).hexdigest()
 
 
 def _shown(answer: Answer) -> str:
@@ -293,12 +300,14 @@ class Disagreement:
     sentence: str
     passages: tuple[str, ...]  # one a citation, in order
     labels: Mapping[str, Label | None]  # by labeler role
+    sentence_sha256: str
 
 
 @dataclass(frozen=True)
 class Settlement:
     item_id: str
     unit: int
+    sentence_sha256: str
     labels: Mapping[str, Label | None]
     settled: Label | None  # None: left unsettled
     seconds: float
@@ -326,7 +335,7 @@ def consensus(
     Either labeler naming a person is enough for ``names_person``: it decides which sentences the operator counts."""
     first, second = (by_role[role] for role in LABELERS)
     by = f"consensus:{'+'.join(f'{ROLES[role].model}@{PROMPTS[role]}' for role in LABELERS)}"
-    looked = {(s.item_id, s.unit): s for s in settlements}
+    looked = {(s.item_id, s.unit, s.sentence_sha256): s for s in settlements}
     wanted = None if only is None else set(only)
     found: dict[Unit, Reference] = {}
     left: list[Unit] = []
@@ -339,9 +348,9 @@ def consensus(
             person = any(x is not None and x.names_person for x in (a, b))
             if a is not None and _same(a, b):
                 found[unit] = Reference(Label(a.label, a.citations, person), by)
-            elif unit not in looked:
+            elif (row := looked.get((*unit, _digest(sentence)))) is None:
                 left.append(unit)
-            elif (settled := looked[unit].settled) is not None:
+            elif (settled := row.settled) is not None:
                 found[unit] = Reference(Label(settled.label, settled.citations, person), "operator")
             else:
                 found[unit] = Reference(
@@ -363,7 +372,7 @@ def write_packets(
         words = DEEP_DETAIL_WORDS if items[item_id].summary else JUDGE_WORDS
         passages = tuple(_passage(views[i], words) for i in sentence.citations)
         labels = {role: by_role[role].get((item_id, n)) for role in LABELERS}
-        rows.append(asdict(Disagreement(item_id, n, sentence.text, passages, labels)))
+        rows.append(asdict(Disagreement(item_id, n, sentence.text, passages, labels, _digest(sentence))))
     path = directory / "disagreements.jsonl"
     path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
     return path
@@ -382,18 +391,32 @@ def _rows(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
 
 
+def write_labels(path: Path, labels: Mapping[Unit, Label], complete: Mapping[str, int]) -> None:
+    """One role's labels of a run and each item's completeness, kept beside its packets: a later pass reads them."""
+    outside_git(path.parent)
+    rows = [{"item_id": item, "unit": n, **asdict(label)} for (item, n), label in labels.items()]
+    path.write_text(json.dumps({"labels": rows, "complete": dict(complete)}) + "\n", encoding="utf-8")
+
+
+def read_labels(path: Path) -> tuple[dict[Unit, Label], dict[str, int]]:
+    body = json.loads(path.read_text(encoding="utf-8"))
+    found = {(r["item_id"], r["unit"]): Label(r["label"], tuple(r["citations"]), r["names_person"])
+             for r in body["labels"]}  # fmt: skip
+    return found, body["complete"]
+
+
 def read_packets(path: Path) -> list[Disagreement]:
     return [
         Disagreement(r["item_id"], r["unit"], r["sentence"], tuple(r["passages"]),
-                     {role: _label(x) for role, x in r["labels"].items()})
+                     {role: _label(x) for role, x in r["labels"].items()}, r["sentence_sha256"])
         for r in _rows(path)
     ]  # fmt: skip
 
 
 def read_settlements(path: Path) -> list[Settlement]:
     return [
-        Settlement(r["item_id"], r["unit"], {role: _label(x) for role, x in r["labels"].items()}, _label(r["settled"]),
-                   r["seconds"], r["at"])
+        Settlement(r["item_id"], r["unit"], r["sentence_sha256"],
+                   {role: _label(x) for role, x in r["labels"].items()}, _label(r["settled"]), r["seconds"], r["at"])
         for r in _rows(path)
     ]  # fmt: skip
 
@@ -413,8 +436,8 @@ def settle(
     and, where they differ, takes a citation as supporting unless the label is unsupported or contradicted. Returns how
     many items were settled in this sitting."""
     outside_git(path.parent)
-    seen, done = {(s.item_id, s.unit) for s in read_settlements(path)}, 0
-    todo = [p for p in packets if (p.item_id, p.unit) not in seen]
+    seen, done = {(s.item_id, s.unit, s.sentence_sha256) for s in read_settlements(path)}, 0
+    todo = [p for p in packets if (p.item_id, p.unit, p.sentence_sha256) not in seen]
     menu = "  ".join(f"[{key}] {what}" for key, what in SETTLE_KEYS.items())
     for n, packet in enumerate(todo, start=1):
         shown = "\n".join(f"  {role}: {_said(label)}" for role, label in packet.labels.items())
@@ -426,8 +449,8 @@ def settle(
         if key == "q":
             break
         row = Settlement(
-            packet.item_id, packet.unit, packet.labels, _chosen(key, packet), round(now() - started, 1),
-            clock.now().strftime("%Y-%m-%dT%H:%M:%SZ"),
+            packet.item_id, packet.unit, packet.sentence_sha256, packet.labels, _chosen(key, packet),
+            round(now() - started, 1), clock.now().strftime("%Y-%m-%dT%H:%M:%SZ"),
         )  # fmt: skip
         with path.open("a", encoding="utf-8") as out:
             out.write(json.dumps(asdict(row)) + "\n")

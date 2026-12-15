@@ -59,3 +59,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-051](ADR-051-m3-5-ask-the-turn-its-gate-and-its-refusals.md) | M3.5: Ask in JSON: the turn, its gate and its refusals: the decisions the ticket owns | M3.5 | Accepted |
 | [ADR-052](ADR-052-m3-6-ask-stream-deadlines-and-leases.md) | M3.6: the Ask stream, its deadlines and its leases: the decisions the ticket owns | M3.6 | Accepted |
 | [ADR-053](ADR-053-m3-7-summaries-cache-and-versions.md) | M3.7: summaries, their cache and the versions in force: the decisions the ticket owns | M3.7 | Accepted |
+| [ADR-054](ADR-054-m3-8-answer-evaluation-tooling.md) | M3.8: answer evaluation and its entry to Claude: the decisions the ticket owns | M3.8 | Accepted |

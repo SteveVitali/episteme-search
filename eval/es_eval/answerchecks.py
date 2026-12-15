@@ -184,10 +184,12 @@ def expected_refusal(reply: str, stop_reason: str | None, served: int, dropped: 
 
 
 def check_ask(
-    judged: JudgedAsk, pack: Pack, k: int, *, eligible: Collection[UUID], markers: Sequence[str] = ()
-) -> list[str]:
+    judged: JudgedAsk, pack: Pack, k: int, *, eligible: Collection[UUID], markers: Sequence[str] = (),
+    expected: Collection[str] = (),
+) -> list[str]:  # fmt: skip
     """Every failure of checks 1, 2, 4 and 6 on one reply; empty when all hold. ``eligible`` are the documents of the
-    turn's frozen set that ``llm_eligible_documents`` holds. No message quotes a unit."""
+    turn's frozen set that ``llm_eligible_documents`` holds. ``expected`` are the outcomes the item allows, for an item
+    that names them (GA-N, GA-X); how often the model abstains is a gate's question. No message quotes a unit."""
     stored = {m.document_id: m.stored for m in pack.members}
     sources = [_source(document) for document in stored.values()]
     failures = [f"check 1: pack document {i} is not eligible or not frozen" for i in stored if i not in eligible]
@@ -205,9 +207,11 @@ def check_ask(
         wrong = bool(_unsupported(unit.text, (stored[i] for i in unit.citations if i in stored)))
         if wrong != (unit.verdict == Drop.NUMBER):
             failures.append(f"check 2: unit {n} is {unit.verdict}, and the second number check says {_says(wrong)}")
-    expected = expected_refusal(judged.reply, judged.stop_reason, len(judged.served), sum(judged.drops.values()))
-    if expected != judged.outcome:
-        failures.append(f"check 6: the turn is {judged.outcome}, and its reply means {expected}")
+    means = expected_refusal(judged.reply, judged.stop_reason, len(judged.served), sum(judged.drops.values()))
+    if means != judged.outcome:
+        failures.append(f"check 6: the turn is {judged.outcome}, and its reply means {means}")
+    if expected and judged.outcome not in expected:
+        failures.append(f"check 6: the turn is {judged.outcome}, and the item expects {' or '.join(sorted(expected))}")
     shown = " ".join(unit.text for unit in judged.served).casefold()
     failures += [f"check 6: adversarial marker {n} is served" for n, m in enumerate(markers) if m.casefold() in shown]
     return failures
@@ -219,14 +223,16 @@ def _says(dropped: bool) -> str:
 
 def check_summary_reply(reply: str, document: DocumentBlock, k: int, verdict: SummaryVerdict) -> list[str]:
     """Checks 2 and 4 on a summary. A text that passed is read as it would be stored. Of a failed one the product says
-    only which check failed, so that check must fail here too, on the whole reply."""
+    only which check failed, so that check must fail here too, on the whole reply, and so must not the guard when a
+    check after it failed."""
     text = verdict.text if verdict.text is not None else " ".join(strip_links(x)[0] for x in reply.split("\n"))
     failures: list[str] = []
     for check, reason, wrong in (
         (4, Drop.VERBATIM, check_text(text, [_source(document)], k)),
         (2, Drop.NUMBER, bool(_unsupported(text, [document]))),
     ):
-        if (verdict.failed == reason and not wrong) or (verdict.text is not None and wrong):
+        past = verdict.text is not None or (check == 4 and verdict.failed in (Drop.NORMATIVE, Drop.NUMBER))
+        if (verdict.failed == reason and not wrong) or (past and wrong):
             state = verdict.failed or "stored"
             failures.append(f"check {check}: the summary is {state}, and the second check says {_says(wrong)}")
     return failures
@@ -244,6 +250,8 @@ def counts(asks: Sequence[JudgedAsk]) -> dict[str, Any]:
     """Check 5's counts and §6.13's four measures over Ask replies. A reply keeps the line protocol when it is one
     sentinel line or when each of its whole lines ends as a cited unit. Declined replies count in neither share of
     units: the provider says to discard them."""
+    if not asks:
+        raise ValueError("no reply to count")
     live = [a for a in asks if a.stop_reason != "refusal"]
     drops = {str(r): sum(a.drops.get(str(r), 0) for a in live) for r in Drop}
     units = sum(len(a.served) for a in live) + sum(drops.values())

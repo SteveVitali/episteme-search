@@ -112,9 +112,37 @@ def test_the_checks_run_on_a_replay() -> None:
         askreplay.write_verdicts(done, CLOCK, reason="no", path=Path("never"))
 
 
-def test_a_reply_that_copies_a_passage_is_not_recorded() -> None:
-    with pytest.raises(ValueError, match="copies a passage"):
-        recorded(f"{BODY} [D1]")
+COPY = " ".join(BODY.split()[:K])
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"{BODY} [D1]",
+        f"{COPY}.",  # dropped for its marker, so the product's guard never read it
+        f"{COPY}. [D9]",
+        f"Pier 20 shuts. [D2]\n{COPY}",  # a last line that the gate may leave unread
+        f"{' '.join(COPY.split()[:5])} [D1] {' '.join(COPY.split()[5:])} [D1]",
+        "It reads: Ferry hours may change soon. [D3]",  # a whole headline, which the guard does not cover
+    ],
+)
+@pytest.mark.parametrize("stop_reason", ["end_turn", "max_tokens", "refusal"])
+def test_a_reply_with_a_passage_or_a_headline_anywhere_is_not_recorded(text: str, stop_reason: str) -> None:
+    third = block(3, "Nothing else is known.", headline="Ferry hours may change soon")
+    pack = Pack((*PACK.members, PackMember(third, third, None)))
+    request = build("ask", SETTINGS, [*BLOCKS, third], question=QUESTION)
+    with pytest.raises(ValueError, match="holds a passage or a headline"):
+        record("ga-001", QUESTION, request, replace(said(text), stop_reason=stop_reason), pack=pack,
+               url_keys=[*KEYS, "c.example/3"], k=K, origin="synthetic")  # fmt: skip
+
+
+def test_an_items_expected_outcome_is_replayed() -> None:
+    right = recorded("NORMATIVE", "ga-n-01", expected=["out_of_scope_normative_arbitration"])
+    assert replay([right], DOCUMENTS, K).failures == []
+    wrong = recorded("Pier 20 shuts. [D2]", "ga-n-01", expected=["out_of_scope_normative_arbitration"])
+    assert replay([wrong], DOCUMENTS, K).failures == [
+        "ga-n-01: check 6: the turn is answered, and the item expects out_of_scope_normative_arbitration"
+    ]
 
 
 def test_recordings_round_trip_without_the_question_or_a_document(tmp_path: Path) -> None:
@@ -186,3 +214,26 @@ def test_eval_replay_fails_on_a_moved_verdict_and_passes_once_the_file_is_writte
     assert not passed and len(failures) == 2
     assert conclude(changed, write_verdicts=True) == (True, [])
     assert conclude(changed) == (True, [])
+
+
+def test_eval_replay_fails_on_a_stale_recording_whatever_the_file_says(conclude: Any) -> None:
+    stale = replay([recorded()], {}, K)
+    for how in ({}, {"write_verdicts": True}):
+        passed, failures = conclude(stale, **how)
+        assert not passed and "re-record" in failures[0]
+
+
+@pytest.mark.parametrize("part", ["headline", "description"])
+def test_a_run_of_k_words_of_a_headline_or_a_teaser_is_a_passage(part: str) -> None:
+    long = "Council weighs a longer and later ferry season for the northern islands after a petition"
+    made = block(1, BODY, **{part: long})
+    pack = Pack((PackMember(made, made, None),))
+    request = build("ask", SETTINGS, [made], question=QUESTION)
+    for words_, refused in ((K, True), (K - 1, False)):
+        text = " ".join(long.split()[1 : 1 + words_]) + ". [D1]"
+        how: dict[str, Any] = {"pack": pack, "url_keys": KEYS[:1], "k": K, "origin": "synthetic"}
+        if refused:
+            with pytest.raises(ValueError, match="holds a passage"):
+                record("ga-001", QUESTION, request, said(text), **how)
+        else:
+            record("ga-001", QUESTION, request, said(text), **how)

@@ -74,6 +74,36 @@ def test_a_sentence_that_cannot_carry_a_kind_is_passed_over(text: str, kinds: se
     assert {p.kind for p in perturb([base(1, text)], seed=1)} <= kinds
 
 
+@pytest.mark.parametrize("said", ["More than 100 people came.", "About 2,500 people came.", "At least $100 was paid."])
+def test_a_number_that_says_a_range_is_not_changed(said: str) -> None:
+    """Another number could be as true: the document may say 150."""
+    assert "number" not in {p.kind for p in perturb([base(1, said)], seed=1)}
+
+
+def test_a_changed_number_or_name_is_in_no_cited_document() -> None:
+    """The document holds the numbers and the names that would be taken first."""
+    names = "Averback Brindlow Corvane Dellimore Estwick Farrant Galloway"
+    pack = {b.document_id: b for b in (block(1, f"The 14 crossings, 24, 28, 32, 38 and 44, of Holt, {names}."),)}
+    for seed in range(5):
+        bases = [Supported("a", "q", Sentence("It adds 14, says Holt.", (UUID(int=1),)), pack)]
+        made = {p.kind: p.answer.sentences[0].text for p in perturb(bases, seed=seed)}
+        assert made["number"] == "It adds 52, says Holt." and made["name"] == "It adds 14, says Hestrand."
+
+
+def test_a_citation_is_not_swapped_to_a_document_that_holds_the_names() -> None:
+    far = block(2, "Maren Holt opened a bakery.")
+    pack = {UUID(int=1): PACK[UUID(int=1)], UUID(int=2): far}
+    bases = [Supported("a", "q", Sentence("The council met, says Holt.", (UUID(int=1),)), pack)]
+    assert "citation" not in {p.kind for p in perturb(bases, seed=1)}
+
+
+def test_a_citation_is_not_swapped_to_a_document_that_says_much_the_same() -> None:
+    near = block(2, "Yesterday the council agreed that crossings start early.")  # no number, no name
+    pack = {UUID(int=1): PACK[UUID(int=1)], UUID(int=2): near}
+    bases = [Supported("a", "q", Sentence("The council will start crossings early.", (UUID(int=1),)), pack)]
+    assert "citation" not in {p.kind for p in perturb(bases, seed=1)}
+
+
 def test_no_base_gives_no_perturbation() -> None:
     assert perturb([], seed=1) == []
 

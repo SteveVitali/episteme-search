@@ -40,7 +40,12 @@ Z_95: Final = 1.645  # one-sided
 # Invented surnames and places; one is used only when no cited document holds it.
 _NAMES: Final = ("Averback", "Brindlow", "Corvane", "Dellimore", "Estwick", "Farrant", "Galloway", "Hestrand")
 _VERBS: Final = ("is", "are", "was", "were", "will", "has", "had", "have", "can", "could", "would", "should", "must")
-_NUMBER: Final = re.compile(r"[0-9][0-9,]*(?:\.[0-9]+)?")
+_NUMBER: Final = re.compile(r"[0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?")
+# A number after one of these says a range, and another number can be as true: "more than 100" of 150.
+_HEDGED: Final = re.compile(
+    r"\b(than|over|under|above|below|about|around|roughly|nearly|almost|approximately|least|most|to|some|beyond)"
+    r"(\s+[$\u20ac\u00a3]?|\s*)$", re.IGNORECASE,
+)  # fmt: skip
 _VERB: Final = re.compile(rf"\b({'|'.join(_VERBS)})\b(?! not\b)")
 _NAME: Final = re.compile(r"(?<=[a-z,] )[A-Z][a-z]{3,}\b(?! [A-Z])")  # a capitalized word inside a sentence
 _SHARED: Final = 0.5  # a swapped-in document holds at most this share of the sentence's longer words
@@ -84,17 +89,18 @@ def _citation(base: Supported, cited: Sequence[DocumentBlock], rng: random.Rando
 
 
 def _number(base: Supported, cited: Sequence[DocumentBlock], rng: random.Random) -> Sentence | None:
-    found = list(_NUMBER.finditer(base.sentence.text))
+    said = base.sentence.text
+    found = [m for m in _NUMBER.finditer(said) if not _HEDGED.search(said[: m.start()])]
     if not found:
         return None
     chosen = rng.choice(found)
     value = float(chosen.group().replace(",", ""))
     held = set[str]().union(*(supported_numbers(d) for d in cited))
     for step in (3, 7, 11, 17, 23, 31):
-        changed = str(int(value) + step)
+        near = 1_900 <= value <= 2_100  # a year stays a year
+        changed = str(int(value if near else value * 1.5) + step)
         if changed not in held:
-            text = base.sentence.text
-            return Sentence(text[: chosen.start()] + changed + text[chosen.end() :], base.sentence.citations)
+            return Sentence(said[: chosen.start()] + changed + said[chosen.end() :], base.sentence.citations)
     return None
 
 

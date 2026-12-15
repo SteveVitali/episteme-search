@@ -24,7 +24,7 @@ REPORT: dict[str, Any] = {
     "labelers": {"consensus:gpt-6.2-sol@label-sol-1+gpt-6.2-astra@label-astra-1": 50, "operator": 2},
     "per_item": [{"item_id": "ga-001", "outcome": "answered", "units": 3}],
     "slices": [{"slice": "scope:local", "n": 12, "value": 0.02}, {"slice": "scope:national", "n": 9, "value": 0.05}],
-    "worst_slice": {"slice": "scope:national", "n": 9, "value": 0.05},
+    "worst_slice": {"slice": "scope:national", "n": 9, "value": 0.05, "worst": "highest"},
     "bootstrap": {"n": 60, "mean": 0.02, "lower": 0.0, "upper": 0.05, "seed": 1, "resamples": 10_000},
     "judged_at_10": 0.97,
     "delta": {"uncorrected": 0.01, "corrected": 0.008},
@@ -73,6 +73,12 @@ def test_the_known_limitation_is_stated_word_for_word() -> None:
 def test_a_figure_that_was_not_measured_is_null_with_its_reason() -> None:
     assert problems(changed(delta=None)) == ["delta: null without a reason under not_measured"]
     assert problems(changed(delta=None, not_measured={"delta": "no compared run"})) == []
+    assert problems(changed(delta={"uncorrected": 0.1, "corrected": None})) == [
+        "delta.corrected: null without a reason under not_measured"
+    ]
+    none = dict.fromkeys(REPORT["agreement"])
+    assert len(problems(changed(agreement=none))) == 3
+    assert problems(changed(agreement=none, not_measured={f"agreement.{x}": "no labels" for x in none})) == []
     assert problems(changed(banner=None, not_measured={"banner": "x"})) == ["banner: a str"]
 
 
@@ -84,12 +90,29 @@ def test_a_figure_that_was_not_measured_is_null_with_its_reason() -> None:
         ({"labelers": {}}, "banner: model labels need the banner, the labelers and their versions (REQ-F3-08)"),
         ({"judged_at_10": True}, "judged_at_10: a float"),
         ({"per_item": [{"item_id": "ga-001"}]}, "per_item: item_id and outcome"),
-        ({"worst_slice": {"slice": "other", "n": 1, "value": 1.0}}, "worst_slice: one of the slices"),
+        ({"per_item": [{"item_id": "ga-001", "outcome": "answered", "unit": "It was late."}]},
+         "per_item: ids, codes and figures, no text"),
         ({"sentences": [{"item_id": "ga-001", "sentence": "x"}]}, f"sentences: exactly {', '.join(COLUMNS)}"),
     ],
 )  # fmt: skip
 def test_a_malformed_member_is_named(members: dict[str, Any], problem: str) -> None:
     assert problems(changed(**members)) == [problem]
+
+
+@pytest.mark.parametrize(
+    "worst",
+    [
+        {"slice": "other", "n": 1, "value": 1.0, "worst": "highest"},
+        {"slice": "scope:local", "n": 12, "value": 0.02, "worst": "highest"},  # the best one
+        {"slice": "scope:national", "n": 9, "value": 0.05, "worst": "lowest"},
+        {"slice": "scope:national", "n": 9, "value": 0.05, "worst": "?"},
+    ],
+)
+def test_the_worst_slice_is_the_worst(worst: dict[str, Any]) -> None:
+    (problem,) = problems(changed(worst_slice=worst))
+    assert problem.startswith("worst_slice: the slice with")
+    lowest = {"slice": "scope:local", "n": 12, "value": 0.02, "worst": "lowest"}
+    assert problems(changed(worst_slice=lowest)) == []
 
 
 # ---- AC4: the text scan ---------------------------------------------------------------------------------------------
@@ -116,6 +139,15 @@ def noted(text: str) -> dict[str, Any]:
 )
 def test_article_text_is_found_wherever_it_stands(report: dict[str, Any], found: list[str]) -> None:
     assert leaks(report, [DOCUMENT], ["CANARY-71"]) == found
+
+
+def test_a_url_key_is_no_leak_of_the_headline_in_its_slug() -> None:
+    assert leaks(noted("a.example/ferry-plan-passes"), [DOCUMENT]) == []
+
+
+def test_a_report_with_items_is_not_written_unscanned(tmp_path: Path) -> None:
+    with pytest.raises(ReportRefusedError, match="no document to scan for"):
+        write(tmp_path / "report.json", REPORT, [])
 
 
 def test_a_headline_of_two_words_is_no_leak() -> None:

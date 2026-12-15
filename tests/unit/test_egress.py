@@ -41,7 +41,8 @@ FORBIDDEN_MODULES = frozenset({"requests", "aiohttp", "urllib3", "http.client", 
 
 # Each pin site of the product and the hosts §9.7 gives it: the client inventory's rows, and the pattern's module.
 PIN_SITES: dict[str, set[str]] = {
-    **{site: hosts for site, (_name, hosts) in CLIENTS.items()},
+    # Evaluation's entry sends over the product client's pin (``CLAUDE``) and declares none.
+    **{site: hosts for site, (_name, hosts) in CLIENTS.items() if site != "es/llm/evaluation.py"},
     "es/vendors/client.py": set(),  # M1.5's vendor-client pattern: carries a vendor's pin (VendorSpec), declares none
 }
 

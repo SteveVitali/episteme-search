@@ -291,7 +291,6 @@ async def measure(dsn: str, cache: CopyCache, clock: Clock) -> dict[str, Any]:  
             fail.append(f"unrecorded-call: {len(client.misses)} key(s) the recordings lack")
         report["metrics"] = replay.query_metrics(passes[0], grades, replay.gs_k_groups(sliced))
         replayed = await askreplay.tier2(replay.api_dsn(target), askreplay.read_recordings())
-        fail.extend(replayed.failures)
         report["asks"] = {"replayed": len(replayed.verdicts), "names": replayed.names}
         report["ask_replay"] = replayed
         # The filter invariants: sources, excluded sources and a date range, on every GS-T query, rerank off.
@@ -398,6 +397,7 @@ def conclude(
     limit; True when it passes."""
     fail: list[str] = report["failures"]
     replayed: askreplay.Replayed = report.pop("ask_replay")
+    fail.extend(replayed.failures)
     if report["measure_s"] > replay.MEASURE_LIMIT_S:
         fail.append(f"the measure steps took {report['measure_s']} s, past §10.12's {replay.MEASURE_LIMIT_S} s")
     if not write_verdicts:

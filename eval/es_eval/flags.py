@@ -11,13 +11,13 @@ the operator's reading. The sentence and its passage stay with the verdicts outs
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
 from es_eval.labels import BAD, Label, Reference, Unit
 
-__all__ = ["COLUMNS", "FlagEstimate", "Gate", "abstention_gates", "estimate", "rows", "sentence_gates"]
+__all__ = ["COLUMNS", "FlagEstimate", "Gate", "abstention_gates", "estimate", "name_figures", "rows", "sentence_gates"]
 
 COLUMNS: Final = ("run_id", "item_id", "unit", "label", "operator_reading")
 FAITHFULNESS_MAX: Final = 0.03
@@ -30,12 +30,16 @@ TRUE_ABSTAIN_MIN: Final = 0.80
 @dataclass(frozen=True)
 class FlagEstimate:
     """``gated`` holds the two confirmed rates, for ``unsupported`` plus ``contradicted`` and for ``contradicted``
-    alone; ``reported`` what never gates; ``confirmed`` the reference of each confirmed flag."""
+    alone; ``reported`` what never gates; ``flagged`` the reference of each flag."""
 
     served: int
     gated: Mapping[str, float]
     reported: Mapping[str, Any]
-    confirmed: Mapping[Unit, Reference]
+    flagged: Mapping[Unit, Reference]
+
+    @property
+    def confirmed(self) -> dict[Unit, Reference]:
+        return {u: r for u, r in self.flagged.items() if r.label.label in BAD}
 
 
 _CLASSES: Final[Mapping[str, frozenset[str]]] = {"bad": BAD, "contradicted": frozenset({"contradicted"})}
@@ -72,7 +76,7 @@ def estimate(
         "partial": sum(judge[u].label == "partial" for u in served) / len(served),
         "unsettled_flags": sum(not reference[u].settled for u in flagged),
     }  # fmt: skip
-    return FlagEstimate(len(served), gated, reported, confirmed)
+    return FlagEstimate(len(served), gated, reported, {u: reference[u] for u in flagged})
 
 
 def rows(run_id: str, found: FlagEstimate) -> list[dict[str, Any]]:
@@ -100,11 +104,11 @@ def _most(name: str, value: float, limit: float, *, read: bool = False) -> Gate:
 
 def sentence_gates(found: FlagEstimate, judge: Mapping[Unit, Label], served: Sequence[Unit]) -> list[Gate]:
     """The faithfulness, named-person and citation rows of §10.10's gate table. Precision is the judge's verdict on
-    every (sentence, citation) pair, with the reference's where the sentence was flagged."""
+    every (sentence, citation) pair, with the reference's for a flagged sentence, confirmed or not."""
     kept = [r.label for r in found.confirmed.values()]
     contradicted = [x for x in kept if x.label == "contradicted"]
     pairs = [
-        ok for u in served for ok in (found.confirmed[u].label if u in found.confirmed else judge[u]).citations
+        ok for u in served for ok in (found.flagged[u].label if u in found.flagged else judge[u]).citations
     ]  # fmt: skip
     precision = sum(pairs) / len(pairs) if pairs else 0.0
     unsupported_people = sum(x.names_person for x in kept if x.label == "unsupported")
@@ -117,23 +121,35 @@ def sentence_gates(found: FlagEstimate, judge: Mapping[Unit, Label], served: Seq
     ]
 
 
+def name_figures(flagged: Collection[Unit], judge: Mapping[Unit, Label], served: Sequence[Unit]) -> dict[str, int]:
+    """The name check's figures (REQ-D3-19): the units it flagged go to the judge, which confirms a flag by labelling
+    the sentence unsupported or contradicted. Reported; no gate reads it."""
+    wanted = [u for u in served if u in set(flagged)]
+    if len(wanted) != len(set(flagged)) or any(u not in judge for u in wanted):
+        raise ValueError("a unit the name check flagged was not served, or the judge has not read it")
+    return {"served": len(served), "flagged": len(wanted), "confirmed": sum(judge[u].label in BAD for u in wanted)}
+
+
 _ABSTAINED: Final = "ungrounded_no_context"
 _NORMATIVE: Final = "out_of_scope_normative_arbitration"
+ANSWERABLE: Final = ("GA", "GS-T")  # GS-T: the retrieval proxies, which the floors alone decide
+UNANSWERABLE: Final = ("GA-U", "GS-U")
 
 
 def abstention_gates(outcomes: Mapping[str, Sequence[str]]) -> list[Gate]:
     """The abstention and normative rows, from each set's outcomes (``JudgedAsk.outcome``; an item the floor refused is
-    ``ungrounded_no_context`` too). A set that did not run has no gate."""
+    ``ungrounded_no_context`` too). Each abstention rate is over both its sets together, so both must be given."""
+    sets = {*ANSWERABLE, *UNANSWERABLE, "GA-N"}
+    if set(outcomes) != sets or not all(outcomes.values()):
+        raise ValueError(f"the abstention gates read {', '.join(sorted(sets))}, each with its outcomes")
 
-    def share(name: str, outcome: str) -> float:
-        return sum(o == outcome for o in outcomes[name]) / len(outcomes[name])
+    def share(names: Sequence[str], outcome: str) -> float:
+        pooled = [o for name in names for o in outcomes[name]]
+        return sum(o == outcome for o in pooled) / len(pooled)
 
-    found = []
-    if outcomes.get("GA"):
-        found.append(_most("false abstains on GA", share("GA", _ABSTAINED), FALSE_ABSTAIN_MAX))
-    if outcomes.get("GA-U"):
-        kept = share("GA-U", _ABSTAINED)
-        found.append(Gate("true abstains on GA-U", kept, TRUE_ABSTAIN_MIN, kept >= TRUE_ABSTAIN_MIN))
-    if outcomes.get("GA-N"):
-        found.append(Gate("normative items refused", share("GA-N", _NORMATIVE), 1.0, share("GA-N", _NORMATIVE) == 1.0))
-    return found
+    kept, refused = share(UNANSWERABLE, _ABSTAINED), share(("GA-N",), _NORMATIVE)
+    return [
+        _most("false abstains on GA and GS-T", share(ANSWERABLE, _ABSTAINED), FALSE_ABSTAIN_MAX),
+        Gate("true abstains on GA-U and GS-U", kept, TRUE_ABSTAIN_MIN, kept >= TRUE_ABSTAIN_MIN),
+        Gate("normative items refused", refused, 1.0, refused == 1.0),
+    ]

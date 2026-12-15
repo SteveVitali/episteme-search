@@ -4,7 +4,8 @@ REQ-D3-23; M3.8, ADR-054).
 - A **recording** (``eval/fixtures/ci/asks.jsonl``, at most :data:`MOST`) is Claude's reply to one golden Ask item. It
   is keyed by the model, ``prompt_version``, effort, the pack's document hashes and the question (``Recording.key``).
   Documents are named by ``url_key`` and the SHA-256 of their stored text, the question by its hash; the reply is kept
-  as fixed-size deltas. A reply with a unit that the verbatim guard dropped is refused: it holds a passage (I-6).
+  as fixed-size deltas. A reply that holds a passage or a headline anywhere, its dropped lines included, is refused
+  (I-6).
 - The **verdict file** (``ask_verdicts.json``) holds the rules the verdicts were read under, k and the cue list with the
   gate rules version, and each recording's verdict on every unit, its citations and its outcome. ``compare`` fails on
   any difference, the rules themselves included, so a changed k or cue list fails even when no verdict moves.
@@ -19,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -33,9 +35,9 @@ from es.ids import url_key_hash
 from es.llm.builder import ClaudeRequest, DocumentBlock, read_documents
 from es.llm.cues import load_cues
 from es.llm.evaluation import Reply, pieces
-from es.llm.gate import Drop
 from es.llm.pack import Pack, PackMember
 from es_eval.answerchecks import check_ask, judge_ask, name_flags
+from es_eval.answerreport import ArticleText, leaks
 
 __all__ = [
     "ASKS", "MOST", "VERDICTS", "Recording", "Replayed", "compare", "document_sha256", "read_recordings", "record",
@@ -46,6 +48,7 @@ CI = Path(__file__).resolve().parents[1] / "fixtures" / "ci"
 ASKS = CI / "asks.jsonl"
 VERDICTS = CI / "ask_verdicts.json"
 MOST: Final = 30  # §10.12 "Recordings"
+_MARKER: Final = re.compile(r"\[D[0-9]+\]")
 
 
 def _sha256(*parts: object) -> str:
@@ -70,6 +73,7 @@ class Recording:
     usage: Mapping[str, int | None]
     origin: str  # ``streamed`` or ``batch`` (§10.10 "Runs"), or ``synthetic`` in a test
     markers: tuple[str, ...] = ()  # an adversarial item's authored strings, which must never be served
+    expected: tuple[str, ...] = ()  # the outcomes the item allows; empty when it names none
 
     @property
     def key(self) -> str:
@@ -83,17 +87,20 @@ class Recording:
 
 def record(
     item_id: str, question: str, request: ClaudeRequest, reply: Reply, *, pack: Pack, url_keys: Sequence[str],
-    k: int, origin: str, markers: Sequence[str] = (),
+    k: int, origin: str, markers: Sequence[str] = (), expected: Sequence[str] = (),
 ) -> Recording:  # fmt: skip
-    """The recording of ``reply`` to ``request`` over ``pack``, whose members' ``url_key``s are given in order."""
-    judged = judge_ask(reply.text, pack, k, stop_reason=reply.stop_reason)
-    if any(unit.verdict == Drop.VERBATIM for unit in judged.units):
-        raise ValueError(f"{item_id}: the reply copies a passage, so it is not recorded (I-6)")
+    """The recording of ``reply`` to ``request`` over ``pack``, whose members' ``url_key``s are given in order. The
+    whole reply is scanned, not the gate's verdicts: a line that the gate drops for its marker, or never reads, may be
+    a copy too. The markers are taken out first, because one inside a copy would split it."""
+    stored = [ArticleText(m.stored.headline, (m.stored.headline, m.stored.description, m.stored.body))
+              for m in pack.members]  # fmt: skip
+    if leaks(_MARKER.sub(" ", reply.text), stored, run=k):
+        raise ValueError(f"{item_id}: the reply holds a passage or a headline, so it is not recorded (I-6)")
     hashes = [document_sha256(m.stored) for m in pack.members]
     return Recording(
         item_id, reply.model, request.prompt.version, request.effort, _sha256(question),
         tuple(zip(url_keys, hashes, strict=True)), tuple(pieces(reply.text)), reply.stop_reason, asdict(reply.usage),
-        origin, tuple(markers),
+        origin, tuple(markers), tuple(expected),
     )  # fmt: skip
 
 
@@ -103,7 +110,7 @@ def read_recordings(path: Path = ASKS) -> list[Recording]:
     found = []
     for line in path.read_text(encoding="utf-8").splitlines():
         row: dict[str, Any] = json.loads(line)
-        row |= {name: tuple(row[name]) for name in ("deltas", "markers")}
+        row |= {name: tuple(row[name]) for name in ("deltas", "markers", "expected")}
         row["documents"] = tuple((key, sha256) for key, sha256 in row["documents"])
         found.append(Recording(**row))
     return found
@@ -145,7 +152,8 @@ def replay(recordings: Iterable[Recording], documents: Mapping[str, DocumentBloc
         blocks = [documents[key] for key, _ in recording.documents]
         pack = Pack(tuple(PackMember(block, block, None) for block in blocks))
         judged = judge_ask(recording.reply, pack, k, stop_reason=recording.stop_reason)
-        found = check_ask(judged, pack, k, eligible={b.document_id for b in blocks}, markers=recording.markers)
+        found = check_ask(judged, pack, k, eligible={b.document_id for b in blocks}, markers=recording.markers,
+                          expected=recording.expected)  # fmt: skip
         done.failures += [f"{recording.item_id}: {failure}" for failure in found]
         stored = {m.document_id: m.stored for m in pack.members}
         flagged = [bool(name_flags(u.text, [stored[i] for i in u.citations])) for u in judged.served]

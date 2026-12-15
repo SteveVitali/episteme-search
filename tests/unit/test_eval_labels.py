@@ -96,8 +96,16 @@ def test_a_payload_that_names_its_origin_is_refused() -> None:
     told = answer("ga-009", ("The answer of claude-opus-5-5.", (1,)))
     with pytest.raises(PayloadRefusedError, match="forbidden string"):
         payload(SOL, prompt_of(SOL), told, VIEWS, seed=1, hidden=HIDDEN)
+    with pytest.raises(PayloadRefusedError, match="forbidden string"):  # the item's own id
+        payload(SOL, prompt_of(SOL), answer("ga-009", ("As ga-009 says.", (1,))), VIEWS, seed=1, hidden=())
     with pytest.raises(PayloadRefusedError, match="forbidden string"):  # the other labeler's model
         payload(SOL, prompt_of(SOL), answer("x-1", ("As gpt-6.2-astra said.", (1,))), VIEWS, seed=1, hidden=())
+
+
+def test_the_run_is_never_named(tmp_path: Path) -> None:
+    told = [answer("ga-009", ("It was run-1 that said so.", (1,)))]
+    with pytest.raises(PayloadRefusedError, match="forbidden string"):
+        label_all(session(tmp_path, SOL, FakeOpenAI()), told, VIEWS, seed=1, hidden=())
 
 
 def test_a_document_no_vendor_may_see_stops_the_request() -> None:
@@ -260,6 +268,28 @@ def test_the_reference_is_the_consensus_then_the_operators_label(tmp_path: Path)
     assert found[("ga-002", 1)].label == Label("contradicted", (False,), True)  # Sol named a person
     unsettled = found[("sum-001", 1)]
     assert (unsettled.label, unsettled.settled) == (Label("unsupported", (False,)), False)
+
+
+def test_a_settlement_is_about_one_sentence_and_not_about_its_number(tmp_path: Path) -> None:
+    """Item ids come back in the next run, with another sentence under the same number."""
+    path = tmp_path / "settlements.jsonl"
+    unit = [("ga-002", 1)]
+    settle(read_packets(write_packets(tmp_path, ANSWERS, BY_ROLE, unit, VIEWS)), path, CLOCK,
+           read_key=keys("s"), show=lambda _t: None)  # fmt: skip
+    later = [answer("ga-002", ("Maren Holt resigned.", (3,)))]
+    found, left = consensus(later, BY_ROLE, read_settlements(path))
+    assert found == {} and left == unit
+    packets = read_packets(write_packets(tmp_path, later, BY_ROLE, left, VIEWS))
+    assert settle(packets, path, CLOCK, read_key=keys("c"), show=lambda _t: None) == 1
+    assert consensus(later, BY_ROLE, read_settlements(path))[0][unit[0]].label.label == "contradicted"
+    assert consensus(ANSWERS, BY_ROLE, read_settlements(path), only=unit)[0][unit[0]].label.label == "supported"
+
+
+def test_a_roles_labels_are_kept_for_a_later_pass(tmp_path: Path) -> None:
+    labels.write_labels(tmp_path / "sol.json", BY_ROLE[SOL], {"ga-001": 2})
+    assert labels.read_labels(tmp_path / "sol.json") == (BY_ROLE[SOL], {"ga-001": 2})
+    with pytest.raises(CacheInsideRepositoryError):
+        labels.write_labels(REPO_ROOT / "eval" / "sol.json", {}, {})
 
 
 def test_only_the_flagged_sentences_are_asked_about() -> None:

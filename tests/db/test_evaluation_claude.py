@@ -23,6 +23,7 @@ from es.config.prices import load_prices
 from es.llm.builder import FittedRequest, build
 from es.llm.evaluation import (
     HELD,
+    AllowanceError,
     BatchLostError,
     EvaluationClaude,
     Reply,
@@ -241,12 +242,31 @@ def test_a_streamed_call_costs_list_price_is_recorded_and_not_paid_for_twice(db:
     assert run(budget_rows(db.dsn))["llm_month"] == (0, paid.micro_usd)
 
 
+def test_a_batch_calls_cache_writes_are_priced_by_their_kind(db: Database) -> None:
+    usage = {"input_tokens": 100, "cache_creation_input_tokens": 900,
+             "cache_creation": {"ephemeral_5m_input_tokens": 700, "ephemeral_1h_input_tokens": 200}}  # fmt: skip
+    claude = client(db.dsn, FakeClaude(batched=lambda _p: batch_message(usage=usage, output_tokens=100)))
+
+    async def body() -> None:
+        await hold(claude, 1)
+        sent = await claude.submit()
+        assert sent is not None
+        await claude.collect(sent, wait=no_wait)
+
+    run(body())
+    (paid,) = claude.paid
+    assert paid.usage is not None and (paid.usage.cache_write_5m, paid.usage.cache_write_1h) == (700, 200)
+    cost = PRICE.input * 100 + PRICE.cache_write_5m * 700 + PRICE.cache_write_1h * 200 + PRICE.output * 100
+    half = cost / 2
+    assert paid.micro_usd == -(-half.numerator // half.denominator)
+
+
 def test_the_daily_share_does_not_bound_an_evaluation_run(db: Database) -> None:
     claude = client(db.dsn, FakeClaude(), batch=False)
     run(send(claude, summary(1)))
     with db.connect() as conn:
         rows = conn.execute("SELECT budget, cap_micro_usd FROM spend_budgets").fetchall()
-    caps: dict[Any, Any] = dict(rows)
+    caps: dict[Any, Any] = {name: cap for name, cap in rows}
     assert caps["llm_month"] == CAP
     assert caps["llm_day"] >= CAP
 
@@ -354,13 +374,142 @@ def test_a_summary_that_fails_the_gate_is_generated_again_in_a_second_batch(db: 
     assert run(budget_rows(db.dsn))["llm_month"][0] == 0
 
 
-def test_a_turn_that_wants_more_batches_than_allowed_stops_the_run(db: Database) -> None:
+def test_a_turn_that_wants_more_batches_than_allowed_fails_alone(db: Database) -> None:
     world = ask_world(db)
     copied = "The Lakemont board approved 14 extra sailings a week, a spokesperson said."
-    claude = client(db.dsn, FakeClaude(batched=lambda _p: batch_message(copied, usage=USAGE)), cap=100_000_000)
+
+    def reply(params: Any) -> Any:
+        summary = (
+            "Summarize" in str(params["messages"]) or params["max_tokens"] == SETTINGS.routes["summary"].max_tokens
+        )
+        return batch_message(copied if summary else "The board adds 14 sailings a week. [D1]", usage=USAGE)
+
+    claude = client(db.dsn, FakeClaude(batched=reply), cap=100_000_000)
     svc = evaluation(world, claude)
-    with pytest.raises(RuntimeError, match="another reply"):
-        turns(world, claude, {"gsum-01": lambda: answerrun.summary_turn(svc, "r1", world.docs["d1"])}, rounds=1)
+    made: dict[str, Callable[[], Awaitable[Any]]] = {
+        "gsum-01": lambda: answerrun.summary_turn(svc, "r1", world.docs["d1"]),
+        "ga-001": lambda: answerrun.ask_turn(svc, "r1", "ga-001", QUESTION),
+    }
+    found, _ = turns(world, claude, made, rounds=1)
+    assert set(found.done) == {"ga-001"} and found.failed == {"gsum-01": HELD}
+    assert claude.held == {}
+
+
+def test_two_items_with_one_request_share_its_reply(db: Database) -> None:
+    world = ask_world(db)
+    fake = FakeClaude(batched=lambda _p: batch_message("The board adds 14 sailings a week. [D1]", usage=USAGE))
+    claude = client(db.dsn, fake, cap=100_000_000)
+    svc = evaluation(world, claude)
+    made = {x: (lambda x=x: answerrun.ask_turn(svc, "r1", x, QUESTION)) for x in ("ga-001", "ga-002")}
+    found, _ = turns(world, claude, made)
+    assert set(found.done) == {"ga-001", "ga-002"} and found.failed == {}
+    assert len(claude.replies) == 1
+
+
+def test_a_batch_that_was_lost_still_reaches_the_ledger(db: Database, tmp_path: Path) -> None:
+    """The vendor may have taken it, so it is settled in full: the next run's stop rule has to see it."""
+    prices = spend.read_prices(write_passing_record(tmp_path))
+    ledger = spend.SpendLedger(tmp_path / "ledger.jsonl")
+    world = ask_world(db)
+    claude = client(db.dsn, FakeClaude(batch_replies=[Answer(error=ConnectionError("synthetic"))]), cap=100_000_000)
+    svc = evaluation(world, claude)
+
+    def stored() -> None:
+        answerrun.ledger_rows(claude, ledger, SYSTEM_CLOCK, prices, run_id="r1", lines={"ask": "7"})
+
+    made = {"ga-001": lambda: answerrun.ask_turn(svc, "r1", "ga-001", QUESTION)}
+    with pytest.raises(BatchLostError):
+        run(answerrun.run_turns(claude, made, sent=lambda _b: None, stored=stored, poll_s=0.0))
+    committed = run(budget_rows(db.dsn))["llm_month"][1]
+    assert committed > 0 and ledger.spent() == Decimal(committed) / 1_000_000
+
+
+# ---- what a run may spend -------------------------------------------------------------------------------------------
+
+
+def test_a_client_spends_no_more_than_its_run_was_admitted_at(db: Database) -> None:
+    usage = {"input_tokens": 3_000, "cache_read_input_tokens": system_prompt().tokens}
+    claude = client(
+        db.dsn, FakeClaude(respond=lambda _b: stream_of(message(usage=usage))), batch=False, allowance=WORST
+    )
+    run(send(claude, summary(1)))
+    (paid,) = claude.paid
+    assert claude.left == WORST - paid.micro_usd  # the reservation came back, what it cost did not
+    with pytest.raises(AllowanceError):
+        run(send(claude, summary(2)))
+    assert len(claude.paid) == 1 and run(budget_rows(db.dsn))["llm_month"] == (0, paid.micro_usd)
+
+
+def test_a_batch_past_the_allowance_is_not_sent(db: Database) -> None:
+    fake = FakeClaude()
+    claude = client(db.dsn, fake, allowance=WORST)  # two calls at half price, and not a third
+
+    async def body() -> None:
+        await hold(claude, 1, 2, 3)
+        with pytest.raises(AllowanceError):
+            await claude.submit()
+
+    run(body())
+    assert not fake.calls_to(BATCHES) and claude.left == WORST
+    assert run(budget_rows(db.dsn))["llm_month"] == (0, 0)
+
+
+def test_another_process_collects_within_its_own_allowance(db: Database, tmp_path: Path) -> None:
+    fake = FakeClaude(batched=lambda _p: batch_message(usage=USAGE, output_tokens=100))
+    first, second = client(db.dsn, fake, allowance=WORST), client(db.dsn, fake, allowance=WORST)
+
+    async def body() -> None:
+        await hold(first, 1)
+        sent = await first.submit()
+        assert sent is not None
+        answerrun.write_sent(tmp_path / "sent.json", sent)
+        assert answerrun.read_sent(tmp_path / "sent.json") == sent
+        await second.collect(answerrun.read_sent(tmp_path / "sent.json"), wait=no_wait)
+
+    run(body())
+    assert second.left == WORST - second.paid[0].micro_usd
+    answerrun.write_replies(tmp_path / "replies.json", second.replies)
+    kept = answerrun.read_replies(tmp_path / "replies.json")
+    assert kept == second.replies and answerrun.read_replies(tmp_path / "none.json") == {}
+    again = client(db.dsn, FakeClaude(), replies=kept)
+    assert text_of(run(send(again, summary(1)))) == next(iter(kept.values())).text
+
+
+def test_a_request_past_its_size_is_refused_when_it_is_held(db: Database) -> None:
+    claude = client(db.dsn, FakeClaude())
+    with pytest.raises(ProblemError, match="size"):
+        run(send(claude, fitted(build("summary", SETTINGS, [block(1)]), input_tokens=10**6)))
+    assert claude.held == {}
+
+
+@pytest.mark.parametrize("batch", [False, True])
+def test_the_plan_names_the_calls_the_client_makes(
+    db: Database, tmp_path: Path, batch: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    prices = spend.read_prices(write_passing_record(tmp_path))
+    ledger = spend.SpendLedger(tmp_path / "ledger.jsonl")
+    with db.connect() as conn:
+        conn.execute(f"COMMENT ON FUNCTION search_window() IS '{s1.MARK} W=2026-09-25T00:00:00Z'")
+    opened: list[dict[str, Any]] = []
+    monkeypatch.setattr(answerrun, "evaluation_claude", lambda *_a, **how: opened.append(how))
+
+    def attempt(*plan: spend.PlannedCall, **how: Any) -> None:
+        answerrun.connect(db.dsn, {"ES_EVAL_ANTHROPIC_API_KEY": "synthetic"}, plan, batch=batch, replies={},
+                          ledger=ledger, prices=prices, **how)  # fmt: skip
+
+    mine = answerrun.claude_plan("7", "ask", 3, batch=batch)
+    other = answerrun.claude_plan("7", "ask", 5, batch=not batch)
+    for plan in ((), (other,), (spend.PlannedCall("5", "openai", "gpt-6.1-terra", 1, 1, batch=batch),)):
+        with pytest.raises(spend.SpendRefusedError, match="no Claude call"):
+            attempt(*plan)
+    attempt(mine, other)
+    assert opened[0]["allowance"] == int(spend.estimate([mine], prices) * 1_000_000)
+    assert opened[0]["allowance"] >= 3 * (WORST // 2 if batch else WORST)
+    # The reserve is not the run's unless the operator released it.
+    dear = [mine, spend.PlannedCall("5", "openai", "gpt-6.1-terra", 0, 3_900_000)]  # $19.50 more
+    with pytest.raises(spend.SpendRefusedError, match="held reserve"):
+        attempt(*dear)
+    attempt(*dear, hold_reserve=False)
 
 
 def test_each_paid_call_is_one_ledger_row_at_its_settled_cost(db: Database, tmp_path: Path) -> None:
@@ -381,4 +530,16 @@ def test_each_paid_call_is_one_ledger_row_at_its_settled_cost(db: Database, tmp_
     assert rows[0].input_tokens == 3_000 + system_prompt().tokens
     assert ledger.spent() == Decimal(total) / 1_000_000
     assert claude.paid == []
+    assert {r.model_returned for r in rows} == {SETTINGS.model}
     assert answerrun.ledger_rows(claude, ledger, SYSTEM_CLOCK, prices, run_id="r1", lines={}) == []
+
+
+def test_a_row_names_the_model_that_answered(db: Database, tmp_path: Path) -> None:
+    prices = spend.read_prices(write_passing_record(tmp_path))
+    ledger = spend.SpendLedger(tmp_path / "ledger.jsonl")
+    claude = client(db.dsn, FakeClaude(respond=lambda _b: stream_of(message(usage=USAGE))), batch=False)
+    run(send(claude, summary(1)))
+    ((key, reply),) = claude.replies.items()
+    claude.replies[key] = replace(reply, model="claude-other")
+    (row,) = answerrun.ledger_rows(claude, ledger, SYSTEM_CLOCK, prices, run_id="r1", lines={"summary": "7"})
+    assert (row.model_requested, row.model_returned, row.priced_as) == (SETTINGS.model, "claude-other", SETTINGS.model)

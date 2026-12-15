@@ -291,3 +291,36 @@ def test_dates_of_a_cited_document_support_a_number() -> None:
     judged = judge_ask("It was 7 March 2026, or 03/07. [D1]\nIt was the 8th. [D1]", pack, K)
     assert [u.verdict for u in judged.units] == ["served", "number"]
     assert checked(judged, pack) == []
+
+
+def test_an_item_that_names_its_outcome_gets_it() -> None:
+    normative = "out_of_scope_normative_arbitration"
+    assert checked(judge_ask("NORMATIVE", PACK, K), expected=[normative]) == []
+    assert checked(judge_ask("The board met. [D1]", PACK, K), expected=[normative]) == [
+        f"check 6: the turn is answered, and the item expects {normative}"
+    ]
+
+
+def test_the_unfinished_line_of_a_declined_reply_is_not_read() -> None:
+    """As ``es.llm.ask`` has it: the provider takes the whole reply back."""
+    judged = judge_ask("The board met. [D1]\nThe board left. [D1]", PACK, K, stop_reason="refusal")
+    assert len(judged.units) == 1 and judged.outcome == "model_declined" and checked(judged) == []
+
+
+def test_no_reply_is_no_measurement() -> None:
+    with pytest.raises(ValueError, match="no reply"):
+        counts([])
+
+
+def test_a_guard_the_summary_passed_wrongly_is_named_though_a_later_check_failed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    document = block(1, BODY)
+    reply = f"{COPY.upper()}. It costs 77 dollars."
+    assert check_summary_reply(reply, document, K, summary_verdict(reply, document, K, stop_reason="end_turn")) == []
+    monkeypatch.setattr(gate, "words", str.split)
+    verdict = summary_verdict(reply, document, K, stop_reason="end_turn")
+    assert verdict.failed == "number"
+    assert check_summary_reply(reply, document, K, verdict) == [
+        "check 4: the summary is number, and the second check says drop"
+    ]

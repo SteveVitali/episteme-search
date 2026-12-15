@@ -6,7 +6,8 @@ rule", "Cut order"; REQ-F3-14, REQ-F3-18; I-3; M3.8, ADR-054).
   line C, line B, a smaller perturbation check (line 12), the held reserve. The reserve is given up only when the
   caller says that the operator allowed it.
 - ``connect`` is the one way from ``eval/`` to Claude: evaluation's own key, an S1 evaluation database and an admitted
-  run, then ``es.llm.evaluation``, whose reservations are rows of that database.
+  run, then ``es.llm.evaluation``, whose reservations are rows of that database. The client spends at most what the
+  plan's Claude calls of its kind, streamed or by Batch, were admitted at.
 - ``run_turns`` runs product turns in process. A streamed client answers each at once. A Batch client holds each
   request; the turns run again after the Batch and find their replies. ``services``, ``ask_turn`` and ``summary_turn``
   are the product's entry points over the evaluation database.
@@ -35,7 +36,8 @@ from es.config.llm import Route, load_llm
 from es.ids import derived_uuid7
 from es.llm.ask import AskTurn, answer
 from es.llm.builder import route_input_cap
-from es.llm.evaluation import EvaluationClaude, Reply, Submitted, evaluation_claude
+from es.llm.evaluation import HELD, EvaluationClaude, Reply, SentCall, Submitted, evaluation_claude
+from es.llm.spend import Usage
 from es.llm.summarize import Refused, Summarized, summarize
 from es.llm.system_prompt import system_prompt
 from es.search.budget import SpendLedger as VoyageLedger
@@ -44,7 +46,7 @@ from es.search.query_embedding import Caller
 from es_eval import spend
 from es_eval.gsm import _Connections
 from es_eval.keys import eval_key
-from es_eval.labels import JUDGE, LABELERS, require_separate
+from es_eval.labels import JUDGE, LABELERS, outside_git, require_separate
 from es_eval.s1 import evaluation_w
 
 __all__ = [
@@ -57,9 +59,13 @@ __all__ = [
     "claude_plan",
     "connect",
     "ledger_rows",
+    "read_replies",
+    "read_sent",
     "run_turns",
     "services",
     "summary_turn",
+    "write_replies",
+    "write_sent",
 ]  # fmt: skip
 
 PERTURBATION_LINE: Final = "12"
@@ -166,11 +172,16 @@ def connect(
     has no price), the stop rule, evaluation's key, the real-client rule. ``replies`` already paid for are replayed."""
     with psycopg.connect(dsn, autocommit=True) as conn:
         evaluation_w(conn)
-    spend.authorize(plan, spend.read_prices() if prices is None else prices, ledger, hold_reserve=hold_reserve)
+    listed = spend.read_prices() if prices is None else prices
+    spend.authorize(plan, listed, ledger, hold_reserve=hold_reserve)
+    mine = spend.estimate([c for c in plan if c.provider == "anthropic" and c.batch is batch], listed)
+    if not mine:
+        raise spend.SpendRefusedError(f"the plan has no Claude call {'by Batch' if batch else 'to stream'}")
     key = eval_key("anthropic", environment)
     return evaluation_claude(
-        _Connections(dsn).connection, key, cap_micro_usd=_CAP_MICRO, batch=batch, replies=replies, environ=mode_source
-    )
+        _Connections(dsn).connection, key, cap_micro_usd=_CAP_MICRO, batch=batch, replies=replies, environ=mode_source,
+        allowance=int(mine * 1_000_000),
+    )  # fmt: skip
 
 
 class Unmetered:
@@ -217,37 +228,71 @@ async def run_turns[T](
 ) -> Turns[T]:  # fmt: skip
     """Every turn to its end, one after the other. With a Batch client a turn that needs a reply is held; what is held
     goes out as one Batch, at most ``rounds`` of them (2 for summaries, which may generate twice), and those turns run
-    again. ``sent`` is called with each Batch before it is waited for. ``stored`` is called whenever calls were paid,
-    after a streamed turn or a whole Batch and before that Batch is deleted at the vendor: the caller then writes the
-    ledger rows and keeps ``claude.replies``, outside git."""
+    again. A turn that asks for one more reply after that is in ``failed`` as ``held_for_batch``. ``sent`` is called
+    with each Batch before it is waited for. ``stored`` is called whenever calls were paid, after a streamed turn or a
+    whole Batch and before that Batch is deleted at the vendor, and also when something stopped the run: the caller
+    then writes the ledger rows and keeps ``claude.replies``, outside git."""
     found, waiting = Turns[T](), dict(turns)
-    for round_ in range(rounds + 1):
-        again: dict[str, Callable[[], Awaitable[T]]] = {}
-        for item_id, turn in waiting.items():
-            held = len(claude.held)
-            try:
-                found.done[item_id] = await turn()
-            except ProblemError as exc:
-                if len(claude.held) > held:
-                    again[item_id] = turn
-                else:
-                    found.failed[item_id] = exc.spec.slug
-            if claude.paid:
-                stored()
-        if not again:
-            return found
-        if round_ == rounds:
-            claude.held.clear()
-            raise RuntimeError(f"{len(again)} turn(s) ask for another reply after {rounds} Batch(es): {sorted(again)}")
-        batch = await claude.submit()
-        if batch is None:  # pragma: no cover -- a held turn is in the Batch
-            raise RuntimeError("turns were held and nothing was sent")
-        sent(batch)
-        await claude.collect(batch, poll_s=poll_s)
-        stored()
-        await claude.discard(batch.batch_id)
-        waiting = again
-    raise AssertionError("unreachable")
+    try:
+        for round_ in range(rounds + 1):
+            again: dict[str, Callable[[], Awaitable[T]]] = {}
+            for item_id, turn in waiting.items():
+                asked = claude.asked
+                try:
+                    found.done[item_id] = await turn()
+                except ProblemError as exc:
+                    if claude.asked == asked:
+                        found.failed[item_id] = exc.spec.slug
+                    elif round_ < rounds:
+                        again[item_id] = turn
+                    else:
+                        found.failed[item_id] = HELD
+                if claude.paid:
+                    stored()
+            if not again:
+                break
+            batch = await claude.submit()
+            if batch is None:  # pragma: no cover -- a held turn is in the Batch
+                raise RuntimeError("turns were held and nothing was sent")
+            sent(batch)
+            await claude.collect(batch, poll_s=poll_s)
+            stored()
+            await claude.discard(batch.batch_id)
+            waiting = again
+    finally:
+        claude.held.clear()
+        if claude.paid:  # whatever stopped the run, what was paid is written
+            stored()
+    return found
+
+
+def write_replies(path: Path, replies: Mapping[str, Reply]) -> None:
+    """``claude.replies`` as a file outside git, so that a stopped run goes on without paying for them again."""
+    outside_git(path.parent)
+    rows = {key: {**asdict(reply), "call_id": str(reply.call_id)} for key, reply in replies.items()}
+    whole = path.with_suffix(".new")
+    whole.write_text(json.dumps(rows) + "\n", encoding="utf-8")
+    whole.replace(path)
+
+
+def read_replies(path: Path) -> dict[str, Reply]:
+    rows = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    return {
+        key: Reply(**{**row, "call_id": UUID(row["call_id"]), "blocks": tuple(row["blocks"]),
+                      "usage": Usage(**row["usage"])})
+        for key, row in rows.items()
+    }  # fmt: skip
+
+
+def write_sent(path: Path, sent: Submitted) -> None:
+    """A Batch under way, so that another process can collect it. It holds ids and amounts, no text."""
+    calls = {str(call_id): asdict(call) for call_id, call in sent.calls.items()}
+    path.write_text(json.dumps({"batch_id": sent.batch_id, "calls": calls}) + "\n", encoding="utf-8")
+
+
+def read_sent(path: Path) -> Submitted:
+    body = json.loads(path.read_text(encoding="utf-8"))
+    return Submitted(body["batch_id"], {UUID(call_id): SentCall(**call) for call_id, call in body["calls"].items()})
 
 
 def ledger_rows(
@@ -256,14 +301,14 @@ def ledger_rows(
 ) -> list[spend.LedgerRow]:  # fmt: skip
     """One row for each call in ``claude.paid``, which is emptied. ``lines`` names §10.14's line by route. The cost is
     the settled one, cache prices included; the input tokens are all that were read."""
-    written = []
+    written, models = [], {reply.call_id: reply.model for reply in claude.replies.values()}
     while claude.paid:
         paid = claude.paid[0]
         used = paid.usage
         tokens = used.input_tokens + used.cache_read + used.cache_write_5m + used.cache_write_1h if used else 0
         written.append(ledger.record(
             prices, clock, run_id=run_id, line=lines[paid.call.route], provider="anthropic",
-            model_requested=paid.call.model, model_returned=paid.call.model,
+            model_requested=paid.call.model, model_returned=models.get(paid.call_id, paid.call.model),
             prompt_version=f"es-{paid.call.prompt_version}", input_tokens=tokens,
             output_tokens=(used.output_tokens or 0) if used else 0, batch=paid.batch,
             usd=Decimal(paid.micro_usd) / 1_000_000,

@@ -54,6 +54,7 @@ from es.vendors.pinned import pinned_async_client_v2
 __all__ = [
     "HELD",
     "PIECE",
+    "AllowanceError",
     "BatchLostError",
     "EvaluationClaude",
     "Paid",
@@ -70,6 +71,10 @@ __all__ = [
 HELD: Final = "held_for_batch"
 PIECE: Final = 40  # characters of a replayed delta
 _WHOLE_MONTH: Final = Fraction(31)  # no daily share: a run spends in a day what the stop rule admitted
+
+
+class AllowanceError(RuntimeError):
+    """A call that would take the run past the cost it was admitted at."""
 
 
 class BatchLostError(RuntimeError):
@@ -220,17 +225,20 @@ class _Ended:
 
 
 class EvaluationClaude(Claude):
-    """See the module. ``prices`` are list prices; a Batch client halves them."""
+    """See the module. ``prices`` are list prices; a Batch client halves them. ``allowance`` is what this client may
+    spend, in micro-USD, a call in flight at its reservation; None is no limit but the budgets'."""
 
     def __init__(
         self, connect: Connect, sdk: Callable[[], Any], *, budgets: BudgetConfig, batch: bool = False,
-        replies: MutableMapping[str, Reply] | None = None, prices: Prices | None = None,
+        replies: MutableMapping[str, Reply] | None = None, prices: Prices | None = None, allowance: int | None = None,
     ) -> None:  # fmt: skip
         listed = prices or load_prices()
         super().__init__(connect, sdk, prices=batch_prices(listed) if batch else listed, budgets=budgets)
         self.batch = batch
         self.replies: MutableMapping[str, Reply] = {} if replies is None else replies
         self.held: dict[str, _Held] = {}
+        self.asked = 0  # how many times a turn was held, an equal request of another turn included
+        self.left = allowance
         self.paid: list[Paid] = []
         self._sent: dict[UUID, SentCall] = {}
 
@@ -249,6 +257,7 @@ class EvaluationClaude(Claude):
             return await super()._open(sdk, fitted, rights, ctx)
         self._worst_case(fitted, rights, ctx)  # refused now, not when the Batch is sent
         self.held[key] = _Held(fitted, rights, ctx)
+        self.asked += 1
         raise ClaudeCallError(HELD, status=400)  # a status that open_call does not try again
 
     def _stream(self, call_id: UUID, request: ClaudeRequest, events: Any, sent_at: float) -> ClaudeStream:
@@ -259,14 +268,23 @@ class EvaluationClaude(Claude):
         return stream
 
     async def _reserve(self, call: spend.SpendCall, amount: int, unit: AccountUnit | None) -> None:
-        self._sent[call.call_id] = SentCall("", call.route, call.model, call.prompt_version, amount)
+        if self.left is not None and amount > self.left:
+            raise AllowanceError(f"a call of up to {amount} micro-USD, and {self.left} are left of the run's estimate")
         await super()._reserve(call, amount, unit)
+        self._follow(call.call_id, SentCall("", call.route, call.model, call.prompt_version, amount))
+
+    def _follow(self, call_id: UUID, call: SentCall) -> None:
+        if self.left is not None and call_id not in self._sent:
+            self.left -= call.reserved
+        self._sent[call_id] = call
 
     async def _settle(self, call_id: UUID, settlement: spend.Settlement) -> None:
         call = self._sent.pop(call_id, None)
         if call is None:  # a replayed reply: its call was settled when it was paid
             return
         micro_usd = call.reserved if settlement.amount is None else settlement.amount
+        if self.left is not None:
+            self.left += call.reserved - micro_usd
         if micro_usd:
             self.paid.append(Paid(call_id, call, micro_usd, settlement.usage, self.batch))
         await super()._settle(call_id, settlement)
@@ -323,7 +341,7 @@ class EvaluationClaude(Claude):
             if call is not None:
                 self._read(UUID(line.custom_id), call, line.result, ended)
         for call_id, call in sent.calls.items():
-            self._sent[call_id] = call
+            self._follow(call_id, call)
             await self.finish(call_id, ended.settlements.get(call_id, spend.orphaned("no_batch_result")))
             if call_id in ended.replies:
                 self.replies[call.key] = ended.replies[call_id]
@@ -360,11 +378,12 @@ class EvaluationClaude(Claude):
 def evaluation_claude(
     connect: Connect, key: str, *, cap_micro_usd: int, batch: bool = False,
     replies: MutableMapping[str, Reply] | None = None, environ: Mapping[str, str] | None = None,
+    allowance: int | None = None,
 ) -> EvaluationClaude:  # fmt: skip
     """The real client on evaluation's own ``key`` (HUMAN-H6), pinned as the product's is; never in ``test`` or
     ``drill``. ``connect`` opens the evaluation database, which holds the reservations."""
     require_real_client(Settings(database_url=""), service="evaluation claude", secret_file=None, environ=environ)
     return EvaluationClaude(
         connect, lambda: sdk_over(pinned_async_client_v2(CLAUDE.pin, follow_redirects=False), key),
-        budgets=evaluation_budgets(cap_micro_usd), batch=batch, replies=replies,
+        budgets=evaluation_budgets(cap_micro_usd), batch=batch, replies=replies, allowance=allowance,
     )  # fmt: skip
