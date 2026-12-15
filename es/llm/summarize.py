@@ -39,6 +39,7 @@ from es.api.problems import ProblemError, not_found
 from es.api.services import ApiServices, unavailable
 from es.config.llm import load_llm
 from es.db import summaries
+from es.db.guard_k import guard_k
 from es.db.summaries import CachedSummary
 from es.guard import K
 from es.llm.builder import (
@@ -53,6 +54,7 @@ from es.llm.builder import (
     fit,
     input_cap,
     read_documents,
+    uncounted,
 )
 from es.llm.calls import open_call
 from es.llm.client import BudgetContext, Claude, ClaudeCallError
@@ -62,7 +64,6 @@ from es.llm.limits import LAPSE_S
 from es.llm.pack import cut_body, cut_to_size
 from es.llm.refusals import RETRY_AFTER_S, TRUNCATED, summary_refusal, unanswered
 from es.llm.spend import any_paid
-from es.llm.summary_cache import guard_k
 from es.llm.suspension import refuse_if_suspended
 from es.search.ask import Exclusion, eligibility
 from es.search.pipeline import snapshot
@@ -79,6 +80,8 @@ INPUT_TOKENS: Final = 3_000  # §6.2's estimate of the headline, the description
 CUTS: Final = 2  # how often a request over its input cap has its body cut in proportion
 POLL_S: Final = 0.5
 WAIT_S: Final = 40.0
+CLAIM_S: Final = 1.0  # within this time after its lease, a request's claim can be seen
+CLAIM_POLL_S: Final = 0.1
 STRICTER: Final = (
     "Rephrase every sentence completely; reuse no phrase longer than five words from the document."  # §6.8, verbatim
 )
@@ -183,10 +186,9 @@ async def _generate(
     try:
         lease = await svc.leases.of_account("summary", account, owner)
     except ProblemError:
-        again = await _look(svc, seen.document_id, notices)
-        if again.answer is None and again.holder != "held":
-            raise
-        return None  # the account's other request generates this very document, or has just done so
+        if await _claimed(svc, seen.document_id, notices):
+            return None  # the account's other request generates this very document, or has just done so
+        raise
     ends_at = time.monotonic() + svc.limits.summary_lease_s
     ctx = BudgetContext(owner, account, caller.key_id, svc.limits.summary.whole_s, unit=unit)
     work = _Generation(svc, svc.claude, seen.document_id, owner, ctx, ends_at)
@@ -194,9 +196,11 @@ async def _generate(
         await svc.claude.take(unit)
         try:
             if not await work.claim(seen.sha256):
-                await unit.refund()
+                await svc.closing.run(unit.refund())
                 return None
             made = await work.run()
+            if made is None:
+                await work.abandon()
         except BaseException:
             await svc.closing.within(RELEASE_WAIT_S, work.abandon())
             raise
@@ -211,6 +215,19 @@ async def _generate(
         raise ProblemError("service-unavailable", "The document changed meanwhile.", retry_after=RETRY_AFTER_S)
     finally:
         await lease.release()
+
+
+async def _claimed(svc: ApiServices, document_id: UUID, notices: Notices) -> bool:
+    """Whether the request that has the account's lease generates this document. The lease does not say which document
+    it is for, and its holder still has to take its unit and claim the row."""
+    gives_up_at = time.monotonic() + CLAIM_S
+    while True:
+        seen = await _look(svc, document_id, notices)
+        if seen.answer is not None or seen.holder == "held":
+            return True
+        if time.monotonic() >= gives_up_at:
+            return False
+        await asyncio.sleep(CLAIM_POLL_S)
 
 
 @dataclass(frozen=True, slots=True)
@@ -235,6 +252,7 @@ class _Generation:
     ends_at: float
     row_ends_at: float = 0.0
     k: int = K
+    sha256: bytes = b""
     calls: list[UUID] = field(default_factory=list)
 
     @property
@@ -243,7 +261,7 @@ class _Generation:
 
     async def claim(self, sha256: bytes) -> bool:
         async with self.svc.connections.connection() as conn:
-            self.k = await guard_k(conn)
+            self.k, self.sha256 = await guard_k(conn), sha256
             versions = await self.svc.summary_versions.register(conn, self.k)
             self.row_ends_at = time.monotonic() + self.row_lease_s
             try:
@@ -264,7 +282,8 @@ class _Generation:
         """Steps 5 to 7; None when the row or the document changed."""
         async with self.svc.connections.connection() as conn:
             found = await read_documents(conn, [self.document_id])
-        if not found:
+            unchanged = await summaries.source_sha256(conn, self.document_id) == self.sha256
+        if not found or not unchanged:  # the body is another one than the row was claimed for
             return None
         [stored] = found
         async with await self.svc.leases.slot(self.owner):
@@ -328,11 +347,6 @@ def _lead(stored: DocumentBlock) -> DocumentBlock:
     return replace(stored, body=cut_body(stored.body, INPUT_TOKENS * 5 // 11 - head))
 
 
-async def _uncounted(request: ClaudeRequest) -> int | None:
-    del request
-    return None
-
-
 async def _fitted(
     sent: DocumentBlock, stricter: str | None, count: TokenCounter
 ) -> tuple[FittedRequest, DocumentBlock]:
@@ -353,4 +367,4 @@ async def _fitted(
             room, used = input_cap(made) - made.prompt.tokens, over.input_tokens - made.prompt.tokens
             sent = replace(sent, body=cut_to_size(sent.body, escaped_size(sent.body) * room // used))
     sent = replace(sent, body=cut_to_size(sent.body, bytes_left(request([replace(sent, body="")]))))
-    return (await fit([sent], request, _uncounted))[0], sent
+    return (await fit([sent], request, uncounted))[0], sent

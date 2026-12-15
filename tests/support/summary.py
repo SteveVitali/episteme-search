@@ -10,8 +10,9 @@ from uuid import UUID
 
 import httpx2
 
+from es.db.guard_k import guard_k
 from es.db.summaries import SummaryVersions
-from es.llm.summary_cache import InForce, guard_k
+from es.llm.summary_cache import InForce
 from tests.db.jobs import connect
 from tests.support.ask import AskWorld, reply
 from tests.support.database import Database

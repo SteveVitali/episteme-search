@@ -21,27 +21,18 @@ import psycopg
 
 from es.config.llm import load_llm
 from es.db import summaries
+from es.db.guard_k import guard_k
 from es.db.summaries import SummaryVersions
 from es.db.versions import ensure_version, find_version
-from es.guard import GUARD_COMPONENT, K, guard_version_string
+from es.guard import GUARD_COMPONENT, guard_version_string
 from es.llm.system_prompt import PROMPT_VERSION
 
 if TYPE_CHECKING:
     from es.worker.worker import JobContext
 
-__all__ = ["InForce", "guard_k", "summary_sweep"]
+__all__ = ["InForce", "summary_sweep"]
 
 log = logging.getLogger("es.worker")
-
-_GUARD_K = "SELECT value FROM policy_config WHERE key = 'verbatim_guard_k'"
-
-
-async def guard_k(conn: psycopg.AsyncConnection[Any]) -> int:
-    """The guard's k in force. An absent or malformed k reads as the seed, as no change of it is valid without a ruling
-    (Part 02 §2.3)."""
-    row = await (await conn.execute(_GUARD_K)).fetchone()
-    k = row[0] if row is not None else K
-    return k if isinstance(k, int) and not isinstance(k, bool) and k >= 1 else K
 
 
 @dataclass(frozen=True, slots=True)

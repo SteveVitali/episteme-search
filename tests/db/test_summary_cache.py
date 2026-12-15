@@ -17,10 +17,11 @@ import pytest
 from psycopg.types.json import Jsonb
 
 from es.config.policy import Ruling
+from es.db.guard_k import guard_k
 from es.domain.rights import Channel, RightsSignal
 from es.guard import GUARD_COMPONENT, guard_version_string
 from es.ingest.signals import Kind
-from es.llm.summary_cache import InForce, guard_k, summary_sweep
+from es.llm.summary_cache import InForce, summary_sweep
 from es.ops.policy import PolicyError, set_policy, set_window
 from es.registry.flags import set_outlet_flag
 from es.worker.kinds import REGISTRY as KINDS

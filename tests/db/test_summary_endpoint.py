@@ -7,19 +7,25 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
+import psycopg
 import pytest
 
+from es.db import summaries
+from es.db.guard_k import guard_k
 from es.llm import summarize as flow
 from es.llm.builder import SUMMARY_INPUT_ROOM
+from es.llm.spend import any_paid
 from es.llm.summarize import STRICTER
 from es.llm.system_prompt import system_prompt
 from es.obs.metrics import METRICS
+from es.shell.metering import AccountUnit
 from tests.db.search_rows import remove
 from tests.db.test_idempotency import _holding
 from tests.db.test_metering import age_counter, counters, events, rebuilt
@@ -142,30 +148,20 @@ def test_an_account_has_one_generation_in_flight(db: Database) -> None:
     assert set(rows(db)) == {world.docs["d1"]}
 
 
-def test_a_refused_lease_waits_when_the_accounts_own_request_has_the_document(
-    db: Database, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Both requests looked before either claimed: the second is refused the lease and finds the row held."""
+def test_an_accounts_own_requests_for_one_document_wait_for_it(db: Database, monkeypatch: pytest.MonkeyPatch) -> None:
+    """None of them sees the row when it looks first, because the one that has the lease still has to claim it."""
     world = ask_world(db)
-    look, both_looked = flow._look, asyncio.Event()
-    looks: list[Any] = []
+    claim = flow._Generation.claim
 
-    async def late(*args: Any) -> Any:
-        seen = await look(*args)
-        looks.append(seen)
-        if len(looks) == 1:
-            await both_looked.wait()
-        elif len(looks) == 2:
-            both_looked.set()
-            await until(lambda: calls(world) == 1)
-        return seen
+    async def late(self: Any, sha256: bytes) -> bool:
+        await asyncio.sleep(0.4)
+        return await claim(self, sha256)
 
-    monkeypatch.setattr(flow, "_look", late)
+    monkeypatch.setattr(flow._Generation, "claim", late)
     world.claude.replies = [paced(0.3, *message(TEXT))]
-    answers = run(at_once([post(world), post(world)]))
-    assert sorted(a.json()["data"]["cache"] for a in answers) == ["generated", "hit"]
-    assert [seen.holder for seen in looks[:2]] == [None, None]
-    assert calls(world) == 1 and daily(world) == {"summary_daily": 1, "read_daily": 1}
+    answers = run(at_once([post(world) for _ in range(5)]))
+    assert sorted(a.json()["data"]["cache"] for a in answers) == ["generated"] + ["hit"] * 4
+    assert calls(world) == 1 and daily(world) == {"summary_daily": 1, "read_daily": 4} and leases(world) == 0
 
 
 def test_the_quota_bounds_generations_and_agrees_with_ep15(db: Database, tmp_path: Path) -> None:
@@ -269,6 +265,31 @@ def test_one_failure_is_generated_again_with_the_stricter_line(db: Database) -> 
     spent = world.claude_rows()
     assert len({r["call_id"] for r in spent}) == 2 and {r["state"] for r in spent} == {"settled"}
     assert rows(db)[world.docs["d1"]]["spend_call_id"] == spent[-1]["call_id"]
+
+
+def test_the_reply_is_tested_with_the_k_in_force(db: Database) -> None:
+    """REQ-B2-05: ``verbatim_guard_k`` and not its seed: six copied words pass k = 10 and not k = 5."""
+    world, copied = ask_world(db), reply("So the Lakemont board approved 14 extra now.")
+    owner(db, "UPDATE policy_config SET value = '5' WHERE key = 'verbatim_guard_k'")
+    world.claude.replies = [copied] * 2
+    assert reason(world.summarize()) == "quality_gate_failed"
+    owner(db, "UPDATE policy_config SET value = '10' WHERE key = 'verbatim_guard_k'")
+    world.claude.replies = [copied]
+    assert world.summarize().status_code == 200
+
+
+def test_a_call_that_is_not_settled_yet_counts_as_paid(db: Database, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The settlement failed after the reply: the sweep will settle it at its full amount."""
+    world = ask_world(db)
+
+    async def unsettled(conn: Any, call_ids: Any) -> bool:
+        owner(db, "UPDATE spend_calls SET state = 'reserved', settled_at = NULL, settled_micro_usd = NULL "
+                  "WHERE provider = 'anthropic'")  # fmt: skip
+        return await any_paid(conn, call_ids)
+
+    monkeypatch.setattr(flow, "any_paid", unsettled)
+    world.claude.replies = [reply("NO_SUMMARY")]
+    assert reason(world.summarize()) == "not_summarizable" and daily(world) == {"summary_daily": 1}
 
 
 @pytest.mark.parametrize(
@@ -485,7 +506,79 @@ def test_a_text_about_what_changed_meanwhile_is_thrown_away(db: Database, then: 
     else:
         assert_problem(response, answer)
     assert calls(world) == 1 and TEXT not in response.text and counters(db) == {} and events(db) == []
-    assert all(r["text"] is None for r in rows(db).values()) and leases(world) == 0
+    assert [r["state"] for r in rows(db).values()] == (["generating"] if then == "lost" else []) and leases(world) == 0
+
+
+def during_the_claim(monkeypatch: pytest.MonkeyPatch, act: Callable[[], None]) -> None:
+    """``act`` after the request looked, before its row exists."""
+
+    async def acting(conn: Any) -> int:
+        act()
+        return await guard_k(conn)
+
+    monkeypatch.setattr(flow, "guard_k", acting)
+
+
+def test_a_body_replaced_before_the_claim_is_not_sent(db: Database, monkeypatch: pytest.MonkeyPatch) -> None:
+    """There was no row for the re-capture to delete, and a text about the new body could not be stored."""
+    world = ask_world(db)
+    during_the_claim(monkeypatch, lambda: change(world, "d1", "body_sha256 = sha256('new body')"))
+    assert_problem(world.summarize(), "service-unavailable", 503)
+    assert calls(world) == 0 and rows(db) == {} and counters(db) == {} and leases(world) == 0
+
+
+def test_a_document_purged_before_the_claim_is_a_404(db: Database, monkeypatch: pytest.MonkeyPatch) -> None:
+    world = ask_world(db)
+
+    def purge(document: UUID) -> None:
+        owner(db, "SELECT purge_documents(%s)", [[document]])
+
+    during_the_claim(monkeypatch, lambda: purge(world.docs["d1"]))
+    assert_problem(world.summarize(), "not-found", 404)
+    assert calls(world) == 0 and counters(db) == {} and leases(world) == 0
+
+
+@pytest.mark.parametrize("step", ["claim", "complete"])
+def test_a_database_failure_is_a_503_that_leaves_nothing(
+    db: Database, monkeypatch: pytest.MonkeyPatch, step: str
+) -> None:
+    world = ask_world(db)
+
+    async def failing(*args: Any, **kwargs: Any) -> Any:
+        raise psycopg.OperationalError("synthetic")
+
+    monkeypatch.setattr(summaries, step, failing)
+    world.claude.replies = [GOOD]
+    assert_problem(world.summarize(), "service-unavailable", 503)
+    assert rows(db) == {} and counters(db) == {} and events(db) == [] and leases(world) == 0
+
+
+def test_a_lost_claims_unit_goes_back_although_the_request_is_cut(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world = ask_world(db)
+    refund, refunding = AccountUnit.refund, asyncio.Event()
+
+    async def lost(self: Any, sha256: bytes) -> bool:
+        return False
+
+    async def slow(self: AccountUnit) -> None:
+        refunding.set()
+        await asyncio.sleep(0.3)
+        await refund(self)
+
+    async def cut() -> None:
+        asking = asyncio.create_task(post(world))
+        await refunding.wait()
+        assert daily(world) == {"summary_daily": 1}
+        asking.cancel()
+        await asyncio.wait({asking})
+        await world.app.state.es.services.closing.drain()
+
+    monkeypatch.setattr(flow._Generation, "claim", lost)
+    monkeypatch.setattr(AccountUnit, "refund", slow)
+    run(cut())
+    assert counters(db) == {} and leases(world) == 0
 
 
 def test_a_holder_that_lost_its_row_makes_no_second_call(db: Database) -> None:
@@ -530,6 +623,29 @@ def test_a_call_ends_at_the_summary_deadline(db: Database) -> None:
     assert_problem(world.summarize(), "service-unavailable", 503)
     assert len(world.claude.closed) == 1 and rows(db) == {} and leases(world) == 0
     assert [r["error"] for r in world.claude_rows()] == ["deadline"]
+
+
+def test_each_generation_has_the_rows_lease_anew_and_ends_before_it(db: Database) -> None:
+    """The row lives 40 s from its claim and 40 s from the second generation's start; a call ends ``margin_s`` before
+    its row does."""
+    world = ask_world(db)
+    left: list[float] = []
+
+    def note() -> None:
+        [(seconds,)] = owner(db, "SELECT extract(epoch FROM lease_expires_at - now())::float FROM summaries")
+        left.append(seconds)
+        owner(db, "UPDATE summaries SET lease_expires_at = now() + interval '5 seconds'")
+
+    world.claude.before_call = note
+    world.claude.replies = [COPY, GOOD]
+    assert world.summarize().status_code == 200
+    assert len(left) == 4 and all(30 < x <= 40 for x in (left[0], left[2]))  # a count and a call each
+    world.claude.before_call = None
+    world.limit(margin_s=39.0, summary={"start_s": 0.5, "least_left_s": 0.1})
+    events_sent = message(TEXT)
+    world.claude.replies = [paced(*events_sent[:6], 20.0, *events_sent[6:])]
+    assert_problem(world.summarize("d2"), "service-unavailable", 503)
+    assert [r["error"] for r in world.claude_rows()][-1] == "deadline"
 
 
 @pytest.mark.parametrize("refusal", [

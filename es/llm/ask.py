@@ -38,6 +38,7 @@ from es.api.projection import DocumentCard, load_cards, read_display_policy
 from es.api.services import ApiServices, unavailable
 from es.api.summaries import cached_summaries
 from es.config.llm import LlmSettings, load_llm
+from es.db.guard_k import guard_k
 from es.ids import IdPrefix, parse_id
 from es.llm.builder import (
     ClaudeRequest,
@@ -47,6 +48,7 @@ from es.llm.builder import (
     bytes_left,
     fit,
     read_documents,
+    uncounted,
 )
 from es.llm.calls import open_call
 from es.llm.client import AccountUnit, BudgetContext, Claude, ClaudeCallError
@@ -61,7 +63,6 @@ from es.llm.refusals import (
     ask_refusal,
     unanswered,
 )
-from es.llm.summary_cache import guard_k
 from es.obs.metrics import METRICS
 from es.search.ask import AskCandidates, Exclusion, all_listable, retrieve_for_ask
 from es.search.pipeline import SearchRequest
@@ -133,12 +134,6 @@ async def _read(svc: ApiServices, ids: Sequence[UUID]) -> tuple[list[DocumentBlo
         return await read_documents(conn, ids), await guard_k(conn)
 
 
-async def _uncounted(request: ClaudeRequest) -> int | None:
-    """A count not asked for: ``fit`` then decides by the byte bound."""
-    del request
-    return None
-
-
 @dataclass
 class _Clock:
     """When the turn was received and when its first text came: the two times REQ-C4-09 and §6.13 measure from."""
@@ -177,7 +172,7 @@ async def _call(
     except InputOverCapError:  # the first document alone: cut to what the byte bound holds, so it is not counted again
         bare = request([replace(pack.members[0].sent, body="")])
         pack = shortened(pack.head(1), bytes_left(bare))
-        fitted, _ = await fit(pack.sent, request, _uncounted)
+        fitted, _ = await fit(pack.sent, request, uncounted)
     gate = AskGate(pack, k)
     shown = set(pack.ids)
     if events is not None:

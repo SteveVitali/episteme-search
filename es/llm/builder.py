@@ -212,6 +212,12 @@ class TokenCounter(Protocol):
     async def __call__(self, request: ClaudeRequest) -> int | None: ...
 
 
+async def uncounted(request: ClaudeRequest) -> int | None:
+    """A count not asked for: ``fit`` then decides by the byte bound."""
+    del request
+    return None
+
+
 async def fit(
     documents: Sequence[DocumentBlock],
     build_with: Callable[[Sequence[DocumentBlock]], ClaudeRequest],

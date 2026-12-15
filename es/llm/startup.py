@@ -17,8 +17,9 @@ import psycopg
 from es.config.llm import LlmSettings, load_llm
 from es.config.prices import Prices, load_prices
 from es.db.audit import write_audit_sync
+from es.db.guard_k import guard_k_sync
 from es.db.versions import ensure_version_sync
-from es.guard import GUARD_COMPONENT, K, guard_version_string
+from es.guard import GUARD_COMPONENT, guard_version_string
 
 __all__ = ["PRICES_ACTION", "checked_config", "record_prices", "register_guard"]
 
@@ -56,5 +57,4 @@ def record_prices(conn: psycopg.Connection[Any], prices: Prices) -> bool:
 
 def register_guard(conn: psycopg.Connection[Any]) -> int:
     """The id of the ``guard`` version in force; its row is written once."""
-    row = conn.execute("SELECT value FROM policy_config WHERE key = 'verbatim_guard_k'").fetchone()
-    return ensure_version_sync(conn, GUARD_COMPONENT, guard_version_string(K if row is None else int(row[0])))
+    return ensure_version_sync(conn, GUARD_COMPONENT, guard_version_string(guard_k_sync(conn)))
