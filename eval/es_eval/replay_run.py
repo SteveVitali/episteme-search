@@ -3,8 +3,9 @@ constants and the command line are ``es_eval.replay``'s; this module drives the 
 
 Order: a fresh evaluation database; ingest of the cached records (the product's ``ingest_file`` handler over a source
 that reads the copy cache, S3 and S4 in process) and the embed stage on FakeVoyage in strict replay; ``VACUUM (FULL,
-ANALYZE)``; the latency proxy; two passes; the filter invariants (rerank off, so a filtered list needs no score the
-superset lacks); the teaser-only check; an injected suppression last (it changes the corpus).
+ANALYZE)``; the latency proxy; two passes; the Ask replay (``es_eval.askreplay``, M3.8); the filter invariants (rerank
+off, so a filtered list needs no score the superset lacks); the teaser-only check; an injected suppression last (it
+changes the corpus).
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ from es.clock import Clock
 from es.ops.copy_cache import CopyCache
 from es.sources.ccnews.locator import LocatorEntry, read
 from es.sources.port import Checkpoint, Discovered, Item, RecordPointer, WorkUnit
-from es_eval import gaterun, golden, recordings, replay, searchruns, writerside
+from es_eval import askreplay, gaterun, golden, recordings, replay, searchruns, writerside
 
 __all__ = ["CachedRecords", "conclude", "measure", "summarize"]
 
@@ -289,6 +290,9 @@ async def measure(dsn: str, cache: CopyCache, clock: Clock) -> dict[str, Any]:  
         if client.misses:
             fail.append(f"unrecorded-call: {len(client.misses)} key(s) the recordings lack")
         report["metrics"] = replay.query_metrics(passes[0], grades, replay.gs_k_groups(sliced))
+        replayed = await askreplay.tier2(replay.api_dsn(target), askreplay.read_recordings())
+        report["asks"] = {"replayed": len(replayed.verdicts), "names": replayed.names}
+        report["ask_replay"] = replayed
         # The filter invariants: sources, excluded sources and a date range, on every GS-T query, rerank off.
         report["invariants"] = {
             "filters": await _filters(pool, client, gate, unranked, queries=queries[:20], target=target)
@@ -386,14 +390,24 @@ def _teasers(target: str) -> dict[str, Any]:
     return {"teaser_only": teasers, "violations": with_tokens + with_body}
 
 
-def conclude(report: dict[str, Any], *, write_baseline: bool, reason: str, clock: Clock) -> bool:
-    """Compare with ``baseline.json`` and ``plans.json`` (or write them), add the time limit; True when it passes."""
+def conclude(
+    report: dict[str, Any], *, write_baseline: bool, reason: str, clock: Clock, write_verdicts: bool = False
+) -> bool:
+    """Compare with ``baseline.json``, ``plans.json`` and the Ask verdict file (or write the named ones), add the time
+    limit; True when it passes."""
     fail: list[str] = report["failures"]
+    replayed: askreplay.Replayed = report.pop("ask_replay")
+    fail.extend(replayed.failures)
     if report["measure_s"] > replay.MEASURE_LIMIT_S:
         fail.append(f"the measure steps took {report['measure_s']} s, past §10.12's {replay.MEASURE_LIMIT_S} s")
+    if not write_verdicts:
+        fail.extend(askreplay.compare(replayed, json.loads(askreplay.VERDICTS.read_text(encoding="utf-8"))))
+    if fail and (write_baseline or write_verdicts):
+        return False  # either is written only from a clean run
+    if write_verdicts:
+        askreplay.write_verdicts(replayed, clock, reason=reason)
+        report["annotations"].append(f"ask_verdicts.json rewritten: {reason}")
     if write_baseline:
-        if fail:
-            return False  # a baseline is written only from a clean run
         provenance = {"written_at": clock.now().strftime("%Y-%m-%dT%H:%M:%SZ"), "reason": reason,
                       "slice_sha256": report["slice_sha256"], "commit": recordings._commit(replay.REPO),
                       "recordings": {"vectors_sha256": searchruns.file_sha256(recordings.VECTORS),
@@ -424,6 +438,7 @@ def summarize(report: Mapping[str, Any], *, annotate: bool = False, summary: Pat
         f"the step {report['measure_s']} s (limit {replay.MEASURE_LIMIT_S} s)",
         f"- passes: {report.get('passes')}",
         f"- GS-T mean nDCG@10 {m.get('gs_t', {}).get('mean')}; GS-K MRR@10 {m.get('gs_k', {}).get('mean')}",
+        f"- Ask replay: {report.get('asks')}",
         *(f"- failure: {f}" for f in report["failures"]),
         *(f"- note: {a}" for a in report["annotations"]),
     ]

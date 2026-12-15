@@ -1,4 +1,5 @@
-"""The rows ``prompt-rights``, ``prompt-builder`` and ``system-prompt`` (``tests/lint/llm.py``; M3.3 AC1 to AC4;
+"""The rows ``prompt-rights``, ``prompt-builder``, ``system-prompt`` and, of M3.8 (AC9; I-3), ``evaluation-entry``
+(``tests/lint/llm.py``; M3.3 AC1 to AC4;
 REQ-C4-01, REQ-A3-10, REQ-A2-04, REQ-B2-10, REQ-C4-06): the shipped tree is clean, and each planted violation is
 found."""
 
@@ -9,12 +10,13 @@ from pathlib import Path
 import pytest
 
 from tests.lint import harness
-from tests.lint.llm import check_prompt_builder, check_prompt_rights, check_system_prompt
+from tests.lint.llm import check_evaluation_entry, check_prompt_builder, check_prompt_rights, check_system_prompt
 from tests.support.pins import REPO_ROOT
 
 ROWS = {
     "import-anthropic": harness.check_anthropic,
     "prompt-rights": check_prompt_rights,
+    "evaluation-entry": check_evaluation_entry,
     "prompt-builder": check_prompt_builder,
     "system-prompt": check_system_prompt,
 }
@@ -49,6 +51,15 @@ PLANTED = [
     ("prompt-rights", "es/api/x.py", "await claude.call_claude(**arguments)\n"),
     ("prompt-rights", "es/api/x.py", "await claude.call_claude('ask', rights, request, prompt_rights=rights)\n"),
     ("prompt-rights", "eval/es_eval/x.py", "ask = partial(claude.call_claude, route='ask')\n"),
+    ("prompt-rights", "es/llm/evaluation.py", "await sdk.messages.create(**params)\n"),  # its Batches, and no more
+    ("prompt-rights", "es/llm/evaluation.py", "from anthropic import AsyncAnthropic\n"),
+    ("prompt-rights", "eval/es_eval/x.py", "await sdk.messages.batches.create(requests=r)\n"),
+    # M3.8: the evaluation entry in a product module, by each form of import.
+    ("evaluation-entry", "es/api/x.py", "from es.llm.evaluation import EvaluationClaude\n"),
+    ("evaluation-entry", "es/worker/x.py", "import es.llm.evaluation\n"),
+    ("evaluation-entry", "es/llm/x.py", "from es.llm import evaluation\n"),
+    ("evaluation-entry", "es/llm/x.py", "from .evaluation import evaluation_claude\n"),
+    ("evaluation-entry", "es/llm/x.py", "from . import evaluation\n"),
     # REQ-B2-10: another reader of text for a prompt, another maker of requests, the client beside article text.
     ("prompt-builder", "es/llm/x.py", 'SQL = "SELECT body FROM llm_eligible_documents WHERE document_id = %s"\n'),
     ("prompt-builder", "es/api/x.py", 'SQL = "SELECT body FROM llm_eligible_documents"\n'),

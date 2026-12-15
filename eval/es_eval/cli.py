@@ -5,7 +5,8 @@ At M0 it validates golden files, reports spend against the stop rule and manages
 ``s1 create|build|manifest|rematerialize``, ``plan``, ``export``, ``label`` and ``import`` (``es_eval.commands``);
 the runs are M1.9's and M3.9's. M1.9 adds ``draft``, ``review`` and ``determinism`` (``es_eval.searcheval``).
 ``early-vm`` is M1.11's early measurement (``es_eval.early_vm``); ``replay`` is M1.10's ``eval-replay``
-(``es_eval.replay``); ``gsm`` is M2.1's GS-M report (``es_eval.gsm``, no vendor call). Only ``draft`` (Luna),
+(``es_eval.replay``); ``gsm`` is M2.1's GS-M report (``es_eval.gsm``, no vendor call); ``settle`` is the
+operator's screen for answer labels that disagree (``es_eval.labels``, M3.8). Only ``draft`` (Luna),
 ``determinism`` and ``s1 build`` (Voyage) call a vendor, through the gates of ``es_eval.judges`` and ``es_eval.s1``,
 with the key from the operator's environment file.
 """
@@ -19,7 +20,7 @@ from pathlib import Path
 
 from es.clock import SYSTEM_CLOCK, Clock
 from es_eval import commands as tools
-from es_eval import early_vm, gaterun, golden, growth, gsm, postsnapshot, recordings, replay, spend, store
+from es_eval import early_vm, gaterun, golden, growth, gsm, labels, postsnapshot, recordings, replay, spend, store
 
 __all__ = ["main"]
 
@@ -43,6 +44,7 @@ def _parser() -> argparse.ArgumentParser:
     growth.add_commands(commands)
     replay.add_commands(commands)
     gsm.add_commands(commands)
+    labels.add_commands(commands)
     return parser
 
 
@@ -102,6 +104,8 @@ def main(argv: Sequence[str] | None = None, clock: Clock = SYSTEM_CLOCK) -> int:
         return growth.RUN_STEPS[args.step](args, clock)
     if args.command == "replay":
         return replay.RUN_STEPS[args.step](args, clock)
+    if args.command == "settle":
+        return labels.settle_command(args, clock)
     if args.command in gsm.RUN_STEPS:
         return gsm.RUN_STEPS[args.command](args, clock)
     if args.command in gaterun.RUN_STEPS:

@@ -30,6 +30,7 @@ from tests.support.pins import REPO_ROOT
 # module that builds the client -> (its pin's name, its hosts)
 CLIENTS = {
     "es/llm/client.py": ("claude", {"api.anthropic.com"}),
+    "es/llm/evaluation.py": ("claude", {"api.anthropic.com"}),  # eval/ only, with evaluation's key (M3.8)
     "es/vendors/voyage.py": ("voyage", {"api.voyageai.com"}),
     "es/sources/ccnews/client.py": ("ccnews", {"data.commoncrawl.org"}),
 }

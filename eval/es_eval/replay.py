@@ -26,6 +26,8 @@
   bodies, an injected suppression).
 - ``--write-baseline --reason "… eval/reports/<report>"`` rewrites ``baseline.json`` and ``plans.json`` from the run:
   a deliberate ranking change updates them in its own pull request, citing a snapshot report (§10.12 "Compare").
+- The run also replays the recorded Asks through the gate (``es_eval.askreplay``; M3.8). ``--write-verdicts --reason``
+  rewrites ``ask_verdicts.json``: a change of k, of the cue list or of a recording commits it.
 """
 
 from __future__ import annotations
@@ -621,7 +623,8 @@ def add_commands(commands: Any) -> None:
     run.add_argument("--cache", type=Path, default=None)
     run.add_argument("--report", type=Path, default=REPORT)
     run.add_argument("--write-baseline", action="store_true", help="rewrite baseline.json and plans.json")
-    run.add_argument("--reason", default="", help="with --write-baseline: why, citing a report under eval/reports/")
+    run.add_argument("--write-verdicts", action="store_true", help="rewrite ask_verdicts.json")
+    run.add_argument("--reason", default="", help="why; with --write-baseline it cites a report under eval/reports/")
     run.add_argument("--annotate", action="store_true", help="print failures and notes as Actions annotations")
     run.add_argument("--summary", type=Path, default=None, help="append the result here (the job's step summary)")
 
@@ -786,10 +789,13 @@ def _run(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- 
         cited = re.findall(r"eval/reports/[\w./-]+", args.reason)
         if not cited or not all((REPO / c).is_file() for c in cited):
             raise SystemExit("eval-replay: --write-baseline needs a --reason citing a report under eval/reports/")
+    if args.write_verdicts and not args.reason.strip():
+        raise SystemExit("eval-replay: --write-verdicts needs a --reason")
     from es_eval import replay_run  # noqa: PLC0415
 
     report = asyncio.run(replay_run.measure(args.dsn, CopyCache(_cache_dir(args.cache), clock), clock))
-    ok = replay_run.conclude(report, write_baseline=args.write_baseline, reason=args.reason, clock=clock)
+    ok = replay_run.conclude(report, write_baseline=args.write_baseline, reason=args.reason, clock=clock,
+                             write_verdicts=args.write_verdicts)  # fmt: skip
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=1, sort_keys=True, default=str) + "\n", encoding="utf-8")
     replay_run.summarize(report, annotate=args.annotate, summary=args.summary)

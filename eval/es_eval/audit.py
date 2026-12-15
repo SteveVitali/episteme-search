@@ -253,10 +253,12 @@ def faithfulness_payload(
     answer: ClaudeOutput,
     cited: Sequence[DocumentView],
     *,
+    words: int = JUDGE_WORDS,
     forbidden: Iterable[str] = (),
 ) -> AuditedPayload:
-    """Terra's input: the question, the answer and its cited documents; teaser text is refused."""
-    return audit(Payload(Purpose.FAITHFULNESS, prompt, (question, answer, *cited)), forbidden=forbidden)
+    """Terra's input: the question, the answer and its cited documents; teaser text is refused. ``words`` is 2,000 for a
+    summary, whose document Claude read past the first 600 words (Part 06 §6.8)."""
+    return audit(Payload(Purpose.FAITHFULNESS, prompt, (question, answer, *cited), words), forbidden=forbidden)
 
 
 def answer_label_payload(
@@ -265,7 +267,8 @@ def answer_label_payload(
     answer: ClaudeOutput,
     cited: Sequence[DocumentView],
     *,
+    words: int = JUDGE_WORDS,
     forbidden: Iterable[str] = (),
 ) -> AuditedPayload:
     """A labeler's input (Sol, Astra): as the judge's, from its own prompt; teaser text is refused."""
-    return audit(Payload(Purpose.ANSWER_LABEL, prompt, (question, answer, *cited)), forbidden=forbidden)
+    return audit(Payload(Purpose.ANSWER_LABEL, prompt, (question, answer, *cited), words), forbidden=forbidden)
