@@ -440,6 +440,25 @@
         "title": "AskDocument",
         "type": "object"
       },
+      "AskDocumentsEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentCard"
+            },
+            "maxItems": 8,
+            "title": "Documents",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "documents"
+        ],
+        "title": "AskDocumentsEvent",
+        "type": "object"
+      },
       "AskRefusal": {
         "additionalProperties": false,
         "properties": {
@@ -522,6 +541,72 @@
           "citation_verdict"
         ],
         "title": "AskSentence",
+        "type": "object"
+      },
+      "AskSentenceEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "citation_verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Citation Verdict",
+            "x-episteme-verbatim": "never"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "minItems": 1,
+            "title": "Citations",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "index": {
+            "minimum": 0,
+            "title": "Index",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string",
+            "x-episteme-verbatim": "generated"
+          }
+        },
+        "required": [
+          "text",
+          "citations",
+          "citation_verdict",
+          "index"
+        ],
+        "title": "AskSentenceEvent",
+        "type": "object"
+      },
+      "AskTurnEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "title": "Question",
+            "type": "string",
+            "x-episteme-verbatim": "user"
+          },
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "turn_id",
+          "question"
+        ],
+        "title": "AskTurnEvent",
         "type": "object"
       },
       "Citation": {
@@ -1143,6 +1228,156 @@
           "cursor"
         ],
         "title": "Edge[Source]",
+        "type": "object"
+      },
+      "Event_AskDocumentsEvent_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AskDocumentsEvent",
+            "x-episteme-verbatim": "never"
+          },
+          "event": {
+            "const": "documents",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "id": {
+            "minimum": 1,
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "id",
+          "event",
+          "data"
+        ],
+        "type": "object"
+      },
+      "Event_AskRefusal_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AskRefusal",
+            "x-episteme-verbatim": "never"
+          },
+          "event": {
+            "const": "refusal",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "id": {
+            "minimum": 1,
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "id",
+          "event",
+          "data"
+        ],
+        "type": "object"
+      },
+      "Event_AskSentenceEvent_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AskSentenceEvent",
+            "x-episteme-verbatim": "never"
+          },
+          "event": {
+            "const": "sentence",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "id": {
+            "minimum": 1,
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "id",
+          "event",
+          "data"
+        ],
+        "type": "object"
+      },
+      "Event_AskTurnEvent_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AskTurnEvent",
+            "x-episteme-verbatim": "never"
+          },
+          "event": {
+            "const": "turn",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "id": {
+            "minimum": 1,
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "id",
+          "event",
+          "data"
+        ],
+        "type": "object"
+      },
+      "Event_Problem_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Problem",
+            "x-episteme-verbatim": "never"
+          },
+          "event": {
+            "const": "error",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "id": {
+            "minimum": 1,
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "id",
+          "event",
+          "data"
+        ],
+        "type": "object"
+      },
+      "Event_SingleEnvelope_AskData__": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SingleEnvelope_AskData_",
+            "x-episteme-verbatim": "never"
+          },
+          "event": {
+            "const": "done",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "id": {
+            "minimum": 1,
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "id",
+          "event",
+          "data"
+        ],
         "type": "object"
       },
       "FeatureState": {
@@ -2453,7 +2688,7 @@
         "additionalProperties": false,
         "properties": {
           "copy_count": {
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Copy Count",
             "type": "integer",
             "x-episteme-verbatim": "never"
@@ -2836,6 +3071,33 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SingleEnvelope_AskData_"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "items": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/Event_AskTurnEvent_"
+                      },
+                      {
+                        "$ref": "#/components/schemas/Event_AskDocumentsEvent_"
+                      },
+                      {
+                        "$ref": "#/components/schemas/Event_AskSentenceEvent_"
+                      },
+                      {
+                        "$ref": "#/components/schemas/Event_AskRefusal_"
+                      },
+                      {
+                        "$ref": "#/components/schemas/Event_SingleEnvelope_AskData__"
+                      },
+                      {
+                        "$ref": "#/components/schemas/Event_Problem_"
+                      }
+                    ]
+                  },
+                  "type": "array"
                 }
               }
             },

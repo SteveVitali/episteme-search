@@ -47,6 +47,7 @@ services:
   api:
     <<: *app
     command: ["python", "-m", "es.api"]
+    stop_grace_period: 12s  # uvicorn's 10 s of grace, then 2 s in which cut streams settle (spec §9.5)
     depends_on:
       migrate:
         condition: service_completed_successfully

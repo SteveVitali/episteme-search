@@ -21,8 +21,10 @@ from starlette.responses import PlainTextResponse
 from starlette.testclient import TestClient
 
 from es.clock import FakeClock
-from es.config.edge import EDGE_FILE, EdgeConfigError, load_edge
-from es.config.quotas import QuotasError, load_quotas
+from es.config.edge import EDGE_FILE, DeadlineSettings, EdgeConfigError, load_edge
+from es.config.llm import LlmConfigError
+from es.config.quotas import QUOTAS_FILE, QuotasError, load_quotas
+from es.llm.limits import CallLimits, load_limits
 from es.shell import limits
 from es.shell.admission import AdmissionChain, AdmissionContext, Step
 from es.shell.auth import AUTH, AuthOutcome
@@ -335,6 +337,8 @@ def test_the_edge_file_holds_9_6_and_8_5_values() -> None:
         ("shared_egress_factor = 4\n", "shared_egress_factor = 4\nextra = 1\n", r"\[l1b\] holds exactly"),
         ("block_s = 60", "blocks = 60", r"\[l2.failed_auth\] holds exactly"),
         ("[l2.client_errors]", "[l2.server_errors]", r"\[l2\] holds exactly"),
+        ("proxy_write_s = 130", "proxy_write_s = 130.5", "proxy_write_s is a positive integer"),
+        ("ask_deadline_s = 90\n", "", r"\[deadlines\] holds exactly"),
     ],
 )
 def test_a_malformed_throttle_table_is_refused(tmp_path: Path, old: str, new: str, message: str) -> None:
@@ -344,6 +348,45 @@ def test_a_malformed_throttle_table_is_refused(tmp_path: Path, old: str, new: st
     path.write_text(text.replace(old, new, 1))
     with pytest.raises(EdgeConfigError, match=message):
         load_edge(path)
+
+
+@pytest.mark.parametrize(
+    ("ask", "proxy", "held"), [(90, 130, True), (91, 130, False), (90, 120, False), (80, 120, True), (90, 400, True)]
+)
+def test_the_ask_deadline_fits_under_the_proxys_write_timeout(  # noqa: PLR0917 -- fixtures and one table row
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], ask: int, proxy: int,
+    held: bool,
+) -> None:  # fmt: skip
+    """REQ-D1-13, REQ-F1-13 (§9.5): ``ask_deadline_s <= proxy_write_s - 40``, or the ``api`` does not start."""
+    from es.api import __main__ as api_main
+
+    path = tmp_path / "edge.toml"
+    text = EDGE_FILE.read_text().replace("ask_deadline_s = 90", f"ask_deadline_s = {ask}")
+    path.write_text(text.replace("proxy_write_s = 130", f"proxy_write_s = {proxy}"))
+    if held:
+        assert load_edge(path).deadlines == DeadlineSettings(proxy, ask)
+        return
+    monkeypatch.setattr(api_main, "load_edge", lambda: load_edge(path))
+    monkeypatch.setattr("uvicorn.run", lambda *_a, **_k: pytest.fail("started"))
+    assert api_main.main() == 2 and "would cut an Ask before its deadline" in capsys.readouterr().err
+
+
+def test_the_shipped_deadlines_are_the_specs() -> None:
+    """§9.5, and §6.7's numbers; the stream's silence stays under §9.5's 15 s with room for a late wake-up."""
+    assert load_edge().deadlines == DeadlineSettings(proxy_write_s=130, ask_deadline_s=90)
+    limits = load_limits()
+    assert (limits.ask_deadline_s, limits.claude_slots, limits.keep_alive_s) == (90, 6, 10)
+    assert limits.ask == CallLimits(whole_s=60, least_left_s=20, start_s=10, backoff_s=(1, 2))
+    assert limits.summary == CallLimits(whole_s=30, least_left_s=10, start_s=10, backoff_s=(1, 2))
+    assert (limits.ask_lease_s, limits.summary_lease_s, limits.slot_lease_s) == (100, 70, 70)
+
+
+@pytest.mark.parametrize("key", ["ask_concurrent", "summary_concurrent"])
+def test_a_concurrency_the_lease_row_cannot_hold_is_refused(tmp_path: Path, key: str) -> None:
+    path = tmp_path / "quotas.toml"
+    path.write_text(QUOTAS_FILE.read_text().replace(f"{key} = 1", f"{key} = 2"))
+    with pytest.raises(LlmConfigError, match=f"{key} must be 1"):
+        load_limits(load_quotas(path))
 
 
 def test_a_missing_throttle_table_is_refused(tmp_path: Path) -> None:

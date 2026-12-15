@@ -31,11 +31,13 @@ from pydantic.json_schema import JsonSchemaMode
 from es.api.problems import PROBLEM_MEDIA_TYPE, Problem
 from es.api.projection import display_schema_violations
 from es.api.registry import EndpointEntry, openapi_members
+from es.api.sse import DONE, ERROR, EVENT_STREAM
 from es.api.strict import part_model
 from es.api.wire import (
     CLOCK,
     DATE_PATTERN,
     NAMED_CLOCKS,
+    NEVER,
     OPEN_SET,
     TIMESTAMP_EXCEPTIONS,
     TIMESTAMP_PATTERN,
@@ -169,6 +171,32 @@ def _request_body(entry: EndpointEntry, schemas: dict[str, Any]) -> dict[str, An
     return {"required": field.is_required(), "content": content}
 
 
+def _event_stream(entry: EndpointEntry, schemas: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
+    """The ``text/event-stream`` answer of an entry with events (§1.11.3): the list of its events, each with the schema
+    of its ``data``, named as the generic models are. ``body`` is the JSON answer's schema, which is ``done``'s.
+    OpenAPI 3.1 has no form of its own for a stream; 3.2 reads a sequential media type as this list."""
+    data = {}
+    for name, model in entry.events.items():
+        _add_schema(schemas, model.__name__, _model_schema(schemas, model, "serialization"))
+        data[name] = {"$ref": REF.format(model=model.__name__)}
+    data |= {DONE: body, ERROR: {"$ref": REF.format(model="Problem")}}
+    events = []
+    for name, schema in data.items():
+        wrapped = f"Event_{schema['$ref'].rsplit('/', 1)[-1]}_"
+        _add_schema(schemas, wrapped, {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["id", "event", "data"],
+            "properties": {
+                "id": {"type": "integer", "minimum": 1, **NEVER},
+                "event": {"type": "string", "const": name, **NEVER},
+                "data": {**schema, **NEVER},
+            },
+        })  # fmt: skip
+        events.append({"$ref": REF.format(model=wrapped)})
+    return {"schema": {"type": "array", "items": {"oneOf": events}}}
+
+
 def postprocess(
     generated: dict[str, Any], registry: Sequence[EndpointEntry], version: str, brand: Brand = BRAND
 ) -> dict[str, Any]:
@@ -213,6 +241,9 @@ def postprocess(
             version_ref = {"$ref": "#/components/parameters/Episteme-Api-Version"}
             at = operation["parameters"].index(version_ref)  # the request header sits beside the version header
             operation["parameters"].insert(at, {"$ref": "#/components/parameters/Idempotency-Key"})
+        if entry.events:
+            content = operation["responses"][str(entry.success_status)]["content"]
+            content[EVENT_STREAM] = _event_stream(entry, schemas, content["application/json"]["schema"])
         body = _request_body(entry, schemas)
         if body is not None:
             operation["requestBody"] = body

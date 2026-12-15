@@ -3,10 +3,11 @@
 ``ApiServices`` is built once per application and reaches a handler as ``ctx.extras["services"]``: the connections (the
 API's pool in production, ``es.search.pipeline.PoolConnections``), the search pipeline of M1.6a, the process's Voyage
 spend writer (step 11 of Part 05 §5.1.3), the frozen-set lifetime (Part 10 §10.5), the clock (I-12) and the current
-summary versions of the one validity read (``es.db.summaries``; None until M3.7 wires them, so no cached
-summary is shown before then, ADR-043 §2) and the LLM suspension provider EP-15 reads (``es.llm.suspension``; the
-default answers ``available``, production reads its Claude client's), and the process's one Claude client
-(``es.llm.client``; None in an application built without one, so EP-05 and EP-06 have no model to call). An application
+summary versions of the one validity read (``es.db.summaries``; None until M3.7 wires them, so no cached summary is
+shown before then, ADR-043 §2) and the LLM suspension provider EP-15 reads (``es.llm.suspension``; the default answers
+``available``, production reads its Claude client's), and the process's one Claude client (``es.llm.client``; None in an
+application built without one, so EP-05 and EP-06 have no model to call), with the limits and leases of a generation
+(``es.llm.limits``, ``es.llm.leases``) and what a cancelled request still owes (``es.shell.closing``). An application
 built without them (one built only for its OpenAPI document, or a framework test) answers a database-backed endpoint
 with 503 ``service-unavailable``, never a response.
 
@@ -29,6 +30,8 @@ from es.api.problems import ProblemError
 from es.clock import SYSTEM_CLOCK, Clock
 from es.config.settings import Settings
 from es.db.summaries import SummaryVersions
+from es.llm.leases import Leases
+from es.llm.limits import GenerationLimits, load_limits
 from es.llm.suspension import AlwaysAvailable, LlmSuspension
 from es.search.budget import SpendLedger, VoyageCall
 from es.search.frozen import set_lifetime
@@ -36,6 +39,7 @@ from es.search.pipeline import Connections, PoolConnections, SearchPipeline
 from es.search.query_embedding import QueryEmbedder
 from es.search.rerank import Reranker
 from es.shell.admission import DB_UNAVAILABLE_RETRY_AFTER_S, AdmissionContext
+from es.shell.closing import Closing
 from es.vendors.voyage import OptOutGate, voyage_client
 
 if TYPE_CHECKING:
@@ -58,9 +62,17 @@ class ApiServices:
     summary_versions: SummaryVersions | None = None
     llm_suspension: LlmSuspension = field(default_factory=AlwaysAvailable)  # EP-15's llm_features
     claude: Claude | None = None  # the one client to Claude (M3.5 and M3.7 call it)
+    limits: GenerationLimits = field(default_factory=load_limits)
+    closing: Closing = field(default_factory=Closing)
+
+    @property
+    def leases(self) -> Leases:
+        return Leases(self.connections.connection, self.limits, self.closing)
 
     async def aclose(self) -> None:
-        """Stop the spend writers: the Voyage retry, and Claude's settlements in flight, then its client."""
+        """Let cut requests finish what they owe, then stop the spend writers: the Voyage retry, and Claude's
+        settlements in flight, then its client."""
+        await self.closing.drain()
         if self.spend is not None:
             await self.spend.aclose()
         if self.claude is not None:

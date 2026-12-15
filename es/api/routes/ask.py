@@ -1,22 +1,30 @@
-"""EP-06 ``POST /v1/ask``, the JSON answer (spec Part 01 §1.11.2; Part 06 §6.5, §6.6, §6.12; Part 08 §8.6; REQ-B1-26,
-REQ-B2-33, REQ-B2-34, REQ-C4-32; I-1, I-2, I-9, I-11).
+"""EP-06 ``POST /v1/ask``, as JSON or as a stream (spec Part 01 §1.4.1, §1.11.2, §1.11.3; Part 06 §6.5 to §6.7, §6.12;
+Part 08 §8.6; REQ-B1-26, REQ-B1-27, REQ-B2-33, REQ-B2-34, REQ-C4-13, REQ-C4-32; I-1, I-2, I-9, I-11).
 
 The body is a question and filters, nothing else: a system prompt, an instruction or a model parameter is an unknown
-member, which strict input refuses. The handler admits the turn (``es.shell.generation.admit_ask``), runs it
-(``es.llm.ask.answer``) and renders it.
+member, which strict input refuses. The handler takes the account's ``ask`` lease, so a second Ask is refused before
+anything is charged, admits the turn (``es.shell.generation.admit_ask``), runs it (``es.llm.ask.answer``) and renders
+it.
+
+**JSON or a stream.** ``Accept`` alone decides (``negotiated``). Both run the same turn under the same deadline. The
+stream tells it as it goes (``es.api.sse``): ``turn`` at once, ``documents`` before Claude is called, a ``sentence``
+for each unit that passed the gate, ``refusal`` for a refusal or a partial answer, then ``done`` with the JSON body.
+``done`` is the last word: it may hold fewer sentences than were sent, and none after ``model_declined``. A refusal of
+the request itself comes before the stream opens, as an ordinary problem.
 
 **Quota.** The entry has two metering variants and no ``variant_of``: ``admit_ask`` takes the ``search_daily`` unit and
-``call_claude`` the ``ask_daily`` one. The usage event is ``called`` when Claude was called and ``no_call`` otherwise;
-a problem refunds both and writes none.
+``call_claude`` the ``ask_daily`` one. The usage event is ``called`` when the turn holds its ``ask_daily`` unit, which
+it does from its first call to Claude, and ``no_call`` otherwise; a problem refunds both and writes none. A client that
+leaves a stream is charged as the turn stood.
 
 **Labels.** ``ai_generated`` and ``model`` say whether Claude wrote anything in the response, and which model, as the
 response named it. ``provenance.derived_from`` is exactly the cited documents.
-
-``Accept`` must admit JSON (406 ``not-acceptable``). The stream of §1.11.3 is M3.6's.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Annotated, Final, Literal
 
@@ -40,18 +48,23 @@ from es.api.routes.search import (
     resolve_sources,
 )
 from es.api.services import services, unavailable
+from es.api.sse import EVENT_STREAM, Emit, EventStream
 from es.api.strict import EndpointRequest, StrictModel
 from es.api.wire import GENERATED, NEVER, USER, GenerationTime, open_set
 from es.ids import IdPrefix, format_id
-from es.llm.refusals import ASK_REFUSALS
+from es.llm.refusals import ASK_REFUSALS, Refusal
 from es.search.ask import Exclusion
+from es.search.budget import new_call_id
 from es.search.pipeline import SearchRequest
-from es.shell.admission import AdmissionContext
+from es.shell.admission import STARTED, AdmissionContext
 
 if TYPE_CHECKING:
     from es.llm.ask import AskTurn
+    from es.llm.gate import Unit
 
-__all__ = ["ENTRY", "AskBody", "AskData", "AskRequestModel", "accepts_json"]
+__all__ = ["ENTRY", "JSON", "AskBody", "AskData", "AskRequestModel", "negotiated"]
+
+JSON: Final = "application/json"
 
 CALLED = Metering("called", Quota.ASK_DAILY, EndpointClass.SYNTHESIS)
 NO_CALL = Metering("no_call", Quota.SEARCH_DAILY, EndpointClass.SYNTHESIS)
@@ -140,24 +153,57 @@ class AskData(_Wire):
     provenance: SummaryProvenance = Field(json_schema_extra=NEVER)
 
 
+# ---- the stream's events (§1.11.3; ``refusal`` is ``AskRefusal``) ----------------------------------------------------
+
+
+class AskTurnEvent(_Wire):
+    turn_id: str = Field(json_schema_extra=NEVER)
+    question: str = Field(json_schema_extra=USER)
+
+
+class AskDocumentsEvent(_Wire):
+    documents: list[DocumentCard] = Field(max_length=MAX_DOCUMENTS, json_schema_extra=NEVER)
+
+
+class AskSentenceEvent(AskSentence):
+    index: int = Field(ge=0, json_schema_extra=NEVER)
+
+
+@dataclass(frozen=True)
+class _Events:
+    """``es.llm.ask.TurnEvents`` on a stream."""
+
+    emit: Emit
+
+    def documents(self, cards: Sequence[DocumentCard]) -> None:
+        self.emit("documents", AskDocumentsEvent(documents=list(cards)))
+
+    def sentence(self, index: int, unit: Unit) -> None:
+        self.emit("sentence", AskSentenceEvent(**dict(_sentence(unit)), index=index))
+
+
 # ---- rendering -------------------------------------------------------------------------------------------------------
+
+
+def _sentence(unit: Unit) -> AskSentence:
+    return AskSentence(
+        text=unit.text,
+        citations=[
+            Citation(ref_type="document", ref_id=format_id(IdPrefix.DOCUMENT, i), ref_version=1) for i in unit.citations
+        ],
+        citation_verdict=None,
+    )
 
 
 def _answer(turn: AskTurn) -> AskAnswer | None:
     if not turn.units:
         return None
-    sentences = [
-        AskSentence(
-            text=unit.text,
-            citations=[
-                Citation(ref_type="document", ref_id=format_id(IdPrefix.DOCUMENT, i), ref_version=1)
-                for i in unit.citations
-            ],
-            citation_verdict=None,
-        )
-        for unit in turn.units
-    ]
+    sentences = [_sentence(unit) for unit in turn.units]
     return AskAnswer(text=" ".join(s.text for s in sentences), sentences=sentences)
+
+
+def _refusal(refusal: Refusal) -> AskRefusal:
+    return AskRefusal(reason=refusal.reason, branch=refusal.branch, redirect=refusal.redirect)
 
 
 def rendered(question: str, turn: AskTurn) -> AskData:
@@ -169,11 +215,7 @@ def rendered(question: str, turn: AskTurn) -> AskData:
         turn_id=format_id(IdPrefix.TURN, turn.turn_id),
         question=question,
         answer=_answer(turn),
-        refusal=(
-            AskRefusal(reason=turn.refusal.reason, branch=turn.refusal.branch, redirect=turn.refusal.redirect)
-            if turn.refusal
-            else None
-        ),
+        refusal=_refusal(turn.refusal) if turn.refusal else None,
         citation_health=CitationHealth(
             sentences_checked=turn.checked,
             sentences_flagged=turn.flagged,
@@ -213,21 +255,31 @@ def _quality(parameters: str) -> float:
     return 1.0
 
 
-def accepts_json(accept: str | None) -> bool:
-    """Whether an ``Accept`` header admits ``application/json``: the most specific range that covers it decides, and a
-    quality of 0 refuses (RFC 9110 §12.5.1). An absent or empty header admits anything."""
-    if accept is None or not accept.strip():
-        return True
+def _preference(accept: str, media_type: str) -> tuple[float, int]:
+    """The quality an ``Accept`` header gives ``media_type`` and how specific the range was that decided it: the most
+    specific one that covers the type (RFC 9110 §12.5.1). Quality 0 where none does."""
+    ranks = {media_type: 2, f"{media_type.partition('/')[0]}/*": 1, "*/*": 0}
     best = (-1, 0.0)
     for element in accept.split(","):
         media, _, parameters = element.partition(";")
-        specificity = {"application/json": 2, "application/*": 1, "*/*": 0}.get(media.strip().lower())
+        specificity = ranks.get(media.strip().lower())
         if specificity is not None:
             best = max(best, (specificity, _quality(parameters)))
-    return best[1] > 0
+    return best[1], best[0]
 
 
-async def ask(ctx: AdmissionContext) -> SingleEnvelope[AskData]:
+def negotiated(accept: str | None) -> str | None:
+    """The type to answer in, None when the header admits neither. The higher quality wins; at the same one, the type
+    the header names more exactly; else JSON, which is also the answer to an absent or empty header."""
+    if accept is None or not accept.strip():
+        return JSON
+    json, stream = _preference(accept, JSON), _preference(accept, EVENT_STREAM)
+    if max(json, stream)[0] <= 0:
+        return None
+    return EVENT_STREAM if stream > json else JSON
+
+
+async def ask(ctx: AdmissionContext) -> SingleEnvelope[AskData] | EventStream:
     # Imported here: the shell reads the registry's types, and the registry imports this module; the worker imports the
     # registry too, and not the Claude SDK, which the turn needs.
     from es.llm.ask import answer  # noqa: PLC0415
@@ -235,31 +287,59 @@ async def ask(ctx: AdmissionContext) -> SingleEnvelope[AskData]:
     from es.shell.metering import rerank_allowance  # noqa: PLC0415
 
     body: AskBody = ctx.parsed.body  # type: ignore[union-attr]
-    if not accepts_json(ctx.headers.get("accept")):
-        raise ProblemError("not-acceptable", "This endpoint answers application/json.")
-    svc = services(ctx)
+    media = negotiated(ctx.headers.get("accept"))
+    if media is None:
+        raise ProblemError("not-acceptable", f"This endpoint answers {JSON} or {EVENT_STREAM}.")
+    svc, caller, received_at = services(ctx), caller_of(ctx), ctx.extras[STARTED]
+    if caller.account_id is None:
+        raise RuntimeError("an Ask needs its account: its lease, its units and its call are the account's")
+    turn_id = new_call_id(svc.clock)
     ctx.extras[METERING_VARIANT] = NO_CALL.variant
-    unit = await admit_ask(ctx, svc.llm_suspension, svc.clock)
     try:
-        async with svc.connections.connection() as conn:
-            resolved = await resolve_sources(conn, body.sources, body.exclude_sources)
+        lease = await svc.leases.of_account("ask", caller.account_id, turn_id)
     except psycopg.Error as exc:
         raise unavailable() from exc
+    try:
+        unit = await admit_ask(ctx, svc.llm_suspension, svc.clock)
+        async with svc.connections.connection() as conn:
+            resolved = await resolve_sources(conn, body.sources, body.exclude_sources)
+    except BaseException as exc:
+        await lease.release()
+        if isinstance(exc, psycopg.Error):
+            raise unavailable() from exc
+        raise
     search = SearchRequest(
         body.question, "hybrid", body.published_after, body.published_before, resolved.sources, resolved.exclude,
-        caller=caller_of(ctx), allowance=rerank_allowance(ctx),
+        caller=caller, allowance=rerank_allowance(ctx),
     )  # fmt: skip
-    turn = await answer(svc, body.question, search, body.max_documents, unit)
-    if turn.model is not None:
-        ctx.extras[METERING_VARIANT] = CALLED.variant
-    _notices(ctx, body, resolved, turn)
-    result = turn.candidates.result
-    return SingleEnvelope[AskData](
-        data=rendered(body.question, turn),
-        read_model_watermark=result.watermark,
-        freshness=freshness(result.window_start, result.ingested_through, turn.generated_at),
-        notices=ctx.notices.as_list(),
-    )
+
+    async def run(emit: Emit | None = None) -> SingleEnvelope[AskData]:
+        try:
+            if emit is not None:
+                emit("turn", AskTurnEvent(turn_id=format_id(IdPrefix.TURN, turn_id), question=body.question))
+            turn = await answer(
+                svc, body.question, search, body.max_documents, unit, turn_id=turn_id, received_at=received_at,
+                events=_Events(emit) if emit is not None else None,
+            )  # fmt: skip
+        finally:  # also for a turn that was cut: what it took decides how it is metered
+            if unit.taken is not None:
+                ctx.extras[METERING_VARIANT] = CALLED.variant
+            await lease.release()
+        if emit is not None and turn.refusal is not None:
+            emit("refusal", _refusal(turn.refusal))
+        _notices(ctx, body, resolved, turn)
+        result = turn.candidates.result
+        return SingleEnvelope[AskData](
+            data=rendered(body.question, turn),
+            read_model_watermark=result.watermark,
+            freshness=freshness(result.window_start, result.ingested_through, turn.generated_at),
+            notices=ctx.notices.as_list(),
+        )
+
+    if media == JSON:
+        return await run()
+    closes_at = received_at + svc.limits.ask_deadline_s
+    return EventStream(run, lease.release, closes_at, svc.limits.keep_alive_s, svc.closing)
 
 
 ENTRY = EndpointEntry(
@@ -277,4 +357,10 @@ ENTRY = EndpointEntry(
     envelope=EnvelopeKind.SINGLE,
     carries_documents=True,
     summary="Ask a question about the news",
+    events={
+        "turn": AskTurnEvent,
+        "documents": AskDocumentsEvent,
+        "sentence": AskSentenceEvent,
+        "refusal": AskRefusal,
+    },
 )

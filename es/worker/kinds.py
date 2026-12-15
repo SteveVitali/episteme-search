@@ -160,8 +160,8 @@ def _register_production(registry: Registry) -> None:
 
     # Part 03 §3.6.1, §3.8.1: hourly; rate_limits rows idle 23 hours (Part 08 §8.5). M4b.1 adds banned_identities.
     registry.add(JobKind("purge_limits", "maintenance", purge.purge_limits, schedule=Schedule(timedelta(hours=1))))
-    # Part 03 §3.6.1, §3.8.1: every 5 minutes; expired search_sets (M1.6b) and idempotency_records (M3.2); M3.6 the
-    # expired inflight_leases.
+    # Part 03 §3.6.1, §3.8.1: every 5 minutes; expired search_sets (M1.6b), idempotency_records (M3.2) and
+    # inflight_leases (M3.6).
     registry.add(JobKind("expire_short", "maintenance", frozen.expire_short, schedule=Schedule(timedelta(minutes=5))))
 
     # Part 05 §5.2.5, Part 03 §3.8.1: daily; the hour is not stated, so 01:00 UTC, clear of the 00:00 budget pacing and

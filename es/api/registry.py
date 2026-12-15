@@ -14,13 +14,14 @@ from __future__ import annotations
 
 import re
 from collections.abc import Awaitable, Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel
 
 from es.api.envelope import EnvelopeKind
+from es.api.sse import EventStream
 from es.api.strict import EndpointRequest
 
 __all__ = [
@@ -106,7 +107,8 @@ class Metering:
         return UNITS[self.endpoint_class]
 
 
-Handler = Callable[[Any], Awaitable[BaseModel]]  # (AdmissionContext) -> the response model instance
+# (AdmissionContext) -> the response model instance, or the stream whose ``done`` event carries it (EP-06; ADR-052)
+Handler = Callable[[Any], Awaitable[BaseModel | EventStream]]
 
 
 @dataclass(frozen=True)
@@ -131,6 +133,9 @@ class EndpointEntry:
     # EP-04: a first page or a later one). None with several variants: the handler chooses its quota inside step 12
     # (EP-05, EP-06; Part 08 §8.6) and charges it through ``es.shell.metering``.
     variant_of: VariantOf | None = None
+    # An entry that can stream (EP-06): its events' data by name, in the order of §1.11.3, without ``done`` (the
+    # response model) and ``error`` (``Problem``).
+    events: Mapping[str, type[BaseModel]] = field(default_factory=dict)
 
     @property
     def public(self) -> bool:

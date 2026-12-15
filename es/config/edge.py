@@ -4,8 +4,10 @@ M1.2a owns the file and its ``[client_ip]`` table: ``forwarded_allow_ips``, the 
 ``X-Forwarded-For`` (the app start command passes them as ``--forwarded-allow-ips``), and ``quiet_paths``, where a
 non-global caller is expected and ``client-ip-lost`` stays silent. M1.2b adds ``[l1b]`` (``ip_rate``,
 ``ip_inflight``, ``shared_egress_cidrs``; Part 09 §9.6) and ``[l2]`` (the six throttles of Part 08 §8.5, the map bound
-and the failed-auth exemption window); M3.6 adds ``proxy_write_s``, through this loader. Unknown tables and keys are
-refused, so a typo fails loudly.
+and the failed-auth exemption window). M3.6 adds ``[deadlines]`` (Part 09 §9.5): ``proxy_write_s``, the proxy's write
+timeout, which M4c.4a's configuration reads too, and ``ask_deadline_s``. The loader holds §9.5's relation between them,
+so no process runs with a pair that breaks it (REQ-F1-13, REQ-D1-13). Unknown tables and keys are refused, so a typo
+fails loudly.
 """
 
 from __future__ import annotations
@@ -20,7 +22,9 @@ from types import MappingProxyType
 __all__ = [
     "EDGE_FILE",
     "L2_THROTTLES",
+    "PROXY_MARGIN_S",
     "ClientIpSettings",
+    "DeadlineSettings",
     "EdgeConfigError",
     "EdgeSettings",
     "L1bSettings",
@@ -30,7 +34,9 @@ __all__ = [
 ]
 
 EDGE_FILE = Path(__file__).resolve().parents[2] / "config" / "edge.toml"
-_TABLES = frozenset({"client_ip", "l1b", "l2"})
+_TABLES = frozenset({"client_ip", "deadlines", "l1b", "l2"})
+_DEADLINE_KEYS = frozenset({"proxy_write_s", "ask_deadline_s"})
+PROXY_MARGIN_S = 40  # §9.5: the 30 s a restart holds a request at the proxy, and 10 s
 _CLIENT_IP_KEYS = frozenset({"forwarded_allow_ips", "quiet_paths"})
 _L1B_KEYS = frozenset({"ip_rate", "ip_rate_window_s", "ip_inflight", "shared_egress_cidrs", "shared_egress_factor"})
 # §8.5's L2 throttles, in its table's order; only failed_auth has a block after it is spent.
@@ -46,6 +52,12 @@ class EdgeConfigError(ValueError):
 class ClientIpSettings:
     forwarded_allow_ips: tuple[str, ...]
     quiet_paths: frozenset[str]
+
+
+@dataclass(frozen=True)
+class DeadlineSettings:
+    proxy_write_s: int
+    ask_deadline_s: int
 
 
 @dataclass(frozen=True)
@@ -74,6 +86,7 @@ class L2Settings:
 @dataclass(frozen=True)
 class EdgeSettings:
     client_ip: ClientIpSettings
+    deadlines: DeadlineSettings
     l1b: L1bSettings
     l2: L2Settings
 
@@ -89,6 +102,20 @@ def _positive(table: str, raw: Mapping[str, object], key: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
         raise EdgeConfigError(f"[{table}] {key} is a positive integer")
     return value
+
+
+def _deadlines(raw: object) -> DeadlineSettings:
+    if not isinstance(raw, dict) or set(raw) != _DEADLINE_KEYS:
+        raise EdgeConfigError(f"[deadlines] holds exactly {sorted(_DEADLINE_KEYS)}")
+    found = DeadlineSettings(
+        _positive("deadlines", raw, "proxy_write_s"), _positive("deadlines", raw, "ask_deadline_s")
+    )
+    if found.ask_deadline_s > found.proxy_write_s - PROXY_MARGIN_S:
+        raise EdgeConfigError(
+            f"[deadlines] ask_deadline_s {found.ask_deadline_s} is over proxy_write_s {found.proxy_write_s} - "
+            f"{PROXY_MARGIN_S}: the proxy would cut an Ask before its deadline (Part 09 §9.5)"
+        )
+    return found
 
 
 def _l1b(raw: object) -> L1bSettings:
@@ -147,4 +174,7 @@ def load_edge(path: Path = EDGE_FILE) -> EdgeSettings:
     missing = _TABLES - set(data)
     if missing:
         raise EdgeConfigError(f"{path.name}: missing table(s) {sorted(missing)}")
-    return EdgeSettings(ClientIpSettings(tuple(allow), frozenset(quiet)), _l1b(data["l1b"]), _l2(data["l2"]))
+    return EdgeSettings(
+        ClientIpSettings(tuple(allow), frozenset(quiet)), _deadlines(data["deadlines"]), _l1b(data["l1b"]),
+        _l2(data["l2"]),
+    )  # fmt: skip

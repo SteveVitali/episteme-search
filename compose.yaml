@@ -57,6 +57,7 @@ services:
     # python -m es.api: uvicorn with two workers, uvloop, no access log, and --proxy-headers trusting only
     # config/edge.toml's forwarded_allow_ips (the proxy's address below; Part 09 §9.6).
     command: ["python", "-m", "es.api"]
+    stop_grace_period: 12s  # uvicorn's 10 s of grace, then 2 s in which cut streams settle (spec §9.5)
     environment:
       ES_DATABASE_URL: postgresql://es_api@db:5432/es
     secrets:

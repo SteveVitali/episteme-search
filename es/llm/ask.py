@@ -1,10 +1,17 @@
-"""The Ask turn (spec Part 06 §6.5 "The Ask turn in order", steps 4 to 9; REQ-C4-03, REQ-C4-05, REQ-C4-08, REQ-C4-10;
-I-1, I-2, I-3, I-13).
+"""The Ask turn (spec Part 06 §6.5 "The Ask turn in order", steps 4 to 9, §6.7; REQ-C4-03, REQ-C4-05, REQ-C4-08 to
+REQ-C4-10, REQ-D1-13; I-1, I-2, I-3, I-13).
 
 ``answer`` runs one admitted turn to its end: retrieval and the walk, the pack, the abstain test, the input cap, the
-one Claude call, the gate over its stream, the refusal mapping, and the pack's cards. The route around it
-(``es.api.routes.ask``) owns admission, the quota unit and the wire shape. No database connection is held while a
-vendor is called.
+Claude slot and the one Claude call, the gate over its stream, the refusal mapping, and the pack's cards. The route
+around it (``es.api.routes.ask``) owns admission, the account's lease, the quota unit and the wire shape. No database
+connection is held while a vendor is called.
+
+**Deadline.** A turn ends ``margin_s`` before ``ask_deadline_s`` after its receipt, with a 503 when it has no outcome
+then. Its call ends a margin earlier, so a slow stream is cut while what it served can still be answered.
+
+**Events.** A streamed turn passes a ``TurnEvents``: the pack's cards before the call, and each sentence the moment it
+passes. What ``answer`` returns is the last word on both. A sentence that cites a document the cards did not hold is
+dropped, because its reader could not resolve it.
 
 A document can be removed while the turn runs. Each unit's citations are checked against ``listable_documents`` just
 before it is served, and the cards are read last: a pack document that is then gone, denied or without its text leaves
@@ -15,15 +22,18 @@ Only counts, ids and codes are logged: never the question, article text or the r
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import time
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
-from typing import Final
+from typing import Final, Protocol
 from uuid import UUID
 
 import psycopg
 
+from es.api.problems import ProblemError
 from es.api.projection import DocumentCard, load_cards, read_display_policy
 from es.api.services import ApiServices, unavailable
 from es.api.summaries import cached_summaries
@@ -39,21 +49,42 @@ from es.llm.builder import (
     fit,
     read_documents,
 )
+from es.llm.calls import open_call
 from es.llm.client import AccountUnit, BudgetContext, Claude, ClaudeCallError
 from es.llm.gate import AskGate, Unit
 from es.llm.pack import Pack, abstains, build_pack, shortened, trim_tail
-from es.llm.refusals import LOW_CONFIDENCE, NO_CONTEXT, TRUNCATED, Refusal, ask_refusal, unanswered
+from es.llm.refusals import (
+    LOW_CONFIDENCE,
+    NO_CONTEXT,
+    RETRY_AFTER_S,
+    TRUNCATED,
+    Refusal,
+    ask_refusal,
+    unanswered,
+)
+from es.obs.metrics import METRICS
 from es.search.ask import AskCandidates, Exclusion, all_listable, retrieve_for_ask
-from es.search.budget import new_call_id
 from es.search.pipeline import SearchRequest
 from es.search.query_embedding import RetrievalUnavailableError
 
-__all__ = ["CALL_DEADLINE_S", "AskTurn", "answer"]
+__all__ = ["FIRST_SENTENCE_MS", "FIRST_SENTENCE_TURNS", "TEXT_TO_SENTENCE_MS", "AskTurn", "TurnEvents", "answer"]
 
 log = logging.getLogger("es.llm.ask")
 
-CALL_DEADLINE_S: Final = 60.0  # §6.7 "Whole Claude call"; M3.6 enforces the deadlines and the retry
 _GUARD_K = "SELECT value FROM policy_config WHERE key = 'verbatim_guard_k'"
+FIRST_SENTENCE_TURNS: Final = "ask_first_sentence_turns"
+FIRST_SENTENCE_MS: Final = "ask_first_sentence_ms_total"
+TEXT_TO_SENTENCE_MS: Final = "ask_first_text_to_first_sentence_ms_total"
+METRICS.declare(FIRST_SENTENCE_TURNS, "Ask turns that served a sentence (Part 06 §6.13)")
+METRICS.declare(FIRST_SENTENCE_MS, "milliseconds from receipt to the first served sentence, over those turns")
+METRICS.declare(TEXT_TO_SENTENCE_MS, "milliseconds from the first text to the first served sentence, over those turns")
+
+
+class TurnEvents(Protocol):
+    """What a streamed turn says before it ends (§1.11.3). Neither call waits."""
+
+    def documents(self, cards: Sequence[DocumentCard]) -> None: ...
+    def sentence(self, index: int, unit: Unit) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,9 +143,33 @@ async def _uncounted(request: ClaudeRequest) -> int | None:
     return None
 
 
+@dataclass
+class _Clock:
+    """When the turn was received and when its first text came: the two times REQ-C4-09 and §6.13 measure from."""
+
+    turn_id: UUID
+    received_at: float
+    first_text_at: float | None = None
+
+    def text(self) -> None:
+        if self.first_text_at is None:
+            self.first_text_at = time.monotonic()
+
+    def first_sentence(self) -> None:
+        now = time.monotonic()
+        since_receipt = round((now - self.received_at) * 1000)
+        since_text = round((now - (self.first_text_at or now)) * 1000)
+        METRICS.add_all({FIRST_SENTENCE_TURNS: 1, FIRST_SENTENCE_MS: since_receipt, TEXT_TO_SENTENCE_MS: since_text})
+        log.info(
+            "ask turn %s: first sentence %d ms after receipt, %d ms after the first text", self.turn_id, since_receipt,
+            since_text,
+        )  # fmt: skip
+
+
 async def _call(
-    svc: ApiServices, claude: Claude, pack: Pack, ctx: BudgetContext, *, question: str, settings: LlmSettings, k: int
-) -> tuple[Pack, AskGate, _Reply]:
+    svc: ApiServices, claude: Claude, pack: Pack, ctx: BudgetContext, *, question: str, settings: LlmSettings, k: int,
+    clock: _Clock, ends_at: float, events: TurnEvents | None,
+) -> tuple[Pack, AskGate, _Reply]:  # fmt: skip
     """Steps 6 to 9: what the input cap left of the pack, the gate after the whole reply, and how the reply ended."""
 
     def request(documents: Sequence[DocumentBlock]) -> ClaudeRequest:
@@ -128,31 +183,42 @@ async def _call(
         pack = shortened(pack.head(1), bytes_left(bare))
         fitted, _ = await fit(pack.sent, request, _uncounted)
     gate = AskGate(pack, k)
+    shown = set(pack.ids)
+    if events is not None:
+        cards = await _cards(svc, pack.ids)
+        events.documents(cards)
+        shown = _ids(cards)
 
     async def serve(units: Iterable[Unit]) -> None:
         for unit in units:
             async with svc.connections.connection() as conn:
                 listable = await all_listable(conn, unit.citations)
-            if listable:
-                gate.serve(unit)
-            else:
+            if not listable or not shown.issuperset(unit.citations):
                 gate.withdraw()
+                continue
+            gate.serve(unit)
+            if len(gate.served) == 1:
+                clock.first_sentence()
+            if events is not None:
+                events.sentence(len(gate.served) - 1, unit)
 
-    try:
-        stream = await claude.call_claude(
-            route="ask", prompt_rights=fitted.prompt_rights, request=fitted, budget_ctx=ctx
-        )
-    except ClaudeCallError as exc:
-        log.warning("ask turn %s: no answer from Claude (%s)", ctx.turn_id, exc.code)
-        raise unanswered(exc) from None
+    until = min(time.monotonic() + svc.limits.ask.whole_s, ends_at - svc.limits.margin_s)
     broken: ClaudeCallError | None = None
-    async with stream:
+    async with await svc.leases.slot(clock.turn_id):
         try:
-            async for event in stream:
-                if event.type == "content_block_delta" and event.delta.type == "text_delta":
-                    await serve(gate.feed(event.delta.text))
+            call = await open_call(claude, fitted, ctx, svc.limits.ask, until)
         except ClaudeCallError as exc:
-            broken = exc
+            log.warning("ask turn %s: no answer from Claude (%s)", clock.turn_id, exc.code)
+            raise unanswered(exc) from None
+        async with call:
+            try:
+                async for event in call:
+                    if event.type == "content_block_delta" and event.delta.type == "text_delta":
+                        clock.text()
+                        await serve(gate.feed(event.delta.text))
+            except ClaudeCallError as exc:
+                broken = exc
+    stream = call.stream
     await serve(gate.finish(truncated=broken is not None or stream.stop_reason in TRUNCATED))
     return pack, gate, _Reply(stream.stop_reason, stream.model, broken)
 
@@ -166,13 +232,36 @@ async def _cards(svc: ApiServices, ids: Sequence[UUID]) -> tuple[DocumentCard, .
     return tuple(c for c in cards if c.rights.ai_input == "allow" and c.summary_status != "text_unavailable")
 
 
+def _ids(cards: Iterable[DocumentCard]) -> set[UUID]:
+    return {parse_id(card.document_id, IdPrefix.DOCUMENT) for card in cards}
+
+
 async def answer(
-    svc: ApiServices, question: str, search: SearchRequest, max_documents: int, unit: AccountUnit
-) -> AskTurn:
-    """One admitted turn. Raises ``ProblemError``: 503 when retrieval, the database or Claude gives nothing to answer
-    with, or the budget cannot admit the call; 429 when another turn took the account's last ``unit``."""
-    settings = load_llm()
-    turn_id = new_call_id(svc.clock)
+    svc: ApiServices, question: str, search: SearchRequest, max_documents: int, unit: AccountUnit, *, turn_id: UUID,
+    received_at: float, events: TurnEvents | None = None,
+) -> AskTurn:  # fmt: skip
+    """One admitted turn, received at ``received_at`` (``time.monotonic``). Raises ``ProblemError``: 503 when
+    retrieval, the database or Claude gives nothing to answer with, when every Claude slot is held, when the deadline
+    passes or when the budget cannot admit the call; 429 when another turn took the account's last ``unit``."""
+    ends_at = received_at + svc.limits.ask_deadline_s - svc.limits.margin_s
+    try:
+        async with asyncio.timeout(max(0.0, ends_at - time.monotonic())):
+            return await _turn(
+                svc, question, search, max_documents, unit, clock=_Clock(turn_id, received_at), ends_at=ends_at,
+                events=events,
+            )  # fmt: skip
+    except TimeoutError:
+        log.warning("ask turn %s: no outcome by the deadline", turn_id)
+        raise ProblemError(
+            "service-unavailable", "The question was not answered in time.", retry_after=RETRY_AFTER_S
+        ) from None
+
+
+async def _turn(
+    svc: ApiServices, question: str, search: SearchRequest, max_documents: int, unit: AccountUnit, *, clock: _Clock,
+    ends_at: float, events: TurnEvents | None,
+) -> AskTurn:  # fmt: skip
+    settings, turn_id = load_llm(), clock.turn_id
     candidates = await _retrieve(svc, search, max_documents)
     try:
         documents, k = await _read(svc, [item.document_id for item in candidates.chosen])
@@ -192,15 +281,16 @@ async def answer(
     caller = search.caller
     if caller is None:
         raise RuntimeError("an Ask turn needs its caller: its call is billed to the account")
-    ctx = BudgetContext(caller.request_id, caller.account_id, caller.key_id, CALL_DEADLINE_S, turn_id, unit)
+    ctx = BudgetContext(caller.request_id, caller.account_id, caller.key_id, svc.limits.ask.whole_s, turn_id, unit)
     try:
         pack, gate, reply = await _call(
-            svc, svc.claude, trim_tail(pack, settings.floors), ctx, question=question, settings=settings, k=k
-        )
+            svc, svc.claude, trim_tail(pack, settings.floors), ctx, question=question, settings=settings, k=k,
+            clock=clock, ends_at=ends_at, events=events,
+        )  # fmt: skip
         cards = await _cards(svc, pack.ids)
     except psycopg.Error as exc:
         raise unavailable() from exc
-    gate.retract({parse_id(card.document_id, IdPrefix.DOCUMENT) for card in cards})
+    gate.retract(_ids(cards))
     refusal = ask_refusal(
         stop_reason=reply.stop_reason, sentinel=gate.sentinel, served=len(gate.served), dropped=gate.flagged,
         broken=reply.broken,

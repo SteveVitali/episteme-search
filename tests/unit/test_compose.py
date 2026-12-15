@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from es.api.__main__ import GRACE_S
 from tests.support.pins import REPO_ROOT, db_base_digest, db_base_image, from_images
 
 SERVICES = {"db", "migrate", "api", "worker", "extract", "proxy"}
@@ -76,6 +77,7 @@ def test_service_commands(name: str) -> None:
     # From M1.2a the api starts through es.api's entry, which reads --forwarded-allow-ips from config/edge.toml (one
     # source for the proxy trust setting); its uvicorn options are tested in tests/unit/test_client_ip.py.
     assert services["api"]["command"] == ["python", "-m", "es.api"]
+    assert services["api"]["stop_grace_period"] == f"{GRACE_S + 2}s"  # §9.5: uvicorn's grace, and time to settle
 
 
 @BOTH

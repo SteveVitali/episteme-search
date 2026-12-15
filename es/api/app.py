@@ -52,6 +52,7 @@ from es.api.registry import (
     registry_violations,
 )
 from es.api.services import SERVICES, ApiServices, production_services
+from es.api.sse import DONE, SSE_HEADERS, EventStream, EventStreamResponse, StreamHooks
 from es.api.strict import parse_request
 from es.api.versioning import VERSIONS, ApiVersion, check_policy, current_version, negotiate
 from es.clock import SYSTEM_CLOCK, Clock
@@ -77,9 +78,9 @@ from es.shell.idempotency import IDEMPOTENCY, REPLAYED_HEADER, Claim, Idempotenc
 from es.shell.keys import KeyStore, PgKeyStore
 from es.shell.leaks import LeakGuard, PgRevoker, Revoker
 from es.shell.limits import ApiRate, PerIpLayer, PerIpRefusal
-from es.shell.metering import METERING, Outcome, QuotaMeter, meter_state
+from es.shell.metering import METERING, Outcome, QuotaMeter, defer_to_stream_close, meter_state
 from es.shell.quota_header import HEADER as QUOTA_HEADER
-from es.shell.quota_header import episteme_quota
+from es.shell.quota_header import episteme_quota, snapshot_at_stream_open
 
 __all__ = [
     "API_POOL_MAX",
@@ -259,16 +260,35 @@ def validate(state: ApiState) -> Callable[[AdmissionContext], Any]:
     return check
 
 
+def _json(body: Any) -> bytes:
+    return json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
 def _render(state: ApiState, entry: EndpointEntry, payload: BaseModel) -> bytes:
     """The response body, or ``contract-violation`` if it fails its schema, envelope rules or a response check."""
     if entry.response_model is None:
         raise RuntimeError(f"{entry.ep_id} answers without a body")
+    return _checked(
+        state, entry, entry.response_model, payload,
+        lambda body: envelope_violations(entry.envelope, entry.carries_documents, body),
+    )  # fmt: skip
+
+
+def _render_event(state: ApiState, entry: EndpointEntry, event: str, payload: BaseModel) -> bytes:
+    """The data of one event of a stream, checked as a response body is; ``done`` is the response body."""
+    return _render(state, entry, payload) if event == DONE else _checked(state, entry, entry.events[event], payload)
+
+
+def _checked(
+    state: ApiState, entry: EndpointEntry, model: type[BaseModel], payload: BaseModel,
+    rules: Callable[[dict[str, Any]], list[str]] = lambda _: [],
+) -> bytes:  # fmt: skip
     try:
         sent = payload.model_dump(mode="json")
-        body = entry.response_model.model_validate(sent).model_dump(mode="json")
+        body = model.model_validate(sent).model_dump(mode="json")
         # Withheld, never trimmed (§1.7): a member the model would drop or a value it would coerce is a violation.
         violations = [] if body == sent else ["schema: the response model would trim or coerce the response"]
-        violations += envelope_violations(entry.envelope, entry.carries_documents, body)
+        violations += rules(body)
         for response_check in state.response_checks:
             violations.extend(response_check(entry, body))
     except ValidationError as exc:
@@ -276,7 +296,45 @@ def _render(state: ApiState, entry: EndpointEntry, payload: BaseModel) -> bytes:
     if violations:
         log.error("contract-violation on %s: %s", entry.ep_id, "; ".join(violations))
         raise ProblemError("contract-violation", "The response failed its own checks and was withheld.")
-    return json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return _json(body)
+
+
+def _as_problem(ctx: AdmissionContext, exc: Exception) -> ProblemError:
+    """§1.7's problem for a failure that reached the application's edge; only its class is logged."""
+    if isinstance(exc, ProblemError):
+        return exc
+    where = ctx.entry.ep_id if ctx.entry else "-"
+    if isinstance(exc, psycopg.OperationalError):  # the database is unavailable (a pool timeout included)
+        log.error("database unavailable on %s: %s", where, type(exc).__name__)
+        return ProblemError(
+            "service-unavailable", "The service is briefly unavailable.", retry_after=DB_UNAVAILABLE_RETRY_AFTER_S
+        )
+    log.error("internal error on %s: %s", where, type(exc).__name__)
+    return ProblemError("internal", "An unexpected error occurred.")
+
+
+def _problem_document(state: ApiState, ctx: AdmissionContext, problem: ProblemError) -> bytes:
+    version = (ctx.api_version or current_version(state.versions)).version
+    return _json(render_problem(
+        problem, instance=ctx.path, request_id=ctx.request_id, api_version=version, brand=state.brand
+    ))  # fmt: skip
+
+
+def _streamed(state: ApiState, entry: EndpointEntry, ctx: AdmissionContext, stream: EventStream) -> Response:
+    """A streamed answer (``es.api.sse``). ``Episteme-Quota`` is the one at its open (§1.13.3), and it settles and
+    completes its claim when it closes (§8.6, §1.8)."""
+    snapshot_at_stream_open(ctx)
+    claim = ctx.extras.get(IDEMPOTENCY)
+
+    def problem(exc: Exception) -> tuple[ProblemError, bytes]:
+        found = _as_problem(ctx, exc)
+        return found, _problem_document(state, ctx, found)
+
+    hooks = StreamHooks(
+        lambda event, payload: _render_event(state, entry, event, payload), problem, ctx.extras[SETTLE_AT_CLOSE]
+    )
+    record = claim.stream() if isinstance(claim, Claim) else None
+    return EventStreamResponse(stream, hooks, record, ctx.response_headers)
 
 
 def _endpoint(state: ApiState, entry: EndpointEntry) -> Callable[[Request], Any]:
@@ -290,20 +348,24 @@ def _endpoint(state: ApiState, entry: EndpointEntry) -> Callable[[Request], Any]
         if isinstance(claim, Claim):  # a creating route renders inside its transaction (Claim.complete_in)
             claim.render = lambda payload: (entry.success_status, _render(state, entry, payload))
         payload = await entry.handler(ctx)
-        if isinstance(claim, Claim) and claim.rendered is not None:
-            content = claim.rendered
-        else:
-            content = b"" if entry.response_model is None else _render(state, entry, payload)
-        if isinstance(claim, Claim) and not ctx.extras.get(DEFER_SETTLEMENT):  # a stream completes through its record
-            media = "application/json" if content else None
-            await claim.finish(entry.success_status, media, content, ctx.response_headers.get("Location"))
+        if isinstance(payload, EventStream):
+            defer_to_stream_close(ctx)
         if ctx.extras.get(DEFER_SETTLEMENT):  # a stream settles at its close, a disconnect included (§8.6)
 
             async def settle_at_close(status: int) -> None:
                 await state.chain.settle(ctx, status)
 
             ctx.extras[SETTLE_AT_CLOSE] = settle_at_close
-        else:  # JSON: settle after the handler, before the body is sent (§8.6)
+        if isinstance(payload, EventStream):
+            return _streamed(state, entry, ctx, payload)
+        if isinstance(claim, Claim) and claim.rendered is not None:
+            content = claim.rendered
+        else:
+            content = b"" if entry.response_model is None else _render(state, entry, payload)
+        if isinstance(claim, Claim):
+            media = "application/json" if content else None
+            await claim.finish(entry.success_status, media, content, ctx.response_headers.get("Location"))
+        if not ctx.extras.get(DEFER_SETTLEMENT):  # JSON: settle after the handler, before the body is sent (§8.6)
             await state.chain.settle(ctx, entry.success_status)
         return Response(
             content, status_code=entry.success_status, headers=ctx.response_headers,
@@ -333,7 +395,7 @@ async def _replay(state: ApiState, ctx: AdmissionContext, stored: StoredResponse
             for frame in frames:
                 yield frame.encode()
 
-        return StreamingResponse(events(), stored.status, headers, media_type=stored.content_type)
+        return StreamingResponse(events(), stored.status, {**headers, **SSE_HEADERS})
     body = stored.body or b""
     if stored.content_type == PROBLEM_MEDIA_TYPE and body:
         problem = json.loads(body)
@@ -412,18 +474,10 @@ class ApiMiddleware:
                 return {"type": "http.request", "body": body, "more_body": False}
 
             await self.app(scope, replay, send_with_headers)
-        except ProblemError as problem:
-            await self._problem(ctx, problem, sent, send_with_headers)
         except _ClientGone:
             log.info("client disconnected before its body arrived")
-        except psycopg.OperationalError as exc:  # the database is unavailable (a pool timeout included): §1.7
-            log.error("database unavailable on %s: %s", ctx.entry.ep_id if ctx.entry else "-", type(exc).__name__)
-            unavailable = ProblemError("service-unavailable", "The service is briefly unavailable.",
-                                   retry_after=DB_UNAVAILABLE_RETRY_AFTER_S)  # fmt: skip
-            await self._problem(ctx, unavailable, sent, send_with_headers)
-        except Exception as exc:  # every other unexpected failure is the `internal` problem
-            log.error("internal error on %s: %s", ctx.entry.ep_id if ctx.entry else "-", type(exc).__name__)
-            await self._problem(ctx, ProblemError("internal", "An unexpected error occurred."), sent, send_with_headers)
+        except Exception as exc:
+            await self._problem(ctx, _as_problem(ctx, exc), sent, send_with_headers)
         finally:
             self._finish_per_ip(ctx, sent["status"])
             self._log(ctx, ctx.entry.path if ctx.entry else "-", sent["status"], started)
@@ -516,11 +570,7 @@ class ApiMiddleware:
             return
         if ctx.entry is not None and not ctx.extras.get(SETTLED) and not PerIpLayer.refused(ctx):
             await self.state.chain.settle(ctx, problem.status)
-        version = (ctx.api_version or current_version(self.state.versions)).version
-        body = render_problem(
-            problem, instance=ctx.path, request_id=ctx.request_id, api_version=version, brand=self.state.brand
-        )
-        content = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        content = _problem_document(self.state, ctx, problem)
         claim = ctx.extras.get(IDEMPOTENCY)
         if isinstance(claim, Claim):  # 400, 404 and 422 are stored; any other status releases the claim (§1.8)
             await claim.finish(problem.status, PROBLEM_MEDIA_TYPE, content, None)

@@ -23,6 +23,7 @@ __all__ = [
     "LOW_CONFIDENCE",
     "NORMATIVE",
     "NO_CONTEXT",
+    "RETRY_AFTER_S",
     "TRUNCATED",
     "Refusal",
     "ask_refusal",

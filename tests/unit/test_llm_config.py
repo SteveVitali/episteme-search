@@ -37,7 +37,7 @@ def changed(data: dict[str, Any], table: str, **values: Any) -> dict[str, Any]:
 
 def test_the_shipped_settings_are_the_specs() -> None:
     settings = load_llm()
-    assert settings.model == "claude-opus-5-5"
+    assert settings.model == "claude-opus-5-5" and settings.claude_slots == 6
     assert {r: (s.effort, s.max_tokens) for r, s in settings.routes.items()} == {
         "ask": ("low", 3_000), "summary": ("low", 1_500),
     }  # fmt: skip
@@ -57,6 +57,10 @@ def test_the_shipped_claude_row_is_the_specs() -> None:
         ("llm", {"fallback_models": "default"}),
         ("llm", {"model": " "}),
         ("llm", {"model": ...}),
+        ("llm", {"claude_slots": ...}),
+        ("llm", {"claude_slots": 0}),
+        ("llm", {"claude_slots": 7}),  # §6.7's slots are six rows
+        ("llm", {"claude_slots": True}),
         ("ask", {"effort": ...}),  # the effort is always explicit
         ("ask", {"effort": "default"}),
         ("ask", {"min_rerank_score": ...}),
