@@ -43,6 +43,7 @@ __all__ = [
     "fit",
     "input_cap",
     "read_documents",
+    "route_input_cap",
 ]
 
 ASK_INPUT_CAP = 9_000  # §6.2
@@ -178,8 +179,12 @@ def build(
     )  # fmt: skip
 
 
+def route_input_cap(route: Route, prompt: SystemPrompt) -> int:
+    return ASK_INPUT_CAP if route == "ask" else prompt.tokens + SUMMARY_INPUT_ROOM
+
+
 def input_cap(request: ClaudeRequest) -> int:
-    return ASK_INPUT_CAP if request.route == "ask" else request.prompt.tokens + SUMMARY_INPUT_ROOM
+    return route_input_cap(request.route, request.prompt)
 
 
 def byte_bound(request: ClaudeRequest) -> int:

@@ -1,8 +1,9 @@
 """What the Claude tests share (M3.3): the client on FakeClaude over a test database, seeded budgets, synthetic
 documents.
 
-The ``llm_*`` caps are M3.4's, so each test seeds the caps it needs (the contract's "Missing budget rows"). Synthetic
-text only (I-6)."""
+``seed_budgets`` writes the caps a test needs and ``budget_config`` is the configuration that names the same month caps:
+a stored month cap that differs from its configuration is a cap change, applied at once (M3.4). Synthetic text only
+(I-6)."""
 
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from uuid import UUID
 from es.config.llm import load_llm
 from es.llm.builder import ClaudeRequest, DocumentBlock, FittedRequest, build, fit
 from es.llm.client import BudgetContext, Claude
+from es.search.budget import BudgetConfig
 from tests.db.jobs import connect
 from tests.fakes.claude import FakeClaude
 from tests.support.search import DsnConnections, as_api
@@ -25,6 +27,7 @@ __all__ = [
     "ask",
     "away_from_midnight",
     "block",
+    "budget_config",
     "budget_rows",
     "context",
     "fitted",
@@ -59,9 +62,16 @@ def context(**changes: Any) -> BudgetContext:
     return replace(BudgetContext(UUID(int=901), UUID(int=902), UUID(int=903), 30.0, UUID(int=904)), **changes)
 
 
-def open_claude(dsn: str, fake: FakeClaude) -> Claude:
-    """The product's ``Claude`` on ``fake``, its spend written as ``es_api``."""
-    return Claude(DsnConnections(as_api(dsn)).connection, fake.sdk)
+def budget_config(caps: Mapping[str, int] | None = None) -> BudgetConfig:
+    """The shipped budgets with the month caps that ``seed_budgets(caps)`` stores."""
+    months = {"llm_month": PLENTY, "variable_month": PLENTY, **(caps or {})}
+    return replace(BudgetConfig.from_quotas(), llm_month=months["llm_month"], variable_month=months["variable_month"])
+
+
+def open_claude(dsn: str, fake: FakeClaude, caps: Mapping[str, int] | None = None) -> Claude:
+    """The product's ``Claude`` on ``fake``, its spend written as ``es_api``, on the budgets ``seed_budgets(caps)``
+    stores."""
+    return Claude(DsnConnections(as_api(dsn)).connection, fake.sdk, budgets=budget_config(caps))
 
 
 async def send(claude: Claude, request: FittedRequest | None = None, **changes: Any) -> list[Any]:

@@ -11,7 +11,9 @@ reservation however it ends. Nothing here waits for a deadline, retries or reads
   otherwise take a base URL from the environment and log request bodies at DEBUG, so the base URL is explicit, its
   tracing is off and the three loggers it writes to are held at WARNING: prompts are never logged (§6.11).
 - **Errors.** A ``ClaudeCallError`` carries a code, a status and the provider's ``retry-after``, never provider text.
-  The vendor's two spend refusals become ``llm-budget-exhausted`` and set ``llm_vendor_block``, after one call."""
+  The vendor's two spend refusals become ``llm-budget-exhausted`` and set ``llm_vendor_block``, after one call.
+- **No call while suspended.** The reservation refuses a Messages call; ``count_tokens`` reserves nothing, so it asks
+  the feature state (``es.llm.suspension``) first. Nothing reaches the vendor while the budget is spent or blocked."""
 
 from __future__ import annotations
 
@@ -35,7 +37,8 @@ from es.config.settings import Settings
 from es.llm import spend
 from es.llm.builder import ClaudeRequest, CountRequest, FittedRequest, TokenCounter, input_cap
 from es.llm.rights import DocumentRight, PromptRights, attributed
-from es.search.budget import new_call_id
+from es.llm.suspension import BudgetSuspension, LlmSuspension, refuse_if_suspended
+from es.search.budget import BudgetConfig, new_call_id
 from es.vendors.client import VendorSpec, vendor_key
 from es.vendors.pinned import HostNotPinnedError, HostPin, pinned_async_client_v2
 
@@ -156,13 +159,16 @@ class Claude:
 
     def __init__(
         self, connect: Connect, sdk: Callable[[], AsyncAnthropic], *, prices: Prices | None = None,
-        clock: Clock = SYSTEM_CLOCK,
+        budgets: BudgetConfig | None = None, clock: Clock = SYSTEM_CLOCK,
     ) -> None:  # fmt: skip
         self._connect = connect
         self._build_sdk = sdk
         self._sdk: AsyncAnthropic | None = None
         self._prices = prices or load_prices()
+        self._budgets = budgets or BudgetConfig.from_quotas()
         self._clock = clock
+        # EP-15 and the routes read this state, so it is the one that this client's reservations follow.
+        self.suspension: LlmSuspension = BudgetSuspension(connect, self._budgets, prices=self._prices, clock=clock)
         self._settling: set[asyncio.Task[Any]] = set()
 
     @overload
@@ -187,6 +193,8 @@ class Claude:
         rights = attributed(prompt_rights, [d.document_id for d in inner.documents])
         if inner.route != route:
             raise ProblemError("contract-violation", "The model call was withheld: it names another route.")
+        if isinstance(request, CountRequest):
+            await refuse_if_suspended(self.suspension, route, self._clock)
         if self._sdk is None:
             self._sdk = self._build_sdk()
         if isinstance(request, CountRequest):
@@ -272,7 +280,7 @@ class Claude:
             await unit.take()
         try:
             async with self._connect() as conn:
-                await spend.reserve(conn, call, amount)
+                await spend.reserve(conn, call, amount, self._budgets)
         except BaseException as exc:
             refused = isinstance(exc, spend.BudgetRefusedError)
             await self._to_end(self._undo(None if refused else call.call_id, unit))

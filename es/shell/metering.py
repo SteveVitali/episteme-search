@@ -27,7 +27,7 @@ and the rebuild agree.
 
 **One unit inside a handler** (``AccountUnit``, REQ-A3-14): a route that calls Claude takes its unit before the spend
 reservation and gives it back when the reservation is refused. ``refund`` drops the charge from the request, so step 13
-neither refunds it again nor names it in the usage event.
+neither refunds it again nor names it in the usage event. Ask's order of checks is ``es.shell.generation``'s.
 
 **The rebuild** (``rebuild``) is §3.9.1's query; ``quota_check`` (03:30 UTC) compares the closed day's counters with it
 and alerts on any negative drift or a total positive drift above ``config/metering.toml``'s bound, rewriting nothing;
@@ -109,6 +109,8 @@ u AS (INSERT INTO quota_counters (account_id, quota, window_start, used)
       ON CONFLICT (account_id, quota, window_start) DO UPDATE SET used = quota_counters.used + 1
       WHERE quota_counters.used < %(limit)s RETURNING used)
 SELECT c.called_at, c.day, (SELECT used FROM u) FROM c"""
+USED_SQL = """SELECT used FROM quota_counters
+WHERE account_id = %(account)s AND quota = %(quota)s AND window_start = %(day)s"""
 CLOCK_SQL = "SELECT now(), date_trunc('day', now(), 'UTC')"
 # §3.9.1's refund, verbatim but for the placeholders' spelling: it names the window_start that was charged.
 REFUND_SQL = """UPDATE quota_counters SET used = used - 1
@@ -282,6 +284,22 @@ class QuotaMeter:
         assert state.window_start is not None  # noqa: S101 -- set by the upsert's clock reading
         state.charges.append(Charge(name, state.window_start))
 
+    async def precheck(self, ctx: AdmissionContext, quota: Quota | str) -> None:
+        """Part 06 §6.10's precheck, ``used < limit``: refuse as ``charge`` would, and take nothing. The quota counts as
+        touched, so ``Episteme-Quota`` names it with the units left (§8.7)."""
+        name = Quota(quota).value
+        state = meter_state(ctx)
+        if state is None:
+            raise RuntimeError("a quota precheck before step 5 resolved the key")
+        await self._read_clock(state)
+        async with self.connect() as conn:
+            params = {"account": state.account_id, "quota": name, "day": state.window_start}
+            row = await (await conn.execute(USED_SQL, params)).fetchone()
+        used, limit = 0 if row is None else int(row[0]), max(0, state.plan.integer(name))
+        state.used[name] = min(used, limit)
+        if used >= limit:
+            raise _refused(name, state)
+
     async def daily_quota(self, ctx: AdmissionContext) -> None:
         """Step 11: the variant's daily quota (an unmetered variant charges nothing)."""
         if ctx.entry is None:
@@ -373,7 +391,8 @@ def _keeps(chosen: Outcome, charge: Charge) -> bool:
 @dataclass
 class AccountUnit:
     """One unit of ``quota`` for this request (``es.llm.client.AccountUnit``'s shape). ``take`` refuses with 429
-    ``quota-exceeded`` as step 11 does."""
+    ``quota-exceeded`` as step 11 does; while the unit is held, another ``take`` takes no second one (a summary's route
+    takes it before ``call_claude`` does, §6.8)."""
 
     metering: QuotaMeter
     ctx: AdmissionContext
@@ -381,6 +400,8 @@ class AccountUnit:
     taken: Charge | None = None
 
     async def take(self) -> None:
+        if self.taken is not None:
+            return
         state = meter_state(self.ctx)
         await self.metering.charge(self.ctx, self.quota)
         assert state is not None  # noqa: S101 -- charge raised otherwise
