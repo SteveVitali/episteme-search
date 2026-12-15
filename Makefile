@@ -15,6 +15,8 @@ COMPOSE := docker compose -f compose.yaml
 UP_SERVICES ?= db worker extract
 # The Postgres layer's server (spec §11.4.2): the db base image that docker/db/Dockerfile pins, read from that file,
 # with durability off and the superuser named es_owner (Part 03 §3.2.3), on loopback. `make testdb-down` stops it.
+# pg_stat_statements is one store for every clone: at its default 5,000 entries it fills and evicts, which lowers the
+# counts some tests read while other workers add entries (ADR-050).
 ES_TEST_DB_PORT ?= 55433
 TESTDB := es-testdb-$(ES_TEST_DB_PORT)
 ES_TEST_DSN ?= postgresql://es_owner@127.0.0.1:$(ES_TEST_DB_PORT)/postgres
@@ -81,7 +83,7 @@ testdb:
 	  docker run --detach --rm --name $(TESTDB) --shm-size 256m --publish 127.0.0.1:$(ES_TEST_DB_PORT):5432 \
 	    --env POSTGRES_USER=es_owner --env POSTGRES_HOST_AUTH_METHOD=trust "$$image" \
 	    postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off \
-	    -c shared_preload_libraries=pg_stat_statements >/dev/null; \
+	    -c shared_preload_libraries=pg_stat_statements -c pg_stat_statements.max=100000 >/dev/null; \
 	elif [ "$$(docker inspect --format '{{.Config.Image}}' $(TESTDB))" != "$$image" ]; then \
 	  echo "testdb: $(TESTDB) runs $$(docker inspect --format '{{.Config.Image}}' $(TESTDB)), not the pin $$image;" \
 	    "run make testdb-down (or set ES_TEST_DB_PORT)" >&2; \
@@ -94,15 +96,27 @@ testdb:
 testdb-down:
 	docker stop $(TESTDB) >/dev/null 2>&1 || true
 
+# The workers of `make pytest` and `make contract` (§11.4.2: pytest-xdist, one template per worker), a fixed number
+# measured on the runner (ADR-050's table). PYTEST_WORKERS=0 runs serially. A crashed worker ends the run. Not in
+# pyproject.toml's addopts: the other selections are serial. In `pytest` a file stays on one worker and files start in
+# collection order; in `contract` an idle worker takes tests from a busy one, as one file is two fifths of the suite.
+PYTEST_WORKERS ?= 4
+PYTEST_PARALLEL := -n $(PYTEST_WORKERS) --max-worker-restart=0
+PYTEST_ANNOUNCE = @echo "pytest: $(PYTEST_WORKERS) worker(s) on $$(nproc 2>/dev/null || sysctl -n hw.ncpu) CPU(s)"
+# Workers must not write inside the tree while a test reads every file of it (tests/unit/test_compose.py).
+pytest contract: export HYPOTHESIS_STORAGE_DIRECTORY ?= $(or $(TMPDIR),/tmp)/es-hypothesis
+
 # The default selection less the contract and canary suites, which run as their own steps (`contract`, `canary`).
 pytest:
-	$(RUN) pytest --ignore=tests/contract --ignore=tests/canary
+	$(PYTEST_ANNOUNCE)
+	$(RUN) pytest $(PYTEST_PARALLEL) --dist loadfile --no-loadscope-reorder --ignore=tests/contract --ignore=tests/canary
 
 # The contract suite of §11.5.1 (tests/contract/) and the wire-shape snapshot checks (REQ-B1-07). WIRE_BASE is the
 # commit the change is compared with (CI passes the pull request's base); unset, the history leg is skipped.
 WIRE_BASE ?=
 contract:
-	$(RUN) pytest tests/contract
+	$(PYTEST_ANNOUNCE)
+	$(RUN) pytest $(PYTEST_PARALLEL) --dist worksteal tests/contract
 	$(RUN) python -m tests.contract.shapes check --base "$(WIRE_BASE)"
 
 # The canary suite of §11.5.2 (tests/canary/): the matrix over every surface, with the blurb switch off and on, and the

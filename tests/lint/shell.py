@@ -16,7 +16,7 @@ import ast
 import re
 from pathlib import Path
 
-from tests.lint.harness import Violation, _parse, _rel, _string_literals, iter_python_files
+from tests.lint.harness import Violation, _parse, _rel, _string_literals, iter_python_files, nodes
 
 __all__ = ["check_forwarding_headers", "check_secret_env", "check_secret_reader"]
 
@@ -45,7 +45,7 @@ def _product(root: Path) -> list[tuple[str, ast.Module | None, Violation | None]
 def _literal_strings(tree: ast.Module) -> list[tuple[int, str]]:
     """String and bytes constants, docstrings excepted."""
     found = list(_string_literals(tree))
-    found += [(n.lineno, n.value.decode("latin-1")) for n in ast.walk(tree) if isinstance(n, ast.Constant)
+    found += [(n.lineno, n.value.decode("latin-1")) for n in nodes(tree) if isinstance(n, ast.Constant)
               and isinstance(n.value, bytes)]  # fmt: skip
     return found
 
@@ -62,7 +62,7 @@ def check_forwarding_headers(root: Path) -> list[Violation]:
             if value.strip().lower() in FORWARDING_HEADERS:
                 message = f"names the header {value!r}; only {CLIENT_IP_MODULE} finds the client"
                 found.append(Violation(rel, line, "forwarding-headers", message))
-        for node in ast.walk(tree):
+        for node in nodes(tree):
             client_key = (
                 isinstance(node, ast.Subscript)
                 and isinstance(node.slice, ast.Constant)
@@ -131,7 +131,7 @@ def check_secret_env(root: Path) -> list[Violation]:
             found.append(error)
             continue
         assert tree is not None
-        for node in ast.walk(tree):
+        for node in nodes(tree):
             name = _env_name(node)
             if name is not None and _SECRET_NAME.search(name):
                 message = f"reads {name!r} from the environment; secrets are files ({SECRETS_MODULE})"

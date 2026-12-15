@@ -13,6 +13,7 @@ from __future__ import annotations
 import ast
 import subprocess
 from collections.abc import Callable, Iterable, Iterator
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -65,17 +66,49 @@ def _rel(root: Path, path: Path) -> str:
     return path.relative_to(root).as_posix()
 
 
-def _parse(root: Path, path: Path) -> tuple[ast.Module | None, Violation | None]:
+type _Parsed = tuple[ast.Module | None, Violation | None]
+
+
+class _Trees:
+    """One ``run``'s syntax trees and their nodes: some thirty rules read the same files, and walking a tree costs more
+    than parsing it (ADR-050). No rule changes a tree. Outside a ``run`` nothing is kept."""
+
+    def __init__(self) -> None:
+        self.parsed: dict[Path, _Parsed] = {}
+        self.nodes: dict[ast.AST, tuple[ast.AST, ...]] = {}
+
+
+_TREES: ContextVar[_Trees | None] = ContextVar("_TREES", default=None)
+
+
+def _parse(root: Path, path: Path) -> _Parsed:
+    trees = _TREES.get()
+    if trees is not None and path in trees.parsed:
+        return trees.parsed[path]
+    parsed: _Parsed
     try:
-        return ast.parse(path.read_text(encoding="utf-8"), filename=str(path)), None
+        parsed = ast.parse(path.read_text(encoding="utf-8"), filename=str(path)), None
     except SyntaxError as exc:
-        return None, Violation(_rel(root, path), exc.lineno or 0, "parse", f"cannot parse: {exc.msg}")
+        parsed = None, Violation(_rel(root, path), exc.lineno or 0, "parse", f"cannot parse: {exc.msg}")
+    if trees is not None:
+        trees.parsed[path] = parsed
+    return parsed
+
+
+def nodes(tree: ast.AST) -> Iterable[ast.AST]:
+    """``ast.walk(tree)`` for a file's whole tree, walked once in a ``run``."""
+    trees = _TREES.get()
+    if trees is None:
+        return ast.walk(tree)
+    if tree not in trees.nodes:
+        trees.nodes[tree] = tuple(ast.walk(tree))
+    return trees.nodes[tree]
 
 
 def imported_modules(tree: ast.AST) -> Iterator[tuple[int, str]]:
     """Every absolute module a file imports, with its line: ``import a.b``, ``from a import b`` (as ``a`` and
     ``a.b``), and ``importlib.import_module("a")`` / ``__import__("a")`` with a literal name."""
-    for node in ast.walk(tree):
+    for node in nodes(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 yield node.lineno, alias.name
@@ -238,7 +271,7 @@ def _qualify(node: ast.expr, aliases: dict[str, str]) -> tuple[str, str, bool] |
 
 def _import_aliases(tree: ast.Module, rel: str, found: list[Violation]) -> dict[str, str]:
     aliases: dict[str, str] = {}
-    for node in ast.walk(tree):
+    for node in nodes(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 if alias.asname:
@@ -281,7 +314,7 @@ def clock_violations(tree: ast.Module, rel: str) -> list[Violation]:
             )
         )
 
-    for node in ast.walk(tree):
+    for node in nodes(tree):
         if isinstance(node, ast.Attribute):
             names = _qualify(node, aliases)
             if names:
@@ -526,12 +559,12 @@ def _walk(root: Path) -> Iterator[Path]:
 def _string_literals(tree: ast.Module) -> Iterator[tuple[int, str]]:
     """String constants (f-string parts included), docstrings excepted: what code could open a file by."""
     docstrings: set[int] = set()
-    for node in ast.walk(tree):
+    for node in nodes(tree):
         if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef) and node.body:
             first = node.body[0]
             if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant):
                 docstrings.add(id(first.value))
-    for node in ast.walk(tree):
+    for node in nodes(tree):
         if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
             yield node.lineno, node.value
 
@@ -716,6 +749,10 @@ RULES: tuple[Rule, ...] = (
 
 def run(root: Path, rules: Iterable[Rule] = RULES) -> list[Violation]:
     found: list[Violation] = []
-    for rule in rules:
-        found.extend(rule.check(root))
+    token = _TREES.set(_Trees())
+    try:
+        for rule in rules:
+            found.extend(rule.check(root))
+    finally:
+        _TREES.reset(token)
     return sorted(set(found))

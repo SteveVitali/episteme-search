@@ -7,6 +7,8 @@ Every planted string is joined from pieces, so this file does not carry what the
 from __future__ import annotations
 
 import ast
+import hashlib
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -322,3 +324,85 @@ def test_ci_runs_it_before_the_scope_step_on_the_system_python() -> None:
     scope = next(i for i, s in enumerate(steps) if s.get("id") == "scope")
     lint = names.index("python3 tests/lint/public.py")
     assert lint < scope and "if" not in steps[lint]
+
+
+# ---- only candidate lines are checked, with the same findings (ADR-050) ------------------------------------------
+
+_SPLITS = [
+    ("the pri" + "or", "design"), ("the pri" + "or private", "spec" + "ification"), ("a sig" + "ned", "cap"),
+    ("two LI" + "VE", "cases"), ("CNN v" + ".", "Open" + "AI"), ("X V" + ".", "RO" + "SS"),
+]  # fmt: skip
+_SEPARATORS = ["\n", "\r", "\r\n", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"]
+_PLANTS = [*SECRETS.values(), *PRIVACY.values(), *CURRENT.values(), *LEGAL.values()]
+
+
+def _every_line(rel: str, text: str) -> list[public.Finding]:
+    """The rules on every line, as ``scan`` ran them before it chose lines."""
+    lines = text.splitlines()
+    pairs = zip(lines, [*lines[1:], ""], strict=True)
+    return sorted(
+        {
+            finding
+            for number, (line, following) in enumerate(pairs, 1)
+            for finding in [*public.check_line(rel, number, line), *public.check_break(rel, number, line, following)]
+        }
+    )
+
+
+def _corpus() -> str:
+    parts = [
+        f"{before}{plant}{after}" for plant in _PLANTS for before, after in (("", ""), ("x ", " y"), ("\u00e9 ", "."))
+    ]
+    parts += [p.upper() for p in _PLANTS] + [p.replace(" ", "\t") for p in _PLANTS]
+    # what ignoring case takes for an ASCII letter: long s, the dotted and dotless i, the Kelvin sign
+    parts += [p.replace("s", "\u017f").replace("i", "\u0131") for p in _PLANTS]
+    parts += [p.replace("i", "\u0130") for p in _PLANTS] + [
+        f"{NAME}\u212a",
+        f"\u212a {NAME}",
+        f"{NAME}9{NAME.upper()}b",
+    ]
+    text = "\n".join(parts)
+    for separator in _SEPARATORS:
+        for lead in ["", " ", "\t", ">", "|", "*", "#", "-", "> - "]:
+            text += "\nplain" + "".join(f"\n{a} {separator}{lead}{b}" for a, b in _SPLITS)
+        text += separator + separator.join(_PLANTS) + separator
+    return text
+
+
+@pytest.mark.parametrize("rel", ["es/x.py", "docs/design/x.md", "docs/build/LEDGER.md"])
+def test_the_scan_finds_what_checking_every_line_finds(tmp_path: Path, rel: str) -> None:
+    text = _corpus()
+    path = tmp_path / rel
+    path.parent.mkdir(parents=True)
+    path.write_bytes(text.encode())
+    expected = _every_line(rel, text)
+    planted = {"secret", "email", "user-dir", "home-path", "private-repo", "private-link"}
+    if not rel.startswith("docs/build/"):
+        planted |= {"name-token", "earlier-design", "legal-posture"} | ({"domain"} if rel.startswith("es/") else set())
+    assert {f.rule for f in expected} == planted
+    assert public.scan(tmp_path, allowlist=tmp_path / "none.toml") == expected
+
+
+@pytest.mark.parametrize("plant", [*_PLANTS, *(f"{a}\n{b}" for a, b in _SPLITS)])
+def test_each_plant_alone_gives_its_line_as_a_candidate(plant: str) -> None:
+    """Alone, so that no other rule's literal on the line stands in for a missing one."""
+    assert public.candidate_lines("es/x.py", plant, plant.splitlines()) == [1]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["kiwi", "KIWI", "\u212aiwi", "theKiwiBird", "a9kiwi7", "x_kiwi\u00e9", "lot2049b", "B2049", "kiwis", "kiw\u0130"],
+)
+def test_the_distinct_tokens_of_a_text_are_those_of_its_lines(monkeypatch: pytest.MonkeyPatch, text: str) -> None:
+    monkeypatch.setattr(public, "TOKEN_HASHES", {hashlib.sha256(t).hexdigest() for t in (b"kiwi", b"2049")})
+    found = {t for t in public._tokens(text) if t in {"kiwi", "2049"}}
+    assert public.named_tokens(text) == found
+    assert bool(found) is bool(public.candidate_lines("README.md", text, [text]))
+
+
+def test_a_lowered_text_keeps_its_length_and_every_letter_that_ignoring_case_matches() -> None:
+    characters = [chr(c) for c in range(sys.maxunicode + 1) if not 0xD800 <= c <= 0xDFFF]
+    assert all(len(public.lowered(c)) == 1 for c in characters)
+    for letter in "abcdefghijklmnopqrstuvwxyz":
+        matching = re.findall(f"(?i){letter}", "".join(characters))
+        assert {public.lowered(c) for c in matching} == {letter}

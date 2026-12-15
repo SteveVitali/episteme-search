@@ -299,6 +299,7 @@ def test_the_load_takes_the_rights_lock_exclusively_before_anything_else(
                     waiting = await (
                         await watcher.execute(
                             "SELECT pid FROM pg_locks WHERE locktype = 'advisory' AND NOT granted "
+                            "AND database = (SELECT oid FROM pg_database WHERE datname = current_database()) "
                             "AND mode = 'ExclusiveLock' AND ((classid::bigint << 32) | objid::bigint) = %s",
                             [RIGHTS_LOCK_KEY],
                         )

@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.support.loader import load_script
 from tests.support.pins import REPO_ROOT
 
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
@@ -141,6 +142,17 @@ def test_ci_docs_only_change_skips_every_work_step() -> None:
         assert step.get("if") == "steps.scope.outputs.docs_only != 'true'", step
     # A job-level condition would leave the required check "skipped"; step conditions let it report success.
     assert "if" not in load("ci.yml")["jobs"]["test"]
+
+
+def test_the_test_job_s_frame() -> None:
+    """One job, stopped at 15 minutes, the public-safety lint before the docs-only classification, and the step name
+    ``ops/ci/ci_median.py`` finds its sample by (§11.6; REQ-E1-09; M3.4c AC-8)."""
+    jobs = load("ci.yml")["jobs"]
+    assert list(jobs) == ["test"] and jobs["test"]["timeout-minutes"] == 15
+    runs = [s.get("run", "") for s in jobs["test"]["steps"] if "run" in s]
+    assert runs[0] == "python3 tests/lint/public.py" and "ops/ci/docs_only.py" in runs[1]
+    (pytest_step,) = [s for s in jobs["test"]["steps"] if s.get("run") == "make pytest"]
+    assert pytest_step["name"] == load_script("ops/ci/ci_median.py").WORK_STEP
 
 
 # ---- images.yml ----------------------------------------------------------------------------------------------------

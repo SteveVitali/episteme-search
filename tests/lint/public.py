@@ -36,6 +36,10 @@ Anything else is allowed only by a per-occurrence allowlist entry (``tests/lint/
 path, a rule, a regular expression the line must match and a one-line reason; no globs. An entry that no longer
 matches a finding is itself a finding (``stale-allowlist``), and so is one whose pattern matches more than one line
 (``broad-allowlist``); a pattern that matches an empty line is refused.
+
+The rules are ``check_line`` and ``check_break``. ``scan`` runs them only on a file's candidate lines: those that hold
+a literal some rule cannot match without, or a name token (``candidate_lines``; ADR-050). A test holds the result equal
+to running them on every line.
 """
 
 from __future__ import annotations
@@ -47,8 +51,10 @@ import re
 import subprocess
 import sys
 import tomllib
+from bisect import bisect_right
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from itertools import accumulate
 from pathlib import Path
 
 ALLOWLIST = Path("tests/lint/public_allowlist.toml")
@@ -252,6 +258,98 @@ def check_line(rel: str, number: int, line: str) -> Iterator[Finding]:
         yield Finding(rel, number, "domain", "the deployment domain outside config/brand.toml")
 
 
+# ---- the lines worth checking -------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class _Hint:
+    """Every match of a rule on a line holds one of ``literals``, and ``pattern`` matches that line."""
+
+    literals: tuple[str, ...]
+    pattern: re.Pattern[str]
+    lowered: bool = False  # the rule ignores case: look in ``lowered(text)``
+
+
+_PRIVACY_HINTS = (
+    _Hint(
+        (
+            "sk-", "AI" + "za", "pa" + "-", "gh" + "o_", "gh" + "p_", "gh" + "u_", "gh" + "s_", "gh" + "r_",
+            "github" + "_pat_", "xo" + "x", "AK" + "IA", "PRIVATE" + " KEY", "esk" + "_", "whsec" + "_",
+        ),
+        SECRET,
+    ),
+    _Hint(("@",), EMAIL),
+    _Hint(("/" + "Users/",), USER_DIR),
+    _Hint(("~" + "/",), HOME_PATH),
+    _Hint(("technical" + "-" + "interview",), PRIVATE_REPO, lowered=True),
+    _Hint(("claude." + "ai", "docs.google" + ".com", "drive.google" + ".com"), PRIVATE_LINK),
+)  # fmt: skip
+# A phrase starts with one of these words, then white space or the line's end (``check_break``: a word never crosses).
+_PHRASE_START = re.compile(r"(?i)\b(?:prior|signed|live|v\.)(?=\s|$)")
+_CURRENT_HINTS = (
+    _Hint(("prior", "signed", "live", "v."), _PHRASE_START, lowered=True),
+    _Hint(("coun" + "sel",), LEGAL_POSTURE, lowered=True),
+    _Hint(("episteme." + "live",), DOMAIN, lowered=True),
+)
+
+_DIGIT = b"0123456789"
+_LETTER = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+def _only(kept: bytes) -> bytes:
+    """A ``bytes.translate`` table that turns every byte outside ``kept`` into a space."""
+    return bytes(b if b in kept else 0x20 for b in range(256))
+
+
+_RUNS, _LETTERS, _DIGITS = _only(_LETTER + _DIGIT), _only(_LETTER), _only(_DIGIT)
+
+
+def lowered(text: str) -> str:
+    """``text`` in lower case, one character for one, with the three letters outside ASCII that ``re.IGNORECASE``
+    takes for an ASCII one and ``str.lower`` does not (dotted and dotless i, long s) replaced by it."""
+    if not text.isascii():
+        text = text.replace("\u0130", "i").replace("\u0131", "i").replace("\u017f", "s")
+    return text.lower()
+
+
+def named_tokens(text: str) -> set[str]:
+    """The tokens of ``text`` (``_tokens``) whose hash is listed. Each distinct run of letters and digits is cut up
+    once, and each distinct token is hashed once."""
+    if "\u0130" in text or "\u212a" in text:  # ``str.lower`` makes ASCII letters of these two
+        tokens = {t.encode() for t in _tokens(text)}
+    else:
+        runs = set(text.encode().translate(_RUNS).split())
+        pieces = b" ".join(runs)
+        letters = b" ".join(set(pieces.translate(_LETTERS).split())).decode()
+        tokens = {run.lower() for run in runs}
+        tokens.update(pieces.translate(_DIGITS).split(), (w.lower().encode() for w in CAMEL.findall(letters)))
+    return {t.decode() for t in tokens if hashlib.sha256(t).hexdigest() in TOKEN_HASHES}
+
+
+def _offsets(text: str, literal: str) -> Iterator[int]:
+    at = text.find(literal)
+    while at >= 0:
+        yield at
+        at = text.find(literal, at + 1)
+
+
+def candidate_lines(rel: str, text: str, lines: list[str]) -> list[int]:
+    """The numbers of the lines that ``check_line`` or ``check_break`` can have a finding for, in order."""
+    folded = lowered(text)
+    hits = [
+        (h.pattern, at) for h in _PRIVACY_HINTS for w in h.literals for at in _offsets(folded if h.lowered else text, w)
+    ]
+    found: set[int] = set()
+    if not is_build_record(rel):
+        hits += [(h.pattern, at) for h in _CURRENT_HINTS for w in h.literals for at in _offsets(folded, w)]
+        for token in named_tokens(text):
+            found.update(n for n, line in enumerate(lines, 1) if token in line.lower())
+    if hits:
+        starts = list(accumulate(map(len, text.splitlines(keepends=True)), initial=0))
+        found.update(n for pattern, at in hits if pattern.search(lines[(n := bisect_right(starts, at)) - 1]))
+    return sorted(found)
+
+
 def load_allowlist(path: Path) -> list[Allowed]:
     if not path.is_file():
         return []
@@ -283,7 +381,8 @@ def scan(root: Path, allowlist: Path | None = None, files: Iterable[str] | None 
         if text is None:
             continue
         lines = text.splitlines()
-        for number, line in enumerate(lines, 1):
+        for number in candidate_lines(rel, text, lines):
+            line = lines[number - 1]
             following = lines[number] if number < len(lines) else ""
             for finding in [*check_line(rel, number, line), *check_break(rel, number, line, following)]:
                 hits = [

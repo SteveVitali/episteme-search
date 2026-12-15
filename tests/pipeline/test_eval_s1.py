@@ -35,7 +35,7 @@ from es.worker import queue
 from tests.db.jobs import connect
 from tests.fakes.voyage import FakeVoyage
 from tests.lint.evaluation import TEXT_FIELDS
-from tests.support.database import Database, PgServer
+from tests.support.database import Database, PgServer, migration_lock
 from tests.support.fixture_server import FixtureServer
 from tests.support.pipeline import in_process_extract, load_fixture_registry, run, test_pipeline
 from tests.support.warcgen import FIXTURES, PIPELINE_FILES
@@ -47,10 +47,12 @@ OPT_OUT = "2026-01-05T00:00:00Z"  # synthetic: the test's stand-in for the opera
 
 
 @pytest.fixture
-def eval_dsn(pg_server: PgServer) -> Iterator[str]:
-    """A database name nothing has created yet; dropped after the test."""
+def eval_dsn(pg_server: PgServer, pg_template: str) -> Iterator[str]:
+    """A database name nothing has created yet; dropped after the test. ``s1.create`` migrates it, so the test holds the
+    migration lock (taken once ``pg_template`` is ready)."""
     name = f"es_eval_s1_{uuid.uuid4().hex[:12]}"
-    yield pg_server.dsn_for(name)
+    with migration_lock(pg_server):
+        yield pg_server.dsn_for(name)
     with pg_server.connect() as admin:
         admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
 
