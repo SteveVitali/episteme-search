@@ -2,9 +2,10 @@
 §11.6; REQ-E1-09; ADR-050).
 
 ``make pytest``, ``make contract`` and ``make canary`` split §11.4.3's default selection between them. ``check``
-collects each target's own pytest arguments (``make -n`` prints them) and compares their union with a **reference** that
-does not trust the configuration under check: every test pytest finds under ``tests`` with ``addopts`` emptied and its
-naming rules at their defaults, before any hook or option removes one, that carries neither of §11.4.3's two marks; and
+collects the arguments of each target's pytest commands (``make -n`` prints them) and compares their union with a
+**reference** that does not trust the configuration under check: every test pytest finds under ``tests`` with
+``addopts`` emptied and its naming rules at their defaults, before any hook or option removes one, that carries neither
+of §11.4.3's two marks; and
 every test file on disk outside ``OUTSIDE`` must contribute an id. ``tests/unit/test_selection.py`` runs it in the
 `test` job.
 
@@ -35,7 +36,7 @@ from pathlib import Path
 
 import pytest
 
-__all__ = ["TARGETS", "check", "collect", "compare", "outcomes", "target_args", "worker_options"]
+__all__ = ["TARGETS", "check", "collect", "compare", "outcomes", "target_commands", "worker_options"]
 
 TARGETS = ("pytest", "contract", "canary")
 MARKS = ("network", "image")  # what §11.4.3's default selection leaves out, on purpose not read from pyproject.toml
@@ -61,13 +62,13 @@ def make_output(root: Path, *args: str) -> str:
     return subprocess.run(["make", "-C", str(root), *args], capture_output=True, text=True, check=True, env=env).stdout
 
 
-def target_args(root: Path, target: str) -> list[str]:
-    """The arguments ``make <target>`` passes to pytest, variables expanded."""
-    printed = make_output(root, "-n", target)
+def target_commands(root: Path, target: str) -> list[list[str]]:
+    """The arguments of each pytest command of ``make <target>``, variables expanded."""
+    printed = make_output(root, "-n", target).replace("\\\n", " ")
     commands = [words for line in printed.splitlines() if "pytest" in (words := shlex.split(line))]
-    if len(commands) != 1:
-        raise SelectionError(f"make {target}: {len(commands)} pytest commands, not 1")
-    return commands[0][commands[0].index("pytest") + 1 :]
+    if not commands:
+        raise SelectionError(f"make {target}: no pytest command")
+    return [words[words.index("pytest") + 1 :] for words in commands]
 
 
 def _split(args: Sequence[str]) -> tuple[list[str], list[str]]:
@@ -161,7 +162,12 @@ def collect(root: Path, selections: Mapping[str, Sequence[str]], *, hash_seed: i
 
 
 def job_selections(root: Path) -> dict[str, list[str]]:
-    return {target: _split(target_args(root, target))[1] for target in TARGETS}
+    """The arguments of every pytest command of the three targets, named ``make pytest``, ``make pytest (2)``, …"""
+    return {
+        f"make {target}" + (f" ({n})" if n > 1 else ""): _split(args)[1]
+        for target in TARGETS
+        for n, args in enumerate(target_commands(root, target), 1)
+    }
 
 
 # ---- the check -------------------------------------------------------------------------------------------------------
@@ -178,14 +184,14 @@ def check(root: Path) -> list[str]:
     second = collect(root, selections, hash_seed=2)
     expected = first.pop(_REFERENCE)
     counts = Counter(i for ids in first.values() for i in ids)
-    problems = [f"make {t} runs nothing: {o}" for t in TARGETS for o in selections[t] if o in _RUNS_NOTHING]
+    problems = [f"{name} runs nothing: {o}" for name, args in selections.items() for o in args if o in _RUNS_NOTHING]
     if missing := [i for i in expected if i not in counts]:
         problems.append(f"in the default selection but in no target: {_shown(missing)}")
     if extra := sorted(set(counts) - set(expected)):
         problems.append(f"in a target but not in the default selection: {_shown(extra)}")
     if twice := sorted(i for i, n in counts.items() if n > 1):
         problems.append(f"collected more than once: {_shown(twice)}")
-    problems += [f"make {t}: the collection order depends on the hash seed" for t in TARGETS if first[t] != second[t]]
+    problems += [f"{n}: the collection order depends on the hash seed" for n in selections if first[n] != second[n]]
     files = {i.split("::", 1)[0] for i in expected}
     on_disk = (p.relative_to(root).as_posix() for p in sorted((root / "tests").rglob("test_*.py")))
     if silent := [f for f in on_disk if not f.startswith(OUTSIDE) and f not in files]:

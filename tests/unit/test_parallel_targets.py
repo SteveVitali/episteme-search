@@ -15,7 +15,8 @@ from tests.support.pins import REPO_ROOT
 
 
 def _options(target: str) -> list[str]:
-    return selection.worker_options(selection.target_args(REPO_ROOT, target))
+    """The worker options of the target's first pytest command."""
+    return selection.worker_options(selection.target_commands(REPO_ROOT, target)[0])
 
 
 def test_the_two_parallel_targets_use_one_fixed_worker_count() -> None:
@@ -23,6 +24,12 @@ def test_the_two_parallel_targets_use_one_fixed_worker_count() -> None:
     assert suite[:3] == contract[:3] == ["-n", suite[1], "--max-worker-restart=0"] and suite[1].isdigit()
     assert suite[3:] == ["--dist", "loadfile", "--no-loadscope-reorder"]  # tests/db/test_harness.py needs loadfile
     assert contract[3:] == ["--dist", "worksteal"]
+
+
+def test_the_poller_s_file_runs_on_no_worker() -> None:
+    """One of its tests reads a row written just after the state it waits for, so load makes it fail (ADR-050)."""
+    _, *alone = selection.target_commands(REPO_ROOT, "pytest")
+    assert alone == [["tests/pipeline/test_poller.py"]]
 
 
 def test_the_other_selections_stay_serial() -> None:

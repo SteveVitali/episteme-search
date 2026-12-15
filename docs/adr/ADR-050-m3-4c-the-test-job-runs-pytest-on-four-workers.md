@@ -40,29 +40,36 @@ and its timeout are unchanged, and `ci.yml` has no diff.
    starts the files with the most tests first, which leaves `test_synthetic_load.py` (7 tests, over a minute) to the end.
    `make contract` uses `--dist worksteal`: `test_endpoints.py` is about two fifths of that suite, so with `loadfile`
    three workers wait for one. No test there sweeps or creates a template, so nothing needs a file kept together.
-3. **One template per worker.** `template_name()` adds the worker's id. Without xdist the name is what it was.
-4. **Sweeps.** No sweep drops a template of the current digest, whichever worker owns it. Workers do not sweep. A
+3. **`tests/pipeline/test_poller.py` runs after the others, on no worker.** `make pytest` has a second pytest command for
+   it. `test_the_ccnews_list_job_runs_hourly_at_twenty_past_on_the_scheduler` waits until the job reads `succeeded`, then
+   stops the worker and reads `ingested_through`. The handler writes that row in a hook a moment after the state, so a
+   stop in between cancels the hook. The race is older than this ticket (OPEN FINDINGS, 2026-12-07). On the runner it
+   failed 4 of 250 times alone and 37 of 250 beside three workers running `tests/db` (run 49573645214). On its own the
+   file keeps the rate it had before this ticket. Ending the race takes a change to the test, which this ticket's gate
+   words do not allow.
+4. **One template per worker.** `template_name()` adds the worker's id. Without xdist the name is what it was.
+5. **Sweeps.** No sweep drops a template of the current digest, whichever worker owns it. Workers do not sweep. A
    serial session still does, and `make canary` ends every `make test`.
-5. **Migrations run one at a time on a server.** Migrations 0002 and 0003 run `ALTER ROLE es_api SET …`, which writes a
+6. **Migrations run one at a time on a server.** Migrations 0002 and 0003 run `ALTER ROLE es_api SET …`, which writes a
    cluster-wide row. Two databases doing it at once fail with `tuple concurrently updated`. Template builds already held
    `TEMPLATE_LOCK_KEY`. Every test that applies migration files now holds it too: the users of `empty_db`, and those of
    `eval_dsn`. Both take it after `pg_template`, so a process never waits for itself.
-6. **Two lock probes look at their own database.** `test_registry_load.py` and `test_outlet_flag.py` searched
+7. **Two lock probes look at their own database.** `test_registry_load.py` and `test_outlet_flag.py` searched
    `pg_locks` across the server. Each query gains one `database = …` predicate.
-7. **The statement store holds 100,000 entries.** `pg_stat_statements` is one store for all clones. A full parallel run
+8. **The statement store holds 100,000 entries.** `pg_stat_statements` is one store for all clones. A full parallel run
    left 39,779 entries, against a default of 5,000, and an eviction can lower a count between a test's two reads.
-8. **The report.** Workers hand their clone and drop times to the controller, which prints the pin header and one
+9. **The report.** Workers hand their clone and drop times to the controller, which prints the pin header and one
    summary. A process knows it is a worker from pytest's `config`, because child processes inherit the environment
    variable.
-9. **The scan checks candidate lines.** `check_line` and `check_break` are unchanged and remain the rules. `scan` runs
+10. **The scan checks candidate lines.** `check_line` and `check_break` are unchanged and remain the rules. `scan` runs
    them only on lines that hold a literal some rule cannot match without, or a listed name token. Each distinct token of
    a file is hashed once. Every file and every rule stays, and no allowlist entry was added. Over the whole tree with an
    empty allowlist the old and the new scan gave the same 95 findings, in 54.7 and 7.4 CPU seconds.
-10. **The lint harness parses each file once in a run** (`tests/lint/harness.py`). Some thirty rules read the same files,
+11. **The lint harness parses each file once in a run** (`tests/lint/harness.py`). Some thirty rules read the same files,
     and each parsed and walked them again. `run` now shares the trees between its rules and drops them when it returns.
     This goes past the contract's deliverable 5, which names `public.py`. It was taken because the `lints` step and
     `test_the_tree_is_clean` both run every rule, and it changes no rule.
-11. **The selection check** (`tests/support/selection.py`) proves that the three pytest steps still run the default
+12. **The selection check** (`tests/support/selection.py`) proves that the three pytest steps still run the default
     selection, each test once. Its reference does not trust the configuration it checks. `addopts` is emptied and the
     naming rules are set to pytest's defaults. It then takes every collected item that carries neither the `network`
     nor the `image` mark, before any hook removes one. §11.4.3's expression is applied to the items rather than passed
@@ -82,6 +89,7 @@ and its timeout are unchanged, and `ci.yml` has no diff.
 ## Consequences
 
 - A crashed worker fails the run and is not replaced. Nothing is retried.
+- The race in `test_poller.py` can still turn a run red, about once in 60 on these numbers.
 - `make testdb` reuses a running container whatever its options. A container started before this change keeps the small
   store until `make testdb-down`.
 - A test that applies migrations may wait for another worker's. Such tests now run one after another.
@@ -104,5 +112,6 @@ and its timeout are unchanged, and `ci.yml` has no diff.
 
 ## Revisit trigger
 
-The median passes 8 minutes again; the runner's CPU count changes; a test fails only in parallel; or
+The median passes 8 minutes again; the runner's CPU count changes; a test fails only in parallel; the race in
+`test_poller.py` is fixed in the test (the file then goes back to the workers); or
 `pg_stat_statements_info.dealloc` is above 0 after a full run.

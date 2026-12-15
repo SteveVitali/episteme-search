@@ -106,10 +106,17 @@ PYTEST_ANNOUNCE = @echo "pytest: $(PYTEST_WORKERS) worker(s) on $$(nproc 2>/dev/
 # Workers must not write inside the tree while a test reads every file of it (tests/unit/test_compose.py).
 pytest contract: export HYPOTHESIS_STORAGE_DIRECTORY ?= $(or $(TMPDIR),/tmp)/es-hypothesis
 
+# Files that run after the others and on no worker. test_poller.py reads a row that the worker's last hook writes, and
+# stops the worker as soon as the job reads `succeeded`, a moment earlier: beside busy workers it fails nine times as
+# often as alone (ADR-050).
+PYTEST_ALONE := tests/pipeline/test_poller.py
+
 # The default selection less the contract and canary suites, which run as their own steps (`contract`, `canary`).
 pytest:
 	$(PYTEST_ANNOUNCE)
-	$(RUN) pytest $(PYTEST_PARALLEL) --dist loadfile --no-loadscope-reorder --ignore=tests/contract --ignore=tests/canary
+	$(RUN) pytest $(PYTEST_PARALLEL) --dist loadfile --no-loadscope-reorder $(PYTEST_ALONE:%=--ignore=%) \
+	  --ignore=tests/contract --ignore=tests/canary
+	$(RUN) pytest $(PYTEST_ALONE)
 
 # The contract suite of §11.5.1 (tests/contract/) and the wire-shape snapshot checks (REQ-B1-07). WIRE_BASE is the
 # commit the change is compared with (CI passes the pull request's base); unset, the history leg is skipped.

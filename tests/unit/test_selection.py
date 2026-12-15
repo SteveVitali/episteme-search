@@ -46,6 +46,7 @@ TREE = {
     "pyproject.toml": CONFIG,
     "tests/unit/test_a.py": UNIT_TESTS,
     "tests/unit/test_b.py": "def test_three(): pass\n",
+    "tests/pipeline/test_poller.py": "def test_alone(): pass\n",  # the Makefile runs it by name
     "tests/contract/test_c.py": "def test_four(): pass\n",
     "tests/canary/conftest.py": REPORTING_CONFTEST,
     "tests/canary/test_d.py": "def test_five(): pass\n\ndef test_six(): pass\n",
@@ -102,6 +103,10 @@ _SET = '@pytest.mark.parametrize("x", {"a", "b", "c", "d", "e", "f", "g", "h"})\
         ({"tests/unit/conftest.py": DROPPING_CONFTEST}, "in no target: tests/unit/test_a.py::test_two"),
         (_makefile("pytest", "--collect-only"), "make pytest runs nothing: --collect-only"),
         (
+            {"Makefile": TREE["Makefile"].replace("pytest $(PYTEST_ALONE)\n", "pytest $(PYTEST_ALONE) -k other\n")},
+            "in no target: tests/pipeline/test_poller.py::test_alone",
+        ),
+        (
             {"tests/unit/test_s.py": f"import pytest\n\n{_SET}def test_x(x): pass\n"},
             "make pytest: the collection order",
         ),
@@ -117,6 +122,7 @@ _SET = '@pytest.mark.parametrize("x", {"a", "b", "c", "d", "e", "f", "g", "h"})\
         "naming rule",
         "hook",
         "--collect-only",
+        "a file that runs alone",
         "hash order",
     ],
 )
@@ -139,7 +145,7 @@ def test_compare_names_each_id_missing_or_added_between_two_trees(tmp_path: Path
     (root / "tests/contract/test_c.py").write_text("def test_renamed(): pass\n", encoding="utf-8")
     missing, added = ["tests/contract/test_c.py::test_four"], ["tests/contract/test_c.py::test_renamed"]
     before, *differences = selection.compare(root, "HEAD")
-    assert len(before) == 6 and differences == [missing, added]
+    assert len(before) == 7 and differences == [missing, added]
     subprocess.run([*git, "commit", "-q", "-a", "-m", "head"], check=True)
     assert selection.compare(root, "HEAD~1", "HEAD")[1:] == (missing, added)
     assert selection.compare(root, "HEAD")[1:] == ([], [])
