@@ -23,7 +23,10 @@ import uvicorn
 from es.llm import ask as ask_module
 from es.llm.ask import FIRST_SENTENCE_MS, FIRST_SENTENCE_TURNS, TEXT_TO_SENTENCE_MS
 from es.obs.metrics import METRICS
+from es.search.ask import retrieve_for_ask
+from es.search.query_embedding import RetrievalUnavailableError
 from tests.db.search_rows import remove
+from tests.db.test_ask_turn import voyage_calls
 from tests.db.test_metering import age_counter, counters, events
 from tests.db.test_usage_quota_headers import quota
 from tests.fakes.claude import Reply, broken, failure, in_pieces, message, paced, recorded
@@ -384,6 +387,36 @@ def test_a_client_that_leaves_before_the_call_is_charged_a_search(
     seen = run(world.stream(leave_when=lambda seen: "turn" in seen.names))
     assert seen.names == ["turn"] and seen.returned_at < 2
     assert settled_as(world) == NO_CALL and world.claude.calls == []
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_a_retrieval_cut_by_its_client_still_meters_what_it_called(
+    world: AskWorld, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, fails: bool
+) -> None:
+    """Voyage bills a call whether or not anybody waits for it (Part 05 §5.1.3 step 11), so the retrieval goes on to
+    its end; an error it then ends with is logged by its class alone."""
+    gone = asyncio.Event()
+
+    async def slow(*args: Any) -> Any:
+        found = await retrieve_for_ask(*args)
+        await gone.wait()
+        if fails:
+            raise RetrievalUnavailableError("synthetic", calls=found.calls)
+        return found
+
+    monkeypatch.setattr(ask_module, "retrieve_for_ask", slow)
+
+    async def body() -> None:
+        seen = await world.stream(leave_when=lambda seen: "turn" in seen.names)
+        assert seen.names == ["turn"] and voyage_calls(world.db) == []
+        gone.set()
+        await world.app.state.es.services.aclose()
+
+    run(body())
+    assert voyage_calls(world.db) == ["embed_query", "rerank", "rerank"]  # a short walk searches twice
+    assert world.claude.calls == [] and settled_as(world) == NO_CALL
+    assert ("work of a cancelled request failed: ProblemError" in caplog.text) is fails
+    assert "synthetic" not in caplog.text
 
 
 def test_a_client_gone_before_the_first_event_leaves_nothing_behind(world: AskWorld) -> None:

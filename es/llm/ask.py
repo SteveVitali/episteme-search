@@ -262,7 +262,8 @@ async def _turn(
     ends_at: float, events: TurnEvents | None,
 ) -> AskTurn:  # fmt: skip
     settings, turn_id = load_llm(), clock.turn_id
-    candidates = await _retrieve(svc, search, max_documents)
+    # It ends by its own limits, which are short: a turn cut meanwhile leaves no Voyage call unrecorded.
+    candidates = await svc.closing.run(_retrieve(svc, search, max_documents))
     try:
         documents, k = await _read(svc, [item.document_id for item in candidates.chosen])
     except psycopg.Error as exc:
