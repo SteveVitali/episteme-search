@@ -15,7 +15,7 @@ import re
 import socket
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -589,6 +589,53 @@ def test_a_broken_body_read_is_begun_again_after_a_jittered_wait_bound_by_the_de
                                   deadline, sleep=sleeper, rng=_seeded())  # fmt: skip
     assert result == replay.FetchResult(fetched=0, restarts=1, stopped="deadline")
     assert len(spied) == 1 and 0.0 <= spied[0] <= 2.0 and len(archive.requests) == 1
+
+
+class BrokenBody(Archive):
+    """Answers as the real archive does (``ETag``, ``Content-Range``), and breaks the first ``breaks`` bodies after 10
+    bytes: such a read is resumed inside ``read_record`` (M3.4b, ADR-049)."""
+
+    def __init__(self, data: bytes, breaks: int) -> None:
+        super().__init__(data)
+        self.breaks = breaks
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        content = super().handler(request).content
+        first, last = request.headers["Range"].removeprefix("bytes=").split("-")
+        headers = {"ETag": '"slice"', "Content-Range": f"bytes {first}-{last}/{len(self.data)}"}
+        if not self.breaks:
+            return httpx.Response(206, headers=headers, content=content)
+        self.breaks -= 1
+
+        def body() -> Iterator[bytes]:
+            yield content[:10]
+            raise httpx.RemoteProtocolError("peer closed connection without sending complete message body")
+
+        return httpx.Response(206, headers=headers, content=body())
+
+
+def test_a_body_dropped_once_is_resumed_inside_the_read_without_a_restart(tmp_path: Any) -> None:
+    data, entries = _fixture_entries()
+    archive = BrokenBody(data, breaks=1)
+    deadline = replay.Deadline(10_000.0, archive.now)
+    cache = CopyCache(tmp_path / "c", FakeClock(T0))
+    result = replay.fetch_missing(archive.client(deadline), cache, entries[:2], deadline, rng=_seeded())
+    assert result == replay.FetchResult(fetched=2, restarts=0, stopped=None)
+    first, last = entries[0].offset, entries[0].offset + entries[0].length - 1
+    assert [r for _t, r in archive.requests[:2]] == [f"bytes={first}-{last}", f"bytes={first + 10}-{last}"]
+    assert archive.acquired == len(archive.requests) == 3  # the resume took a token from the host bucket too
+    assert replay.slice_status(cache, entries[:2]).complete
+
+
+def test_a_deadline_met_in_the_wait_before_a_resume_ends_the_run(tmp_path: Any) -> None:
+    data, entries = _fixture_entries()
+    archive = BrokenBody(data, breaks=1)
+    deadline = replay.Deadline(0.001, archive.now)
+    cache = CopyCache(tmp_path / "c", FakeClock(T0))
+    result = replay.fetch_missing(archive.client(deadline), cache, entries, deadline, rng=_seeded())
+    assert result == replay.FetchResult(fetched=0, restarts=0, stopped="deadline")
+    assert [raised for _s, raised in archive.sleeps] == [True]  # the client's own wait met it
+    assert len(archive.requests) == 1 and cache.keys() == []
 
 
 @pytest.mark.parametrize(

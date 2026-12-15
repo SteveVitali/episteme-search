@@ -129,3 +129,5 @@ row 6) that the fetch be made resumable so that "scheduled and dispatched runs a
 - §10.12's materialize limit, the cache key tuple or §4.3's rate or backoff changes.
 
 Superseded by ADR-042 (2026-12-14) in part, M1.10b: §2's last sentence ("a copy is at most a month old"); the Consequences "The month boundary", "The month-seeding option" and "Actions cache use" (a new month seeds from the previous month's copy, and a `main`-only job deletes earlier months' entries); and the Alternative "Deleting old partial entries".
+
+Superseded by ADR-049 (2026-12-15) in part, M3.4b: decision 4, "a body read that broke (`ReadInterruptedError`, a timeout inside the body) is begun again after a base-step jittered wait". A broken body is first resumed inside the read, through the same bucket and sleeper; the record is begun again only when the read has spent its 8 tries or cannot be resumed.

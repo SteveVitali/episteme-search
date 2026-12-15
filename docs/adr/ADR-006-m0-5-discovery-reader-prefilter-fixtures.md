@@ -122,3 +122,5 @@ a record (now counted as a corrupt member and ended `corrupt_tail`) or in a memb
 (warcio does not check the record's `Content-Length`, so the cut record is yielded); or CI's Python links a zlib whose
 deflate output differs from the generator's (the byte-for-byte rebuild test then fails, and the comparison moves to
 decompressed members plus the manifest).
+
+Superseded by ADR-049 (2026-12-15) in part, M3.4b: decision 6, "a dropped connection is `ReadInterruptedError` (retryable, resumes at the last boundary)". A body that breaks is now resumed inside the read; `ReadInterruptedError` is raised when the read has spent its 8 tries or cannot be resumed.

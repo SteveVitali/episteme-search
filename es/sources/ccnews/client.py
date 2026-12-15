@@ -8,7 +8,9 @@ the CC-NEWS adapter, built on the host-pinned primitive (``es.vendors.pinned``; 
   The bucket reads time from an ``es.clock`` clock and waits through an injected sleeper, so tests run it on the test
   clock (I-12).
 - **Backoff.** 503, 429, other 5xx and timeouts: full jitter, base 2 s, cap 5 min, 8 tries; then the queue retries
-  the job (``UpstreamUnavailableError`` is a ``RetryableJobError``).
+  the job (``UpstreamUnavailableError`` is a ``RetryableJobError``). The 8 tries are one read's, not one request's: a
+  read that breaks inside its body goes on with a further request on the same count (``Tries``; ADR-049). Deciding
+  that, and checking that the object is still the same, is the reader's (``es.sources.ccnews.reader``).
 - **User agent.** One fixed product string with a contact URL; the URL is configuration
   (``ES_CCNEWS_CONTACT_URL``), never in the repository.
 
@@ -45,6 +47,7 @@ __all__ = [
     "FileHead",
     "MissingEtagError",
     "TokenBucket",
+    "Tries",
     "UpstreamUnavailableError",
     "client_from_settings",
     "host_bucket",
@@ -142,6 +145,14 @@ class BackoffPolicy:
         return rng.uniform(0.0, self.ceiling(failures))
 
 
+@dataclass
+class Tries:
+    """The failed tries of one read (§4.3: 8). A read of several requests passes one object to each ``open``, so its
+    503s, its failures before the headers and its broken bodies add up; received bytes do not reset it."""
+
+    failed: int = 0
+
+
 def _retryable(status: int) -> bool:
     return status == 429 or 500 <= status <= 599
 
@@ -217,18 +228,29 @@ class CcNewsClient:
         self.close()
 
     @contextmanager
-    def open(self, method: str, path: str, headers: dict[str, str] | None = None) -> Iterator[httpx.Response]:
+    def open(
+        self, method: str, path: str, headers: dict[str, str] | None = None, *, tries: Tries | None = None
+    ) -> Iterator[httpx.Response]:
         """Send one request and yield the open, streaming response (closed on exit). 503, 429, other 5xx, timeouts
         and other transport failures before the response (a refused or dropped connection) are retried with §4.3's
-        backoff; after the last try ``UpstreamUnavailableError``. Any other status is the caller's."""
-        response = self._send(method, path, headers)
+        backoff; after the last try ``UpstreamUnavailableError``. Any other status is the caller's. ``tries`` goes on
+        with the count of a read that has already failed; without it the count starts at zero."""
+        response = self._send(method, path, headers, Tries() if tries is None else tries)
         try:
             yield response
         finally:
             response.close()
 
-    def _send(self, method: str, path: str, headers: dict[str, str] | None) -> httpx.Response:
-        failures = 0
+    def back_off(self, tries: Tries) -> bool:
+        """Count one failed try, then wait its jittered backoff (§4.3) and return True; False, with no wait, when it
+        was the last."""
+        tries.failed += 1
+        if tries.failed >= self.backoff.tries:
+            return False
+        self._sleep(self.backoff.delay(tries.failed, self._rng))
+        return True
+
+    def _send(self, method: str, path: str, headers: dict[str, str] | None, tries: Tries) -> httpx.Response:
         while True:
             self.bucket.acquire()
             try:
@@ -239,10 +261,8 @@ class CcNewsClient:
                 return response
             if response is not None:
                 response.close()
-            failures += 1
-            if failures >= self.backoff.tries:
-                raise UpstreamUnavailableError(f"{method} {path}: {failures} tries")
-            self._sleep(self.backoff.delay(failures, self._rng))
+            if not self.back_off(tries):
+                raise UpstreamUnavailableError(f"{method} {path}: {tries.failed} tries")
 
     def head(self, path: str) -> FileHead:
         """§4.4 "HEAD": the object's size and its strong ETag (``If-Range`` compares strong validators only, so a weak
