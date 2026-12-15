@@ -78,10 +78,11 @@ def ask_refusal(
 def summary_refusal(
     stop_reason: str | None, verdict: SummaryVerdict
 ) -> Literal["not_summarizable", "quality_gate_failed"] | None:
-    """§6.8's 409 reason for a summary reply (M3.7); None when its text may be stored."""
+    """§6.8's 409 reason for a summary reply; None when its text may be stored. A reply that was cut off fails, whatever
+    its whole lines say."""
     if stop_reason == _REFUSED or verdict.sentinel is Sentinel.NO_SUMMARY:
         return "not_summarizable"
-    return "quality_gate_failed" if verdict.text is None else None
+    return "quality_gate_failed" if verdict.text is None or stop_reason in TRUNCATED else None
 
 
 def unanswered(exc: ClaudeCallError) -> ProblemError:

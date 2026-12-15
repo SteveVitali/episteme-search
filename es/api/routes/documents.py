@@ -68,7 +68,7 @@ async def read_document(ctx: AdmissionContext) -> SingleEnvelope[Document]:
         async with svc.connections.connection() as conn, snapshot(conn) as view:
             policy = await read_display_policy(conn)
             [document_id] = await resolve_merged(conn, [requested], ctx.notices, parameter="document_id")
-            summaries = await cached_summaries(conn, [document_id], svc.summary_versions)
+            summaries = await cached_summaries(conn, [document_id], await svc.summary_versions.read(conn))
             document = await load_document(conn, document_id, policy, summaries.get(document_id))
     except psycopg.Error as exc:
         raise unavailable() from exc
@@ -132,7 +132,7 @@ async def list_documents(ctx: AdmissionContext) -> DocumentsPage:
                 requested, parameter = list(query.ids or ()), "ids"
             resolved = await resolve_merged(conn, requested, ctx.notices, parameter=parameter)
             wanted = list(dict.fromkeys(resolved))
-            summaries = await cached_summaries(conn, wanted, svc.summary_versions)
+            summaries = await cached_summaries(conn, wanted, await svc.summary_versions.read(conn))
             cards = await load_cards(conn, wanted, policy, summaries)
     except psycopg.Error as exc:
         raise unavailable() from exc

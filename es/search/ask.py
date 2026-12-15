@@ -1,5 +1,5 @@
 """Retrieval for Ask (spec Part 05 §5.9; Part 06 §6.2 "Candidates" to "Exclusion notices"; REQ-C2-22, REQ-C4-31,
-REQ-B1-18; I-2).
+REQ-B1-18; I-2). ``eligibility`` is §6.2's exclusion table, which EP-05 reads too (§6.8).
 
 ``retrieve_for_ask`` runs the hybrid pipeline once and walks its order: the first ``max_documents`` members that
 ``llm_eligible_documents`` holds are chosen, and a member it does not hold is skipped and counted under the first cause
@@ -25,7 +25,7 @@ from es.search.budget import VoyageCall
 from es.search.pipeline import Connections, RankedItem, SearchPipeline, SearchRequest, SearchResult
 from es.search.query_embedding import RetrievalUnavailableError
 
-__all__ = ["AskCandidates", "Exclusion", "all_listable", "retrieve_for_ask"]
+__all__ = ["AskCandidates", "Eligibility", "Exclusion", "all_listable", "eligibility", "retrieve_for_ask"]
 
 
 class Exclusion(StrEnum):
@@ -44,6 +44,26 @@ SELECT d.document_id, e.document_id IS NOT NULL,
   FROM listable_documents d JOIN outlets o USING (outlet_id) LEFT JOIN llm_eligible_documents e USING (document_id)
  WHERE d.document_id = ANY (%s::uuid[])
 """
+
+
+@dataclass(frozen=True, slots=True)
+class Eligibility:
+    """Whether a listable document's text may go to Claude, and the first cause when it may not (§6.2's table). Neither:
+    it left the window or has no stored text."""
+
+    eligible: bool
+    cause: Exclusion | None
+
+
+async def eligibility(conn: psycopg.AsyncConnection[Any], ids: Sequence[UUID]) -> dict[UUID, Eligibility]:
+    """Each of ``ids`` that is listable."""
+    rows = await (await conn.execute(_ELIGIBILITY, [list(ids)])).fetchall()
+    return {
+        row[0]: Eligibility(
+            row[1], None if row[1] else Exclusion.AI_INPUT if row[2] else Exclusion.TEASER_ONLY if row[3] else None
+        )
+        for row in rows
+    }
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,20 +109,19 @@ class AskCandidates:
 
 
 async def _walk(conn: psycopg.AsyncConnection[Any], items: Sequence[RankedItem], limit: int) -> _Walk:
-    rows = await (await conn.execute(_ELIGIBILITY, [[i.document_id for i in items]])).fetchall()
-    read = {r[0]: (r[1], r[2], r[3]) for r in rows}
+    read = await eligibility(conn, [i.document_id for i in items])
     chosen: list[RankedItem] = []
     excluded: list[tuple[int, Exclusion]] = []
     for position, item in enumerate(items):
         if len(chosen) == limit:
             break
-        eligible, denied, teaser = read.get(item.document_id, (False, False, False))
-        if eligible:
+        found = read.get(item.document_id)
+        if found is None:
+            continue
+        if found.eligible:
             chosen.append(item)
-        elif denied:
-            excluded.append((position, Exclusion.AI_INPUT))
-        elif teaser:
-            excluded.append((position, Exclusion.TEASER_ONLY))
+        elif found.cause is not None:
+            excluded.append((position, found.cause))
     return _Walk(tuple(chosen), tuple(excluded))
 
 

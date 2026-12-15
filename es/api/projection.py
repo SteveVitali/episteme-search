@@ -16,7 +16,7 @@ vector; each member declares exactly one verbatim class of §1.9.3.
   a URL, a ``metadata`` or ``publisher_blurb`` member outside §1.9.4's catalog, and a member of a projection model
   outside §2.1's table. ``es.api.openapi.document_violations`` runs it at start-up and in the contract suite.
 
-The summary cache read is M2.1's (the one validity read): until then no summary is ``available``.
+Whether a cached summary may be shown is ``es.db.summaries``'s to say (the one validity read).
 """
 
 from __future__ import annotations

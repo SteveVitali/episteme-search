@@ -38,7 +38,6 @@ from es.api.projection import DocumentCard, load_cards, read_display_policy
 from es.api.services import ApiServices, unavailable
 from es.api.summaries import cached_summaries
 from es.config.llm import LlmSettings, load_llm
-from es.guard import K
 from es.ids import IdPrefix, parse_id
 from es.llm.builder import (
     ClaudeRequest,
@@ -62,6 +61,7 @@ from es.llm.refusals import (
     ask_refusal,
     unanswered,
 )
+from es.llm.summary_cache import guard_k
 from es.obs.metrics import METRICS
 from es.search.ask import AskCandidates, Exclusion, all_listable, retrieve_for_ask
 from es.search.pipeline import SearchRequest
@@ -72,7 +72,6 @@ __all__ = ["FIRST_SENTENCE_MS", "FIRST_SENTENCE_TURNS", "TEXT_TO_SENTENCE_MS", "
 
 log = logging.getLogger("es.llm.ask")
 
-_GUARD_K = "SELECT value FROM policy_config WHERE key = 'verbatim_guard_k'"
 FIRST_SENTENCE_TURNS: Final = "ask_first_sentence_turns"
 FIRST_SENTENCE_MS: Final = "ask_first_sentence_ms_total"
 TEXT_TO_SENTENCE_MS: Final = "ask_first_text_to_first_sentence_ms_total"
@@ -129,13 +128,9 @@ async def _retrieve(svc: ApiServices, search: SearchRequest, max_documents: int)
 
 
 async def _read(svc: ApiServices, ids: Sequence[UUID]) -> tuple[list[DocumentBlock], int]:
-    """The chosen documents' text, and the guard's k. An absent or malformed k reads as the seed, as no change of it
-    is valid without a ruling (Part 02 §2.3)."""
+    """The chosen documents' text, and the guard's k."""
     async with svc.connections.connection() as conn:
-        documents = await read_documents(conn, ids)
-        row = await (await conn.execute(_GUARD_K)).fetchone()
-    k = row[0] if row is not None else K
-    return documents, k if isinstance(k, int) and not isinstance(k, bool) and k >= 1 else K
+        return await read_documents(conn, ids), await guard_k(conn)
 
 
 async def _uncounted(request: ClaudeRequest) -> int | None:
@@ -229,7 +224,7 @@ async def _cards(svc: ApiServices, ids: Sequence[UUID]) -> tuple[DocumentCard, .
     """The pack's cards as they may be shown now, without one that lost its place in a pack during the turn."""
     async with svc.connections.connection() as conn, conn.transaction():
         policy = await read_display_policy(conn)
-        summaries = await cached_summaries(conn, ids, svc.summary_versions)
+        summaries = await cached_summaries(conn, ids, await svc.summary_versions.read(conn))
         cards = await load_cards(conn, ids, policy, summaries)
     return tuple(c for c in cards if c.rights.ai_input == "allow" and c.summary_status != "text_unavailable")
 

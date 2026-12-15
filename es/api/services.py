@@ -2,14 +2,13 @@
 
 ``ApiServices`` is built once per application and reaches a handler as ``ctx.extras["services"]``: the connections (the
 API's pool in production, ``es.search.pipeline.PoolConnections``), the search pipeline of M1.6a, the process's Voyage
-spend writer (step 11 of Part 05 §5.1.3), the frozen-set lifetime (Part 10 §10.5), the clock (I-12) and the current
-summary versions of the one validity read (``es.db.summaries``; None until M3.7 wires them, so no cached summary is
-shown before then, ADR-043 §2) and the LLM suspension provider EP-15 reads (``es.llm.suspension``; the default answers
-``available``, production reads its Claude client's), and the process's one Claude client (``es.llm.client``; None in an
-application built without one, so EP-05 and EP-06 have no model to call), with the limits and leases of a generation
-(``es.llm.limits``, ``es.llm.leases``) and what a cancelled request still owes (``es.shell.closing``). An application
-built without them (one built only for its OpenAPI document, or a framework test) answers a database-backed endpoint
-with 503 ``service-unavailable``, never a response.
+spend writer (step 11 of Part 05 §5.1.3), the frozen-set lifetime (Part 10 §10.5), the clock (I-12), the reader of the
+versions a summary is valid for (``es.llm.summary_cache``), the LLM suspension provider EP-15 reads
+(``es.llm.suspension``; the default answers ``available``, production reads its Claude client's), and the process's one
+Claude client (``es.llm.client``; None in an application built without one, so EP-05 and EP-06 have no model to call),
+with the limits and leases of a generation (``es.llm.limits``, ``es.llm.leases``) and what a cancelled request still
+owes (``es.shell.closing``). An application built without them (one built only for its OpenAPI document, or a framework
+test) answers a database-backed endpoint with 503 ``service-unavailable``, never a response.
 
 ``production_services`` wires the API's pool to the real Voyage client behind the real-client rule, the opt-out gate
 shared by the query encoder and the reranker, and one ``SpendLedger`` whose lost-write rule closes both Voyage stages
@@ -29,9 +28,9 @@ from psycopg_pool import AsyncConnectionPool
 from es.api.problems import ProblemError
 from es.clock import SYSTEM_CLOCK, Clock
 from es.config.settings import Settings
-from es.db.summaries import SummaryVersions
 from es.llm.leases import Leases
 from es.llm.limits import GenerationLimits, load_limits
+from es.llm.summary_cache import InForce
 from es.llm.suspension import AlwaysAvailable, LlmSuspension
 from es.search.budget import SpendLedger, VoyageCall
 from es.search.frozen import set_lifetime
@@ -59,9 +58,9 @@ class ApiServices:
     spend: SpendLedger | None = None
     lifetime: timedelta = field(default_factory=set_lifetime)
     clock: Clock = SYSTEM_CLOCK
-    summary_versions: SummaryVersions | None = None
+    summary_versions: InForce = field(default_factory=InForce)
     llm_suspension: LlmSuspension = field(default_factory=AlwaysAvailable)  # EP-15's llm_features
-    claude: Claude | None = None  # the one client to Claude (M3.5 and M3.7 call it)
+    claude: Claude | None = None  # the one client to Claude (EP-05 and EP-06 call it)
     limits: GenerationLimits = field(default_factory=load_limits)
     closing: Closing = field(default_factory=Closing)
 

@@ -112,12 +112,12 @@ async def open_call(
     wait = random.uniform(*limits.backoff_s)  # noqa: S311 -- jitter, not a secret
     if not _retryable(first) or _left(until) - wait < limits.least_left_s:
         raise first
-    log.warning("claude call of turn %s failed before output (%s); one retry", ctx.turn_id, first.code)
+    log.warning("claude call of request %s failed before output (%s); one retry", ctx.request_id, first.code)
     await asyncio.sleep(wait)
     try:
         return Call(await _attempt(claude, fitted, replace(ctx, unit=None), limits, until), until)
     except (ProblemError, psycopg.Error) as exc:
         if isinstance(exc, psycopg.Error) or isinstance(exc.__cause__, BudgetRefusedError):  # nothing was reserved
-            log.warning("claude call of turn %s: no reservation for the retry", ctx.turn_id)
+            log.warning("claude call of request %s: no reservation for the retry", ctx.request_id)
             raise first from None
         raise

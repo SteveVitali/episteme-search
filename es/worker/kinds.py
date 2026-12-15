@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any, Final, Literal
 
 from es.config.settings import Settings
 from es.ingest import embed
-from es.llm import spend
+from es.llm import spend, summary_cache
 from es.search import frozen
 from es.shell import metering, purge
 from es.sources.ccnews import adapter, poller  # the sources import the queue module, never this registry
@@ -198,6 +198,10 @@ def _register_production(registry: Registry) -> None:
     nightly = Schedule(timedelta(days=1), timedelta(hours=2))
     registry.add(JobKind("suppression_check", "maintenance", removal.suppression_check, schedule=nightly))
     registry.add(JobKind("reingest_record", "ingest", adapter.reingest_record_handler()))
+
+    # Part 03 §3.8.1, Part 06 §6.8 (M3.7): nightly; the hour is not stated, so 04:30 UTC, clear of the jobs above.
+    at_0430 = Schedule(timedelta(days=1), timedelta(hours=4, minutes=30))
+    registry.add(JobKind("summary_sweep", "maintenance", summary_cache.summary_sweep, schedule=at_0430))
 
 
 _register_production(REGISTRY)

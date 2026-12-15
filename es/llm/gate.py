@@ -17,7 +17,7 @@ pure functions of the unit, the pack and the versioned rules, run in §6.5's ord
 **Ask** (``AskGate``) is fed the reply's text as it streams. ``feed`` and ``finish`` return the units to serve, in
 order; the turn re-checks each one's citations and calls ``serve`` or ``withdraw``, so a unit that is withdrawn counts
 as dropped and is no part of what a later unit is tested after. **Summary** (``gate_summary``) judges a whole reply at
-once: one failure fails it, except that text past the cap is cut at a sentence end. M3.7 calls it.
+once: one failure fails it, except that text past the cap is cut at a sentence end. ``es.llm.summarize`` calls it.
 
 Drops count in ``answer_gate_drops_<reason>`` and in the turn's ``citation_health``; no text is logged or counted.
 A change to rule 3, 5, 6 or the summary cap is a new ``GATE_RULES_VERSION`` (``es.guard``).

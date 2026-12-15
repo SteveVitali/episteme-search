@@ -36,6 +36,7 @@ __all__ = [
     "abstains",
     "build_pack",
     "cut_body",
+    "cut_to_size",
     "estimate",
     "shortened",
     "trim_tail",
@@ -117,15 +118,20 @@ def _cut_at(body: str, end: int) -> str:
     return body[: whole[-1] if whole else end]  # a word longer than the share is cut where the share ends
 
 
-def shortened(pack: Pack, size: int) -> Pack:
-    """``pack``, of one document, with the body cut to ``size`` bytes as sent."""
-    [member] = pack.members
-    body, left = member.sent.body, size
+def cut_to_size(body: str, size: int) -> str:
+    """The lead of ``body`` in at most ``size`` bytes as sent, cut where ``cut_body`` would cut it."""
+    left = size
     for end, ch in enumerate(body):
         left -= escaped_size(ch)
         if left < 0:
-            return Pack((replace(member, sent=replace(member.sent, body=_cut_at(body, end))),))
-    return pack
+            return _cut_at(body, end)
+    return body
+
+
+def shortened(pack: Pack, size: int) -> Pack:
+    """``pack``, of one document, with the body cut to ``size`` bytes as sent."""
+    [member] = pack.members
+    return Pack((replace(member, sent=replace(member.sent, body=cut_to_size(member.sent.body, size))),))
 
 
 def build_pack(documents: Sequence[DocumentBlock], relevance: Mapping[UUID, float | None]) -> Pack:

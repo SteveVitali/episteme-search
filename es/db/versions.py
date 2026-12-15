@@ -12,7 +12,7 @@ from typing import Any
 
 import psycopg
 
-__all__ = ["ensure_version", "ensure_version_sync"]
+__all__ = ["ensure_version", "ensure_version_sync", "find_version"]
 
 # Look the pair up first and insert only when it is missing: an INSERT … ON CONFLICT draws an identity value even when
 # it conflicts, and ``version_id`` is a smallint, so an insert per call would exhaust it over many process starts. A
@@ -29,6 +29,12 @@ def _check(component: str, version: str) -> dict[str, str]:
     if not component or not version or component.strip() != component or version.strip() != version:
         raise ValueError(f"pipeline_versions needs a trimmed component and version: {component!r} {version!r}")
     return {"component": component, "version": version}
+
+
+async def find_version(conn: psycopg.AsyncConnection[Any], component: str, version: str) -> int | None:
+    """The id of ``(component, version)``, or None: for a reader, which writes nothing."""
+    row = await (await conn.execute(_SELECT, _check(component, version))).fetchone()
+    return None if row is None else int(row[0])
 
 
 async def ensure_version(conn: psycopg.AsyncConnection[Any], component: str, version: str) -> int:

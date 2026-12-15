@@ -153,7 +153,8 @@ async def _first_page(ctx: AdmissionContext, svc: ApiServices, requested: UUID, 
                 notices=_dicts(notices), params_hash=_hash(requested, query), now=now, lifetime=svc.lifetime,
                 kind="similar", anchor_id=result.anchor,
             )  # fmt: skip
-            hits, more = await hydrate(conn, frozen, 0, query.first, policy, versions=svc.summary_versions)
+            versions = await svc.summary_versions.read(conn)
+            hits, more = await hydrate(conn, frozen, 0, query.first, policy, versions=versions)
     except psycopg.Error as exc:
         raise unavailable() from exc
     fresh = freshness(result.window_start, result.ingested_through, now)
@@ -182,7 +183,8 @@ async def _later_page(ctx: AdmissionContext, svc: ApiServices, requested: UUID, 
             ):  # fmt: skip
                 raise invalid_cursor()
             policy = await read_display_policy(conn)
-            hits, more = await hydrate(conn, frozen, cursor.rank, query.first, policy, versions=svc.summary_versions)
+            versions = await svc.summary_versions.read(conn)
+            hits, more = await hydrate(conn, frozen, cursor.rank, query.first, policy, versions=versions)
             fresh = await freshness_of(conn)
     except psycopg.Error as exc:
         raise unavailable() from exc
