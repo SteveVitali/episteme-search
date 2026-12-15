@@ -312,36 +312,37 @@ def test_a_sentence_cites_only_documents_the_stream_showed(world: AskWorld, monk
 
 
 def test_a_silent_turn_is_kept_alive(world: AskWorld) -> None:
-    """REQ-D1-13, silence scaled by 20: the first event within 1 s, no gap over 15 / 20 s, no comment as an event."""
-    world.limit(keep_alive_s=0.5)
-    world.claude.replies.append(pacing(1.8, f"{FIRST} [D1]\n", 0.7, f"{SECOND} [D2]"))
+    """REQ-D1-13, silence scaled by 10: the first event within 1 s, no gap over 15 / 10 s, no comment as an event."""
+    world.limit(keep_alive_s=1.0)
+    world.claude.replies.append(pacing(3.6, f"{FIRST} [D1]\n", 1.4, f"{SECOND} [D2]"))
     seen = run(world.stream(headers=KEY))
     assert seen.names == WHOLE and seen.at("turn") < 1
     assert parsed(seen.text)[1] == seen.text.count(KEEP_ALIVE) >= 4
     times = [t for t, _ in seen.sent]
-    assert max(b - a for a, b in pairwise(times)) < 0.75
+    assert max(b - a for a, b in pairwise(times)) < 1.5
     assert ": keep-alive" not in run(world.stream(headers=KEY)).text  # a replay is not slow
 
 
-SHORT = {"start_s": 0.5, "least_left_s": 0.1}  # with deadlines that leave a busy machine time to reach the call
+SHORT = {"start_s": 1.0, "least_left_s": 0.1}
+ROOM = 7.0  # seconds: a scaled deadline inside which a busy machine, too, gets through the retrieval to the call
 
 
 def test_a_slow_reply_is_cut_in_time_to_answer_with_what_it_served(world: AskWorld) -> None:
     """The call ends before the turn, so a reply still running at the turn's end is a partial answer and no error."""
-    world.limit(ask_deadline_s=3.0, margin_s=0.3, ask=SHORT)
+    world.limit(ask_deadline_s=ROOM, margin_s=0.3, ask=SHORT)
     world.claude.replies = [pacing(f"{FIRST} [D1]\n", NEVER, SECOND), pacing(f"{FIRST} [D1]\n", NEVER, SECOND)]
     seen = run(world.stream())
-    assert seen.names == ["turn", "documents", "sentence", "refusal", "done"] and seen.at("done") < 3.0
+    assert seen.names == ["turn", "documents", "sentence", "refusal", "done"] and seen.at("done") < ROOM
     assert seen.one("refusal")["reason"] == "low_confidence_partial" and settled_as(world) == CALLED
     assert len(world.claude.closed) == 1 and calls(world) == [("settled", "deadline")]
     begun = time.monotonic()
     data = world.ask().json()["data"]
-    assert [s["text"] for s in data["answer"]["sentences"]] == [FIRST] and time.monotonic() - begun < 3.5
+    assert [s["text"] for s in data["answer"]["sentences"]] == [FIRST] and time.monotonic() - begun < ROOM + 0.5
 
 
 def test_the_call_has_its_own_end_inside_the_turns(world: AskWorld) -> None:
     """§6.7: the whole call is bounded, however much of the turn is left."""
-    world.limit(ask={**SHORT, "whole_s": 0.8})
+    world.limit(ask={**SHORT, "whole_s": 1.5})
     world.claude.replies.append(pacing(f"{FIRST} [D1]\n", NEVER, SECOND))
     seen = run(world.stream())
     assert sentences(seen) == [FIRST] and seen.one("refusal")["reason"] == "low_confidence_partial"
@@ -351,12 +352,12 @@ def test_the_call_has_its_own_end_inside_the_turns(world: AskWorld) -> None:
 @pytest.mark.parametrize("silent", [pacing(NEVER, SECOND), Reply(hold=asyncio.Event())], ids=["mid-stream", "at once"])
 def test_a_turn_without_an_outcome_ends_in_an_error(world: AskWorld, silent: Reply) -> None:
     """A timeout mid-stream with nothing served, and one before output after its retry: 503, and nothing is charged."""
-    world.limit(ask_deadline_s=3.0, margin_s=0.3, ask=SHORT)
+    world.limit(ask_deadline_s=ROOM, margin_s=0.3, ask=SHORT)
     world.claude.replies = [silent] * 4
     seen = run(world.stream())
     assert seen.names == ["turn", "documents", "error"] and seen.one("error")["status"] == 503
     assert_problem(world.ask(), "service-unavailable")
-    assert settled_as(world) == REFUNDED and seen.at("error") < 3.0
+    assert settled_as(world) == REFUNDED and seen.at("error") < ROOM
 
 
 def test_a_retrieval_past_the_deadline_is_a_503_in_both_forms(world: AskWorld, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -415,7 +416,7 @@ def test_the_deadline_does_not_wait_for_a_stuck_database(
 
     monkeypatch.setattr(ask_module, "all_listable", unanswered)
     monkeypatch.setattr(Claude, "_settle", stuck)
-    world.limit(ask_deadline_s=3.5, margin_s=0.8, ask=SHORT)
+    world.limit(ask_deadline_s=ROOM, margin_s=0.8, ask=SHORT)
     world.claude.replies.append(pacing(f"{FIRST} [D1]\n", NEVER, SECOND))
 
     async def body() -> Streamed:
@@ -428,7 +429,7 @@ def test_the_deadline_does_not_wait_for_a_stuck_database(
     seen = run(body())
     streams = accept == "text/event-stream"
     problem = seen.one("error") if streams else json.loads(seen.text)
-    assert problem["status"] == 503 and seen.complete and 2.6 < seen.sent[-1][0] < 3.5
+    assert problem["status"] == 503 and seen.complete and ROOM - 0.9 < seen.sent[-1][0] < ROOM
     assert seen.names == ["turn", "documents", "error"] if streams else seen.status == 503
     assert settled_as(world) == REFUNDED and calls(world) == [("settled", "closed")]
 
@@ -636,7 +637,7 @@ def test_a_client_gone_before_the_first_event_leaves_nothing_behind(world: AskWo
 def test_a_client_that_never_reads_is_let_go_at_the_deadline(world: AskWorld, read: int) -> None:
     """The turn does not wait for it: the answer is ready and the leases free long before. The stream ends with the
     deadline; what could not be sent is not stored, and the turn counts."""
-    world.limit(ask_deadline_s=3.0, margin_s=0.3, ask=SHORT)
+    world.limit(ask_deadline_s=ROOM, margin_s=0.3, ask=SHORT)
     world.claude.replies.append(reply(GOOD))
     free: list[float] = []
 
@@ -651,8 +652,8 @@ def test_a_client_that_never_reads_is_let_go_at_the_deadline(world: AskWorld, re
         return seen
 
     seen = run(body())
-    assert len(seen.sent) == read and not seen.complete and 2.9 < seen.returned_at < 5
-    assert free[0] - seen.started < 2.7
+    assert len(seen.sent) == read and not seen.complete and ROOM - 0.1 < seen.returned_at < ROOM + 2
+    assert free[0] - seen.started < ROOM - 0.3
     assert settled_as(world) == CALLED and calls(world) == [("settled", None)] and records(world) == []
 
 
