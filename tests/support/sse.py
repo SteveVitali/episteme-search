@@ -18,6 +18,7 @@ from typing import Any
 __all__ = ["KEEP_ALIVE", "Streamed", "parsed", "post_stream"]
 
 KEEP_ALIVE = ": keep-alive\n\n"
+_GIVE_UP_S = 30.0
 _FRAME = re.compile(r"id: ([1-9][0-9]*)\nevent: ([a-z]+)\ndata: ([^\r\n]*)\n\n")
 
 
@@ -77,7 +78,8 @@ async def post_stream(
     stop_reading_at: int | None = None, before_send: Callable[[Streamed], None] | None = None,
 ) -> Streamed:  # fmt: skip
     """POST ``body`` with ``Accept: text/event-stream``. The client leaves once ``leave_when`` holds after a send, or
-    when ``leave`` is set; from chunk ``stop_reading_at`` on it reads nothing, so a send never returns."""
+    when ``leave`` is set; from chunk ``stop_reading_at`` on it reads nothing, so a send never returns. The application
+    has ``_GIVE_UP_S`` to be done."""
     seen, gone, raw = Streamed(), leave or asyncio.Event(), json.dumps(body).encode()
     asked = False
 
@@ -114,6 +116,7 @@ async def post_stream(
         "headers": [(k.encode(), v.encode()) for k, v in sent_headers.items()],
         "client": ("testclient", 50000), "server": ("testserver", 80),
     }  # fmt: skip
-    await app(scope, receive, send)
+    async with asyncio.timeout(_GIVE_UP_S):
+        await app(scope, receive, send)
     seen.returned_at = time.monotonic() - seen.started
     return seen

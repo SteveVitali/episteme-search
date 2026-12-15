@@ -54,7 +54,7 @@ from es.api.registry import METERING_VARIANT, EndpointClass, EndpointEntry, Mete
 from es.api.versioning import current_version
 from es.config.metering import MeteringSettings, load_metering
 from es.config.quotas import Quotas, Values, load_quotas
-from es.shell.admission import DEFER_SETTLEMENT, STARTED, AdmissionContext, usage_write_failed
+from es.shell.admission import DEFER_SETTLEMENT, SETTLED, STARTED, AdmissionContext, usage_write_failed
 from es.shell.auth import outcome as auth_outcome
 
 if TYPE_CHECKING:
@@ -409,9 +409,10 @@ class AccountUnit:
 
     async def refund(self) -> None:
         """Give the unit back, once. The charge leaves the request before the write, so a step 13 that runs meanwhile
-        does not refund it too; it returns when the write fails, and step 13 tries again."""
+        does not refund it too; it returns when the write fails, and step 13 tries again. After step 13 the charge is
+        settled, and this does nothing."""
         state, charge, self.taken = meter_state(self.ctx), self.taken, None
-        if state is not None and charge is not None:
+        if state is not None and charge is not None and not self.ctx.extras.get(SETTLED):
             state.charges.remove(charge)
             if not await self.metering._refund(state, charge):
                 state.charges.append(charge)

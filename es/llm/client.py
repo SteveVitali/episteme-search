@@ -287,7 +287,7 @@ class Claude:
 
     async def _reserve(self, call: spend.SpendCall, amount: int, unit: AccountUnit | None) -> None:
         if unit is not None:
-            await unit.take()
+            await self._take(unit)
         try:
             async with self._connect() as conn:
                 await spend.reserve(conn, call, amount, self._budgets)
@@ -296,6 +296,18 @@ class Claude:
             await self._closing.run(self._undo(None if refused else call.call_id, unit))
             if isinstance(exc, spend.BudgetRefusedError):
                 raise spend.budget_exhausted(exc.rows, exc.at) from exc  # the cause tells a retry nothing was sent
+            raise
+
+    async def _take(self, unit: AccountUnit) -> None:
+        """Take the account's unit. A caller cancelled meanwhile cannot know whether the write went through, so it lets
+        the write end and gives back what it took."""
+        taking = self._closing.start(unit.take())
+        try:
+            await asyncio.shield(taking)
+        except asyncio.CancelledError:
+            await asyncio.wait({taking})
+            if taking.exception() is None:
+                await self._closing.run(unit.refund())
             raise
 
     async def _undo(self, call_id: UUID | None, unit: AccountUnit | None) -> None:

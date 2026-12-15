@@ -23,6 +23,9 @@ idempotency claim is released unless the answer was stored, and the request sett
 | ``error`` | released | the problem's status: refunded |
 | the client, or its deadline with the answer still unsent | released | 200: it counts |
 | the server, with no outcome | released | 503: refunded |
+
+``done`` waits at most ``STORE_WAIT_S`` for the store, which then ends by itself: a slow database costs a replay, not
+the answer.
 """
 
 from __future__ import annotations
@@ -53,6 +56,7 @@ EVENT_STREAM: Final = "text/event-stream"
 SSE_HEADERS: Final = {"Content-Type": EVENT_STREAM, "X-Accel-Buffering": "no"}
 DONE: Final = "done"
 ERROR: Final = "error"
+STORE_WAIT_S: Final = 0.5  # what ``done`` waits for the answer to be stored; a slow store goes on by itself
 _KEEP_ALIVE: Final = b": keep-alive\n\n"
 # Line ends to ``str.splitlines``, with which some clients split a stream; JSON leaves them unescaped.
 _LINE_ENDS: Final = {code: f"\\u{code:04x}" for code in (0x85, 0x2028, 0x2029)}
@@ -146,7 +150,7 @@ class EventStreamResponse(Response):
             if self._record is not None:
                 self._record.add(frame)
                 if last and self._answered:
-                    await self._stream.closing.run(self._record.done())
+                    await self._stream.closing.within(STORE_WAIT_S, self._record.done())
             await send({"type": "http.response.body", "body": frame.encode(), "more_body": not last})
         self._sent_last = True
 

@@ -16,7 +16,6 @@ statement takes an expired row over.
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from collections.abc import Callable, Sequence
 from contextlib import AbstractAsyncContextManager
@@ -42,6 +41,7 @@ type Kind = Literal["ask", "summary", "claude_slot"]
 
 SLOTS: Final = tuple(UUID(int=n) for n in range(1, MAX_CLAUDE_SLOTS + 1))
 SLOT_RETRY_AFTER_S: Final = 5
+RELEASE_WAIT_S: Final = 0.5  # what a turn waits for a release before it answers
 _REFUSED: Final = {"ask": "Another question", "summary": "Another summary"}
 
 # §6.7's statement, verbatim but for the placeholders' spelling; no row back: the lease is held.
@@ -60,7 +60,8 @@ _EXPIRE = "DELETE FROM inflight_leases WHERE expires_at <= %s"
 
 @dataclass
 class Lease:
-    """A lease held by ``holder`` until ``release``, which the first call does and which never fails its caller."""
+    """A lease held by ``holder`` until ``release``, which the first call does. It never fails its caller, nor holds it
+    up for long."""
 
     owner: Leases
     kind: Kind
@@ -71,7 +72,7 @@ class Lease:
     async def release(self) -> None:
         if self.held:
             self.held = False
-            await self.owner.closing.run(self.owner.delete(self))
+            await self.owner.closing.within(RELEASE_WAIT_S, self.owner.delete(self))
 
     async def __aenter__(self) -> Self:
         return self
@@ -120,7 +121,7 @@ class Leases:
                     params = {"subject": subject, "kind": kind, "holder": holder, "ttl": timedelta(seconds=ttl_s)}
                     if await (await conn.execute(_TAKE, params)).fetchone() is not None:
                         return lease
-        except asyncio.CancelledError:  # the statement may have committed: free what it took
+        except BaseException:  # a cancelled caller, a lost connection: what was taken may be held
             if lease is not None:
                 await lease.release()
             raise

@@ -19,13 +19,14 @@ withholds it as 500 ``contract-violation`` (never trimmed and sent).
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
 import secrets
 import time
 from collections.abc import AsyncIterator, Callable, Sequence
-from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
@@ -462,6 +463,18 @@ class ApiMiddleware:
                 message["headers"] = self._headers(ctx, message["status"], message.get("headers", []))
             await send(message)
 
+        services = self.state.services
+        try:
+            with services.closing.request() if services is not None else nullcontext():
+                await self._v1(ctx, scope, receive, send_with_headers, sent)
+        finally:
+            self._finish_per_ip(ctx, sent["status"])
+            self._log(ctx, ctx.entry.path if ctx.entry else "-", sent["status"], started)
+            request_id_var.reset(token)
+
+    async def _v1(
+        self, ctx: AdmissionContext, scope: Scope, receive: Receive, send: Send, sent: dict[str, Any]
+    ) -> None:
         try:
             await self._steps_2_and_3(ctx)
             body, replayed = ctx.body, False
@@ -473,15 +486,14 @@ class ApiMiddleware:
                 replayed = True
                 return {"type": "http.request", "body": body, "more_body": False}
 
-            await self.app(scope, replay, send_with_headers)
+            await self.app(scope, replay, send)
         except _ClientGone:
             log.info("client disconnected before its body arrived")
+        except asyncio.CancelledError:
+            await self._cut(ctx)
+            raise
         except Exception as exc:
-            await self._problem(ctx, _as_problem(ctx, exc), sent, send_with_headers)
-        finally:
-            self._finish_per_ip(ctx, sent["status"])
-            self._log(ctx, ctx.entry.path if ctx.entry else "-", sent["status"], started)
-            request_id_var.reset(token)
+            await self._problem(ctx, _as_problem(ctx, exc), sent, send)
 
     def _context(self, request_id: str, scope: Scope, receive: Receive) -> AdmissionContext:
         headers: dict[str, str] = {}
@@ -563,6 +575,17 @@ class ApiMiddleware:
             self._finish_per_ip(ctx, sent["status"])
             route = scope.get("route")
             self._log(ctx, getattr(route, "path", "-"), sent["status"], started)
+
+    async def _cut(self, ctx: AdmissionContext) -> None:
+        """The server stopped with the request open (§9.5); a client that leaves does not cancel one. It settles as the
+        503 that nobody will read, and its claim is free. A stream does both at its own close."""
+        if ctx.entry is None or ctx.extras.get(DEFER_SETTLEMENT):
+            return
+        if not PerIpLayer.refused(ctx):
+            await self.state.chain.settle(ctx, 503)
+        claim = ctx.extras.get(IDEMPOTENCY)
+        if isinstance(claim, Claim):
+            await claim.finish(503, None, None, None)
 
     async def _problem(self, ctx: AdmissionContext, problem: ProblemError, sent: dict[str, Any], send: Send) -> None:
         if sent["status"] is not None:  # the response already started: nothing more can be said

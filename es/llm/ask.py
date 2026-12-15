@@ -219,7 +219,8 @@ async def _call(
             except ClaudeCallError as exc:
                 broken = exc
     stream = call.stream
-    await serve(gate.finish(truncated=broken is not None or stream.stop_reason in TRUNCATED))
+    if stream.stop_reason != "refusal":  # it takes back the whole reply, so its cut last line is no sentence
+        await serve(gate.finish(truncated=broken is not None or stream.stop_reason in TRUNCATED))
     return pack, gate, _Reply(stream.stop_reason, stream.model, broken)
 
 
@@ -242,19 +243,26 @@ async def answer(
 ) -> AskTurn:  # fmt: skip
     """One admitted turn, received at ``received_at`` (``time.monotonic``). Raises ``ProblemError``: 503 when
     retrieval, the database or Claude gives nothing to answer with, when every Claude slot is held, when the deadline
-    passes or when the budget cannot admit the call; 429 when another turn took the account's last ``unit``."""
+    passes or when the budget cannot admit the call; 429 when another turn took the account's last ``unit``.
+
+    A turn that is cut has unwound when this returns, unless the deadline cut it and the database does not answer: then
+    the problem goes out in time, and the turn frees what it holds when it can."""
     ends_at = received_at + svc.limits.ask_deadline_s - svc.limits.margin_s
+    turn = svc.closing.start(_turn(
+        svc, question, search, max_documents, unit, clock=_Clock(turn_id, received_at), ends_at=ends_at, events=events
+    ))  # fmt: skip
     try:
         async with asyncio.timeout(max(0.0, ends_at - time.monotonic())):
-            return await _turn(
-                svc, question, search, max_documents, unit, clock=_Clock(turn_id, received_at), ends_at=ends_at,
-                events=events,
-            )  # fmt: skip
+            return await asyncio.shield(turn)
     except TimeoutError:
         log.warning("ask turn %s: no outcome by the deadline", turn_id)
+        await svc.closing.stop(turn, svc.limits.margin_s / 2)
         raise ProblemError(
             "service-unavailable", "The question was not answered in time.", retry_after=RETRY_AFTER_S
         ) from None
+    except asyncio.CancelledError:
+        await svc.closing.stop(turn)
+        raise
 
 
 async def _turn(

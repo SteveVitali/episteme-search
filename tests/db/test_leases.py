@@ -114,8 +114,9 @@ def test_concurrent_takers_never_share_a_slot(db: Database) -> None:
     assert sum(isinstance(f, ProblemError) for f in found) == 5
 
 
-def test_a_taker_cancelled_as_its_lease_commits_leaves_none(db: Database) -> None:
-    """The statement has committed and the caller is gone before it knows: the lease is freed, not left to lapse."""
+@pytest.mark.parametrize("lost", [False, True], ids=["cancelled", "its connection lost"])
+def test_a_taker_cut_as_its_lease_commits_leaves_none(db: Database, lost: bool) -> None:
+    """The statement has committed and its caller does not learn of it: the lease is freed, not left to lapse."""
     conns, committed = DsnConnections(as_api(db.dsn)), asyncio.Event()
 
     @asynccontextmanager
@@ -124,15 +125,18 @@ def test_a_taker_cancelled_as_its_lease_commits_leaves_none(db: Database) -> Non
             yield conn
         if not committed.is_set():
             committed.set()
+            if lost:
+                raise psycopg.OperationalError("synthetic")
             await asyncio.sleep(30)
 
     async def cut() -> None:
         held = Leases(slow_to_return, load_limits(), Closing())
         taker = asyncio.create_task(held.slot(uuid4()))
         await asyncio.wait_for(committed.wait(), 10)
-        assert len(rows(db)) == 1
-        taker.cancel()
-        with pytest.raises(asyncio.CancelledError):
+        if not lost:
+            assert len(rows(db)) == 1
+            taker.cancel()
+        with pytest.raises(psycopg.OperationalError if lost else asyncio.CancelledError):
             await taker
 
     run(cut())
@@ -204,6 +208,16 @@ def test_a_turn_beyond_the_slots_is_a_503_that_charges_and_reserves_nothing(db: 
     run(other.release())
     world.claude.replies.append(reply(GOOD))
     assert world.ask().status_code == 200 and rows(db) == set()
+
+
+def test_a_stream_beyond_the_slots_ends_in_the_503(db: Database) -> None:
+    world = ask_world(db)
+    world.limit(claude_slots=1)
+    run(leases(db).slot(uuid4()))
+    seen = run(world.stream())
+    assert seen.names == ["turn", "documents", "error"]
+    assert (seen.one("error")["status"], seen.one("error")["retry_after"]) == (503, 5)
+    assert spent(world) == {} and world.claude.bodies() == [] and len(rows(db)) == 1
 
 
 def test_a_refused_or_failed_ask_leaves_no_lease(db: Database) -> None:

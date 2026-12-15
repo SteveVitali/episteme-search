@@ -208,6 +208,24 @@ def test_a_generation_takes_summary_daily_once_and_the_accounts_eleventh_is_refu
     assert counters(world.db) == {(world.account, "summary_daily"): 4}
 
 
+def test_a_unit_given_back_after_the_settlement_is_refunded_once(world: World, seam: Any) -> None:
+    """A turn cut at its deadline may still be unwinding when its 503 settles (M3.6): step 13 has refunded the unit."""
+    app, script = seam
+    late: list[Any] = []
+
+    async def cut(ctx: AdmissionContext, meter: QuotaMeter) -> str:
+        late.append(await admit_ask(ctx, AlwaysAvailable()))
+        await late[0].take()
+        raise ProblemError("service-unavailable", "Synthetic.", retry_after=5)
+
+    script["run"] = cut
+    age_counter(world.db, world.account, "ask_daily", 1)
+    assert_problem(post(app, world.keys[0]), "service-unavailable")
+    assert counters(world.db)[(world.account, "ask_daily")] == 1
+    asyncio.run(late[0].refund())
+    assert counters(world.db)[(world.account, "ask_daily")] == 1
+
+
 def test_a_generation_outside_metering_is_a_bug_not_a_free_call() -> None:
     ctx = AdmissionContext("0" * 32, "POST", ASK, b"", {})
     with pytest.raises(RuntimeError, match="built with metering"):

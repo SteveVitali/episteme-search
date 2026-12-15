@@ -21,7 +21,7 @@ from es.llm.limits import ASK_CALL, SUMMARY_CALL, CallLimits
 from tests.fakes.claude import USAGE_LIMIT_MESSAGE, FakeClaude, Reply, broken, failure, message, paced, stream
 from tests.support.claude import SETTINGS, block, budget_rows, context, fitted, open_claude, seed_budgets, spend_rows
 from tests.support.database import Database
-from tests.support.pipeline import run
+from tests.support.pipeline import run, until
 from tests.support.shell import owner
 
 GOOD = stream(message())
@@ -29,7 +29,7 @@ EVENTS = message()
 OVERLOADED = failure(529, "overloaded_error")
 ERROR_EVENT = {"type": "error", "error": {"type": "overloaded_error", "message": "synthetic"}}
 NEVER = 60.0  # seconds: longer than any test waits
-QUICK = CallLimits(whole_s=5.0, least_left_s=1.0, start_s=0.2, backoff_s=(0.0, 0.0))
+QUICK = CallLimits(whole_s=8.0, least_left_s=1.0, start_s=0.7, backoff_s=(0.0, 0.0))
 
 
 class Unit:
@@ -174,13 +174,13 @@ def test_the_retry_waits_one_to_two_seconds_and_needs_its_time(db: Database, mon
         return high
 
     monkeypatch.setattr("random.uniform", longest)
-    waits = replace(QUICK, whole_s=1.5, least_left_s=1.0, backoff_s=(0.1, 0.3))
+    waits = replace(QUICK, whole_s=4.0, least_left_s=2.0, backoff_s=(0.1, 0.3))
     begun = time.monotonic()
     run(call(db, FakeClaude(replies=[OVERLOADED, GOOD]), waits))
     assert time.monotonic() - begun >= 0.3
     fake = FakeClaude(replies=[OVERLOADED, GOOD])
-    failed(db, fake, replace(waits, backoff_s=(0.1, 0.6)), seeded=True)
-    assert len(fake.bodies()) == 1 and drawn == [(0.1, 0.3), (0.1, 0.6)]
+    failed(db, fake, replace(waits, backoff_s=(0.1, 2.5)), seeded=True)
+    assert len(fake.bodies()) == 1 and drawn == [(0.1, 0.3), (0.1, 2.5)]
     assert ASK_CALL.backoff_s == SUMMARY_CALL.backoff_s == (1.0, 2.0)
     assert (ASK_CALL.least_left_s, SUMMARY_CALL.least_left_s) == (20.0, 10.0)
 
@@ -194,7 +194,7 @@ def test_a_call_ends_at_its_deadline_after_output(db: Database) -> None:
     async def body() -> None:
         await seed_budgets(db.dsn)
         claude = open_claude(db.dsn, fake)
-        async with await open_call(claude, fitted(), context(), QUICK, time.monotonic() + 0.5) as opened:
+        async with await open_call(claude, fitted(), context(), QUICK, time.monotonic() + 1.5) as opened:
             async for event in opened:
                 seen.append(event.type)
         await claude.aclose()
@@ -207,11 +207,34 @@ def test_a_call_ends_at_its_deadline_after_output(db: Database) -> None:
     assert len(fake.bodies()) == 1 and rows(db) == [("settled", "deadline")]
 
 
+def test_the_headers_and_message_start_share_one_wait(db: Database) -> None:
+    """``start_s`` runs from sending (§6.7): an answer that begins late leaves ``message_start`` only the rest."""
+    headers = asyncio.Event()
+
+    def sent() -> None:
+        asyncio.get_running_loop().call_later(0.6, headers.set)
+
+    fake = FakeClaude(replies=[replace(paced(0.6, *EVENTS), hold=headers), GOOD])
+    fake.before_call = sent
+    begun = time.monotonic()
+    error = failed(db, fake, CallLimits(whole_s=3.0, least_left_s=2.5, start_s=1.0))
+    assert error.code == "start_timeout" and len(fake.bodies()) == 1 and time.monotonic() - begun < 1.8
+    assert rows(db) == [("orphaned", "start_timeout")]
+
+
+def test_a_complete_reply_does_not_wait_for_its_connection(db: Database) -> None:
+    """``message_stop`` ends the message: a connection that then stays open costs a second, not the deadline."""
+    begun = time.monotonic()
+    events = run(call(db, FakeClaude(replies=[paced(*EVENTS, NEVER)]), replace(QUICK, whole_s=20.0)))
+    assert events[-1] == "message_stop" and time.monotonic() - begun < 5
+    assert rows(db) == [("settled", None)]
+
+
 def test_the_retry_ends_at_the_first_calls_deadline(db: Database) -> None:
     """60 s are the call's, its retry included: the second attempt has what the first left."""
     fake = FakeClaude(replies=[OVERLOADED, paced(*EVENTS[:6], NEVER)])
     begun = time.monotonic()
-    error = failed(db, fake, replace(QUICK, whole_s=0.9, least_left_s=0.3, backoff_s=(0.4, 0.4)))
+    error = failed(db, fake, replace(QUICK, whole_s=2.0, least_left_s=0.8, backoff_s=(0.4, 0.4)))
     assert error.code == "deadline" and time.monotonic() - begun < 5
     assert rows(db) == [("released", "http_529"), ("settled", "deadline")]
 
@@ -228,8 +251,7 @@ def test_a_caller_cancelled_before_message_start_closes_and_settles(db: Database
 
     async def body() -> None:
         task = asyncio.create_task(call(db, fake, replace(QUICK, start_s=20.0, whole_s=30.0)))
-        while not fake.calls and not task.done():
-            await asyncio.sleep(0.01)
+        await until(lambda: bool(fake.calls))
         await asyncio.sleep(0.05)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):

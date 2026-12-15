@@ -8,6 +8,7 @@ against the OpenAPI document. Claude is FakeClaude, sending at the pace a test s
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import time
 from collections.abc import AsyncIterator
@@ -22,9 +23,13 @@ import uvicorn
 
 from es.llm import ask as ask_module
 from es.llm.ask import FIRST_SENTENCE_MS, FIRST_SENTENCE_TURNS, TEXT_TO_SENTENCE_MS
+from es.llm.client import Claude
+from es.llm.leases import Leases
 from es.obs.metrics import METRICS
 from es.search.ask import retrieve_for_ask
 from es.search.query_embedding import RetrievalUnavailableError
+from es.shell.idempotency import Claim
+from es.shell.metering import QuotaMeter
 from tests.db.search_rows import remove
 from tests.db.test_ask_turn import voyage_calls
 from tests.db.test_metering import age_counter, counters, events
@@ -33,7 +38,7 @@ from tests.fakes.claude import Reply, broken, failure, in_pieces, message, paced
 from tests.support.api import assert_problem
 from tests.support.ask import QUESTION, AskWorld, ask_world, lines, reply
 from tests.support.database import Database
-from tests.support.pipeline import run
+from tests.support.pipeline import run, until
 from tests.support.shell import owner
 from tests.support.sse import KEEP_ALIVE, Streamed, parsed
 
@@ -155,6 +160,16 @@ def test_the_recorded_streams_end_as_the_spec_says(
         assert seen.one("refusal") == data["refusal"]
     assert len((data["answer"] or {"sentences": []})["sentences"]) == served
     assert (data["answer"] is None) is (served == 0) is (json_.json()["data"]["answer"] is None)
+
+
+def test_the_line_a_decline_cut_is_no_sentence(world: AskWorld) -> None:
+    """§6.6: the stop reason is read before the content. The cut line cites a document, as a whole one would."""
+    cut = "A second operator joins [D2] but only"
+    world.claude.replies.append(pacing(f"{FIRST} [D1]\n", cut, stop_reason="refusal", category="synthetic"))
+    seen = run(world.stream())
+    assert seen.names == ["turn", "documents", "sentence", "refusal", "done"] and sentences(seen) == [FIRST]
+    assert seen.one("refusal")["reason"] == "model_declined" and seen.one("done")["data"]["answer"] is None
+    assert settled_as(world) == CALLED
 
 
 def test_each_sentence_leaves_as_it_completes(world: AskWorld) -> None:
@@ -284,47 +299,56 @@ def test_a_sentence_cites_only_documents_the_stream_showed(world: AskWorld, monk
 
 
 def test_a_silent_turn_is_kept_alive(world: AskWorld) -> None:
-    """REQ-D1-13, scaled by 100: the first event within 1 s, no gap over 0.15 s for 15, and comments in no event."""
-    world.limit(keep_alive_s=0.1)
-    world.claude.replies.append(pacing(0.6, f"{FIRST} [D1]\n", 0.3, f"{SECOND} [D2]"))
+    """REQ-D1-13, silence scaled by 20: the first event within 1 s, no gap over 15 / 20 s, no comment as an event."""
+    world.limit(keep_alive_s=0.5)
+    world.claude.replies.append(pacing(1.8, f"{FIRST} [D1]\n", 0.7, f"{SECOND} [D2]"))
     seen = run(world.stream(headers=KEY))
     assert seen.names == WHOLE and seen.at("turn") < 1
-    assert parsed(seen.text)[1] == seen.text.count(KEEP_ALIVE) >= 6
+    assert parsed(seen.text)[1] == seen.text.count(KEEP_ALIVE) >= 4
     times = [t for t, _ in seen.sent]
-    assert max(b - a for a, b in pairwise(times)) < 0.3
+    assert max(b - a for a, b in pairwise(times)) < 0.75
     assert ": keep-alive" not in run(world.stream(headers=KEY)).text  # a replay is not slow
 
 
-SHORT = {"start_s": 0.2, "least_left_s": 0.1}
+SHORT = {"start_s": 0.5, "least_left_s": 0.1}  # with deadlines that leave a busy machine time to reach the call
 
 
 def test_a_slow_reply_is_cut_in_time_to_answer_with_what_it_served(world: AskWorld) -> None:
     """The call ends before the turn, so a reply still running at the turn's end is a partial answer and no error."""
-    world.limit(ask_deadline_s=2.0, margin_s=0.3, ask=SHORT)
+    world.limit(ask_deadline_s=3.0, margin_s=0.3, ask=SHORT)
     world.claude.replies = [pacing(f"{FIRST} [D1]\n", NEVER, SECOND), pacing(f"{FIRST} [D1]\n", NEVER, SECOND)]
     seen = run(world.stream())
-    assert seen.names == ["turn", "documents", "sentence", "refusal", "done"] and seen.returned_at < 2.5
+    assert seen.names == ["turn", "documents", "sentence", "refusal", "done"] and seen.at("done") < 3.0
     assert seen.one("refusal")["reason"] == "low_confidence_partial" and settled_as(world) == CALLED
     assert len(world.claude.closed) == 1 and calls(world) == [("settled", "deadline")]
     begun = time.monotonic()
     data = world.ask().json()["data"]
-    assert [s["text"] for s in data["answer"]["sentences"]] == [FIRST] and time.monotonic() - begun < 2.5
+    assert [s["text"] for s in data["answer"]["sentences"]] == [FIRST] and time.monotonic() - begun < 3.5
+
+
+def test_the_call_has_its_own_end_inside_the_turns(world: AskWorld) -> None:
+    """§6.7: the whole call is bounded, however much of the turn is left."""
+    world.limit(ask={**SHORT, "whole_s": 0.8})
+    world.claude.replies.append(pacing(f"{FIRST} [D1]\n", NEVER, SECOND))
+    seen = run(world.stream())
+    assert sentences(seen) == [FIRST] and seen.one("refusal")["reason"] == "low_confidence_partial"
+    assert seen.returned_at < 10 and calls(world) == [("settled", "deadline")]
 
 
 @pytest.mark.parametrize("silent", [pacing(NEVER, SECOND), Reply(hold=asyncio.Event())], ids=["mid-stream", "at once"])
 def test_a_turn_without_an_outcome_ends_in_an_error(world: AskWorld, silent: Reply) -> None:
     """A timeout mid-stream with nothing served, and one before output after its retry: 503, and nothing is charged."""
-    world.limit(ask_deadline_s=2.0, margin_s=0.3, ask=SHORT)
+    world.limit(ask_deadline_s=3.0, margin_s=0.3, ask=SHORT)
     world.claude.replies = [silent] * 4
     seen = run(world.stream())
     assert seen.names == ["turn", "documents", "error"] and seen.one("error")["status"] == 503
     assert_problem(world.ask(), "service-unavailable")
-    assert settled_as(world) == REFUNDED and seen.returned_at < 2.5
+    assert settled_as(world) == REFUNDED and seen.at("error") < 3.0
 
 
 def test_a_retrieval_past_the_deadline_is_a_503_in_both_forms(world: AskWorld, monkeypatch: pytest.MonkeyPatch) -> None:
     """``ask_deadline_s`` is the whole turn's, whatever is slow, from receipt."""
-    world.limit(ask_deadline_s=0.8, margin_s=0.2)
+    world.limit(ask_deadline_s=1.5, margin_s=0.5)
 
     async def stalls(*_: Any) -> Any:
         await asyncio.sleep(NEVER)
@@ -332,10 +356,95 @@ def test_a_retrieval_past_the_deadline_is_a_503_in_both_forms(world: AskWorld, m
     monkeypatch.setattr(ask_module, "_retrieve", stalls)
     seen = run(world.stream())
     assert seen.names == ["turn", "error"] and seen.one("error")["retry_after"] == 5
-    assert 0.5 < seen.at("error") < 0.8 + 0.3
+    assert 0.9 < seen.at("error") < 1.5
     begun = time.monotonic()
     assert_problem(world.ask(), "service-unavailable")
-    assert time.monotonic() - begun < 1.5 and settled_as(world) == REFUNDED and world.claude.calls == []
+    assert time.monotonic() - begun < 2.5 and settled_as(world) == REFUNDED and world.claude.calls == []
+
+
+# ---- a database that stops answering ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("accept", ["text/event-stream", "application/json"])
+def test_the_deadline_does_not_wait_for_a_stuck_database(
+    world: AskWorld, monkeypatch: pytest.MonkeyPatch, accept: str
+) -> None:
+    """It answers neither the check of a sentence nor the settlement. The problem goes out in time, and what the turn
+    holds is freed once the database answers."""
+    settle, back = Claude._settle, asyncio.Event()
+
+    async def unanswered(*_: Any) -> bool:
+        await back.wait()
+        return True
+
+    async def stuck(*args: Any) -> None:
+        await back.wait()
+        await settle(*args)
+
+    monkeypatch.setattr(ask_module, "all_listable", unanswered)
+    monkeypatch.setattr(Claude, "_settle", stuck)
+    world.limit(ask_deadline_s=3.5, margin_s=0.8, ask=SHORT)
+    world.claude.replies.append(pacing(f"{FIRST} [D1]\n", NEVER, SECOND))
+
+    async def body() -> Streamed:
+        seen = await world.stream(headers={"Accept": accept})
+        assert leases(world) == ["claude_slot"]
+        back.set()
+        await world.app.state.es.services.aclose()
+        return seen
+
+    seen = run(body())
+    streams = accept == "text/event-stream"
+    problem = seen.one("error") if streams else json.loads(seen.text)
+    assert problem["status"] == 503 and seen.complete and 2.6 < seen.sent[-1][0] < 3.5
+    assert seen.names == ["turn", "documents", "error"] if streams else seen.status == 503
+    assert settled_as(world) == REFUNDED and calls(world) == [("settled", "closed")]
+
+
+@pytest.mark.parametrize(("down", "kept"), [(False, 200), (True, None)], ids=["slow", "down"])
+def test_done_does_not_wait_for_a_store_that_does_not_answer(
+    world: AskWorld, monkeypatch: pytest.MonkeyPatch, down: bool, kept: int | None
+) -> None:
+    """A slow store ends by itself; with one that fails the claim lapses, and the answer is out either way."""
+    complete, back = Claim.complete, asyncio.Event()
+
+    async def storing(claim: Claim, stored: Any) -> bool:
+        connect = claim.store.connect
+
+        @asynccontextmanager
+        async def unwell() -> AsyncIterator[Any]:
+            if down:
+                raise psycopg.OperationalError("synthetic")
+            await back.wait()
+            async with connect() as conn:
+                yield conn
+
+        monkeypatch.setattr(claim.store, "connect", unwell)
+        return await complete(claim, stored)
+
+    monkeypatch.setattr(Claim, "complete", storing)
+    world.claude.replies.append(reply(GOOD))
+
+    async def body() -> Streamed:
+        seen = await world.stream(headers=KEY)
+        assert records(world) == [None]
+        back.set()
+        await world.app.state.es.services.aclose()
+        return seen
+
+    seen = run(body())
+    assert seen.names == WHOLE and seen.complete and seen.returned_at < 10
+    assert settled_as(world) == CALLED and records(world) == [kept]
+
+
+def test_done_does_not_wait_for_a_lease_that_is_not_released(world: AskWorld, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def stuck(*_: Any) -> None:
+        await asyncio.sleep(NEVER)
+
+    monkeypatch.setattr(Leases, "delete", stuck)
+    world.claude.replies.append(reply(GOOD))
+    seen = run(world.stream())
+    assert seen.names == WHOLE and seen.complete and seen.returned_at < 10
 
 
 # ---- AC1, AC7: clients that leave, or never read --------------------------------------------------------------------
@@ -368,8 +477,7 @@ def test_a_client_that_leaves_while_claude_is_silent_is_charged(world: AskWorld)
     async def body() -> None:
         leave = asyncio.Event()
         asked = asyncio.create_task(world.stream(leave=leave))
-        while not world.claude.bodies():
-            await asyncio.sleep(0.01)
+        await until(lambda: bool(world.claude.bodies()))
         leave.set()
         assert (await asyncio.wait_for(asked, 2)).names == ["turn", "documents"]
 
@@ -415,8 +523,39 @@ def test_a_retrieval_cut_by_its_client_still_meters_what_it_called(
     run(body())
     assert voyage_calls(world.db) == ["embed_query", "rerank", "rerank"]  # a short walk searches twice
     assert world.claude.calls == [] and settled_as(world) == NO_CALL
-    assert ("work of a cancelled request failed: ProblemError" in caplog.text) is fails
+    assert ("work that a request left behind failed: ProblemError" in caplog.text) is fails
     assert "synthetic" not in caplog.text
+
+
+def test_a_client_that_leaves_as_its_unit_is_taken_is_charged_a_search(
+    world: AskWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The ``ask_daily`` row is written and the turn does not know it yet: the unit goes back, as no call is made."""
+    upsert, taken = QuotaMeter._upsert, asyncio.Event()
+
+    async def slow_to_return(meter: QuotaMeter, state: Any, quota: str, limit: int) -> int | None:
+        used = await upsert(meter, state, quota, limit)
+        if quota == "ask_daily":
+            assert daily(world) == {"search_daily": 1, "ask_daily": 1}
+            taken.set()
+            await asyncio.sleep(0.3)
+        return used
+
+    monkeypatch.setattr(QuotaMeter, "_upsert", slow_to_return)
+    seen = run(world.stream(leave=taken))
+    assert seen.names == ["turn", "documents"] and world.claude.bodies() == [] and calls(world) == []
+    assert settled_as(world) == NO_CALL
+
+
+def test_a_connection_that_fails_in_a_send_is_a_client_that_left(world: AskWorld) -> None:
+    world.claude.replies.append(pacing(f"{FIRST} [D1]\n", NEVER, SECOND))
+
+    def fails(seen: Streamed) -> None:
+        if len(seen.sent) == 2:
+            raise OSError("synthetic")
+
+    seen = run(world.stream(headers=KEY, before_send=fails, stop_reading_at=None, leave=None))
+    assert not seen.complete and settled_as(world) == CALLED and records(world) == []
 
 
 def test_a_client_gone_before_the_first_event_leaves_nothing_behind(world: AskWorld) -> None:
@@ -431,14 +570,13 @@ def test_a_client_gone_before_the_first_event_leaves_nothing_behind(world: AskWo
 def test_a_client_that_never_reads_is_let_go_at_the_deadline(world: AskWorld, read: int) -> None:
     """The turn does not wait for it: the answer is ready and the leases free long before. The stream ends with the
     deadline; what could not be sent is not stored, and the turn counts."""
-    world.limit(ask_deadline_s=1.5, margin_s=0.3, ask=SHORT)
+    world.limit(ask_deadline_s=3.0, margin_s=0.3, ask=SHORT)
     world.claude.replies.append(reply(GOOD))
     free: list[float] = []
 
     async def body() -> Streamed:
         async def watch() -> None:
-            while not world.claude.bodies() or leases(world):
-                await asyncio.sleep(0.02)
+            await until(lambda: bool(world.claude.bodies()) and not leases(world))
             free.append(time.monotonic())
 
         watching = asyncio.create_task(watch())
@@ -447,8 +585,8 @@ def test_a_client_that_never_reads_is_let_go_at_the_deadline(world: AskWorld, re
         return seen
 
     seen = run(body())
-    assert len(seen.sent) == read and not seen.complete and 1.2 < seen.returned_at < 2.5
-    assert free[0] - seen.started < 1.2
+    assert len(seen.sent) == read and not seen.complete and 2.9 < seen.returned_at < 5
+    assert free[0] - seen.started < 2.7
     assert settled_as(world) == CALLED and calls(world) == [("settled", None)] and records(world) == []
 
 
@@ -472,6 +610,24 @@ def test_a_server_that_stops_frees_and_settles_what_it_cut(world: AskWorld) -> N
 
     run(body())
     assert settled_as(world) == REFUNDED and calls(world) == [("settled", "closed")]
+
+
+def test_a_server_that_stops_frees_and_refunds_a_json_ask(world: AskWorld) -> None:
+    """Its turn is cut as a stream's is, and the services' close waits until it has unwound."""
+    world.claude.replies.append(Reply(hold=asyncio.Event()))
+
+    async def body() -> None:
+        task = asyncio.create_task(world.stream(headers={**KEY, "Accept": "application/json"}))
+        await until(lambda: bool(world.claude.bodies()))
+        task.cancel()
+        await asyncio.sleep(0)
+        await world.app.state.es.services.aclose()
+        assert leases(world) == [] and records(world) == [] and settled_as(world) == REFUNDED
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    run(body())
+    assert calls(world) == [("orphaned", "interrupted")]
 
 
 def test_a_json_ask_runs_to_its_end_without_its_client(world: AskWorld) -> None:
@@ -529,8 +685,7 @@ def test_a_second_ask_is_refused_while_a_stream_is_open(world: AskWorld) -> None
 
     async def body() -> Streamed:
         opened = asyncio.create_task(world.stream())
-        while leases(world) != ["ask", "claude_slot"]:
-            await asyncio.sleep(0.01)
+        await until(lambda: leases(world) == ["ask", "claude_slot"])
         refused.append(await asyncio.to_thread(world.ask))
         refused.append(await asyncio.to_thread(world.ask, headers={"Accept": "text/event-stream"}))
         go.set()
@@ -593,8 +748,7 @@ async def served(world: AskWorld, **options: Any) -> AsyncIterator[tuple[httpx2.
     config = uvicorn.Config(world.app, host="127.0.0.1", port=0, lifespan="off", log_config=None, **options)
     server = uvicorn.Server(config)
     serving = asyncio.create_task(server.serve())
-    while not server.started:
-        await asyncio.sleep(0.01)
+    await until(lambda: server.started)
     port = server.servers[0].sockets[0].getsockname()[1]
     headers = {"Authorization": f"Bearer {world.key}", "Accept": "text/event-stream"}
     async with httpx2.AsyncClient(base_url=f"http://127.0.0.1:{port}", headers=headers) as http:
@@ -624,9 +778,7 @@ def test_a_connection_that_closes_is_a_client_that_left(world: AskWorld) -> None
                 events, _ = parsed(await until_sentence(response.aiter_text()))
             left = time.monotonic()
             assert [e["event"] for e in events] == ["turn", "documents", "sentence"]
-            async with asyncio.timeout(2):
-                while leases(world) or not ledger(world):
-                    await asyncio.sleep(0.02)
+            await until(lambda: not leases(world) and bool(ledger(world)))
             assert world.claude.closed[0] - left < 2
 
     run(body())

@@ -5,8 +5,8 @@ before it returns has produced nothing and may be tried again, and nothing after
 
 - **Deadlines.** An attempt has ``start_s`` from sending to ``message_start``. The whole call, its retry included, ends
   at ``until``: a stream still open then raises ``ClaudeCallError("deadline")``, as one that broke does, and the turn
-  decides what its output so far is worth (§6.6). With less than ``start_s`` left no call is made, so nothing is
-  reserved for a reply that could not begin.
+  decides what its output so far is worth (§6.6). A complete reply whose connection stays open ends after ``_END_S``.
+  With less than ``start_s`` left no call is made, so nothing is reserved for a reply that could not begin.
 - **The retry.** One, after a 429, a 529, another 5xx, or a failure without a status: no connection, a broken one, an
   error answer whose body broke, no ``message_start`` in time. It starts after ``backoff_s`` and only if
   ``least_left_s`` of the call is then left.
@@ -37,6 +37,8 @@ __all__ = ["Call", "open_call"]
 
 log = logging.getLogger(__name__)
 
+_END_S = 1.0  # how long a complete reply may keep its connection open; read to its end, the connection is used again
+
 
 @dataclass
 class Call:
@@ -55,11 +57,14 @@ class Call:
         return self
 
     async def __anext__(self) -> Any:
+        left = _left(self.until)
         try:
-            async with asyncio.timeout(_left(self.until)):
+            async with asyncio.timeout(min(left, _END_S) if self.stream.complete else left):
                 return await anext(self.stream)
         except TimeoutError:
             await self.stream.aclose("deadline")
+            if self.stream.complete:
+                raise StopAsyncIteration from None
             raise ClaudeCallError("deadline", started=True) from None
 
 

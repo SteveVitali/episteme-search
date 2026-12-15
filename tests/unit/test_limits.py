@@ -389,6 +389,19 @@ def test_a_concurrency_the_lease_row_cannot_hold_is_refused(tmp_path: Path, key:
         load_limits(load_quotas(path))
 
 
+def test_the_api_refuses_such_a_plan_before_it_forks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Found only in the workers, it would restart them for ever."""
+    from es.api import __main__ as api_main
+
+    path = tmp_path / "quotas.toml"
+    path.write_text(QUOTAS_FILE.read_text().replace("ask_concurrent = 1", "ask_concurrent = 2"))
+    monkeypatch.setattr("es.llm.limits.load_quotas", lambda: load_quotas(path))
+    monkeypatch.setattr("uvicorn.run", lambda *_a, **_k: pytest.fail("started"))
+    assert api_main.main() == 2 and "ask_concurrent must be 1" in capsys.readouterr().err
+
+
 def test_a_missing_throttle_table_is_refused(tmp_path: Path) -> None:
     text = EDGE_FILE.read_text()
     path = tmp_path / "edge.toml"
