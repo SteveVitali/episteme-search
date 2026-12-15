@@ -577,9 +577,10 @@ def test_a_refused_reservation_sends_nothing(db: Database) -> None:
     fake = FakeClaude()
 
     async def body() -> None:
-        await seed_budgets(db.dsn, {"llm_month": WORST - 1})
+        caps = {"llm_month": WORST - 1}
+        await seed_budgets(db.dsn, caps)
         with pytest.raises(ProblemError) as refused:
-            await send(open_claude(db.dsn, fake))
+            await send(open_claude(db.dsn, fake, caps))
         assert (refused.value.spec.slug, refused.value.status) == ("llm-budget-exhausted", 503)
 
     run(body())

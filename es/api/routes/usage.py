@@ -6,8 +6,8 @@ The calling key's row (from step 5's lookup; no GitHub identity), the account's 
 the meter uses), ``remaining = max(0, limit - used)`` and ``resets_at`` the next 00:00Z, then ``monitors_active`` from a
 count of the account's active monitors (``window: "none"``). ``rate_minute`` and ``rerank_daily`` appear only in
 ``Episteme-Quota`` (S-13). Today, the counters, the monitor count and the watermark come from one statement on the
-database clock. ``llm_features`` reads the suspension provider (``es.llm.suspension``; M3.4 implements Part 06
-§6.10's test). It shows no dollar figure. EP-15 charges only ``rate_minute`` and settles as an ``unmetered`` event.
+database clock. ``llm_features`` reads the suspension provider (``es.llm.suspension``, Part 06 §6.10's
+test). It shows no dollar figure. EP-15 charges only ``rate_minute`` and settles as an ``unmetered`` event.
 """
 
 from __future__ import annotations
@@ -131,6 +131,7 @@ async def usage(ctx: AdmissionContext) -> UsageEnvelope:
     try:
         async with svc.connections.connection() as conn:
             row = await (await conn.execute(_READ, {"account": key.account_id})).fetchone()
+        features = {f: await svc.llm_suspension.state(f) for f in ("ask", "summary")}
     except psycopg.Error as exc:
         raise unavailable() from exc
     assert row is not None  # noqa: S101 -- a SELECT without FROM returns its row
@@ -144,7 +145,6 @@ async def usage(ctx: AdmissionContext) -> UsageEnvelope:
     cap = plan.integer(MONITORS_ACTIVE)
     quotas.append(QuotaUse(quota=MONITORS_ACTIVE, limit=cap, used=int(monitors),
                            remaining=max(0, cap - int(monitors)), window="none", resets_at=None))  # fmt: skip
-    features = {f: await svc.llm_suspension.state(f) for f in ("ask", "summary")}
     state = meter_state(ctx)
     if state is not None:
         state.select(Outcome.UNMETERED)

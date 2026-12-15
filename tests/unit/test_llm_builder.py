@@ -26,6 +26,8 @@ from es.llm.builder import (
     fit,
     input_cap,
 )
+from es.llm.client import Claude
+from es.llm.suspension import AlwaysAvailable
 from tests.fakes.claude import COUNT, MESSAGES, FakeClaude, Reply, failure
 from tests.support.claude import SETTINGS, block, context, open_claude
 from tests.support.pins import REPO_ROOT
@@ -137,11 +139,18 @@ def words(n: int) -> str:
     return " ".join(["harbor"] * n)
 
 
+def counting(fake: FakeClaude) -> Claude:
+    """``Claude`` without a database: a count reads only the feature state, which is ``available`` here."""
+    claude = open_claude("", fake)
+    claude.suspension = AlwaysAvailable()
+    return claude
+
+
 def fitted(fake: FakeClaude, documents: list[DocumentBlock]) -> tuple[int, int, int]:
     """(input tokens, documents kept, the final request's byte bound) of §6.2's loop, counted through the one door."""
 
     async def body() -> tuple[int, int, int]:
-        claude = open_claude("", fake)  # a count takes no database connection
+        claude = counting(fake)
         request, kept = await fit(documents, ask, claude.counter(context()))
         assert [r.document_id for r in request.request.documents] == [d.document_id for d in kept]
         assert kept == documents[: len(kept)]  # dropped from the tail of the ranked list
@@ -184,7 +193,7 @@ def test_a_count_slower_than_two_seconds_uses_the_byte_bound(monkeypatch: pytest
 
     async def body() -> None:
         fake = FakeClaude(count_replies=[Reply(hold=asyncio.Event())])
-        request, _ = await fit([block(1)], ask, open_claude("", fake).counter(context()))
+        request, _ = await fit([block(1)], ask, counting(fake).counter(context()))
         assert request.input_tokens == byte_bound(request.request)
 
     run(body())
@@ -203,7 +212,7 @@ def test_one_document_over_the_cap_is_reported_with_its_size() -> None:
 
     async def body() -> None:
         with pytest.raises(InputOverCapError) as over:
-            await fit([document], lambda d: build("summary", SETTINGS, d), open_claude("", fake).counter(context()))
+            await fit([document], lambda d: build("summary", SETTINGS, d), counting(fake).counter(context()))
         assert over.value.input_tokens == FakeClaude.count(fake.bodies(COUNT)[0]) > 929 + builder.SUMMARY_INPUT_ROOM
 
     run(body())

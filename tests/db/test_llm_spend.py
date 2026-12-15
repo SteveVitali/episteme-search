@@ -14,16 +14,16 @@ from uuid import UUID
 import psycopg
 import pytest
 
+from es.api.problems import ProblemError
 from es.config.prices import load_prices
-from es.config.quotas import load_quotas
 from es.llm import spend
 from es.llm.rights import DocumentRight
 from es.llm.spend import BudgetRefusedError, SpendCall, orphaned, released, reserve, settle, sweep
-from es.search.budget import BudgetConfig, Stage, VoyageCall
+from es.search.budget import BudgetConfig, Stage, VoyageCall, pace
 from es.search.budget import settle as settle_voyage
 from es.worker.kinds import REGISTRY
 from tests.db.jobs import connect
-from tests.support.claude import PLENTY, away_from_midnight, budget_rows, seed_budgets, spend_rows
+from tests.support.claude import PLENTY, away_from_midnight, budget_config, budget_rows, seed_budgets, spend_rows
 from tests.support.database import Database
 from tests.support.pipeline import as_worker, job, run
 from tests.support.search import as_api
@@ -37,9 +37,11 @@ def call(n: int, route: Any = "summary") -> SpendCall:
     return SpendCall(UUID(int=n), route, "claude-opus-5-5", "low", 1, rights, None, None, None, None)
 
 
-async def reserve_on(dsn: str, n: int, amount: int = AMOUNT, route: Any = "summary") -> None:
+async def reserve_on(
+    dsn: str, n: int, amount: int = AMOUNT, route: Any = "summary", caps: dict[str, int] | None = None
+) -> None:
     async with await connect(as_api(dsn)) as conn:
-        await reserve(conn, call(n, route), amount)
+        await reserve(conn, call(n, route), amount, budget_config(caps))
 
 
 async def settle_on(dsn: str, n: int, settlement: spend.Settlement) -> bool:
@@ -53,11 +55,13 @@ async def settle_on(dsn: str, n: int, settlement: spend.Settlement) -> bool:
 @pytest.mark.parametrize("tight", spend.BUDGETS)
 def test_concurrent_reservations_never_exceed_a_cap(db: Database, tight: str) -> None:
     """Twelve at once where four fit, whichever row is the tight one: four are admitted, and the refusals name it."""
-    cap = 4 * AMOUNT + AMOUNT - 1
+    caps = {tight: 4 * AMOUNT + AMOUNT - 1}
 
     async def body() -> None:
-        await seed_budgets(db.dsn, {tight: cap})
-        results = await asyncio.gather(*(reserve_on(db.dsn, n) for n in range(1, 13)), return_exceptions=True)
+        await seed_budgets(db.dsn, caps)
+        results = await asyncio.gather(
+            *(reserve_on(db.dsn, n, caps=caps) for n in range(1, 13)), return_exceptions=True
+        )
         refused = [r for r in results if isinstance(r, BudgetRefusedError)]
         assert [r for r in results if r is not None and r not in refused] == []
         assert len(refused) == 8 and {r.rows for r in refused} == {frozenset({tight})}
@@ -79,12 +83,13 @@ def test_a_reservation_that_exactly_reaches_the_cap_is_admitted(db: Database) ->
 
 def test_committed_spend_counts_against_the_cap(db: Database) -> None:
     async def body() -> None:
-        await seed_budgets(db.dsn, {"llm_month": AMOUNT + 10})
-        await reserve_on(db.dsn, 1)
+        caps = {"llm_month": AMOUNT + 10}
+        await seed_budgets(db.dsn, caps)
+        await reserve_on(db.dsn, 1, caps=caps)
         assert await settle_on(db.dsn, 1, orphaned("test"))
         with pytest.raises(BudgetRefusedError):
-            await reserve_on(db.dsn, 2, 11)
-        await reserve_on(db.dsn, 3, 10)
+            await reserve_on(db.dsn, 2, 11, caps=caps)
+        await reserve_on(db.dsn, 3, 10, caps=caps)
 
     run(body())
 
@@ -121,58 +126,77 @@ def test_a_settlement_that_moves_part_of_its_rows_rolls_back(db: Database) -> No
     run(body())
 
 
-@pytest.mark.parametrize("missing", ["llm_day", "llm_month"])
-def test_a_short_count_refuses_and_changes_nothing(db: Database, missing: str) -> None:
-    """No cap exists for a missing ``llm_*`` row before M3.4, so it is not created and the reservation is refused."""
+@pytest.mark.parametrize("missing", spend.BUDGETS)
+def test_a_short_count_reserves_nothing_and_is_not_called_a_spent_budget(
+    db: Database, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, missing: str
+) -> None:
+    """Rows that pacing cannot supply (here it does nothing): none is reserved on two rows, and the answer is a short
+    503 ``service-unavailable``, not a refusal until next month."""
+
+    async def nothing(*_: Any) -> None:
+        return None
 
     async def body() -> None:
         await seed_budgets(db.dsn)
         owner(db, "DELETE FROM spend_budgets WHERE budget = %s", [missing])
-        with pytest.raises(BudgetRefusedError) as refused:
+        monkeypatch.setattr(spend, "pace", nothing)
+        with pytest.raises(ProblemError) as refused:
             await reserve_on(db.dsn, 1)
-        assert refused.value.rows == {missing}
+        assert (refused.value.spec.slug, refused.value.extensions["retry_after"]) == ("service-unavailable", 5)
         assert await budget_rows(db.dsn) == {b: (0, 0) for b in spend.BUDGETS if b != missing}
         assert await spend_rows(db.dsn) == []
 
     run(body())
+    assert [r for r in caplog.records if "ALERT llm-budget-rows-missing" in r.getMessage()]
 
 
-def test_a_missing_row_is_created_with_the_cap_functions_value(db: Database, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The seam M3.4 fills: each missing row of the period takes ``period_cap``'s value, the month's rows first; an
-    existing row keeps its cap. ``variable_month`` is already M1.5's, from ``config/quotas.toml``."""
-    asked: list[tuple[str, date]] = []
-    shipped = spend.period_cap
+def test_a_period_that_turns_after_the_first_pacing_is_paced_again(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The first pacing made yesterday's rows, so today's are still missing; the second makes them."""
+    paced: list[datetime] = []
 
-    async def caps(conn: Any, budget: str, day: date) -> int | None:
-        asked.append((budget, day))
-        return await shipped(conn, budget, day) or {"llm_month": 900_000, "llm_day": 100_000}[budget]
+    async def late(conn: Any, config: BudgetConfig, at: datetime, line: Any) -> Any:
+        paced.append(at)
+        return await pace(conn, config, at - timedelta(days=40) if len(paced) == 1 else at, line)
 
-    monkeypatch.setattr(spend, "period_cap", caps)
+    monkeypatch.setattr(spend, "pace", late)
+    run(away_from_midnight())
+    run(reserve_on(db.dsn, 1))
+    assert len(paced) == 2 and [r["state"] for r in run(spend_rows(db.dsn))] == ["reserved"]
+
+
+@pytest.mark.parametrize(("ours", "theirs"), [(20_000_000, 15_000_000), (15_000_000, 20_000_000)])
+def test_processes_on_two_configurations_refuse_only_what_the_lower_cap_cannot_hold(
+    db: Database, monkeypatch: pytest.MonkeyPatch, ours: int, theirs: int
+) -> None:
+    """During a deploy another process puts its cap back after each of our pacings. A reservation is admitted while both
+    caps hold it; at the lower cap it is refused, and the refusal names ``llm_month``."""
+
+    async def contested(conn: Any, config: BudgetConfig, at: datetime, line: Any) -> Any:
+        await pace(conn, config, at, line)
+        return await pace(conn, budget_config({"llm_month": theirs}), at, line)
 
     async def body() -> None:
-        await away_from_midnight()
-        await reserve_on(db.dsn, 1)
-        assert [b for b, _ in asked] == ["variable_month", "llm_month", "llm_day"]
-        owner(db, "DELETE FROM spend_budgets WHERE budget = 'llm_day'")  # as at 00:00Z: the day's row alone is missing
-        owner(db, "UPDATE spend_budgets SET cap_micro_usd = 800000 WHERE budget = 'llm_month'")
-        await reserve_on(db.dsn, 2)
+        await seed_budgets(db.dsn, {"llm_month": theirs})
+        monkeypatch.setattr(spend, "pace", contested)
+        await reserve_on(db.dsn, 1, caps={"llm_month": ours})
+        owner(db, "UPDATE spend_budgets SET committed_micro_usd = 15000000 - reserved_micro_usd - %s "
+                  "WHERE budget = 'llm_month'", [AMOUNT - 1])  # fmt: skip
+        owner(db, "DELETE FROM spend_budgets WHERE budget = 'llm_day'")
+        with pytest.raises(BudgetRefusedError) as refused:
+            await reserve_on(db.dsn, 2, caps={"llm_month": ours})
+        assert "llm_month" in refused.value.rows
+        await reserve_on(db.dsn, 3, 1_000, caps={"llm_month": ours})
 
     run(body())
-    today = datetime.now(UTC).date()
-    month, month_cap = today.replace(day=1), int(load_quotas().budgets["variable_month"] * 1_000_000)
-    rows = owner(db, "SELECT budget, period_start, cap_micro_usd, reserved_micro_usd FROM spend_budgets ORDER BY 1")
-    assert rows == [
-        ("llm_day", today, 100_000, AMOUNT),
-        ("llm_month", month, 800_000, 2 * AMOUNT),
-        ("variable_month", month, month_cap, 2 * AMOUNT),
-    ]
 
 
 def test_a_reservation_refuses_a_connection_inside_a_transaction(db: Database) -> None:
     async def body() -> None:
         async with await psycopg.AsyncConnection.connect(as_api(db.dsn)) as conn:
             with pytest.raises(RuntimeError, match="autocommit"):
-                await reserve(conn, call(1), AMOUNT)
+                await reserve(conn, call(1), AMOUNT, budget_config())
 
     run(body())
 
@@ -183,14 +207,14 @@ def test_a_reservation_refuses_a_connection_inside_a_transaction(db: Database) -
 def test_reservations_and_settlements_never_deadlock(db: Database) -> None:
     """Claude reservations and settlements and Voyage settlements on shared rows (``variable_month``), 8 workers at
     once: no deadlock, and the rows end as the calls say."""
-    config, prices = BudgetConfig.from_quotas(), load_prices()
+    config, prices = budget_config(), load_prices()
     now = datetime.now(UTC)
 
     async def worker(w: int) -> None:
         async with await connect(as_api(db.dsn)) as conn:
             for i in range(12):
                 n = 1_000 * w + i + 1
-                await reserve(conn, call(n), 1_000)
+                await reserve(conn, call(n), 1_000, config)
                 await settle_voyage(
                     conn, VoyageCall(UUID(int=10**6 + n), Stage.RERANK, "rerank-3-lite", 50_000, now), config, prices
                 )
@@ -263,7 +287,7 @@ def test_the_reservation_takes_the_utc_periods_in_any_session_zone(db: Database,
         await seed_budgets(db.dsn)
         async with await connect(as_api(db.dsn)) as conn:
             await conn.execute("SELECT set_config('TimeZone', %s, false)", [zone])
-            await reserve(conn, call(1), AMOUNT)
+            await reserve(conn, call(1), AMOUNT, budget_config())
         assert await budget_rows(db.dsn) == dict.fromkeys(spend.BUDGETS, (AMOUNT, 0))
 
     run(body())

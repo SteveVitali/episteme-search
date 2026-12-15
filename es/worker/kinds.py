@@ -18,11 +18,11 @@ from typing import TYPE_CHECKING, Any, Final, Literal
 from es.config.settings import Settings
 from es.ingest import embed
 from es.llm import spend
-from es.search import budget, frozen
+from es.search import frozen
 from es.shell import metering, purge
 from es.sources.ccnews import adapter, poller  # the sources import the queue module, never this registry
 from es.vendors.voyage import voyage_client
-from es.worker import lexeme_df, removal, retention
+from es.worker import lexeme_df, pacing, removal, retention
 
 if TYPE_CHECKING:
     from es.worker.worker import JobContext
@@ -150,8 +150,9 @@ def _register_production(registry: Registry) -> None:
     registry.add(JobKind("embed", "embed", embed.make_embed_handler(stage.client_factory, stage=stage)))
     # Part 03 §3.5.1, §3.8.1: the 6-hour sweep, every 15 minutes (assumed).
     registry.add(JobKind("embed_stall", "embed", embed.embed_stall, schedule=Schedule(timedelta(minutes=15))))
-    # Part 06 §6.10, Part 05 §5.11, Part 10 §10.4: 00:00 UTC daily; a cap change applies at its first reader.
-    registry.add(JobKind("budget_pacing", "maintenance", budget.budget_pacing, schedule=Schedule(timedelta(days=1))))
+    # Part 06 §6.10, Part 05 §5.11, Part 10 §10.4: 00:00 UTC daily, Claude's rows and Voyage's; a cap change applies at
+    # its first reader.
+    registry.add(JobKind("budget_pacing", "maintenance", pacing.budget_pacing, schedule=Schedule(timedelta(days=1))))
     # Part 06 §6.9, Part 03 §3.8.1 (M3.3): every 60 s (assumed); Claude reservations that nothing settled.
     registry.add(JobKind("spend_sweep", "maintenance", spend.spend_sweep, schedule=Schedule(timedelta(minutes=1))))
 

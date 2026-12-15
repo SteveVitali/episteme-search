@@ -155,3 +155,79 @@ def test_rerank_daily_is_sized_by_rerank_account_share() -> None:
     assert match is not None, basis
     share, affordable = int(match[1]) / 100, int(match[2].replace(",", ""))
     assert load_quotas().plan().integer("rerank_daily") == math.floor(share * affordable / 50) * 50 == 250
+
+
+# ---- M3.4 AC1: one configuration, the values of output.md §9 (REQ-D2-02, REQ-F3-01) ---------------------------------
+
+
+def _dollars(text: str) -> float:
+    match = re.search(r"\$(\d+(?:\.\d+)?)", text)
+    assert match is not None, text
+    return float(match[1])
+
+
+def test_the_budgets_equal_output_md_section_9() -> None:
+    """The $100 cap split by line, value by value. §9 has no cell for the cap, the pacing factor and the embedding
+    reserve: the first is its title, the other two are §10.4's."""
+    title, section = OUTPUT.split("## 9. ", 1)[1].split("\n## ", 1)[0].split("\n", 1)
+    header, _, row = [line.strip("|").split("|") for line in section.splitlines() if line.startswith("|")][:3]
+    cells = {name.strip(" `"): value.strip(" *") for name, value in zip(header, row, strict=True)}
+    gcp = re.search(r"GCP budget amount [^:]*: (\$\d+),.* stops the VM at (\$[\d.]+) \(([\d.]+) x", section)
+    workspace = re.search(r"Anthropic workspace limit: (\$\d+\.\d+)", section)
+    assert gcp is not None and workspace is not None
+    llm, voyage = _dollars(cells["llm_month"]), _dollars(cells["voyage_month"])
+    assert "`variable_month` = `voyage_month` + `llm_month`" in section
+    budgets = load_quotas().budgets
+    assert dict(budgets) == {
+        "cap": _dollars(title),
+        "other_fixed": _dollars(cells["Other fixed"]),
+        "llm_month": llm,
+        "voyage_month": voyage,
+        "variable_month": voyage + llm,
+        "pacing_factor": 1.5,
+        "embedding_reserve": 0.08,
+        "gcp_budget": _dollars(gcp[1]),
+        "capper_stop_ratio": float(gcp[3]),
+        "anthropic_workspace_limit": _dollars(workspace[1]),
+    }
+    assert (llm, voyage, voyage + llm) == (20, 11, 31)  # Q-54
+    assert budgets["gcp_budget"] * budgets["capper_stop_ratio"] == pytest.approx(_dollars(gcp[2]))
+
+
+_SELECTOR = re.compile(
+    r"^(phase|profile|preset|scenario|tier|stage|mode|select\w*|use|active_\w+|\w+_(phase|profile|preset|set))$"
+)
+_MONTH_CAPS = {"llm_month", "voyage_month", "variable_month"}
+
+
+def set_selecting_keys(config: Path) -> list[str]:
+    """REQ-F3-01's grep over ``config/``: a key whose name chooses between sets, a ``budgets`` table beside
+    ``quotas.toml``'s one, or a month cap outside it."""
+    found: list[str] = []
+
+    def walk(file: str, table: str, node: dict[str, object]) -> None:
+        for key, value in node.items():
+            name = f"{table}.{key}" if table else key
+            second_set = "budget" in key and name != "budgets" and isinstance(value, dict | list)
+            elsewhere = key in _MONTH_CAPS | {"budgets"} and (file, table or key) != ("quotas.toml", "budgets")
+            if _SELECTOR.match(key) or second_set or elsewhere:
+                found.append(f"{file}: {name}")
+            for child in value if isinstance(value, list) else [value]:
+                if isinstance(child, dict):
+                    walk(file, name, child)
+
+    for path in sorted(config.glob("**/*.toml")):
+        walk(path.name, "", tomllib.loads(path.read_text(encoding="utf-8")))
+    return found
+
+
+def test_no_key_of_config_selects_between_budget_sets(tmp_path: Path) -> None:
+    assert set_selecting_keys(REPO_ROOT / "config") == []
+    planted = {
+        "a.toml": '[service]\nphase = "b"\n', "b.toml": 'active_budgets = "low"\n', "c.toml": "[budgets]\ncap = 1\n",
+        "d.toml": '[llm]\nbudget_profile = "x"\n', "e.toml": "[llm]\nllm_month = 5\n",
+        "quotas.toml": "[budgets]\nllm_month = 20\n[budgets.phase_b]\nllm_month = 5\n",
+    }  # fmt: skip
+    for name, text in planted.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    assert {entry.split(":")[0] for entry in set_selecting_keys(tmp_path)} == set(planted)

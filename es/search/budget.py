@@ -1,16 +1,17 @@
-"""The Voyage budget (spec Part 05 §5.11, Part 10 §10.4, Part 03 §3.9.2, Part 06 §6.10; REQ-C2-16, REQ-D2-03; I-13).
+"""The budget rows of both vendors, and the Voyage budget (spec Part 05 §5.11, Part 10 §10.4, §10.5, Part 03 §3.9.2,
+Part 06 §6.10; REQ-C2-16, REQ-D2-02, REQ-D2-03, REQ-C4-20; I-13; ADR-017, ADR-047).
 
-Voyage checks, then commits; it never reserves (§3.9.2). Three ``spend_budgets`` rows bound it: ``voyage_day`` (paced),
-``voyage_month`` and ``variable_month``. Amounts are integer micro-USD; ``period_start`` is the UTC day for
-``voyage_day`` and the first of the UTC month for the others.
+A vendor's ``Line`` is its paced day row and its month row (``VOYAGE``, ``LLM``); ``variable_month`` covers both.
+Amounts are integer micro-USD; ``period_start`` is the UTC day for a day row and the first of the UTC month for the
+others. Claude reserves on its line (``es.llm.spend``); Voyage checks, then commits, and never reserves (§3.9.2).
 
-- **Rows.** A missing row of the current period is created as §6.10 creates the LLM rows: by the 00:00Z
-  ``budget_pacing`` job or by the first reader that needs it, with the same formula (``ensure_rows``). The month caps
-  are ``[budgets] voyage_month`` and ``variable_month`` of ``config/quotas.toml``, read through M0.2's loader; a cap
-  that differs from the stored row's is a cap change, applied at once by the reader that sees it (``repace``).
-- **Pacing (§10.4).** ``voyage_day.cap = floor(pacing_factor x (voyage_month.cap - committed) / days_left)``, days_left
-  counting today. On a change during the day the day's own committed amount is added back before the division, so the
-  month terms are those of the start of the day.
+- **Rows.** A missing row of the current period is created by the 00:00Z ``budget_pacing`` job or by the first reader
+  that needs it, with the same formula (``ensure_rows``). The month caps are ``[budgets]`` of ``config/quotas.toml``,
+  read through M0.2's loader; a cap that differs from the stored row's is a cap change, applied at once by the reader
+  that sees it (``pace``, ``read_rows``).
+- **Pacing (§6.10, §10.4).** ``day.cap = floor(pacing_factor x (month.cap - committed - reserved) / days_left)``,
+  days_left counting today (Voyage's reserved amount is always 0). On a change during the day the day's own committed
+  and reserved amounts are added back before the division, so the month terms are those of the start of the day.
 - **Room (§5.11.1).** ``room = min(cap - committed - reserved)`` over the three rows, read once per request (§5.1.3
   step 2). The yield order: rerank is refused while room is below the embedding reserve (``[budgets]
   embedding_reserve``), query embedding while it is below $0.002, document embedding while it is below the next
@@ -40,13 +41,13 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from fractions import Fraction
-from typing import Any
+from typing import Any, Final
 from uuid import UUID
 
 import psycopg
 from psycopg.types.json import Jsonb
 
-from es.clock import SYSTEM_CLOCK, Clock
+from es.clock import Clock
 from es.config.prices import Prices, load_prices
 from es.config.quotas import Quotas, load_quotas
 from es.ids import derived_uuid7
@@ -55,23 +56,27 @@ from es.obs.metrics import METRICS
 __all__ = [
     "BUDGETS",
     "FREE_TOKENS_KEY",
+    "LLM",
     "QUERY_EMBEDDING_FLOOR",
+    "VOYAGE",
     "BudgetConfig",
     "BudgetRow",
+    "Line",
     "SpendLedger",
     "Stage",
     "VoyageBudget",
     "VoyageCall",
-    "budget_pacing",
     "configured_cap",
     "day_cap",
     "days_left",
     "ensure_rows",
+    "needs_pacing",
     "new_call_id",
     "pace",
     "periods",
     "read_budget",
     "read_free_tokens",
+    "read_rows",
     "settle",
 ]
 
@@ -80,8 +85,27 @@ log = logging.getLogger(__name__)
 type AsyncConn = psycopg.AsyncConnection[Any]
 type Connect = Callable[[], AbstractAsyncContextManager[AsyncConn]]
 
-BUDGETS = ("variable_month", "voyage_day", "voyage_month")  # name order: the one lock order of §3.9.2
-_MONTH_ROWS = ("variable_month", "voyage_month")
+
+@dataclass(frozen=True, slots=True)
+class Line:
+    """A vendor's two budgets. ``variable_month``, which every line shares, is the third row of each."""
+
+    day: str
+    month: str
+
+    @property
+    def month_rows(self) -> tuple[str, ...]:
+        return tuple(sorted(("variable_month", self.month)))
+
+    @property
+    def budgets(self) -> tuple[str, ...]:
+        """The line's rows in name order: the one lock order of §3.9.2."""
+        return tuple(sorted((self.day, *self.month_rows)))
+
+
+VOYAGE: Final = Line("voyage_day", "voyage_month")
+LLM: Final = Line("llm_day", "llm_month")
+BUDGETS = VOYAGE.budgets
 QUERY_EMBEDDING_FLOOR = 2_000  # µUSD: $0.002, one full document batch (100,000 tokens at $0.02 per million; O1)
 FREE_TOKENS_KEY = "voyage_free_tokens_remaining"
 RETRY_INTERVAL_S = 10.0
@@ -111,6 +135,7 @@ def _micro(usd: int | float) -> int:
 class BudgetConfig:
     """The ``[budgets]`` values this module reads, in micro-USD."""
 
+    llm_month: int
     voyage_month: int
     variable_month: int
     embedding_reserve: int
@@ -120,6 +145,7 @@ class BudgetConfig:
     def from_quotas(cls, quotas: Quotas | None = None) -> BudgetConfig:
         budgets = (quotas or load_quotas()).budgets
         return cls(
+            llm_month=_micro(budgets["llm_month"]),
             voyage_month=_micro(budgets["voyage_month"]),
             variable_month=_micro(budgets["variable_month"]),
             embedding_reserve=_micro(budgets["embedding_reserve"]),
@@ -127,7 +153,8 @@ class BudgetConfig:
         )
 
     def month_cap(self, budget: str) -> int:
-        return self.voyage_month if budget == "voyage_month" else self.variable_month
+        caps = {"llm_month": self.llm_month, "voyage_month": self.voyage_month, "variable_month": self.variable_month}
+        return caps[budget]
 
 
 # ---- periods and the pacing formula -------------------------------------------------------------------------
@@ -145,9 +172,10 @@ def days_left(at: datetime) -> int:
     return calendar.monthrange(day.year, day.month)[1] - day.day + 1
 
 
-def day_cap(month_cap: int, month_committed: int, left: int, factor: Fraction) -> int:
-    """§10.4: ``floor(factor x (cap - committed) / days_left)``, never below 0."""
-    return max(0, math.floor(factor * (month_cap - month_committed) / left))
+def day_cap(month_cap: int, month_used: int, left: int, factor: Fraction) -> int:
+    """§6.10, §10.4: ``floor(factor x (cap - committed - reserved) / days_left)``, never below 0; ``month_used`` is what
+    the month had committed and reserved at the start of the day."""
+    return max(0, math.floor(factor * (month_cap - month_used) / left))
 
 
 # ---- rows ---------------------------------------------------------------------------------------------------
@@ -162,8 +190,12 @@ class BudgetRow:
     reserved: int
 
     @property
+    def used(self) -> int:
+        return self.committed + self.reserved
+
+    @property
     def left(self) -> int:
-        return self.cap - self.committed - self.reserved
+        return self.cap - self.used
 
 
 _ENSURE_MONTH = """
@@ -172,27 +204,36 @@ ON CONFLICT (budget, period_start) DO NOTHING
 """
 _ENSURE_DAY = """
 INSERT INTO spend_budgets (budget, period_start, cap_micro_usd)
-SELECT 'voyage_day', %(day)s, greatest(0, floor(%(factor)s::numeric * (cap_micro_usd - committed_micro_usd) / %(left)s))
-  FROM spend_budgets WHERE budget = 'voyage_month' AND period_start = %(month)s
+SELECT %(day_row)s, %(day)s,
+       greatest(0, floor(%(factor)s::numeric * (cap_micro_usd - committed_micro_usd - reserved_micro_usd) / %(left)s))
+  FROM spend_budgets WHERE budget = %(month_row)s AND period_start = %(month)s
 ON CONFLICT (budget, period_start) DO NOTHING
 """
 _READ = """
 SELECT budget, period_start, cap_micro_usd, committed_micro_usd, reserved_micro_usd FROM spend_budgets
- WHERE (budget, period_start) IN (('variable_month', %(month)s), ('voyage_day', %(day)s), ('voyage_month', %(month)s))
+ WHERE (budget, period_start) IN (('variable_month', %(month)s), (%(day_row)s, %(day)s), (%(month_row)s, %(month)s))
  ORDER BY budget, period_start
 """
 _LOCK = _READ.rstrip() + " FOR UPDATE"
 
 
-async def ensure_rows(conn: AsyncConn, config: BudgetConfig, at: datetime) -> None:
+def _where(line: Line, at: datetime) -> dict[str, Any]:
+    day, month = periods(at)
+    return {"day_row": line.day, "day": day, "month_row": line.month, "month": month}
+
+
+async def ensure_rows(conn: AsyncConn, config: BudgetConfig, at: datetime, line: Line = VOYAGE) -> None:
     """Insert the missing rows of ``at``'s periods (§6.10: "or by the first reservation that needs it, with the same
     formula"), in one short transaction of inserts only: an existing row is left as it is and not locked."""
-    day, month = periods(at)
+    where = _where(line, at)
     async with conn.transaction():
-        for budget in _MONTH_ROWS:
-            await conn.execute(_ENSURE_MONTH, [budget, month, config.month_cap(budget)])
+        for budget in line.month_rows:
+            await conn.execute(_ENSURE_MONTH, [budget, where["month"], config.month_cap(budget)])
         factor = Decimal(config.pacing_factor.numerator) / Decimal(config.pacing_factor.denominator)
-        await conn.execute(_ENSURE_DAY, {"day": day, "month": month, "factor": factor, "left": days_left(at)})
+        await conn.execute(_ENSURE_DAY, {**where, "factor": factor, "left": days_left(at)})
+
+
+_SET_CAP = "UPDATE spend_budgets SET cap_micro_usd = %s WHERE budget = %s AND period_start = %s"
 
 
 def _rows(fetched: Sequence[tuple[Any, ...]]) -> dict[str, BudgetRow]:
@@ -208,32 +249,43 @@ def configured_cap(budget: str, stored: int, config: BudgetConfig) -> int:
     return config.month_cap(budget)
 
 
-async def pace(conn: AsyncConn, config: BudgetConfig, at: datetime) -> dict[str, BudgetRow]:
-    """``budget_pacing`` (§10.4, §3.8.1): create the period's rows, then apply a changed month cap: the month row takes
-    the configured cap and ``voyage_day`` is recomputed with the day's committed amount added back. Returns the rows."""
-    await ensure_rows(conn, config, at)
-    day, month = periods(at)
+async def pace(conn: AsyncConn, config: BudgetConfig, at: datetime, line: Line = VOYAGE) -> dict[str, BudgetRow]:
+    """``budget_pacing`` for one line (§6.10, §10.4, §3.8.1): create the period's rows, then apply a changed month cap:
+    the month row takes the configured cap and the day row is recomputed with the day's own committed and reserved
+    amounts added back. Returns the rows."""
+    await ensure_rows(conn, config, at, line)
+    where = _where(line, at)
     async with conn.transaction():
-        rows = _rows(await (await conn.execute(_LOCK, {"day": day, "month": month})).fetchall())
+        rows = _rows(await (await conn.execute(_LOCK, where)).fetchall())
         changed = False
-        for budget in _MONTH_ROWS:
+        for budget in line.month_rows:
             row = rows[budget]
             target = configured_cap(budget, row.cap, config)
             if row.cap != target:
-                await conn.execute(
-                    "UPDATE spend_budgets SET cap_micro_usd = %s WHERE budget = %s AND period_start = %s",
-                    [target, budget, month],
-                )
-                changed = changed or budget == "voyage_month"
+                await conn.execute(_SET_CAP, [target, budget, row.period_start])
+                changed = changed or budget == line.month
         if changed:
-            month_row, day_row = rows["voyage_month"], rows["voyage_day"]
-            start_of_day = month_row.committed - day_row.committed  # §10.4: the day's committed amount added back
-            cap = day_cap(config.voyage_month, start_of_day, days_left(at), config.pacing_factor)
-            await conn.execute(
-                "UPDATE spend_budgets SET cap_micro_usd = %s WHERE budget = 'voyage_day' AND period_start = %s",
-                [cap, day],
-            )
-        rows = _rows(await (await conn.execute(_READ, {"day": day, "month": month})).fetchall())
+            day_row = rows[line.day]
+            start_of_day = rows[line.month].used - day_row.used
+            cap = day_cap(config.month_cap(line.month), start_of_day, days_left(at), config.pacing_factor)
+            await conn.execute(_SET_CAP, [cap, line.day, day_row.period_start])
+        return _rows(await (await conn.execute(_READ, where)).fetchall())
+
+
+def needs_pacing(caps: Mapping[str, int], config: BudgetConfig, line: Line) -> bool:
+    """Whether ``caps`` (the stored cap of each row found) lacks a row of ``line`` or holds a month cap that the
+    configuration has changed."""
+    return any(b not in caps for b in line.budgets) or any(
+        caps[b] != configured_cap(b, caps[b], config) for b in line.month_rows
+    )
+
+
+async def read_rows(conn: AsyncConn, config: BudgetConfig, at: datetime, line: Line) -> dict[str, BudgetRow]:
+    """``line``'s three rows of ``at``'s periods, creating a missing one and applying a changed cap first (each in its
+    own short transaction, which a reader needs once a day or after a configuration change)."""
+    rows = _rows(await (await conn.execute(_READ, _where(line, at))).fetchall())
+    if needs_pacing({name: row.cap for name, row in rows.items()}, config, line):
+        rows = await pace(conn, config, at, line)
     return rows
 
 
@@ -273,13 +325,8 @@ class VoyageBudget:
 async def read_budget(
     conn: AsyncConn, config: BudgetConfig, at: datetime, *, line_closed: bool = False
 ) -> VoyageBudget:
-    """The three rows of ``at``'s periods, creating a missing one and applying a changed cap first (each in its own
-    short transaction, which a request needs once a day or after a configuration change)."""
-    day, month = periods(at)
-    rows = _rows(await (await conn.execute(_READ, {"day": day, "month": month})).fetchall())
-    if len(rows) < len(BUDGETS) or any(rows[b].cap != configured_cap(b, rows[b].cap, config) for b in _MONTH_ROWS):
-        rows = await pace(conn, config, at)
-    return VoyageBudget(rows, config, line_closed)
+    """The Voyage line's rows (``read_rows``) and the stages they allow."""
+    return VoyageBudget(await read_rows(conn, config, at, VOYAGE), config, line_closed)
 
 
 async def read_free_tokens(conn: AsyncConn) -> int:
@@ -322,7 +369,7 @@ class VoyageCall:
     @property
     def budgets(self) -> tuple[str, ...]:
         if self.backfill and self.feature is Stage.DOCUMENT_EMBEDDING:
-            return _MONTH_ROWS
+            return VOYAGE.month_rows
         return BUDGETS
 
 
@@ -346,7 +393,7 @@ async def settle(conn: AsyncConn, call: VoyageCall, config: BudgetConfig, prices
     await ensure_rows(conn, config, call.at)
     day, month = periods(call.at)
     async with conn.transaction():
-        await conn.execute(_LOCK, {"day": day, "month": month})  # name order, before any other spend lock
+        await conn.execute(_LOCK, _where(VOYAGE, call.at))  # name order, before any other spend lock
         billable, free_after = call.tokens, None
         if call.feature is Stage.DOCUMENT_EMBEDDING:
             row = await (
@@ -448,14 +495,3 @@ class SpendLedger:
         if self._retry is not None:
             self._retry.cancel()
             await asyncio.gather(self._retry, return_exceptions=True)
-
-
-# ---- the budget_pacing job (§3.8.1: 00:00 UTC daily, and on a cap change) -----------------------------------
-
-
-async def budget_pacing(ctx: Any) -> None:
-    """The ``budget_pacing`` handler: today's Voyage rows (§10.4), a changed month cap applied. M3.4 extends it to
-    ``llm_day``. ``ctx`` is the worker's ``JobContext``; the rows are not the job's effects, so no fence is needed:
-    each write is an idempotent insert or a cap that the configuration names."""
-    async with ctx.pool.connection() as conn:
-        await pace(conn, BudgetConfig.from_quotas(), SYSTEM_CLOCK.now())

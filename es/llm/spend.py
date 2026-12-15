@@ -5,12 +5,16 @@ All amounts are integer micro-USD, rounded up. Every function that moves money f
 name order, as every spend writer does (``es.search.budget`` for Voyage), so none can deadlock with another.
 
 - ``reserve`` adds the worst case to ``llm_day``, ``llm_month`` and ``variable_month`` and inserts the ``spend_calls``
-  row, or changes nothing: a cap overrun and a missing row both refuse with ``BudgetRefusedError``.
+  row, or changes nothing: a cap overrun and the vendor block refuse with ``BudgetRefusedError``. A missing row and a
+  changed month cap are first paced by ``es.search.budget.pace``, the function the 00:00Z job runs (§6.10).
+- ``resets_at`` is §6.10's one rule of when a refusal ends; the refusal and the feature state (``es.llm.suspension``)
+  both use it.
 - ``settle`` moves a reservation to committed spend once, whatever calls it again, on the rows and periods of the day
   the call was reserved. The four outcomes of §6.9's table are ``completed``, ``released``, ``orphaned`` and
   ``partial``.
 - ``spend_sweep`` (every minute) settles a reservation that nothing settled at its full amount.
-- ``set_vendor_block`` is the only setter of ``instance_state.llm_vendor_block``; M3.4 reads and clears it.
+- ``set_vendor_block`` is the only setter of ``instance_state.llm_vendor_block``. A block holds until the first of the
+  next month (``block_in_force``), and ``clear_past_block`` deletes it then, in the ``budget_pacing`` job.
 
 This module imports no SDK, and neither does anything else the worker loads. ``spend_calls`` holds ids, counts and
 codes: no prompt, query or article text and no provider text.
@@ -22,17 +26,18 @@ import logging
 import math
 from collections.abc import Collection
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
 from uuid import UUID
 
 import psycopg
+from psycopg.types.json import Jsonb
 
 from es.api.problems import ProblemError
 from es.config.llm import Route
 from es.config.prices import ClaudePrice
 from es.llm.rights import DocumentRight
-from es.search.budget import BudgetConfig
+from es.search.budget import LLM, BudgetConfig, needs_pacing, pace, periods
 
 __all__ = [
     "BUDGETS",
@@ -42,14 +47,18 @@ __all__ = [
     "Settlement",
     "SpendCall",
     "Usage",
+    "block_in_force",
     "budget_exhausted",
+    "clear_past_block",
     "completed",
+    "exhausted_until",
     "orphaned",
     "partial",
-    "period_cap",
+    "read_vendor_block",
     "released",
     "reserve",
     "reserve_amount",
+    "resets_at",
     "set_vendor_block",
     "settle",
     "settle_amount",
@@ -61,7 +70,7 @@ log = logging.getLogger(__name__)
 
 type AsyncConn = psycopg.AsyncConnection[Any]
 
-BUDGETS: Final = ("llm_day", "llm_month", "variable_month")  # name order: the one lock order of §3.9.2
+BUDGETS: Final = LLM.budgets  # llm_day, llm_month, variable_month: the one lock order of §3.9.2
 VENDOR_BLOCK_KEY: Final = "llm_vendor_block"
 SWEEP_AFTER_S: Final[dict[str, int]] = {"ask": 150, "summary": 90}  # §6.9: the route's deadline + 60 s
 
@@ -117,7 +126,8 @@ class SpendCall:
 
 
 class BudgetRefusedError(Exception):
-    """The reservation was refused: ``rows`` are the budgets that could not admit it; ``at`` is the database clock."""
+    """The reservation was refused: ``rows`` are the budgets that could not admit it, ``VENDOR_BLOCK_KEY`` among them
+    while the vendor block is in force; ``at`` is the database clock."""
 
     def __init__(self, rows: Collection[str], at: datetime) -> None:
         super().__init__(f"refused by {', '.join(sorted(rows))}")
@@ -125,23 +135,25 @@ class BudgetRefusedError(Exception):
         self.at = at
 
 
-def budget_exhausted(rows: Collection[str], at: datetime) -> ProblemError:
-    """503 ``llm-budget-exhausted`` with §6.10's reset: the next 00:00Z when only ``llm_day`` refused, else the first of
-    the next month."""
+def resets_at(rows: Collection[str], at: datetime) -> datetime:
+    """§6.10's "Shut-off" table: the next 00:00Z when only ``llm_day`` refuses, else the first of the next month."""
     midnight = at.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
-    tomorrow = midnight + timedelta(days=1)
-    reset = tomorrow if set(rows) == {"llm_day"} else (midnight.replace(day=1) + timedelta(days=32)).replace(day=1)
+    if set(rows) == {LLM.day}:
+        return midnight + timedelta(days=1)
+    return (midnight.replace(day=1) + timedelta(days=32)).replace(day=1)
+
+
+def exhausted_until(reset: datetime, at: datetime) -> ProblemError:
+    """503 ``llm-budget-exhausted``, read at ``at``, that ends at ``reset``."""
     return ProblemError(
         "llm-budget-exhausted", "The service's budget for model calls is used up until the reset.",
         retry_after=max(1, math.ceil((reset - at).total_seconds())), extensions={"quota_reset": reset},
     )  # fmt: skip
 
 
-async def period_cap(conn: AsyncConn, budget: str, day: date) -> int | None:
-    """The cap a missing row of ``day``'s period is created with (§6.9 step 1). ``llm_month``'s value and ``llm_day``'s
-    paced formula are M3.4's; until it supplies them those rows are not created, and a reservation that finds one
-    missing is refused."""
-    return BudgetConfig.from_quotas().variable_month if budget == "variable_month" else None
+def budget_exhausted(rows: Collection[str], at: datetime) -> ProblemError:
+    """The refusal of ``rows`` with §6.10's reset."""
+    return exhausted_until(resets_at(rows, at), at)
 
 
 # §3.9.2's period expressions, on the database clock in UTC.
@@ -161,38 +173,33 @@ INSERT INTO spend_calls (call_id, provider, feature, state, reserved_micro_usd, 
 VALUES (%(call)s, 'anthropic', %(route)s, 'reserved', %(amount)s, %(budgets)s, %(model)s, %(effort)s, %(prompt)s,
         %(request)s, %(turn)s, %(account)s, %(key)s, %(docs)s, %(ai_input)s::ai_input_value[])
 """
-_INSERT_ROW = """
-INSERT INTO spend_budgets (budget, period_start, cap_micro_usd) VALUES (%s, %s, %s)
-ON CONFLICT (budget, period_start) DO NOTHING
-"""
 
 
-async def _now(conn: AsyncConn, sql: str = "SELECT now()") -> Any:
-    row = await (await conn.execute(sql)).fetchone()
+async def _now(conn: AsyncConn) -> datetime:
+    row = await (await conn.execute("SELECT now()")).fetchone()
     assert row is not None  # noqa: S101 -- a SELECT without FROM has a row
-    return row[0]
+    at: datetime = row[0]
+    return at
 
 
-async def _create_missing_rows(conn: AsyncConn) -> None:
-    """Insert the current periods' missing rows with their caps, the month's before the day's, whose cap derives from
-    it. An existing row is left as it is and is not locked."""
-    day: date = await _now(conn, f"SELECT {_DAY}")
-    for budget in ("variable_month", "llm_month", "llm_day"):
-        cap = await period_cap(conn, budget, day)
-        if cap is not None:
-            await conn.execute(_INSERT_ROW, [budget, day if budget == "llm_day" else day.replace(day=1), cap])
-
-
-async def _try_reserve(conn: AsyncConn, call: SpendCall, amount: int) -> set[str]:
-    """One all-or-nothing transaction; returns the budgets with no row for the current period (nothing is changed)."""
+async def _try_reserve(
+    conn: AsyncConn, call: SpendCall, amount: int, config: BudgetConfig, *, last: bool = False
+) -> bool:
+    """One all-or-nothing transaction; False, with nothing changed, when the rows must be paced first. The ``last``
+    attempt takes a month cap that still differs as it is, at the lower of the stored and the configured value."""
     async with conn.transaction():
         rows = await (await conn.execute(_LOCK)).fetchall()
-        missing = set(BUDGETS) - {r[0] for r in rows}
-        if missing:
-            return missing
-        over = [r[0] for r in rows if r[2] + r[3] + amount > r[1]]
+        caps = {r[0]: r[1] for r in rows}
+        if needs_pacing(caps, config, LLM):
+            if not last or len(rows) < len(BUDGETS):
+                return False
+            caps |= {b: min(caps[b], config.month_cap(b)) for b in LLM.month_rows}
+        now = await _now(conn)
+        over = [r[0] for r in rows if r[2] + r[3] + amount > caps[r[0]]]
+        if block_in_force(await read_vendor_block(conn), now):
+            over.append(VENDOR_BLOCK_KEY)
         if over:
-            raise BudgetRefusedError(over, await _now(conn))
+            raise BudgetRefusedError(over, now)
         updated = await conn.execute(_RESERVE, [amount])
         if updated.rowcount != len(BUDGETS):
             raise RuntimeError("a reservation touched part of its budget rows")  # rolls the transaction back
@@ -203,18 +210,23 @@ async def _try_reserve(conn: AsyncConn, call: SpendCall, amount: int) -> set[str
             "ai_input": [r.ai_input for r in call.rights],
         }  # fmt: skip
         await conn.execute(_INSERT_CALL, params)
-    return set()
+    return True
 
 
-async def reserve(conn: AsyncConn, call: SpendCall, amount: int) -> None:
-    """Reserve ``amount`` for ``call`` against the three budgets, or raise ``BudgetRefusedError`` and change nothing."""
+async def reserve(conn: AsyncConn, call: SpendCall, amount: int, config: BudgetConfig) -> None:
+    """Reserve ``amount`` for ``call`` against the three budgets, or raise ``BudgetRefusedError`` and change no amount.
+    The second pacing covers a period that turned between the first and its reservation. While a deploy runs processes
+    on two configurations, each puts its own cap back, so the last attempt does not insist on its own: a spent budget,
+    and never that contest, is what refuses. Rows that pacing cannot supply are a 503 ``service-unavailable``."""
     if not conn.autocommit:  # an enclosing transaction would hold the budget locks through the model call
         raise RuntimeError("a reservation needs an autocommit connection")
-    if await _try_reserve(conn, call, amount):
-        await _create_missing_rows(conn)
-        missing = await _try_reserve(conn, call, amount)
-        if missing:
-            raise BudgetRefusedError(missing, await _now(conn))
+    for _ in range(2):
+        if await _try_reserve(conn, call, amount, config):
+            return
+        await pace(conn, config, await _now(conn), LLM)
+    if not await _try_reserve(conn, call, amount, config, last=True):
+        log.error("ALERT llm-budget-rows-missing call %s", call.call_id)
+        raise ProblemError("service-unavailable", "The budget for model calls cannot be read now.", retry_after=5)
 
 
 # ---- settle -------------------------------------------------------------------------------------------------
@@ -358,3 +370,32 @@ async def set_vendor_block(conn: AsyncConn, code: str) -> datetime:
     log.error("ALERT llm-vendor-block set: %s", code)
     at: datetime = row[0]
     return at
+
+
+async def read_vendor_block(conn: AsyncConn) -> Any:
+    """The stored value: the time the block was set, or None."""
+    row = await (await conn.execute("SELECT value FROM instance_state WHERE key = %s", [VENDOR_BLOCK_KEY])).fetchone()
+    return None if row is None else row[0]
+
+
+def block_in_force(value: Any, at: datetime) -> bool:
+    """§6.10: a block holds until the first of the month after it was set, whether or not the job has run. A value that
+    is not a time holds until the operator clears it."""
+    if value is None:
+        return False
+    try:
+        set_at = datetime.fromisoformat(value)
+        return set_at >= datetime.combine(periods(at)[1], datetime.min.time(), UTC)
+    except TypeError, ValueError:
+        return True
+
+
+async def clear_past_block(conn: AsyncConn, at: datetime) -> bool:
+    """Delete a block of an earlier month; True when one was. One set again meanwhile has another value and stays."""
+    value = await read_vendor_block(conn)
+    if value is None or block_in_force(value, at):
+        return False
+    deleted = await conn.execute(
+        "DELETE FROM instance_state WHERE key = %s AND value = %s", [VENDOR_BLOCK_KEY, Jsonb(value)]
+    )
+    return deleted.rowcount == 1

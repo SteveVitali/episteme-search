@@ -5,10 +5,10 @@ API's pool in production, ``es.search.pipeline.PoolConnections``), the search pi
 spend writer (step 11 of Part 05 §5.1.3), the frozen-set lifetime (Part 10 §10.5), the clock (I-12) and the current
 summary versions of the one validity read (``es.db.summaries``; None until M3.3 and M3.5 supply them, so no cached
 summary is shown before then, ADR-043 §2) and the LLM suspension provider EP-15 reads (``es.llm.suspension``; the
-default answers ``available`` until M3.4), and the process's one Claude client (``es.llm.client``; None in an
-application built without one, so EP-05 and EP-06 have no model to call). An application built without them (one built
-only for its OpenAPI document, or a framework test) answers a database-backed endpoint with 503
-``service-unavailable``, never a response.
+default answers ``available``, production reads its Claude client's), and the process's one Claude client
+(``es.llm.client``; None in an application built without one, so EP-05 and EP-06 have no model to call). An application
+built without them (one built only for its OpenAPI document, or a framework test) answers a database-backed endpoint
+with 503 ``service-unavailable``, never a response.
 
 ``production_services`` wires the API's pool to the real Voyage client behind the real-client rule, the opt-out gate
 shared by the query encoder and the reranker, and one ``SpendLedger`` whose lost-write rule closes both Voyage stages
@@ -56,7 +56,7 @@ class ApiServices:
     lifetime: timedelta = field(default_factory=set_lifetime)
     clock: Clock = SYSTEM_CLOCK
     summary_versions: SummaryVersions | None = None
-    llm_suspension: LlmSuspension = field(default_factory=AlwaysAvailable)  # EP-15's llm_features (M3.4 implements)
+    llm_suspension: LlmSuspension = field(default_factory=AlwaysAvailable)  # EP-15's llm_features
     claude: Claude | None = None  # the one client to Claude (M3.5 and M3.7 call it)
 
     async def aclose(self) -> None:
@@ -109,4 +109,4 @@ def production_services(pool: AsyncConnectionPool[Any], settings: Settings) -> A
     from es.llm.client import Claude, claude_sdk  # noqa: PLC0415 -- the worker's registry imports this module, not the SDK
 
     claude = Claude(connections.connection, lambda: claude_sdk(settings))
-    return ApiServices(connections, pipeline, spend, claude=claude)
+    return ApiServices(connections, pipeline, spend, llm_suspension=claude.suspension, claude=claude)
