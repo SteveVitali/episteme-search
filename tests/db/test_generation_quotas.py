@@ -255,6 +255,7 @@ def _served(w: World) -> dict[str, Any]:
     for entry in REGISTRY:
         if entry.endpoint_id == 6:  # the one that needs the budget: tests/db/test_ask_turn.py has its 503
             continue
+        owner(w.db, "DELETE FROM rate_limits")  # every entry with the whole burst
         path = entry.path.replace("{document_id}", f"doc_{w.docs['a0']}")
         if entry.endpoint_id == 5:
             keep(entry.ep_id, client(w.app, key=w.keys[0]).post(path))
@@ -281,7 +282,6 @@ def test_every_endpoint_answers_the_same_with_the_llm_budget_at_zero(
     zero = replace(BudgetConfig.from_quotas(), llm_month=0)
     monkeypatch.setattr(BudgetConfig, "from_quotas", classmethod(lambda cls, quotas=None: zero))
     owner(world.db, "DELETE FROM spend_budgets")
-    owner(world.db, "DELETE FROM rate_limits")  # the burst the first round used
     app, _meter = metered_app(world.db)
     fake = FakeClaude()
     claude = open_claude(world.db.dsn, fake, {"llm_month": 0})

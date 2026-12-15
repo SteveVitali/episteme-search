@@ -89,7 +89,7 @@ def test_step_11_charges_the_variant_the_parsed_request_names() -> None:
     for entry in REGISTRY:
         if len(entry.metering) == 1:
             assert variant_for(entry, None) is entry.metering[0]
-        elif entry.ep_id == "EP-06":  # whether the turn called Claude is known only when it ends
+        elif entry.ep_id in {"EP-05", "EP-06"}:  # whether the request called Claude is known only when it ends
             assert variant_for(entry, None) is None
         else:
             assert entry.variant_of is not None, entry.ep_id  # every other multi-variant entry names its choice

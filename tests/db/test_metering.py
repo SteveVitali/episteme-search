@@ -649,6 +649,7 @@ def test_every_event_names_the_registry_entry_route_and_operation_that_served_it
     for entry in REGISTRY:
         if entry.public:
             continue
+        owner(world.db, "DELETE FROM rate_limits")  # every entry with the whole burst
         path = entry.path.replace("{document_id}", f"doc_{world.docs['a0']}")
         by_endpoint: dict[int, dict[str, Any]] = {
             1: {"q": "harbor ferry", "first": 3}, 3: {"ids": f"doc_{world.docs['a1']}"}, 4: {"first": 3}

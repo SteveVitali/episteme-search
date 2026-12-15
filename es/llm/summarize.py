@@ -6,12 +6,14 @@ request that claims the row, and whoever comes meanwhile waits for that row. The
 (``es.api.routes.summary``) owns admission, the charge of a hit and the wire shape.
 
 **The holder** has the account's ``summary`` lease, one ``summary_daily`` unit and the row, in that order, then a Claude
-slot over at most two calls. Its row lives ``ROW_LEASE_S``, and a call ends before that. A reply that fails the gate is
-generated once more with ``STRICTER`` in the user turn. Whatever ends the holder without an outcome deletes the row, so
-the next request can start at once; a holder that died loses it when the lease lapses.
+slot over at most two calls. Its row has a lease of its own, taken anew for the second call, and a call ends before
+that. A reply that fails the gate is generated once more with ``STRICTER`` in the user turn. Whatever ends the holder
+without an outcome deletes the row, so the next request can start at once; a holder that died loses it when the lease
+lapses.
 
 **A waiting request** looks every ``POLL_S`` for at most ``WAIT_S``, and takes a lapsed row over. A row that is gone
-means that the generation failed: the request answers 503 and does not start another.
+means that the generation failed: the request answers 503 and does not start another. The account's own second request
+waits too: refused the lease, it looks for the row for ``CLAIM_S`` before it is a 429.
 
 **Outcomes.** A negative one is stored without text. ``Refused.paid`` says whether this request's own calls cost
 something, and then the route keeps its unit. An outcome that cannot be stored, because the row was taken over or the
