@@ -15,6 +15,7 @@ from hypothesis import strategies as st
 
 from es.api.envelope import envelope_violations
 from es.api.registry import EndpointEntry
+from es.shell.leaks import CREDENTIAL_PARAMS
 from tests.support.api import assert_problem, client, data_headers_hold, db_app, registered, url, valid_params
 from tests.support.database import Database
 
@@ -35,7 +36,11 @@ def test_envelope_schema_per_registered_endpoint(entry: EndpointEntry, db: Datab
     assert envelope_violations(entry.envelope, entry.carries_documents, body) == []
 
 
-_NAMES = st.text(st.characters(codec="ascii", categories=["L", "N"]), min_size=1, max_size=12)
+# A credential-named parameter (``key``, ``token``, ...) is step 2's leak refusal, not step 8's invalid-request: the
+# leak suite (tests/db/test_leaks.py, tests/contract/test_shell_refusals.py) owns it, so the fuzz leaves them out.
+_NAMES = st.text(st.characters(codec="ascii", categories=["L", "N"]), min_size=1, max_size=12).filter(
+    lambda name: name.lower() not in CREDENTIAL_PARAMS
+)
 _VALUES = st.text(st.characters(codec="utf-8", exclude_categories=["Cs"]), max_size=40)
 
 

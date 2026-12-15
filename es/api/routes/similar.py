@@ -47,6 +47,7 @@ from es.api.routes.search import (
     freshness_of,
     frozen_page,
     hydrate,
+    page_variant,
     parameter_notices,
     resolve_sources,
 )
@@ -217,4 +218,5 @@ ENTRY = EndpointEntry(
     envelope=EnvelopeKind.LIST,
     carries_documents=True,
     summary="Documents similar to one document",
+    variant_of=page_variant,
 )

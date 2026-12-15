@@ -25,7 +25,9 @@ once step 3 has admitted the request (Part 08 §8.4, O1). Steps 4 to 11 run in t
 
 Step 13 runs after the handler and also after any refusal that came once step 2 had matched the entry, so M3.1 can
 refund what earlier steps charged. Its hooks read ``ctx.extras["status"]`` and must tolerate a context without an
-account or key: a refusal at step 2, 3 or 4 resolves neither.
+account or key: a refusal at step 2, 3 or 4 resolves neither. It runs once per request (``settle`` marks the context
+``settled``); a handler that streams defers it to the stream's close (``DEFER_SETTLEMENT``; the route then leaves
+``ctx.extras[SETTLE_AT_CLOSE]``, which the stream awaits with its final status; M3.1's ``es.shell.metering``).
 """
 
 from __future__ import annotations
@@ -44,16 +46,36 @@ from es.api.versioning import ApiVersion
 
 __all__ = [
     "DB_UNAVAILABLE_RETRY_AFTER_S",
+    "DEFER_SETTLEMENT",
+    "SETTLED",
+    "SETTLE_AT_CLOSE",
+    "STARTED",
+    "USAGE_WRITE_FAILED",
     "AdmissionChain",
     "AdmissionContext",
     "Hook",
     "Step",
+    "usage_write_failed",
 ]
 
 log = logging.getLogger("es.api")
 
 # The Retry-After of a 503 from a database step: a short, fixed back-off (ADR-011).
 DB_UNAVAILABLE_RETRY_AFTER_S = 1
+
+# ctx.extras keys of step 13: the request's start (``time.monotonic``, for ``latency_ms``), whether it has settled,
+# a handler's deferral to its stream's close, and the closer the route leaves for that stream.
+STARTED = "started"
+SETTLED = "settled"
+DEFER_SETTLEMENT = "defer_settlement"
+SETTLE_AT_CLOSE = "settle_at_close"
+USAGE_WRITE_FAILED = "usage-write-failed"  # §8.6's event name; §8.12 alerts on any
+
+
+def usage_write_failed(exc: BaseException) -> None:
+    """§8.6 "Settlement error": log ``usage-write-failed`` with its alert (§8.12), never the error's text (it may hold
+    a parameter); the response is still sent."""
+    log.error("ALERT %s", USAGE_WRITE_FAILED, extra={"error_class": type(exc).__name__})
 
 
 class Step(IntEnum):
@@ -158,9 +180,12 @@ class AdmissionChain:
                 await self._run_step(step, ctx)
 
     async def settle(self, ctx: AdmissionContext, status: int) -> None:
-        """Step 13 after the handler; never fails the response."""
+        """Step 13, once per request; never fails the response."""
+        if ctx.extras.get(SETTLED):
+            return
+        ctx.extras[SETTLED] = True
         ctx.extras["status"] = status
         try:
             await self._run_step(Step.SETTLEMENT, ctx)
-        except Exception as exc:  # §8.6: the event name, never the error's text (it may hold a parameter)
-            log.error("usage-write-failed", extra={"error_class": type(exc).__name__})
+        except Exception as exc:
+            usage_write_failed(exc)

@@ -17,8 +17,11 @@ fenced transaction of its own, so a killed run resumes where it stopped and a se
    older than 97 days still stored → ``ALERT retention_overdue``, and the job fails after its remaining steps;
 3. ``ingest_files`` listed more than 104 days ago (97 + 7) that no document references;
 4. the rest, each with the writer that owns its table appending its own step: dedup sketches at 7 days and review
-   pairs at 30 (REQ-C1-26's sketches), finished jobs at 7 days after ``finished_at`` (§3.8). Usage, quota, spend,
-   idempotency, monitor and session rows, ``legal_requests`` and ``ops_journal`` arrive with their writers.
+   pairs at 30 (REQ-C1-26's sketches), finished jobs at 7 days after ``finished_at`` (§3.8); (M3.1) the fold of each
+   closed UTC day still whole in ``usage_events`` into ``usage_daily``, an upsert that replaces the day's rows, so a
+   repeat changes nothing (Part 08 §8.6), then ``usage_events`` and ``quota_counters`` at 35 days and ``usage_daily``
+   at 13 months (§2.12). Spend, idempotency, monitor and session rows, ``legal_requests`` and ``ops_journal`` arrive
+   with their writers.
 
 **``retention_monthly``** (the 1st, 04:00 UTC) deletes, under the retention flag (``SET LOCAL app.retention_purge =
 'on'``, which 0001's ``forbid_mutation`` lets through for a DELETE), ``audit_log`` rows older than 3 years and (M1.7b)
@@ -57,6 +60,8 @@ __all__ = [
     "REVIEW_PAIR_HOURS",
     "SKETCH_HOURS",
     "SUPPRESSION_YEARS",
+    "USAGE_DAILY_MONTHS",
+    "USAGE_HOURS",
     "RetentionOverdueError",
     "RetentionReport",
     "WindowMissingError",
@@ -79,6 +84,8 @@ FILE_HOURS = 104 * 24  # §3.6.1: ingest_files 104 days after listed_at (97 + 7)
 SKETCH_HOURS = 7 * 24  # §2.12: dedup sketches 7 days
 REVIEW_PAIR_HOURS = 30 * 24  # §2.12: dedup review pairs 30 days
 FINISHED_JOB_HOURS = 7 * 24  # §3.6.1: finished jobs 7 days after finished_at
+USAGE_HOURS = 35 * 24  # §2.12: usage_events and quota_counters 35 days
+USAGE_DAILY_MONTHS = 13  # §2.12 †: usage_daily 13 months
 AUDIT_YEARS = 3  # §2.12 †: audit_log 3 years (an accepted default, Q-40)
 NO_WINDOW_EVENT = "retention_no_window"
 OVERDUE_EVENT = "retention_overdue"
@@ -169,20 +176,43 @@ _FINISHED_JOBS = (
     "AND finished_at <= now() - make_interval(hours => %s)"
 )
 
-# (name, statement, hours) after the documents, in order. A later writer appends its own step (the manifest's shared
-# decision: M3.1 usage and quotas, M3.2 idempotency is expire_short's, M3.3 spend, M4a.2 and M4a.4 matches and
-# deliveries, M4c.5a ops_journal).
+# M3.1 (Part 08 §8.6, Part 03 §3.6.1): every closed UTC day whose events are all still kept (the day after the one
+# the 35-day cut falls in, to yesterday) is folded into usage_daily; the upsert replaces each (day, account, key,
+# class) row, so a repeat, or a day folded again on a later run, changes nothing. It runs before the events' cut, and a
+# missed run is caught up by the next one. The parameter is the events' retention in hours.
+_FOLD_USAGE = """
+INSERT INTO usage_daily (day, account_id, key_id, calls, units, endpoint_class)
+SELECT (called_at AT TIME ZONE 'UTC')::date, account_id, key_id, count(*), sum(units), endpoint_class
+FROM usage_events
+WHERE called_at >= date_trunc('day', now() - make_interval(hours => %s), 'UTC') + interval '1 day'
+  AND called_at < date_trunc('day', now(), 'UTC')
+GROUP BY 1, account_id, key_id, endpoint_class
+ON CONFLICT (day, account_id, key_id, endpoint_class) DO UPDATE SET calls = EXCLUDED.calls, units = EXCLUDED.units
+"""
+_USAGE_EVENTS = "DELETE FROM usage_events WHERE called_at <= now() - make_interval(hours => %s)"
+_QUOTA_COUNTERS = "DELETE FROM quota_counters WHERE window_start <= now() - make_interval(hours => %s)"
+_USAGE_DAILY = "DELETE FROM usage_daily WHERE day < ((now() AT TIME ZONE 'UTC') - make_interval(months => %s))::date"
+
+# (name, statement, period) after the documents, in order; the period is in the unit its statement names (hours, or
+# months for usage_daily). A later writer appends its own step (the manifest's shared decision: M3.1 usage and quotas,
+# M3.2 idempotency is expire_short's, M3.3 spend, M4a.2 and M4a.4 matches and deliveries, M4c.5a ops_journal). The
+# report counts each step's rows: deleted, or for the fold, written.
 _STEPS: tuple[tuple[str, str, int], ...] = (
     ("ingest_files", _FILES, FILE_HOURS),
     ("dedup_sketches", _SKETCHES, SKETCH_HOURS),
     ("dedup_review_pairs", _REVIEW_PAIRS, REVIEW_PAIR_HOURS),
     ("jobs", _FINISHED_JOBS, FINISHED_JOB_HOURS),
+    ("usage_daily_fold", _FOLD_USAGE, USAGE_HOURS),
+    ("usage_events", _USAGE_EVENTS, USAGE_HOURS),
+    ("quota_counters", _QUOTA_COUNTERS, USAGE_HOURS),
+    ("usage_daily", _USAGE_DAILY, USAGE_DAILY_MONTHS),
 )
 
 
 async def run_step(conn: AsyncConn, statement: str, hours: int) -> int:
-    """One step after the documents, in the caller's transaction; returns the rows deleted. The window is read again
-    in that transaction, so a key deleted after the run's first check still deletes nothing (§3.6.1)."""
+    """One step after the documents, in the caller's transaction; returns the rows it deleted (or, the fold, wrote).
+    ``hours`` is the step's period in its statement's unit. The window is read again in that transaction, so a key
+    deleted after the run's first check still deletes nothing (§3.6.1)."""
     if not await window_is_set(conn):
         log.error("ALERT %s: search_window() is null; nothing deleted", NO_WINDOW_EVENT)
         raise WindowMissingError

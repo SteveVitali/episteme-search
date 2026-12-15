@@ -22,7 +22,7 @@ from starlette.testclient import TestClient
 
 from es.clock import FakeClock
 from es.config.edge import EDGE_FILE, EdgeConfigError, load_edge
-from es.config.quotas import load_quotas
+from es.config.quotas import QuotasError, load_quotas
 from es.shell import limits
 from es.shell.admission import AdmissionChain, AdmissionContext, Step
 from es.shell.auth import AUTH, AuthOutcome
@@ -412,4 +412,7 @@ def test_api_rate_reads_the_quotas_file_through_the_one_loader(tmp_path: Path, m
     assert path.read_text() != shipped
     monkeypatch.setattr(limits, "load_quotas", lambda: load_quotas(path))
     rate = ApiRate(cast(Any, None), b"k" * 32)
-    assert rate.limit.burst == 4 and rate.limit.period == timedelta(seconds=1)
+    assert rate.limit_for("free").burst == 4 and rate.limit_for("free").period == timedelta(seconds=1)
+    assert rate.limit_for("bench").burst == 200  # M3.1: by accounts.plan (bench's own rate_burst)
+    with pytest.raises(QuotasError, match="no plan 'pro'"):
+        rate.limit_for("pro")

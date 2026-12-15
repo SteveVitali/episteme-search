@@ -85,8 +85,12 @@ PER_TOOL_SCOPE = frozenset({18})  # §1.2.3: "EP-18 resolves it per tool"; authe
 
 
 # The ``ctx.extras`` key a handler of an entry with more than one metering variant sets to the variant that served the
-# request (EP-01: ``first_page`` or ``later_page``), for step 13 to meter; M3.1's settlement reads it.
+# request (EP-01: ``first_page`` or ``later_page``), for step 13 to meter; M3.1's settlement reads it. Step 11 sets it
+# first when the entry's ``variant_of`` names the variant from the parsed request.
 METERING_VARIANT = "metering_variant"
+
+# (the parsed request) -> the name of the metering variant step 11 charges (§1.2.3 "by variant"; ADR-044 §3).
+VariantOf = Callable[[Any], str]
 
 
 @dataclass(frozen=True)
@@ -123,6 +127,10 @@ class EndpointEntry:
     envelope: EnvelopeKind
     carries_documents: bool = False
     summary: str = ""
+    # For an entry with more than one variant, how step 11 picks the one it charges before the handler runs (EP-01 and
+    # EP-04: a first page or a later one). None with several variants: the handler chooses its quota inside step 12
+    # (EP-05, EP-06; Part 08 §8.6) and charges it through ``es.shell.metering``.
+    variant_of: VariantOf | None = None
 
     @property
     def public(self) -> bool:
@@ -182,6 +190,10 @@ def _access_violations(entry: EndpointEntry) -> list[str]:
         found.append(f"{e}: a public endpoint is unmetered with no quota")
     if any(m.endpoint_class is EndpointClass.CACHED_READ for m in entry.metering):
         found.append(f"{e}: no v1 endpoint uses cached_read (§8.6)")
+    if len({m.variant for m in entry.metering}) != len(entry.metering):
+        found.append(f"{e}: a metering variant is named twice")
+    if entry.variant_of is not None and len(entry.metering) < 2:
+        found.append(f"{e}: variant_of chooses among several variants only")
     return found
 
 

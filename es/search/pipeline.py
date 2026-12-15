@@ -64,7 +64,7 @@ from es.search.query_embedding import (
     served_mode,
 )
 from es.search.recency import Recency
-from es.search.rerank import NOT_RUN, Reranker, RerankOutcome, read_inputs
+from es.search.rerank import NOT_RUN, RerankAllowance, Reranker, RerankOutcome, RerankSkipped, read_inputs
 
 __all__ = [
     "SCORE_FLOOR",
@@ -274,6 +274,7 @@ class SearchRequest:
     sort: Sort = "relevance"
     ai_eligible: bool = False
     caller: Caller | None = None
+    allowance: RerankAllowance | None = None  # the caller's rerank_daily (M3.1); None: no unit is taken
 
     def filters(self, window_start: datetime) -> LexicalFilters:
         return LexicalFilters(
@@ -448,8 +449,7 @@ class SearchPipeline:
             raise RetrievalUnavailableError(type(exc).__name__, calls=made) from exc
         outcome = got.planned  # step 8, no transaction open
         if outcome is None:
-            window = [f.representative.document_id for f in got.selection.window]
-            outcome = await self.reranker.rerank(request.q, [(i, got.texts[i]) for i in window], request.caller)
+            outcome = await self._rerank(request, got)
         recency = Recency.for_request(
             self.settings.recency, got.view.ingested_through, date_bound=request.date_bound,
             sort_newest=request.sort == "newest",
@@ -472,6 +472,24 @@ class SearchPipeline:
             lexical=got.lexical,
             dense=got.dense,
         )
+
+    async def _rerank(self, request: SearchRequest, got: _Retrieved) -> RerankOutcome:
+        """Step 8 with the caller's ``rerank_daily`` (Part 05 §5.11.1): one unit just before the call; beyond the
+        allowance the fused order stands (reason ``quota``); the unit is given back when the call left no settled
+        row (none made, or ``orphaned``), never otherwise."""
+        allowance = request.allowance
+        if allowance is not None and (reason := await allowance.take()) is not None:
+            return RerankOutcome(skipped=RerankSkipped(reason))
+        window = [f.representative.document_id for f in got.selection.window]
+        try:
+            outcome = await self.reranker.rerank(request.q, [(i, got.texts[i]) for i in window], request.caller)
+        except Exception:
+            if allowance is not None:
+                await allowance.give_back()
+            raise
+        if allowance is not None and not outcome.settled:
+            await allowance.give_back()
+        return outcome
 
     async def _retrieve(
         self, first: AsyncConn, request: SearchRequest, prep: Preparation, embedding: QueryEmbedding | None

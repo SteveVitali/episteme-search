@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any, Final, Literal
 from es.config.settings import Settings
 from es.ingest import embed
 from es.search import budget, frozen
-from es.shell import purge
+from es.shell import metering, purge
 from es.sources.ccnews import adapter, poller  # the sources import the queue module, never this registry
 from es.vendors.voyage import voyage_client
 from es.worker import lexeme_df, removal, retention
@@ -180,6 +180,9 @@ def _register_production(registry: Registry) -> None:
     monthly = Schedule(MONTH, timedelta(hours=4))
     registry.add(JobKind("retention_monthly", "maintenance", retention.retention_monthly, schedule=monthly))
     registry.add(JobKind("outlet_stats", "maintenance", retention.outlet_stats, schedule=Schedule(timedelta(hours=1))))
+    # Part 03 §3.8.1, Part 08 §8.6 (M3.1): quota_check at 03:30 UTC, the closed day's counters against the ledger.
+    at_0330 = Schedule(timedelta(days=1), timedelta(hours=3, minutes=30))
+    registry.add(JobKind("quota_check", "maintenance", metering.quota_check, schedule=at_0330))
 
     # Part 03 §3.6.1, §3.6.3, §3.8.1 (M1.7b): purge_removed every 15 minutes; suppression_check nightly at 02:00 UTC
     # (assumed); reingest_record, put-back's one record, in the ingest slot, natural key the suppression id.

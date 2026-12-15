@@ -60,6 +60,7 @@ __all__ = [
     "freshness_of",
     "frozen_page",
     "hydrate",
+    "page_variant",
     "parameter_notices",
     "registrable_domain",
     "resolve_sources",
@@ -70,6 +71,14 @@ ENDPOINT_ID = 1
 FIRST_PAGE = Metering("first_page", Quota.SEARCH_DAILY, EndpointClass.LIVE_READ)
 LATER_PAGE = Metering("later_page", Quota.READ_DAILY, EndpointClass.LIST_PAGE)
 MAX_SOURCES = 25  # §1.10.1
+
+
+def page_variant(parsed: Any) -> str:
+    """Step 11's choice for EP-01 and EP-04 (``EndpointEntry.variant_of``): a request without ``after`` is a first
+    page."""
+    return FIRST_PAGE.variant if parsed.query.after is None else LATER_PAGE.variant
+
+
 FIRST_DEFAULT, FIRST_MAX = 10, 25  # §1.6.4, frozen sets
 
 # ---- the request (§1.10.1) -------------------------------------------------------------------------------------
@@ -395,9 +404,14 @@ async def _first_page(ctx: AdmissionContext, svc: ApiServices, query: SearchQuer
             resolved = await resolve_sources(conn, query.sources, query.exclude_sources)
     except psycopg.Error as exc:
         raise unavailable() from exc
+    # Imported here: es.shell.metering reads the key store's types, which import the registry, which imports this
+    # module.
+    from es.shell.metering import rerank_allowance  # noqa: PLC0415
+
     request = SearchRequest(
         query.q, query.retrieval, query.published_after, query.published_before, resolved.sources, resolved.exclude,
         collapse=query.collapse_syndicated, sort=query.sort, caller=_caller(ctx),
+        allowance=rerank_allowance(ctx),
     )  # fmt: skip
     try:
         result = await svc.pipeline.search(request)  # steps 2 to 9
@@ -472,4 +486,5 @@ ENTRY = EndpointEntry(
     envelope=EnvelopeKind.LIST,
     carries_documents=True,
     summary="Search news documents",
+    variant_of=page_variant,
 )
