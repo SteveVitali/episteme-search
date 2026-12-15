@@ -5,7 +5,9 @@
   (``httpx.Client``, ``httpx.AsyncClient``, ``httpx.HTTPTransport``, ``httpx.AsyncHTTPTransport``), subclasses an
   ``httpx`` transport, or sends through ``httpx``'s module-level functions (``httpx.get``, ``httpx.post``,
   ``httpx.request``, ``httpx.stream`` …); and no module imports a second HTTP stack (``requests``, ``aiohttp``,
-  ``urllib3``, ``http.client``, ``urllib.request``). Every vendor client is therefore built on the pin, through
+  ``urllib3``, ``http.client``, ``urllib.request``). ``httpx2``, the Anthropic SDK's HTTP library, is held the same way
+  (M3.3), neither is imported under another name, and an SDK client (``AsyncAnthropic`` …) is given the pinned
+  ``http_client`` and an explicit ``base_url``. Every vendor client is therefore built on the pin, through
   ``es/vendors/client.py``'s pattern. The one secret-file reader is the ``secret-reader`` row (M1.2a).
 """
 
@@ -22,12 +24,15 @@ PINNED_MODULE = "es/vendors/pinned.py"
 _BUILDERS = frozenset({"Client", "AsyncClient", "HTTPTransport", "AsyncHTTPTransport"})
 _SENDERS = frozenset({"get", "post", "put", "patch", "delete", "head", "options", "request", "stream"})
 _TRANSPORT_BASES = frozenset({"BaseTransport", "AsyncBaseTransport", "HTTPTransport", "AsyncHTTPTransport"})
+_LIBRARIES = frozenset({"httpx", "httpx2"})
+_SDK_CLIENTS = frozenset({"Anthropic", "AsyncAnthropic"})
+_SDK_OWN_HTTP = frozenset({"DefaultHttpxClient", "DefaultAsyncHttpxClient", "DefaultAioHttpClient"})
 _SECOND_STACKS = ("requests", "aiohttp", "urllib3", "http.client", "urllib.request")
 
 
 def _httpx_attr(node: ast.expr) -> str | None:
-    """``X`` of ``httpx.X``."""
-    if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "httpx":
+    """``X`` of ``httpx.X`` or ``httpx2.X``."""
+    if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in _LIBRARIES:
         return node.attr
     return None
 
@@ -36,7 +41,36 @@ def _imports_second_stack(name: str) -> bool:
     return any(name == stack or name.startswith(stack + ".") for stack in _SECOND_STACKS)
 
 
-def _message(node: ast.AST) -> str | None:
+def _sdk_message(node: ast.AST) -> str | None:
+    """Why ``node`` gives a vendor SDK an HTTP client of its own, or None."""
+    if not isinstance(node, ast.Call):
+        return None
+    func = node.func
+    name = func.attr if isinstance(func, ast.Attribute) else func.id if isinstance(func, ast.Name) else None
+    if name in _SDK_OWN_HTTP:
+        return f"builds the SDK's {name}, past the host pin"
+    if name in _SDK_CLIENTS and not {"http_client", "base_url"} <= {k.arg for k in node.keywords}:
+        return f"builds {name} without the pinned http_client and an explicit base_url"
+    return None
+
+
+def _import_message(node: ast.AST) -> str | None:
+    """Why ``node`` imports a way past the pin, or None."""
+    if not isinstance(node, ast.Import | ast.ImportFrom):
+        return None
+    names = {a.name for a in node.names}
+    if isinstance(node, ast.ImportFrom):
+        if node.module in _LIBRARIES and names & (_BUILDERS | _SENDERS | _TRANSPORT_BASES):
+            return f"imports httpx's client, transport or senders; only {PINNED_MODULE} does"
+    elif any(a.name in _LIBRARIES and a.asname for a in node.names):
+        return "imports an HTTP library under another name, which hides what it builds"
+    modules = names if isinstance(node, ast.Import) else {node.module or ""}
+    if any(_imports_second_stack(m) for m in modules):
+        return "imports a second HTTP stack; every client is built on the host pin"
+    return None
+
+
+def _binding_message(node: ast.AST) -> str | None:
     """Why ``node`` binds or sends past the pin, or None."""
     if isinstance(node, ast.Call):
         attr = _httpx_attr(node.func)
@@ -46,16 +80,6 @@ def _message(node: ast.AST) -> str | None:
             return f"sends through httpx.{attr}, past the host pin"
     elif isinstance(node, ast.ClassDef) and any(_httpx_attr(base) in _TRANSPORT_BASES for base in node.bases):
         return f"subclasses an httpx transport; only {PINNED_MODULE} does"
-    elif (
-        isinstance(node, ast.ImportFrom)
-        and node.module == "httpx"
-        and {a.name for a in node.names} & (_BUILDERS | _SENDERS | _TRANSPORT_BASES)
-    ):
-        return f"imports httpx's client, transport or senders; only {PINNED_MODULE} does"
-    if isinstance(node, ast.Import | ast.ImportFrom):
-        modules = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""]
-        if any(_imports_second_stack(m) for m in modules):
-            return "imports a second HTTP stack; every client is built on the host pin"
     return None
 
 
@@ -67,7 +91,7 @@ def check_host_binding(root: Path) -> list[Violation]:
         if rel == PINNED_MODULE or tree is None:
             continue
         for node in ast.walk(tree):
-            message = _message(node)
+            message = _sdk_message(node) or _import_message(node) or _binding_message(node)
             if message:
                 found.append(Violation(rel, getattr(node, "lineno", 0), "host-binding", message))
     return found

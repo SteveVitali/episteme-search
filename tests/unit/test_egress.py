@@ -3,8 +3,8 @@
 
 Read statically over ``es/``: the only code that builds an HTTP client or transport, or opens an outbound socket, is
 the host-pinned primitive ``es/vendors/pinned.py``; every pin in the product is declared at a known site; and the pins
-declared today reach Common Crawl's data host only. A later client (Voyage at M1.5, then the services of §9.7) adds its
-pin site and hosts here, from §9.7's table, and nothing else.
+declared today reach Common Crawl's data host, Voyage and Anthropic only. A later client adds its pin site and hosts to
+the client inventory (``tests/unit/test_client_inventory.py``), from §9.7's table, and its host to the last test here.
 """
 
 from __future__ import annotations
@@ -12,30 +12,23 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from es.llm.client import CLAUDE
+from es.llm.client import HOST as CLAUDE_HOST
 from es.sources.ccnews.client import CCNEWS_HOST, CcNewsClient
 from es.vendors.pinned import Origin
 from es.vendors.voyage import HOST as VOYAGE_HOST
 from es.vendors.voyage import VOYAGE
+from tests.unit.test_client_inventory import CLIENTS
 
 ROOT = Path(__file__).resolve().parents[2]
 PRIMITIVE = "es/vendors/pinned.py"
 
 # Names whose use builds an outbound client or connection; only the primitive may use them.
+_HTTP_CALLS = ("Client", "AsyncClient", "HTTPTransport", "AsyncHTTPTransport", "get", "post", "put", "head", "delete",
+               "patch", "options", "request", "stream")  # fmt: skip
 OUTBOUND = frozenset(
     {
-        "httpx.Client",
-        "httpx.AsyncClient",
-        "httpx.HTTPTransport",
-        "httpx.AsyncHTTPTransport",
-        "httpx.get",
-        "httpx.post",
-        "httpx.put",
-        "httpx.head",
-        "httpx.delete",
-        "httpx.patch",
-        "httpx.options",
-        "httpx.request",
-        "httpx.stream",
+        *(f"{library}.{name}" for library in ("httpx", "httpx2") for name in _HTTP_CALLS),  # httpx2: M3.3
         "socket.create_connection",
         "asyncio.open_connection",
         "asyncio.open_unix_connection",
@@ -46,10 +39,9 @@ OUTBOUND = frozenset(
 # Modules no product code imports at all: other HTTP stacks bypass the pin.
 FORBIDDEN_MODULES = frozenset({"requests", "aiohttp", "urllib3", "http.client", "urllib.request", "pycurl"})
 
-# Each pin site of the product and the hosts §9.7 gives it.
+# Each pin site of the product and the hosts §9.7 gives it: the client inventory's rows, and the pattern's module.
 PIN_SITES: dict[str, set[str]] = {
-    "es/sources/ccnews/client.py": {CCNEWS_HOST},
-    "es/vendors/voyage.py": {VOYAGE_HOST},  # M1.5
+    **{site: hosts for site, (_name, hosts) in CLIENTS.items()},
     "es/vendors/client.py": set(),  # M1.5's vendor-client pattern: carries a vendor's pin (VendorSpec), declares none
 }
 
@@ -101,6 +93,8 @@ def _uses(tree: ast.Module, *, calls_only: bool = False) -> set[str]:
 def test_the_static_check_sees_a_construction() -> None:
     tree = ast.parse("import httpx as h\nfrom socket import create_connection\nh.Client()\ncreate_connection(1)\n")
     assert OUTBOUND & _uses(tree, calls_only=True) == {"httpx.Client", "socket.create_connection"}
+    tree = ast.parse("from httpx2 import AsyncClient\nAsyncClient()\n")
+    assert OUTBOUND & _uses(tree, calls_only=True) == {"httpx2.AsyncClient"}
 
 
 # Local IPC, not egress: the worker and the ``extract`` service meet on a Unix socket in their shared volume (M0.6,
@@ -149,7 +143,7 @@ def test_every_pin_is_declared_at_a_known_site() -> None:
     assert sites == set(PIN_SITES)
 
 
-def test_the_product_reaches_common_crawl_and_voyage_only_today() -> None:
+def test_the_product_reaches_common_crawl_voyage_and_anthropic_only_today() -> None:
     client = CcNewsClient.production("https://contact.invalid/")
     try:
         transport = client.http._transport
@@ -158,4 +152,5 @@ def test_the_product_reaches_common_crawl_and_voyage_only_today() -> None:
     finally:
         client.close()
     assert VOYAGE.pin.origins == frozenset({Origin("https", VOYAGE_HOST, 443)})
-    assert set().union(*PIN_SITES.values()) == {CCNEWS_HOST, VOYAGE_HOST}
+    assert CLAUDE.pin.origins == frozenset({Origin("https", CLAUDE_HOST, 443)})
+    assert set().union(*PIN_SITES.values()) == {CCNEWS_HOST, VOYAGE_HOST, CLAUDE_HOST}

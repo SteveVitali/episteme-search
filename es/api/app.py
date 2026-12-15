@@ -691,8 +691,7 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
             await check_window_at_open(pool)  # REQ-F2-17: no start while window_days is missing
             yield
         finally:
-            if services.spend is not None:
-                await services.spend.aclose()
+            await services.aclose()
             await pool.close()
 
     return create_app(

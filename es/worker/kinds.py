@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any, Final, Literal
 
 from es.config.settings import Settings
 from es.ingest import embed
+from es.llm import spend
 from es.search import budget, frozen
 from es.shell import metering, purge
 from es.sources.ccnews import adapter, poller  # the sources import the queue module, never this registry
@@ -151,6 +152,8 @@ def _register_production(registry: Registry) -> None:
     registry.add(JobKind("embed_stall", "embed", embed.embed_stall, schedule=Schedule(timedelta(minutes=15))))
     # Part 06 §6.10, Part 05 §5.11, Part 10 §10.4: 00:00 UTC daily; a cap change applies at its first reader.
     registry.add(JobKind("budget_pacing", "maintenance", budget.budget_pacing, schedule=Schedule(timedelta(days=1))))
+    # Part 06 §6.9, Part 03 §3.8.1 (M3.3): every 60 s (assumed); Claude reservations that nothing settled.
+    registry.add(JobKind("spend_sweep", "maintenance", spend.spend_sweep, schedule=Schedule(timedelta(minutes=1))))
 
     # Part 03 §3.6.1, §3.8.1: hourly; rate_limits rows idle 23 hours (Part 08 §8.5). M4b.1 adds banned_identities.
     registry.add(JobKind("purge_limits", "maintenance", purge.purge_limits, schedule=Schedule(timedelta(hours=1))))

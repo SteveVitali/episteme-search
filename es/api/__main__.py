@@ -7,10 +7,10 @@ handlers (Part 08 §8.4), and with ``--proxy-headers`` trusting
 fixed address, so the TCP peer Caddy saw becomes the client and any other peer is itself the client (F5). The
 addresses are read from the one file rather than repeated in the Compose files, so the trust setting has one source.
 
-The settings, the required secret files and the window (REQ-F2-17: ``search_window()`` not NULL, read as ``es_api``)
-are checked here, before uvicorn forks: its supervisor restarts a worker whose import fails, so a missing secret or
-key found only in the workers would loop instead of refusing the start.
-"""
+The settings, the required secret files, the Claude configuration (``es.llm.startup``: a priced model, no fallback) and
+the window (REQ-F2-17: ``search_window()`` not NULL, read as ``es_api``) are checked here, before uvicorn forks, and a
+changed price table is recorded in ``audit_log`` once: uvicorn's supervisor restarts a worker whose import fails, so a
+missing secret or key found only in the workers would loop instead of refusing the start."""
 
 from __future__ import annotations
 
@@ -23,11 +23,23 @@ import uvicorn
 from uvicorn.config import LOGGING_CONFIG
 
 from es.config.edge import EdgeConfigError, load_edge
+from es.config.llm import LlmConfigError
+from es.config.prices import Prices, PricesError
 from es.config.secrets import SecretFiles, SecretMissingError, database_conninfo
 from es.config.settings import Settings, SettingsError
 from es.db.window import WindowUnsetError, require_window_sync
+from es.llm.startup import checked_config, record_prices
 
-__all__ = ["HOST", "PORT", "WORKERS", "main", "require_window_at_start", "uvicorn_log_config", "uvicorn_options"]
+__all__ = [
+    "HOST",
+    "PORT",
+    "WORKERS",
+    "main",
+    "record_prices_at_start",
+    "require_window_at_start",
+    "uvicorn_log_config",
+    "uvicorn_options",
+]
 
 HOST = "0.0.0.0"  # noqa: S104 -- inside the container; the `edge` network and the proxy bound what reaches it
 PORT = 8000
@@ -58,13 +70,21 @@ def uvicorn_options() -> dict[str, object]:
     }
 
 
+def _start_connection(settings: Settings, files: SecretFiles) -> psycopg.Connection[Any]:
+    return psycopg.connect(database_conninfo(settings, files), connect_timeout=10, application_name="es-api-start")
+
+
 def require_window_at_start(settings: Settings, files: SecretFiles) -> None:
     """REQ-F2-17: the start is refused while ``search_window()`` is NULL (``es.db.window``), read here once as
     ``es_api`` before uvicorn forks, so a missing key fails the start instead of restarting workers forever."""
-    with psycopg.connect(
-        database_conninfo(settings, files), connect_timeout=10, application_name="es-api-start"
-    ) as conn:
+    with _start_connection(settings, files) as conn:
         require_window_sync(conn)
+
+
+def record_prices_at_start(settings: Settings, files: SecretFiles, prices: Prices) -> None:
+    """REQ-C4-18: a price table that differs from the last one recorded writes its ``audit_log`` row."""
+    with _start_connection(settings, files) as conn:
+        record_prices(conn, prices)
 
 
 def main() -> int:
@@ -73,8 +93,13 @@ def main() -> int:
     try:
         options = uvicorn_options()
         settings, files = start_inputs()
+        _, prices = checked_config()
         require_window_at_start(settings, files)
-    except (EdgeConfigError, OSError, SettingsError, SecretMissingError, WindowUnsetError, psycopg.Error) as exc:
+        record_prices_at_start(settings, files, prices)
+    except (
+        EdgeConfigError, LlmConfigError, OSError, PricesError, SettingsError, SecretMissingError, WindowUnsetError,
+        psycopg.Error,
+    ) as exc:  # fmt: skip
         print(f"api: {exc}", file=sys.stderr)
         return 2
     uvicorn.run("es.api:app", **options)  # type: ignore[arg-type]

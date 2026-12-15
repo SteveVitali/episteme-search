@@ -25,6 +25,10 @@ logged as ``usage-write-failed`` with its alert and never fails the response.
 the call left no settled ``spend_calls`` row (Part 05 §5.11.1); the non-2xx refund never touches it, so the counter
 and the rebuild agree.
 
+**One unit inside a handler** (``AccountUnit``, REQ-A3-14): a route that calls Claude takes its unit before the spend
+reservation and gives it back when the reservation is refused. ``refund`` drops the charge from the request, so step 13
+neither refunds it again nor names it in the usage event.
+
 **The rebuild** (``rebuild``) is §3.9.1's query; ``quota_check`` (03:30 UTC) compares the closed day's counters with it
 and alerts on any negative drift or a total positive drift above ``config/metering.toml``'s bound, rewriting nothing;
 ``rebuild_today`` is the restore gate's (Part 03 §3.11). The ledger and the counters hold no query text and no IP.
@@ -65,6 +69,7 @@ __all__ = [
     "REBUILD_SQL",
     "REFUND_SQL",
     "SETTLE_SQL",
+    "AccountUnit",
     "Charge",
     "Drift",
     "DriftReport",
@@ -363,6 +368,32 @@ def _keeps(chosen: Outcome, charge: Charge) -> bool:
     if chosen is Outcome.KEEP:
         return True
     return chosen is Outcome.PAID_CONFLICT and charge.quota == Quota.SUMMARY_DAILY.value
+
+
+@dataclass
+class AccountUnit:
+    """One unit of ``quota`` for this request (``es.llm.client.AccountUnit``'s shape). ``take`` refuses with 429
+    ``quota-exceeded`` as step 11 does."""
+
+    metering: QuotaMeter
+    ctx: AdmissionContext
+    quota: Quota | str
+    taken: Charge | None = None
+
+    async def take(self) -> None:
+        state = meter_state(self.ctx)
+        await self.metering.charge(self.ctx, self.quota)
+        assert state is not None  # noqa: S101 -- charge raised otherwise
+        self.taken = state.charges[-1]
+
+    async def refund(self) -> None:
+        """Give the unit back, once. The charge leaves the request before the write, so a step 13 that runs meanwhile
+        does not refund it too; it returns when the write fails, and step 13 tries again."""
+        state, charge, self.taken = meter_state(self.ctx), self.taken, None
+        if state is not None and charge is not None:
+            state.charges.remove(charge)
+            if not await self.metering._refund(state, charge):
+                state.charges.append(charge)
 
 
 @dataclass

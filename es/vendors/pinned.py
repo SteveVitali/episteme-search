@@ -6,8 +6,11 @@ checks every request against the pin before anything is sent, redirects included
 the same transport). The environment cannot widen the pin: ``trust_env`` is off, so no proxy variable, ``.netrc`` or
 CA override applies, and a caller cannot pass its own transport or mounts.
 
-The CC-NEWS reader (Part 04 §4.3, §4.4) is the first pinned client. Later clients (Voyage at M1.5, then Claude and
+The CC-NEWS reader (Part 04 §4.3, §4.4) is the first pinned client. Later clients (Voyage at M1.5, Claude at M3.3, then
 GitHub) are built on this primitive; the webhook client is not (it goes through Part 07 §7.6's SSRF guard instead).
+
+``pinned_async_client_v2`` is the same pin for ``httpx2``, the HTTP library the locked Anthropic SDK is built on: it
+refuses an ``httpx`` client (ADR-046 §2). The two libraries share their interface but no types.
 """
 
 from __future__ import annotations
@@ -15,9 +18,10 @@ from __future__ import annotations
 import ipaddress
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 import httpx
+import httpx2
 
 __all__ = [
     "HostNotPinnedError",
@@ -25,10 +29,22 @@ __all__ = [
     "Origin",
     "is_loopback",
     "pinned_async_client",
+    "pinned_async_client_v2",
     "pinned_client",
 ]
 
 _DEFAULT_PORTS = {"https": 443, "http": 80}
+
+
+class _Url(Protocol):
+    """What the pin reads of a URL: ``httpx.URL`` and ``httpx2.URL`` both have it."""
+
+    @property
+    def scheme(self) -> str: ...
+    @property
+    def host(self) -> str: ...
+    @property
+    def port(self) -> int | None: ...
 
 
 class HostNotPinnedError(RuntimeError):
@@ -56,7 +72,7 @@ class Origin:
         return f"{self.scheme}://{self.host}:{self.port}"
 
 
-def _origin(url: httpx.URL) -> Origin:
+def _origin(url: _Url) -> Origin:
     scheme = url.scheme.lower()
     port = url.port if url.port is not None else _DEFAULT_PORTS.get(scheme, -1)
     return Origin(scheme, url.host.lower().rstrip("."), port)
@@ -85,7 +101,7 @@ class HostPin:
             raise HostNotPinnedError(f"pin {name!r}: test mode reaches only a loopback origin, not {origin}")
         return cls(name, frozenset({origin}))
 
-    def check(self, url: httpx.URL) -> None:
+    def check(self, url: _Url) -> None:
         origin = _origin(url)
         if origin not in self.origins:
             raise HostNotPinnedError(f"client {self.name!r} is pinned to {self.describe()}; refused {origin}")
@@ -122,6 +138,19 @@ class _AsyncPinnedTransport(httpx.AsyncBaseTransport):
         await self._inner.aclose()
 
 
+class _AsyncPinnedTransportV2(httpx2.AsyncBaseTransport):
+    def __init__(self, pin: HostPin, inner: httpx2.AsyncBaseTransport) -> None:
+        self._pin = pin
+        self._inner = inner
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        self._pin.check(request.url)
+        return await self._inner.handle_async_request(request)
+
+    async def aclose(self) -> None:
+        await self._inner.aclose()
+
+
 _REFUSED_KWARGS = frozenset({"transport", "mounts", "proxy", "trust_env", "verify", "cert"})
 
 
@@ -145,3 +174,11 @@ def pinned_async_client(
     """The async form of ``pinned_client``."""
     transport = _AsyncPinnedTransport(pin, inner or httpx.AsyncHTTPTransport(trust_env=False))
     return httpx.AsyncClient(transport=transport, **_kwargs(kwargs))
+
+
+def pinned_async_client_v2(
+    pin: HostPin, *, inner: httpx2.AsyncBaseTransport | None = None, **kwargs: Any
+) -> httpx2.AsyncClient:
+    """``pinned_async_client`` for ``httpx2`` (the Anthropic SDK's HTTP library)."""
+    transport = _AsyncPinnedTransportV2(pin, inner or httpx2.AsyncHTTPTransport(trust_env=False))
+    return httpx2.AsyncClient(transport=transport, **_kwargs(kwargs))

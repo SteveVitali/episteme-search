@@ -1,9 +1,17 @@
 # config/prices.toml: the price table of spec Part 06 §6.1 ("versioned and keyed by model id"), read only through
 # es/config/prices.py. Values are USD per million tokens, which equals micro-USD per token. Voyage's rows serve Part 05
-# §5.11 (a call's cost is tokens x price, rounded up to a micro-dollar); Claude's row joins with M3.3. A change of any
-# value is a new `version`.
+# §5.11 (a call's cost is tokens x price, rounded up to a micro-dollar); Claude's row Part 06 §6.9 (reserve and settle).
+# A change of any value is a new `version`; the api's next start records it in `audit_log` (es/llm/startup.py).
 
-version = 1
+version = 2
+
+[model."claude-opus-5-5"]      # both Claude routes (Part 06 §6.1; vendor price page read 2026-12-01, 09_C4 F1)
+provider = "anthropic"
+input = 4
+cache_write_5m = 5
+cache_write_1h = 8             # never requested; priced so that settlement covers whatever usage reports
+cache_read = 0.20
+output = 20                    # thinking included
 
 [model."voyage-4-lite"]        # document and query embeddings (Part 05 §5.3)
 provider = "voyage"

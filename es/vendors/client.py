@@ -1,19 +1,18 @@
 """The vendor-client pattern (manifest ruling (a); spec Part 09 §9.7, §9.8, Part 11 §11.4.5; I-4, I-8, I-16).
 
-Every real vendor client (Voyage here; Claude at M3.3, GitHub at M4b.1) is built the same way, on M0.5's host-pinned
-primitive (``es.vendors.pinned``), which stays the one place a client is bound to its hosts:
+Every real vendor client (Voyage here; Claude in ``es.llm.client``, GitHub at M4b.1) is built the same way, on M0.5's
+host-pinned primitive (``es.vendors.pinned``), which stays the one place a client is bound to its hosts:
 
 1. ``require_real_client`` (M0.8's rule): no real client in ``ES_MODE=test`` or ``drill``, nor without its secret file;
 2. the key is read through M1.2a's secret-file reader (``SecretFiles.require``), never from the environment;
 3. the HTTP client is ``pinned_client`` over the vendor's ``HostPin``, so any other host is refused before a byte is
    sent, redirects included.
 
-``VendorSpec`` names the three; ``build_vendor_http`` applies them in that order. ``send`` maps a vendor's answer onto
-its error classes (``VendorErrors``): a timeout, 429, 5xx, 400 and any other non-2xx. An error carries no response
-text and no request text (I-1): the worker records only its class and code. A timeout records whether the request may
-have reached the vendor (``sent``): a connect or pool timeout did not, any later one may have, and Part 05 §5.11.2
-records a possibly billed call as ``orphaned``.
-"""
+``VendorSpec`` names the three; ``vendor_key`` applies the first two and ``build_vendor_http`` all three, in order.
+``send`` maps a vendor's answer onto its error classes (``VendorErrors``): a timeout, 429, 5xx, 400 and any other
+non-2xx. An error carries no response text and no request text (I-1): the worker records only its class and code. A
+timeout records whether the request may have reached the vendor (``sent``): a connect or pool timeout did not, any
+later one may have, and Part 05 §5.11.2 records a possibly billed call as ``orphaned``."""
 
 from __future__ import annotations
 
@@ -28,7 +27,7 @@ from es.config.settings import Settings
 from es.vendors.factory import require_real_client
 from es.vendors.pinned import HostPin, pinned_client
 
-__all__ = ["VendorErrors", "VendorSpec", "VendorTimeoutError", "build_vendor_http", "send"]
+__all__ = ["VendorErrors", "VendorSpec", "VendorTimeoutError", "build_vendor_http", "send", "vendor_key"]
 
 
 class VendorTimeoutError(Exception):
@@ -57,12 +56,17 @@ class VendorSpec:
     secret: str  # its file in ``es.config.secrets.SECRET_FILES``
 
 
-def build_vendor_http(spec: VendorSpec, settings: Settings, *, timeout: float) -> tuple[httpx.Client, bytes]:
-    """The real HTTP client of ``spec`` and its key, or a refusal (``RealClientRefusedError``, ``SecretMissingError``).
-    The rule runs before the secret is read, so a test or drill process never opens the file."""
+def vendor_key(spec: VendorSpec, settings: Settings) -> bytes:
+    """The key of ``spec``, or a refusal (``RealClientRefusedError``, ``SecretMissingError``). The rule runs before the
+    secret is read, so a test or drill process never opens the file."""
     files = SecretFiles.from_settings(settings)
     require_real_client(settings, service=spec.service, secret_file=files.path(spec.secret))
-    key = files.require(spec.secret)
+    return files.require(spec.secret)
+
+
+def build_vendor_http(spec: VendorSpec, settings: Settings, *, timeout: float) -> tuple[httpx.Client, bytes]:
+    """The real HTTP client of ``spec`` and its key, or ``vendor_key``'s refusal."""
+    key = vendor_key(spec, settings)
     return pinned_client(spec.pin, timeout=httpx.Timeout(timeout), follow_redirects=False), key
 
 
