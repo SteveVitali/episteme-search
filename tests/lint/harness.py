@@ -408,7 +408,9 @@ ALLOWED_ES_PACKAGES = frozenset(
 )  # fmt: skip
 ALLOWED_ES_FILES = frozenset({"__init__.py", "clock.py", "ids.py", "py.typed"})
 # Directories under es/ that hold data rather than Python (no __init__.py).
-DATA_DIRS = frozenset({"es/db/migrations", "es/llm/prompts", "es/console/static", "es/console/templates"})
+DATA_DIRS = frozenset(
+    {"es/db/migrations", "es/llm/prompts", "es/llm/cue_lists", "es/console/static", "es/console/templates"}
+)
 
 # §11.3's tests/ tree, plus lint/ (this harness), support/ (the socket guard and shared helpers),
 # network/ (the only home of `network` tests, spec §11.4.3) and images/ (the image tests of `images`).

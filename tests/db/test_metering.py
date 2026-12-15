@@ -35,6 +35,7 @@ from es.api.wire import NEVER
 from es.clock import FakeClock
 from es.config.quotas import Quotas
 from es.ids import IdPrefix
+from es.llm.client import Claude
 from es.shell.admission import SETTLE_AT_CLOSE, AdmissionChain, AdmissionContext, Step
 from es.shell.keys import PgKeyStore
 from es.shell.leaks import PgRevoker
@@ -96,6 +97,7 @@ def metered_app(
     chain: AdmissionChain | None = None,
     rerank: FakeVoyage | None = None,
     connections: DsnConnections | None = None,
+    claude: Claude | None = None,
 ) -> tuple[Any, QuotaMeter]:
     """The application as ``production_app`` builds it, over fresh ``es_api`` connections (any event loop)."""
     conns = connections or DsnConnections(as_api(db.dsn))
@@ -105,7 +107,7 @@ def metered_app(
     app = create_app(
         clock=FakeClock(now), registry=registry, keys=PgKeyStore(pool), ip_key=IP_KEY, revoker=PgRevoker(pool),
         api_rate=ApiRate(pool, IP_KEY, quotas), chain=chain, metering=meter,
-        services=search_services(db.dsn, clock=FakeClock(now), rerank=rerank or FakeVoyage()),
+        services=replace(search_services(db.dsn, clock=FakeClock(now), rerank=rerank or FakeVoyage()), claude=claude),
     )  # fmt: skip
     return app, meter
 
@@ -641,6 +643,7 @@ def test_every_event_names_the_registry_entry_route_and_operation_that_served_it
     """Three ways: each metered entry's event carries the entry's ``endpoint_id`` and its served variant's class and
     units; the route that served it is the entry's operation; the OpenAPI operation's ``x-episteme-*`` members name the
     same class and quota (§1.2.3, §8.6)."""
+    world = replace(world, app=metered_app(world.db, claude=open_claude(world.db.dsn, FakeClaude()))[0])
     document = world.app.openapi()
     calls: list[tuple[EndpointEntry, str, Any]] = []
     for entry in REGISTRY:
@@ -651,6 +654,13 @@ def test_every_event_names_the_registry_entry_route_and_operation_that_served_it
             1: {"q": "harbor ferry", "first": 3}, 3: {"ids": f"doc_{world.docs['a1']}"}, 4: {"first": 3}
         }  # fmt: skip
         params = by_endpoint.get(entry.endpoint_id, {})
+        if entry.endpoint_id == 6:  # a turn that calls Claude, then one with nothing to read
+            for variant, sources in zip(entry.metering, ([], ["nowhere.example"]), strict=True):
+                body = {"question": "harbor ferry schedule", **({"sources": sources} if sources else {})}
+                asked = client(world.app, key=world.keys[0]).post(path, json=body)
+                assert asked.status_code == 200, asked.text
+                calls.append((entry, variant.variant, asked))
+            continue
         first = world.get(path, **params)
         assert first.status_code == 200, entry.ep_id
         calls.append((entry, entry.metering[0].variant, first))

@@ -2,7 +2,8 @@
 §6.10, Part 08 §8.6, §8.7).
 
 An Ask is a scripted turn on the fixture-only EP-06 of ``tests/db/test_metering.py``: the real admission chain, meter,
-feature state and ``Claude`` on FakeClaude, around a handler that calls the primitives in the order M3.5 will."""
+feature state and ``Claude`` on FakeClaude, around a handler that calls the primitives in EP-06's order
+(``es/llm/ask.py``; the real route's own sequence is ``tests/db/test_ask_turn.py``'s)."""
 
 from __future__ import annotations
 
@@ -217,8 +218,8 @@ def test_a_generation_outside_metering_is_a_bug_not_a_free_call() -> None:
 
 
 def _served(w: World) -> dict[str, Any]:
-    """Every registry entry's answer, later pages included: status, notices and what it holds (not its cursors, ids of
-    the call or the time)."""
+    """Every other registry entry's answer, later pages included: status, notices and what it holds (not its
+    cursors, ids of the call or the time)."""
     params: dict[int, dict[str, Any]] = {
         1: {"q": "harbor ferry schedule", "first": 3}, 3: {"ids": f"doc_{w.docs['a1']}"}, 4: {"first": 3},
     }  # fmt: skip
@@ -231,8 +232,10 @@ def _served(w: World) -> dict[str, Any]:
         found[name] = (response.status_code, ids, notices, "its counters" if name == "EP-15" else body.get("data"))
 
     for entry in REGISTRY:
+        if entry.endpoint_id == 6:  # the one that needs the budget: tests/db/test_ask_turn.py has its 503
+            continue
         path = entry.path.replace("{document_id}", f"doc_{w.docs['a0']}")
-        assert entry.method == "GET", f"{entry.ep_id}: add its request (EP-05 and EP-06 are M3.7's and M3.5's legs)"
+        assert entry.method == "GET", f"{entry.ep_id}: add its request (EP-05 is M3.7's leg)"
         given = params.get(entry.endpoint_id, {})
         first = w.get(path, **given)
         keep(entry.ep_id, first)
@@ -244,8 +247,8 @@ def _served(w: World) -> dict[str, Any]:
 def test_every_endpoint_answers_the_same_with_the_llm_budget_at_zero(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The whole service configured with ``llm_month`` 0: each endpoint answers as it does with the shipped budget, a
-    first page still reranked, and only EP-15's ``llm_features`` changes."""
+    """The whole service configured with ``llm_month`` 0: each endpoint but Ask answers as it does with the shipped
+    budget, a first page still reranked, and only EP-15's ``llm_features`` changes."""
     before = _served(world)
     assert {status for status, *_ in before.values()} == {200}
     zero = replace(BudgetConfig.from_quotas(), llm_month=0)

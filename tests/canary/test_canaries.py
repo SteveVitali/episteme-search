@@ -15,7 +15,9 @@ the scan is live.
 
 from __future__ import annotations
 
+import json
 import logging
+import re
 from collections.abc import Iterable
 from typing import Any
 
@@ -30,9 +32,11 @@ from es.ops.admin import main as admin_main
 from es.shell.keys import BODY_LENGTH, checksum
 from tests.canary.coverage import CASES, coverage_violations, surfaces
 from tests.db.jobs import connect
+from tests.fakes.claude import FakeClaude, Reply, message, stream
 from tests.fakes.voyage import FakeVoyage
 from tests.pipeline.test_extract_service import faulted, running
-from tests.support.api import client, fixture_keys, url, valid_params
+from tests.support.api import FIXTURE_ACCOUNT, client, fixture_keys, url, valid_body, valid_params
+from tests.support.ask import asking
 from tests.support.canary import (
     canary_records,
     classified_strings,
@@ -59,6 +63,9 @@ TOKEN = canary("TOKEN", "canary-request")
 WEBHOOK_SECRET = canary("SECRET", "webhook-secret")
 
 TEST_CLIENT_LOGGER = "httpx2"
+ASK_QUESTION = "What does the notice at the town hall say?"
+_ELEMENT = re.compile(r"<document id=\"D(\d+)\".*?</document>", re.S)
+_TAG = re.compile(r"<[^>]+>")
 
 # §11.5.2's "may reach" over the stores this stage has: tables, FakeVoyage; every other store is "never".
 ALLOWED_TABLES = {
@@ -69,6 +76,14 @@ ALLOWED_TABLES = {
     "TEASER_BODY": set(),
 }
 REACHES_VOYAGE = {"BODY", "DENY_BODY", "DESC", "DENY_TEASER"}
+
+
+def copying(body: Any) -> Reply:
+    """A Claude that copies every document it was sent, whole, one a line, then says one thing of its own (M3.5: the
+    copy fixtures of M3 exit (1))."""
+    sent = body["messages"][0]["content"]
+    copies = [f"{' '.join(_TAG.sub(' ', m.group()).split())} [D{m.group(1)}]" for m in _ELEMENT.finditer(sent)]
+    return stream(message("\n".join([*copies, "Somebody posted it. [D1]"])))
 
 
 def _words(*classes: str) -> dict[str, str]:
@@ -117,8 +132,11 @@ def _call_every_surface(app: Any, entries: Iterable[EndpointEntry], ids: list[st
         elif entry.endpoint_id == 4:
             responses += [(plain.get(f"/v1/documents/{i}/similar"), entry.path, entry.ep_id) for i in ids]
         else:
-            responses.append((plain.request(entry.method, url(entry), params=valid_params(entry)), entry.path,
-                              entry.ep_id))  # fmt: skip
+            responses.append((plain.request(entry.method, url(entry), params=valid_params(entry),
+                                            json=valid_body(entry)), entry.path, entry.ep_id))  # fmt: skip
+        if entry.endpoint_id == 6:  # M3.5: a question holding the canary, over every document, cited and copied
+            responses.append((plain.post(entry.path, json={"question": f"{ASK_QUESTION} {QUERY}", "max_documents": 8}),
+                              entry.path, entry.ep_id))  # fmt: skip
         for other in (
             plain.request(entry.method, url(entry), params={"q": QUERY}),  # EP-01 (M1.6b): a search for it
             stranger.request(entry.method, url(entry)),
@@ -126,6 +144,22 @@ def _call_every_surface(app: Any, entries: Iterable[EndpointEntry], ids: list[st
         ):
             responses.append((other, entry.path, entry.ep_id))
     return responses
+
+
+def _without_the_question(response: Any, path: str) -> str:
+    """The body less the one member that returns the caller's own text (EP-06's ``question``)."""
+    if path != "/v1/ask" or response.status_code != 200:
+        return str(response.text)
+    question = json.dumps(response.json()["data"]["question"], ensure_ascii=False)
+    return str(response.text).replace(question, "", 1)
+
+
+def _claude_saw_only_what_it_may(claude: FakeClaude) -> None:
+    """EP-06 (M3.5): the question and eligible documents' text reach Claude, and nothing of the other classes."""
+    assert claude.saw(QUERY) and not claude.saw(KEY_WORD) and not claude.saw(SECRET)
+    assert any(claude.saw(word) for word in _words("BODY")) and any(claude.saw(word) for word in _words("DESC"))
+    for word in _words("DENY_BODY", "DENY_TEASER", "TEASER_BODY"):
+        assert not claude.saw(word), word
 
 
 # The policy states the matrix runs in (AC-4: every policy_config value at the edges of its range): the shipped
@@ -152,12 +186,13 @@ def test_document_canaries_reach_only_their_allowed_stores(
     run(set_policy_values(db.dsn, POLICY_STATES[state]))
     switch = bool(POLICY_STATES[state].get("display_publisher_description"))
     shows = switch and POLICY_STATES[state].get("blurb_cap_chars", 300) > 0
-    ids = run(_document_ids(db.dsn))
+    ids, entries = run(_document_ids(db.dsn)), REGISTRY
     assert len(ids) == len(PAGES)
-    entries = REGISTRY
     search_embed, search_rerank = FakeVoyage(), FakeVoyage()  # EP-01's query embedding and rerank (M1.6b)
     services = search_services(db.dsn, embed=search_embed, rerank=search_rerank)
-    app = create_app(registry=entries, keys=fixture_keys(), ip_key=SECRET.encode(), services=services)
+    claude = FakeClaude(respond=copying)
+    app = create_app(registry=entries, keys=fixture_keys(), ip_key=SECRET.encode(),
+                     **asking(db.dsn, FIXTURE_ACCOUNT, services=services, fake=claude))  # fmt: skip
     doc = app.openapi()
     assert document_violations(doc, entries) == []  # REQ-B2-01's schema rules hold in this policy state too
     responses = _call_every_surface(app, entries, ids)
@@ -169,7 +204,7 @@ def test_document_canaries_reach_only_their_allowed_stores(
     shown_blurbs = 0
     for response, path, _ in responses:
         assert response.status_code < 500, response.text
-        wire = response.text + " ".join(f"{k}: {v}" for k, v in response.headers.items())
+        wire = _without_the_question(response, path) + " ".join(f"{k}: {v}" for k, v in response.headers.items())
         for word in (*_words("BODY", "DENY_BODY", "TEASER_BODY"), QUERY, KEY_WORD, SECRET):
             assert word not in wire, (path, word)
         headers = " ".join(f"{k}: {v}" for k, v in response.headers.items())
@@ -177,7 +212,7 @@ def test_document_canaries_reach_only_their_allowed_stores(
             assert word not in headers, (path, word)  # a description or headline never rides in a header
         if response.status_code != 200:
             continue
-        found = list(classified_strings(doc, "GET", path, 200, response.json()))
+        found = list(classified_strings(doc, response.request.method, path, 200, response.json()))
         for cls, where, text in found:
             for word, planted in _words("DESC", "DENY_TEASER").items():
                 if word not in text:
@@ -209,6 +244,7 @@ def test_document_canaries_reach_only_their_allowed_stores(
     assert search_embed.saw(QUERY) and not search_embed.saw(KEY_WORD) and not search_rerank.saw(SECRET)
     for word in _words("TEASER_BODY"):
         assert not search_rerank.saw(word), word  # a teaser body is never stored, so never reranked
+    _claude_saw_only_what_it_may(claude)
     # The crawl client (data.commoncrawl.org here): no request of it holds any canary (M3.3 AC10; REQ-B2-27).
     crawled = " ".join(f"{r.method} {r.path} {r.headers}" for r in archive.requests())
     assert crawled

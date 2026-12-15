@@ -16,20 +16,35 @@ from hypothesis import strategies as st
 from es.api.envelope import envelope_violations
 from es.api.registry import EndpointEntry
 from es.shell.leaks import CREDENTIAL_PARAMS
-from tests.support.api import assert_problem, client, data_headers_hold, db_app, registered, url, valid_params
+from tests.support.api import (
+    assert_problem,
+    client,
+    data_headers_hold,
+    db_app,
+    registered,
+    url,
+    valid_body,
+    valid_params,
+)
 from tests.support.database import Database
 
 
 @pytest.mark.parametrize("entry", registered(), ids=lambda e: e.ep_id)
 def test_headers_per_registered_endpoint(entry: EndpointEntry, db: Database) -> None:
-    response = client(db_app(db.dsn)).request(entry.method, url(entry), params=valid_params(entry))
+    response = client(db_app(db.dsn)).request(
+        entry.method, url(entry), params=valid_params(entry), json=valid_body(entry)
+    )
     assert response.status_code == entry.success_status
     data_headers_hold(entry, response.headers)
 
 
 @pytest.mark.parametrize("entry", registered(), ids=lambda e: e.ep_id)
 def test_envelope_schema_per_registered_endpoint(entry: EndpointEntry, db: Database) -> None:
-    body = client(db_app(db.dsn)).request(entry.method, url(entry), params=valid_params(entry)).json()
+    body = (
+        client(db_app(db.dsn))
+        .request(entry.method, url(entry), params=valid_params(entry), json=valid_body(entry))
+        .json()
+    )
     assert entry.response_model is not None
     jsonschema.Draft202012Validator(entry.response_model.model_json_schema(mode="serialization")).validate(body)
     entry.response_model.model_validate(body)
@@ -51,7 +66,7 @@ def test_fuzzed_parameters_per_registered_endpoint(
     entry: EndpointEntry, db: Database, params: list[tuple[str, Any]]
 ) -> None:
     params = [*valid_params(entry).items(), *params]  # an entry's required parameters, then the fuzz
-    response = client(db_app(db.dsn)).request(entry.method, url(entry), params=params)
+    response = client(db_app(db.dsn)).request(entry.method, url(entry), params=params, json=valid_body(entry))
     query = entry.request_model.model_fields.get("query")
     declared = set(getattr(query.annotation, "model_fields", {})) if query is not None else set()
     if response.status_code == entry.success_status:

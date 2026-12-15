@@ -3,7 +3,7 @@
 ``ApiServices`` is built once per application and reaches a handler as ``ctx.extras["services"]``: the connections (the
 API's pool in production, ``es.search.pipeline.PoolConnections``), the search pipeline of M1.6a, the process's Voyage
 spend writer (step 11 of Part 05 §5.1.3), the frozen-set lifetime (Part 10 §10.5), the clock (I-12) and the current
-summary versions of the one validity read (``es.db.summaries``; None until M3.3 and M3.5 supply them, so no cached
+summary versions of the one validity read (``es.db.summaries``; None until M3.7 wires them, so no cached
 summary is shown before then, ADR-043 §2) and the LLM suspension provider EP-15 reads (``es.llm.suspension``; the
 default answers ``available``, production reads its Claude client's), and the process's one Claude client
 (``es.llm.client``; None in an application built without one, so EP-05 and EP-06 have no model to call). An application

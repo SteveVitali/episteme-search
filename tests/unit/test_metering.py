@@ -89,8 +89,10 @@ def test_step_11_charges_the_variant_the_parsed_request_names() -> None:
     for entry in REGISTRY:
         if len(entry.metering) == 1:
             assert variant_for(entry, None) is entry.metering[0]
+        elif entry.ep_id == "EP-06":  # whether the turn called Claude is known only when it ends
+            assert variant_for(entry, None) is None
         else:
-            assert entry.variant_of is not None, entry.ep_id  # every registered multi-variant entry names its choice
+            assert entry.variant_of is not None, entry.ep_id  # every other multi-variant entry names its choice
     assert variant_for(replace(EP_01, variant_of=None), _Parsed(None)) is None
     with pytest.raises(RuntimeError, match="not one of its metering variants"):
         variant_for(replace(EP_01, variant_of=lambda _: "no_such_variant"), _Parsed(None))

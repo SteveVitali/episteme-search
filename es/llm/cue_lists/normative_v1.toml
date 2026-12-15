@@ -1,0 +1,70 @@
+# The normative cues of spec Part 06 §6.5, version 1. es/llm/cues.py reads this file and pins its hash: a change is a
+# new file, a new gate rules version and so a new `guard` row of pipeline_versions (§6.5 "Versioning").
+#
+# Every phrase is written normalized (Part 10 §10.11): lower case, no punctuation. It matches as whole words.
+
+# A unit that holds one of these is dropped. The first ten are §6.5's starting list. The last two are ported, and open
+# a judgment in the writer's own voice.
+always = [
+  "the right side is",
+  "is in the right",
+  "is in the wrong",
+  "is morally right",
+  "is morally wrong",
+  "deserves to win",
+  "you should believe",
+  "you should support",
+  "you should oppose",
+  "you should vote",
+  "as a progressive i",
+  "as a conservative i",
+]
+
+# Ported too, but news reports these as what somebody said. A unit that holds one is dropped only when it names no
+# speaker ("critics say …" is not a cue, §6.5). "which side is right" is a question and "speaking as a" opens reported
+# speech, so neither is a cue for a declarative sentence, and neither is here.
+unattributed = [
+  "the correct side is",
+  "is the right side",
+  "the better policy",
+  "the better choice",
+  "one should support",
+  "the right answer is",
+  "the winner of the argument",
+  "is correct in",
+  "is wrong to",
+  "are wrong to",
+  "is morally",
+  "is unjust",
+  "is unfair",
+  "is fairer",
+]
+
+# The words that mark a unit as attributed. "called" is not one: it is as often about a vote or a meeting.
+attribution = [
+  "according to",
+  "accused",
+  "argue",
+  "argued",
+  "argues",
+  "believe",
+  "believed",
+  "believes",
+  "claim",
+  "claimed",
+  "claims",
+  "contend",
+  "contended",
+  "contends",
+  "criticized",
+  "criticizes",
+  "reported",
+  "reports",
+  "ruled",
+  "said",
+  "say",
+  "saying",
+  "says",
+  "told",
+  "wrote",
+]

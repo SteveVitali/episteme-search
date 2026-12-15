@@ -34,7 +34,6 @@ from es.ids import IdPrefix
 from es.shell.admission import AdmissionContext
 from es.shell.keys import ALL_SCOPES, KeyRecord, checksum, secret_sha256
 from tests.support.documents import FIXTURE_DOCUMENT, seed_fixture_document, wire
-from tests.support.search import search_services
 
 PROBLEM_SCHEMA = Problem.model_json_schema()
 NOW = datetime(2026, 12, 3, 12, tzinfo=UTC)  # synthetic: after the real table's only version
@@ -266,19 +265,29 @@ def registered() -> tuple[EndpointEntry, ...]:
 VALID_PARAMS: dict[int, dict[str, str]] = {1: {"q": "harbor ferry"}, 3: {"ids": wire(FIXTURE_DOCUMENT)}}
 
 
+VALID_BODIES: dict[int, dict[str, Any]] = {6: {"question": "harbor ferry"}}  # the same for a body (M3.5: EP-06)
+
+
 def valid_params(entry: EndpointEntry, **overrides: str) -> dict[str, str]:
     """``entry``'s required parameters (``VALID_PARAMS``), with ``overrides``."""
     return {**VALID_PARAMS.get(entry.endpoint_id, {}), **overrides}
 
 
+def valid_body(entry: EndpointEntry) -> dict[str, Any] | None:
+    """The JSON body ``entry`` requires, or None for one that takes none."""
+    return VALID_BODIES.get(entry.endpoint_id)
+
+
 def db_app(dsn: str, **kwargs: Any) -> FastAPI:
     """The production registry over the database ``dsn``: EP-01, EP-07 (M1.6b) and EP-02 to EP-04 (M2.1) served by
-    ``search_services``, with the fixture document every ``{document_id}`` of ``url`` names stored."""
+    ``search_services``, with the fixture document every ``{document_id}`` of ``url`` names stored; and, for EP-06
+    (M3.5), the meter and a Claude client on a ``FakeClaude`` of its own."""
+    from tests.support.ask import asking
+
     seed_fixture_document(dsn)
     kwargs.setdefault("clock", FakeClock(NOW))
     kwargs.setdefault("keys", fixture_keys())
-    kwargs.setdefault("services", search_services(dsn))
-    return create_app(**kwargs)
+    return create_app(**{**asking(dsn, FIXTURE_ACCOUNT, services=kwargs.pop("services", None)), **kwargs})
 
 
 def url(entry: EndpointEntry) -> str:

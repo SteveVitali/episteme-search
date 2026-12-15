@@ -33,6 +33,7 @@ PROMPTS = "es/llm/prompts"
 ELIGIBLE_READERS = {
     BUILDER: "the prompt builder",
     "es/db/summaries.py": "the validity read of a cached summary: membership only, no text (M2.1)",
+    "es/search/ask.py": "Ask's walk: membership and the causes of an exclusion only, no text (M3.5)",
     "eval/es_eval/audit.py": "the payload audit: membership only",
     "eval/es_eval/searcheval.py": "evaluation packets under Part 02 §2.10's input rule; it calls no Claude client",
 }

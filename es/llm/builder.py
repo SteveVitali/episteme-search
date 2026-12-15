@@ -40,6 +40,8 @@ __all__ = [
     "TokenCounter",
     "build",
     "byte_bound",
+    "bytes_left",
+    "escaped_size",
     "fit",
     "input_cap",
     "read_documents",
@@ -191,6 +193,17 @@ def byte_bound(request: ClaudeRequest) -> int:
     """§6.2: ``ceil(utf8_bytes / 1.6) + 50`` over the whole request, the system prompt included."""
     size = len(request.prompt.text.encode()) + len(request.user_text.encode())
     return -(-size * 5 // 8) + 50
+
+
+def bytes_left(request: ClaudeRequest) -> int:
+    """How many more bytes ``request`` can take and stay inside its input cap by the byte bound."""
+    used = len(request.prompt.text.encode()) + len(request.user_text.encode())
+    return (input_cap(request) - 50) * 8 // 5 - used
+
+
+def escaped_size(text: str) -> int:
+    """The UTF-8 bytes ``text`` takes as a text node of the prompt."""
+    return len(_text(text).encode())
 
 
 class TokenCounter(Protocol):

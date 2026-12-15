@@ -9,8 +9,9 @@ addresses are read from the one file rather than repeated in the Compose files, 
 
 The settings, the required secret files, the Claude configuration (``es.llm.startup``: a priced model, no fallback) and
 the window (REQ-F2-17: ``search_window()`` not NULL, read as ``es_api``) are checked here, before uvicorn forks, and a
-changed price table is recorded in ``audit_log`` once: uvicorn's supervisor restarts a worker whose import fails, so a
-missing secret or key found only in the workers would loop instead of refusing the start."""
+changed price table (``audit_log``) and a changed output gate (its ``guard`` version) are recorded once: uvicorn's
+supervisor restarts a worker whose import fails, so a missing secret or key found only in the workers would loop
+instead of refusing the start."""
 
 from __future__ import annotations
 
@@ -28,7 +29,7 @@ from es.config.prices import Prices, PricesError
 from es.config.secrets import SecretFiles, SecretMissingError, database_conninfo
 from es.config.settings import Settings, SettingsError
 from es.db.window import WindowUnsetError, require_window_sync
-from es.llm.startup import checked_config, record_prices
+from es.llm.startup import checked_config, record_prices, register_guard
 
 __all__ = [
     "HOST",
@@ -36,6 +37,7 @@ __all__ = [
     "WORKERS",
     "main",
     "record_prices_at_start",
+    "register_guard_at_start",
     "require_window_at_start",
     "uvicorn_log_config",
     "uvicorn_options",
@@ -87,6 +89,12 @@ def record_prices_at_start(settings: Settings, files: SecretFiles, prices: Price
         record_prices(conn, prices)
 
 
+def register_guard_at_start(settings: Settings, files: SecretFiles) -> None:
+    """Part 06 §6.5 "Versioning": the output gate's version row, for the rules this release ships."""
+    with _start_connection(settings, files) as conn:
+        register_guard(conn)
+
+
 def main() -> int:
     from es.api.app import start_inputs  # noqa: PLC0415 -- the application's modules load only when starting
 
@@ -96,6 +104,7 @@ def main() -> int:
         _, prices = checked_config()
         require_window_at_start(settings, files)
         record_prices_at_start(settings, files, prices)
+        register_guard_at_start(settings, files)
     except (
         EdgeConfigError, LlmConfigError, OSError, PricesError, SettingsError, SecretMissingError, WindowUnsetError,
         psycopg.Error,

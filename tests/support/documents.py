@@ -30,7 +30,7 @@ __all__ = [
 ]
 
 FIXTURE_DOCUMENT = UUID("01900000-0000-7000-8000-000000000000")
-# The current summary versions a test plants rows under (the real sources arrive with M3.3 and M3.5; ADR-043 §2).
+# The current summary versions a test plants rows under (M3.7 wires the real ones; ADR-043 §2).
 FIXTURE_VERSIONS = SummaryVersions(model="fixture-model", prompt_version=1, guard_version=1)
 
 type Conn = psycopg.Connection[Any]
