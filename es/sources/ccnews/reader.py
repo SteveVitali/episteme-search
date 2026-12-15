@@ -6,6 +6,11 @@ record offset is a restart point. A segment ends at the first record boundary af
 admitted documents; the caller then commits its batch with ``Segment.resume_offset`` (the batch transaction is M0.8's,
 REQ-C3-16) and asks for the next segment, which resumes from that offset with a new request.
 
+- **A body that breaks** (a dropped connection or a timeout after the headers) is resumed (``_ranged_body``; ADR-049):
+  the broken response is closed, the failure counts as one of §4.3's 8 tries of the read, and after the client's
+  backoff one request asks for the missing bytes, pinned by ``If-Range`` and checked against the first answer's
+  ``ETag`` and total length. A spent count is ``ReadInterruptedError``, as is a break in a read whose first answer
+  gives nothing to pin it by.
 - **200 instead of 206**: the object changed; ``ObjectChangedError`` (``state_reason = object_changed``), and nothing
   of that response is used.
 - **Memory**: only the current record is held. A payload over 16 MiB is skipped and counted (``payload_too_large``).
@@ -22,8 +27,11 @@ record types advance the offset and are not yielded.
 from __future__ import annotations
 
 import io
+import logging
+import re
 import zlib
 from collections.abc import Generator, Iterator
+from contextlib import closing
 from dataclasses import dataclass, field
 from typing import ClassVar
 
@@ -33,7 +41,7 @@ from warcio.exceptions import ArchiveLoadFailed
 from warcio.recordloader import ArcWarcRecord
 from warcio.statusandheaders import StatusAndHeadersParserException
 
-from es.sources.ccnews.client import CcNewsClient, FileHead
+from es.sources.ccnews.client import CcNewsClient, FileHead, Tries
 from es.worker.queue import PermanentJobError, RetryableJobError
 
 __all__ = [
@@ -50,26 +58,32 @@ __all__ = [
     "read_record",
 ]
 
+log = logging.getLogger(__name__)
+
 OBJECT_CHANGED = "object_changed"
 CORRUPT_TAIL = "corrupt_tail"
 _GZIP_MAGIC = b"\x1f\x8b\x08"
+_CONTENT_RANGE = re.compile(r"bytes ([0-9]+)-([0-9]+)/([0-9]+)")
 _MiB = 2**20
 
 
 class ObjectChangedError(PermanentJobError):
-    """A ranged ``GET`` answered 200 instead of 206: the object changed since its ``HEAD``. The file fails."""
+    """A ranged ``GET`` answered 200 instead of 206, or the rest of a broken read came from an object with another
+    ``ETag`` or length: the object changed. The file fails."""
 
     code: ClassVar[str | None] = OBJECT_CHANGED
 
 
 class ReadInterruptedError(RetryableJobError):
-    """The connection broke inside a segment; the job retries from the last committed ``resume_offset``."""
+    """A body broke and the read's tries are spent, or nothing pins the object to resume it, or a body ended short.
+    The job retries from the last committed ``resume_offset``."""
 
     code: ClassVar[str | None] = "ccnews_read_interrupted"
 
 
 class UnexpectedResponseError(RetryableJobError):
-    """A ranged read answered with neither 206 nor 200 (nor 416 at the end of the object)."""
+    """A ranged read answered with neither 206 nor 200 (nor 416 at the end of the object), or the rest of a broken
+    read came without what shows that it is the rest of the same object."""
 
     code: ClassVar[str | None] = "ccnews_unexpected_status"
 
@@ -110,6 +124,108 @@ class ReadCounters:
     responses: int = 0
     payload_too_large: int = 0
     corrupt_member: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class _Pin:
+    """What the first 206 of a read fixes: the object (its strong ``ETag`` and total length) and the last byte."""
+
+    etag: str
+    last: int
+    total: int
+
+
+def _strong(etag: str | None) -> str | None:
+    return etag if etag and not etag.startswith("W/") else None
+
+
+def _content_range(response: httpx.Response) -> tuple[int, int, int] | None:
+    """(first, last, total) of the ``Content-Range``; None when it is missing, invalid or gives no numeric total."""
+    match = _CONTENT_RANGE.fullmatch(response.headers.get("Content-Range", ""))
+    if match is None:
+        return None
+    first, last, total = int(match[1]), int(match[2]), int(match[3])
+    return (first, last, total) if first <= last < total else None
+
+
+def _pinned(response: httpx.Response, first: int, etag: str | None) -> _Pin | None:
+    """The pin the first 206 gives (``etag`` is the caller's, which wins), or None: such a read is not resumed. An
+    answer that names another object than the caller's pins nothing, so two versions are never joined."""
+    named = _strong(response.headers.get("ETag"))
+    strong = named if etag is None else _strong(etag)
+    span = _content_range(response)
+    if strong is None or (named is not None and named != strong) or span is None or span[0] != first:
+        return None
+    return _Pin(strong, span[1], span[2])
+
+
+def _check_partial(path: str, response: httpx.Response) -> None:
+    """206 streams. 200 means the range was not honoured (the object changed, or the server ignored the range);
+    anything else is unexpected. Nothing of either is read."""
+    if response.status_code == 200:
+        raise ObjectChangedError(path)
+    if response.status_code != 206:
+        raise UnexpectedResponseError(f"{path}: {response.status_code}")
+
+
+def _check_continuation(path: str, response: httpx.Response, first: int, pin: _Pin) -> None:
+    """The answer is the rest, from ``first``, of the object ``pin`` names, or nothing of it is read."""
+    _check_partial(path, response)
+    etag, span = _strong(response.headers.get("ETag")), _content_range(response)
+    if (etag is not None and etag != pin.etag) or (span is not None and span[2] != pin.total):
+        raise ObjectChangedError(path)
+    if etag is None or span is None or span[0] != first:
+        raise UnexpectedResponseError(f"{path}: a continuation without a strong ETag or the range asked for")
+
+
+def _raw(response: httpx.Response) -> Iterator[bytes]:
+    """The body as it comes off the socket (no content decoding). A response its transport has already read, as an
+    in-memory one has, gives its content."""
+    return iter((response.content,)) if response.is_stream_consumed else response.iter_raw()
+
+
+def _ranged_body(client: CcNewsClient, path: str, first: int, last: int | None, etag: str | None) -> Generator[bytes]:
+    """The body of one ranged read, ``bytes=<first>-<last>`` (``last`` None: to the end of the object), as one unbroken
+    run of raw chunks. The only code that resumes (ADR-049).
+
+    A body that breaks after its headers is one failed try of the read (``Tries``: one count with its 503s). The broken
+    response is closed, the client waits its backoff, and one request asks for the bytes still missing, so one range is
+    in flight at any time (§4.4: no parallel ranges). Use it under ``closing``: that closes the open response on every
+    exit, before the caller's next request."""
+    tries = Tries()
+    pin: _Pin | None = None
+    received = 0
+    asked = f"bytes={first}-{'' if last is None else last}"
+    validator = etag
+    while True:
+        headers = {"Range": asked} | ({} if validator is None else {"If-Range": validator})
+        with client.open("GET", path, headers, tries=tries) as response:
+            if pin is None:
+                _check_partial(path, response)
+                pin = _pinned(response, first, etag)
+            else:
+                _check_continuation(path, response, first + received, pin)
+            try:
+                for chunk in _raw(response):
+                    received += len(chunk)
+                    yield chunk
+                return
+            except httpx.TransportError as exc:  # timeouts included
+                broken = exc
+        if pin is None:
+            raise ReadInterruptedError(path) from broken
+        missing = pin.last - first + 1 - received
+        if missing <= 0:
+            if last is None and first + received < pin.total:  # a clamped answer: the object goes on past it
+                raise ReadInterruptedError(path) from broken
+            return
+        if not client.back_off(tries):
+            raise ReadInterruptedError(f"{path}: {tries.failed} tries") from broken
+        log.warning(
+            "ccnews read resumed: %s: %d bytes held, %d missing, %d tries used", path, received, missing, tries.failed
+        )
+        asked = f"bytes={first + received}-{'' if last is None else pin.last}"
+        validator = pin.etag
 
 
 class _ChunkStream(io.RawIOBase):
@@ -169,7 +285,7 @@ def _bounded_payload(record: ArcWarcRecord, limit: int) -> bytes | None:
 
 @dataclass
 class Segment:
-    """One ranged ``GET`` from ``start``. Iterate it for its captures; call ``admitted`` for each capture the pipeline
+    """One ranged read from ``start``. Iterate it for its captures; call ``admitted`` for each capture the pipeline
     admits (the 200-document bound). After iteration, ``resume_offset`` is where the next segment starts and ``eof``
     says whether the file is finished (``state_reason`` names a corrupt tail)."""
 
@@ -194,29 +310,16 @@ class Segment:
 
     def _records(self) -> Iterator[CaptureRecord]:
         reader = self.reader
-        headers = {"Range": f"bytes={self.start}-", "If-Range": reader.head.etag}
-        with reader.client.open("GET", reader.path, headers) as response:
-            if not self._accepted(response):
-                return
-            whole = yield from self._stream(response)
+        with closing(_ranged_body(reader.client, reader.path, self.start, None, reader.head.etag)) as chunks:
+            whole = yield from self._stream(chunks)
         if not whole:
             self._skip_corrupt()
 
-    def _accepted(self, response: httpx.Response) -> bool:
-        """206 streams; 200 means the object changed (nothing of it is read); anything else is unexpected (a segment
-        always starts inside the object: ``next_segment`` returns None at its end)."""
-        reader = self.reader
-        if response.status_code == 200:
-            raise ObjectChangedError(reader.path)
-        if response.status_code != 206:
-            raise UnexpectedResponseError(f"{reader.path}: {response.status_code}")
-        return True
-
-    def _stream(self, response: httpx.Response) -> Generator[CaptureRecord, None, bool]:
+    def _stream(self, chunks: Iterator[bytes]) -> Generator[CaptureRecord, None, bool]:
         """The segment's captures. Returns True when it ended at a bound or at the end of the object, False when the
         member at ``resume_offset`` does not decode (or the stream ended short of the object)."""
         reader, limits = self.reader, self.reader.limits
-        archive = ArchiveIterator(io.BufferedReader(_ChunkStream(response.iter_raw())), check_digests=False)
+        archive = ArchiveIterator(io.BufferedReader(_ChunkStream(chunks)), check_digests=False)
         consumed = 0  # relative end of the last whole record
         try:
             for record in archive:
@@ -233,8 +336,6 @@ class Segment:
                 self.resume_offset = self.start + consumed
                 if consumed >= limits.segment_bytes or self._admitted >= limits.segment_docs:
                     break
-        except httpx.TransportError as exc:
-            raise ReadInterruptedError(reader.path) from exc
         except _CORRUPT:
             self.resume_offset = self.start + consumed  # the member there does not decode
             return False
@@ -313,20 +414,10 @@ def _opens_warc(data: bytes) -> bool:
 
 
 def read_range(client: CcNewsClient, path: str, first: int, last: int, etag: str | None = None) -> bytes:
-    """``bytes=<first>-<last>``, exactly that many bytes; 200 means the range was not honoured (the object changed, or
-    the server ignored the range) and nothing of it is used."""
-    headers = {"Range": f"bytes={first}-{last}"}
-    if etag is not None:
-        headers["If-Range"] = etag
-    with client.open("GET", path, headers) as response:
-        if response.status_code == 200:
-            raise ObjectChangedError(path)
-        if response.status_code != 206:
-            raise UnexpectedResponseError(f"{path}: {response.status_code}")
-        try:
-            data = response.read()
-        except httpx.TransportError as exc:
-            raise ReadInterruptedError(path) from exc
+    """``bytes=<first>-<last>``, exactly that many bytes, resumed when the body breaks; a 200 means the range was not
+    honoured (the object changed, or the server ignored the range) and nothing of it is used."""
+    with closing(_ranged_body(client, path, first, last, etag)) as chunks:
+        data = b"".join(chunks)
     if len(data) != last - first + 1:
         raise ReadInterruptedError(f"{path}: short range")
     return data
