@@ -1,0 +1,1584 @@
+{
+ "banner": "model-labelled, not human-validated",
+ "gap": "GS-M has no labels: the judged top 10 of each seed is M3.9's labelling run (D-M2.1-1); every metric is null and judged@10 is 0",
+ "headline_lexical_variant": "not run: no labels to compare it on (M3.9 runs it with the labels)",
+ "labelers": "none",
+ "n": 30,
+ "n_labelled": 0,
+ "ndcg10_dev_test": null,
+ "p5_dev_test": null,
+ "pins": {
+  "commit": "c7abaa69bf32db407722e10676560aa4ce756499",
+  "dense": {
+   "candidates": 200
+  },
+  "ledger_rows_after": 1969,
+  "ledger_rows_before": 1969,
+  "manifest_sha256": "4c42117c5ab8117b9faaf3a29a437390b1bcfabbd8840511abe869e75bb6e4a5",
+  "paid_calls": 0,
+  "seed": 20261209,
+  "seeds_watermark": 186458,
+  "spend_calls_after": 15019,
+  "spend_calls_before": 15019,
+  "watermark": 186458,
+  "watermark_matches_seeds": true
+ },
+ "rule": "§10.9 Similar documents: P@5 (grade >= 2) < 0.6, or a headline-lexical variant winning by >= 0.05 nDCG@10, reopens §5.8",
+ "seeds": [
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "national",
+   "split": "dev",
+   "top10": [
+    {
+     "score": 0.8559,
+     "url_key": "heavy.com/sports/mens-college-basketball/arizona-wildcats/arizona-sends-clear-message-bryce-james/"
+    },
+    {
+     "score": 0.8549,
+     "url_key": "www.cbssports.com/college-basketball/news/bryce-james-son-of-lebron-tommy-lloyd-arizona-auburn/"
+    },
+    {
+     "score": 0.8258,
+     "url_key": "heavy.com/sports/mens-college-basketball/arizona-wildcats/bryce-james-stats-tell-disappointing-arizona-story-lebrons-son/"
+    },
+    {
+     "score": 0.8153,
+     "url_key": "heavy.com/sports/mens-college-basketball/arizona-wildcats/arizona-bryce-james-decision-part-maui-title/"
+    },
+    {
+     "score": 0.8096,
+     "url_key": "www.si.com/college/arizona/basketball/why-tommy-lloyd-is-sticking-with-bryce-james-in-arizona-starting-lineup"
+    },
+    {
+     "score": 0.7765,
+     "url_key": "www.si.com/college/arizona/basketball/tommy-lloyd-comments-decision-bench-bryce-james-arizona-win-over-auburn"
+    },
+    {
+     "score": 0.7366,
+     "url_key": "mymotherlode.com/sports/basketball-general-news/11320812/lebron-james-youngest-son-bryce-showing-some-flashes-in-1st-opportunities-with-no-12-arizona.html"
+    },
+    {
+     "score": 0.7046,
+     "url_key": "heavy.com/sports/nba/los-angeles-lakers/quietly-cut-ties-bronny-james/"
+    },
+    {
+     "score": 0.6756,
+     "url_key": "heavy.com/sports/nba/los-angeles-lakers/called-out-bronny-james-decision-dnps-continue/"
+    },
+    {
+     "score": 0.6754,
+     "url_key": "heavy.com/sports/nba/los-angeles-lakers/bronny-james-bad-news-give-up-cut-ties/"
+    }
+   ],
+   "topic": "topic:sports",
+   "url_key": "heavy.com/sports/mens-college-basketball/arizona-wildcats/arizona-finally-makes-blatant-decision-lebrons-son-bryce-james/"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "national",
+   "split": "test",
+   "top10": [
+    {
+     "score": 0.7193,
+     "url_key": "mena.entrepreneur.com/business-news/sheikh-hamdan-reviews-dubai-founders-hqs-first-year-achievements-as-startups-raise-aed440-million"
+    },
+    {
+     "score": 0.6991,
+     "url_key": "mena.entrepreneur.com/leadership/entrepreneur-middle-east-opens-nominations-for-2026-leadership-awards-across-42-categories"
+    },
+    {
+     "score": 0.6725,
+     "url_key": "mena.entrepreneur.com/business-news/100-dreams-initiative-with-simon-squibb-draws-7000-registrations-from-aspiring-founders-looking-to-launch-in-the-uae"
+    },
+    {
+     "score": 0.6452,
+     "url_key": "mena.entrepreneur.com/business-news/dubai-future-finance-week-closes-with-more-than-80-partnerships"
+    },
+    {
+     "score": 0.626,
+     "url_key": "mena.entrepreneur.com/business-news/uae-ranks-first-for-sme-support-in-2026-global-financial-inclusion-index"
+    },
+    {
+     "score": 0.6168,
+     "url_key": "mena.entrepreneur.com/business-news/dubai-silicon-oasis-unveils-agenda-and-speakers-for-doers-summit-dubai-2026"
+    },
+    {
+     "score": 0.6149,
+     "url_key": "mena.entrepreneur.com/business-news/uae-hong-kong-economic-ties-expand-into-new-areas-of-investment-and-innovation"
+    },
+    {
+     "score": 0.6132,
+     "url_key": "mena.entrepreneur.com/business-news/qatar-development-bank-sc-ventures-to-explore-new-fintech-ventures-in-qatar"
+    },
+    {
+     "score": 0.6039,
+     "url_key": "mena.entrepreneur.com/business-news/abu-dhabi-targets-53-reduction-in-time-required-to-start-a-business-across-five-sectors"
+    },
+    {
+     "score": 0.5984,
+     "url_key": "mena.entrepreneur.com/business-news/canadas-us570-billion-startup-ecosystem-eyes-uae-launchpad-for-global-growth-at-expand-north-star"
+    }
+   ],
+   "topic": "topic:business-news",
+   "url_key": "mena.entrepreneur.com/business-news/uaes-future-100-initiative-introduces-four-new-categories-for-startups-and-smes"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "local",
+   "split": "dev",
+   "top10": [
+    {
+     "score": 0.7298,
+     "url_key": "www.si.com/college/cincinnati/basketball/cincinnati-bearcats-basketball-2026-27-takeaways-dayton-flyers-01m7e38kbsed"
+    },
+    {
+     "score": 0.658,
+     "url_key": "www.si.com/college/cincinnati/basketball/jerrod-calhoun-and-others-following-cincinnati-s-win-over-the-flyers-01m7e3pgmryv"
+    },
+    {
+     "score": 0.6331,
+     "url_key": "www.si.com/college/cincinnati/basketball/2-winners-and-2-losers-from-roller-coaster-week-for-jerrod-calhoun-and-the-bearcats-01m7gkt1mz1b"
+    },
+    {
+     "score": 0.6302,
+     "url_key": "www.si.com/college/cincinnati/basketball/cincinnati-bearcats-basketball-2026-27-takeaways-boston-college-eagles-01m8fnx9hne7"
+    },
+    {
+     "score": 0.6146,
+     "url_key": "www.si.com/college/cincinnati/basketball/cincinnati-bearcats-basketball-2026-27-takeaways-minnesota-golden-gophers-01m709jz1rr1"
+    },
+    {
+     "score": 0.6144,
+     "url_key": "mymotherlode.com/sports/college-sports-general-news/11303354/ball-state-visits-smu-following-blakes-20-point-game.html"
+    },
+    {
+     "score": 0.6099,
+     "url_key": "mymotherlode.com/sports/college-sports-general-news/11297670/wright-state-takes-on-toledo-following-oharas-24-point-showing.html"
+    },
+    {
+     "score": 0.6048,
+     "url_key": "www.si.com/college/cincinnati/basketball/cincinnati-bearcats-basketball-2026-27-takeaways-youngstown-state-penguins-01m7rsmxhpfp"
+    },
+    {
+     "score": 0.6044,
+     "url_key": "mymotherlode.com/sports/college-sports-general-news/11317585/washington-leads-xavier-against-cleveland-state-after-21-point-game.html"
+    },
+    {
+     "score": 0.6044,
+     "url_key": "mymotherlode.com/sports/college-sports-general-news/11309080/brooks-leads-central-michigan-against-northern-kentucky-after-22-point-game.html"
+    }
+   ],
+   "topic": "topic:sports",
+   "url_key": "mymotherlode.com/sports/college-sports-general-news/11309122/cincinnati-visits-dayton-after-derkack-s-25-point-outing.html"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "national",
+   "split": "dev",
+   "top10": [
+    {
+     "score": 0.9033,
+     "url_key": "www.wokv.com/news/national/3-dead-after-suv-crashes-into-pedestrians-los-angeles/STQ3DZR42A3RPMY7SOOBCCMO4E/"
+    },
+    {
+     "score": 0.8584,
+     "url_key": "www.latimes.com/000001a1-c908-de13-a1bd-fdde1dd70000-123"
+    },
+    {
+     "score": 0.8487,
+     "url_key": "www.breitbart.com/politics/2026/11/10/north-hollywood-vehicle-strikes-pedestrians-killing-people/"
+    },
+    {
+     "score": 0.8411,
+     "url_key": "www.ksl.com/article/51645115/at-least-3-people-dead-after-vehicle-strikes-pedestrians-in-north-hollywood-officials-say"
+    },
+    {
+     "score": 0.8272,
+     "url_key": "www.cbsnews.com/losangeles/news/north-hollywood-food-stand-crash-metro-bus-stop-lankershim-chandler-boulevard/"
+    },
+    {
+     "score": 0.8243,
+     "url_key": "www.boston25news.com/news/trending/3-killed-3-critically-injured-after-vehicle-strikes-pedestrians-street-vendors/VGFYZ5TWEZDZBJYXBRVU2TRS5I/"
+    },
+    {
+     "score": 0.8195,
+     "url_key": "www.latimes.com/california/story/2026-11-10/three-dead-in-crash-near-north-hollywood-metro-station"
+    },
+    {
+     "score": 0.8186,
+     "url_key": "mymotherlode.com/news/state/11299182/3-dead-after-vehicle-crashes-into-people-in-north-hollywood.html"
+    },
+    {
+     "score": 0.7995,
+     "url_key": "whdh.com/news/minivan-crashes-into-people-outside-los-angeles-metro-station-killing-3/"
+    },
+    {
+     "score": 0.7935,
+     "url_key": "www.breitbart.com/news/man-arrested-on-murder-counts-after-deadly-north-hollywood-crash/"
+    }
+   ],
+   "topic": "topic:news",
+   "url_key": "townhall.com/news/amy-curtis/2026/11/11/three-dead-after-driver-hits-pedestrians-in-la-n2686277"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "local",
+   "split": "dev",
+   "top10": [
+    {
+     "score": 0.8061,
+     "url_key": "www.cbsnews.com/miami/news/northwest-miami-dade-crash-daycare-its-a-small-world-learning-center/"
+    },
+    {
+     "score": 0.727,
+     "url_key": "wsvn.com/news/local/miami-dade/sw-miami-dade-school-bus-crash/"
+    },
+    {
+     "score": 0.7214,
+     "url_key": "wsvn.com/news/local/miami-dade/8-injured-after-crash-involving-suv-and-work-van-on-turnpike-in-miami/"
+    },
+    {
+     "score": 0.7052,
+     "url_key": "wsvn.com/news/local/miami-dade/miami-dade-turnpike-utility-rollover/"
+    },
+    {
+     "score": 0.7003,
+     "url_key": "wsvn.com/news/local/miami-dade/fl-turnpike-miami-crash-injuries/"
+    },
+    {
+     "score": 0.6876,
+     "url_key": "wsvn.com/news/local/miami-dade/miami-dade-school-vehicle-accident/"
+    },
+    {
+     "score": 0.6847,
+     "url_key": "www.cbsnews.com/miami/news/floridas-turnpike-crash-tamiami-trail-southwest-miami-dade/"
+    },
+    {
+     "score": 0.6827,
+     "url_key": "www.wptv.com/news/treasure-coast/region-okeechobee-county/school-bus-crashes-into-okeechobee-county-home-after-collision-no-injuries-reported"
+    },
+    {
+     "score": 0.6791,
+     "url_key": "wsvn.com/news/local/miami-dade/1-hospitalized-after-miami-police-cruiser-collides-with-waymo/"
+    },
+    {
+     "score": 0.6672,
+     "url_key": "www.wftv.com/news/local/three-people-hospitalized-after-t-bone-collision-oviedo/B7DHGUPQH5F3ZOADEG2SQL5UIY/"
+    }
+   ],
+   "topic": "topic:news",
+   "url_key": "wsvn.com/news/local/miami-dade/miami-dade-school-van-crash/"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "national",
+   "split": "dev",
+   "top10": [
+    {
+     "score": 0.6081,
+     "url_key": "www.broadwayworld.com/greece/article/George-Voukanos-Will-Present-TERRA-OLYMPIA-an-Instrumental-Album-Inspired-by-Ancient-Olympia-20261113"
+    },
+    {
+     "score": 0.5979,
+     "url_key": "www.nepm.org/shows/great-performances/episodes/dudamel-conducts-the-new-york-philharmonic-oimxuu"
+    },
+    {
+     "score": 0.5852,
+     "url_key": "www.broadwayworld.com/australia-melbourne/article/Jaime-Martn-to-Extend-Tenure-as-Melbourne-Symphony-Orchestra-Chief-Conductor-Through-2029-20261111"
+    },
+    {
+     "score": 0.5811,
+     "url_key": "www.broadwayworld.com/bwwclassical/article/Violinist-Sing-Shen-Brings-Classical-Excellence-and-Cultural-Heritage-to-the-International-Stage-20261111"
+    },
+    {
+     "score": 0.58,
+     "url_key": "www.broadwayworld.com/bwwclassical/article/Sarasota-Orchestra-Names-Evan-Roider-Creative-Advisor-for-Pops-and-Great-Escapes-20261112"
+    },
+    {
+     "score": 0.5705,
+     "url_key": "www.broadwayworld.com/las-vegas/article/Feature-RITA-DEANIN-ABBEY-ART-MUSEUM-PRESENTS-EL-CAMINO-A-MUSICAL-JOURNEY-NOV-14-20261111"
+    },
+    {
+     "score": 0.5701,
+     "url_key": "www.broadwayworld.com/bwwmusic/article/Chilean-Guitarist-Mario-Wellmann-to-Release-Saltos-del-Laja-Single-from-Debut-Album-Ecos-del-Sur-20261113"
+    },
+    {
+     "score": 0.5685,
+     "url_key": "www.broadwayworld.com/bwwclassical/article/International-Contemporary-Ensemble-Names-Patrick-Castillo-Artistic-Director-Designate-20261112"
+    },
+    {
+     "score": 0.5592,
+     "url_key": "www.kedt.org/texas-news/2026-11-30/jazz-wasnt-his-path-but-a-unt-grad-parlayed-his-education-into-a-grammy-nomination-alongside-rosalia"
+    },
+    {
+     "score": 0.5578,
+     "url_key": "www.kpbs.org/news/2026/11/20/great-performances-dudamel-conducts-the-new-york-philharmonic"
+    }
+   ],
+   "topic": "topic:bwwmusic",
+   "url_key": "www.broadwayworld.com/bwwmusic/article/Simn-Bolvar-Symphony-Orchestra-Under-Gustavo-Dudamel-Wins-Latin-GRAMMY-for-Best-Classical-Album-20261113"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "national",
+   "split": "dev",
+   "top10": [
+    {
+     "score": 0.8631,
+     "url_key": "www.cbssports.com/fantasy/hockey/news/predators-juuse-saros-winning-streak-snapped-sunday-599933/"
+    },
+    {
+     "score": 0.8465,
+     "url_key": "www.cbssports.com/fantasy/hockey/news/predators-juuse-saros-game-back-in-sarosphere/"
+    },
+    {
+     "score": 0.8218,
+     "url_key": "www.cbssports.com/fantasy/hockey/news/predators-justus-annunen-keeps-rolling-in-wednesdays-win/"
+    },
+    {
+     "score": 0.7951,
+     "url_key": "www.cbssports.com/fantasy/hockey/news/sharks-alex-nedeljkovic-cools-off-predators/"
+    },
+    {
+     "score": 0.7857,
+     "url_key": "www.cbssports.com/fantasy/hockey/news/predators-justus-annunen-strong-showing-in-win/"
+    },
+    {
+     "score": 0.7781,
+     "url_key": "mymotherlode.com/sports/hockey-game-stories/11308674/roman-josi-lifts-predators-past-golden-knights-3-2-in-shootout-for-seventh-straight-win.html"
+    },
+    {
+     "score": 0.7758,
+     "url_key": "heavy.com/sports/nhl/nashville-predators/the-numbers-behind-nashvilles-impressive-streak/"
+    },
+    {
+     "score": 0.7628,
+     "url_key": "www.cbsnews.com/losangeles/news/filip-forsberg-has-2-goals-juuse-saros-gets-shutout-in-predators-5th-straight-win-3-0-over-kings-3/"
+    },
+    {
+     "score": 0.7598,
+     "url_key": "www.si.com/nhl/predators/onsi/news/juuse-saros-overcomes-challenging-travel-schedule-first-shutout-year"
+    },
+    {
+     "score": 0.7596,
+     "url_key": "www.cbssports.com/fantasy/hockey/news/predators-juuse-saros-trampled-by-mammoth-in-shootout/"
+    }
+   ],
+   "topic": "topic:fantasy",
+   "url_key": "www.cbssports.com/fantasy/hockey/news/predators-juuse-saros-makes-40-saves-in-win/"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "national",
+   "split": "dev",
+   "top10": [
+    {
+     "score": 0.9079,
+     "url_key": "www.si.com/nfl/chiefs/onsi/chiefs-winners-losers-after-trade-deadline-actually-new-look-wr-room"
+    },
+    {
+     "score": 0.9025,
+     "url_key": "heavy.com/sports/nfl/kansas-city-chiefs/acquire-wide-receiver-josh-downs-trade/"
+    },
+    {
+     "score": 0.9017,
+     "url_key": "www.si.com/nfl/chiefs/onsi/grading-the-chiefs-trade-for-josh-downs-the-move-kc-had-to-make"
+    },
+    {
+     "score": 0.8971,
+     "url_key": "heavy.com/sports/nfl/indianapolis-colts/patrick-mahomes-reacts-to-josh-downs-trade/"
+    },
+    {
+     "score": 0.8962,
+     "url_key": "www.nationalfootballpost.com/2026/11/10/chiefs-part-with-pair-of-picks-for-colts-wr-josh-downs"
+    },
+    {
+     "score": 0.8919,
+     "url_key": "www.cbssports.com/nfl/news/chiefs-agree-to-acquire-wr-josh-downs-in-trade-with-colts-per-report/"
+    },
+    {
+     "score": 0.8916,
+     "url_key": "heavy.com/sports/nfl/kansas-city-chiefs/josh-downs-colts-trade-reaction-tyreek-hill/"
+    },
+    {
+     "score": 0.8899,
+     "url_key": "heavy.com/sports/nfl/indianapolis-colts/josh-downs-trade-grades-chiefs-colts-both-get-strong-review/"
+    },
+    {
+     "score": 0.8897,
+     "url_key": "www.kshb.com/sports/football/chiefs/report-chiefs-bolster-wr-group-trade-for-colts-josh-downs"
+    },
+    {
+     "score": 0.8863,
+     "url_key": "detroitsportsnation.com/kansas-city-chiefs-trade-for-colts-wr-josh-downs/gkaplan/nfl/11/10/2026/506696/"
+    }
+   ],
+   "topic": "topic:nfl",
+   "url_key": "www.cbssports.com/nfl/news/josh-downs-trade-grades-chiefs-colts/"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "local",
+   "split": "test",
+   "top10": [
+    {
+     "score": 0.9632,
+     "url_key": "eurweb.com/dart-rosa-parks-signs-dallas-buses/"
+    },
+    {
+     "score": 0.624,
+     "url_key": "dallas.culturemap.com/news/city-life/dart-thanksgiving-friday-services-schedule/"
+    },
+    {
+     "score": 0.5512,
+     "url_key": "www.fox4news.com/news/dart-launches-operation-access-increased-security-rail-stations"
+    },
+    {
+     "score": 0.5502,
+     "url_key": "dallas.culturemap.com/news/city-life/dart-operation-access-police-security/"
+    },
+    {
+     "score": 0.5466,
+     "url_key": "www.turnto23.com/videos/news/in-your-neighborhood/bakersfield/bakersfield-honors-dolores-huerta-as-icon-and-friend"
+    },
+    {
+     "score": 0.5292,
+     "url_key": "www.cbsnews.com/texas/news/dart-to-increase-security-presence-at-certain-light-rail-stops-starting-monday/"
+    },
+    {
+     "score": 0.5272,
+     "url_key": "la.streetsblog.org/2026/11/17/metro-ridership-is-up-october-2026-is-second-consecutive-month-with-more-than-a-million-daily-boardings"
+    },
+    {
+     "score": 0.5256,
+     "url_key": "www.turnto23.com/videos/news/in-your-neighborhood/bakersfield/bakersfield-to-honor-dolores-huerta-with-two-days-of-memorial-events"
+    },
+    {
+     "score": 0.5188,
+     "url_key": "www.newschannel5.com/videos/news/state/tennessee/davidson-county/wego-journey-pass-offers-3-years-of-free-rides-to-davidson-county-residents"
+    },
+    {
+     "score": 0.5133,
+     "url_key": "www.fox4news.com/news/dallas-fort-worth-christmas-holiday-lights-2026"
+    }
+   ],
+   "topic": "topic:news",
+   "url_key": "www.fox4news.com/news/dart-place-rosa-parks-signs-buses-dec-1-anniversary"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "local",
+   "split": "dev",
+   "top10": [
+    {
+     "score": 0.8003,
+     "url_key": "www.cbsnews.com/sacramento/news/pge-electricity-rates-to-rise-january-2027/"
+    },
+    {
+     "score": 0.7443,
+     "url_key": "www.10news.com/news/local-news/how-sdg-e-rates-have-doubled-in-a-decade"
+    },
+    {
+     "score": 0.7286,
+     "url_key": "www.ktnv.com/news/nv-energy-filing-with-pucn-could-lower-electric-rates-for-southern-nevada-customers"
+    },
+    {
+     "score": 0.7178,
+     "url_key": "www.latimes.com/business/story/2026-11-24/newsoms-utilities-commission-pushes-to-pass-electricity-rate-hikes-other-industry-friendly-measures"
+    },
+    {
+     "score": 0.7112,
+     "url_key": "www.news5cleveland.com/news/local-news/oh-cuyahoga/cleveland-public-power-customers-to-see-electric-bills-increase-over-next-3-years"
+    },
+    {
+     "score": 0.7024,
+     "url_key": "www.news5cleveland.com/videos/news/local-news/oh-cuyahoga/cleveland-public-power-customers-to-see-electric-bills-increase-over-next-three-years"
+    },
+    {
+     "score": 0.7017,
+     "url_key": "www.10news.com/videos/news/local-news/san-diego-news/sdg-e-customers-urge-california-regulators-to-reject-proposed-8-6-rate-hike-at-public-hearings"
+    },
+    {
+     "score": 0.6977,
+     "url_key": "www.fox32chicago.com/news/peoples-gas-rate-increase-illinois"
+    },
+    {
+     "score": 0.6975,
+     "url_key": "www.cbsnews.com/philadelphia/news/peco-electric-bill-supply-price-increases-pjm-data-centers/"
+    },
+    {
+     "score": 0.6872,
+     "url_key": "www.kpbs.org/news/quality-of-life/2026/11/23/that-feeling-of-helplessness-sdg-e-customers-in-debt-brace-for-another-rate-hike"
+    }
+   ],
+   "topic": "topic:none",
+   "url_key": "www.ijpr.org/environment-energy-and-transportation/2026-11-11/pacific-power-proposes-record-rate-hike-for-northern-california"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "state",
+   "split": "dev",
+   "top10": [
+    {
+     "score": 0.7982,
+     "url_key": "www.law360.com/articles/2547607/high-court-s-h-2a-case-could-reshape-agency-adjudication"
+    },
+    {
+     "score": 0.7368,
+     "url_key": "www.law360.com/pulse/articles/2548482/justice-asks-gov-t-to-pick-best-poison-in-h-2a-fine-case"
+    },
+    {
+     "score": 0.7263,
+     "url_key": "www.law360.com/articles/2548482/justice-asks-gov-t-to-pick-best-poison-in-h-2a-fine-case"
+    },
+    {
+     "score": 0.7173,
+     "url_key": "www.kdlg.org/as-heard-on-npr/2026-11-10/supreme-court-seems-split-over-federal-agencies-ability-to-fine-for-law-violations"
+    },
+    {
+     "score": 0.6976,
+     "url_key": "townhall.com/columnists/jay-rogers/2026/11/23/the-prosecutor-shouldnt-also-wear-the-robe-n2686875"
+    },
+    {
+     "score": 0.6049,
+     "url_key": "www.law360.com/articles/2558814/farmworker-union-asks-judge-to-revisit-dol-wage-ruling"
+    },
+    {
+     "score": 0.6043,
+     "url_key": "www.truthdig.com/articles/the-dairy-industry-is-quietly-building-a-more-exploitable-workforce/"
+    },
+    {
+     "score": 0.5868,
+     "url_key": "www.law360.com/pulse/articles/2549631/the-supreme-court-s-week-by-the-numbers"
+    },
+    {
+     "score": 0.5583,
+     "url_key": "www.law360.com/articles/2547570/fla-judge-finds-h-2a-wage-rule-suit-moot-after-replacement"
+    },
+    {
+     "score": 0.5401,
+     "url_key": "www.law360.com/articles/2547848/wash-judge-faults-dol-s-approval-of-farm-wage-survey"
+    }
+   ],
+   "topic": "topic:news-from-npr",
+   "url_key": "www.iowapublicradio.org/news-from-npr/2026-11-10/supreme-court-hears-case-about-farm-working-conditions"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "local",
+   "split": "reserve",
+   "top10": [
+    {
+     "score": 0.5851,
+     "url_key": "www.wkar.org/shows/pati-jinich-explores-panamericana/episodes/arizona-abundance-in-the-desert-pwui5b"
+    },
+    {
+     "score": 0.5594,
+     "url_key": "www.ypradio.org/community-calendar/event/perspectives-on-the-american-west-presents-caroline-tracey-09-11-2026-14-39-01"
+    },
+    {
+     "score": 0.5412,
+     "url_key": "www.latimes.com/lifestyle/story/2026-11-24/mojave-desert-observatory-artist-retreat"
+    },
+    {
+     "score": 0.5384,
+     "url_key": "www.wkar.org/shows/pati-jinich-explores-panamericana/episodes/new-mexico-colorado-life-along-the-rio-cdl6n9"
+    },
+    {
+     "score": 0.5324,
+     "url_key": "www.ijpr.org/podcast/the-jefferson-exchange/2026-11-23/josh-weils-gold-rush-novel-began-as-a-love-letter-to-the-land"
+    },
+    {
+     "score": 0.5306,
+     "url_key": "cowboystatedaily.com/2026/11/11/wyomings-warmest-year-ever-continues-with-its-best-and-worst-fall-colors-ever/"
+    },
+    {
+     "score": 0.5294,
+     "url_key": "www.kanw.org/2026-11-18/400-glaciers-vanished-west-climate-warms-study"
+    },
+    {
+     "score": 0.5287,
+     "url_key": "www.knau.org/knau-and-arizona-news/2026-11-10/floods-bring-rare-relief-to-us-southwest-reservoirs-as-lake-powell-rises-20-feet"
+    },
+    {
+     "score": 0.5283,
+     "url_key": "www.kjzz.org/science/2026-11-19/nearly-400-glaciers-have-vanished-across-the-west-as-climate-warms-study-finds"
+    },
+    {
+     "score": 0.5258,
+     "url_key": "cowboystatedaily.com/2026/11/15/cavers-mapping-underground-wyoming-frontier-that-could-take-50-70-years-to-explore/"
+    }
+   ],
+   "topic": "topic:education-and-community-culture",
+   "url_key": "www.kasu.org/education-and-community-culture/2026-11-27/photographing-the-american-west-and-capturing-a-silence-so-deep-it-rings"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "local",
+   "split": "test",
+   "top10": [
+    {
+     "score": 0.5455,
+     "url_key": "www.thedailybeast.com/rescuers-make-grim-discovery-after-hiker-vanishes-on-humboldt-peak-in-colorado"
+    },
+    {
+     "score": 0.5398,
+     "url_key": "www.space.com/astronomy/earth/iss-astronauts-look-down-on-the-snow-capped-himalayas-space-photo-of-the-day-for-nov-20-2026"
+    },
+    {
+     "score": 0.5194,
+     "url_key": "www.ksl.com/article/51645166/tragedy-took-away-his-family-then-he-carried-his-grief-to-the-top-of-everest-and-clipped-on-a-pair-of-skis"
+    },
+    {
+     "score": 0.5192,
+     "url_key": "www.thedailybeast.com/champion-climber-sasha-digiulian-trapped-on-el-capitan-for-9-days"
+    },
+    {
+     "score": 0.5166,
+     "url_key": "www.3newsnow.com/videos/north-omaha/omaha-nonprofit-leaders-climb-mount-kilimanjaro-to-raise-money-for-five-new-lighthouses-in-north-omaha"
+    },
+    {
+     "score": 0.5145,
+     "url_key": "www.3newsnow.com/north-omaha/omaha-nonprofit-leaders-climb-mount-kilimanjaro-to-raise-money-for-five-new-lighthouses-in-north-omaha"
+    },
+    {
+     "score": 0.511,
+     "url_key": "www.aspenpublicradio.org/community-calendar/event/the-art-of-risk-pioneering-ski-descents-wild-adventures-and-the-lessons-learned-along-the-way-an-evening-with-lou-dawson-and-art-burrows-24-11-2026-09-45-44"
+    },
+    {
+     "score": 0.5068,
+     "url_key": "observer.com/list/arosa-switzerland-ski-town-travel-city-guide/"
+    },
+    {
+     "score": 0.5028,
+     "url_key": "www.breitbart.com/news/a-sacred-mountain-and-whether-a-kim-trump-meet-is-in-the-offing/"
+    },
+    {
+     "score": 0.495,
+     "url_key": "radio.wpsu.org/community-calendar/event/adventure-hike-mount-nittany-18-11-2026-12-34-29"
+    }
+   ],
+   "topic": "topic:as-heard-on-npr",
+   "url_key": "www.kdlg.org/as-heard-on-npr/2026-11-25/greetings-from-mount-kilimanjaro-africas-highest-point-in-all-its-splendor"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "local",
+   "split": "reserve",
+   "top10": [
+    {
+     "score": 0.8582,
+     "url_key": "www.scrippsnews.com/life/travel/thanksgiving-travel-weekend-ends-with-foul-weather-in-some-areas"
+    },
+    {
+     "score": 0.8347,
+     "url_key": "www.timesleader.com/news/1766775/thanksgiving-travel-weekend-ends-with-foul-weather-in-the-forecast-in-some-areas"
+    },
+    {
+     "score": 0.7789,
+     "url_key": "whdh.com/news/us-travelers-facing-long-airport-lines-bad-weather-in-the-run-up-to-thanksgiving/"
+    },
+    {
+     "score": 0.7762,
+     "url_key": "wsvn.com/news/local/miami-dade/millions-face-holiday-travel-chaos-with-busiest-travel-day-of-year-storms-hitting-east-coast/"
+    },
+    {
+     "score": 0.7757,
+     "url_key": "www.ksl.com/article/51648696/thanksgiving-travelers-head-home-by-air-and-road-on-one-of-the-years-busiest-travel-days"
+    },
+    {
+     "score": 0.7743,
+     "url_key": "www.breitbart.com/news/us-travelers-facing-long-airport-lines-bad-weather-in-the-run-up-to-thanksgiving/"
+    },
+    {
+     "score": 0.7708,
+     "url_key": "www.nbcpalmsprings.com/ca-us-and-world/2026/11/22/storm-systems-on-both-coasts-could-disrupt-thanksgiving-travel"
+    },
+    {
+     "score": 0.7707,
+     "url_key": "www.cbsnews.com/news/post-thanksgiving-travel-weather-wind-alerts/"
+    },
+    {
+     "score": 0.7565,
+     "url_key": "www.nbcpalmsprings.com/public-safety/2026/11/29/millions-hit-the-road-and-airports-as-thanksgiving-travel-rush-continues"
+    },
+    {
+     "score": 0.7494,
+     "url_key": "www.wuft.org/weather/2026-11-22/stormy-weather-to-continue-through-thanksgiving-week"
+    }
+   ],
+   "topic": "topic:npr-news",
+   "url_key": "www.kpcw.org/npr-news/2026-11-29/storms-expected-to-affect-travel-for-some-as-millions-head-home-after-thanksgiving"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "local",
+   "split": "reserve",
+   "top10": [
+    {
+     "score": 0.8437,
+     "url_key": "www.kclu.org/2026-11-23/concerns-raised-about-potential-water-supply-tampering-on-central-coast"
+    },
+    {
+     "score": 0.8358,
+     "url_key": "www.kcbx.org/infrastructure-housing-and-development/2026-11-23/do-not-drink-notice-issued-for-parts-of-san-luis-obispo"
+    },
+    {
+     "score": 0.8245,
+     "url_key": "www.ksby.com/news/local-news/san-luis-obispo-issues-urgent-advisory-after-possible-storage-tank-intrusion"
+    },
+    {
+     "score": 0.736,
+     "url_key": "www.latimes.com/california/story/2026-11-24/san-luis-obispo-water-contamination-scare-alarm-indicates-possible-trespasser"
+    },
+    {
+     "score": 0.6461,
+     "url_key": "www.ksby.com/videos/san-luis-obispo/more-than-500-san-luis-obispo-homes-under-do-not-drink-notice"
+    },
+    {
+     "score": 0.6273,
+     "url_key": "www.wptv.com/news/local-news/our-community/port-st-lucie/port-st-lucie-extends-boil-water-notice-for-21-000-customers-after-main-break"
+    },
+    {
+     "score": 0.6249,
+     "url_key": "www.wqcs.org/wqcs-news/2026-11-20/boil-water-notice-extended-for-21-000-customers-in-port-st-lucie"
+    },
+    {
+     "score": 0.6157,
+     "url_key": "www.wsoctv.com/news/local/water-main-break-leaves-marshville-residents-without-water-thanksgiving/UX3UJQSSQRBRXDJMTBXB5EVZAI/"
+    },
+    {
+     "score": 0.615,
+     "url_key": "www.wqcs.org/wqcs-news/2026-11-19/port-st-lucie-restores-water-service-after-main-break-boil-water-notice-remains"
+    },
+    {
+     "score": 0.6147,
+     "url_key": "www.fox13seattle.com/news/ocean-shores-wa-boil-water-advisory"
+    }
+   ],
+   "topic": "topic:san-luis-obispo",
+   "url_key": "www.ksby.com/san-luis-obispo/more-than-500-san-luis-obispo-homes-under-do-not-drink-notice-following-possible-water-tank-tampering"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "local",
+   "split": "dev",
+   "top10": [
+    {
+     "score": 0.7502,
+     "url_key": "www.kedt.org/shows/amanpour-co/clip/the-2-billion-question-inside-jared-kushners-alleged-secret-bank-accounts-bzglkg"
+    },
+    {
+     "score": 0.6439,
+     "url_key": "www.wvia.org/shows/amanpour-co/clip/the-2-billion-question-inside-jared-kushners-alleged-secret-bank-accounts-bzglkg"
+    },
+    {
+     "score": 0.5962,
+     "url_key": "radaronline.com/p/tucker-carlson-jared-kushner-exploiting-diplomatic-role-personal-gain/"
+    },
+    {
+     "score": 0.5785,
+     "url_key": "www.thedailybeast.com/kushner-exposed-over-secret-war-windfall"
+    },
+    {
+     "score": 0.5736,
+     "url_key": "www.thedailybeast.com/trump-goon-alex-bruesewitz-lashes-out-over-claims-of-jaw-dropping-grift"
+    },
+    {
+     "score": 0.5605,
+     "url_key": "radaronline.com/p/jared-kushner-don-jr-eric-trump-hit-records-demands-democrats-prepare-investigations/"
+    },
+    {
+     "score": 0.5545,
+     "url_key": "www.thedailybeast.com/jared-kushner-thirsts-over-grandmaster-putin-in-bonkers-interview"
+    },
+    {
+     "score": 0.5437,
+     "url_key": "www.jta.org/2026/11/23/israel/jared-kushner-israel-fork-in-the-road-gaza"
+    },
+    {
+     "score": 0.5384,
+     "url_key": "www.thedailybeast.com/this-is-dark-truth-about-stephen-miller-and-donald-trump"
+    },
+    {
+     "score": 0.5329,
+     "url_key": "www.jns.org/jns-tv/israel-undiplomatic/israels-new-knesset-erupts-as-battle-to-replace-netanyahu-begins"
+    }
+   ],
+   "topic": "topic:show",
+   "url_key": "www.ksfr.org/show/the-forum/2026-11-18/11-18-2026-matthew-cole-jared-kushner-gulf-billions-and-the-secret-diplomacy-that-reshaped-the-middle-east"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "local",
+   "split": "dev",
+   "top10": [
+    {
+     "score": 0.5768,
+     "url_key": "www.latimes.com/eta/travel-experiences/dining/story/philippines-food-travel-guide-where-to-eat"
+    },
+    {
+     "score": 0.5744,
+     "url_key": "www.boisestatepublicradio.org/2026-11-25/airline-food-is-on-the-menu-for-150-aviation-enthusiasts-this-holiday-season"
+    },
+    {
+     "score": 0.5736,
+     "url_key": "www.wmar2news.com/news/region/anne-arundel-county/bwi-ranks-among-top-10-u-s-airports-for-food-and-drinks-in-new-study"
+    },
+    {
+     "score": 0.5646,
+     "url_key": "www.latimes.com/eta/travel-experiences/dining/story/2026-11-29/exclusive-food-events-las-vegas-napa"
+    },
+    {
+     "score": 0.5632,
+     "url_key": "www.hppr.org/2026-11-23/this-seven-course-dinner-of-airline-food-featured-caviar-and-kangaroo-soup"
+    },
+    {
+     "score": 0.5542,
+     "url_key": "www.denver7.com/news/local-news/2-denver-restaurants-featured-on-esquires-list-of-best-new-restaurants-in-america"
+    },
+    {
+     "score": 0.5537,
+     "url_key": "www.ajc.com/food-and-dining/2026/11/atl50-returns-why-mujo-is-still-atlantas-no-1-restaurant/"
+    },
+    {
+     "score": 0.5513,
+     "url_key": "www.kpbs.org/news/2026/11/24/cooking-with-legends-lidia-bastianich-and-pati-jinich"
+    },
+    {
+     "score": 0.5505,
+     "url_key": "www.abc15.com/news/business/five-valley-eateries-make-opentables-top-100-restaurants-in-us"
+    },
+    {
+     "score": 0.5486,
+     "url_key": "houston.culturemap.com/news/restaurants-bars/noma-copenhagen-david-skinner-review/"
+    }
+   ],
+   "topic": "topic:eta",
+   "url_key": "www.latimes.com/eta/travel-experiences/story/united-polaris-chefs-table-business-class-menus-review"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "local",
+   "split": "dev",
+   "top10": [
+    {
+     "score": 0.6629,
+     "url_key": "mymotherlode.com/news/national/11325516/anthropics-ipo-caps-an-explosive-growth-period-for-the-ai-startup-filled-with-contradictions.html"
+    },
+    {
+     "score": 0.6628,
+     "url_key": "www.boisestatepublicradio.org/2026-11-22/anthropic-had-the-largest-ipo-ever-what-does-that-mean-for-their-future-and-ours"
+    },
+    {
+     "score": 0.659,
+     "url_key": "www.boston25news.com/news/business/anthropics-ipo-caps/FDWZGMUUSE63BGVH43AFKPE3KU/"
+    },
+    {
+     "score": 0.659,
+     "url_key": "www.latimes.com/business/story/2026-11-20/anthropics-ipo-caps-explosive-growth-period-for-ai-startup-filled-with-contradictions"
+    },
+    {
+     "score": 0.6568,
+     "url_key": "www.kclu.org/science-technology/2026-11-20/machine-gods-anthropics-early-days"
+    },
+    {
+     "score": 0.6476,
+     "url_key": "www.timesleader.com/business/1765981/anthropics-ipo-caps-an-explosive-growth-period-for-the-ai-startup-filled-with-contradictions"
+    },
+    {
+     "score": 0.6452,
+     "url_key": "observer.com/2026/11/as-a-i-writes-the-code-minervas-thijn-kroon-decides-what-holds-up/"
+    },
+    {
+     "score": 0.6442,
+     "url_key": "www.adexchanger.com/daily-news-roundup/wednesday-11112026/"
+    },
+    {
+     "score": 0.6366,
+     "url_key": "www.breitbart.com/tech/2026/11/19/anthropic-raises-81-billion-in-stock-market-debut-valuing-ai-startup-at-1-5-trillion/"
+    },
+    {
+     "score": 0.6221,
+     "url_key": "www.krcu.org/2026-11-19/ai-giant-anthropic-raises-more-than-100-billion-in-record-setting-ipo"
+    }
+   ],
+   "topic": "topic:none",
+   "url_key": "www.marfapublicradio.org/2026-11-17/can-google-win-the-ai-race-without-killing-its-cash-cow"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "national",
+   "split": "test",
+   "top10": [
+    {
+     "score": 0.9183,
+     "url_key": "www.rotoballer.com/player-news/dierre-hill-jr-one-of-two-oregon-running-backs-listed-as-questionable/2004823"
+    },
+    {
+     "score": 0.9097,
+     "url_key": "www.rotoballer.com/player-news/desean-bishops-status-uncertain-against-vanderbilt/2004802"
+    },
+    {
+     "score": 0.8199,
+     "url_key": "www.rotoballer.com/player-news/malachi-toney-a-game-time-decision/2006787"
+    },
+    {
+     "score": 0.804,
+     "url_key": "www.si.com/college/oregon/football/oregon-ducks-final-injury-report-updates-jordon-davison-status"
+    },
+    {
+     "score": 0.7876,
+     "url_key": "www.si.com/college/oregon/football/oregon-ducks-injury-report-vs-washington-huskies-sees-two-key-changes"
+    },
+    {
+     "score": 0.7704,
+     "url_key": "www.si.com/college/oregon/football/oregon-ducks-injury-report-washington-huskies-sees-no-changes"
+    },
+    {
+     "score": 0.7634,
+     "url_key": "www.si.com/college/oregon/football/oregon-ducks-injury-report-encouraging-updates-washington-huskies"
+    },
+    {
+     "score": 0.7366,
+     "url_key": "www.si.com/college/oregon/football/oregon-ducks-injury-report-mixed-updates-michigan-wolverines-jordon-davison"
+    },
+    {
+     "score": 0.733,
+     "url_key": "www.rotoballer.com/player-news/daune-morris-expected-to-miss-rest-of-season-after-accident/1992409"
+    },
+    {
+     "score": 0.7214,
+     "url_key": "www.rotoballer.com/player-news/desean-bishop-closes-regular-season-as-sec-leading-rusher/2008341"
+    }
+   ],
+   "topic": "topic:player-news",
+   "url_key": "www.rotoballer.com/player-news/jordon-davison-upgraded-to-probable/2006669"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "national",
+   "split": "dev",
+   "top10": [
+    {
+     "score": 0.845,
+     "url_key": "www.rotoballer.com/player-news/brewers-pursuing-nick-pivetta-in-serious-talks/2008514"
+    },
+    {
+     "score": 0.8181,
+     "url_key": "www.si.com/mlb/astros/onsi/could-nick-pivetta-become-a-key-addition-to-houston-rotation"
+    },
+    {
+     "score": 0.8137,
+     "url_key": "www.si.com/mlb/brewers/onsi/brewers-in-serious-talks-to-sign-ex-padres-star-in-surprise-move-pat3"
+    },
+    {
+     "score": 0.8122,
+     "url_key": "heavy.com/sports/mlb/boston-red-sox/red-sox-could-reunite-with-10-year-veteran-starter/"
+    },
+    {
+     "score": 0.8074,
+     "url_key": "www.si.com/mlb/cardinals/onsi/cardinals-have-path-to-ex-padres-star-nick-pivetta-in-one-scenario-pat3"
+    },
+    {
+     "score": 0.8063,
+     "url_key": "heavy.com/sports/mlb/boston-red-sox/pushed-back-pivetta-replace-sonny-gray/"
+    },
+    {
+     "score": 0.8,
+     "url_key": "www.si.com/mlb/red-sox/onsi/three-free-agent-pitchers-red-sox-must-pursue-after-missing-on-sonny-gray-ben3"
+    },
+    {
+     "score": 0.7963,
+     "url_key": "heavy.com/sports/mlb/boston-red-sox/red-sox-playoff-hero-free-agency/"
+    },
+    {
+     "score": 0.7928,
+     "url_key": "www.si.com/mlb/brewers/onsi/where-things-stand-in-brewers-race-to-sign-nick-pivetta-pat3"
+    },
+    {
+     "score": 0.7891,
+     "url_key": "www.si.com/mlb/red-sox/onsi/red-sox-would-be-wise-to-bring-back-hurler-with-2-87-era-since-2025-exit-pat3"
+    }
+   ],
+   "topic": "topic:mlb",
+   "url_key": "www.si.com/mlb/whitesox/onsi/white-sox-reportedly-interested-in-breakout-veteran-starter-nick-pivetta-12"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "national",
+   "split": "reserve",
+   "top10": [
+    {
+     "score": 0.6426,
+     "url_key": "www.cinemablend.com/television/how-jimmy-fallon-differentiating-from-jimmy-kimmel-thanksgiving-holiday-tv-season"
+    },
+    {
+     "score": 0.611,
+     "url_key": "www.thedailybeast.com/trumps-eyebrow-raising-mar-a-lago-thanksgiving-guest-list-exposed"
+    },
+    {
+     "score": 0.606,
+     "url_key": "www.vice.com/en/article/10-of-the-funniest-thanksgiving-jokes-ever-told-by-famous-comedians/"
+    },
+    {
+     "score": 0.6039,
+     "url_key": "www.tomsguide.com/entertainment/streaming/how-to-watch-the-tonight-show-starring-jimmy-fallon-thanksgiving-special-stream-online-from-anywhere"
+    },
+    {
+     "score": 0.6022,
+     "url_key": "www.thewrap.com/culture-lifestyle/culture/nate-bargatze-thanksgiving-hot-takes-tonight-show-rant-video/"
+    },
+    {
+     "score": 0.5849,
+     "url_key": "www.thedailybeast.com/obsessed/kimmel-humiliates-trump-with-striking-turkey-comparison"
+    },
+    {
+     "score": 0.5822,
+     "url_key": "www.broadwayworld.com/bwwtv/article/Justin-Timberlake-and-Jimmy-Fallon-to-Perform-Party-Medley-on-THE-TONIGHT-SHOW-Thanksgiving-Episode-20261125"
+    },
+    {
+     "score": 0.5764,
+     "url_key": "radaronline.com/p/trump-family-backlash-lavish-thanksgiving-celebration-mar-a-lago-video/"
+    },
+    {
+     "score": 0.5759,
+     "url_key": "radaronline.com/p/trumps-mar-a-lago-thanksgiving-guest-list-raises-eyebrows-as-ivanka-and-eric-skip-family-celebration/"
+    },
+    {
+     "score": 0.5725,
+     "url_key": "www.thedailybeast.com/obsessed/trumps-late-night-nemesis-seth-meyers-takes-brutal-thanksgiving-jab-at-presidents-marriage-to-melania"
+    }
+   ],
+   "topic": "topic:culture-lifestyle",
+   "url_key": "www.thewrap.com/culture-lifestyle/culture/jimmy-fallon-trump-thanksgiving-mar-a-lago-tonight-show/"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "national",
+   "split": "test",
+   "top10": [
+    {
+     "score": 0.5709,
+     "url_key": "www.boston25news.com/contributor/bring-minimalist/XA5P7XJLUE3V3AUZJJ2VCENVBQ/"
+    },
+    {
+     "score": 0.5653,
+     "url_key": "www.vice.com/en/article/5-signs-your-body-is-begging-you-to-enter-hermit-mode-this-winter-according-to-a-psychologist/"
+    },
+    {
+     "score": 0.5629,
+     "url_key": "jewishpress.com/the-joy-around-you-2/"
+    },
+    {
+     "score": 0.5628,
+     "url_key": "www.latimes.com/entertainment-arts/newsletter/2026-11-27/essential-arts-childhood-art-thanksgiving"
+    },
+    {
+     "score": 0.5626,
+     "url_key": "www.actionnewsjax.com/contributor/heres-what-you-need/VVFBZYUPU4ZGVMLJ7KC3OJP2XU/"
+    },
+    {
+     "score": 0.5594,
+     "url_key": "www.ksl.com/article/51645165/are-you-more-creative-than-a-preschooler"
+    },
+    {
+     "score": 0.5282,
+     "url_key": "www.vice.com/en/article/the-real-reason-youre-still-single-and-what-to-do-about-it/"
+    },
+    {
+     "score": 0.5241,
+     "url_key": "www.vice.com/en/article/why-life-feels-less-exciting-as-you-get-older-and-how-to-change-that/"
+    },
+    {
+     "score": 0.5202,
+     "url_key": "www.vice.com/en/article/what-your-personality-might-reveal-about-how-many-kids-youll-have/"
+    },
+    {
+     "score": 0.5197,
+     "url_key": "www.vice.com/en/article/this-is-the-biggest-misconception-about-having-ocd-according-to-therapists/"
+    }
+   ],
+   "topic": "topic:none",
+   "url_key": "www.vice.com/en/article/why-you-never-decorate-your-home-and-what-it-says-about-your-childhood/"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "national",
+   "split": "reserve",
+   "top10": [
+    {
+     "score": 0.8425,
+     "url_key": "www.vice.com/en/via/cbdistillery-bfcm-sale-2026/"
+    },
+    {
+     "score": 0.8382,
+     "url_key": "www.vice.com/en/via/larazus-naturals-calm-gummies-black-friday/"
+    },
+    {
+     "score": 0.7794,
+     "url_key": "www.vice.com/en/via/canna-river-cyber-monday-sale/"
+    },
+    {
+     "score": 0.7489,
+     "url_key": "www.vice.com/en/via/sleep-gummies-better-than-wine/"
+    },
+    {
+     "score": 0.7457,
+     "url_key": "www.vice.com/en/via/cann-black-friday-sale-2026/"
+    },
+    {
+     "score": 0.7266,
+     "url_key": "www.vice.com/en/via/what-is-green-wednesday/"
+    },
+    {
+     "score": 0.7227,
+     "url_key": "www.vice.com/en/via/free-cbd-and-mushroom-gummies/"
+    },
+    {
+     "score": 0.7061,
+     "url_key": "www.vice.com/en/via/mellow-fellow-thc-products/"
+    },
+    {
+     "score": 0.7053,
+     "url_key": "www.vice.com/en/via/kiva-camino-festive-review/"
+    },
+    {
+     "score": 0.7051,
+     "url_key": "www.vice.com/en/via/cbdmd-prohibition-collection-sale/"
+    }
+   ],
+   "topic": "topic:via",
+   "url_key": "www.vice.com/en/via/cornbread-hemp-bogo-black-friday/"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "local",
+   "split": "test",
+   "top10": [
+    {
+     "score": 0.8465,
+     "url_key": "www.wmar2news.com/videos/news/region/baltimore-county/miserable-edgemere-residents-left-without-power-say-storm-damage-is-part-of-a-bigger-problem"
+    },
+    {
+     "score": 0.7945,
+     "url_key": "www.wmar2news.com/local/a-few-days-for-restoration-thanksgiving-storm-knocks-out-power-for-over-100-000-in-maryland"
+    },
+    {
+     "score": 0.7835,
+     "url_key": "www.wmar2news.com/local/power-back-for-most-bge-customers-after-thanksgiving-storm-some-outages-remain"
+    },
+    {
+     "score": 0.775,
+     "url_key": "www.wmar2news.com/videos/local/a-few-days-for-restoration-thanksgiving-storm-knocks-out-power-for-over-100-000-in-maryland"
+    },
+    {
+     "score": 0.7555,
+     "url_key": "www.fox5dc.com/news/more-than-18000-bge-customers-still-without-power-central-maryland-crews-clear-downed-trees"
+    },
+    {
+     "score": 0.7464,
+     "url_key": "www.wmar2news.com/local/bge-works-to-restore-power-for-thousands-after-once-in-a-decade-type-of-event"
+    },
+    {
+     "score": 0.7408,
+     "url_key": "www.wmar2news.com/videos/local/power-back-for-most-bge-customers-after-thanksgiving-storm-some-outages-remain"
+    },
+    {
+     "score": 0.7321,
+     "url_key": "www.wmar2news.com/videos/local/timing-could-not-be-worse-power-outages-anticipated-during-thanksgiving-storm"
+    },
+    {
+     "score": 0.7274,
+     "url_key": "www.cbsnews.com/philadelphia/news/olney-tree-thanksgiving-power-outage/"
+    },
+    {
+     "score": 0.7242,
+     "url_key": "www.coasttv.com/news/2-400-delaware-electric-cooperative-members-remain-without-power-following-noreaster/article_8ce444ec-41a3-44d8-a553-cfd9c50402f9.html"
+    }
+   ],
+   "topic": "topic:news",
+   "url_key": "www.wmar2news.com/news/region/baltimore-county/miserable-edgemere-residents-left-without-power-say-storm-damage-is-part-of-a-bigger-problem"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "local",
+   "split": "dev",
+   "top10": [
+    {
+     "score": 0.5481,
+     "url_key": "www.wboi.org/tags/worker-exploitation-fashion-industry"
+    },
+    {
+     "score": 0.5415,
+     "url_key": "www.thedailybeast.com/mango-faces-asa-complaints-to-unhealthily-thin-model-alex-consani-in-holiday-ad"
+    },
+    {
+     "score": 0.4975,
+     "url_key": "radaronline.com/p/the-amazon-shirt-brand-that-keeps-showing-up-in-celebrity-wardrobes/"
+    },
+    {
+     "score": 0.4974,
+     "url_key": "twitchy.com/samj/2026/11/22/kevin-oleary-gen-z-engineer-amazon-n2434640"
+    },
+    {
+     "score": 0.4953,
+     "url_key": "www.nhpr.org/environment/2026-11-14/outside-in-the-search-for-sustainable-clothing"
+    },
+    {
+     "score": 0.4932,
+     "url_key": "www.wamc.org/commentary-opinion/2026-11-10/commentary-breasts-against-the-machine"
+    },
+    {
+     "score": 0.4922,
+     "url_key": "www.abc15.com/videos/sonoranliving/style-expert-patrice-j-williams-shares-old-navys-cozy-holiday-looks"
+    },
+    {
+     "score": 0.4915,
+     "url_key": "www.wokv.com/news/world/bangladesh-raises/AKOVQQ5KYY3TDFJCHAAGX5IYTU/"
+    },
+    {
+     "score": 0.4889,
+     "url_key": "twitchy.com/justmindy/2026/11/29/afghan-boys-fashion-article-wapo-n2434877"
+    },
+    {
+     "score": 0.488,
+     "url_key": "entertainmentnow.com/celebrity/sizzling-sydney-sweeney-looks-sensational-in-seductress-shoot/"
+    }
+   ],
+   "topic": "topic:none",
+   "url_key": "www.wrvo.org/2026-11-15/who-makes-sydney-sweeneys-american-eagle-jeans-and-under-what-conditions"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "local",
+   "split": "dev",
+   "top10": [
+    {
+     "score": 0.5737,
+     "url_key": "www.fox32chicago.com/news/chicago-self-cleaning-public-toilet"
+    },
+    {
+     "score": 0.5626,
+     "url_key": "www.abc15.com/videos/lifestyle/sonoran-living/sl-sponsors/keep-the-family-happy-with-a-happy-toilet-for-the-holidays"
+    },
+    {
+     "score": 0.5142,
+     "url_key": "www.kclu.org/world/2026-11-07/this-teen-boy-set-out-to-get-people-talking-about-periods-hes-now-a-diana-honoree"
+    },
+    {
+     "score": 0.503,
+     "url_key": "www.wboi.org/tags/international-day-for-the-elimination-of-violence-against-women"
+    },
+    {
+     "score": 0.4974,
+     "url_key": "www.kvnf.org/npr-news/2026-11-13/happy-world-kindness-day-check-out-our-kind-photos-of-kindness-to-humans-and-cats"
+    },
+    {
+     "score": 0.4857,
+     "url_key": "www.cbsnews.com/chicago/news/self-sanitizing-public-bathroom-opening-west-town/"
+    },
+    {
+     "score": 0.4827,
+     "url_key": "www.scrippsnews.com/life/holidays-and-celebrations/plumbing-companies-brace-for-busy-brown-friday-after-thanksgiving"
+    },
+    {
+     "score": 0.4732,
+     "url_key": "www.nbcpalmsprings.com/public-safety/2026/11/27/plumbers-warn-of-clogged-drains-after-thanksgiving-holiday"
+    },
+    {
+     "score": 0.4712,
+     "url_key": "theworld.org/stories/2026/11/25/a-women-led-campaign-to-loiter"
+    },
+    {
+     "score": 0.4671,
+     "url_key": "www.vice.com/en/article/why-some-women-are-calling-this-everyday-bathroom-item-the-emergency-vibrator/"
+    }
+   ],
+   "topic": "topic:none",
+   "url_key": "www.wrvo.org/2026-11-19/world-toilet-day-is-a-funny-idea-with-a-serious-goal-a-world-awash-in-toilets"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "local",
+   "split": "reserve",
+   "top10": [
+    {
+     "score": 0.8488,
+     "url_key": "www.vice.com/en/article/is-sleeping-in-really-bad-for-you-heres-what-the-science-says/"
+    },
+    {
+     "score": 0.7977,
+     "url_key": "www.nhpr.org/2026-11-16/why-sleep-matters-when-it-comes-to-weight-gain-and-loss"
+    },
+    {
+     "score": 0.7648,
+     "url_key": "www.tomsguide.com/wellness/sleep/i-kept-waking-up-at-3-a-m-until-a-doctor-pointed-out-3-daytime-mistakes-robbing-me-of-deep-sleep-heres-how-i-fixed-them"
+    },
+    {
+     "score": 0.7618,
+     "url_key": "www.wpxi.com/contributor/busy-year-end/FDCXUZ24RM7KZHMPTXB5WXPOJE/"
+    },
+    {
+     "score": 0.7509,
+     "url_key": "www.latimes.com/000001a1-f5d8-d574-afe7-f5f83ce30000-123"
+    },
+    {
+     "score": 0.7469,
+     "url_key": "www.scrippsnews.com/health/your-sleep-habits-could-be-connected-to-your-eye-health"
+    },
+    {
+     "score": 0.745,
+     "url_key": "www.wlrn.org/npr-breaking-news/2026-11-24/diet-and-sleep-quality-are-linked-heres-how"
+    },
+    {
+     "score": 0.7369,
+     "url_key": "www.tomsguide.com/wellness/sleep/waking-up-at-night-is-the-biggest-barrier-to-a-good-nights-sleep-for-over-1-700-toms-guide-readers-an-insomnia-expert-explains-how-to-stop-it"
+    },
+    {
+     "score": 0.7268,
+     "url_key": "www.tomsguide.com/wellness/sleep-problems/doctor-reveals-one-of-the-most-common-triggers-for-waking-up-at-night-and-how-to-fix-it-so-that-you-start-sleeping-through-again"
+    },
+    {
+     "score": 0.7203,
+     "url_key": "www.vice.com/en/article/why-napping-too-much-could-be-a-warning-sign-of-dementia-according-to-researchers/"
+    }
+   ],
+   "topic": "topic:npr-news",
+   "url_key": "www.wskg.org/npr-news/2026-11-30/a-simple-sleep-hack-could-improve-your-health"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "local",
+   "split": "dev",
+   "top10": [
+    {
+     "score": 0.93,
+     "url_key": "www.ksut.org/environment-climate/2026-11-12/aspen-fire-agency-to-launch-state-of-the-art-fire-drones-as-early-as-next-year"
+    },
+    {
+     "score": 0.6759,
+     "url_key": "www.tomshardware.com/tech-industry/drones/knoxvilles-police-department-will-send-semi-autonomous-drones-on-911-calls-eyes-in-the-sky-to-aid-situational-awareness-for-officers"
+    },
+    {
+     "score": 0.6537,
+     "url_key": "www.tomshardware.com/tech-industry/drones/energy-companies-deploy-drones-that-can-be-recharged-by-straddling-power-lines-nomad-quadcopter-drones-can-monitor-the-grid-without-ever-returning-home"
+    },
+    {
+     "score": 0.6504,
+     "url_key": "www.fox10phoenix.com/news/drone-finds-2-missing-boys-prescott-valley-ravine-creek"
+    },
+    {
+     "score": 0.6351,
+     "url_key": "www.wcpo.com/videos/news/northern-kentucky/one-of-the-best-tools-we-have-how-law-enforcement-across-northern-kentucky-relies-on-drone-technology"
+    },
+    {
+     "score": 0.6308,
+     "url_key": "www.police1.com/iacp/the-hidden-return-on-dfr-the-police-work-that-no-longer-needs-to-happen"
+    },
+    {
+     "score": 0.6267,
+     "url_key": "www.kivitv.com/news/local-news/in-your-neighborhood/meridian/it-had-potential-to-be-scary-meridian-hot-air-balloon-pilot-shares-amazon-drone-safety-concerns"
+    },
+    {
+     "score": 0.625,
+     "url_key": "www.slashgear.com/2319908/ring-drone-security-camera-reveal/"
+    },
+    {
+     "score": 0.6227,
+     "url_key": "www.tomshardware.com/tech-industry/drones/chinas-air-force-builds-drone-that-shoots-painkiller-darts-at-wounded-soldiers-experimental-pla-uav-injects-emergency-meds-from-a-distance-to-keep-medics-out-of-danger-and-buys-time-during-the-golden-hour"
+    },
+    {
+     "score": 0.6217,
+     "url_key": "www.tomshardware.com/tech-industry/drones/ukrainian-11th-grader-builds-ai-powered-gps-free-drone-autopilot-to-beat-frontline-jamming-earns-the-future-of-ukraine-award-from-president-zelenskyy"
+    }
+   ],
+   "topic": "topic:none",
+   "url_key": "www.wvasfm.org/2026-11-10/testing-the-new-generation-of-ai-enabled-fire-extinguishing-drones"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "local",
+   "split": "dev",
+   "top10": [
+    {
+     "score": 0.9823,
+     "url_key": "www.delawarepublic.org/npr-headlines/2026-11-20/a-second-judge-blocks-trumps-arch-saying-its-unlikely-to-succeed-in-court"
+    },
+    {
+     "score": 0.8773,
+     "url_key": "www.fox5dc.com/news/trumps-memorial-arch-blocked-indefinitely-second-federal-judge"
+    },
+    {
+     "score": 0.8397,
+     "url_key": "www.breitbart.com/news/second-federal-judge-blocks-trumps-proposed-250-foot-triumphal-arch/"
+    },
+    {
+     "score": 0.8114,
+     "url_key": "mymotherlode.com/news/national/11327028/a-2nd-federal-judge-blocks-construction-of-trumps-memorial-arch-in-dc.html"
+    },
+    {
+     "score": 0.8074,
+     "url_key": "www.latimes.com/world-nation/story/2026-11-20/2nd-federal-judge-blocks-construction-of-trumps-memorial-arch-in-d-c"
+    },
+    {
+     "score": 0.7862,
+     "url_key": "www.breitbart.com/news/second-us-judge-blocks-trump-plan-to-build-triumphal-arch/"
+    },
+    {
+     "score": 0.7852,
+     "url_key": "www.breitbart.com/news/a-2nd-federal-judge-blocks-construction-of-trumps-memorial-arch-in-dc/"
+    },
+    {
+     "score": 0.7827,
+     "url_key": "www.scrippsnews.com/politics/the-president/judge-issues-14-day-extension-of-order-blocking-trumps-memorial-arch-in-dc"
+    },
+    {
+     "score": 0.7811,
+     "url_key": "www.fox5dc.com/news/federal-judge-extends-block-construction-trump-arch"
+    },
+    {
+     "score": 0.7623,
+     "url_key": "radaronline.com/p/trump-arch-washington-dc-security-threats-doj-security-benefits/"
+    }
+   ],
+   "topic": "topic:none",
+   "url_key": "www.wvtf.org/2026-11-20/a-second-judge-blocks-trumps-arch-saying-its-unlikely-to-succeed-in-court"
+  },
+  {
+   "judged10": 0.0,
+   "ndcg10": null,
+   "p5": null,
+   "scope": "local",
+   "split": "dev",
+   "top10": [
+    {
+     "score": 0.9997,
+     "url_key": "www.kclu.org/politics/2026-11-12/cindy-holscher-wins-in-kansas-holding-governors-office-for-democrats"
+    },
+    {
+     "score": 0.991,
+     "url_key": "www.publicradiotulsa.org/npr-national-news/2026-11-12/cindy-holscher-wins-in-kansas-holding-governors-office-for-democrats"
+    },
+    {
+     "score": 0.8692,
+     "url_key": "mymotherlode.com/news/national/us-government/11304516/democrat-cindy-holscher-wins-election-for-governor-in-kansas.html"
+    },
+    {
+     "score": 0.8283,
+     "url_key": "www.breitbart.com/news/democrat-cindy-holscher-is-elected-kansas-next-governor-extending-her-partys-wave-of-victories/"
+    },
+    {
+     "score": 0.8256,
+     "url_key": "www.kcur.org/2026-11-12/cindy-holscher-continues-democrats-winning-streak-by-cinching-race-for-governor"
+    },
+    {
+     "score": 0.8234,
+     "url_key": "mymotherlode.com/news/national/us-government/11304530/democrat-cindy-holscher-is-elected-kansas-next-governor-extending-her-partys-wave-of-victories.html"
+    },
+    {
+     "score": 0.8147,
+     "url_key": "www.kshb.com/news/local-news/democrat-cindy-holscher-is-elected-kansas-next-governor-extending-her-partys-wave-of-victories"
+    },
+    {
+     "score": 0.8147,
+     "url_key": "www.kshb.com/videos/news/local-news/democrat-cindy-holscher-is-elected-kansas-next-governor-extending-her-partys-wave-of-victories"
+    },
+    {
+     "score": 0.7663,
+     "url_key": "www.kcur.org/politics-elections-and-government/2026-11-12/kansas-governor-cindy-holschder-election-results-blue-wave-legislature"
+    },
+    {
+     "score": 0.7597,
+     "url_key": "www.boston25news.com/news/politics/democrat-cindy/4SDQV7EAMA63PCD366DV5G7IHI/"
+    }
+   ],
+   "topic": "topic:npr-news",
+   "url_key": "www.ypradio.org/npr-news/2026-11-12/cindy-holscher-wins-in-kansas-holding-governors-office-for-democrats"
+  }
+ ],
+ "set": "GS-M",
+ "splits": {
+  "dev": {
+   "judged10": 0.0,
+   "labelled": 0,
+   "n": 18,
+   "ndcg10": null,
+   "p5": null
+  },
+  "reserve": {
+   "judged10": 0.0,
+   "labelled": 0,
+   "n": 6,
+   "ndcg10": null,
+   "p5": null
+  },
+  "test": {
+   "judged10": 0.0,
+   "labelled": 0,
+   "n": 6,
+   "ndcg10": null,
+   "p5": null
+  }
+ },
+ "verdict": "undecided: unlabelled"
+}
