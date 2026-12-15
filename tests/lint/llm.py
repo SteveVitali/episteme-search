@@ -21,7 +21,7 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
-from tests.lint.harness import Violation, _matches, _parse, _rel, imported_modules, iter_python_files
+from tests.lint.harness import Violation, _matches, _parse, _rel, imported_modules, iter_python_files, nodes
 from tests.lint.reads import sql_texts
 
 __all__ = ["ELIGIBLE_READERS", "check_prompt_builder", "check_prompt_rights", "check_system_prompt"]
@@ -81,12 +81,12 @@ def check_prompt_rights(root: Path) -> list[Violation]:
             for line, module in imported_modules(tree):
                 if _matches(module, ("anthropic",)):
                     found.append(Violation(rel, line, "prompt-rights", f"imports the SDK; only {CLIENT} holds it"))
-        for node in ast.walk(tree):
+        for node in nodes(tree):
             if isinstance(node, ast.Call) and _name(node.func) == "call_claude":
                 called.add(id(node.func))
                 if fault := _rights_fault(node):
                     found.append(Violation(rel, node.lineno, "prompt-rights", fault))
-        for node in ast.walk(tree):
+        for node in nodes(tree):
             if isinstance(node, ast.Attribute | ast.Name) and _name(node) == "call_claude" and id(node) not in called:
                 found.append(Violation(rel, node.lineno, "prompt-rights", "call_claude used other than by calling it"))
             if rel not in _HOLDS_SDK and isinstance(node, ast.Attribute | ast.Name) and _name(node) in _SDK_BUILDERS:
@@ -120,7 +120,7 @@ def check_prompt_builder(root: Path) -> list[Violation]:
                 flag(rel, line, f"reads llm_eligible_documents; only {BUILDER} reads text for a prompt")
         if rel == BUILDER:
             continue
-        for node in ast.walk(tree):
+        for node in nodes(tree):
             if isinstance(node, ast.Call) and _name(node.func) in _REQUESTS:
                 flag(rel, node.lineno, f"builds a {_name(node.func)}; only {BUILDER} does")
     return found
@@ -128,7 +128,7 @@ def check_prompt_builder(root: Path) -> list[Violation]:
 
 def _system_values(tree: ast.Module) -> Iterator[ast.expr]:
     """Every value given for a request's ``system``: a dict entry, a keyword or a subscript assignment."""
-    for node in ast.walk(tree):
+    for node in nodes(tree):
         if isinstance(node, ast.Dict):
             for key, value in zip(node.keys, node.values, strict=True):
                 if isinstance(key, ast.Constant) and key.value == "system":
@@ -162,7 +162,7 @@ def check_system_prompt(root: Path) -> list[Violation]:
             if any(isinstance(n, ast.JoinedStr | ast.BinOp | ast.Call) for n in ast.walk(value)):
                 found.append(Violation(rel, value.lineno, "system-prompt", "the system value is computed, not read"))
         if rel == SYSTEM_PROMPT:
-            for node in ast.walk(tree):
+            for node in nodes(tree):
                 if isinstance(node, ast.Call) and _name(node.func) in _FORMATTERS:
                     found.append(Violation(rel, node.lineno, "system-prompt", "the prompt text is sent as read"))
     return found

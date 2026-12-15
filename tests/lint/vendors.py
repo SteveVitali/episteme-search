@@ -16,7 +16,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from tests.lint.harness import Violation, _parse, _rel, iter_python_files
+from tests.lint.harness import Violation, _parse, _rel, iter_python_files, nodes
 
 __all__ = ["PINNED_MODULE", "check_host_binding"]
 
@@ -90,7 +90,7 @@ def check_host_binding(root: Path) -> list[Violation]:
         tree, _error = _parse(root, path)
         if rel == PINNED_MODULE or tree is None:
             continue
-        for node in ast.walk(tree):
+        for node in nodes(tree):
             message = _sdk_message(node) or _import_message(node) or _binding_message(node)
             if message:
                 found.append(Violation(rel, getattr(node, "lineno", 0), "host-binding", message))

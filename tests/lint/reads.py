@@ -54,7 +54,7 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
-from tests.lint.harness import Violation, _parse, _rel, _walk
+from tests.lint.harness import Violation, _parse, _rel, _walk, nodes
 
 __all__ = [
     "ARTICLE_WRITERS",
@@ -112,7 +112,7 @@ _SEARCH_TABLES = r"(?:\"?public\"?\.)?\"?(search_docs|search_text)\b\"?"
 
 def _docstrings(tree: ast.Module) -> set[int]:
     found: set[int] = set()
-    for node in ast.walk(tree):
+    for node in nodes(tree):
         if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef) and node.body:
             first = node.body[0]
             if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant):
@@ -123,7 +123,7 @@ def _docstrings(tree: ast.Module) -> set[int]:
 def _python_texts(tree: ast.Module) -> Iterator[tuple[int, str]]:
     skip = _docstrings(tree)
     inside_fstrings: set[int] = set()
-    for node in ast.walk(tree):
+    for node in nodes(tree):
         if isinstance(node, ast.JoinedStr):
             parts: list[str] = []
             for value in node.values:
@@ -133,7 +133,7 @@ def _python_texts(tree: ast.Module) -> Iterator[tuple[int, str]]:
                 else:
                     parts.append("{}")
             yield node.lineno, "".join(parts)
-    for node in ast.walk(tree):
+    for node in nodes(tree):
         if (
             isinstance(node, ast.Constant)
             and isinstance(node.value, str)

@@ -58,6 +58,7 @@ def test_a_key_anywhere_is_replaced_by_its_display_prefix() -> None:
         f"{KEY}_tail",  # glued to a word character
         f"esk%5F{KEY[4:]}",  # its underscore percent-encoded
     ],
+    ids=["percent-encoded separator", "nested query", "word character", "percent-encoded underscore"],
 )
 def test_a_key_glued_to_other_text_is_still_replaced(text: str) -> None:
     out = redact(text)

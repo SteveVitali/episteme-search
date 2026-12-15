@@ -119,3 +119,6 @@ vectors, §11.4.2's template-and-clone harness, §9.9's expand-then-contract rul
 0002 lands (the entry's role and the per-role privilege test); M4c.5b adds the gate step; M4c.4b defines how a
 release's arrival on the VM is recorded (the lint could check it); CI clone times put the database layer near 3
 minutes (§11.4.2 names `pytest-xdist` with one template per worker); the chain moves to squash merges.
+
+> Trigger met 2026-12-15 (M3.4c): CI's database layer passed 3 minutes, so `pytest-xdist` joined with one template
+> per worker. See ADR-050.

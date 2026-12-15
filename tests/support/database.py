@@ -20,7 +20,18 @@ Fixtures (the API every database test uses):
   advisory lock on it (``template_lease_key``) so a session on another migration set never drops it.
 - ``db`` — ``Database``: a fresh clone of the template, dropped after the test.
 - ``conn`` — an autocommit connection to ``db``.
-- ``empty_db`` — ``Database``: an empty database (no migration), dropped after the test.
+- ``empty_db`` — ``Database``: an empty database (no migration), dropped after the test. The test holds the migration
+  lock throughout.
+
+Workers (§11.4.2: ``pytest-xdist`` "with one template per worker"; ADR-050). ``make pytest`` and ``make contract`` run
+on several xdist workers that share the server:
+
+- each worker clones from a template of its own (``template_name`` adds the worker's id);
+- no sweep drops a template of the current digest, and a worker does not sweep when its session starts, because
+  another worker's harness test may be using a template nobody leases. Serial sessions sweep (``make canary`` does);
+- migrations run one at a time on a server (``migration_lock``): 0002 and 0003 alter ``es_api``, a cluster-wide row,
+  and two databases doing so at once fail with "tuple concurrently updated";
+- the controller prints one summary with every worker's clone and drop times.
 
 Sessions sharing one server (sibling worktrees on ``make testdb``'s port) coordinate through advisory locks, which
 Postgres scopes to a database: they must name the same database in ``ES_TEST_DSN`` (``make`` and CI use one each).
@@ -35,8 +46,10 @@ import secrets
 import statistics
 import time
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass, field
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Any
 
 import psycopg
 import pytest
@@ -55,11 +68,14 @@ from tests.support.pins import db_base_image
 __all__ = [
     "BUILD_CODE",
     "DSN_ENV",
+    "TEMPLATE_LOCK_KEY",
     "TEMPLATE_PREFIX",
+    "WORKER_ENV",
     "Database",
     "PgServer",
     "drop_stale_templates",
     "ensure_template",
+    "migration_lock",
     "server_from_env",
     "template_lease_key",
     "template_name",
@@ -70,11 +86,15 @@ type Conn = psycopg.Connection[tuple[object, ...]]
 DSN_ENV = "ES_TEST_DSN"
 TEMPLATE_PREFIX = "es_tpl_"
 CLONE_PREFIX = "es_t_"
+DIGEST_DIGITS = 16
+# xdist sets it in each worker's environment (and child processes inherit it).
+WORKER_ENV = "PYTEST_XDIST_WORKER"
 # The modules whose code prepares a template: the runner, the seed and the entry's step table.
 BUILD_CODE: tuple[Path, ...] = tuple(
     Path(module.__file__ or "") for module in (es.db.migrate, es.config.policy, es.ops.migrate_and_gate)
 )
-# Serializes template builds on one server (pg_advisory_lock in the admin database): "es.tmpl" as an integer.
+# Serializes template builds, and every test that applies migration files, on one server (pg_advisory_lock in the admin
+# database): "es.tmpl" as an integer.
 TEMPLATE_LOCK_KEY = int.from_bytes(b"es.tmpl", "big")
 
 
@@ -137,14 +157,15 @@ def template_name(
     build_code: tuple[Path, ...] = BUILD_CODE,
 ) -> str:
     """``es_tpl_`` + 16 hex digits of a digest over every migration (number and SHA-256), the policy defaults and the
-    code that prepares the template."""
+    code that prepares the template; on an xdist worker, ``_`` and the worker's id after them."""
     digest = hashlib.sha256()
     for migration in discover(migrations_dir):
         digest.update(f"{migration.version}:".encode() + migration.checksum)
     digest.update(b"policy:" + hashlib.sha256(policy_defaults.read_bytes()).digest())
     for path in build_code:
         digest.update(f"code:{path.name}:".encode() + hashlib.sha256(path.read_bytes()).digest())
-    return TEMPLATE_PREFIX + digest.hexdigest()[:16]
+    worker = os.environ.get(WORKER_ENV, "")
+    return TEMPLATE_PREFIX + digest.hexdigest()[:DIGEST_DIGITS] + (f"_{worker}" if worker else "")
 
 
 def template_lease_key(name: str) -> int:
@@ -161,6 +182,15 @@ def _state(admin: Conn, name: str) -> tuple[bool, bool] | None:
 def _drop(admin: Conn, name: str) -> None:
     admin.execute(sql.SQL("ALTER DATABASE {} IS_TEMPLATE false").format(sql.Identifier(name)))
     admin.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name)))
+
+
+@contextmanager
+def migration_lock(server: PgServer) -> Iterator[None]:
+    """Hold the lock template builds take, so nothing else on ``server`` applies a migration file meanwhile. Take it
+    only once this process's template is ready (``pg_template``): a build would otherwise wait for its own process."""
+    with server.connect() as holder:  # the lock ends with the connection
+        holder.execute("SELECT pg_advisory_lock(%s)", [TEMPLATE_LOCK_KEY])
+        yield
 
 
 def ensure_template(
@@ -203,10 +233,12 @@ def ensure_template(
 
 
 def drop_stale_templates(server: PgServer, keep: str) -> list[str]:
-    """Drop the ``es_tpl_*`` databases but ``keep`` that no session uses: templates of migration sets that changed and
-    scratch builds a crashed session left. It runs under the build lock, so no build is in progress, and it keeps a
-    template another session holds a lease on (a sibling worktree sharing the server, on another migration set)."""
+    """Drop the ``es_tpl_*`` databases that no session uses: templates of migration sets that changed and scratch builds
+    a crashed session left. It runs under the build lock, so no build is in progress. It keeps every template of
+    ``keep``'s digest, whichever worker's it is, and a template another session holds a lease on (a sibling worktree
+    sharing the server, on another migration set)."""
     dropped: list[str] = []
+    current = keep[: len(TEMPLATE_PREFIX) + DIGEST_DIGITS]
     with server.connect() as admin:
         admin.execute("SELECT pg_advisory_lock(%s)", [TEMPLATE_LOCK_KEY])
         try:
@@ -218,6 +250,8 @@ def drop_stale_templates(server: PgServer, keep: str) -> list[str]:
                 if name.endswith("_build"):
                     _drop(admin, name)
                     dropped.append(name)
+                    continue
+                if name.startswith(current):
                     continue
                 key = template_lease_key(name)
                 free = admin.execute("SELECT pg_try_advisory_lock(%s)", [key]).fetchone()
@@ -238,6 +272,12 @@ class _Timings:
     clone_ms: list[float] = field(default_factory=list)
     drop_ms: list[float] = field(default_factory=list)
     server: str = ""
+
+    def merge(self, worker: dict[str, Any]) -> None:
+        """Add one worker's times (``dataclasses.asdict`` of its ``_Timings``)."""
+        self.clone_ms += worker["clone_ms"]
+        self.drop_ms += worker["drop_ms"]
+        self.server = self.server or worker["server"]
 
     def summary(self) -> list[str]:
         if not self.clone_ms:
@@ -297,12 +337,13 @@ def pg_server() -> PgServer:
 
 
 @pytest.fixture(scope="session")
-def pg_template(pg_server: PgServer) -> Iterator[str]:
+def pg_template(pg_server: PgServer, request: pytest.FixtureRequest) -> Iterator[str]:
     name = template_name()
     with pg_server.connect() as lease:  # held for the session: no other session drops the template it clones from
         lease.execute("SELECT pg_advisory_lock_shared(%s)", [template_lease_key(name)])
         ensure_template(pg_server, name)
-        drop_stale_templates(pg_server, keep=name)
+        if not _is_worker(request.config):
+            drop_stale_templates(pg_server, keep=name)
         yield name
 
 
@@ -338,15 +379,39 @@ def conn(db: Database) -> Iterator[Conn]:
 
 
 @pytest.fixture
-def empty_db(pg_server: PgServer, _pg_admin: Conn) -> Iterator[Database]:
-    database = _new_database(_pg_admin, pg_server, "template0")
-    try:
-        yield database
-    finally:
-        _drop_database(_pg_admin, database, timed=False)
+def empty_db(pg_server: PgServer, pg_template: str, _pg_admin: Conn) -> Iterator[Database]:
+    with migration_lock(pg_server):  # after pg_template, whose build takes the same lock
+        database = _new_database(_pg_admin, pg_server, "template0")
+        try:
+            yield database
+        finally:
+            _drop_database(_pg_admin, database, timed=False)
 
 
 # ---- reporting ----------------------------------------------------------------------------------------------------
+
+
+# The key of a worker's times in xdist's ``workeroutput``.
+_WORKER_TIMES = "es_db_timings"
+
+
+def _is_worker(config: pytest.Config) -> bool:
+    """Whether this session is an xdist worker's. Read from pytest's own config: child processes and inner sessions
+    inherit ``PYTEST_XDIST_WORKER`` but are not workers."""
+    return hasattr(config, "workerinput")
+
+
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    """A worker hands its times to the controller, which prints the one summary."""
+    if _is_worker(session.config):
+        session.config.workeroutput[_WORKER_TIMES] = asdict(_TIMINGS)  # type: ignore[attr-defined]
+
+
+@pytest.hookimpl(optionalhook=True)  # xdist's hook: the plugin also loads without xdist
+def pytest_testnodedown(node: Any) -> None:
+    """A crashed worker hands nothing over."""
+    if times := getattr(node, "workeroutput", {}).get(_WORKER_TIMES):
+        _TIMINGS.merge(times)
 
 
 def report_header_lines() -> list[str]:

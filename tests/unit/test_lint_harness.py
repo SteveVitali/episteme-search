@@ -39,6 +39,19 @@ def test_the_tree_is_clean() -> None:
     assert harness.run(REPO_ROOT) == []
 
 
+def test_a_run_shares_its_trees_between_rules_and_keeps_none(tmp_path: Path) -> None:
+    """Sharing changes no finding, and the next run reads the files again (ADR-050)."""
+    planted = tmp_path / "es" / "search" / "x.py"
+    planted.parent.mkdir(parents=True)
+    planted.write_text("import anthropic\nimport openai\nimport time\nNOW = time.time()\nHIT = 'ts_rank_cd(a, b)'\n")
+    alone = sorted({violation for rule in harness.RULES for violation in rule.check(tmp_path)})
+    assert len({violation.rule for violation in alone}) >= 3
+    assert harness.run(tmp_path) == alone
+    planted.write_text("")
+    assert not {v.rule for v in harness.run(tmp_path)} & {"import-anthropic", "import-eval-vendors", "clock"}
+    assert harness._TREES.get() is None
+
+
 # ---- import rows -------------------------------------------------------------------------------------------------
 
 

@@ -3,6 +3,7 @@ Against a fake GitHub API: no network."""
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import urlparse
 
@@ -66,3 +67,51 @@ def test_the_bound_is_8_minutes(monkeypatch: pytest.MonkeyPatch, capsys: pytest.
         monkeypatch.setattr(ci_median, "github_get_json", lambda token, api=api: api)
         assert ci_median.main(["--repo", "o/r"]) == code
     assert "OVER the 8-minute bound" in capsys.readouterr().out
+
+
+def _dated_api(started: dict[int, tuple[str, int]]) -> Any:
+    """Runs listed newest created first (by falling id), each with one `test` job: its start and its seconds."""
+    jobs, runs = {}, []
+    for run_id, (at, seconds) in started.items():
+        begin = datetime.fromisoformat(at)
+        end = (begin + timedelta(seconds=seconds)).isoformat()
+        jobs[run_id] = [_job(seconds) | {"started_at": at, "completed_at": end}]
+        runs.append({"id": run_id, "head_sha": f"{run_id:07d}abc", "event": "push", "updated_at": end})
+    inner = _api(jobs)
+
+    def get_json(url: str) -> Any:
+        return {"workflow_runs": runs if "page=1" in url else []} if "/workflows/" in url else inner(url)
+
+    return get_json
+
+
+STARTED = {
+    9: ("2026-09-01T15:00:00+00:00", 900),  # past the first three: not in the sample
+    8: ("2026-09-01T14:00:00+00:00", 240),
+    7: ("2026-09-01T13:00:00+00:00", 999),  # a head without the change: excluded by hand
+    6: ("2026-09-01T12:00:00+00:00", 300),  # exactly at the time
+    5: ("2026-09-01T11:59:59+00:00", 800),  # still running at the time, started before it
+    4: ("2026-09-01T13:30:00+00:00", 360),  # created before the time, rerun after it
+    3: ("2026-09-01T09:00:00+00:00", 800),
+}
+
+
+def test_since_takes_the_first_runs_after_a_time_oldest_first(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    monkeypatch.setattr(ci_median, "github_get_json", lambda token: _dated_api(STARTED))
+    command = ["--repo", "o/r", "--runs", "3", "--since", "2026-09-01T12:00:00Z"]
+    assert ci_median.main([*command, "--exclude", "7"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert [line.split(" 00000")[0] for line in lines[:-1]] == ["left out: run 7", "run 6", "run 4", "run 8"]
+    assert lines[-1].startswith("median of 3 `test` runs: 5.00 min (within")
+    assert ci_median.main(command) == 0  # without --exclude: 6, 7 and 4
+    assert "median of 3 `test` runs: 6.00 min" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        ci_median.main(["--repo", "o/r", "--since", "2026-09-01T12:00:00"])  # no offset
+
+
+def test_exclude_also_applies_to_the_newest_runs() -> None:
+    median, sample = ci_median.median_minutes(_api({n: [_job(60 * n)] for n in (1, 2, 3)}), "o/r", 2, exclude=[1])
+    assert [run.run_id for run in sample] == [2, 3] and median == 2.5

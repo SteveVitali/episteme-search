@@ -140,7 +140,8 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 36 | `36_M3.4__llm-budgets-pacing-shutoff.md` | M3 | ticket | §11.2 M3.4: LLM budgets, pacing, shut-off (d ⊕ M3.3) | — |
 | 36a | `36a_M3.4a__re-enqueue-dead-embed-backlog.md` | M3 | ticket | run-time insert (operator decision 2026-12-14T16:53:10Z, Q3; D-M1.5-1): `embed_stall` gives a new `embed` job to a document that needs a vector whose newest `embed` job is `dead`, `succeeded`, `failed` for at least an hour, or purged, never `cancelled` (amended 2026-12-15T07:30:03Z), in §4.12's batches, only when the embed slot's own budget and opt-out check would admit; the late vector bumps `ingest_seq` (d) | closes D-M1.5-1 (its closing seam: GATE-G2) |
 | 36b | `36b_M3.4b__resume-interrupted-archive-reads.md` | M3 | ticket | run-time insert (operator decision 2026-12-15T07:42:24Z, GATE-G1 / D-M1.4-1): the CC-NEWS reader resumes a ranged read that breaks inside the body: one sequential ranged GET for the missing bytes, pinned by `If-Range`, through the host's bucket, within one count of §4.3's 8 tries a read; a changed object is `object_changed`, spent tries are `ReadInterruptedError` as before (d) | live read on `main` after landing: the first green `nightly` closes D-M1.4-1 (GATE-G1) |
-| 37 | `37_M3.5__ask-json.md` | M3 | ticket | §11.2 M3.5: Ask (JSON): pack, abstain, protocol, citations, gate, refusals, injection (d) | Gate status: HUMAN-H21 (cue-list port; Q-102) |
+| 36c | `36c_M3.4c__test-job-within-budget.md` | M3 | ticket | run-time insert (operator decision 2026-12-15T12:09:24Z, M3.4b / REQ-E1-09): the `test` job back within §11.6's 8 minutes at the median with the same tests and outcomes: `pytest-xdist` in `make pytest` and `make contract` with one template per worker (§11.4.2), migrations one at a time on the shared server, a faster public-safety scan, a committed check of the selection; one job, its steps and `timeout-minutes: 15` unchanged (d) | live read after landing: the median of the first 10 `test` runs ≤ 8 min closes D-M3.4c-1 (opened by the run; GATE-G2) |
+| 37 | `37_M3.5__ask-json.md` | M3 | ticket | §11.2 M3.5: Ask (JSON): pack, abstain, protocol, citations, gate, refusals, injection (d) | Gate status: HUMAN-H21 (cue-list port; Q-102) · forks from M3.4c's branch, `build/m3.4c-test-job-within-budget` |
 | 38 | `38_M3.6__ask-streaming-deadlines.md` | M3 | ticket | §11.2 M3.6: Ask streaming, deadlines, leases, disconnect (d) | — |
 | 39 | `39_M3.7__summaries-and-policy-configuration.md` | M3 | ticket | §11.2 M3.7: Summaries and the versioned policy configuration (d) | — |
 | 40 | `40_M3.8__answer-evaluation-tooling.md` | M3 | ticket | §11.2 M3.8: Answer evaluation tooling (d) | — |
@@ -1877,3 +1878,45 @@ Each is also recorded in the named contract, which stops and asks rather than gu
     names was red;
   - fakes and the sleeper are named, the resume log line is tested, the wait in `fetch_missing` and the job's
     15-minute limit are stated, and this line and the chain row were added.
+- 2026-12-15 · Round 1 · insert `36c_M3.4c__test-job-within-budget.md` (M3.4c, Sequence 36c of 86) after M3.4b and
+  before M3.5, on the operator's decision (ledger GATE DECISIONS 2026-12-15T12:09:24Z, M3.4b / REQ-E1-09: "Insert a
+  fix ticket next (Recommended)"). Authored by `decompose-spec mode=extend` scoped to this insert (Phase 3 contract,
+  Phase 4 fresh-context review). The reason: the `test` job's median is 11.17 min (`ops/ci/ci_median.py`, read
+  2026-12-15T12:23:31Z) against §11.6's 8, and two runs met the 15-minute timeout (OPEN FINDINGS, 2026-12-15). Scope:
+  - `pytest-xdist`, hash-locked, in `make pytest` and `make contract`; `make canary` and `make migrations` stay serial;
+  - the Postgres layer isolated per worker: one template each, no sweep of a live run's templates, and migrations one
+    at a time, because 0002 and 0003 alter a cluster-wide role;
+  - the public-safety scan made faster with equal findings: the job runs it three times;
+  - a committed check that the job's steps collect exactly the default selection, and a before and after comparison;
+  - no test removed, skipped, deselected or loosened. Edits to existing tests: fixed ids for four parameters that hold
+    a random key, one narrowing predicate in two `pg_locks` probes, and a lock in one fixture.
+
+  The spec reading it rests on (the ticket's ADR records it; no spec row changes): §11.4.2 itself adds `pytest-xdist`
+  "with one template per worker" once the database layer passes 3 minutes in CI, and it now takes 4.5 to 5. The job is
+  not split: §11.6 has one `test` job, and its branch-protection rule rests on the one required check of that name.
+
+  **Live read.** REQ-E1-09's median needs 10 runs after landing, so the run opens D-M3.4c-1 (GATE-G2). Before closing
+  it must show a median of at most 6.0 min over 5 runs of its own pull request, or stop and ask.
+
+  **For the operator, not decided here.** §11.6 says 2-core runners and counts minutes against about 2,000 included.
+  The repository is public since 2026-12-08; GitHub documents 4 vCPUs and free standard minutes for public
+  repositories. The contract measures the runner and changes neither sentence.
+
+  Forks from the chain tip (M3.4b's branch); it depends on M3.4b for chain order only. M3.5 now forks from M3.4c's
+  branch (row 37). Owns no requirement id (REQ-E1-09 stays indexed to M0.1, REQ-E1-04 to M0.2). Size: 900 changed
+  lines, working set ≈ 51k of 90k; not split. No row moved, no file renamed; `nextTicket` becomes M3.4c;
+  `lastCompleted`, `chainTip` and `returnPass` (HUMAN-H5, M1.10, GATE-G1) are unchanged. Dispatch: headless, Opus 5.5,
+  1M, effort high.
+
+  Phase-4 review (fresh-context subagent): 2 blockers, 13 should-fix and 4 nits, all applied:
+  - blockers: the S1 tests migrate databases of their own and need the lock too; two `pg_locks` probes read the whole
+    server and get one predicate each, which AC-4 now allows;
+  - the selection check does not trust `addopts`, covers `collect_ignore`, never writes a canary report, and compares
+    two refs; a crashed worker ends the run;
+  - reporting tells a worker by pytest's `config`, since subprocesses inherit the environment variable; tests that
+    sweep share one file; the lock is proved by a wait, not by a race;
+  - the readers of `pg_stat_statements` are listed and its size is expected to rise; ports and paths are listed with
+    their isolation;
+  - the scan's target, its line separators and where a process pool may run are stated; `ci_median.py` can leave a run
+    out by id; more files with tight clocks are named; local comparisons run with `CI=1`;
+  - the check's cost, the meaning of `auto`, the recipe that prints `nproc`, and this line.
