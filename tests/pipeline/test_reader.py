@@ -102,7 +102,8 @@ def test_a_reader_killed_after_segment_two_resumes_to_the_identical_record_strea
     baseline, segments = _read_all(SegmentReader(client, path, head, limits=limits))
     assert segments == 4 and len(baseline) == 12
 
-    archive.inject(path, Fault.none(), Fault.none(), Fault(kill_after=700))  # GET 1, GET 2, then GET 3 dies
+    # GET 1 and GET 2 pass; GET 3 dies, and so does every continuation of it (M3.4b: one drop alone is resumed).
+    archive.inject(path, Fault.none(), Fault.none(), Fault(kill_after=700), *[Fault(kill_after=0)] * 7)
     reader = SegmentReader(client, path, head, limits=limits)
     committed: list[CaptureRecord] = []
     committed_offset = 0
