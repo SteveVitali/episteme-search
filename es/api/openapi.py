@@ -84,6 +84,31 @@ _HEADERS = {
         "schema": {"type": "string", "pattern": DATE_PATTERN},
     },
 }
+# Headers of some responses only: every metered one (Part 01 §1.13.3) and a replayed POST (§1.8); and the request
+# header of the POSTs that honour Idempotency-Key (§1.4.1).
+_METERED_HEADERS = {
+    "Episteme-Quota": {
+        "description": "An RFC 9651 List of the quotas the request touched, each with limit, remaining and reset "
+                       "(seconds) (Part 01 §1.13.3).",
+        "required": False,
+        "schema": {"type": "string"},
+    },
+}  # fmt: skip
+_REPLAYED_HEADER = {
+    "Idempotent-Replayed": {
+        "description": "Present (true) on a replayed response (Part 01 §1.8).",
+        "required": False,
+        "schema": {"type": "string", "enum": ["true"]},
+    },
+}
+_IDEMPOTENCY_PARAMETER = {
+    "name": "Idempotency-Key",
+    "in": "header",
+    "required": False,
+    "description": "1 to 255 visible ASCII characters; a retry with the same key and request is replayed for 24 hours "
+                   "(Part 01 §1.8).",
+    "schema": {"type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[!-~]+$"},
+}  # fmt: skip
 _VERSION_PARAMETER = {
     "name": "Episteme-Api-Version",
     "in": "header",
@@ -164,13 +189,16 @@ def postprocess(
         schema.pop("description", None)
     _add_schema(schemas, "Problem", _model_schema(schemas, Problem, "serialization"))
     components["securitySchemes"] = {BEARER: {"type": "http", "scheme": "bearer", "description": "An esk_ API key."}}
-    components["headers"] = copy.deepcopy(_HEADERS)
+    components["headers"] = copy.deepcopy({**_HEADERS, **_METERED_HEADERS, **_REPLAYED_HEADER})
     components["parameters"] = {"Episteme-Api-Version": dict(_VERSION_PARAMETER)}
+    if any(entry.idempotent_post for entry in registry):
+        components["parameters"]["Idempotency-Key"] = dict(_IDEMPOTENCY_PARAMETER)
     response_headers = {name: {"$ref": f"#/components/headers/{name}"} for name in _HEADERS}
     components["responses"] = {
         "Problem": {
             "description": "A problem document (Part 01 §1.7).",
-            "headers": dict(response_headers),
+            # A refusal at step 9 or later carries Episteme-Quota too (429s included, §1.13.3); earlier ones do not.
+            "headers": {**response_headers, **{n: {"$ref": f"#/components/headers/{n}"} for n in _METERED_HEADERS}},
             "content": {PROBLEM_MEDIA_TYPE: {"schema": {"$ref": REF.format(model="Problem")}}},
         }
     }
@@ -181,11 +209,16 @@ def postprocess(
         operation.update(openapi_members(entry))
         operation["security"] = [] if entry.public else [{BEARER: []}]
         operation["parameters"] = _parameters(entry, schemas)
+        if entry.idempotent_post:
+            version_ref = {"$ref": "#/components/parameters/Episteme-Api-Version"}
+            at = operation["parameters"].index(version_ref)  # the request header sits beside the version header
+            operation["parameters"].insert(at, {"$ref": "#/components/parameters/Idempotency-Key"})
         body = _request_body(entry, schemas)
         if body is not None:
             operation["requestBody"] = body
+        extra = {} if entry.public else {**_METERED_HEADERS, **(_REPLAYED_HEADER if entry.idempotent_post else {})}
         for response in operation.get("responses", {}).values():
-            response["headers"] = dict(response_headers)
+            response["headers"] = {**response_headers, **{n: {"$ref": f"#/components/headers/{n}"} for n in extra}}
         operation["responses"].update({"4XX": dict(_PROBLEM_REF), "5XX": dict(_PROBLEM_REF)})
     return doc
 

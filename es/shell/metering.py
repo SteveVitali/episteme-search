@@ -162,6 +162,10 @@ class MeterState:
     rerank: Charge | None = None
     outcome: Outcome | None = None
     surface: str = "rest"
+    # §8.7: each daily quota's ``used`` after the request's admission (its limit on a refusal: 0 left), in charge
+    # order, and whether ``rerank_daily`` bit; ``Episteme-Quota`` reads them (``es.shell.quota_header``).
+    used: dict[str, int] = field(default_factory=dict)
+    rerank_bit: bool = False
 
     def select(self, outcome: Outcome) -> None:
         """A later ticket's choice of §8.6's rows (paid 409, unmetered, replay); settlement applies it."""
@@ -264,8 +268,11 @@ class QuotaMeter:
         limit = state.plan.integer(name)
         if limit <= 0:  # §3.9.1: a limit of 0 is refused before the insert
             await self._read_clock(state)
+            state.used[name] = max(0, limit)
             raise _refused(name, state)
-        if await self._upsert(state, name, limit) is None:
+        used = await self._upsert(state, name, limit)
+        state.used[name] = limit if used is None else used
+        if used is None:
             raise _refused(name, state)
         assert state.window_start is not None  # noqa: S101 -- set by the upsert's clock reading
         state.charges.append(Charge(name, state.window_start))
@@ -371,6 +378,7 @@ class RerankAllowance:
         be read (the rerank is skipped, never the search)."""
         limit = self.state.plan.integer(RERANK_DAILY)
         if limit <= 0:
+            self.state.rerank_bit = True
             return "quota"
         try:
             used = await self.metering._upsert(self.state, RERANK_DAILY, limit)
@@ -378,6 +386,7 @@ class RerankAllowance:
             log.warning("rerank_daily not read (%s): rerank skipped", type(exc).__name__)
             return "unavailable"
         if used is None:
+            self.state.rerank_bit = True  # it bit: Episteme-Quota names it (§1.13.3, S-14)
             return "quota"
         assert self.state.window_start is not None  # noqa: S101 -- set by the upsert
         self.state.rerank = Charge(RERANK_DAILY, self.state.window_start)

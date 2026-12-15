@@ -62,6 +62,7 @@ __all__ = [
     "KEY_MINT",
     "LIMIT_CLASSES",
     "PER_IP",
+    "RATE_READING",
     "SESSION_COOKIE",
     "ApiRate",
     "BoundedMap",
@@ -71,6 +72,7 @@ __all__ = [
     "KeyMintRefused",
     "PerIpLayer",
     "PerIpRefusal",
+    "RateReading",
     "RouteClasses",
     "TokenBucket",
     "account_subject",
@@ -440,22 +442,51 @@ def account_subject(ip_key: bytes, account_id: UUID) -> bytes:
     return hmac.new(ip_key, b"acct:" + str(account_id).encode("ascii"), hashlib.sha256).digest()[:SUBJECT_BYTES]
 
 
-# §8.5's statement, verbatim but for the placeholders' spelling.
+# §8.5's statement, verbatim but for the placeholders' spelling and the statement's own ``now()`` returned beside
+# ``tat``: §8.7's header reads ``tat - now()`` on the clock that chose ``tat`` (ADR-045 §1).
 GCRA_SQL = """INSERT INTO rate_limits AS r (subject, limit_class, tat) VALUES (%(subject)s, %(class)s, now() + %(t)s)
 ON CONFLICT (subject, limit_class) DO UPDATE SET tat = greatest(r.tat, now()) + %(t)s
   WHERE greatest(r.tat, now()) - now() <= %(tau)s
-RETURNING tat"""
+RETURNING tat, now()"""
 
-# The one extra SELECT of a refusal: retry_after = ceil(tat - now() - tau) seconds, at least 1.
-RETRY_SQL = """SELECT greatest(1, ceil(extract(epoch FROM tat - now() - %(tau)s)))::bigint
+# The one extra SELECT of a refusal: retry_after = ceil(tat - now() - tau) seconds, at least 1; and tat and now() for
+# the refusal's header.
+RETRY_SQL = """SELECT greatest(1, ceil(extract(epoch FROM tat - now() - %(tau)s)))::bigint, tat, now()
 FROM rate_limits WHERE subject = %(subject)s AND limit_class = %(class)s"""
 
 
 @dataclass(frozen=True)
 class GcraResult:
     admitted: bool
-    tat: datetime | None  # the new theoretical arrival time when admitted (§8.7's headers read it)
+    tat: datetime | None  # the new theoretical arrival time when admitted, the stored one when refused (§8.7)
     retry_after: int | None  # seconds, when refused
+    now: datetime | None = None  # the statement's database clock, which chose tat
+
+
+RATE_READING = "rate_reading"  # the ctx.extras key of step 9's RateReading (§8.7's header reads it)
+
+
+@dataclass(frozen=True)
+class RateReading:
+    """What step 9 knew of the account's ``api_rate`` row, admitted or refused: ``tat`` and the database clock that
+    chose it, the plan's sustained ``rate_minute`` and its GCRA limit. ``Episteme-Quota``'s ``rate_minute`` member is
+    computed from it (§8.7)."""
+
+    tat: datetime
+    now: datetime
+    rate_minute: int
+    limit: GcraLimit
+
+    def remaining(self) -> int:
+        """§8.7: ``max(0, floor((tau - (tat - now)) / T) + 1)``; 0 on a refusal (tat - now beyond tau)."""
+        ahead = self.tat - self.now
+        if ahead > self.limit.tau:
+            return 0
+        return max(0, math.floor((self.limit.tau - ahead) / self.limit.period) + 1)
+
+    def reset(self) -> int:
+        """§8.7: ``ceil(max(0, tat - now))`` seconds."""
+        return max(0, math.ceil((self.tat - self.now).total_seconds()))
 
 
 async def gcra(
@@ -465,9 +496,11 @@ async def gcra(
     params = {"subject": subject, "class": limit_class.number, "t": limit.period, "tau": limit.tau}
     row = await (await conn.execute(GCRA_SQL, params)).fetchone()
     if row is not None:
-        return GcraResult(True, row[0], None)
+        return GcraResult(True, row[0], None, row[1])
     found = await (await conn.execute(RETRY_SQL, params)).fetchone()
-    return GcraResult(False, None, int(found[0]) if found is not None else 1)
+    if found is None:
+        return GcraResult(False, None, 1)
+    return GcraResult(False, found[1], int(found[0]), found[2])
 
 
 class ApiRate:
@@ -496,6 +529,9 @@ class ApiRate:
                 raise RuntimeError("api_rate needs an autocommit connection")
             limit = self.limit_for(key.plan)
             result = await gcra(conn, account_subject(self.ip_key, key.account_id), API_RATE, limit)
+        if result.tat is not None and result.now is not None:
+            rate = self.quotas.plan(key.plan).integer("rate_minute")
+            ctx.extras[RATE_READING] = RateReading(result.tat, result.now, rate, limit)
         if not result.admitted:
             raise ProblemError(
                 "rate-limited", "This account's request rate is exceeded; retry later.",

@@ -1,5 +1,5 @@
 # M2 exit report
-Status: PENDING
+Status: ACCEPTED
 
 > An operator or authorized human record supplies the decision; an agent must not sign or assume silence is
 > approval.
@@ -66,3 +66,7 @@ request lands on `main` by the operator's act (§11.1).
 
 ## Signature
 <!-- Appended only when the operator has answered; an agent never writes these lines on its own authority. -->
+
+**Signature (operator, 2026-12-15T02:54:21Z).** The operator's words, verbatim: "Accept, hash 6b5d74d579fd (Recommended)" (chat, 2026-12-15T02:54:21Z), answering whether they accept
+this report (agent-drafted sha256 6b5d74d579fd). Recorded by the orchestrator (claude-code/claude-opus-5-5) at 2026-12-15T03:27:11Z;
+GATE DECISIONS 2026-12-15T02:54:21Z.

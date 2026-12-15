@@ -9,11 +9,28 @@
           "type": "string"
         }
       },
+      "Episteme-Quota": {
+        "description": "An RFC 9651 List of the quotas the request touched, each with limit, remaining and reset (seconds) (Part 01 §1.13.3).",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
+      },
       "Episteme-Request-Id": {
         "description": "The id minted for this response (Part 01 §1.4.3).",
         "required": true,
         "schema": {
           "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        }
+      },
+      "Idempotent-Replayed": {
+        "description": "Present (true) on a replayed response (Part 01 §1.8).",
+        "required": false,
+        "schema": {
+          "enum": [
+            "true"
+          ],
           "type": "string"
         }
       }
@@ -43,6 +60,9 @@
         "headers": {
           "Episteme-Api-Version": {
             "$ref": "#/components/headers/Episteme-Api-Version"
+          },
+          "Episteme-Quota": {
+            "$ref": "#/components/headers/Episteme-Quota"
           },
           "Episteme-Request-Id": {
             "$ref": "#/components/headers/Episteme-Request-Id"
@@ -612,6 +632,41 @@
         "title": "Edge[Source]",
         "type": "object"
       },
+      "FeatureState": {
+        "additionalProperties": false,
+        "properties": {
+          "resumes_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "type": "string",
+                "x-episteme-clock": "service"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resumes At",
+            "x-episteme-verbatim": "never"
+          },
+          "status": {
+            "enum": [
+              "available",
+              "suspended"
+            ],
+            "title": "Status",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "status",
+          "resumes_at"
+        ],
+        "title": "FeatureState",
+        "type": "object"
+      },
       "Freshness": {
         "additionalProperties": false,
         "properties": {
@@ -691,6 +746,25 @@
           "subdivision"
         ],
         "title": "Jurisdiction",
+        "type": "object"
+      },
+      "LlmFeatures": {
+        "additionalProperties": false,
+        "properties": {
+          "ask": {
+            "$ref": "#/components/schemas/FeatureState",
+            "x-episteme-verbatim": "never"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/FeatureState",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "ask",
+          "summary"
+        ],
+        "title": "LlmFeatures",
         "type": "object"
       },
       "LogicalRef": {
@@ -1094,6 +1168,68 @@
           "data"
         ],
         "title": "PublicEnvelope[VersionsData]",
+        "type": "object"
+      },
+      "QuotaUse": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "minimum": 0.0,
+            "title": "Limit",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          },
+          "quota": {
+            "title": "Quota",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "remaining": {
+            "minimum": 0.0,
+            "title": "Remaining",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          },
+          "resets_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "type": "string",
+                "x-episteme-clock": "service"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resets At",
+            "x-episteme-verbatim": "never"
+          },
+          "used": {
+            "minimum": 0.0,
+            "title": "Used",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          },
+          "window": {
+            "enum": [
+              "day",
+              "none"
+            ],
+            "title": "Window",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "quota",
+          "limit",
+          "used",
+          "remaining",
+          "window",
+          "resets_at"
+        ],
+        "title": "QuotaUse",
         "type": "object"
       },
       "Rights": {
@@ -1781,6 +1917,245 @@
         "title": "Syndication",
         "type": "object"
       },
+      "Usage": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "key": {
+            "$ref": "#/components/schemas/UsageKey",
+            "x-episteme-verbatim": "never"
+          },
+          "llm_features": {
+            "$ref": "#/components/schemas/LlmFeatures",
+            "x-episteme-verbatim": "never"
+          },
+          "plan": {
+            "title": "Plan",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "quotas": {
+            "items": {
+              "$ref": "#/components/schemas/QuotaUse"
+            },
+            "title": "Quotas",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "account_id",
+          "plan",
+          "key",
+          "quotas",
+          "llm_features"
+        ],
+        "title": "Usage",
+        "type": "object"
+      },
+      "UsageEnvelope": {
+        "additionalProperties": false,
+        "examples": [
+          {
+            "data": {
+              "account_id": "acc_01937b2e-5a00-7c1e-8f00-000000000001",
+              "key": {
+                "created_at": "2026-12-01T09:00:00Z",
+                "display_prefix": "esk_7Hq2LmXw",
+                "key_id": "key_01937b2e-5a00-7c1e-8f00-000000000002",
+                "last_used_at": "2026-12-01T09:30:00Z",
+                "name": "laptop",
+                "scopes": [
+                  "read:documents",
+                  "read:usage"
+                ],
+                "status": "active"
+              },
+              "llm_features": {
+                "ask": {
+                  "status": "available"
+                },
+                "summary": {
+                  "status": "available"
+                }
+              },
+              "plan": "free",
+              "quotas": [
+                {
+                  "limit": 500,
+                  "quota": "search_daily",
+                  "remaining": 488,
+                  "resets_at": "2026-12-02T00:00:00Z",
+                  "used": 12,
+                  "window": "day"
+                },
+                {
+                  "limit": 5000,
+                  "quota": "read_daily",
+                  "remaining": 4960,
+                  "resets_at": "2026-12-02T00:00:00Z",
+                  "used": 40,
+                  "window": "day"
+                },
+                {
+                  "limit": 10,
+                  "quota": "summary_daily",
+                  "remaining": 10,
+                  "resets_at": "2026-12-02T00:00:00Z",
+                  "used": 0,
+                  "window": "day"
+                },
+                {
+                  "limit": 3,
+                  "quota": "ask_daily",
+                  "remaining": 2,
+                  "resets_at": "2026-12-02T00:00:00Z",
+                  "used": 1,
+                  "window": "day"
+                },
+                {
+                  "limit": 3,
+                  "quota": "monitors_active",
+                  "remaining": 3,
+                  "used": 0,
+                  "window": "none"
+                }
+              ]
+            },
+            "notices": [],
+            "read_model_watermark": 1042
+          }
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Usage",
+            "x-episteme-verbatim": "never"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Freshness"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "title": "Notices",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "read_model_watermark": {
+            "minimum": 0.0,
+            "title": "Read Model Watermark",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "data",
+          "read_model_watermark",
+          "notices"
+        ],
+        "title": "UsageEnvelope",
+        "type": "object"
+      },
+      "UsageKey": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Created At",
+            "type": "string",
+            "x-episteme-clock": "service",
+            "x-episteme-verbatim": "never"
+          },
+          "display_prefix": {
+            "title": "Display Prefix",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "type": "string",
+                "x-episteme-clock": "service"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At",
+            "x-episteme-verbatim": "never"
+          },
+          "key_id": {
+            "title": "Key Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "type": "string",
+                "x-episteme-clock": "service"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At",
+            "x-episteme-verbatim": "never"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string",
+            "x-episteme-verbatim": "user"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "rotating"
+            ],
+            "title": "Status",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "key_id",
+          "display_prefix",
+          "name",
+          "scopes",
+          "status",
+          "created_at",
+          "last_used_at",
+          "expires_at"
+        ],
+        "title": "UsageKey",
+        "type": "object"
+      },
       "VersionItem": {
         "additionalProperties": false,
         "properties": {
@@ -1944,6 +2319,9 @@
               "Episteme-Api-Version": {
                 "$ref": "#/components/headers/Episteme-Api-Version"
               },
+              "Episteme-Quota": {
+                "$ref": "#/components/headers/Episteme-Quota"
+              },
               "Episteme-Request-Id": {
                 "$ref": "#/components/headers/Episteme-Request-Id"
               }
@@ -1998,6 +2376,9 @@
             "headers": {
               "Episteme-Api-Version": {
                 "$ref": "#/components/headers/Episteme-Api-Version"
+              },
+              "Episteme-Quota": {
+                "$ref": "#/components/headers/Episteme-Quota"
               },
               "Episteme-Request-Id": {
                 "$ref": "#/components/headers/Episteme-Request-Id"
@@ -2162,6 +2543,9 @@
             "headers": {
               "Episteme-Api-Version": {
                 "$ref": "#/components/headers/Episteme-Api-Version"
+              },
+              "Episteme-Quota": {
+                "$ref": "#/components/headers/Episteme-Quota"
               },
               "Episteme-Request-Id": {
                 "$ref": "#/components/headers/Episteme-Request-Id"
@@ -2414,6 +2798,9 @@
               "Episteme-Api-Version": {
                 "$ref": "#/components/headers/Episteme-Api-Version"
               },
+              "Episteme-Quota": {
+                "$ref": "#/components/headers/Episteme-Quota"
+              },
               "Episteme-Request-Id": {
                 "$ref": "#/components/headers/Episteme-Request-Id"
               }
@@ -2532,6 +2919,9 @@
               "Episteme-Api-Version": {
                 "$ref": "#/components/headers/Episteme-Api-Version"
               },
+              "Episteme-Quota": {
+                "$ref": "#/components/headers/Episteme-Quota"
+              },
               "Episteme-Request-Id": {
                 "$ref": "#/components/headers/Episteme-Request-Id"
               }
@@ -2553,6 +2943,54 @@
         "x-episteme-endpoint-class": "list_page",
         "x-episteme-quota": "read_daily",
         "x-episteme-scope": "read:documents"
+      }
+    },
+    "/v1/usage": {
+      "get": {
+        "operationId": "ep_15",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Episteme-Api-Version"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageEnvelope"
+                }
+              }
+            },
+            "description": "Success",
+            "headers": {
+              "Episteme-Api-Version": {
+                "$ref": "#/components/headers/Episteme-Api-Version"
+              },
+              "Episteme-Quota": {
+                "$ref": "#/components/headers/Episteme-Quota"
+              },
+              "Episteme-Request-Id": {
+                "$ref": "#/components/headers/Episteme-Request-Id"
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Show the calling key's usage and quotas",
+        "x-episteme-endpoint-class": "unmetered",
+        "x-episteme-quota": "none",
+        "x-episteme-scope": "read:usage"
       }
     },
     "/v1/versions": {

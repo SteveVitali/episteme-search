@@ -43,6 +43,7 @@ CASES: Mapping[str, str] = {
     "endpoint:EP-03": _MATRIX,
     "endpoint:EP-04": _MATRIX,
     "endpoint:EP-07": _MATRIX,
+    "endpoint:EP-15": _MATRIX,
     "endpoint:EP-16": _MATRIX,
     "endpoint:EP-17": _MATRIX,
     # Log sinks: the records the worker writes are captured in process by the matrix (the pipeline and the worker's
