@@ -8,7 +8,9 @@ a document just outside the window that it must not return. The lexical shapes r
 (``es.search.lexical.level_sql``) and the ``lexeme_df`` rebuild runs the job's; the dense, similar and frozen-set shapes
 are §5.3.5's, §5.8's and §5.7's published text until their owners (M1.5, M1.6a, M2) ship their modules, which then take
 these tests over. M1.6a's are taken over: the copies count, §5.5's canonicals and the rerank input run the shipped
-statements. The monitor shapes join at M4a.2 (Part 11 §11.1).
+statements; so are M2.1's: the similar anchor (``es.search.similar.ANCHOR_SQL``), the similar scan
+(``es.search.dense.scan_sql`` with ``similar_predicates``), the URL and alias lookups
+(``es.db.aliases.BY_URL_SQL``, ``ALIAS_SQL``). The monitor shapes join at M4a.2 (Part 11 §11.1).
 """
 
 from __future__ import annotations
@@ -25,10 +27,13 @@ from uuid import UUID
 import psycopg
 import pytest
 
+from es.db.aliases import ALIAS_SQL, BY_URL_SQL
 from es.ingest.embed import seed_space_sync
 from es.search.collapse import COPY_COUNT_SQL, canonicals_sql
+from es.search.dense import scan_sql
 from es.search.lexical import LexicalFilters, level_sql
 from es.search.rerank import INPUT_SQL as RERANK_INPUT_SQL
+from es.search.similar import ANCHOR_SQL, similar_predicates
 from es.worker.lexeme_df import _DELETE as LEXEME_DF_DELETE
 from es.worker.lexeme_df import _INSERT as LEXEME_DF_INSERT
 from tests.db.search_rows import Doc, outlet, store
@@ -144,6 +149,14 @@ def _dense(predicates: str = "") -> str:
     return _DENSE.format(predicates=predicates)
 
 
+_SCAN_BINDS = {"space": 1, "c": 200}
+
+
+def _similar(*, grouped: bool) -> str:
+    """§5.8 step 2 as shipped: the dense scan with the similar predicates inside its inner query."""
+    return scan_sql(LexicalFilters(_T), similar_predicates(grouped))
+
+
 def _lexical(filters: LexicalFilters, *, level2: bool = False) -> str:
     return level_sql(filters, exclude_level1=level2)
 
@@ -206,22 +219,17 @@ SHAPES = [
     Shape("dense Ask re-run", lambda c: _dense(" AND ai_input AND NOT teaser_only"),
           lambda c: {"qv": c.vectors["denied"]},
           lambda c, r: _assert(not {c.docs["denied"], c.docs["teaser"]} & _excludes_outside(c, r))),
-    Shape("similar anchor",
-          lambda c: "SELECT d.document_id, d.syndication_group_id, e.space_id, e.emb FROM listable_documents d "
-                    "LEFT JOIN doc_embeddings e USING (document_id) WHERE d.document_id = %(self)s",
+    Shape("similar anchor", lambda c: ANCHOR_SQL,  # M2.1's shipped statement (es.search.similar)
           lambda c: {"self": c.docs["copy_a"]},
           lambda c, r: _assert(r[0][0] == c.docs["copy_a"] and r[0][1] == c.group and r[0][2] == 1)),
-    Shape("similar anchor outside the window",
-          lambda c: "SELECT d.document_id FROM listable_documents d LEFT JOIN doc_embeddings e USING (document_id) "
-                    "WHERE d.document_id = %(self)s",
+    Shape("similar anchor outside the window", lambda c: ANCHOR_SQL,
           lambda c: {"self": c.outside}, lambda c, r: _assert(r == [])),
-    Shape("similar dense, grouped anchor",
-          lambda c: _dense(" AND document_id <> %(self)s AND syndication_group_id IS DISTINCT FROM %(g)s"),
-          lambda c: {"qv": c.vectors["copy_a"], "self": c.docs["copy_a"], "g": c.group},
+    Shape("similar dense, grouped anchor", lambda c: _similar(grouped=True),  # M2.1's shipped scan
+          lambda c: {"qv": c.vectors["copy_a"], "self": c.docs["copy_a"], "group": c.group} | _SCAN_BINDS,
           lambda c, r: _assert(not {c.docs[k] for k in ("copy_a", "copy_b", "copy_c")} & _excludes_outside(c, r)
                                and len(r) == 5)),
-    Shape("similar dense, ungrouped anchor", lambda c: _dense(" AND document_id <> %(self)s"),
-          lambda c: {"qv": c.vectors["recent"], "self": c.docs["recent"]},
+    Shape("similar dense, ungrouped anchor", lambda c: _similar(grouped=False),
+          lambda c: {"qv": c.vectors["recent"], "self": c.docs["recent"]} | _SCAN_BINDS,
           lambda c, r: _assert(c.docs["recent"] not in _excludes_outside(c, r) and len(r) == 7)),
     Shape("hydration",
           lambda c: "SELECT d.*, o.name AS outlet_name, o.domain, o.blurb_off FROM listable_documents d "
@@ -249,12 +257,10 @@ SHAPES = [
           lambda c: {"ids": list(c.docs.values())},
           lambda c, r: _assert(len(_excludes_outside(c, r)) == 8 and {x[3] for x in r if x[0] == c.docs["teaser"]}
                                == {None})),
-    Shape("URL lookup", lambda c: "SELECT document_id FROM listable_documents WHERE url_key_hash = %(hash)s",
+    Shape("URL lookup", lambda c: BY_URL_SQL,  # M2.1's shipped statement (es.db.aliases)
           lambda c: {"hash": None}, lambda c, r: None),  # parameters filled from the corpus below
-    Shape("alias lookup",
-          lambda c: "SELECT d.document_id FROM document_aliases a JOIN listable_documents d "
-                    "ON d.document_id = a.survivor_id WHERE a.alias_id = %(id)s",
-          lambda c: {"id": UUID(int=7)}, lambda c, r: None),
+    Shape("alias lookup", lambda c: ALIAS_SQL,  # M2.1's shipped statement (es.db.aliases)
+          lambda c: {"ids": [UUID(int=7)]}, lambda c, r: None),
     Shape("outlet stats", lambda c: "SELECT outlet_id, document_count FROM outlet_window_stats ORDER BY outlet_id",
           lambda c: {}, lambda c, r: _assert(sum(x[1] for x in r) == 8)),
     Shape("clock and window start", lambda c: "SELECT seq, now() - (SELECT search_window()) FROM ingest_clock",
@@ -304,8 +310,8 @@ def test_the_shape_plans_and_runs_with_the_window_bound(conn: Conn, corpus: Corp
             "VALUES (%s, %s, 'merged'), (%s, %s, 'merged')",
             [UUID(int=7), corpus.docs["week"], UUID(int=8), corpus.outside],
         )
-        assert _in_snapshot(conn, sql, params) == [(corpus.docs["week"],)]
-        assert _in_snapshot(conn, sql, {"id": UUID(int=8)}) == []
+        assert _in_snapshot(conn, sql, params) == [(UUID(int=7), corpus.docs["week"])]
+        assert _in_snapshot(conn, sql, {"ids": [UUID(int=8)]}) == []
         return
     if shape.name == "retention batch":
         assert _in_snapshot(conn, sql, params) == [(corpus.outside,)]

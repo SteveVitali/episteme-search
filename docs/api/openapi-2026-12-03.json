@@ -101,6 +101,477 @@
         "title": "Connection[Source]",
         "type": "object"
       },
+      "Copy": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceRef",
+            "x-episteme-verbatim": "never"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string",
+            "x-episteme-verbatim": "link"
+          }
+        },
+        "required": [
+          "document_id",
+          "url",
+          "source"
+        ],
+        "title": "Copy",
+        "type": "object"
+      },
+      "Document": {
+        "additionalProperties": false,
+        "properties": {
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Authors",
+            "type": "array",
+            "x-episteme-verbatim": "metadata"
+          },
+          "crawled_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Crawled At",
+            "type": "string",
+            "x-episteme-clock": "crawl",
+            "x-episteme-verbatim": "never"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "indexed_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Indexed At",
+            "type": "string",
+            "x-episteme-clock": "index",
+            "x-episteme-verbatim": "never"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "modified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "type": "string",
+                "x-episteme-clock": "publisher"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modified At",
+            "x-episteme-verbatim": "never"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance",
+            "x-episteme-verbatim": "never"
+          },
+          "published_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Published At",
+            "type": "string",
+            "x-episteme-clock": "publisher",
+            "x-episteme-verbatim": "never"
+          },
+          "published_at_basis": {
+            "enum": [
+              "metadata",
+              "url",
+              "crawl"
+            ],
+            "title": "Published At Basis",
+            "type": "string",
+            "x-episteme-open-set": true,
+            "x-episteme-verbatim": "never"
+          },
+          "publisher_blurb": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher Blurb",
+            "x-episteme-verbatim": "publisher_blurb"
+          },
+          "rights": {
+            "$ref": "#/components/schemas/Rights",
+            "x-episteme-verbatim": "never"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section",
+            "x-episteme-verbatim": "metadata"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceRef",
+            "x-episteme-verbatim": "never"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Summary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "summary_status": {
+            "enum": [
+              "available",
+              "not_generated",
+              "ai_input_denied",
+              "text_unavailable"
+            ],
+            "title": "Summary Status",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "syndication": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentSyndication"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "title": {
+            "maxLength": 300,
+            "title": "Title",
+            "type": "string",
+            "x-episteme-verbatim": "metadata"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string",
+            "x-episteme-verbatim": "link"
+          },
+          "window_expires_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Window Expires At",
+            "type": "string",
+            "x-episteme-clock": "window",
+            "x-episteme-verbatim": "never"
+          },
+          "word_count": {
+            "minimum": 0.0,
+            "title": "Word Count",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "document_id",
+          "url",
+          "title",
+          "source",
+          "published_at",
+          "published_at_basis",
+          "crawled_at",
+          "authors",
+          "section",
+          "language",
+          "publisher_blurb",
+          "summary",
+          "summary_status",
+          "syndication",
+          "rights",
+          "provenance",
+          "modified_at",
+          "indexed_at",
+          "window_expires_at",
+          "word_count"
+        ],
+        "title": "Document",
+        "type": "object"
+      },
+      "DocumentCard": {
+        "additionalProperties": false,
+        "properties": {
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Authors",
+            "type": "array",
+            "x-episteme-verbatim": "metadata"
+          },
+          "crawled_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Crawled At",
+            "type": "string",
+            "x-episteme-clock": "crawl",
+            "x-episteme-verbatim": "never"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance",
+            "x-episteme-verbatim": "never"
+          },
+          "published_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Published At",
+            "type": "string",
+            "x-episteme-clock": "publisher",
+            "x-episteme-verbatim": "never"
+          },
+          "published_at_basis": {
+            "enum": [
+              "metadata",
+              "url",
+              "crawl"
+            ],
+            "title": "Published At Basis",
+            "type": "string",
+            "x-episteme-open-set": true,
+            "x-episteme-verbatim": "never"
+          },
+          "publisher_blurb": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher Blurb",
+            "x-episteme-verbatim": "publisher_blurb"
+          },
+          "rights": {
+            "$ref": "#/components/schemas/Rights",
+            "x-episteme-verbatim": "never"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section",
+            "x-episteme-verbatim": "metadata"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceRef",
+            "x-episteme-verbatim": "never"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Summary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "summary_status": {
+            "enum": [
+              "available",
+              "not_generated",
+              "ai_input_denied",
+              "text_unavailable"
+            ],
+            "title": "Summary Status",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "syndication": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Syndication"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "title": {
+            "maxLength": 300,
+            "title": "Title",
+            "type": "string",
+            "x-episteme-verbatim": "metadata"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string",
+            "x-episteme-verbatim": "link"
+          }
+        },
+        "required": [
+          "document_id",
+          "url",
+          "title",
+          "source",
+          "published_at",
+          "published_at_basis",
+          "crawled_at",
+          "authors",
+          "section",
+          "language",
+          "publisher_blurb",
+          "summary",
+          "summary_status",
+          "syndication",
+          "rights",
+          "provenance"
+        ],
+        "title": "DocumentCard",
+        "type": "object"
+      },
+      "DocumentSyndication": {
+        "additionalProperties": false,
+        "properties": {
+          "copies": {
+            "items": {
+              "$ref": "#/components/schemas/Copy"
+            },
+            "maxItems": 20,
+            "title": "Copies",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "copy_count": {
+            "minimum": 1.0,
+            "title": "Copy Count",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          },
+          "group_id": {
+            "title": "Group Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "group_id",
+          "copy_count",
+          "copies"
+        ],
+        "title": "DocumentSyndication",
+        "type": "object"
+      },
+      "DocumentsPage": {
+        "additionalProperties": false,
+        "properties": {
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/Edge_DocumentCard_"
+            },
+            "title": "Edges",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Freshness"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "title": "Notices",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "page_info": {
+            "$ref": "#/components/schemas/PageInfo",
+            "x-episteme-verbatim": "never"
+          },
+          "read_model_watermark": {
+            "minimum": 0.0,
+            "title": "Read Model Watermark",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "edges",
+          "page_info",
+          "read_model_watermark",
+          "notices"
+        ],
+        "title": "DocumentsPage",
+        "type": "object"
+      },
+      "Edge_DocumentCard_": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "title": "Cursor",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "node": {
+            "$ref": "#/components/schemas/DocumentCard",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "node",
+          "cursor"
+        ],
+        "title": "Edge[DocumentCard]",
+        "type": "object"
+      },
       "Edge_SearchHit_": {
         "additionalProperties": false,
         "properties": {
@@ -912,6 +1383,134 @@
         "title": "SearchPage",
         "type": "object"
       },
+      "SimilarMeta": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Expires At",
+            "type": "string",
+            "x-episteme-clock": "service",
+            "x-episteme-verbatim": "never"
+          },
+          "total_results": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Total Results",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "document_id",
+          "total_results",
+          "expires_at"
+        ],
+        "title": "SimilarMeta",
+        "type": "object"
+      },
+      "SimilarPage": {
+        "additionalProperties": false,
+        "properties": {
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/Edge_SearchHit_"
+            },
+            "title": "Edges",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Freshness"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "title": "Notices",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "page_info": {
+            "$ref": "#/components/schemas/PageInfo",
+            "x-episteme-verbatim": "never"
+          },
+          "read_model_watermark": {
+            "minimum": 0.0,
+            "title": "Read Model Watermark",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          },
+          "similar": {
+            "$ref": "#/components/schemas/SimilarMeta",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "edges",
+          "page_info",
+          "read_model_watermark",
+          "notices",
+          "similar"
+        ],
+        "title": "SimilarPage",
+        "type": "object"
+      },
+      "SingleEnvelope_Document_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Document",
+            "x-episteme-verbatim": "never"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Freshness"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "title": "Notices",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "read_model_watermark": {
+            "minimum": 0.0,
+            "title": "Read Model Watermark",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "data",
+          "read_model_watermark",
+          "notices"
+        ],
+        "title": "SingleEnvelope[Document]",
+        "type": "object"
+      },
       "Source": {
         "additionalProperties": false,
         "properties": {
@@ -1281,6 +1880,318 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/v1/documents": {
+      "get": {
+        "operationId": "ep_03",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "url",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Url"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ids",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "pattern": "^doc_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                    "type": "string"
+                  },
+                  "maxItems": 25,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Ids"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Episteme-Api-Version"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentsPage"
+                }
+              }
+            },
+            "description": "Success",
+            "headers": {
+              "Episteme-Api-Version": {
+                "$ref": "#/components/headers/Episteme-Api-Version"
+              },
+              "Episteme-Request-Id": {
+                "$ref": "#/components/headers/Episteme-Request-Id"
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Look documents up by URL or by ids",
+        "x-episteme-endpoint-class": "list_page",
+        "x-episteme-quota": "read_daily",
+        "x-episteme-scope": "read:documents"
+      }
+    },
+    "/v1/documents/{document_id}": {
+      "get": {
+        "operationId": "ep_02",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "pattern": "^doc_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Episteme-Api-Version"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleEnvelope_Document_"
+                }
+              }
+            },
+            "description": "Success",
+            "headers": {
+              "Episteme-Api-Version": {
+                "$ref": "#/components/headers/Episteme-Api-Version"
+              },
+              "Episteme-Request-Id": {
+                "$ref": "#/components/headers/Episteme-Request-Id"
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read one document",
+        "x-episteme-endpoint-class": "live_read",
+        "x-episteme-quota": "read_daily",
+        "x-episteme-scope": "read:documents"
+      }
+    },
+    "/v1/documents/{document_id}/similar": {
+      "get": {
+        "operationId": "ep_04",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "pattern": "^doc_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "published_after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "description": "RFC 3339 date-time, or YYYY-MM-DD (T00:00:00Z)",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Published After"
+            }
+          },
+          {
+            "in": "query",
+            "name": "published_before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "description": "RFC 3339 date-time, or YYYY-MM-DD (T00:00:00Z)",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Published Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sources",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 25,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Sources"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exclude_sources",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 25,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Exclude Sources"
+            }
+          },
+          {
+            "in": "query",
+            "name": "first",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 25,
+              "minimum": 1,
+              "title": "First",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 1024,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "After"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Episteme-Api-Version"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimilarPage"
+                }
+              }
+            },
+            "description": "Success",
+            "headers": {
+              "Episteme-Api-Version": {
+                "$ref": "#/components/headers/Episteme-Api-Version"
+              },
+              "Episteme-Request-Id": {
+                "$ref": "#/components/headers/Episteme-Request-Id"
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Documents similar to one document",
+        "x-episteme-endpoint-class": {
+          "first_page": "live_read",
+          "later_page": "list_page"
+        },
+        "x-episteme-quota": {
+          "first_page": "search_daily",
+          "later_page": "read_daily"
+        },
+        "x-episteme-scope": "read:documents"
+      }
+    },
     "/v1/openapi.json": {
       "get": {
         "operationId": "ep_17",

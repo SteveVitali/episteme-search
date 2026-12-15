@@ -46,6 +46,7 @@ __all__ = [
     "ndcg_at_10",
     "paired_bootstrap",
     "power",
+    "precision_at_5",
     "recall_at_100",
     "reference_slice_size",
     "rho",
@@ -85,6 +86,12 @@ def ndcg_at_10(ranked: Sequence[str], grades: Grades, denied: Collection[str] = 
     if ideal == 0:
         return 0.0
     return _dcg(grades[key] for key in condense(ranked, grades, denied)[:10]) / ideal
+
+
+def precision_at_5(ranked: Sequence[str], grades: Grades, denied: Collection[str] = ()) -> float:
+    """P@5 at ``RELEVANT_GRADE`` (§10.9's similar-documents row): the share of the condensed list's top 5 graded at
+    least 2, over 5 (a list shorter than 5 counts its missing places as not relevant)."""
+    return sum(grades[key] >= RELEVANT_GRADE for key in condense(ranked, grades, denied)[:5]) / 5
 
 
 def recall_at_100(

@@ -39,6 +39,9 @@ _API_PROCESS = (
 CASES: Mapping[str, str] = {
     # Every registry entry, called with every canary class planted (the matrix asserts it called each one).
     "endpoint:EP-01": _MATRIX,
+    "endpoint:EP-02": _MATRIX,
+    "endpoint:EP-03": _MATRIX,
+    "endpoint:EP-04": _MATRIX,
     "endpoint:EP-07": _MATRIX,
     "endpoint:EP-16": _MATRIX,
     "endpoint:EP-17": _MATRIX,
