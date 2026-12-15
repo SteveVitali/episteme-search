@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import itertools
 from collections import Counter
-from collections.abc import AsyncIterator, Iterator, Sequence
+from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -191,6 +191,13 @@ async def reclaim(ctx: JobContext) -> JobContext:
 
 def run(coro: Any) -> Any:
     return asyncio.run(coro)
+
+
+async def until(holds: Callable[[], bool], *, within: float = 20.0) -> None:
+    """Wait until ``holds()``, looking again and again; ``TimeoutError`` after ``within`` seconds."""
+    async with asyncio.timeout(within):
+        while not holds():
+            await asyncio.sleep(0.01)
 
 
 # ---------------------------------------------------------------------------------------------------- whole runs

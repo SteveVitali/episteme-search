@@ -2,11 +2,12 @@
 entries (a POST with a body, a document-carrying GET), so the framework's rules can be driven before the endpoints that
 need them exist. Fixture entries never enter ``es.api.registry.REGISTRY``.
 
-``client()`` is §11.5.1 row 2: every response the API tests receive is validated against the application's own
-OpenAPI document (JSON Schema 2020-12): a success against its operation's schema for that status, an error against the
-shared Problem. It sends ``FIXTURE_KEY`` as its Bearer credential unless told otherwise; ``fixture_app`` answers that
-key from an in-memory ``FixtureKeyStore`` (all six scopes, an active account), so the framework's tests pass steps 4 to
-7 as an authenticated client would. The key store the product uses is ``es.shell.keys.PgKeyStore``."""
+``client()`` is §11.5.1 row 2: every response the API tests receive is validated against the application's own OpenAPI
+document (JSON Schema 2020-12): a success against its operation's schema for that status, an error against the shared
+Problem, a stream as the list of its events, each against its own. It sends ``FIXTURE_KEY`` as its Bearer credential
+unless told otherwise; ``fixture_app`` answers that key from an in-memory ``FixtureKeyStore`` (all six scopes, an active
+account), so the framework's tests pass steps 4 to 7 as an authenticated client would. The key store the product uses is
+``es.shell.keys.PgKeyStore``."""
 
 from __future__ import annotations
 
@@ -34,6 +35,7 @@ from es.ids import IdPrefix
 from es.shell.admission import AdmissionContext
 from es.shell.keys import ALL_SCOPES, KeyRecord, checksum, secret_sha256
 from tests.support.documents import FIXTURE_DOCUMENT, seed_fixture_document, wire
+from tests.support.sse import parsed
 
 PROBLEM_SCHEMA = Problem.model_json_schema()
 NOW = datetime(2026, 12, 3, 12, tzinfo=UTC)  # synthetic: after the real table's only version
@@ -234,8 +236,9 @@ def _against_the_contract(app: FastAPI) -> Any:
             return  # an unknown path or method: the problem leg (above) covers it
         response.read()
         media = response.headers.get("content-type", "").split(";")[0].strip()
+        body = parsed(response.text)[0] if media == "text/event-stream" else response.json()
         found = contract_violations(app.openapi(), request.method, matched.path, status=response.status_code,
-                                    media=media, body=response.json())  # fmt: skip
+                                    media=media, body=body)  # fmt: skip
         assert found == [], found
 
     return check

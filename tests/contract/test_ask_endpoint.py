@@ -12,7 +12,8 @@ import httpx2
 import pytest
 
 from es.api.registry import REGISTRY, openapi_members
-from es.api.routes.ask import accepts_json
+from es.api.routes.ask import JSON, negotiated
+from es.api.sse import EVENT_STREAM
 from es.llm.refusals import ASK_REFUSALS
 from es.llm.system_prompt import system_prompt
 from tests.db.test_metering import counters, events
@@ -163,9 +164,10 @@ FAILURES: list[tuple[str, list[Reply], list[Reply], str, int | None, int]] = [
     ("broken before a unit passed", [broken(message("The la")[:6], httpx2.ReadError("gone"))], [],
      "service-unavailable", 5, 1),
     ("broken before output", [broken(message(GOOD)[:1])], [], "service-unavailable", 5, 1),
-    ("a provider error", [failure(529, "overloaded_error", headers={"retry-after": "17"})], [],
-     "service-unavailable", 17, 1),
-    ("no connection", [Reply(error=httpx2.ConnectError("gone"))], [], "service-unavailable", 5, 1),
+    ("a provider error, twice", [failure(529, "overloaded_error"),
+                                 failure(529, "overloaded_error", headers={"retry-after": "17"})], [],
+     "service-unavailable", 17, 2),
+    ("no connection, twice", [Reply(error=httpx2.ConnectError("gone"))] * 2, [], "service-unavailable", 5, 2),
     ("the vendor's spend limit", [failure(429, "rate_limit_error", code="enforced_spend_limit_reached")], [],
      "llm-budget-exhausted", None, 1),
     ("the vendor's spend limit at the count", [],
@@ -179,7 +181,7 @@ FAILURES: list[tuple[str, list[Reply], list[Reply], str, int | None, int]] = [
 def test_a_turn_without_an_answer_is_a_503_and_costs_no_daily_unit(  # noqa: PLR0917 -- one table row
     world: AskWorld, replies: list[Reply], counts: list[Reply], slug: str, retry_after: int | None, sent: int
 ) -> None:
-    """The last rows of §6.6. REQ-D1-04: a vendor spend refusal surfaces after exactly one call."""
+    """The last rows of §6.6, after §6.7's one retry. REQ-D1-04: a vendor spend refusal surfaces after one call."""
     world.claude.replies, world.claude.count_replies = replies, counts
     body = assert_problem(world.ask(), slug)
     assert body["retry_after"] == retry_after if retry_after is not None else body["retry_after"] > 0
@@ -252,18 +254,24 @@ def test_a_question_is_required_and_its_length_is_counted_after_trimming(world: 
     assert world.ask(f"  {'ferry ' * 166}ab  ").status_code == 200  # 998 characters between the spaces
 
 
-@pytest.mark.parametrize("accept", ["text/event-stream", "text/html, application/json;q=0", "application/xml"])
-def test_an_accept_without_json_is_406_before_anything_is_charged(world: AskWorld, accept: str) -> None:
+@pytest.mark.parametrize("accept", ["text/html", "text/event-stream;q=0, application/json;q=0", "application/xml"])
+def test_an_accept_with_neither_type_is_406_before_anything_is_charged(world: AskWorld, accept: str) -> None:
     assert_problem(world.ask(headers={"Accept": accept}), "not-acceptable")
     assert counters(world.db) == {} and world.claude.calls == []
 
 
-def test_the_accept_header_is_read_by_its_most_specific_range() -> None:
-    for admits in (None, "", "*/*", "application/*", "application/json; charset=utf-8", "text/html, */*;q=0.1",
-                   "application/*;q=0, application/json"):  # fmt: skip
-        assert accepts_json(admits), admits
-    for refuses in ("text/html", "application/json;q=0, */*", "application/*;q=0.0", "application/json;q=x"):
-        assert not accepts_json(refuses), refuses
+def test_the_accept_header_chooses_the_type_and_json_is_the_default() -> None:
+    """§1.4.1. The most specific range that covers a type gives its quality; the higher quality wins, then the more
+    exact name, then JSON."""
+    for json_ in (None, "", "*/*", "application/*", "application/json; charset=utf-8", "text/html, */*;q=0.1",
+                  "application/*;q=0, application/json", "application/json, text/event-stream",
+                  "text/event-stream;q=0.5, application/json"):  # fmt: skip
+        assert negotiated(json_) == JSON, json_
+    for stream_ in ("text/event-stream", "Text/Event-Stream;q=0.2", "text/*", "text/event-stream, */*",
+                    "application/json;q=0.5, text/event-stream", "application/json;q=0, */*"):  # fmt: skip
+        assert negotiated(stream_) == EVENT_STREAM, stream_
+    for neither in ("text/html", "application/*;q=0.0", "application/json;q=x", "text/event-stream;q=0"):
+        assert negotiated(neither) is None, neither
 
 
 # ---- AC10 (REQ-C4-23, REQ-A3-13): injection ------------------------------------------------------------------------

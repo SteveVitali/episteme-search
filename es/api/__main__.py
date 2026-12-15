@@ -26,13 +26,17 @@ from uvicorn.config import LOGGING_CONFIG
 from es.config.edge import EdgeConfigError, load_edge
 from es.config.llm import LlmConfigError
 from es.config.prices import Prices, PricesError
+from es.config.quotas import QuotasError
 from es.config.secrets import SecretFiles, SecretMissingError, database_conninfo
 from es.config.settings import Settings, SettingsError
 from es.db.window import WindowUnsetError, require_window_sync
+from es.llm.limits import load_limits
 from es.llm.startup import checked_config, record_prices, register_guard
 
 __all__ = [
+    "GRACE_S",
     "HOST",
+    "KEEP_ALIVE_S",
     "PORT",
     "WORKERS",
     "main",
@@ -46,6 +50,10 @@ __all__ = [
 HOST = "0.0.0.0"  # noqa: S104 -- inside the container; the `edge` network and the proxy bound what reaches it
 PORT = 8000
 WORKERS = 2
+KEEP_ALIVE_S = 75  # §9.5: longer than the proxy keeps an idle connection, so it is never the one to find it closed
+# §9.5: what a stopping worker gives its open responses. It then cancels them, and a stream settles and frees its leases
+# (``es.api.sse``) in the 2 s that Compose's ``stop_grace_period`` leaves before the kill.
+GRACE_S = 10
 
 
 def uvicorn_log_config() -> dict[str, Any]:
@@ -69,6 +77,8 @@ def uvicorn_options() -> dict[str, object]:
         "log_config": uvicorn_log_config(),
         "proxy_headers": True,
         "forwarded_allow_ips": list(edge.client_ip.forwarded_allow_ips),
+        "timeout_keep_alive": KEEP_ALIVE_S,
+        "timeout_graceful_shutdown": GRACE_S,
     }
 
 
@@ -100,14 +110,15 @@ def main() -> int:
 
     try:
         options = uvicorn_options()
+        load_limits()  # refuses a plan whose limits its leases cannot hold
         settings, files = start_inputs()
         _, prices = checked_config()
         require_window_at_start(settings, files)
         record_prices_at_start(settings, files, prices)
         register_guard_at_start(settings, files)
     except (
-        EdgeConfigError, LlmConfigError, OSError, PricesError, SettingsError, SecretMissingError, WindowUnsetError,
-        psycopg.Error,
+        EdgeConfigError, LlmConfigError, OSError, PricesError, QuotasError, SettingsError, SecretMissingError,
+        WindowUnsetError, psycopg.Error,
     ) as exc:  # fmt: skip
         print(f"api: {exc}", file=sys.stderr)
         return 2

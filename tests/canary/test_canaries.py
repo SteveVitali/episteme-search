@@ -7,10 +7,10 @@ The test also sends a ``QUERY`` canary as a query value, a ``KEY`` canary as a B
 the application with a ``SECRET`` canary as its ``ip_key`` file.
 
 With the blurb switch off and on, after P1 to P6 on FakeVoyage, every registry entry is called, EP-02 to EP-04 for
-every fixture document (each entry a case of the coverage rule, ``tests/canary/coverage.py``); then each canary is
-looked for in every response body and header, every log record of the session, the metrics registry, FakeVoyage's
-recorded inputs and every table. Each may appear only in its allowed stores; and the allowed stores do hold it, so
-the scan is live.
+every fixture document and EP-06 as JSON and as a stream (each entry a case of the coverage rule,
+``tests/canary/coverage.py``); then each canary is looked for in every response body and header, every log record of
+the session, the metrics registry, FakeVoyage's recorded inputs and every table. Each may appear only in its allowed
+stores; and the allowed stores do hold it, so the scan is live.
 """
 
 from __future__ import annotations
@@ -26,6 +26,8 @@ import pytest
 from es.api.app import create_app
 from es.api.openapi import document_violations
 from es.api.registry import REGISTRY, EndpointEntry
+from es.api.routes.ask import JSON
+from es.api.sse import EVENT_STREAM
 from es.obs.metrics import METRICS
 from es.ops.admin import log as admin_log
 from es.ops.admin import main as admin_main
@@ -52,6 +54,7 @@ from tests.support.idempotency import MONITORS, Scripted, idem_app, make_effects
 from tests.support.pipeline import run
 from tests.support.search import search_services
 from tests.support.shell import make_keys
+from tests.support.sse import parsed
 from tests.support.warcgen import canary
 
 PAGES = canary_pages()
@@ -64,6 +67,7 @@ WEBHOOK_SECRET = canary("SECRET", "webhook-secret")
 
 TEST_CLIENT_LOGGER = "httpx2"
 ASK_QUESTION = "What does the notice at the town hall say?"
+OWN_SENTENCE = "Somebody posted it."
 _ELEMENT = re.compile(r"<document id=\"D(\d+)\".*?</document>", re.S)
 _TAG = re.compile(r"<[^>]+>")
 
@@ -83,7 +87,7 @@ def copying(body: Any) -> Reply:
     copy fixtures of M3 exit (1))."""
     sent = body["messages"][0]["content"]
     copies = [f"{' '.join(_TAG.sub(' ', m.group()).split())} [D{m.group(1)}]" for m in _ELEMENT.finditer(sent)]
-    return stream(message("\n".join([*copies, "Somebody posted it. [D1]"])))
+    return stream(message("\n".join([*copies, f"{OWN_SENTENCE} [D1]"])))
 
 
 def _words(*classes: str) -> dict[str, str]:
@@ -135,8 +139,10 @@ def _call_every_surface(app: Any, entries: Iterable[EndpointEntry], ids: list[st
             responses.append((plain.request(entry.method, url(entry), params=valid_params(entry),
                                             json=valid_body(entry)), entry.path, entry.ep_id))  # fmt: skip
         if entry.endpoint_id == 6:  # M3.5: a question holding the canary, over every document, cited and copied
-            responses.append((plain.post(entry.path, json={"question": f"{ASK_QUESTION} {QUERY}", "max_documents": 8}),
-                              entry.path, entry.ep_id))  # fmt: skip
+            asked = {"question": f"{ASK_QUESTION} {QUERY}", "max_documents": 8}
+            for accept in (JSON, EVENT_STREAM):  # M3.6: the same turn as it goes
+                responses.append((plain.post(entry.path, json=asked, headers={"accept": accept}), entry.path,
+                                  entry.ep_id))  # fmt: skip
         for other in (
             plain.request(entry.method, url(entry), params={"q": QUERY}),  # EP-01 (M1.6b): a search for it
             stranger.request(entry.method, url(entry)),
@@ -146,12 +152,37 @@ def _call_every_surface(app: Any, entries: Iterable[EndpointEntry], ids: list[st
     return responses
 
 
+def _body(response: Any) -> tuple[Any, str]:
+    """The response's content and its type: a JSON value, or a stream's list of events."""
+    if response.headers["content-type"] == EVENT_STREAM:
+        return parsed(response.text)[0], EVENT_STREAM
+    return response.json(), JSON
+
+
+def _classified(doc: Any, response: Any, path: str) -> list[tuple[str, str, str]]:
+    body, media = _body(response)
+    return list(classified_strings(doc, response.request.method, path, 200, body, media=media))
+
+
 def _without_the_question(response: Any, path: str) -> str:
-    """The body less the one member that returns the caller's own text (EP-06's ``question``)."""
+    """The body less the members that return the caller's own text: EP-06's ``question``, which a stream holds in its
+    first event and its last."""
     if path != "/v1/ask" or response.status_code != 200:
         return str(response.text)
-    question = json.dumps(response.json()["data"]["question"], ensure_ascii=False)
-    return str(response.text).replace(question, "", 1)
+    body, media = _body(response)
+    streams = media == EVENT_STREAM
+    question = (body[0] if streams else body)["data"]["question"]
+    return str(response.text).replace(json.dumps(question, ensure_ascii=False), "", 2 if streams else 1)
+
+
+def _the_stream_held_every_copy_back(responses: Iterable[tuple[Any, str, str]], state: str) -> None:
+    """EP-06 as a stream (M3.6): no copied sentence was sent, and Claude's own one was, unless the state's guard calls
+    a single word a copy."""
+    [events] = [body for body, media in (_body(r) for r, _, _ in responses if r.status_code == 200)
+                if media == EVENT_STREAM]  # fmt: skip
+    said = [e["data"]["text"] for e in events if e["event"] == "sentence"]
+    assert said == ([] if POLICY_STATES[state].get("verbatim_guard_k") == 1 else [OWN_SENTENCE])
+    assert events[-1]["event"] == "done"
 
 
 def _claude_saw_only_what_it_may(claude: FakeClaude) -> None:
@@ -160,6 +191,14 @@ def _claude_saw_only_what_it_may(claude: FakeClaude) -> None:
     assert any(claude.saw(word) for word in _words("BODY")) and any(claude.saw(word) for word in _words("DESC"))
     for word in _words("DENY_BODY", "DENY_TEASER", "TEASER_BODY"):
         assert not claude.saw(word), word
+
+
+def _the_crawl_client_sent_no_canary(archive: FixtureServer) -> None:
+    """No request to data.commoncrawl.org (the fixture server here) holds any canary (M3.3 AC10; REQ-B2-27)."""
+    crawled = " ".join(f"{r.method} {r.path} {r.headers}" for r in archive.requests())
+    assert crawled
+    for word in (*_words(*ALLOWED_TABLES, "TEASER_BODY"), QUERY, KEY_WORD, SECRET):
+        assert word not in crawled, word
 
 
 # The policy states the matrix runs in (AC-4: every policy_config value at the edges of its range): the shipped
@@ -198,6 +237,7 @@ def test_document_canaries_reach_only_their_allowed_stores(
     responses = _call_every_surface(app, entries, ids)
     served = {ep for response, _, ep in responses if response.status_code == 200}
     assert served == {e.ep_id for e in entries}  # every registry entry answered (the cases)
+    _the_stream_held_every_copy_back(responses, state)
 
     # Responses: no body of any kind, no description while the switch is off (and only as the blurb while it is on),
     # the DENY_TEASER headline only as a title; no query text, key or secret, in a body or a header.
@@ -212,7 +252,7 @@ def test_document_canaries_reach_only_their_allowed_stores(
             assert word not in headers, (path, word)  # a description or headline never rides in a header
         if response.status_code != 200:
             continue
-        found = list(classified_strings(doc, response.request.method, path, 200, response.json()))
+        found = _classified(doc, response, path)
         for cls, where, text in found:
             for word, planted in _words("DESC", "DENY_TEASER").items():
                 if word not in text:
@@ -245,11 +285,7 @@ def test_document_canaries_reach_only_their_allowed_stores(
     for word in _words("TEASER_BODY"):
         assert not search_rerank.saw(word), word  # a teaser body is never stored, so never reranked
     _claude_saw_only_what_it_may(claude)
-    # The crawl client (data.commoncrawl.org here): no request of it holds any canary (M3.3 AC10; REQ-B2-27).
-    crawled = " ".join(f"{r.method} {r.path} {r.headers}" for r in archive.requests())
-    assert crawled
-    for word in (*_words(*ALLOWED_TABLES, "TEASER_BODY"), QUERY, KEY_WORD, SECRET):
-        assert word not in crawled, word
+    _the_crawl_client_sent_no_canary(archive)
 
 
 def test_idempotency_records_hold_no_key_token_or_secret(db: Database, caplog: pytest.LogCaptureFixture) -> None:

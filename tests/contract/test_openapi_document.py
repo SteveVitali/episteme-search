@@ -57,6 +57,28 @@ def test_every_operation_carries_the_registry_members_bearer_and_problem_errors(
     assert problem == {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
 
 
+def test_the_ask_stream_is_a_list_of_its_named_events() -> None:
+    """§1.11.3, M3.6: each event with the schema of its ``data``; ``done`` holds the JSON answer and ``error`` a
+    problem. An entry without a stream answers in JSON alone."""
+    doc = create_app().openapi()
+    schemas = doc["components"]["schemas"]
+    for entry in REGISTRY:
+        success = doc["paths"][entry.path][entry.method.lower()]["responses"][str(entry.success_status)]["content"]
+        assert ("text/event-stream" in success) is (entry.endpoint_id == 6), entry.ep_id
+    content = doc["paths"]["/v1/ask"]["post"]["responses"]["200"]["content"]
+    listed = content["text/event-stream"]["schema"]["items"]["oneOf"]
+    events = {}
+    for ref in listed:
+        event = schemas[ref["$ref"].rsplit("/", 1)[-1]]
+        assert event["required"] == ["id", "event", "data"] and event["additionalProperties"] is False
+        events[event["properties"]["event"]["const"]] = event["properties"]["data"]["$ref"].rsplit("/", 1)[-1]
+    assert events == {
+        "turn": "AskTurnEvent", "documents": "AskDocumentsEvent", "sentence": "AskSentenceEvent",
+        "refusal": "AskRefusal", "done": content["application/json"]["schema"]["$ref"].rsplit("/", 1)[-1],
+        "error": "Problem",
+    }  # fmt: skip
+
+
 def _fixture_doc() -> Doc:
     return copy.deepcopy(fixture_app().openapi())
 

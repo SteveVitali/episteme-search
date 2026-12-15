@@ -2,7 +2,8 @@
 included, over FakeClaude, FakeVoyage and a small synthetic corpus (I-6).
 
 ``asking`` is what the registry-driven tests need for EP-06 beside their own key store: a meter whose account exists and
-services that hold a Claude client."""
+services that hold a Claude client. Both retry a failed call at once (``QUICK``); ``AskWorld.limit`` changes any limit
+of a generation, and ``AskWorld.stream`` asks for events (``tests/support/sse.py``)."""
 
 from __future__ import annotations
 
@@ -15,8 +16,10 @@ from uuid import UUID
 import psycopg
 
 from es.api.app import create_app
+from es.api.sse import EVENT_STREAM
 from es.clock import FakeClock
 from es.config.quotas import Quotas
+from es.llm.limits import ASK_CALL, load_limits
 from es.shell.idempotency import IdempotencyStore
 from es.shell.keys import PgKeyStore
 from es.shell.leaks import PgRevoker
@@ -30,8 +33,11 @@ from tests.support.database import Database
 from tests.support.pipeline import record_opt_out, run
 from tests.support.search import DsnConnections, as_api, search_services
 from tests.support.shell import IP_KEY, db_now, make_keys
+from tests.support.sse import Streamed, post_stream
 
-__all__ = ["BODIES", "QUESTION", "AskWorld", "ask_world", "asking", "cited", "lines", "reply"]
+__all__ = ["BODIES", "QUESTION", "QUICK", "AskWorld", "ask_world", "asking", "cited", "lines", "reply"]
+
+QUICK = replace(load_limits(), ask=replace(ASK_CALL, backoff_s=(0.0, 0.0)))
 
 QUESTION = "Lakemont harbor ferry timetable changed?"  # every word is in every title, so relevance is equal
 TITLE = "Lakemont harbor ferry timetable changed"
@@ -65,7 +71,9 @@ def asking(
         )
     claude = open_claude(dsn, fake or FakeClaude(), caps)
     return {
-        "services": replace(services or search_services(dsn), claude=claude, llm_suspension=claude.suspension),
+        "services": replace(
+            services or search_services(dsn), claude=claude, llm_suspension=claude.suspension, limits=QUICK
+        ),
         "metering": QuotaMeter(DsnConnections(as_api(dsn)).connection),
     }
 
@@ -87,6 +95,27 @@ class AskWorld:
         return client(self.app, key=self.key).post(
             "/v1/ask", json={"question": question, **body}, headers=dict(headers or {})
         )
+
+    def limit(self, *, ask: Mapping[str, Any] | None = None, **changes: Any) -> None:
+        """Change limits of a generation (``GenerationLimits``); ``ask`` changes the Ask call's (``CallLimits``)."""
+        services = self.app.state.es.services
+        services.limits = replace(services.limits, ask=replace(services.limits.ask, **(ask or {})), **changes)
+
+    async def stream(self, question: str = QUESTION, **how: Any) -> Streamed:
+        """One streamed Ask, read as ``how`` says (``tests.support.sse.post_stream``). What arrived is checked against
+        the contract (§11.5.1 row 2) and §1.11.3's order, wherever it was cut."""
+        from tests.support.api import contract_violations
+
+        seen = await post_stream(self.app, self.key, "/v1/ask", {"question": question}, **how)
+        if seen.headers["content-type"] == EVENT_STREAM:
+            found = contract_violations(
+                self.app.openapi(), "POST", "/v1/ask", status=seen.status, media=EVENT_STREAM, body=seen.events
+            )
+            assert found == [], found
+            assert [e["id"] for e in seen.events] == list(range(1, len(seen.events) + 1))
+            assert seen.names[:1] in ([], ["turn"])
+            assert [n for n in seen.names if n in ("done", "error")] == (seen.names[-1:] if seen.complete else [])
+        return seen
 
     def get(self, path: str, **params: Any) -> Any:
         from tests.support.api import client

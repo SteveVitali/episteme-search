@@ -107,23 +107,28 @@ def _resolve(doc: Mapping[str, Any], node: Any) -> Any:
 
 
 def _branch(doc: Mapping[str, Any], node: Mapping[str, Any], value: Any) -> Mapping[str, Any]:
-    """The branch of a union a non-null value takes (the projection's unions are ``X | null``)."""
+    """The branch of a union a non-null value takes (the projection's unions are ``X | null``; a stream's events are
+    told apart by name)."""
     for key in ("anyOf", "oneOf"):
         branches = [_resolve(doc, b) for b in node.get(key, [])]
         live = [b for b in branches if b.get("type") != "null"]
+        if isinstance(value, dict) and "event" in value:
+            live = [b for b in live if b["properties"]["event"]["const"] == value["event"]]
         if live and value is not None:
             return {**{k: v for k, v in node.items() if k != key}, **live[0]}
     return node
 
 
 def classified_strings(
-    doc: Mapping[str, Any], method: str, path: str, status: int, body: Any
+    doc: Mapping[str, Any], method: str, path: str, status: int, body: Any, *, media: str | None = None
 ) -> Iterator[tuple[str, str, str]]:
     """Every string in ``body`` as ``(class, where, text)``: the class of the member that holds it (array items and
-    map values inherit it). A member without a class reads ``never``, so the K4 check covers it."""
+    map values inherit it). A member without a class reads ``never``, so the K4 check covers it. ``media`` is the
+    response's type where its operation has more than one."""
     responses = doc["paths"][path][method.lower()]["responses"]
     response = _resolve(doc, responses.get(str(status)) or responses[f"{str(status)[0]}XX"])
-    schema = next(iter(response["content"].values()))["schema"]
+    content = response["content"]
+    schema = (content[media] if media is not None else next(iter(content.values())))["schema"]
 
     def walk(node: Any, value: Any, cls: str, where: str) -> Iterator[tuple[str, str, str]]:
         node = _branch(doc, _resolve(doc, node if isinstance(node, dict) else {}), value)

@@ -1,5 +1,5 @@
 # The application's edge settings (spec Part 08 §8.5, Part 09 §9.6; es/config/edge.py is the one reader). M1.2a owns
-# the file; M1.2b adds the throttle keys (L1b, L2, shared_egress_cidrs) and M3.6 `proxy_write_s`.
+# the file; M1.2b added the throttle keys (L1b, L2, shared_egress_cidrs) and M3.6 `[deadlines]`.
 
 [client_ip]
 # The proxy's fixed address on the `edge` Compose network (compose.yaml and compose.prod.yaml pin it). uvicorn runs
@@ -9,6 +9,13 @@ forwarded_allow_ips = ["172.30.0.2"]
 # Paths whose callers come from private addresses on purpose: a non-global caller there does not fire
 # `client-ip-lost` (§9.6 item 3: health checks). The deploy smoke test's marker joins with M4c.4b.
 quiet_paths = ["/healthz"]
+
+[deadlines]
+# Part 09 §9.5, in seconds. `proxy_write_s` is Caddy's `write` timeout, which cuts a live stream; the proxy's
+# configuration reads this key. `ask_deadline_s` is a whole Ask turn, JSON, SSE or MCP, from receipt to the last byte.
+# The loader refuses the pair unless ask_deadline_s <= proxy_write_s - 40: the 30 s a restart holds a request, and 10 s.
+proxy_write_s = 130
+ask_deadline_s = 90
 
 [l1b]
 # L1b: per process, before any SQL (Part 09 §9.6; 16_F1 D7, assumed). `ip_rate` requests per `ip_rate_window_s`

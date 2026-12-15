@@ -57,3 +57,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-049](ADR-049-m3-4b-a-broken-ranged-read-is-resumed.md) | M3.4b: a ranged read that breaks inside its body is resumed, within one count of 8 tries | M3.4b | Accepted |
 | [ADR-050](ADR-050-m3-4c-the-test-job-runs-pytest-on-four-workers.md) | M3.4c: the `test` job runs pytest on four workers, and the public-safety scan checks only lines that can match | M3.4c | Accepted |
 | [ADR-051](ADR-051-m3-5-ask-the-turn-its-gate-and-its-refusals.md) | M3.5: Ask in JSON: the turn, its gate and its refusals: the decisions the ticket owns | M3.5 | Accepted |
+| [ADR-052](ADR-052-m3-6-ask-stream-deadlines-and-leases.md) | M3.6: the Ask stream, its deadlines and its leases: the decisions the ticket owns | M3.6 | Accepted |

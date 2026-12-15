@@ -4,6 +4,7 @@
 [llm]
 model = "claude-opus-5-5"      # K5
 fallback_models = []           # Q-52, §6.6: startup refuses any other value; no fallback code exists
+claude_slots = 6               # §6.7: Claude streams open at once on the VM, all workers together; 1 to 6
 
 [ask]
 effort = "low"                 # 09_C4 D7; Part 10 §10.10 holds the comparison that could change it

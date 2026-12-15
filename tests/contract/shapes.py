@@ -82,9 +82,11 @@ def _members(
         if id(schema) in stack:  # a recursive schema: its shape is the first pass's
             continue
         inner = (*stack, id(schema))
+        event = schema.get("properties", {}).get("event", {}).get("const")
+        at = prefix if event is None else f"{prefix}<{event}>"  # a stream's events are told apart by name
         must = set(schema.get("required", ()))
         for name, member in schema.get("properties", {}).items():
-            yield from _members(doc, member, f"{prefix}.{name}", name in must, inner)
+            yield from _members(doc, member, f"{at}.{name}", name in must, inner)
         if isinstance(schema.get("items"), dict):
             yield from _members(doc, schema["items"], f"{prefix}[]", True, inner)
         if isinstance(schema.get("additionalProperties"), dict):

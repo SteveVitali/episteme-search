@@ -7,13 +7,14 @@ and error classes, and the host pin; only the wire is replaced. It answers two p
   one token per word or punctuation mark of the user turn. The usage the default reply reports is the same count, so a
   request's count and its bill agree, as they do at the provider.
 - ``POST /v1/messages``: the next queued ``Reply``, or a short complete stream. ``stream`` builds one from events,
-  ``recorded`` replays a file of ``tests/fixtures/claude/``, ``failure`` answers an HTTP error as the API words it, and
-  ``broken`` ends a stream after some of its events.
+  ``recorded`` replays a file of ``tests/fixtures/claude/``, ``failure`` answers an HTTP error as the API words it,
+  ``broken`` ends a stream after some of its events, ``paced`` sends events with waits between them, and ``in_pieces``
+  cuts a reply's bytes anywhere, as a network does. ``closed`` holds when each stream that did not end was closed.
 
 Every request is recorded before it is answered (``tests/fakes/recording.py``): ``bodies(path)`` are the request
 snapshots, and the canary scan reads all of it. ``before_call`` runs first on each request (``tests/support/xact.py``).
-M3.5's protocol and gate cases are replies that ``tests/support/ask.py`` builds and ``respond`` makes from the request;
-M3.6 adds the stream, stop and error cases.
+M3.5's protocol and gate cases are replies that ``tests/support/ask.py`` builds and ``respond`` makes from the request.
+M3.6's stream and stop cases are the ``ask_*`` files; its error cases are ``failure``, ``hold`` and ``paced``.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import time
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -34,7 +36,20 @@ from es.llm.system_prompt import system_prompt
 from es.vendors.pinned import pinned_async_client_v2
 from tests.fakes.recording import Recording
 
-__all__ = ["COUNT", "FIXTURES", "MESSAGES", "FakeClaude", "Reply", "broken", "failure", "message", "recorded", "stream"]
+__all__ = [
+    "COUNT",
+    "FIXTURES",
+    "MESSAGES",
+    "FakeClaude",
+    "Reply",
+    "broken",
+    "failure",
+    "in_pieces",
+    "message",
+    "paced",
+    "recorded",
+    "stream",
+]
 
 MESSAGES = "/v1/messages"
 COUNT = "/v1/messages/count_tokens"
@@ -46,23 +61,39 @@ USAGE_LIMIT_MESSAGE = (
 _TOKEN = re.compile(r"\w+|[^\w\s]")
 
 type Event = Mapping[str, Any]
+type Piece = bytes | float | asyncio.Event  # sent; waited, in seconds; waited for
 
 
 @dataclass(frozen=True)
 class Reply:
     """One answer. ``error`` is raised instead of an answer, or after ``body`` when there is one; ``hold`` is awaited
-    before anything is sent."""
+    before anything is sent, the status line included. ``pieces`` are sent instead of ``body``."""
 
     body: bytes = b""
     status: int = 200
     headers: Mapping[str, str] = field(default_factory=dict)
     error: Exception | None = None
     hold: asyncio.Event | None = None
+    pieces: Sequence[Piece] = ()
+
+
+def _frame(event: Event) -> str:
+    return f"event: {event['type']}\ndata: {json.dumps(event)}\n\n"
 
 
 def stream(events: Sequence[Event]) -> Reply:
-    frames = "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events)
-    return Reply(frames.encode(), headers={"content-type": "text/event-stream"})
+    return Reply("".join(map(_frame, events)).encode(), headers={"content-type": "text/event-stream"})
+
+
+def paced(*events: Event | float | asyncio.Event) -> Reply:
+    """A stream sent event by event: a number waits that many seconds, an ``asyncio.Event`` until it is set."""
+    pieces = [_frame(e).encode() if isinstance(e, Mapping) else e for e in events]
+    return replace(stream([]), pieces=pieces)
+
+
+def in_pieces(reply: Reply, size: int) -> Reply:
+    """``reply`` with its body cut every ``size`` bytes, inside frames, words and characters."""
+    return replace(reply, pieces=[reply.body[n : n + size] for n in range(0, len(reply.body), size)])
 
 
 def recorded(name: str) -> Reply:
@@ -117,13 +148,28 @@ def failure(
 
 
 class _Body(httpx2.AsyncByteStream):
-    def __init__(self, reply: Reply) -> None:
+    def __init__(self, reply: Reply, closed: list[float]) -> None:
         self._reply = reply
+        self._closed = closed
+        self._ended = False
 
     async def __aiter__(self) -> AsyncIterator[bytes]:
-        yield self._reply.body
+        for piece in self._reply.pieces or (self._reply.body,):
+            if isinstance(piece, asyncio.Event):
+                await piece.wait()
+            elif isinstance(piece, bytes):
+                yield piece
+                await asyncio.sleep(0)
+            else:
+                await asyncio.sleep(piece)
+        self._ended = True
         if self._reply.error is not None:
             raise self._reply.error
+
+    async def aclose(self) -> None:
+        if not self._ended:
+            self._ended = True
+            self._closed.append(time.monotonic())
 
 
 @dataclass
@@ -132,6 +178,7 @@ class FakeClaude(Recording):
     count_replies: list[Reply] = field(default_factory=list)  # for count_tokens, before the exact rule answers
     before_call: Callable[[], None] | None = None
     respond: Callable[[Mapping[str, Any]], Reply] | None = None  # a reply made from the request, when none is queued
+    closed: list[float] = field(default_factory=list)  # ``time.monotonic`` at each close of a stream not at its end
 
     def sdk(self) -> AsyncAnthropic:
         """The product's SDK client (``sdk_over``) on this fake, behind the product's pin."""
@@ -163,7 +210,7 @@ class FakeClaude(Recording):
             raise AssertionError(f"FakeClaude has no {path}")
         if reply.hold is not None:
             await reply.hold.wait()
-        if reply.error is not None and not reply.body:
+        if reply.error is not None and not reply.body and not reply.pieces:
             raise reply.error
         headers = {"content-type": "application/json", "request-id": REQUEST_ID, **reply.headers}
-        return httpx2.Response(reply.status, headers=headers, stream=_Body(reply))
+        return httpx2.Response(reply.status, headers=headers, stream=_Body(reply, self.closed))

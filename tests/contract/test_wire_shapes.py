@@ -146,6 +146,30 @@ def test_an_unchanged_document_neither_breaks_nor_adds() -> None:
     assert shapes.shape_breaks(_base(), _base()) == ([], [])
 
 
+def _events(doc: Doc) -> list[Doc]:
+    content = doc["paths"]["/v1/ask"]["post"]["responses"]["200"]["content"]
+    events: list[Doc] = content["text/event-stream"]["schema"]["items"]["oneOf"]
+    return events
+
+
+def test_a_streams_events_are_compared_one_by_one() -> None:
+    """EP-06's stream (§1.11.3; M3.6): a member lost from one event breaks although another event has a member of the
+    name, a lost event breaks, and a new event is an addition."""
+    old = shapes.current_document()[1]
+    lost, retyped, dropped = copy.deepcopy(old), copy.deepcopy(old), copy.deepcopy(old)
+    at = "response POST /v1/ask 200 text/event-stream $[]"
+    _schemas(lost)["AskSentenceEvent"]["properties"].pop("index")
+    assert [b for b in shapes.shape_breaks(old, lost)[0] if b.startswith(f"{at}<sentence>.data.index")]
+    _schemas(retyped)["AskTurnEvent"]["properties"]["question"]["type"] = "integer"
+    breaks = shapes.shape_breaks(old, retyped)[0]
+    assert len(breaks) == 1 and breaks[0].startswith(f"{at}<turn>.data.question")
+    _events(dropped).pop()
+    breaks, additions = shapes.shape_breaks(old, dropped)
+    assert additions == [] and breaks and all(b.startswith(f"{at}<error>") for b in breaks)
+    breaks, additions = shapes.shape_breaks(dropped, old)
+    assert breaks == [] and additions and all(f"{at}<error>" in b for b in additions)
+
+
 def _tree(tmp_path: Path, version: str, doc: Doc) -> Path:
     (tmp_path / "docs" / "api").mkdir(parents=True)
     shapes.snapshot_path(version, tmp_path).write_text(shapes.render(doc), encoding="utf-8")

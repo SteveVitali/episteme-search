@@ -3,8 +3,9 @@ REQ-C4-02, REQ-D1-04; I-3, I-13, I-16).
 
 ``Claude.call_claude`` makes every Messages and every ``count_tokens`` call of the product. It checks ``prompt_rights``
 first; then, for a Messages call, it takes the account's unit if the caller gave one, reserves the worst case, opens the
-stream once (the SDK's retries are off; §6.7's retry is M3.6's) and returns a ``ClaudeStream`` that settles the
-reservation however it ends. Nothing here waits for a deadline, retries or reads text: M3.6 does, over this stream.
+stream once (the SDK's retries are off) and returns a ``ClaudeStream`` that settles the reservation however it ends. It
+waits at most ``BudgetContext.start_s`` for the response to begin. The rest of §6.7, the wait for ``message_start``, the
+call's deadline and the one retry, is ``es.llm.calls``', over this stream; nothing here reads text.
 
 - **The client.** ``claude_sdk`` builds one SDK client per process on the vendor-client pattern (``es.vendors.client``):
   the real-client rule, the ``es-anthropic`` secret file, and a client pinned to ``api.anthropic.com``. The SDK would
@@ -20,7 +21,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-from collections.abc import Callable, Coroutine
+import time
+from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from typing import Any, Final, Protocol, Self, overload
@@ -39,6 +41,7 @@ from es.llm.builder import ClaudeRequest, CountRequest, FittedRequest, TokenCoun
 from es.llm.rights import DocumentRight, PromptRights, attributed
 from es.llm.suspension import BudgetSuspension, LlmSuspension, refuse_if_suspended
 from es.search.budget import BudgetConfig, new_call_id
+from es.shell.closing import Closing, result_of
 from es.vendors.client import VendorSpec, vendor_key
 from es.vendors.pinned import HostNotPinnedError, HostPin, pinned_async_client_v2
 
@@ -93,8 +96,9 @@ class AccountUnit(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class BudgetContext:
-    """Who pays for the call and how long it may take (§6.1). ``unit`` is taken before the reservation and given back
-    when the reservation fails; a turn's second call passes None, because a unit is a turn's."""
+    """Who pays for the call and how long it may take (§6.1): ``deadline_s`` in all, ``start_s`` until its response
+    begins. ``unit`` is taken before the reservation and given back when the reservation fails; a turn's second call
+    passes None, because a unit is a turn's."""
 
     request_id: UUID | None
     account_id: UUID | None
@@ -102,6 +106,7 @@ class BudgetContext:
     deadline_s: float
     turn_id: UUID | None = None
     unit: AccountUnit | None = None
+    start_s: float = 10.0
 
 
 class ClaudeCallError(Exception):
@@ -169,7 +174,7 @@ class Claude:
         self._clock = clock
         # EP-15 and the routes read this state, so it is the one that this client's reservations follow.
         self.suspension: LlmSuspension = BudgetSuspension(connect, self._budgets, prices=self._prices, clock=clock)
-        self._settling: set[asyncio.Task[Any]] = set()
+        self._closing = Closing()  # a cancelled caller (a disconnect) does not stop a settlement halfway
 
     @overload
     async def call_claude(
@@ -225,7 +230,7 @@ class Claude:
         except APIStatusError as exc:
             code = _spend_refusal(exc)
             if code is not None:  # no Messages call follows, so the vendor is asked once (§9.2)
-                raise await self._to_end(self._vendor_refused(code)) from None
+                raise await self._closing.run(self._vendor_refused(code)) from None
             log.warning("count_tokens answered %d; the byte bound stands in", exc.status_code)
         except Exception as exc:  # a timeout, a transport failure, or an answer that is not a count
             _raise_if_unpinned(exc)
@@ -247,18 +252,23 @@ class Claude:
             ctx.request_id, ctx.turn_id, ctx.account_id, ctx.key_id,
         )  # fmt: skip
         await self._reserve(call, amount, ctx.unit)
+        sent_at = time.monotonic()
         try:
-            events = await sdk.messages.create(
-                **request.message_params(),
-                stream=True,
-                timeout=httpx2.Timeout(ctx.deadline_s, connect=min(ctx.deadline_s, _CONNECT_TIMEOUT_S)),
-            )
+            async with asyncio.timeout(ctx.start_s):
+                events = await sdk.messages.create(
+                    **request.message_params(),
+                    stream=True,
+                    timeout=httpx2.Timeout(ctx.deadline_s, connect=min(ctx.deadline_s, _CONNECT_TIMEOUT_S)),
+                )
+        except TimeoutError:
+            await self.finish(call.call_id, spend.orphaned("start_timeout"))
+            raise ClaudeCallError("start_timeout") from None
         except APIStatusError as exc:
             code = _spend_refusal(exc)
             error = code or f"http_{exc.status_code}"
             settlement = spend.released(error, provider_request_id=exc.request_id)
             if code is not None:
-                raise await self._to_end(self._vendor_refused(code, call.call_id, settlement)) from None
+                raise await self._closing.run(self._vendor_refused(code, call.call_id, settlement)) from None
             await self.finish(call.call_id, settlement)
             retry_after = exc.response.headers.get("retry-after")
             raise ClaudeCallError(error, status=exc.status_code, retry_after=retry_after) from None
@@ -273,19 +283,31 @@ class Claude:
         except BaseException:  # cancelled while waiting (a deadline, a disconnect), or an SDK fault
             await self.finish(call.call_id, spend.orphaned("interrupted"))
             raise
-        return ClaudeStream(self, call.call_id, request, price, events)
+        return ClaudeStream(self, call.call_id, request, price, events, sent_at=sent_at)
 
     async def _reserve(self, call: spend.SpendCall, amount: int, unit: AccountUnit | None) -> None:
         if unit is not None:
-            await unit.take()
+            await self._take(unit)
         try:
             async with self._connect() as conn:
                 await spend.reserve(conn, call, amount, self._budgets)
         except BaseException as exc:
             refused = isinstance(exc, spend.BudgetRefusedError)
-            await self._to_end(self._undo(None if refused else call.call_id, unit))
+            await self._closing.run(self._undo(None if refused else call.call_id, unit))
             if isinstance(exc, spend.BudgetRefusedError):
-                raise spend.budget_exhausted(exc.rows, exc.at) from None
+                raise spend.budget_exhausted(exc.rows, exc.at) from exc  # the cause tells a retry nothing was sent
+            raise
+
+    async def _take(self, unit: AccountUnit) -> None:
+        """Take the account's unit. A caller cancelled meanwhile cannot know whether the write went through, so it lets
+        the write end and gives back what it took."""
+        taking = self._closing.start(unit.take())
+        try:
+            await result_of(taking)
+        except asyncio.CancelledError:
+            await asyncio.wait({taking})
+            if taking.exception() is None:
+                await self._closing.run(unit.refund())
             raise
 
     async def _undo(self, call_id: UUID | None, unit: AccountUnit | None) -> None:
@@ -314,15 +336,7 @@ class Claude:
     async def finish(self, call_id: UUID, settlement: spend.Settlement) -> None:
         """Settle, also for a caller cancelled meanwhile. Never raises for a failed write: the reservation stays open
         and the sweep settles it at its full amount (§6.9)."""
-        await self._to_end(self._settle(call_id, settlement))
-
-    async def _to_end[T](self, work: Coroutine[Any, Any, T]) -> T:
-        """Run ``work`` in a task of its own, so that a cancelled caller (a disconnect) does not stop it halfway;
-        ``aclose`` waits for it."""
-        task = asyncio.get_running_loop().create_task(work, name="claude-settle")
-        self._settling.add(task)
-        task.add_done_callback(self._settling.discard)
-        return await asyncio.shield(task)
+        await self._closing.run(self._settle(call_id, settlement))
 
     async def _settle(self, call_id: UUID, settlement: spend.Settlement) -> None:
         try:
@@ -332,8 +346,7 @@ class Claude:
             log.error("ALERT llm-settlement-failed call %s: %s", call_id, type(exc).__name__)
 
     async def aclose(self) -> None:
-        if self._settling:
-            await asyncio.gather(*self._settling, return_exceptions=True)
+        await self._closing.drain()
         if self._sdk is not None:
             await self._sdk.close()
 
@@ -345,8 +358,11 @@ class ClaudeStream:
     ``message_start``; at the full reservation when it ended before. Leaving the ``async with`` early (a deadline, a
     disconnect) is ``aclose("closed")``. A stream that breaks raises ``ClaudeCallError`` after settling."""
 
-    def __init__(self, owner: Claude, call_id: UUID, request: ClaudeRequest, price: ClaudePrice, events: Any) -> None:
+    def __init__(
+        self, owner: Claude, call_id: UUID, request: ClaudeRequest, price: ClaudePrice, events: Any, *, sent_at: float
+    ) -> None:
         self.call_id = call_id
+        self.sent_at = sent_at  # ``time.monotonic`` when the request was sent
         self.usage: spend.Usage | None = None
         self.stop_reason: str | None = None
         self.refusal_category: str | None = None

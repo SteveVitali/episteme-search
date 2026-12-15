@@ -1,7 +1,7 @@
 """The one loader of ``config/llm.toml``: the Claude request settings of spec Part 06 §6.1 (REQ-C4-02, REQ-C4-26).
 
-The model, the fallback list (which must stay empty, Q-52), per route the effort and ``max_tokens``, and Ask's evidence
-floors (§6.3; 0 disables one, and M3.9 sets them). The loader
+The model, the fallback list (which must stay empty, Q-52), the number of Claude streams open at once (§6.7), per route
+the effort and ``max_tokens``, and Ask's evidence floors (§6.3; 0 disables one, and M3.9 sets them). The loader
 refuses a missing key, an unknown key and a value outside its range rather than fall back to a default: the effort is
 always explicit (§6.1), because the model's own default is another level.
 """
@@ -17,6 +17,7 @@ from typing import Any, Final, Literal, get_args
 
 __all__ = [
     "LLM_FILE",
+    "MAX_CLAUDE_SLOTS",
     "ROUTES",
     "AskFloors",
     "LlmConfigError",
@@ -33,6 +34,7 @@ type Route = Literal["ask", "summary"]  # equals spend_calls.feature
 ROUTES: Final[tuple[Route, ...]] = ("ask", "summary")
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 EFFORTS: Final[tuple[str, ...]] = get_args(Effort)
+MAX_CLAUDE_SLOTS: Final = 6  # §6.7: the slots are six fixed rows (es.llm.leases)
 
 
 class LlmConfigError(ValueError):
@@ -59,6 +61,7 @@ class LlmSettings:
     model: str
     routes: Mapping[Route, RouteSettings]
     floors: AskFloors = AskFloors()
+    claude_slots: int = MAX_CLAUDE_SLOTS
 
 
 def _keys(where: str, table: Any, expected: set[str]) -> Mapping[str, Any]:
@@ -90,13 +93,16 @@ def _route(name: str, table: Any) -> RouteSettings:
 
 def parse_llm(data: Mapping[str, Any]) -> LlmSettings:
     top = _keys("", dict(data), {"llm", *ROUTES})
-    llm = _keys("[llm]", top["llm"], {"model", "fallback_models"})
+    llm = _keys("[llm]", top["llm"], {"model", "fallback_models", "claude_slots"})
     if not isinstance(llm["model"], str) or not llm["model"].strip():
         raise LlmConfigError("llm.model is a model id")
     if llm["fallback_models"] != []:
         raise LlmConfigError("llm.fallback_models must be []: the refusal fallback is off and not built (Q-52)")
+    slots = llm["claude_slots"]
+    if isinstance(slots, bool) or not isinstance(slots, int) or not 1 <= slots <= MAX_CLAUDE_SLOTS:
+        raise LlmConfigError(f"llm.claude_slots is an integer from 1 to {MAX_CLAUDE_SLOTS}")
     routes = MappingProxyType({route: _route(route, top[route]) for route in ROUTES})
-    return LlmSettings(llm["model"], routes, _floors(top["ask"]))
+    return LlmSettings(llm["model"], routes, _floors(top["ask"]), slots)
 
 
 def load_llm(path: Path = LLM_FILE) -> LlmSettings:

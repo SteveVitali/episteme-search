@@ -13,7 +13,7 @@ it, and the next page answers ``invalid-cursor``. Hydration (steps 2 and 3, thro
 endpoint's (``es.api.routes.search``); nothing here re-ranks, embeds or calls a model.
 
 ``expire_short`` is the maintenance job of Part 03 §3.6.1 (every 5 minutes): it deletes the sets whose ``expires_at``
-has passed, and the ``idempotency_records`` past theirs (M3.2); M3.6 adds the expired ``inflight_leases``.
+has passed, and the ``idempotency_records`` (M3.2) and ``inflight_leases`` (M3.6) past theirs.
 """
 
 from __future__ import annotations
@@ -173,13 +173,18 @@ async def expire(conn: AsyncConn, now: datetime) -> int:
 
 
 async def expire_short(ctx: Any, clock: Clock = SYSTEM_CLOCK) -> None:
-    """The ``expire_short`` handler (§3.6.1): expired ``search_sets`` and ``idempotency_records`` (M3.2; 24 h at most,
-    Q-65). Deleting an expired row is idempotent and is not the job's own effect on anything a fence guards, so it
-    runs on a pooled connection like ``budget_pacing``. M3.6 adds the expired ``inflight_leases``."""
+    """The ``expire_short`` handler (§3.6.1): expired ``search_sets``, ``idempotency_records`` (M3.2; 24 h at most,
+    Q-65) and ``inflight_leases`` (M3.6). Deleting an expired row is idempotent and is not the job's own effect on
+    anything a fence guards, so it runs on a pooled connection like ``budget_pacing``."""
+    from es.llm.leases import expire as expire_leases  # noqa: PLC0415 -- as the next line
     from es.shell.idempotency import expire as expire_idempotency  # noqa: PLC0415 -- the shell imports the registry, which imports this module
 
     now = clock.now()
     async with ctx.pool.connection() as conn:
         deleted = await expire(conn, now)
         records = await expire_idempotency(conn, now)
-    log.info("expire_short: search_sets deleted=%d idempotency_records deleted=%d", deleted, records)
+        leases = await expire_leases(conn, now)
+    log.info(
+        "expire_short: search_sets deleted=%d idempotency_records deleted=%d inflight_leases deleted=%d", deleted,
+        records, leases,
+    )  # fmt: skip

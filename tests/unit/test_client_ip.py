@@ -184,6 +184,7 @@ def test_the_start_command_trusts_only_the_proxys_address_from_edge_toml() -> No
     assert options["forwarded_allow_ips"] == list(load_edge().client_ip.forwarded_allow_ips) == [PROXY]
     assert options["access_log"] is False and options["workers"] == 2 and options["loop"] == "uvloop"
     assert options["port"] == 8000
+    assert (options["timeout_keep_alive"], options["timeout_graceful_shutdown"]) == (75, 10)  # §9.5 (M3.6)
 
 
 def test_edge_toml_names_the_proxy_address_both_compose_files_pin() -> None:
