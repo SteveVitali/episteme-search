@@ -73,6 +73,12 @@ def test_an_answer_cites_members_of_its_documents_and_is_labelled(world: AskWorl
     assert {v for k, v in _walk(data) if k == "model"} == {"claude-served-it"}
 
 
+def test_cited_documents_come_first_and_each_group_keeps_its_rank_order(world: AskWorld) -> None:
+    data = world.answered("Repairs close one berth. [D3]", "A second operator joins. [D2]")
+    listed = [(d["document_id"], d["cited"]) for d in data["documents"]]
+    assert listed == [(world.wire("d2"), True), (world.wire("d3"), True), (world.wire("d1"), False)]
+
+
 def _walk(node: Any) -> list[tuple[str, Any]]:
     if isinstance(node, dict):
         return [(k, v) for k, v in node.items() if not isinstance(v, dict | list)] + [
