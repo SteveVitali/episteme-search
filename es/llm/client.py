@@ -237,9 +237,10 @@ class Claude:
             log.warning("count_tokens failed (%s); the byte bound stands in", type(exc).__name__)
         return None
 
-    async def _open(
-        self, sdk: AsyncAnthropic, fitted: FittedRequest, rights: tuple[DocumentRight, ...], ctx: BudgetContext
-    ) -> ClaudeStream:
+    def _worst_case(
+        self, fitted: FittedRequest, rights: tuple[DocumentRight, ...], ctx: BudgetContext
+    ) -> tuple[spend.SpendCall, int]:
+        """The call ``fitted`` makes and what to reserve for it; refused when its size is not its request's."""
         request = fitted.request
         if not request.prompt.tokens <= fitted.input_tokens <= input_cap(request):
             raise ProblemError("contract-violation", "The model call was withheld: its size is not its request's.")
@@ -251,6 +252,13 @@ class Claude:
             new_call_id(self._clock), request.route, request.model, request.effort, request.prompt.version, rights,
             ctx.request_id, ctx.turn_id, ctx.account_id, ctx.key_id,
         )  # fmt: skip
+        return call, amount
+
+    async def _open(
+        self, sdk: AsyncAnthropic, fitted: FittedRequest, rights: tuple[DocumentRight, ...], ctx: BudgetContext
+    ) -> ClaudeStream:
+        request = fitted.request
+        call, amount = self._worst_case(fitted, rights, ctx)
         await self._reserve(call, amount, ctx.unit)
         sent_at = time.monotonic()
         try:
@@ -283,7 +291,11 @@ class Claude:
         except BaseException:  # cancelled while waiting (a deadline, a disconnect), or an SDK fault
             await self.finish(call.call_id, spend.orphaned("interrupted"))
             raise
-        return ClaudeStream(self, call.call_id, request, price, events, sent_at=sent_at)
+        return self._stream(call.call_id, request, events, sent_at)
+
+    def _stream(self, call_id: UUID, request: ClaudeRequest, events: Any, sent_at: float) -> ClaudeStream:
+        price = self._prices.claude(request.model)
+        return ClaudeStream(self, call_id, request, price, events, sent_at=sent_at)
 
     async def _reserve(self, call: spend.SpendCall, amount: int, unit: AccountUnit | None) -> None:
         if unit is not None:

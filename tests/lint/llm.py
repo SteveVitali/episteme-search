@@ -1,5 +1,5 @@
-"""Lint rows of M3.3: the one door to Claude (rows of the one harness, ``tests/lint/harness.py``; spec Part 06 §6.1;
-Part 02 §2.5; I-3). ``import-anthropic`` (M0.1) is their fourth: only ``es/llm`` imports the SDK.
+"""Lint rows of M3.3 and M3.8: the one door to Claude (rows of the one harness, ``tests/lint/harness.py``; spec Part 06
+§6.1; Part 02 §2.5; I-3). ``import-anthropic`` (M0.1) belongs with them: only ``es/llm`` imports the SDK.
 
 - ``prompt-rights`` (REQ-A3-10, REQ-A2-04, REQ-C4-01): every use of ``call_claude`` is a direct call that names
   ``prompt_rights`` itself: no positional argument, no ``**`` expansion, no literal ``None`` or empty value, and no
@@ -7,6 +7,9 @@ Part 02 §2.5; I-3). ``import-anthropic`` (M0.1) is their fourth: only ``es/llm`
   ``es/llm/client.py`` imports the SDK or names its Messages API, and only it and ``ApiServices``' wiring name the
   functions that build the SDK's client, so a call path past ``call_claude`` would have to be written in that module.
   Values are not followed: an empty list held in a variable is ``call_claude``'s own check to refuse.
+  ``es/llm/evaluation.py``, evaluation's entry, may build that client and name ``messages.batches``, and nothing more.
+- ``evaluation-entry`` (M3.8; I-3): no module outside ``eval/`` imports ``es.llm.evaluation``, so no product path can
+  reach Claude with evaluation's key, hold a call back for a Batch or be answered by a stored reply.
 - ``prompt-builder`` (REQ-B2-10): ``es/llm/builder.py`` alone reads ``llm_eligible_documents`` as text for Claude
   (``ELIGIBLE_READERS`` names the others, with why each sends nothing), alone builds a ``ClaudeRequest`` or a
   ``FittedRequest``, and imports no client; no module holds both the client and article-text SQL.
@@ -24,9 +27,16 @@ from pathlib import Path
 from tests.lint.harness import Violation, _matches, _parse, _rel, imported_modules, iter_python_files, nodes
 from tests.lint.reads import sql_texts
 
-__all__ = ["ELIGIBLE_READERS", "check_prompt_builder", "check_prompt_rights", "check_system_prompt"]
+__all__ = [
+    "ELIGIBLE_READERS",
+    "check_evaluation_entry",
+    "check_prompt_builder",
+    "check_prompt_rights",
+    "check_system_prompt",
+]
 
 CLIENT = "es/llm/client.py"
+EVALUATION = "es/llm/evaluation.py"
 BUILDER = "es/llm/builder.py"
 SYSTEM_PROMPT = "es/llm/system_prompt.py"
 PROMPTS = "es/llm/prompts"
@@ -38,7 +48,7 @@ ELIGIBLE_READERS = {
     "eval/es_eval/searcheval.py": "evaluation packets under Part 02 §2.10's input rule; it calls no Claude client",
 }
 _SDK_BUILDERS = frozenset({"claude_sdk", "sdk_over"})
-_HOLDS_SDK = (CLIENT, "es/api/services.py")
+_HOLDS_SDK = (CLIENT, EVALUATION, "es/api/services.py")
 _SDK_CALLS = frozenset({"create", "stream", "count_tokens", "parse", "batches", "tool_runner", "thread"})
 _CLIENT_MODULES = ("anthropic", "es.llm.client")
 _ARTICLE_TEXT = re.compile(r"\b(llm_eligible_documents|document_texts)\b", re.I)
@@ -98,10 +108,25 @@ def check_prompt_rights(root: Path) -> list[Violation]:
                 and node.attr in _SDK_CALLS
                 and isinstance(node.value, ast.Attribute)
                 and node.value.attr == "messages"
+                and (rel, node.attr) != (EVALUATION, "batches")
             ):
                 found.append(
                     Violation(rel, node.lineno, "prompt-rights", f"messages.{node.attr}: only {CLIENT} calls the SDK")
                 )
+    return found
+
+
+def check_evaluation_entry(root: Path) -> list[Violation]:
+    found: list[Violation] = []
+    for _path, rel, tree in _trees(root):
+        if rel.startswith("eval/"):
+            continue
+        lines = {line for line, module in imported_modules(tree) if _matches(module, ("es.llm.evaluation",))}
+        for node in nodes(tree):  # a relative import, which imported_modules leaves out
+            if isinstance(node, ast.ImportFrom) and node.level:
+                names = {(node.module or "").rpartition(".")[2], *(a.name for a in node.names)}
+                lines |= {node.lineno} if "evaluation" in names else set()
+        found += [Violation(rel, n, "evaluation-entry", "only eval/ imports es.llm.evaluation") for n in sorted(lines)]
     return found
 
 

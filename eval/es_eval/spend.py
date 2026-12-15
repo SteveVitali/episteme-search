@@ -219,17 +219,20 @@ class SpendLedger:
         input_tokens: int,
         output_tokens: int,
         batch: bool = False,
+        usd: Decimal | None = None,
     ) -> LedgerRow:
         """Append the row of one paid call. The call is already paid for, so the row is always written: it is priced
         at the returned model's list price, or, when the vendor returned a name the record has no price for (a dated
         snapshot name, say), at the requested model's, and ``priced_as`` says which. ``authorize`` priced the
-        requested model before the call, so a priced row always exists."""
+        requested model before the call, so a priced row always exists. ``usd`` is the cost where the tokens
+        alone do not give it: a Claude call's, whose cached input has its own prices (``es_eval.answerrun``)."""
         if line not in LINE_IDS:
             raise ValueError(f"budget line {line!r} is not one of §10.14's lines")
         if not run_id or not prompt_version:
             raise ValueError("a ledger row names its run and its prompt version")
         priced_as = model_returned if (provider, model_returned) in prices else model_requested
-        usd = call_usd(prices, provider, priced_as, input_tokens, output_tokens, batch=batch)
+        if usd is None:
+            usd = call_usd(prices, provider, priced_as, input_tokens, output_tokens, batch=batch)
         row = LedgerRow(
             run_id, line, provider, model_requested, model_returned, prompt_version, input_tokens, output_tokens,
             batch, str(usd), clock.now().isoformat().replace("+00:00", "Z"), priced_as,

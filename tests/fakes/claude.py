@@ -1,7 +1,7 @@
 """FakeClaude (spec §11.4.5, Part 06 §6.13; REQ-E1-06): the Messages API behind the real SDK.
 
 The fake is the transport under the pinned client, so a test runs the product's own request building, the SDK's parsing
-and error classes, and the host pin; only the wire is replaced. It answers two paths:
+and error classes, and the host pin; only the wire is replaced. It answers these paths:
 
 - ``POST /v1/messages/count_tokens``: **exact**, by one fixed rule (``count``): the system prompt's measured ``S`` plus
   one token per word or punctuation mark of the user turn. The usage the default reply reports is the same count, so a
@@ -10,6 +10,10 @@ and error classes, and the host pin; only the wire is replaced. It answers two p
   ``recorded`` replays a file of ``tests/fixtures/claude/``, ``failure`` answers an HTTP error as the API words it,
   ``broken`` ends a stream after some of its events, ``paced`` sends events with waits between them, and ``in_pieces``
   cuts a reply's bytes anywhere, as a network does. ``closed`` holds when each stream that did not end was closed.
+
+- ``/v1/messages/batches`` (M3.8): ``POST`` takes a Batch, or answers the next of ``batch_replies``; ``GET`` says
+  ``in_progress`` ``polls`` times and then ``ended``; its results hold ``batched(params)`` for each request, a message
+  by default (``batch_message``) and None for a request the vendor says nothing about; ``DELETE`` forgets it.
 
 Every request is recorded before it is answered (``tests/fakes/recording.py``): ``bodies(path)`` are the request
 snapshots, and the canary scan reads all of it. ``before_call`` runs first on each request (``tests/support/xact.py``).
@@ -37,11 +41,13 @@ from es.vendors.pinned import pinned_async_client_v2
 from tests.fakes.recording import Recording
 
 __all__ = [
+    "BATCHES",
     "COUNT",
     "FIXTURES",
     "MESSAGES",
     "FakeClaude",
     "Reply",
+    "batch_message",
     "broken",
     "failure",
     "in_pieces",
@@ -53,6 +59,7 @@ __all__ = [
 
 MESSAGES = "/v1/messages"
 COUNT = "/v1/messages/count_tokens"
+BATCHES = "/v1/messages/batches"
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "claude"
 REQUEST_ID = "req_fake0000000000000001"
 USAGE_LIMIT_MESSAGE = (
@@ -147,6 +154,15 @@ def failure(
     return Reply(body.encode(), status, {"content-type": "application/json", **headers})
 
 
+def batch_message(text: str = "Synthetic line. [D1]", **changes: Any) -> dict[str, Any]:
+    """A succeeded Batch result whose message is ``message(text, **changes)``'s, whole."""
+    events = message(text, **changes)
+    start, last = events[0]["message"], events[-2]
+    content = [{"type": "thinking", "thinking": "", "signature": "c3ludGhldGlj"}, {"type": "text", "text": text}]
+    return {"type": "succeeded", "message": {**start, **last["delta"], "content": content,
+                                             "usage": {**start["usage"], **last["usage"]}}}  # fmt: skip
+
+
 class _Body(httpx2.AsyncByteStream):
     def __init__(self, reply: Reply, closed: list[float]) -> None:
         self._reply = reply
@@ -178,6 +194,10 @@ class FakeClaude(Recording):
     count_replies: list[Reply] = field(default_factory=list)  # for count_tokens, before the exact rule answers
     before_call: Callable[[], None] | None = None
     respond: Callable[[Mapping[str, Any]], Reply] | None = None  # a reply made from the request, when none is queued
+    batched: Callable[[Mapping[str, Any]], Mapping[str, Any] | None] | None = None
+    batch_replies: list[Reply] = field(default_factory=list)  # for the POST of a Batch, in order
+    polls: int = 0
+    batches: dict[str, list[dict[str, Any]]] = field(default_factory=dict)  # those not deleted, by id
     closed: list[float] = field(default_factory=list)  # ``time.monotonic`` at each close of a stream not at its end
 
     def sdk(self) -> AsyncAnthropic:
@@ -196,7 +216,7 @@ class FakeClaude(Recording):
     async def _answer(self, request: httpx2.Request) -> httpx2.Response:
         if self.before_call is not None:
             self.before_call()
-        path, body = request.url.path, json.loads(request.content)
+        path, body = request.url.path, json.loads(request.content or b"null")
         self.record(path, host=request.url.host, body=body, beta=request.headers.get("anthropic-beta"))
         if path == COUNT:
             counted = Reply(json.dumps({"input_tokens": self.count(body)}).encode())
@@ -207,6 +227,8 @@ class FakeClaude(Recording):
             said = "Synthetic line." if "Task: SUMMARY" in body["messages"][0]["content"] else "Synthetic line. [D1]"
             made = self.respond(body) if self.respond is not None else stream(message(said, usage=usage))
             reply = self.replies.pop(0) if self.replies else made
+        elif path.startswith(BATCHES):
+            reply = self._batch(request.method, path.removeprefix(BATCHES).strip("/"), body)
         else:
             raise AssertionError(f"FakeClaude has no {path}")
         if reply.hold is not None:
@@ -215,3 +237,36 @@ class FakeClaude(Recording):
             raise reply.error
         headers = {"content-type": "application/json", "request-id": REQUEST_ID, **reply.headers}
         return httpx2.Response(reply.status, headers=headers, stream=_Body(reply, self.closed))
+
+    def _batch(self, method: str, rest: str, body: Any) -> Reply:
+        if method == "POST":
+            if self.batch_replies:
+                return self.batch_replies.pop(0)
+            rest = f"msgbatch_fake{len(self.batches) + 1:02d}"
+            self.batches[rest] = body["requests"]
+        batch_id, _, part = rest.partition("/")
+        requests = self.batches[batch_id]
+        if method == "DELETE":
+            del self.batches[batch_id]
+            return Reply(json.dumps({"id": batch_id, "type": "message_batch_deleted"}).encode())
+        if part == "results":
+            results = [(r["custom_id"], self._result(r["params"])) for r in requests]
+            lines = [json.dumps({"custom_id": i, "result": made}) for i, made in results if made is not None]
+            return Reply("\n".join(lines).encode(), headers={"content-type": "application/x-jsonl"})
+        waiting = method == "POST" or self.polls > 0
+        self.polls -= method == "GET" and self.polls > 0
+        counts = dict.fromkeys(("canceled", "errored", "expired", "processing", "succeeded"), 0)
+        state = {
+            "id": batch_id, "type": "message_batch", "processing_status": "in_progress" if waiting else "ended",
+            "request_counts": counts, "created_at": "2026-12-15T00:00:00Z", "expires_at": "2026-12-16T00:00:00Z",
+            "ended_at": None, "archived_at": None, "cancel_initiated_at": None,
+            "results_url": None if waiting else f"https://api.anthropic.com{BATCHES}/{batch_id}/results",
+        }  # fmt: skip
+        return Reply(json.dumps(state).encode())
+
+    def _result(self, params: Mapping[str, Any]) -> Mapping[str, Any] | None:
+        if self.batched is not None:
+            return self.batched(params)
+        rest = self.count(params) - system_prompt().tokens
+        said = "Synthetic line." if "Task: SUMMARY" in params["messages"][0]["content"] else "Synthetic line. [D1]"
+        return batch_message(said, usage={"input_tokens": rest, "cache_read_input_tokens": system_prompt().tokens})

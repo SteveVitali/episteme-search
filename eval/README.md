@@ -54,4 +54,29 @@ with FakeVoyage in strict replay, runs two passes and compares them with `baseli
 blocked. A deliberate ranking change rewrites both in its own pull request:
 `make eval-replay-measure ARGS="--write-baseline --reason '<why>, see eval/reports/<snapshot report>'"`.
 
+The same step replays the recorded Asks (`es_eval.askreplay`; M3.8, ADR-054). Each reply in `eval/fixtures/ci/asks.jsonl`
+goes through the current gate, and the verdicts must equal `ask_verdicts.json`. That file also holds k, the gate rules
+version and the cue list's hash, so a change of any of them fails until the file is rewritten in the same pull request:
+`make eval-replay-measure ARGS="--write-verdicts --reason '<why>'"`. M3.9 records the replies, at most 30. Until then only
+the rules are compared. A reply that copies a passage is never recorded.
+
+## The answer side (M3.8)
+
+| module | what it does |
+|---|---|
+| `answerrun` | `run.json`; the estimate and the cut order; the one way to Claude; product turns, streamed or by Batch; ledger rows |
+| `answerchecks` | checks 1, 2, 4 and 6 on every unit, each beside a second implementation; the name check; the counted measures |
+| `labels` | blind requests to Sol and Astra; competence; agreement; the settlement screen; the consensus |
+| `judgecal` | the perturbations; the judge's calibration |
+| `flags` | the confirmed-flag estimator, the gates that read it, the table the operator signs from |
+| `answerreport` | the report's schema and its scan for article text; the one writer of a report |
+
+Claude is reached only through `es.llm.evaluation`, which no module outside `eval/` may import (lint row
+`evaluation-entry`). `answerrun.connect` checks, in this order, that the database is an evaluation database, that the run
+fits the stop rule, and that the evaluation key is there. Every call is reserved in that database's budget rows.
+
+Answers, label packets and settlements hold article text or stand beside it. They stay outside git, and the tools refuse a
+directory inside a working tree. The operator settles disagreements with `make es-eval ARGS="settle --dir <directory>"`: one
+key an item, and a stopped sitting goes on where it ended.
+
 Run the commands with `make es-eval ARGS="…"`.
