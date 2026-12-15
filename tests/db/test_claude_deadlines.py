@@ -53,10 +53,10 @@ async def call(
         await seed_budgets(db.dsn)
     claude = open_claude(db.dsn, fake)
     try:
-        async with await open_call(
-            claude, fitted(), context(unit=unit), limits, time.monotonic() + limits.whole_s
-        ) as opened:
-            return [event.type async for event in opened]
+        async with asyncio.timeout(30):
+            until = time.monotonic() + limits.whole_s
+            async with await open_call(claude, fitted(), context(unit=unit), limits, until) as opened:
+                return [event.type async for event in opened]
     finally:
         await claude.aclose()
 

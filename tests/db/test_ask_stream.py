@@ -362,6 +362,25 @@ def test_a_retrieval_past_the_deadline_is_a_503_in_both_forms(world: AskWorld, m
     assert time.monotonic() - begun < 2.5 and settled_as(world) == REFUNDED and world.claude.calls == []
 
 
+def test_the_deadline_runs_from_receipt(world: AskWorld, monkeypatch: pytest.MonkeyPatch) -> None:
+    """§9.5: what the request waited before its turn began is part of the 90 s, for the turn and for its stream."""
+    take = Leases.of_account
+
+    async def slow(*args: Any) -> Any:
+        await asyncio.sleep(1.2)
+        return await take(*args)
+
+    async def stalls(*_: Any) -> Any:
+        await asyncio.sleep(NEVER)
+
+    monkeypatch.setattr(Leases, "of_account", slow)
+    monkeypatch.setattr(ask_module, "_retrieve", stalls)
+    world.limit(ask_deadline_s=2.4, margin_s=0.6)
+    seen = run(world.stream())
+    assert seen.names == ["turn", "error"] and 1.7 < seen.at("error") < 2.4
+    assert 2.3 < run(world.stream(stop_reading_at=0)).returned_at < 3.3
+
+
 # ---- a database that stops answering ---------------------------------------------------------------------------------
 
 
@@ -554,8 +573,42 @@ def test_a_connection_that_fails_in_a_send_is_a_client_that_left(world: AskWorld
         if len(seen.sent) == 2:
             raise OSError("synthetic")
 
-    seen = run(world.stream(headers=KEY, before_send=fails, stop_reading_at=None, leave=None))
+    seen = run(world.stream(headers=KEY, before_send=fails))
     assert not seen.complete and settled_as(world) == CALLED and records(world) == []
+
+
+def test_a_connection_that_fails_before_the_turn_begins_leaves_nothing_held(world: AskWorld) -> None:
+    """The stream is closed although nothing of it ran: its lease and claim are free, and nothing was asked."""
+
+    def fails(_: Streamed) -> None:
+        raise OSError("synthetic")
+
+    seen = run(world.stream(headers=KEY, before_send=fails))
+    assert seen.sent == [] and settled_as(world) == REFUNDED and records(world) == [] and world.embed.calls == []
+
+
+def test_a_close_goes_on_although_its_request_is_cancelled(world: AskWorld, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The client left, and the server stops while the stream is closing: it still settles, as the client's doing."""
+    release, closing = Claim.release, asyncio.Event()
+
+    async def slow(claim: Claim) -> None:
+        closing.set()
+        await asyncio.sleep(0.2)
+        await release(claim)
+
+    monkeypatch.setattr(Claim, "release", slow)
+    world.claude.replies.append(pacing(f"{FIRST} [D1]\n", NEVER, SECOND))
+
+    async def body() -> None:
+        task = asyncio.create_task(world.stream(headers=KEY, leave_when=lambda seen: "sentence" in seen.names))
+        await asyncio.wait_for(closing.wait(), 20)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        await world.app.state.es.services.aclose()
+
+    run(body())
+    assert settled_as(world) == CALLED and records(world) == []
 
 
 def test_a_client_gone_before_the_first_event_leaves_nothing_behind(world: AskWorld) -> None:

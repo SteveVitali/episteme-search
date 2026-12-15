@@ -12,7 +12,8 @@ An RFC 9651 List: one Token per quota, each with the Integer parameters ``limit`
 
 The header is present on every response whose request reached step 9 (served, refused at step 9 or later, or failed
 later): that is every metered response, 429s included. An SSE response reflects the state when the stream opened:
-``snapshot_at_stream_open`` (M3.6 calls it just before it starts the stream) freezes the value the middleware sends.
+``snapshot_at_stream_open``, which ``es.api.app`` calls just before a stream starts, freezes the value the middleware
+sends.
 """
 
 from __future__ import annotations
@@ -65,7 +66,7 @@ def episteme_quota(ctx: AdmissionContext) -> str | None:
 
 def snapshot_at_stream_open(ctx: AdmissionContext) -> str | None:
     """Freeze the header at a stream's open (§1.13.3): a charge taken later in the turn does not change what was
-    sent. M3.6 calls it before it starts an SSE response."""
+    sent. ``es.api.app`` calls it before it starts a stream."""
     value = episteme_quota(ctx)
     if value is not None:
         ctx.extras[QUOTA_AT_OPEN] = value

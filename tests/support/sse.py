@@ -77,9 +77,9 @@ async def post_stream(
     leave_when: Callable[[Streamed], bool] | None = None, leave: asyncio.Event | None = None,
     stop_reading_at: int | None = None, before_send: Callable[[Streamed], None] | None = None,
 ) -> Streamed:  # fmt: skip
-    """POST ``body`` with ``Accept: text/event-stream``. The client leaves once ``leave_when`` holds after a send, or
-    when ``leave`` is set; from chunk ``stop_reading_at`` on it reads nothing, so a send never returns. The application
-    has ``_GIVE_UP_S`` to be done."""
+    """POST ``body`` with ``Accept: text/event-stream``. ``before_send`` runs before each send, the headers' included.
+    The client leaves once ``leave_when`` holds after a send, or when ``leave`` is set; from chunk ``stop_reading_at``
+    on it reads nothing, so a send never returns. The application has ``_GIVE_UP_S`` to be done."""
     seen, gone, raw = Streamed(), leave or asyncio.Event(), json.dumps(body).encode()
     asked = False
 
@@ -95,6 +95,8 @@ async def post_stream(
         if message["type"] == "http.response.start":
             seen.status = message["status"]
             seen.headers = {k.decode(): v.decode() for k, v in message["headers"]}
+            if before_send is not None:
+                before_send(seen)
             return
         if stop_reading_at is not None and len(seen.sent) >= stop_reading_at:
             await asyncio.Event().wait()
