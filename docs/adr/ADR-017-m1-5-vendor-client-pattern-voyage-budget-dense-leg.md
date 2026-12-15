@@ -134,3 +134,5 @@ The spec leaves some points open, or does not say how they are reached:
 - The queue's purge window changes from 7 days.
 
 Superseded in part by ADR-031 (2026-12-09)
+
+Superseded by ADR-048 (2026-12-15) in part, M3.4a: decision 6, "The sweep" (a document ages by its newest `embed` job, and a document that needs a vector behind a finished job gets a new one), and the Consequence that a document whose `embed` job died is not embedded again.

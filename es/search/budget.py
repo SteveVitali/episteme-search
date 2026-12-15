@@ -307,8 +307,12 @@ class VoyageBudget:
             return 0
         return min(row.left for name, row in self.rows.items() if not (exempt_day and name == "voyage_day"))
 
-    def allows(self, stage: Stage, *, estimated_cost: int = 0, backfill_open: bool = False) -> bool:
-        """§5.11.1's order. A closed line refuses every stage, a fully free document batch included."""
+    def allows(
+        self, stage: Stage, *, estimated_cost: int = 0, backfill_open: bool = False, counted: bool = True
+    ) -> bool:
+        """§5.11.1's order. A closed line refuses every stage, a fully free document batch included. ``counted=False``
+        asks the same question without counting a refusal: ``embed_stall`` asks it every 15 minutes before it enqueues,
+        and no stage was refused (ADR-048)."""
         if self.line_closed:
             allowed = False
         elif stage is Stage.RERANK:
@@ -317,7 +321,7 @@ class VoyageBudget:
             allowed = self.room() >= QUERY_EMBEDDING_FLOOR
         else:
             allowed = self.room(exempt_day=backfill_open) >= estimated_cost
-        if not allowed:
+        if counted and not allowed:
             METRICS.add(REFUSED_METRIC)
         return allowed
 

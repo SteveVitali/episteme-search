@@ -138,7 +138,8 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 34 | `34_M3.2__usage-endpoint-quota-headers-idempotency.md` | M3 | ticket | §11.2 M3.2: EP-15, quota headers, idempotency (d ⊕ M3.1) | — |
 | 35 | `35_M3.3__llm-module-reserve-and-settle.md` | M3 | ticket | §11.2 M3.3: LLM module, prices, reserve and settle, pinned clients (d) | — |
 | 36 | `36_M3.4__llm-budgets-pacing-shutoff.md` | M3 | ticket | §11.2 M3.4: LLM budgets, pacing, shut-off (d ⊕ M3.3) | — |
-| 36a | `36a_M3.4a__re-enqueue-dead-embed-backlog.md` | M3 | ticket | run-time insert (operator decision 2026-12-14T16:53:10Z, Q3; D-M1.5-1): `embed_stall` gives a new `embed` job to a document that needs a vector whose `embed` job is `dead` (or purged after dying), in §4.12's batches, only when the embed slot's own budget and opt-out check would admit; the late vector bumps `ingest_seq` (d) | closes D-M1.5-1 (its closing seam: GATE-G2) |
+| 36a | `36a_M3.4a__re-enqueue-dead-embed-backlog.md` | M3 | ticket | run-time insert (operator decision 2026-12-14T16:53:10Z, Q3; D-M1.5-1): `embed_stall` gives a new `embed` job to a document that needs a vector whose newest `embed` job is `dead`, `succeeded`, `failed` for at least an hour, or purged, never `cancelled` (amended 2026-12-15T07:30:03Z), in §4.12's batches, only when the embed slot's own budget and opt-out check would admit; the late vector bumps `ingest_seq` (d) | closes D-M1.5-1 (its closing seam: GATE-G2) |
+| 36b | `36b_M3.4b__resume-interrupted-archive-reads.md` | M3 | ticket | run-time insert (operator decision 2026-12-15T07:42:24Z, GATE-G1 / D-M1.4-1): the CC-NEWS reader resumes a ranged read that breaks inside the body: one sequential ranged GET for the missing bytes, pinned by `If-Range`, through the host's bucket, within one count of §4.3's 8 tries a read; a changed object is `object_changed`, spent tries are `ReadInterruptedError` as before (d) | live read on `main` after landing: the first green `nightly` closes D-M1.4-1 (GATE-G1) |
 | 37 | `37_M3.5__ask-json.md` | M3 | ticket | §11.2 M3.5: Ask (JSON): pack, abstain, protocol, citations, gate, refusals, injection (d) | Gate status: HUMAN-H21 (cue-list port; Q-102) |
 | 38 | `38_M3.6__ask-streaming-deadlines.md` | M3 | ticket | §11.2 M3.6: Ask streaming, deadlines, leases, disconnect (d) | — |
 | 39 | `39_M3.7__summaries-and-policy-configuration.md` | M3 | ticket | §11.2 M3.7: Summaries and the versioned policy configuration (d) | — |
@@ -1797,3 +1798,82 @@ Each is also recorded in the named contract, which stops and asks rather than gu
     2026-12-04;
   - a landing after the horizon, and AC-8's proxy when nothing is superseded, are covered;
   - the trust-boundary limit of a same-repository pull request is stated.
+- 2026-12-15 · Round 1 · amend `36a_M3.4a__re-enqueue-dead-embed-backlog.md` (M3.4a; id, sequence, file and branch
+  unchanged) in place, before any code: the first run stopped on the contract's own stop-and-ask, so no executed
+  contract is rewritten. On the operator's decision, ledger GATE DECISIONS 2026-12-15T07:30:03Z (M3.4a, "contract
+  stop-and-ask"): "Yes, except cancelled (Recommended)". Authored by `decompose-spec mode=extend` scoped to this one
+  contract (Phase 3 contract, Phase 4 fresh-context review). The reason: real paths leave a document that needs a
+  vector behind a `failed`, `succeeded` or `cancelled` job (`docs/build/runs/M3.4a.md`). What changed:
+  - deliverable 1: the newest surviving holder's state decides. `dead` and `succeeded` are replaced at the next
+    sweep, `failed` once at least one hour has passed since it failed, `cancelled` never; a purged holder as before.
+    The stop-and-ask on these states is retired;
+  - deliverable 4: the documents left behind a `cancelled` job are counted and logged at each sweep;
+  - deliverable 5: the ADR also records the rule per state, the refused-key loop (about one refused call an hour a
+    batch) and the lexical-only consequence below;
+  - AC-7 to AC-10 (new): one for `succeeded`, `failed` and `cancelled` each, and one that `dead` and purged are
+    unchanged;
+  - size: 1,050 lines, ≈ 55k of 90k; not split.
+
+  Unchanged: the budget and opt-out precheck, the M3.4 settings it reads, the age rule (deliverable 1a), the
+  idempotence rule, and D-M1.5-1's how-to-verify. The wider scope closes D-M1.5-1 as before (closing seam GATE-G2).
+
+  **For the operator, not decided here.** Each new job restarts the 6-hour age (deliverable 1a, kept as the brief
+  asks). So while a Voyage outage or a refused key lasts, a `pending` document that keeps getting new jobs is not
+  published for keyword search, where today it is after 6 hours. M3.4a builds the rule as written and opens a
+  deferral row asking whether the age should run on across replacements (trigger GATE-G2, before anything is
+  deployed).
+
+  `nextTicket` stays M3.4a (it re-runs from the amended contract). M3.4a's RETURN PASS row is closed, and
+  `returnPass` reads HUMAN-H5, M1.10, GATE-G1. The chain row's scope is updated to match. Dispatch: headless,
+  Opus 5.5, 1M, effort high.
+
+  Phase-4 review (fresh-context subagent): 0 blockers, 6 should-fix and 3 nits, all applied:
+  - AC-3 and AC-10 except M1.9a's orphans, whose clause has no precheck;
+  - no second live job rests on the clause's own predicate and the ingest clock, since `enqueue_embed` checks only
+    the first document's key;
+  - the estimates add up across one sweep's batches, with a two-batch case in AC-5;
+  - the timing of a job's death in an outage is corrected to 1 to 1.5 hours or more;
+  - `FakeVoyage` gains a `VoyageError` fault;
+  - this line and the chain row were added;
+  - the `cancelled` set is explicit, the backfill consequence is stated, and the new deferral row says what it
+    withholds.
+- 2026-12-15 · Round 1 · insert `36b_M3.4b__resume-interrupted-archive-reads.md` (M3.4b, Sequence 36b of 86) after
+  M3.4a and before M3.5, on the operator's decision (ledger GATE DECISIONS 2026-12-15T07:42:24Z, GATE-G1 / D-M1.4-1:
+  "Insert a fix ticket next (Recommended)"). Authored by `decompose-spec mode=extend` scoped to this insert (Phase 3
+  contract, Phase 4 fresh-context review). The reason: two `nightly` runs on `main` (49463961954, 49488268838) failed
+  because the archive closed a connection inside a body and the reader threw away what it held (OPEN FINDINGS,
+  2026-12-15). Scope:
+  - a body that breaks is resumed by one ranged `GET` for the missing bytes, in single-record reads and in segments;
+  - the first answer's strong `ETag` and total length pin the object. A changed object is `ObjectChangedError`, and a
+    read that cannot be pinned is not resumed;
+  - 503s, timeouts and broken bodies of one read share one count of §4.3's 8 tries. Spent on a broken body, the read
+    raises `ReadInterruptedError` as before;
+  - the digest check, the 503 handling of an unbroken read, `eval-replay`, `nightly.yml` and the known-item test are
+    unchanged.
+
+  The spec reading it rests on (the ticket's ADR records it; no spec row changes): §4.4 rules out parallel ranges, and
+  §4.3 fixes the rate, one file stream in steady state and 8 tries. The broken response is closed before the rest is
+  asked for, so a resume is the same read continued, with one range in flight, and a broken body counts as a failed
+  try in §4.3's "Backoff" row.
+
+  **D-M1.4-1** stays OPEN and scoped to GATE-G1. The first green `nightly` on `main` after the PR lands closes it
+  (AC-9). The insert's brief allows the recorder one dispatch of `nightly` on `main` after landing for that read, under
+  the same decision; otherwise the schedule (04:23 UTC) serves. A red run is not dispatched again without the
+  operator's words.
+
+  Forks from the chain tip (M3.4a's branch once M3.4a closes); it depends on M3.4a for chain order only. Owns no
+  requirement id (REQ-C3-02 and REQ-C3-03 stay indexed to M0.5, REQ-C2-04 to M1.4). Size: 600 changed lines, working
+  set ≈ 40k of 90k; not split. No row moved, no file renamed; `nextTicket` (M3.4a), `lastCompleted` and `returnPass`
+  (HUMAN-H5, M1.10, GATE-G1) are unchanged. Dispatch: headless, Opus 5.5, 1M, effort high.
+
+  Phase-4 review (fresh-context subagent): 0 blockers, 7 should-fix and 6 nits, all applied:
+  - the body closes its last response on every exit, so a corrupt scan or the next segment never overlaps it;
+  - `resume_offset` after a spent segment is the last record the reader finished (warcio reads ahead), tested on a
+    fixture over 16 KiB;
+  - the converted M0.5 test states the drops that do spend 8 tries;
+  - a wrong continuation fails the digest check or the parser, and is never cached;
+  - the validator rule covers a continuation with no `ETag` or no numeric total, and a clamped range;
+  - the single dispatch cites the insert's brief, and D-M1.4-1's check is restated by note, since the first run it
+    names was red;
+  - fakes and the sleeper are named, the resume log line is tested, the wait in `fetch_missing` and the job's
+    15-minute limit are stated, and this line and the chain row were added.
