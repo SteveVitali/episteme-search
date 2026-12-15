@@ -509,13 +509,14 @@ def test_a_claim_skips_the_relied_on_job_until_commit_and_then_reads_the_changed
     assert "Harbor ferry timetable" in "\n".join(fake.embedded_texts)  # read after the commit
 
 
-# ---- ADR-031: the sweep's orphan clause (§3.5.1; not D-M1.5-1) ---------------------------------------------------
+# ---- ADR-031: the sweep's orphan clause (§3.5.1; not ADR-048's backlog clause) ----------------------------------
 
 
 def test_the_sweep_finds_documents_left_without_an_embedding(db: Database) -> None:
     """A ``pending`` document in no embed job (the defect's footprint) gets an ordinary embed job and then embeds;
     the clause leaves alone a document that does not need a vector, a failed one, a ``live`` one without a vector and
-    no job, and a ``pending`` one whose job is ``dead`` (D-M1.5-1's backlog, the operator's)."""
+    no job, and a ``pending`` one whose job is ``dead``. The last two are the backlog clause's (ADR-048), which
+    enqueues nothing here because the opt-out is unset during the sweeps (``tests/db/test_embed_backlog.py``)."""
     fake = FakeVoyage()
     with db.connect() as conn:
         (lexical,) = pending(conn, ["Lexical only"])
