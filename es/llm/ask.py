@@ -66,6 +66,7 @@ from es.obs.metrics import METRICS
 from es.search.ask import AskCandidates, Exclusion, all_listable, retrieve_for_ask
 from es.search.pipeline import SearchRequest
 from es.search.query_embedding import RetrievalUnavailableError
+from es.shell.closing import result_of
 
 __all__ = ["FIRST_SENTENCE_MS", "FIRST_SENTENCE_TURNS", "TEXT_TO_SENTENCE_MS", "AskTurn", "TurnEvents", "answer"]
 
@@ -254,7 +255,7 @@ async def answer(
     turn = svc.closing.start(work, shared=True)  # the response's check asks which display policy the turn read
     try:
         async with asyncio.timeout(max(0.0, ends_at - time.monotonic())):
-            return await asyncio.shield(turn)
+            return await result_of(turn)
     except TimeoutError:
         log.warning("ask turn %s: no outcome by the deadline", turn_id)
         await svc.closing.stop(turn, svc.limits.margin_s / 2)

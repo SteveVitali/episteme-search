@@ -15,7 +15,7 @@ from collections.abc import Coroutine, Iterator
 from contextlib import contextmanager
 from typing import Any
 
-__all__ = ["Closing"]
+__all__ = ["Closing", "result_of"]
 
 log = logging.getLogger(__name__)
 
@@ -38,7 +38,7 @@ class Closing:
         """``work``'s result. A caller cancelled meanwhile stops waiting; the work goes on."""
         task = self.start(work)
         try:
-            return await asyncio.shield(task)
+            return await result_of(task)
         except asyncio.CancelledError:
             task.add_done_callback(_unheard)
             raise
@@ -70,6 +70,14 @@ class Closing:
     async def drain(self) -> None:
         while self._open:
             await asyncio.wait(set(self._open))
+
+
+async def result_of[T](task: asyncio.Task[T]) -> T:
+    """``task``'s result. A caller cancelled meanwhile stops waiting, and the task goes on. ``asyncio.shield`` does that
+    too, but some releases of Python 3.14 then log the task's failure with its message, which can hold a caller's
+    text."""
+    await asyncio.wait({task})
+    return task.result()
 
 
 def _unheard(task: asyncio.Task[Any]) -> None:

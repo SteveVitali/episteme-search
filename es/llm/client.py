@@ -41,7 +41,7 @@ from es.llm.builder import ClaudeRequest, CountRequest, FittedRequest, TokenCoun
 from es.llm.rights import DocumentRight, PromptRights, attributed
 from es.llm.suspension import BudgetSuspension, LlmSuspension, refuse_if_suspended
 from es.search.budget import BudgetConfig, new_call_id
-from es.shell.closing import Closing
+from es.shell.closing import Closing, result_of
 from es.vendors.client import VendorSpec, vendor_key
 from es.vendors.pinned import HostNotPinnedError, HostPin, pinned_async_client_v2
 
@@ -303,7 +303,7 @@ class Claude:
         the write end and gives back what it took."""
         taking = self._closing.start(unit.take())
         try:
-            await asyncio.shield(taking)
+            await result_of(taking)
         except asyncio.CancelledError:
             await asyncio.wait({taking})
             if taking.exception() is None:
