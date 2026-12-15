@@ -44,8 +44,10 @@ from tests.support.canary_pages import canary_pages
 from tests.support.database import Database
 from tests.support.extract_faults import FAULTY
 from tests.support.fixture_server import FixtureServer
+from tests.support.idempotency import MONITORS, Scripted, idem_app, make_effects_table
 from tests.support.pipeline import run
 from tests.support.search import search_services
+from tests.support.shell import make_keys
 from tests.support.warcgen import canary
 
 PAGES = canary_pages()
@@ -53,6 +55,8 @@ QUERY = canary("QUERY", "canary-request")
 KEY_WORD = canary("KEY", "canary-request")
 KEY = f"esk_{(KEY_WORD + '0' * BODY_LENGTH)[:BODY_LENGTH]}{checksum((KEY_WORD + '0' * BODY_LENGTH)[:BODY_LENGTH])}"
 SECRET = canary("SECRET", "ip-key-file")
+TOKEN = canary("TOKEN", "canary-request")
+WEBHOOK_SECRET = canary("SECRET", "webhook-secret")
 
 TEST_CLIENT_LOGGER = "httpx2"
 
@@ -77,9 +81,15 @@ async def _tables_holding(dsn: str, word: str) -> set[str]:
         listed = await conn.execute("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
         tables = [r[0] for r in await listed.fetchall()]
         found = set()
+        # A row's text shows a bytea column as hex (idempotency_records.response, M3.2), so its UTF-8 hex is looked
+        # for too.
+        patterns = [f"%{word}%", f"%{word.encode().hex()}%"]
         for table in tables:
             row = await (
-                await conn.execute(f'SELECT count(*) FROM "{table}" t WHERE t::text LIKE %s', [f"%{word}%"])  # noqa: S608
+                await conn.execute(
+                    f'SELECT count(*) FROM "{table}" t WHERE t::text LIKE %s OR t::text LIKE %s',  # noqa: S608
+                    patterns,
+                )
             ).fetchone()
             if row and row[0]:
                 found.add(table)
@@ -199,6 +209,37 @@ def test_document_canaries_reach_only_their_allowed_stores(
     assert search_embed.saw(QUERY) and not search_embed.saw(KEY_WORD) and not search_rerank.saw(SECRET)
     for word in _words("TEASER_BODY"):
         assert not search_rerank.saw(word), word  # a teaser body is never stored, so never reranked
+
+
+def test_idempotency_records_hold_no_key_token_or_secret(db: Database, caplog: pytest.LogCaptureFixture) -> None:
+    """§11.5.2's ``KEY``, ``TOKEN`` and ``SECRET`` row over ``idempotency_records`` (REQ-F2-09; M3.2 AC8): a creating
+    request shaped as EP-08 (fixture-only) whose ``Idempotency-Key`` is a ``KEY`` canary, and another whose key is a
+    ``TOKEN`` canary (both stored only as the scope's hash), answered with a webhook ``SECRET`` canary; then a replay.
+    The secret reaches the one response
+    that reveals it (and the replay, re-derived), and none of the three reaches any table, the record's bytes included,
+    or any log line. The record exists, so the scan is live."""
+    caplog.set_level(logging.DEBUG)
+    _, [key] = make_keys(db, 3301)
+    make_effects_table(db)
+
+    async def rederive(body: dict[str, Any], version: int) -> str:
+        return WEBHOOK_SECRET
+
+    app = idem_app(db, Scripted(secret=WEBHOOK_SECRET, secret_version=1), rederive=rederive)
+    created = client(app, key=key).post(MONITORS, json={"name": "harbor"}, headers={"Idempotency-Key": KEY})
+    replay = client(app, key=key).post(MONITORS, json={"name": "harbor"}, headers={"Idempotency-Key": KEY})
+    other = client(app, key=key).post(MONITORS, json={"name": "ferry"}, headers={"Idempotency-Key": TOKEN})
+    assert other.status_code == 201
+    assert created.status_code == 201 and replay.headers["idempotent-replayed"] == "true"
+    assert created.json()["data"]["webhook_secret"] == WEBHOOK_SECRET == replay.json()["data"]["webhook_secret"]
+    for response in (created, replay):
+        assert WEBHOOK_SECRET not in " ".join(f"{k}: {v}" for k, v in response.headers.items())
+    assert "idempotency_records" in run(_tables_holding(db.dsn, "harbor"))  # the stored body names the monitor
+    product = [r for r in caplog.records if not r.name.startswith(TEST_CLIENT_LOGGER)]
+    logged = " ".join(f"{r.getMessage()} {r.exc_text or ''}" for r in product)
+    for word in (KEY, KEY_WORD, TOKEN, WEBHOOK_SECRET):
+        assert run(_tables_holding(db.dsn, word)) == set(), word
+        assert word not in logged, word
 
 
 def test_es_admin_writes_no_canary(

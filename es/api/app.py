@@ -37,7 +37,7 @@ from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel, ValidationError
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import Response, StreamingResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from es.api.envelope import envelope_violations
@@ -73,10 +73,13 @@ from es.shell.admission import (
 )
 from es.shell.auth import install_authentication
 from es.shell.client_ip import resolve_client
+from es.shell.idempotency import IDEMPOTENCY, REPLAYED_HEADER, Claim, IdempotencyStore, Replayed, StoredResponse
 from es.shell.keys import KeyStore, PgKeyStore
 from es.shell.leaks import LeakGuard, PgRevoker, Revoker
 from es.shell.limits import ApiRate, PerIpLayer, PerIpRefusal
-from es.shell.metering import METERING, QuotaMeter
+from es.shell.metering import METERING, Outcome, QuotaMeter, meter_state
+from es.shell.quota_header import HEADER as QUOTA_HEADER
+from es.shell.quota_header import episteme_quota
 
 __all__ = [
     "API_POOL_MAX",
@@ -163,6 +166,7 @@ class ApiState:
     services: ApiServices | None = None  # the database-backed endpoints' (EP-01, EP-07; es.api.services)
     brand: Brand = BRAND  # config/brand.toml: the problem-type base and the deprecation link
     metering: QuotaMeter | None = None  # steps 11 and 13 (M3.1; es.shell.metering)
+    idempotency: IdempotencyStore | None = None  # step 10 (M3.2; es.shell.idempotency)
 
 
 def _matcher(path: str) -> re.Pattern[str]:
@@ -278,9 +282,21 @@ def _render(state: ApiState, entry: EndpointEntry, payload: BaseModel) -> bytes:
 def _endpoint(state: ApiState, entry: EndpointEntry) -> Callable[[Request], Any]:
     async def endpoint(request: Request) -> Response:
         ctx: AdmissionContext = request.scope["state"]["es_ctx"]
-        await state.chain.run_after_transport(ctx)
+        try:
+            await state.chain.run_after_transport(ctx)
+        except Replayed as replay:  # step 10 found a completed record: nothing else runs (§1.8)
+            return await _replay(state, ctx, replay.stored)
+        claim = ctx.extras.get(IDEMPOTENCY)
+        if isinstance(claim, Claim):  # a creating route renders inside its transaction (Claim.complete_in)
+            claim.render = lambda payload: (entry.success_status, _render(state, entry, payload))
         payload = await entry.handler(ctx)
-        content = b"" if entry.response_model is None else _render(state, entry, payload)
+        if isinstance(claim, Claim) and claim.rendered is not None:
+            content = claim.rendered
+        else:
+            content = b"" if entry.response_model is None else _render(state, entry, payload)
+        if isinstance(claim, Claim) and not ctx.extras.get(DEFER_SETTLEMENT):  # a stream completes through its record
+            media = "application/json" if content else None
+            await claim.finish(entry.success_status, media, content, ctx.response_headers.get("Location"))
         if ctx.extras.get(DEFER_SETTLEMENT):  # a stream settles at its close, a disconnect included (§8.6)
 
             async def settle_at_close(status: int) -> None:
@@ -296,6 +312,34 @@ def _endpoint(state: ApiState, entry: EndpointEntry) -> Callable[[Request], Any]
 
     endpoint.__name__ = entry.operation_id
     return endpoint
+
+
+async def _replay(state: ApiState, ctx: AdmissionContext, stored: StoredResponse) -> Response:
+    """§1.8's replay: the stored status, Content-Type, Location and body (or SSE events, in order), with
+    ``Idempotent-Replayed: true``; the middleware adds the new request id and the current ``rate_minute``. It settles as
+    §8.6's replay (an ``unmetered`` event for a 2xx; no daily charge). A stored problem's ``request_id`` is re-stamped
+    with this response's id, which §1.4.3 makes the same 128 bits (ADR-045 §5)."""
+    metered = meter_state(ctx)
+    if metered is not None:
+        metered.select(Outcome.REPLAY)
+    await state.chain.settle(ctx, stored.status)
+    headers = {REPLAYED_HEADER: "true"}
+    if stored.location is not None:
+        headers["Location"] = stored.location
+    if stored.events is not None:
+        frames = stored.events
+
+        async def events() -> AsyncIterator[bytes]:
+            for frame in frames:
+                yield frame.encode()
+
+        return StreamingResponse(events(), stored.status, headers, media_type=stored.content_type)
+    body = stored.body or b""
+    if stored.content_type == PROBLEM_MEDIA_TYPE and body:
+        problem = json.loads(body)
+        problem["request_id"] = ctx.request_id
+        body = json.dumps(problem, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return Response(body, stored.status, headers, media_type=stored.content_type)
 
 
 def _problem_for_http_exception(request: Request, exc: Exception) -> Response:
@@ -477,13 +521,16 @@ class ApiMiddleware:
             problem, instance=ctx.path, request_id=ctx.request_id, api_version=version, brand=self.state.brand
         )
         content = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        claim = ctx.extras.get(IDEMPOTENCY)
+        if isinstance(claim, Claim):  # 400, 404 and 422 are stored; any other status releases the claim (§1.8)
+            await claim.finish(problem.status, PROBLEM_MEDIA_TYPE, content, None)
         raw = [(b"content-type", PROBLEM_MEDIA_TYPE.encode()), (b"content-length", str(len(content)).encode())]
         raw += [(k.lower().encode("latin-1"), v.encode("latin-1")) for k, v in problem.headers.items()]
         await send({"type": "http.response.start", "status": problem.status, "headers": raw})
         await send({"type": "http.response.body", "body": content})
 
     def _headers(self, ctx: AdmissionContext, status: int, raw: list[tuple[bytes, bytes]]) -> list[tuple[bytes, bytes]]:
-        ours = {b"episteme-request-id", b"episteme-api-version", b"cache-control", b"vary"}
+        ours = {b"episteme-request-id", b"episteme-api-version", b"cache-control", b"vary", b"episteme-quota"}
         kept = [(k, v) for k, v in raw if k.lower() not in ours and not k.lower().startswith(b"access-control-")]
         version = ctx.api_version or current_version(self.state.versions)
         success = 200 <= status < 300
@@ -501,6 +548,9 @@ class ApiMiddleware:
             added["Vary"] = "Episteme-Api-Version" if public else "Authorization"
         if ctx.api_version is not None:
             added.update(ctx.version_headers)
+        quota = episteme_quota(ctx)  # every response whose request reached step 9, 429s included (§1.13.3)
+        if quota is not None:
+            added[QUOTA_HEADER] = quota
         return kept + [(k.lower().encode("latin-1"), v.encode("latin-1")) for k, v in added.items()]
 
 
@@ -522,6 +572,7 @@ def create_app(
     services: ApiServices | None = None,
     brand: Brand = BRAND,
     metering: QuotaMeter | None = None,
+    idempotency: IdempotencyStore | None = None,
 ) -> FastAPI:
     """The application: one route per registry entry, the admission chain with steps 2 to 9 installed, and the
     registry check and the OpenAPI lint run once at start-up (an application that fails either does not start).
@@ -534,7 +585,8 @@ def create_app(
     EP-01 and EP-07); without them those endpoints answer 503 ``service-unavailable``. ``brand`` is
     ``config/brand.toml``'s public names: the title, the OpenAPI document's server URL, the problem-type base and
     the deprecation link. ``metering`` is steps 11 and 13 (daily quotas, refunds, the usage ledger, ``rerank_daily``;
-    ``es.shell.metering``); without it nothing is charged or recorded (an application without a database)."""
+    ``es.shell.metering``); without it nothing is charged or recorded (an application without a database).
+    ``idempotency`` is step 10 (``es.shell.idempotency``); without it ``Idempotency-Key`` is not honoured."""
     install_log_context()
     problems = registry_violations(registry)
     if problems:
@@ -548,7 +600,7 @@ def create_app(
         clock, versions, registry, chain, matchers=[(_matcher(e.path), e) for e in registry],
         mode=mode, edge=edge, ip_key=ip_key, keys=keys,
         per_ip=per_ip or PerIpLayer(edge.l1b, edge.l2, clock), leaks=LeakGuard(revoker),
-        response_checks=[display_check], services=services, brand=brand, metering=metering,
+        response_checks=[display_check], services=services, brand=brand, metering=metering, idempotency=idempotency,
     )  # fmt: skip
     chain.install(Step.TRANSPORT, transport_checks(state))
     chain.install(Step.TRANSPORT, state.leaks.detect, first=True)
@@ -559,6 +611,8 @@ def create_app(
     chain.install(Step.VALIDATION, validate(state))
     if api_rate is not None:
         chain.install(Step.API_RATE, api_rate)
+    if idempotency is not None:
+        chain.install(Step.IDEMPOTENCY, idempotency.step)
     if metering is not None:
         chain.install(Step.DAILY_QUOTA, metering.daily_quota)
         chain.install(Step.SETTLEMENT, metering.settle)
@@ -619,7 +673,8 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
     """The ``api`` service's application: settings from the environment, ``ip_key`` through the secret-file reader
     (refused at start-up when absent outside ``ES_MODE=test``), and the key store, the leak revoker and step 9's
     ``api_rate`` on a pool of at most ``API_POOL_MAX`` autocommit connections as ``es_api``, opened and closed with the
-    application, the search services and steps 11 and 13 (``es.shell.metering.QuotaMeter``) on the same pool."""
+    application, the search services, step 10 (``es.shell.idempotency.IdempotencyStore``) and steps 11 and 13
+    (``es.shell.metering.QuotaMeter``) on the same pool."""
     settings, files = start_inputs(settings, files)
     ip_key = files.require("es-app-keys.ip_key")
     pool: AsyncConnectionPool[Any] = AsyncConnectionPool(
@@ -643,4 +698,5 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
     return create_app(
         keys=PgKeyStore(pool), mode=settings.mode, ip_key=ip_key, revoker=PgRevoker(pool),
         api_rate=ApiRate(pool, ip_key), lifespan=lifespan, services=services, metering=QuotaMeter(pool.connection),
+        idempotency=IdempotencyStore(pool.connection),
     )  # fmt: skip

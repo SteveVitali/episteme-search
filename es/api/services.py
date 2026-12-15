@@ -4,7 +4,8 @@
 (the API's pool in production, ``es.search.pipeline.PoolConnections``), the search pipeline of M1.6a, the process's
 Voyage spend writer (step 11 of Part 05 §5.1.3), the frozen-set lifetime (Part 10 §10.5), the clock (I-12) and the
 current summary versions of the one validity read (``es.db.summaries``; None until M3.3 and M3.5 supply them, so no
-cached summary is shown before then, ADR-043 §2). An application built without them (one built only for its OpenAPI
+cached summary is shown before then, ADR-043 §2) and the LLM suspension provider EP-15 reads (``es.llm.suspension``;
+the default answers ``available`` until M3.4). An application built without them (one built only for its OpenAPI
 document, or a framework test) answers a database-backed endpoint with 503 ``service-unavailable``, never a response.
 
 ``production_services`` wires the API's pool to the real Voyage client behind the real-client rule, the opt-out gate
@@ -26,6 +27,7 @@ from es.api.problems import ProblemError
 from es.clock import SYSTEM_CLOCK, Clock
 from es.config.settings import Settings
 from es.db.summaries import SummaryVersions
+from es.llm.suspension import AlwaysAvailable, LlmSuspension
 from es.search.budget import SpendLedger, VoyageCall
 from es.search.frozen import set_lifetime
 from es.search.pipeline import Connections, PoolConnections, SearchPipeline
@@ -49,6 +51,7 @@ class ApiServices:
     lifetime: timedelta = field(default_factory=set_lifetime)
     clock: Clock = SYSTEM_CLOCK
     summary_versions: SummaryVersions | None = None
+    llm_suspension: LlmSuspension = field(default_factory=AlwaysAvailable)  # EP-15's llm_features (M3.4 implements)
 
     async def meter(self, calls: Sequence[VoyageCall]) -> None:
         """Step 11's Voyage leg: a metering failure is logged and never fails the search; a lost row closes the
