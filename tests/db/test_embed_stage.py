@@ -25,8 +25,8 @@ from es.ingest.embed import (
     EmbedStage,
     Pacer,
     VoyageBudgetRefusedError,
-    embed_stall,
     make_embed_handler,
+    make_embed_stall_handler,
 )
 from es.ingest.texts import DocumentText, embedding_input
 from es.ingest.tokenizer import voyage_tokenizer
@@ -333,10 +333,10 @@ def test_free_tokens_are_drawn_down_by_the_batchs_reported_usage(db: Database) -
 # ---- the 6-hour sweep (§3.5.1) ---------------------------------------------------------------------------------
 
 
-def sweep(db: Database) -> None:
+def sweep(db: Database, st: EmbedStage | None = None) -> None:
     async def body() -> None:
         async with job(as_worker(db.dsn), "embed_stall", f"embed_stall:{next(_KEYS)}") as ctx:
-            await embed_stall(ctx)
+            await make_embed_stall_handler(st or stage(FakeVoyage()))(ctx)
 
     run(body())
 

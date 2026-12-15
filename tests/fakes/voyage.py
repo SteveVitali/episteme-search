@@ -7,9 +7,9 @@
   ``unrecorded-call``. A rerank score is keyed ``sha256(model, query, document)`` in ``scores`` (``eval-replay``'s
   recordings, Part 10 §10.12); a pair with no recorded score fails ``unrecorded-call`` too. Every miss is also noted
   in ``misses``, because the search pipeline degrades on a vendor error instead of raising (§5.6.3).
-- **faults**: ``timeout``, ``429``, ``5xx`` and a batch answered ``400``, queued with ``fail_next`` and raised by the
-  next calls in order; ``fail_texts`` answers ``400`` to any batch holding one of its texts (the embed stage's bisection
-  finds the one document that fails alone).
+- **faults**: ``timeout``, ``429``, ``5xx``, ``refused`` (the key or account refused, which is permanent) and a batch
+  answered ``400``, queued with ``fail_next`` and raised by the next calls in order; ``fail_texts`` answers ``400`` to
+  any batch holding one of its texts (the embed stage's bisection finds the one document that fails alone).
 - **before_call**: a hook run at the start of every call, before it answers; ``tests/support/xact.py`` uses it to fail
   a test when a database transaction is open around a Voyage call (§5.1.3; M1.6a reuses it).
 
@@ -37,6 +37,7 @@ from es.vendors.voyage import (
     EmbedResult,
     RerankResult,
     VoyageBadRequestError,
+    VoyageError,
     VoyageMalformedAnswerError,
     VoyageRateLimitedError,
     VoyageServerError,
@@ -52,6 +53,7 @@ FAULTS = {
     "429": VoyageRateLimitedError,
     "5xx": VoyageServerError,
     "400": VoyageBadRequestError,
+    "refused": VoyageError,  # any other non-2xx answer (a refused key or account): permanent, the job is ``failed``
     "malformed": VoyageMalformedAnswerError,  # a 2xx that does not cover the inputs, usage unreadable
 }
 _WORD = re.compile(r"\w+")

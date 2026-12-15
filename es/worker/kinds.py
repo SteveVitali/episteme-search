@@ -148,8 +148,10 @@ def _register_production(registry: Registry) -> None:
     # call, so no client exists while the opt-out is unset; the real-client rule refuses one in test and drill modes.
     stage = embed.EmbedStage(lambda: voyage_client(Settings.from_env(), stage.gate))
     registry.add(JobKind("embed", "embed", embed.make_embed_handler(stage.client_factory, stage=stage)))
-    # Part 03 §3.5.1, §3.8.1: the 6-hour sweep, every 15 minutes (assumed).
-    registry.add(JobKind("embed_stall", "embed", embed.embed_stall, schedule=Schedule(timedelta(minutes=15))))
+    # Part 03 §3.5.1, §3.8.1: the 6-hour sweep, every 15 minutes (assumed), on the same stage: its precheck reads the
+    # budget, prices and ledger state the embed handler reads (ADR-048).
+    stall = embed.make_embed_stall_handler(stage)
+    registry.add(JobKind("embed_stall", "embed", stall, schedule=Schedule(timedelta(minutes=15))))
     # Part 06 §6.10, Part 05 §5.11, Part 10 §10.4: 00:00 UTC daily, Claude's rows and Voyage's; a cap change applies at
     # its first reader.
     registry.add(JobKind("budget_pacing", "maintenance", pacing.budget_pacing, schedule=Schedule(timedelta(days=1))))

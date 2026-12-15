@@ -115,3 +115,5 @@ ever counts an orphan in production (a second defect); D-M1.5-1's ruling names t
 grows past §3.8's revisit point (then index the payload lookup the orphan query makes).
 
 Superseded by ADR-033 (2026-12-09), in part: decision 5 (the query count), decision 6 (the orphan sources), decision 7 (a resumed repair)
+
+Superseded by ADR-048 (2026-12-15) in part, M3.4a: decision 6 (D-M1.5-1's backlog stays the operator's: the sweep now gives those documents a new `embed` job, behind the embed slot's own budget and opt-out check).

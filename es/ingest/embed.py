@@ -32,15 +32,19 @@ the digest SHA-256 of the five joined by line feeds. ``migrate_and_gate``'s seed
    ``code = binary_quantize(emb)``, and publication. A second run over the same documents finds none needing a vector
    and calls nothing.
 
-**``embed_stall``** (every 15 minutes, §3.8.1) is §3.5.1's 6-hour sweep: a ``pending`` document whose embed job was
-created more than 6 hours ago, or whose ``embed_failed_at`` is set, is published lexical-only (the clock,
-``ingest_seq``, ``indexed_at``, ``sync_search_rows``); a vector that arrives later bumps ``ingest_seq`` again. It also
-finds an **orphan** (ADR-031): a ``pending`` document that needs a vector (``rights_signals`` set, no
-``embed_failed_at``) and sits in no ``embed`` job's payload, in any state. The pre-ADR-031 ``enqueue_embed`` defect
-made them; a lifted suppression that restores a never-published document to ``pending`` after its job was purged makes
-one too. The sweep gives each an ordinary ``embed`` job through ``enqueue_embed`` (batches of 128), so its 6-hour age
-starts at that job's ``created_at``. It never publishes an orphan directly, and it leaves alone a document whose
-job is terminal or a ``live`` one without a vector (D-M1.5-1's backlog, the operator's).
+**``embed_stall``** (every 15 minutes, §3.8.1) is §3.5.1's 6-hour sweep. It runs three clauses in order:
+
+1. **Lexical-only.** A ``pending`` document whose newest ``embed`` job was created more than 6 hours ago, or whose
+   ``embed_failed_at`` is set, is published lexical-only (the clock, ``ingest_seq``, ``indexed_at``,
+   ``sync_search_rows``); a vector that arrives later bumps ``ingest_seq`` again.
+2. **Orphans** (ADR-031). A ``pending`` document that needs a vector and sits in no ``embed`` job's payload, in any
+   state, gets an ordinary ``embed`` job through ``enqueue_embed`` (batches of 128), so its 6-hour age starts at that
+   job's ``created_at``. The pre-ADR-031 ``enqueue_embed`` defect made them; a lifted suppression that restores a
+   never-published document to ``pending`` after its job was purged makes one too.
+3. **The backlog** (ADR-048; D-M1.5-1). A document that needs a vector, that no ``queued`` or ``running`` ``embed`` job
+   holds, and whose newest ``embed`` job ended ``dead``, ``succeeded`` or (at least an hour ago) ``failed``, or was
+   purged, gets a new ``embed`` job, one request's worth at a time, while the embed slot's own opt-out and budget check
+   would admit that request. A document behind a ``cancelled`` job is only counted: the cancel was the operator's act.
 """
 
 from __future__ import annotations
@@ -113,11 +117,11 @@ __all__ = [
     "VoyageBudgetRefusedError",
     "active_space",
     "backfill_open",
-    "embed_stall",
     "embedding_cut",
     "enqueue_orphans",
     "estimated_tokens",
     "make_embed_handler",
+    "make_embed_stall_handler",
     "seed_space_sync",
     "split_requests",
     "token_shares",
@@ -239,10 +243,17 @@ FAILED_METRIC = "embed_documents_failed"
 OPT_OUT_METRIC = "embed_opt_out_unset"
 SWEPT_METRIC = "embed_published_lexical_only"
 ORPHAN_METRIC = "embed_orphans_enqueued"
+BACKLOG_METRIC = "embed_backlog_enqueued"
+CANCELLED_METRIC = "embed_held_by_cancelled"
 METRICS.declare(FAILED_METRIC, "documents given embed_failed_at after a 400 bisection (Part 04 §4.12)")
 METRICS.declare(OPT_OUT_METRIC, "embed jobs that made no call because the training opt-out is unset (Part 02 §2.10)")
 METRICS.declare(SWEPT_METRIC, "pending documents published lexical-only by the 6-hour sweep (Part 03 §3.5.1)")
 METRICS.declare(ORPHAN_METRIC, "pending documents in no embed job, given one by the sweep (Part 03 §3.5.1; ADR-031)")
+METRICS.declare(BACKLOG_METRIC, "documents without a vector given a new embed job after a finished one (ADR-048)")
+METRICS.declare(
+    CANCELLED_METRIC,
+    "documents without a vector left behind a cancelled embed job, counted again at every sweep (ADR-048)",
+)
 
 
 class VoyageBudgetRefusedError(RetryableJobError):
@@ -518,10 +529,12 @@ async def _write(
 # ---- the 6-hour sweep (§3.5.1) ------------------------------------------------------------------------------
 
 STALL_AFTER = "6 hours"  # assumed (§3.5.1)
+# "The ``embed`` job that holds the document" is its newest one (ADR-048), so a replaced job's age does not count.
 _STALE = """
 WITH held AS (
-  SELECT DISTINCT (jsonb_array_elements_text(payload -> 'document_ids'))::uuid AS document_id
-    FROM jobs WHERE kind = 'embed' AND created_at < now() - interval '6 hours')
+  SELECT i.id::uuid AS document_id
+    FROM jobs j CROSS JOIN LATERAL jsonb_array_elements_text(j.payload -> 'document_ids') AS i (id)
+   WHERE j.kind = 'embed' GROUP BY 1 HAVING max(j.created_at) < now() - interval '6 hours')
 SELECT d.document_id FROM documents d
  WHERE d.status = 'pending' AND d.rights_signals IS NOT NULL
    AND (d.embed_failed_at IS NOT NULL OR d.document_id IN (SELECT document_id FROM held))
@@ -586,21 +599,152 @@ async def enqueue_orphans(conn: AsyncConn, *, priority: int = 100) -> tuple[int,
             return placed, keys
 
 
-async def embed_stall(ctx: JobContext) -> None:
-    """Publish lexical-only every ``pending`` document past the sweep's age, ``SWEEP_BATCH`` per transaction; then give
-    every orphan an ``embed`` job (counted and warned, never published here)."""
-    while True:
+# The backlog (ADR-048): a document that needs a vector and that no live ``embed`` job holds, with the state of the
+# newest job that does (``created_at``, then ``job_id``; NULL when none is left). ``needing`` is §4.12's "Needs a
+# vector" in two branches, so each can read its partial index (``documents_pending``, ``search_docs_unembedded``).
+def _unheld(jobs: str = "", documents: str = "") -> str:
+    """The read's common part; ``jobs`` and ``documents`` are constant predicates that narrow it to one batch."""
+    return f"""
+WITH holders AS (
+  SELECT j.job_id, j.state, j.created_at, j.finished_at, i.id::uuid AS document_id
+    FROM jobs j CROSS JOIN LATERAL jsonb_array_elements_text(j.payload -> 'document_ids') AS i (id)
+   WHERE j.kind = 'embed' {jobs}),
+newest AS (
+  SELECT DISTINCT ON (document_id) document_id, state, finished_at,
+         bool_or(state IN ('queued', 'running')) OVER (PARTITION BY document_id) AS held
+    FROM holders ORDER BY document_id, created_at DESC, job_id DESC),
+needing AS (
+  SELECT d.document_id, d.first_seen_at FROM documents d JOIN search_docs s USING (document_id)
+   WHERE d.status = 'pending' AND d.embed_failed_at IS NULL AND d.rights_signals IS NOT NULL {documents}
+  UNION ALL
+  SELECT d.document_id, d.first_seen_at FROM search_docs s JOIN documents d USING (document_id)
+   WHERE s.space_id IS NULL AND d.status = 'live' AND d.embed_failed_at IS NULL AND d.rights_signals IS NOT NULL
+         {documents}),
+unheld AS (
+  SELECT n.document_id, n.first_seen_at, h.state, h.finished_at
+    FROM needing n LEFT JOIN newest h USING (document_id) WHERE h.held IS NOT TRUE)
+"""  # noqa: S608 -- constants; every value is a bound parameter
+
+
+# Which of them get a new job (GATE DECISIONS 2026-12-15T07:30:03Z). The hour keeps a refused key or account from being
+# called again every 15 minutes.
+_REPLACED = """
+SELECT document_id FROM unheld
+ WHERE state IS NULL OR state IN ('dead', 'succeeded')
+    OR (state = 'failed' AND finished_at <= now() - interval '1 hour')
+ ORDER BY first_seen_at, document_id
+"""
+_BACKLOG = _unheld() + _REPLACED
+# The same question about one batch: only the jobs that list one of its documents are expanded.
+_STILL_UNHELD = (
+    _unheld("AND j.payload -> 'document_ids' ?| %(texts)s::text[]", "AND d.document_id = ANY (%(ids)s::uuid[])")
+    + _REPLACED
+)
+_CANCELLED = f"{_unheld()} SELECT count(*) FROM unheld WHERE state = 'cancelled'"  # noqa: S608 -- a constant
+
+
+@dataclass(frozen=True)
+class _Admitted:
+    """The request the stage would build first from a chunk of the backlog, which its own check would now admit."""
+
+    document_ids: list[UUID]
+    left: list[UUID]  # the chunk's documents past the request's token limit: the next batch's first
+    tokens: int
+    cost: int  # micro-USD, after free tokens
+
+
+async def _admit(
+    st: EmbedStage, conn: AsyncConn, chunk: Sequence[UUID], enqueued: Sequence[_Admitted]
+) -> _Admitted | None:
+    """The first request over ``chunk`` (at most 128 documents), or None when the embed slot would refuse it. The
+    question is the handler's own (the opt-out, the budget rows, the line, the free tokens, an open backfill), asked
+    without counting a refusal. Nothing is committed by enqueueing, so the batches this sweep already ``enqueued`` are
+    added to the cost and taken from the free tokens here."""
+    prep = await prepare(conn, st.budget_config, st.clock, line_closed=st.ledger.closed)
+    if prep.opt_out_at is None:
+        return None
+    free = await read_free_tokens(conn)
+    backfill = await backfill_open(conn)
+    rows = await (await conn.execute(_NEEDS, [list(chunk)])).fetchall()  # the stage's own read of what it would embed
+    if not rows:  # every document changed since the sweep's read
+        return _Admitted([], [], 0, 0)
+    tok = st.tokenizer()
+    texts = {r[0]: embedding_input(_text(r), tok).text for r in rows}
+    request = split_requests(list(texts), list(texts.values()))[0]
+    tokens = sum(estimated_tokens(texts[d]) for d in request)
+    free = max(0, free - sum(b.tokens for b in enqueued))
+    cost = st.prices.model(SPACE_1.model).input_cost(max(0, tokens - free))
+    if not prep.budget.allows(
+        Stage.DOCUMENT_EMBEDDING,
+        estimated_cost=sum(b.cost for b in enqueued) + cost,
+        backfill_open=backfill,
+        counted=False,
+    ):
+        return None
+    return _Admitted(request, list(texts)[len(request) :], tokens, cost)
+
+
+async def _enqueue_backlog(ctx: JobContext, st: EmbedStage) -> None:
+    """Give the backlog new ``embed`` jobs, one admitted request each, until none is left or the slot would refuse the
+    next. The backlog is read once a sweep; the budget and the texts are read before each fenced step. The step takes
+    the ingest clock, so no ingest batch can commit a job for the same documents, and then reads again which of the
+    batch are still unheld."""
+    async with ctx.pool.connection() as conn:
+        waiting = [r[0] for r in await (await conn.execute(_BACKLOG)).fetchall()]
+    enqueued: list[_Admitted] = []
+    placed = 0
+    try:
+        while waiting:
+            chunk = waiting[:MAX_REQUEST_DOCUMENTS]
+            async with ctx.pool.connection() as conn:
+                batch = await _admit(st, conn, chunk, enqueued)
+            if batch is None:
+                return
+            waiting[: len(chunk)] = batch.left
+            if not batch.document_ids:
+                continue
+            async with ctx.step() as step:
+                await take_clock(step.conn, 0, step)
+                params = {"ids": batch.document_ids, "texts": [str(d) for d in batch.document_ids]}
+                ids = [r[0] for r in await (await step.conn.execute(_STILL_UNHELD, params)).fetchall()]
+                if ids:
+                    await enqueue_embed(step.conn, ids)
+            if ids:
+                enqueued.append(batch)
+                placed += len(ids)
+    finally:  # the batches already committed are reported even when a later one raises
+        if placed:
+            METRICS.add(BACKLOG_METRIC, placed)
+            log.warning("embed_stall: %d document(s) without a vector got a new embed job", placed)
+
+
+def make_embed_stall_handler(stage: EmbedStage) -> Handler:
+    """The ``embed_stall`` handler on the embed handler's own ``stage``, so its precheck and the stage's check read the
+    same budget configuration, prices, spend line and tokenizer."""
+
+    async def embed_stall(ctx: JobContext) -> None:
+        """Publish lexical-only every ``pending`` document past the sweep's age, ``SWEEP_BATCH`` per transaction; then
+        give every orphan an ``embed`` job (counted and warned, never published here); then the backlog's."""
+        while True:
+            async with ctx.step() as step:
+                ids = [r[0] for r in await (await step.conn.execute(_STALE, [SWEEP_BATCH])).fetchall()]
+                clock = await take_clock(step.conn, len(ids), step)
+                step.take(LockStage.ROWS)
+                published = await publish(step.conn, ids, clock)
+                METRICS.add(SWEPT_METRIC, len(published))
+                if len(ids) < SWEEP_BATCH:
+                    break
         async with ctx.step() as step:
-            ids = [r[0] for r in await (await step.conn.execute(_STALE, [SWEEP_BATCH])).fetchall()]
-            clock = await take_clock(step.conn, len(ids), step)
-            step.take(LockStage.ROWS)
-            published = await publish(step.conn, ids, clock)
-            METRICS.add(SWEPT_METRIC, len(published))
-            if len(ids) < SWEEP_BATCH:
-                break
-    async with ctx.step() as step:
-        orphans, _keys = await enqueue_orphans(step.conn)
-        if orphans:
-            METRICS.add(ORPHAN_METRIC, orphans)
-            log.warning("embed_stall: %d pending document(s) were in no embed job; enqueued for embedding", orphans)
-        await step.finish()
+            orphans, _keys = await enqueue_orphans(step.conn)
+            if orphans:
+                METRICS.add(ORPHAN_METRIC, orphans)
+                log.warning("embed_stall: %d pending document(s) were in no embed job; enqueued for embedding", orphans)
+        await _enqueue_backlog(ctx, stage)
+        async with ctx.step() as step:
+            row = await (await step.conn.execute(_CANCELLED)).fetchone()
+            if row and row[0]:
+                METRICS.add(CANCELLED_METRIC, row[0])
+                log.warning("embed_stall: %d document(s) without a vector wait behind a cancelled embed job", row[0])
+            await step.finish()
+
+    return embed_stall
