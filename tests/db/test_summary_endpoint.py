@@ -25,7 +25,7 @@ from es.llm.spend import any_paid
 from es.llm.summarize import STRICTER
 from es.llm.system_prompt import system_prompt
 from es.obs.metrics import METRICS
-from es.shell.metering import AccountUnit
+from es.shell.metering import QuotaMeter
 from tests.db.search_rows import remove
 from tests.db.test_idempotency import _holding
 from tests.db.test_metering import age_counter, counters, events, rebuilt
@@ -340,10 +340,13 @@ def test_what_claude_cannot_summarize_is_cached_without_text(
 def test_a_409_whose_call_cost_nothing_gives_its_unit_back(db: Database) -> None:
     world = ask_world(db)
     free = {"input_tokens": 0, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}
-    world.claude.replies = [reply("NO_SUMMARY", usage=free, output_tokens=0)]
+    nothing = reply("NO_SUMMARY", usage=free, output_tokens=0)
+    world.claude.replies = [nothing]
     assert reason(world.summarize()) == "not_summarizable"
     assert [r["settled_micro_usd"] for r in world.claude_rows()] == [0]
     assert daily(world) == {} and events(db) == []
+    world.claude.replies = [COPY, nothing]  # the first call cost something, though the second one did not
+    assert reason(world.summarize("d2")) == "not_summarizable" and daily(world) == {"summary_daily": 1}
 
 
 # ---- AC3 (REQ-C1-24): validity, the single flight, a lease that lapsed ----------------------------------------------
@@ -508,7 +511,10 @@ def test_a_merged_id_is_answered_by_its_survivor(db: Database) -> None:
     ],
     ids=["removed", "denied", "new-body", "taken-over"],
 )
-def test_a_text_about_what_changed_meanwhile_is_thrown_away(db: Database, then: str, answer: str) -> None:
+@pytest.mark.parametrize("said", [GOOD, reply("NO_SUMMARY")], ids=["text", "sentinel"])
+def test_an_outcome_about_what_changed_meanwhile_is_thrown_away(
+    db: Database, then: str, answer: str, said: Reply
+) -> None:
     """REQ-B2-19, §6.8 step 7: the change comes while Claude answers."""
     world = ask_world(db)
 
@@ -523,7 +529,7 @@ def test_a_text_about_what_changed_meanwhile_is_thrown_away(db: Database, then: 
                 change(world, "d1", then)
 
     world.claude.before_call = meanwhile
-    world.claude.replies = [GOOD]
+    world.claude.replies = [said]
     response = world.summarize()
     if answer == "ai_input_denied":
         assert reason(response) == answer
@@ -581,15 +587,15 @@ def test_a_lost_claims_unit_goes_back_although_the_request_is_cut(
     db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     world = ask_world(db)
-    refund, refunding = AccountUnit.refund, asyncio.Event()
+    refund, refunding = QuotaMeter._refund, asyncio.Event()
 
     async def lost(self: Any, sha256: bytes) -> bool:
         return False
 
-    async def slow(self: AccountUnit) -> None:
+    async def slow(self: QuotaMeter, *args: Any) -> bool:
         refunding.set()
         await asyncio.sleep(0.3)
-        await refund(self)
+        return await refund(self, *args)
 
     async def cut() -> None:
         asking = asyncio.create_task(post(world))
@@ -600,7 +606,7 @@ def test_a_lost_claims_unit_goes_back_although_the_request_is_cut(
         await world.app.state.es.services.closing.drain()
 
     monkeypatch.setattr(flow._Generation, "claim", lost)
-    monkeypatch.setattr(AccountUnit, "refund", slow)
+    monkeypatch.setattr(QuotaMeter, "_refund", slow)
     run(cut())
     assert counters(db) == {} and leases(world) == 0
 

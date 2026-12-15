@@ -89,6 +89,7 @@ def test_after_the_operators_crawl_block_the_next_read_shows_no_summary(served: 
     assert shown(served) == (None, "not_generated") and len(served.claude.calls) == asked
 
 
+ALLOWS = RightsSignal(Kind.TDM_RESERVATION, "0", Channel.META, CRAWLED_AT)  # a signal that restricts nothing
 NOAI = RightsSignal(Kind.ROBOTS, "noai", Channel.META, CRAWLED_AT)
 
 
@@ -97,12 +98,13 @@ NOAI = RightsSignal(Kind.ROBOTS, "noai", Channel.META, CRAWLED_AT)
     [
         ({}, True),
         ({"body_text": " Updated."}, True),
+        ({"page_signals": (ALLOWS,)}, True),
         ({"page_signals": (NOAI,)}, False),
         ({"page_signals": (NOAI,), "body_text": " Updated."}, False),
         ({"snippet_directive": 20}, False),
         ({"page_signals": (NOAI,), "crawled_at": CRAWLED_AT - timedelta(days=2)}, False),
     ],
-    ids=["identical", "cosmetic", "noai", "cosmetic-noai", "snippet", "older-noai"],
+    ids=["identical", "cosmetic", "permission", "noai", "cosmetic-noai", "snippet", "older-noai"],
 )
 def test_a_recapture_ends_the_summary_only_when_the_text_or_the_rights_change(
     db: Database, changes: dict[str, Any], kept: bool
