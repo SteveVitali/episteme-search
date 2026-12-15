@@ -18,8 +18,9 @@ its lines joined with one space.
 
 Evaluation holds an independent second implementation (``es_eval.guard_check``) that shares no code with this module;
 both give one verdict on G1 to G12 (``tests/unit/test_guard.py``). ``NORMALIZER_VERSION`` changes with any change to
-the transform, and ``guard_version_string`` names it with k: M3.5 registers that string as the ``guard`` component's
-``pipeline_versions`` row (§2.2 "Versioning").
+the transform. ``guard_version_string`` names it with k and with ``GATE_RULES_VERSION``, the version of the output
+gate's other rules (Part 06 §6.5: cue list, URL rule, number rule, summary cap). That string is the ``guard``
+component's ``pipeline_versions`` row (§2.2 "Versioning"), registered when the ``api`` starts and when k is changed.
 """
 
 from __future__ import annotations
@@ -30,10 +31,13 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
 __all__ = [
+    "GATE_RULES_VERSION",
+    "GUARD_COMPONENT",
     "NORMALIZER_VERSION",
     "STEPS",
     "K",
     "PackDocument",
+    "forbidden_grams",
     "grams",
     "guard_version_string",
     "normalize",
@@ -44,10 +48,14 @@ __all__ = [
     "words",
 ]
 
-# Part 02 §2.2: k = 10 (Q-53). The product reads `verbatim_guard_k` from policy_config (M3.5); this is its seed.
+GUARD_COMPONENT = "guard"  # the component of its `pipeline_versions` rows
+# Part 02 §2.2: k = 10 (Q-53). The product reads `verbatim_guard_k` from policy_config; this is its seed.
 K = 10
 # Bumped by any change to STEPS or to the word split; a new value is a new `guard` pipeline version (§2.2).
 NORMALIZER_VERSION = "1"
+# Bumped by any change to the output gate's cue list, URL rule, number rule or summary cap (``es.llm.gate``,
+# ``es.llm.cues``): a cached summary that passed other rules is then no longer current (Part 06 §6.5, §6.8).
+GATE_RULES_VERSION = "1"
 
 _QUOTES = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'})
 
@@ -124,6 +132,17 @@ class PackDocument:
     publisher_description: str | None = None
 
 
+def forbidden_grams(pack: Iterable[PackDocument], k: int = K) -> frozenset[tuple[str, ...]]:
+    """Every k-word window that a text over ``pack`` may not hold: each body's and description's, less the windows of
+    that document's own title. A text violates the guard exactly when it holds one of them, so a turn computes the set
+    once and tests each unit against it."""
+    found: set[tuple[str, ...]] = set()
+    for document in pack:
+        sources = [grams(words(s), k) for s in (document.body, document.publisher_description) if s]
+        found |= frozenset().union(*sources) - grams(words(document.title), k)
+    return frozenset(found)
+
+
 def _violates_words(
     text_words: Sequence[str], pack: Iterable[PackDocument], k: int, to_words: Callable[[str], list[str]] = words
 ) -> bool:
@@ -162,7 +181,8 @@ def violates_summary(lines: Sequence[str], document: PackDocument, k: int = K) -
 
 
 def guard_version_string(k: int = K) -> str:
-    """The ``guard`` component's version string: k and the normalizer version (§2.2 "Versioning", O1)."""
+    """The ``guard`` component's version string: k, the normalizer version and the gate rules version (§2.2
+    "Versioning"; Part 06 §6.5 "Versioning", O1)."""
     if k < 1:
         raise ValueError(f"k must be at least 1, not {k}")
-    return f"k{k}-norm{NORMALIZER_VERSION}"
+    return f"k{k}-norm{NORMALIZER_VERSION}-gate{GATE_RULES_VERSION}"

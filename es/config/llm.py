@@ -1,6 +1,7 @@
 """The one loader of ``config/llm.toml``: the Claude request settings of spec Part 06 §6.1 (REQ-C4-02, REQ-C4-26).
 
-The model, the fallback list (which must stay empty, Q-52) and, per route, the effort and ``max_tokens``. The loader
+The model, the fallback list (which must stay empty, Q-52), per route the effort and ``max_tokens``, and Ask's evidence
+floors (§6.3; 0 disables one, and M3.9 sets them). The loader
 refuses a missing key, an unknown key and a value outside its range rather than fall back to a default: the effort is
 always explicit (§6.1), because the model's own default is another level.
 """
@@ -14,7 +15,17 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Final, Literal, get_args
 
-__all__ = ["LLM_FILE", "ROUTES", "LlmConfigError", "LlmSettings", "Route", "RouteSettings", "load_llm", "parse_llm"]
+__all__ = [
+    "LLM_FILE",
+    "ROUTES",
+    "AskFloors",
+    "LlmConfigError",
+    "LlmSettings",
+    "Route",
+    "RouteSettings",
+    "load_llm",
+    "parse_llm",
+]
 
 LLM_FILE = Path(__file__).resolve().parents[2] / "config" / "llm.toml"
 
@@ -35,9 +46,19 @@ class RouteSettings:
 
 
 @dataclass(frozen=True, slots=True)
+class AskFloors:
+    """§6.3's three settings. 0 disables each, so only an empty pack abstains until M3.9 calibrates them."""
+
+    min_rerank_score: float = 0.0
+    min_dense_cosine: float = 0.0
+    min_pack_score: float = 0.0
+
+
+@dataclass(frozen=True, slots=True)
 class LlmSettings:
     model: str
     routes: Mapping[Route, RouteSettings]
+    floors: AskFloors = AskFloors()
 
 
 def _keys(where: str, table: Any, expected: set[str]) -> Mapping[str, Any]:
@@ -46,8 +67,19 @@ def _keys(where: str, table: Any, expected: set[str]) -> Mapping[str, Any]:
     return table
 
 
+_FLOORS: Final = frozenset(AskFloors.__dataclass_fields__)
+
+
+def _floors(table: Mapping[str, Any]) -> AskFloors:
+    values = {key: table[key] for key in sorted(_FLOORS)}
+    for key, value in values.items():
+        if isinstance(value, bool) or not isinstance(value, int | float) or not 0 <= value <= 1:
+            raise LlmConfigError(f"ask.{key} is a number from 0 (disabled) to 1")
+    return AskFloors(**{key: float(value) for key, value in values.items()})
+
+
 def _route(name: str, table: Any) -> RouteSettings:
-    row = _keys(f"[{name}]", table, {"effort", "max_tokens"})
+    row = _keys(f"[{name}]", table, {"effort", "max_tokens"} | (_FLOORS if name == "ask" else set()))
     if row["effort"] not in EFFORTS:
         raise LlmConfigError(f"{name}.effort is one of {list(EFFORTS)}")
     tokens = row["max_tokens"]
@@ -63,7 +95,8 @@ def parse_llm(data: Mapping[str, Any]) -> LlmSettings:
         raise LlmConfigError("llm.model is a model id")
     if llm["fallback_models"] != []:
         raise LlmConfigError("llm.fallback_models must be []: the refusal fallback is off and not built (Q-52)")
-    return LlmSettings(llm["model"], MappingProxyType({route: _route(route, top[route]) for route in ROUTES}))
+    routes = MappingProxyType({route: _route(route, top[route]) for route in ROUTES})
+    return LlmSettings(llm["model"], routes, _floors(top["ask"]))
 
 
 def load_llm(path: Path = LLM_FILE) -> LlmSettings:

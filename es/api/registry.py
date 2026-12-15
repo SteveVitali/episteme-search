@@ -2,8 +2,8 @@
 
 Routes, the OpenAPI operations and their ``x-episteme-*`` members, the MCP tool map, the ledger's ``endpoint_id``,
 class and units, and the registry-driven tests all read ``REGISTRY``. A ticket adds an endpoint by adding one entry
-here with its models and handler (ADR-011). EP-01, EP-07 (M1.6b), EP-16, EP-17, EP-02 to EP-04 (M2.1) and EP-15
-(M3.2) are registered; M3.5 adds EP-06, M3.7 EP-05, M4a.1 EP-08 to EP-14, M4a.5 EP-18 and ``MCP_TOOLS``.
+here with its models and handler (ADR-011). EP-01, EP-07 (M1.6b), EP-16, EP-17, EP-02 to EP-04 (M2.1), EP-15 (M3.2)
+and EP-06 (M3.5) are registered; M3.7 adds EP-05, M4a.1 EP-08 to EP-14, M4a.5 EP-18 and ``MCP_TOOLS``.
 
 ``check_registry`` is §11.5.1 row 1: every entry has its route and its OpenAPI operation with the registry's
 ``x-episteme-*`` members; every ``/v1`` route and operation has its entry; every MCP tool maps to an entry. The
@@ -292,6 +292,7 @@ MCP_TOOLS: Mapping[str, int] = {}
 
 def _build() -> tuple[EndpointEntry, ...]:
     # The routes import this module's types, so they are imported here, once the types exist.
+    from es.api.routes.ask import ENTRY as EP_06  # noqa: PLC0415
     from es.api.routes.documents import DOCUMENT_ENTRY as EP_02  # noqa: PLC0415
     from es.api.routes.documents import DOCUMENTS_ENTRY as EP_03  # noqa: PLC0415
     from es.api.routes.openapi import ENTRY as EP_17  # noqa: PLC0415
@@ -301,7 +302,7 @@ def _build() -> tuple[EndpointEntry, ...]:
     from es.api.routes.usage import ENTRY as EP_15  # noqa: PLC0415
     from es.api.routes.versions import ENTRY as EP_16  # noqa: PLC0415
 
-    return (EP_01, EP_02, EP_03, EP_04, EP_07, EP_15, EP_16, EP_17)
+    return (EP_01, EP_02, EP_03, EP_04, EP_06, EP_07, EP_15, EP_16, EP_17)
 
 
 REGISTRY: tuple[EndpointEntry, ...] = _build()

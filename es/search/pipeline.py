@@ -34,7 +34,7 @@ import asyncio
 import contextlib
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any, Literal, Protocol
 from uuid import UUID
@@ -71,6 +71,7 @@ __all__ = [
     "SERIAL_METRIC",
     "Connections",
     "PoolConnections",
+    "Prepared",
     "RankedItem",
     "SearchNotice",
     "SearchPipeline",
@@ -313,6 +314,15 @@ class RankedItem:
 
 
 @dataclass(frozen=True, slots=True)
+class Prepared:
+    """Steps 2 and 3 of a search already run: what Ask's re-run reuses (§5.9 step 2). The embedding's calls are left
+    out, because the first result carries them."""
+
+    preparation: Preparation
+    embedding: QueryEmbedding | None
+
+
+@dataclass(frozen=True, slots=True)
 class SearchResult:
     """The pipeline's in-memory result: at most 100 members in relevance order with their scores, the mode served
     after any degradation, the watermark and the window start of the snapshot, the notices, and the Voyage calls for
@@ -329,6 +339,7 @@ class SearchResult:
     window: tuple[UUID, ...] = ()
     lexical: LexicalResult | None = None
     dense: DenseResult | None = None
+    prepared: Prepared | None = field(default=None, repr=False, compare=False)
 
     @property
     def ids(self) -> tuple[UUID, ...]:
@@ -434,13 +445,18 @@ class SearchPipeline:
         self.line_closed = line_closed
         self.clock = clock
 
-    async def search(self, request: SearchRequest) -> SearchResult:
+    async def _prepare(self, request: SearchRequest) -> Prepared:
         try:
             async with self.connections.connection() as conn:  # step 2, then the connection goes back
                 prep = await prepare(conn, self.budget, self.clock, line_closed=self.line_closed())
         except psycopg.Error as exc:
             raise RetrievalUnavailableError(type(exc).__name__) from exc
-        embedding = await self.embedder.for_mode(request.mode, request.q, prep, request.caller)  # step 3
+        return Prepared(prep, await self.embedder.for_mode(request.mode, request.q, prep, request.caller))  # step 3
+
+    async def search(self, request: SearchRequest, prepared: Prepared | None = None) -> SearchResult:
+        """Steps 2 to 9, or only 4 to 9 when ``prepared`` holds an earlier result's steps 2 and 3 (§5.9 step 2)."""
+        ready = prepared if prepared is not None else await self._prepare(request)
+        prep, embedding = ready.preparation, ready.embedding
         try:
             async with self.connections.connection() as first:
                 got = await self._retrieve(first, request, prep, embedding)  # steps 4 to 7, then commit
@@ -471,6 +487,7 @@ class SearchPipeline:
             window=tuple(f.representative.document_id for f in got.selection.window),
             lexical=got.lexical,
             dense=got.dense,
+            prepared=Prepared(prep, None if embedding is None else replace(embedding, calls=())),
         )
 
     async def _rerank(self, request: SearchRequest, got: _Retrieved) -> RerankOutcome:

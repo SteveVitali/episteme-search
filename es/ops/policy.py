@@ -36,7 +36,7 @@ from es.clock import SYSTEM_CLOCK, Clock
 from es.config.policy import Ruling, load_policy_rulings
 from es.db.audit import write_audit
 from es.db.versions import ensure_version
-from es.guard.verbatim import guard_version_string
+from es.guard.verbatim import GUARD_COMPONENT, guard_version_string
 
 __all__ = [
     "GUARD_COMPONENT",
@@ -53,7 +53,6 @@ __all__ = [
     "validate_value",
 ]
 
-GUARD_COMPONENT = "guard"
 WINDOW_KEY = "window_days"  # §3.5.3: read only through search_window(); written only through set_window
 _REFRESH_WINDOW_STATS = "REFRESH MATERIALIZED VIEW CONCURRENTLY outlet_window_stats"
 _TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")  # §1.5.2's form: UTC, Z, seconds

@@ -45,6 +45,18 @@
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
           "type": "string"
         }
+      },
+      "Idempotency-Key": {
+        "description": "1 to 255 visible ASCII characters; a retry with the same key and request is replayed for 24 hours (Part 01 §1.8).",
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": false,
+        "schema": {
+          "maxLength": 255,
+          "minLength": 1,
+          "pattern": "^[!-~]+$",
+          "type": "string"
+        }
       }
     },
     "responses": {
@@ -71,6 +83,507 @@
       }
     },
     "schemas": {
+      "AskAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "sentences": {
+            "items": {
+              "$ref": "#/components/schemas/AskSentence"
+            },
+            "minItems": 1,
+            "title": "Sentences",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string",
+            "x-episteme-verbatim": "generated"
+          }
+        },
+        "required": [
+          "text",
+          "sentences"
+        ],
+        "title": "AskAnswer",
+        "type": "object"
+      },
+      "AskBody": {
+        "additionalProperties": false,
+        "properties": {
+          "exclude_sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 25,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Exclude Sources"
+          },
+          "max_documents": {
+            "default": 6,
+            "maximum": 8,
+            "minimum": 1,
+            "title": "Max Documents",
+            "type": "integer"
+          },
+          "published_after": {
+            "anyOf": [
+              {
+                "description": "RFC 3339 date-time, or YYYY-MM-DD (T00:00:00Z)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Published After"
+          },
+          "published_before": {
+            "anyOf": [
+              {
+                "description": "RFC 3339 date-time, or YYYY-MM-DD (T00:00:00Z)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Published Before"
+          },
+          "question": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 25,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sources"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "AskBody",
+        "type": "object"
+      },
+      "AskData": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_generated": {
+            "title": "Ai Generated",
+            "type": "boolean",
+            "x-episteme-verbatim": "never"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AskAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "citation_health": {
+            "$ref": "#/components/schemas/CitationHealth",
+            "x-episteme-verbatim": "never"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/AskDocument"
+            },
+            "maxItems": 8,
+            "title": "Documents",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Generated At",
+            "type": "string",
+            "x-episteme-clock": "generation",
+            "x-episteme-verbatim": "never"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model",
+            "x-episteme-verbatim": "never"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/SummaryProvenance",
+            "x-episteme-verbatim": "never"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string",
+            "x-episteme-verbatim": "user"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AskRefusal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "turn_id",
+          "question",
+          "answer",
+          "refusal",
+          "citation_health",
+          "documents",
+          "ai_generated",
+          "model",
+          "generated_at",
+          "provenance"
+        ],
+        "title": "AskData",
+        "type": "object"
+      },
+      "AskDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Authors",
+            "type": "array",
+            "x-episteme-verbatim": "metadata"
+          },
+          "cited": {
+            "title": "Cited",
+            "type": "boolean",
+            "x-episteme-verbatim": "never"
+          },
+          "crawled_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Crawled At",
+            "type": "string",
+            "x-episteme-clock": "crawl",
+            "x-episteme-verbatim": "never"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance",
+            "x-episteme-verbatim": "never"
+          },
+          "published_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Published At",
+            "type": "string",
+            "x-episteme-clock": "publisher",
+            "x-episteme-verbatim": "never"
+          },
+          "published_at_basis": {
+            "enum": [
+              "metadata",
+              "url",
+              "crawl"
+            ],
+            "title": "Published At Basis",
+            "type": "string",
+            "x-episteme-open-set": true,
+            "x-episteme-verbatim": "never"
+          },
+          "publisher_blurb": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher Blurb",
+            "x-episteme-verbatim": "publisher_blurb"
+          },
+          "rights": {
+            "$ref": "#/components/schemas/Rights",
+            "x-episteme-verbatim": "never"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section",
+            "x-episteme-verbatim": "metadata"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceRef",
+            "x-episteme-verbatim": "never"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Summary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "summary_status": {
+            "enum": [
+              "available",
+              "not_generated",
+              "ai_input_denied",
+              "text_unavailable"
+            ],
+            "title": "Summary Status",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "syndication": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Syndication"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "title": {
+            "maxLength": 300,
+            "title": "Title",
+            "type": "string",
+            "x-episteme-verbatim": "metadata"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string",
+            "x-episteme-verbatim": "link"
+          }
+        },
+        "required": [
+          "document_id",
+          "url",
+          "title",
+          "source",
+          "published_at",
+          "published_at_basis",
+          "crawled_at",
+          "authors",
+          "section",
+          "language",
+          "publisher_blurb",
+          "summary",
+          "summary_status",
+          "syndication",
+          "rights",
+          "provenance",
+          "cited"
+        ],
+        "title": "AskDocument",
+        "type": "object"
+      },
+      "AskRefusal": {
+        "additionalProperties": false,
+        "properties": {
+          "branch": {
+            "enum": [
+              "epistemic",
+              "policy"
+            ],
+            "title": "Branch",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "reason": {
+            "enum": [
+              "ungrounded_no_context",
+              "out_of_scope_normative_arbitration",
+              "low_confidence_partial",
+              "citation_gate_failed",
+              "model_declined"
+            ],
+            "title": "Reason",
+            "type": "string",
+            "x-episteme-open-set": true,
+            "x-episteme-verbatim": "never"
+          },
+          "redirect": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redirect",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "reason",
+          "branch",
+          "redirect"
+        ],
+        "title": "AskRefusal",
+        "type": "object"
+      },
+      "AskSentence": {
+        "additionalProperties": false,
+        "properties": {
+          "citation_verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Citation Verdict",
+            "x-episteme-verbatim": "never"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "minItems": 1,
+            "title": "Citations",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string",
+            "x-episteme-verbatim": "generated"
+          }
+        },
+        "required": [
+          "text",
+          "citations",
+          "citation_verdict"
+        ],
+        "title": "AskSentence",
+        "type": "object"
+      },
+      "Citation": {
+        "additionalProperties": false,
+        "properties": {
+          "ref_id": {
+            "title": "Ref Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "ref_type": {
+            "const": "document",
+            "title": "Ref Type",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "ref_version": {
+            "const": 1,
+            "title": "Ref Version",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "ref_type",
+          "ref_id",
+          "ref_version"
+        ],
+        "title": "Citation",
+        "type": "object"
+      },
+      "CitationHealth": {
+        "additionalProperties": false,
+        "properties": {
+          "sentences_checked": {
+            "minimum": 0.0,
+            "title": "Sentences Checked",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          },
+          "sentences_flagged": {
+            "minimum": 0.0,
+            "title": "Sentences Flagged",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          },
+          "unsupported_sentence_rate": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Unsupported Sentence Rate",
+            "type": "number",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "sentences_checked",
+          "sentences_flagged",
+          "unsupported_sentence_rate"
+        ],
+        "title": "CitationHealth",
+        "type": "object"
+      },
       "Connection_Source_": {
         "additionalProperties": false,
         "properties": {
@@ -1606,6 +2119,47 @@
         "title": "SimilarPage",
         "type": "object"
       },
+      "SingleEnvelope_AskData_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AskData",
+            "x-episteme-verbatim": "never"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Freshness"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "title": "Notices",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "read_model_watermark": {
+            "minimum": 0.0,
+            "title": "Read Model Watermark",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "data",
+          "read_model_watermark",
+          "notices"
+        ],
+        "title": "SingleEnvelope[AskData]",
+        "type": "object"
+      },
       "SingleEnvelope_Document_": {
         "additionalProperties": false,
         "properties": {
@@ -2255,6 +2809,76 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/v1/ask": {
+      "post": {
+        "operationId": "ep_06",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          },
+          {
+            "$ref": "#/components/parameters/Episteme-Api-Version"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleEnvelope_AskData_"
+                }
+              }
+            },
+            "description": "Success",
+            "headers": {
+              "Episteme-Api-Version": {
+                "$ref": "#/components/headers/Episteme-Api-Version"
+              },
+              "Episteme-Quota": {
+                "$ref": "#/components/headers/Episteme-Quota"
+              },
+              "Episteme-Request-Id": {
+                "$ref": "#/components/headers/Episteme-Request-Id"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ask a question about the news",
+        "x-episteme-endpoint-class": {
+          "called": "synthesis",
+          "no_call": "synthesis"
+        },
+        "x-episteme-quota": {
+          "called": "ask_daily",
+          "no_call": "search_daily"
+        },
+        "x-episteme-scope": "ask:query"
+      }
+    },
     "/v1/documents": {
       "get": {
         "operationId": "ep_03",

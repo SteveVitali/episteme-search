@@ -47,6 +47,7 @@ from es.api.routes.search import (
     freshness_of,
     frozen_page,
     hydrate,
+    later_than_after,
     page_variant,
     parameter_notices,
     resolve_sources,
@@ -80,10 +81,7 @@ class SimilarQuery(StrictModel):
     @field_validator("published_before")
     @classmethod
     def _later(cls, value: datetime | None, info: ValidationInfo) -> datetime | None:
-        after = info.data.get("published_after")
-        if value is not None and after is not None and value <= after:
-            raise ValueError("must be later than published_after")
-        return value
+        return later_than_after(value, info)
 
 
 class SimilarRequestModel(EndpointRequest):

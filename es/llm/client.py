@@ -350,6 +350,7 @@ class ClaudeStream:
         self.usage: spend.Usage | None = None
         self.stop_reason: str | None = None
         self.refusal_category: str | None = None
+        self.model: str | None = None  # the model that served the reply, as the response names it (§6.12)
         self.started = False
         self.complete = False
         self.provider_request_id: str | None = events.response.headers.get("request-id")
@@ -391,6 +392,7 @@ class ClaudeStream:
     def _observe(self, event: Any) -> None:
         if event.type == "message_start":
             self.started = True
+            self.model = event.message.model
             self.usage = self._at_start = _read_usage(event.message.usage)
         elif event.type == "message_delta":
             self.usage = _read_usage(event.usage, self.usage)

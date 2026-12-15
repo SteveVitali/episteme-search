@@ -24,8 +24,9 @@ from es.guard.verbatim import K, grams, words
 from tests.db.jobs import connect
 from tests.fakes.voyage import FakeVoyage
 from tests.pipeline.conftest import archive, client, sleeps, test_clock
+from tests.support.api import FIXTURE_ACCOUNT, fixture_keys, url, valid_body, valid_params
 from tests.support.api import client as api_client
-from tests.support.api import fixture_keys, url, valid_params
+from tests.support.ask import asking
 from tests.support.canary import (
     classified_strings,
     ingest_canary_file,
@@ -36,7 +37,6 @@ from tests.support.canary_pages import canary_pages
 from tests.support.database import Database
 from tests.support.fixture_server import FixtureServer
 from tests.support.pipeline import run
-from tests.support.search import search_services
 
 __all__ = ["archive", "client", "sleeps", "test_clock"]  # the pipeline layer's fixtures, used here
 
@@ -97,9 +97,10 @@ def test_no_surface_carries_a_body_run_and_metadata_is_stored_metadata(
     run(ingest_canary_file(db.dsn, client, FakeVoyage()))
     run(set_blurb_switch(db.dsn, switch))
     stored = run(_stored(db.dsn))
-    app = create_app(registry=REGISTRY, keys=fixture_keys(), services=search_services(db.dsn))
+    app = create_app(registry=REGISTRY, keys=fixture_keys(), **asking(db.dsn, FIXTURE_ACCOUNT))
     doc, c = app.openapi(), api_client(app)
-    calls = [(e.path, c.request(e.method, url(e), params=SEARCH if e.endpoint_id == 1 else valid_params(e)))
+    calls = [(e.path, c.request(e.method, url(e), params=SEARCH if e.endpoint_id == 1 else valid_params(e),
+                              json=valid_body(e)))
              for e in REGISTRY if e.endpoint_id not in DOCUMENT_ENDPOINTS]  # fmt: skip
     hits = next(r.json() for path, r in calls if path == "/v1/search")
     assert len(hits["edges"]) >= len(BODIES) - 2  # EP-01's hits are document cards under the same check
@@ -110,7 +111,7 @@ def test_no_surface_carries_a_body_run_and_metadata_is_stored_metadata(
     calls += [("/v1/documents", c.get("/v1/documents", params={"ids": ",".join(ids[n : n + 25])}))
               for n in range(0, len(ids), 25)]  # fmt: skip
     assert all(r.status_code == 200 for _, r in calls)
-    found = [s for path, r in calls for s in classified_strings(doc, "GET", path, 200, r.json())]
+    found = [s for path, r in calls for s in classified_strings(doc, r.request.method, path, 200, r.json())]
     assert k4_violations(found, BODIES) == []
     assert metadata_mismatches([r.json() for _, r in calls], stored) == []
     shown = [text for cls, _, text in found if cls == "publisher_blurb"]

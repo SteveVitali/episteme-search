@@ -9,9 +9,10 @@ cache hits and cached negatives and adds no second implementation (the lint row 
 ``tests/lint/reads.py`` holds it).
 
 **Current versions** (``SummaryVersions``): the model that serves summaries and ``prompt_version`` arrive with M3.3's
-``es/llm``, and the guard's ``pipeline_versions`` id is registered at M3.5. Until a caller supplies them, nothing is
-current, so no row is valid and every document reads ``not_generated`` (fail closed; nothing generates before M3.7
-anyway). Tests plant rows with fixture versions (ADR-043 §2). No read here calls a model or Voyage.
+``es/llm``, and the guard's ``pipeline_versions`` row is written at the ``api`` start (M3.5). Until a caller supplies
+them (M3.7), nothing is current, so no row is valid and every document reads ``not_generated`` (fail closed; nothing
+generates before M3.7 anyway). Tests plant rows with fixture versions (ADR-043 §2). No read here calls a model or
+Voyage.
 """
 
 from __future__ import annotations

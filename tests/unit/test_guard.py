@@ -21,6 +21,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from es.guard import (
+    GATE_RULES_VERSION,
     NORMALIZER_VERSION,
     K,
     PackDocument,
@@ -270,9 +271,9 @@ def test_a_summary_is_tested_as_its_lines_joined() -> None:
     assert not violates_summary(["one two three four five"], document)
 
 
-def test_the_version_string_names_k_and_the_normalizer() -> None:
-    assert guard_version_string() == f"k10-norm{NORMALIZER_VERSION}"
-    assert guard_version_string(12) == f"k12-norm{NORMALIZER_VERSION}"
+def test_the_version_string_names_k_the_normalizer_and_the_gate_rules() -> None:
+    assert guard_version_string() == f"k10-norm{NORMALIZER_VERSION}-gate{GATE_RULES_VERSION}"
+    assert guard_version_string(12) == f"k12-norm{NORMALIZER_VERSION}-gate{GATE_RULES_VERSION}"
     with pytest.raises(ValueError, match="k must be at least 1"):
         guard_version_string(0)
 

@@ -56,10 +56,13 @@ __all__ = [
     "SearchQuery",
     "SearchRequestModel",
     "account_of",
+    "caller_of",
     "freshness",
     "freshness_of",
     "frozen_page",
     "hydrate",
+    "later_than_after",
+    "notice_dicts",
     "page_variant",
     "parameter_notices",
     "registrable_domain",
@@ -137,6 +140,14 @@ SourceValue = Annotated[str, BeforeValidator(_source)]
 Flag = Annotated[bool, BeforeValidator(_flag), WithJsonSchema({"type": "boolean"})]
 
 
+def later_than_after(value: datetime | None, info: ValidationInfo) -> datetime | None:
+    """``published_before``'s rule in every request model that has the two bounds (EP-01, EP-04, EP-06)."""
+    after = info.data.get("published_after")
+    if value is not None and after is not None and value <= after:
+        raise ValueError("must be later than published_after")
+    return value
+
+
 class SearchQuery(StrictModel):
     q: str = Field(min_length=1, max_length=500)
     retrieval: Literal["hybrid", "lexical", "semantic"] = "hybrid"
@@ -152,10 +163,7 @@ class SearchQuery(StrictModel):
     @field_validator("published_before")
     @classmethod
     def _later(cls, value: datetime | None, info: ValidationInfo) -> datetime | None:
-        after = info.data.get("published_after")
-        if value is not None and after is not None and value <= after:
-            raise ValueError("must be later than published_after")
-        return value
+        return later_than_after(value, info)
 
 
 class SearchRequestModel(EndpointRequest):
@@ -311,12 +319,12 @@ def account_of(ctx: AdmissionContext) -> UUID:
     return key.account_id
 
 
-def _caller(ctx: AdmissionContext) -> Caller:
+def caller_of(ctx: AdmissionContext) -> Caller:
     key = _key(ctx)
     return Caller(key.account_id if key else None, key.key_id if key else None, UUID(hex=ctx.request_id))
 
 
-def _notice_dicts(result: SearchResult, extra: Notices) -> list[dict[str, Any]]:
+def notice_dicts(result: SearchResult, extra: Notices) -> list[dict[str, Any]]:
     notices = Notices()
     for n in result.notices:
         notices.add(n.code, n.message, details=dict(n.details))
@@ -410,7 +418,7 @@ async def _first_page(ctx: AdmissionContext, svc: ApiServices, query: SearchQuer
 
     request = SearchRequest(
         query.q, query.retrieval, query.published_after, query.published_before, resolved.sources, resolved.exclude,
-        collapse=query.collapse_syndicated, sort=query.sort, caller=_caller(ctx),
+        collapse=query.collapse_syndicated, sort=query.sort, caller=caller_of(ctx),
         allowance=rerank_allowance(ctx),
     )  # fmt: skip
     try:
@@ -419,7 +427,7 @@ async def _first_page(ctx: AdmissionContext, svc: ApiServices, query: SearchQuer
         await svc.meter(exc.calls)  # a call made before the failure was billed (step 11)
         raise unavailable() from exc
     items = newest_order(result.items) if query.sort == "newest" else result.items
-    notices = _notice_dicts(result, parameter_notices(query, resolved, result.window_start))
+    notices = notice_dicts(result, parameter_notices(query, resolved, result.window_start))
     now = svc.clock.now()
     try:
         async with svc.connections.connection() as conn, conn.transaction():  # step 10, READ COMMITTED

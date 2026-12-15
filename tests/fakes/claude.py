@@ -12,7 +12,8 @@ and error classes, and the host pin; only the wire is replaced. It answers two p
 
 Every request is recorded before it is answered (``tests/fakes/recording.py``): ``bodies(path)`` are the request
 snapshots, and the canary scan reads all of it. ``before_call`` runs first on each request (``tests/support/xact.py``).
-M3.5 adds the protocol and gate cases and M3.6 the stream, stop and error cases, as more replies.
+M3.5's protocol and gate cases are replies that ``tests/support/ask.py`` builds and ``respond`` makes from the request;
+M3.6 adds the stream, stop and error cases.
 """
 
 from __future__ import annotations
@@ -130,6 +131,7 @@ class FakeClaude(Recording):
     replies: list[Reply] = field(default_factory=list)  # for /v1/messages, in order
     count_replies: list[Reply] = field(default_factory=list)  # for count_tokens, before the exact rule answers
     before_call: Callable[[], None] | None = None
+    respond: Callable[[Mapping[str, Any]], Reply] | None = None  # a reply made from the request, when none is queued
 
     def sdk(self) -> AsyncAnthropic:
         """The product's SDK client (``sdk_over``) on this fake, behind the product's pin."""
@@ -155,7 +157,8 @@ class FakeClaude(Recording):
         elif path == MESSAGES:
             usage = {"input_tokens": self.count(body) - system_prompt().tokens,
                      "cache_read_input_tokens": system_prompt().tokens}  # fmt: skip
-            reply = self.replies.pop(0) if self.replies else stream(message(usage=usage))
+            made = self.respond(body) if self.respond is not None else stream(message(usage=usage))
+            reply = self.replies.pop(0) if self.replies else made
         else:
             raise AssertionError(f"FakeClaude has no {path}")
         if reply.hold is not None:

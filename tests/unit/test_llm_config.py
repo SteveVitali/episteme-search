@@ -13,7 +13,7 @@ import pytest
 import uvicorn
 
 from es.api import __main__ as api_main
-from es.config.llm import LLM_FILE, LlmConfigError, load_llm, parse_llm
+from es.config.llm import LLM_FILE, AskFloors, LlmConfigError, load_llm, parse_llm
 from es.config.prices import PRICES_FILE, PricesError, load_prices, parse_prices
 from es.llm import startup
 
@@ -41,6 +41,7 @@ def test_the_shipped_settings_are_the_specs() -> None:
     assert {r: (s.effort, s.max_tokens) for r, s in settings.routes.items()} == {
         "ask": ("low", 3_000), "summary": ("low", 1_500),
     }  # fmt: skip
+    assert settings.floors == AskFloors(0.0, 0.0, 0.0)  # §6.3: disabled until M3.9 calibrates them
 
 
 def test_the_shipped_claude_row_is_the_specs() -> None:
@@ -58,6 +59,11 @@ def test_the_shipped_claude_row_is_the_specs() -> None:
         ("llm", {"model": ...}),
         ("ask", {"effort": ...}),  # the effort is always explicit
         ("ask", {"effort": "default"}),
+        ("ask", {"min_rerank_score": ...}),
+        ("ask", {"min_dense_cosine": 1.5}),
+        ("ask", {"min_pack_score": -0.1}),
+        ("ask", {"min_pack_score": True}),
+        ("summary", {"min_pack_score": 0.0}),
         ("summary", {"max_tokens": 0}),
         ("summary", {"display": "summarized"}),
     ],

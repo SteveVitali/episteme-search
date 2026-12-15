@@ -207,6 +207,14 @@ DISPLAY_MEMBERS: Mapping[str, frozenset[str]] = {
             "provenance", "rank", "score",
         }
     ),
+    # EP-06's pack member (M3.5): DocumentCard & {cited} (§1.11.2).
+    "AskDocument": frozenset(
+        {
+            "document_id", "url", "title", "source", "published_at", "published_at_basis", "crawled_at", "authors",
+            "section", "language", "publisher_blurb", "summary", "summary_status", "syndication", "rights",
+            "provenance", "cited",
+        }
+    ),
 }  # fmt: skip
 
 
