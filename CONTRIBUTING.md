@@ -27,8 +27,9 @@ make lint     # ruff, mypy and the lint harness, including the public-safety lin
 make test     # the full suite: lint, migrations, unit, database, pipeline, contract and canary tests
 ```
 
-`make test` starts a throwaway Postgres container. No test touches the network. The public-safety lint also runs on
-its own, with no dependencies: `python3 tests/lint/public.py`.
+`make test` starts a throwaway Postgres container and runs the tests on 4 worker processes; set `PYTEST_WORKERS` to
+change that (`make test PYTEST_WORKERS=0` runs them one by one). No test touches the network. The public-safety lint also
+runs on its own, with no dependencies: `python3 tests/lint/public.py`.
 
 ## License
 
