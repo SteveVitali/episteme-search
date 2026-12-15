@@ -148,6 +148,30 @@ def test_an_account_has_one_generation_in_flight(db: Database) -> None:
     assert set(rows(db)) == {world.docs["d1"]}
 
 
+def test_who_finds_a_generation_running_takes_no_lease(db: Database, monkeypatch: pytest.MonkeyPatch) -> None:
+    world = ask_world(db)
+    _, [other] = make_keys(db, 3700)
+    generate, tried = flow._generate, list[UUID | None]()
+
+    async def noted(svc: Any, seen: Any, unit: Any, caller: Any, notices: Any) -> Any:
+        tried.append(caller.account_id)
+        return await generate(svc, seen, unit, caller, notices)
+
+    async def both() -> list[Any]:
+        go = asyncio.Event()
+        world.claude.replies = [paced(go, *message(TEXT))]
+        first = asyncio.create_task(post(world))
+        await until(lambda: calls(world) == 1)
+        second = asyncio.create_task(post(world, key=other))
+        await asyncio.sleep(0.7)  # it has looked twice
+        go.set()
+        return [await first, await second]
+
+    monkeypatch.setattr(flow, "_generate", noted)
+    assert [a.json()["data"]["cache"] for a in run(both())] == ["generated", "hit"]
+    assert tried == [world.account]
+
+
 def test_an_accounts_own_requests_for_one_document_wait_for_it(db: Database, monkeypatch: pytest.MonkeyPatch) -> None:
     """None of them sees the row when it looks first, because the one that has the lease still has to claim it."""
     world = ask_world(db)
