@@ -87,3 +87,10 @@ the turn, `es/api/routes/ask.py` the wire. The pack, the gate and the mapping do
 - **Filtering for eligibility from the start.** Refused by §5.9: the notice could not count what was left out.
 - **One cue list, always enforced.** It drops fair reports of somebody's opinion, which §6.5 names as no cue.
 - **Testing units with `violates` directly.** It re-reads every stored body for every unit.
+
+## Revisit trigger
+
+- M3.9's answer set: a served sentence that takes a side, or a fair report that was dropped, reopens decision 9. Its
+  calibrated floors replace the disabled ones.
+- Ask's second rerank shows in the Voyage line: decision 1, through the spec's amendment protocol.
+- M3.6 lands: the limits named under Consequences are then its own.
