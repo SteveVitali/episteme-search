@@ -1,12 +1,14 @@
 """What the database-backed endpoints share (EP-01 and EP-07 from M1.6b; EP-02 to EP-04 from M2.1).
 
-``ApiServices`` is built once per application and reaches a handler as ``ctx.extras["services"]``: the connections
-(the API's pool in production, ``es.search.pipeline.PoolConnections``), the search pipeline of M1.6a, the process's
-Voyage spend writer (step 11 of Part 05 §5.1.3), the frozen-set lifetime (Part 10 §10.5), the clock (I-12) and the
-current summary versions of the one validity read (``es.db.summaries``; None until M3.3 and M3.5 supply them, so no
-cached summary is shown before then, ADR-043 §2) and the LLM suspension provider EP-15 reads (``es.llm.suspension``;
-the default answers ``available`` until M3.4). An application built without them (one built only for its OpenAPI
-document, or a framework test) answers a database-backed endpoint with 503 ``service-unavailable``, never a response.
+``ApiServices`` is built once per application and reaches a handler as ``ctx.extras["services"]``: the connections (the
+API's pool in production, ``es.search.pipeline.PoolConnections``), the search pipeline of M1.6a, the process's Voyage
+spend writer (step 11 of Part 05 §5.1.3), the frozen-set lifetime (Part 10 §10.5), the clock (I-12) and the current
+summary versions of the one validity read (``es.db.summaries``; None until M3.3 and M3.5 supply them, so no cached
+summary is shown before then, ADR-043 §2) and the LLM suspension provider EP-15 reads (``es.llm.suspension``; the
+default answers ``available`` until M3.4), and the process's one Claude client (``es.llm.client``; None in an
+application built without one, so EP-05 and EP-06 have no model to call). An application built without them (one built
+only for its OpenAPI document, or a framework test) answers a database-backed endpoint with 503
+``service-unavailable``, never a response.
 
 ``production_services`` wires the API's pool to the real Voyage client behind the real-client rule, the opt-out gate
 shared by the query encoder and the reranker, and one ``SpendLedger`` whose lost-write rule closes both Voyage stages
@@ -19,7 +21,7 @@ import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from psycopg_pool import AsyncConnectionPool
 
@@ -35,6 +37,9 @@ from es.search.query_embedding import QueryEmbedder
 from es.search.rerank import Reranker
 from es.shell.admission import DB_UNAVAILABLE_RETRY_AFTER_S, AdmissionContext
 from es.vendors.voyage import OptOutGate, voyage_client
+
+if TYPE_CHECKING:
+    from es.llm.client import Claude
 
 __all__ = ["SERVICES", "ApiServices", "production_services", "services", "unavailable"]
 
@@ -52,6 +57,14 @@ class ApiServices:
     clock: Clock = SYSTEM_CLOCK
     summary_versions: SummaryVersions | None = None
     llm_suspension: LlmSuspension = field(default_factory=AlwaysAvailable)  # EP-15's llm_features (M3.4 implements)
+    claude: Claude | None = None  # the one client to Claude (M3.5 and M3.7 call it)
+
+    async def aclose(self) -> None:
+        """Stop the spend writers: the Voyage retry, and Claude's settlements in flight, then its client."""
+        if self.spend is not None:
+            await self.spend.aclose()
+        if self.claude is not None:
+            await self.claude.aclose()
 
     async def meter(self, calls: Sequence[VoyageCall]) -> None:
         """Step 11's Voyage leg: a metering failure is logged and never fails the search; a lost row closes the
@@ -80,8 +93,9 @@ def services(ctx: AdmissionContext) -> ApiServices:
 
 
 def production_services(pool: AsyncConnectionPool[Any], settings: Settings) -> ApiServices:
-    """The API process's services on its pool. The Voyage client is built lazily, at the first call that needs it,
-    behind the real-client rule (``es.vendors.voyage.voyage_client``), so none exists in test or drill modes."""
+    """The API process's services on its pool. The Voyage and Claude clients are built lazily, at the first call that
+    needs one, behind the real-client rule (``voyage_client``, ``claude_sdk``), so none exists in test or drill
+    modes."""
 
     gate = OptOutGate()
     spend = SpendLedger()
@@ -92,4 +106,7 @@ def production_services(pool: AsyncConnectionPool[Any], settings: Settings) -> A
         Reranker(lambda: voyage_client(settings, gate), gate=gate),
         line_closed=lambda: spend.closed,
     )
-    return ApiServices(connections, pipeline, spend)
+    from es.llm.client import Claude, claude_sdk  # noqa: PLC0415 -- the worker's registry imports this module, not the SDK
+
+    claude = Claude(connections.connection, lambda: claude_sdk(settings))
+    return ApiServices(connections, pipeline, spend, claude=claude)

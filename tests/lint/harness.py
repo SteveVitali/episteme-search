@@ -509,6 +509,7 @@ CONFIG_READERS = {
     "edge.toml": "es/config/edge.py",
     "search.toml": "es/config/search.py",
     "prices.toml": "es/config/prices.py",
+    "llm.toml": "es/config/llm.py",
     "brand.toml": "es/config/brand.py",
     "metering.toml": "es/config/metering.py",
 }
@@ -645,6 +646,24 @@ def check_host_binding(root: Path) -> list[Violation]:
     return check(root)
 
 
+def check_prompt_rights(root: Path) -> list[Violation]:
+    from tests.lint.llm import check_prompt_rights as check
+
+    return check(root)
+
+
+def check_prompt_builder(root: Path) -> list[Violation]:
+    from tests.lint.llm import check_prompt_builder as check
+
+    return check(root)
+
+
+def check_system_prompt(root: Path) -> list[Violation]:
+    from tests.lint.llm import check_system_prompt as check
+
+    return check(root)
+
+
 def check_cloud_credentials(root: Path) -> list[Violation]:
     from tests.lint.workflows import check_cloud_credentials as check
 
@@ -687,6 +706,9 @@ RULES: tuple[Rule, ...] = (
     Rule("window-expiry", "no migration fixes an expiry with a literal day-scale interval", check_window_expiry),
     Rule("summary-validity", "es/db/summaries.py alone reads the summary cache", check_summary_validity),
     Rule("host-binding", "only es/vendors/pinned.py binds an HTTP client to its hosts", check_host_binding),
+    Rule("prompt-rights", "every Claude call names its prompt_rights; one caller of the SDK", check_prompt_rights),
+    Rule("prompt-builder", "es/llm/builder.py alone reads text for a prompt, builds a request", check_prompt_builder),
+    Rule("system-prompt", "the system prompt holds nothing volatile and is sent as read", check_system_prompt),
     Rule("cloud-credentials", "no workflow uses a cloud credential before M4c", check_cloud_credentials),
     Rule("public", "no secret, personal path or address, private name or legal posture in the tree", check_public),
 )  # fmt: skip

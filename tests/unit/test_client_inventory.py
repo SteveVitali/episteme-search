@@ -1,0 +1,132 @@
+"""The client inventory (M3.3 AC10, AC11; REQ-B2-27, REQ-D1-09, REQ-E1-06; spec Part 09 §9.7, Part 02 §2.10; I-16):
+every outbound client the application has and the host it is pinned to.
+
+A ticket that adds a client adds its row to ``CLIENTS`` (the webhook client M4a.3, GitHub M4b.1, Google M4c; the proxy's
+ACME egress M4c.4a). The test fails on a pin or a client built anywhere the table does not name. That the text reaches
+only the clients that may carry it is ``tests/db/test_llm_call.py``'s and the canary matrix's."""
+
+from __future__ import annotations
+
+import ast
+import asyncio
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+import httpx2
+import pytest
+
+from es.config.secrets import SECRET_FILES
+from es.config.settings import Settings
+from es.llm.client import CLAUDE, claude_sdk
+from es.sources.ccnews.client import CCNEWS_HOST
+from es.vendors.factory import RealClientRefusedError
+from es.vendors.pinned import HostNotPinnedError, pinned_async_client_v2
+from es.vendors.voyage import VOYAGE
+from tests.lint.harness import imported_modules, iter_python_files
+from tests.support.pins import REPO_ROOT
+
+# module that builds the client -> (its pin's name, its hosts)
+CLIENTS = {
+    "es/llm/client.py": ("claude", {"api.anthropic.com"}),
+    "es/vendors/voyage.py": ("voyage", {"api.voyageai.com"}),
+    "es/sources/ccnews/client.py": ("ccnews", {"data.commoncrawl.org"}),
+}
+# The pattern's own modules, which name no host.
+PATTERN = {"es/vendors/pinned.py", "es/vendors/client.py"}
+BUILDERS = {"pinned_client", "pinned_async_client", "pinned_async_client_v2", "build_vendor_http"}
+# Vendors of logs, traces, analytics and error reports (Part 02 §2.10: none is configured).
+TELEMETRY = (
+    "sentry_sdk", "datadog", "ddtrace", "newrelic", "opentelemetry", "honeycomb", "posthog", "segment", "mixpanel",
+    "langsmith", "langfuse", "logfire", "rollbar", "bugsnag", "google.cloud.logging",
+)  # fmt: skip
+SETTINGS = Settings("postgresql://es_owner@127.0.0.1/es", mode="production")
+
+
+def _calls(path: Path) -> set[str]:
+    """The names of the functions and constructors ``path`` calls, ``HostPin.https`` as ``https``."""
+    names = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Call):
+            func = node.func
+            names.add(func.attr if isinstance(func, ast.Attribute) else func.id if isinstance(func, ast.Name) else "")
+    return names
+
+
+def test_every_outbound_client_is_in_the_inventory() -> None:
+    found = {
+        path.relative_to(REPO_ROOT).as_posix()
+        for path in iter_python_files(REPO_ROOT, "es")
+        if _calls(path) & (BUILDERS | {"HostPin", "https"})
+    }
+    assert found - PATTERN == set(CLIENTS)
+
+
+def test_each_client_is_pinned_to_its_one_host() -> None:
+    pins = {"claude": CLAUDE.pin, "voyage": VOYAGE.pin}
+    for name, hosts in CLIENTS.values():
+        if name == "ccnews":  # its pin is built from the settings (test mode's loopback); the host is the constant
+            assert {CCNEWS_HOST} == hosts
+        else:
+            assert pins[name].describe() == f"https://{next(iter(hosts))}:443"
+    assert (CLAUDE.service, CLAUDE.secret) == ("claude", "es-anthropic")
+    assert SECRET_FILES["es-anthropic"].consumers == ("api",)
+
+
+@pytest.mark.parametrize("url", ["https://example.org/v1/messages", "http://api.anthropic.com/v1/messages"])
+def test_the_claude_client_refuses_another_origin_before_sending(url: str) -> None:
+    sent: list[str] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        sent.append(str(request.url))
+        return httpx2.Response(200)
+
+    async def body() -> None:
+        async with pinned_async_client_v2(CLAUDE.pin, inner=httpx2.MockTransport(answer)) as http:
+            with pytest.raises(HostNotPinnedError):
+                await http.post(url, json={"text": "canary"})
+            assert (await http.get("https://api.anthropic.com/")).status_code == 200
+        for refused in ("transport", "proxy", "verify"):
+            with pytest.raises(TypeError, match="sets its own"):
+                pinned_async_client_v2(CLAUDE.pin, **{refused: None})
+
+    asyncio.run(body())
+    assert sent == ["https://api.anthropic.com/"]
+
+
+def test_no_logging_tracing_or_analytics_vendor_is_configured() -> None:
+    for path in iter_python_files(REPO_ROOT, "es"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        used = {m for _, m in imported_modules(tree) if any(m == t or m.startswith(t + ".") for t in TELEMETRY)}
+        assert not used, path
+    project = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    names = {d.split("==")[0].split("[")[0].replace("-", "_") for d in project["dependencies"]}
+    assert not names & {t.replace(".", "_") for t in TELEMETRY}
+
+
+def test_the_worker_loads_no_claude_sdk() -> None:
+    """The sweep runs in the worker, which calls no model: its registry does not import the SDK (62 MB, 3 s)."""
+    probe = "import sys, es.worker.kinds; sys.exit('anthropic' in sys.modules)"
+    assert subprocess.run([sys.executable, "-c", probe], cwd=REPO_ROOT, check=False).returncode == 0
+
+
+def test_no_real_claude_client_exists_in_a_test(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """AC11: ``ES_MODE=test`` refuses it for production settings too; outside test mode it needs its secret file. The
+    client then built ignores the SDK's environment variables and its retries are off."""
+    with pytest.raises(RealClientRefusedError, match="ES_MODE=test"):
+        claude_sdk(SETTINGS)
+    monkeypatch.setenv("ES_SECRETS_DIR", str(tmp_path))
+    monkeypatch.setenv("ES_MODE", "drill")
+    with pytest.raises(RealClientRefusedError, match="ES_MODE=drill"):
+        claude_sdk(SETTINGS)
+    monkeypatch.setenv("ES_MODE", "production")
+    with pytest.raises(RealClientRefusedError, match="secret file"):
+        claude_sdk(SETTINGS)
+    (tmp_path / "es-anthropic").write_text("synthetic-not-a-key\n")
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://example.org")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "synthetic-other")
+    sdk = claude_sdk(SETTINGS)  # built, never used: no socket opens
+    assert str(sdk.base_url) == "https://api.anthropic.com" and sdk.api_key == "synthetic-not-a-key"
+    assert sdk.max_retries == 0 and sdk.auth_token is None
+    asyncio.run(sdk.close())

@@ -209,6 +209,11 @@ def test_document_canaries_reach_only_their_allowed_stores(
     assert search_embed.saw(QUERY) and not search_embed.saw(KEY_WORD) and not search_rerank.saw(SECRET)
     for word in _words("TEASER_BODY"):
         assert not search_rerank.saw(word), word  # a teaser body is never stored, so never reranked
+    # The crawl client (data.commoncrawl.org here): no request of it holds any canary (M3.3 AC10; REQ-B2-27).
+    crawled = " ".join(f"{r.method} {r.path} {r.headers}" for r in archive.requests())
+    assert crawled
+    for word in (*_words(*ALLOWED_TABLES, "TEASER_BODY"), QUERY, KEY_WORD, SECRET):
+        assert word not in crawled, word
 
 
 def test_idempotency_records_hold_no_key_token_or_secret(db: Database, caplog: pytest.LogCaptureFixture) -> None:

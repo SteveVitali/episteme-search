@@ -42,6 +42,7 @@ from es.shell.limits import ApiRate
 from es.shell.metering import (
     METER,
     METERING,
+    AccountUnit,
     Charge,
     MeterState,
     Outcome,
@@ -57,8 +58,11 @@ from es.worker.kinds import REGISTRY as KINDS
 from es.worker.retention import RetentionReport, make_retention_handler
 from tests.db.search_rows import Doc, outlet
 from tests.db.test_search_pipeline import put
+from tests.fakes.claude import FakeClaude
 from tests.fakes.voyage import FakeVoyage
 from tests.support.api import NOW, assert_problem, client
+from tests.support.claude import open_claude, seed_budgets, spend_rows
+from tests.support.claude import send as send_claude
 from tests.support.database import Database
 from tests.support.pins import REPO_ROOT
 from tests.support.pipeline import as_worker, job, record_opt_out, run
@@ -847,6 +851,41 @@ def test_a_stream_settles_at_its_close_and_an_error_event_refunds(world: World, 
     asyncio.run(closers[0](200))  # a second close settles nothing more
     assert [e["status"] for e in events(world.db)] == [200]
     assert counters(world.db) == {(world.account, "search_daily"): 1} == rebuilt(world.db)
+
+
+def test_a_claude_calls_unit_is_taken_before_its_reservation_and_given_back_when_that_fails(
+    world: World, seam: Any
+) -> None:
+    """REQ-A3-14 (M3.3 AC7): ``call_claude`` takes the account's unit first. With the unit used up nothing is reserved;
+    a refused reservation gives the unit back at once, and only once (step 13 settles the 503 and refunds no more);
+    a served call keeps it. The 503 reaches the wire with its reset."""
+    app, script = seam
+    unit_key, fake = (world.account, "summary_daily"), FakeClaude()
+    seen: list[int | None] = []
+
+    async def summarize(ctx: AdmissionContext, meter: QuotaMeter) -> str:
+        ctx.extras["metering_variant"] = "generated"
+        unit = AccountUnit(meter, ctx, Quota.SUMMARY_DAILY)
+        try:
+            await send_claude(open_claude(world.db.dsn, fake), unit=unit)
+        finally:
+            seen.append(counters(world.db).get(unit_key))
+        return "generated"
+
+    script["run"] = summarize
+    asyncio.run(seed_budgets(world.db.dsn, {"llm_day": 47_045 + 10_000}))  # one summary's worst case, not two
+    age_counter(world.db, world.account, "summary_daily", 10)
+    assert assert_problem(_post(world, app, SUMMARY), "quota-exceeded")["quota"] == "summary_daily"
+    assert (fake.calls, asyncio.run(spend_rows(world.db.dsn))) == ([], [])
+    age_counter(world.db, world.account, "summary_daily", 4)
+    assert _post(world, app, SUMMARY).status_code == 200
+    owner(world.db, "UPDATE spend_budgets SET cap_micro_usd = 47044 WHERE budget = 'llm_day'")
+    refused = _post(world, app, SUMMARY)
+    body = assert_problem(refused, "llm-budget-exhausted")
+    assert datetime.fromisoformat(body["quota_reset"]) == today(world.db) + timedelta(days=1)
+    assert refused.headers["retry-after"] == str(body["retry_after"])
+    assert seen == [10, 5, 5] and counters(world.db) == {unit_key: 5}
+    assert len(fake.calls) == 1 and [e["status"] for e in events(world.db)] == [200]
 
 
 # ---- retention (Part 03 §3.6.1, Part 08 §8.6): the fold, then 35 days and 13 months --------------------------------

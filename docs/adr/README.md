@@ -51,3 +51,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-043](ADR-043-m2-1-document-reads-similar-aliases.md) | M2.1: the document reads, similar documents and aliases: the decisions the ticket owns | M2.1 | Accepted |
 | [ADR-044](ADR-044-m3-1-admission-quotas-metering.md) | M3.1: daily quotas, settlement and the usage ledger: the decisions the ticket owns | M3.1 | Accepted |
 | [ADR-045](ADR-045-m3-2-usage-quota-headers-idempotency.md) | M3.2: the usage endpoint, `Episteme-Quota` and idempotency: the decisions the ticket owns | M3.2 | Accepted |
+| [ADR-046](ADR-046-m3-3-llm-module-reserve-and-settle.md) | M3.3: the LLM module, its pinned client, and reserve and settle: the decisions the ticket owns | M3.3 | Accepted |

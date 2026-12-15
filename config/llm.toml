@@ -1,0 +1,14 @@
+# config/llm.toml: the Claude request settings of spec Part 06 §6.1, read only through es/config/llm.py. The model's
+# prices are config/prices.toml's. `thinking`, caching and the retry setting are fixed in es/llm, not configured.
+
+[llm]
+model = "claude-opus-5-5"      # K5
+fallback_models = []           # Q-52, §6.6: startup refuses any other value; no fallback code exists
+
+[ask]
+effort = "low"                 # 09_C4 D7; Part 10 §10.10 holds the comparison that could change it
+max_tokens = 3000              # thinking plus text
+
+[summary]
+effort = "low"
+max_tokens = 1500
