@@ -72,6 +72,7 @@ _REVIEWED_AS: Final = {"deep": "answerable, deep detail", "wire": "answerable", 
                        "normative": "normative"}  # fmt: skip
 PER_OUTLET: Final = 3
 SPARE: Final = 2  # story anchors drawn for each one wanted: some have no other outlet's story beside them
+LEAST_SPARE: Final = 15  # in a small round
 
 
 # ---- the plan -------------------------------------------------------------------------------------------------------
@@ -169,7 +170,7 @@ def plan_drafts(
             wanted = (want or {}).get(name, {}) if want is not None else kind.want
             if kind.set_name != set_name or not any(wanted.values()):
                 continue
-            ask = {s: n * SPARE if kind.related else n for s, n in wanted.items()}
+            ask = {s: max(n * SPARE, n + LEAST_SPARE) if kind.related else n for s, n in wanted.items()}
             pool = [a for a in pools[name] if a.url_key not in taken]
             drawn = _draw(
                 pool, ask, held, rng, topics=topics, cap=_cap(set_name, sum(wanted.values())), post=name == "absent"
