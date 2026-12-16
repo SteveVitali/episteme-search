@@ -3,7 +3,8 @@
 
 ``pass_one`` is the plan: one :class:`Step` for each session, at token caps that the session may not pass and at the
 usage expected of it. ``es-eval answers estimate`` prints it against the ledger and the stop rule, for the operator's
-go. It reads no key, builds no client and writes nothing.
+go. It reads no key, builds no client and writes nothing. ``within`` then holds each paid step of ``es_eval.passone`` to
+that go (:data:`GO_USD`).
 
 §10.10's labels cover 24 answers and 15 summaries, and the pilot makes 10 of each. The others are R1's own dev items,
 run by Batch in pass 1. R1 asks the same requests again in pass 2 and finds the stored replies (``es_eval.answerrun``),
@@ -29,6 +30,8 @@ from es_eval.judges import ROLES
 from es_eval.spend import PlannedCall
 
 __all__ = [
+    "COMPETENCE",
+    "GO_USD",
     "LABELLED",
     "PILOT",
     "RUN_STEPS",
@@ -38,6 +41,7 @@ __all__ = [
     "pass_one",
     "print_estimate",
     "projected",
+    "within",
 ]
 
 PILOT: Final = 10  # Asks, and as many summaries (§10.10 "Runs")
@@ -45,6 +49,7 @@ LABELLED: Final[Mapping[str, int]] = {"ask": 24, "summary": 15}  # §10.10 "Set"
 COMPETENCE: Final = 40
 REVIEW_GROUP: Final = 10  # GA drafts in one review request, as in an Opus review packet (§10.8)
 GA_U_DRAFTS: Final = SIZES["GA-U"] + 4  # both labelers must agree on an item, so some drafts fall
+GO_USD: Final = Decimal("17.39")  # the operator's go for pass 1 (LEDGER GATE DECISIONS, 2026-12-16T01:27:02Z)
 # USD a product call is expected to cost, streamed: the middle of what was measured at effort low (Part 06, "Measured
 # cost per call"). Batch is half.
 CLAUDE_USD: Final[Mapping[str, Decimal]] = {"ask": Decimal("0.039"), "summary": Decimal("0.0135")}
@@ -146,10 +151,24 @@ def print_estimate(
     return 0
 
 
-def add_commands(commands: Any) -> None:
+def within(
+    plan: Sequence[PlannedCall], prices: Mapping[tuple[str, str], spend.Price], ledger: spend.SpendLedger, prefix: str
+) -> Decimal:
+    """What pass 1 will have cost at most after ``plan``, or ``SpendRefusedError`` past the operator's go. The pass's
+    ledger rows are those whose run id starts with ``prefix``. A step may take what another left, never more in all."""
+    spent = sum((Decimal(row.usd) for row in ledger.rows() if row.run_id.startswith(prefix)), Decimal(0))
+    most = spent + spend.estimate(plan, prices)
+    if most > GO_USD:
+        raise spend.SpendRefusedError(f"pass 1 has cost ${spent:.2f} and could reach ${most:.2f}, past the go of "
+                                      f"${GO_USD}: ask the operator")  # fmt: skip
+    return most
+
+
+def add_commands(commands: Any) -> Any:
     answers = commands.add_parser("answers", help="the answer evaluation run (§10.10; M3.9)")
     steps = answers.add_subparsers(dest="step", required=True)
     steps.add_parser("estimate", help="what pass 1 may cost, against the stop rule (no key, no call)")
+    return steps
 
 
 def _estimate(_args: argparse.Namespace, _clock: Clock) -> int:
