@@ -61,3 +61,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-053](ADR-053-m3-7-summaries-cache-and-versions.md) | M3.7: summaries, their cache and the versions in force: the decisions the ticket owns | M3.7 | Accepted |
 | [ADR-054](ADR-054-m3-8-answer-evaluation-tooling.md) | M3.8: answer evaluation and its entry to Claude: the decisions the ticket owns | M3.8 | Accepted |
 | [ADR-055](ADR-055-m3-9-pass-one-plan-and-estimate.md) | M3.9 pass 1: the plan behind its spend estimate | M3.9 | Accepted |
+| [ADR-056](ADR-056-m3-9-answer-sets-and-pass-one.md) | M3.9 pass 1: how the answer sets are made, and how the pass keeps to its go | M3.9 | Accepted |

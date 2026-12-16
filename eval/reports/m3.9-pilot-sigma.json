@@ -1,0 +1,253 @@
+{
+ "at": "2026-12-16T04:32:07Z",
+ "banner": "model-labelled, not human-validated. Labelers and versions: judge:gpt-6.2-astra@label-astra-1 (177); judge:gpt-6.2-sol@label-sol-1 (177)",
+ "competence": {
+  "label-astra": {
+   "caught": 40,
+   "kinds": {
+    "citation": 10,
+    "name": 10,
+    "negation": 10,
+    "number": 10
+   },
+   "missed": {},
+   "needed": 36,
+   "of": 40
+  },
+  "label-sol": {
+   "caught": 40,
+   "kinds": {
+    "citation": 10,
+    "name": 10,
+    "negation": 10,
+    "number": 10
+   },
+   "missed": {},
+   "needed": 36,
+   "of": 40
+  }
+ },
+ "disagreements": {
+  "sentences": 177,
+  "units": 4
+ },
+ "formula": "n = ((1.645 + 0.842) * sigma / delta)^2",
+ "known_limitation": "Known limitation: the judge and both labelers share one vendor (OpenAI), so shared-vendor bias cannot be measured (Q-104).",
+ "over": "pilot: the pilot's Asks whose answer has sentences to label; labelled: every labelled Ask",
+ "run_id": "m3.9-p1-r1",
+ "sessions": [
+  {
+   "calls": 2,
+   "effort": "xhigh",
+   "failed": 0,
+   "input_tokens": 9098,
+   "model_requested": "gpt-6.2-astra",
+   "model_returned": [
+    "gpt-6.2-astra"
+   ],
+   "output_tokens": 1623,
+   "prompt_sha256": "32b5a03af7cbab0220a7ae2a8baadbe88df63156b7875f7252c8e8fcea17894d",
+   "prompt_version": "label-astra-1",
+   "provider": "openai",
+   "role": "label-astra",
+   "usd": "0.068852"
+  },
+  {
+   "calls": 2,
+   "effort": "xhigh",
+   "failed": 0,
+   "input_tokens": 3035,
+   "model_requested": "gpt-6.2-astra",
+   "model_returned": [
+    "gpt-6.2-astra"
+   ],
+   "output_tokens": 1443,
+   "prompt_sha256": "32b5a03af7cbab0220a7ae2a8baadbe88df63156b7875f7252c8e8fcea17894d",
+   "prompt_version": "label-astra-1",
+   "provider": "openai",
+   "role": "label-astra",
+   "usd": "0.041000"
+  },
+  {
+   "calls": 22,
+   "effort": "xhigh",
+   "failed": 0,
+   "input_tokens": 76408,
+   "model_requested": "gpt-6.2-astra",
+   "model_returned": [
+    "gpt-6.2-astra"
+   ],
+   "output_tokens": 16749,
+   "prompt_sha256": "32b5a03af7cbab0220a7ae2a8baadbe88df63156b7875f7252c8e8fcea17894d",
+   "prompt_version": "label-astra-1",
+   "provider": "openai",
+   "role": "label-astra",
+   "usd": "0.640612"
+  },
+  {
+   "calls": 13,
+   "effort": "xhigh",
+   "failed": 0,
+   "input_tokens": 23596,
+   "model_requested": "gpt-6.2-astra",
+   "model_returned": [
+    "gpt-6.2-astra"
+   ],
+   "output_tokens": 5031,
+   "prompt_sha256": "32b5a03af7cbab0220a7ae2a8baadbe88df63156b7875f7252c8e8fcea17894d",
+   "prompt_version": "label-astra-1",
+   "provider": "openai",
+   "role": "label-astra",
+   "usd": "0.195004"
+  },
+  {
+   "calls": 2,
+   "effort": "xhigh",
+   "failed": 0,
+   "input_tokens": 9072,
+   "model_requested": "gpt-6.2-sol",
+   "model_returned": [
+    "gpt-6.2-sol"
+   ],
+   "output_tokens": 1754,
+   "prompt_sha256": "a4db596e1bbb99ad1372063fdf1a9229d22ddcb4be5bd0996e100f7c196f36f4",
+   "prompt_version": "label-sol-1",
+   "provider": "openai",
+   "role": "label-sol",
+   "usd": "0.017842"
+  },
+  {
+   "calls": 2,
+   "effort": "xhigh",
+   "failed": 0,
+   "input_tokens": 3009,
+   "model_requested": "gpt-6.2-sol",
+   "model_returned": [
+    "gpt-6.2-sol"
+   ],
+   "output_tokens": 1268,
+   "prompt_sha256": "a4db596e1bbb99ad1372063fdf1a9229d22ddcb4be5bd0996e100f7c196f36f4",
+   "prompt_version": "label-sol-1",
+   "provider": "openai",
+   "role": "label-sol",
+   "usd": "0.009349"
+  },
+  {
+   "calls": 22,
+   "effort": "xhigh",
+   "failed": 0,
+   "input_tokens": 76190,
+   "model_requested": "gpt-6.2-sol",
+   "model_returned": [
+    "gpt-6.2-sol"
+   ],
+   "output_tokens": 21181,
+   "prompt_sha256": "a4db596e1bbb99ad1372063fdf1a9229d22ddcb4be5bd0996e100f7c196f36f4",
+   "prompt_version": "label-sol-1",
+   "provider": "openai",
+   "role": "label-sol",
+   "usd": "0.182095"
+  },
+  {
+   "calls": 13,
+   "effort": "xhigh",
+   "failed": 0,
+   "input_tokens": 23476,
+   "model_requested": "gpt-6.2-sol",
+   "model_returned": [
+    "gpt-6.2-sol"
+   ],
+   "output_tokens": 6778,
+   "prompt_sha256": "a4db596e1bbb99ad1372063fdf1a9229d22ddcb4be5bd0996e100f7c196f36f4",
+   "prompt_version": "label-sol-1",
+   "provider": "openai",
+   "role": "label-sol",
+   "usd": "0.057366"
+  },
+  {
+   "calls": 40,
+   "effort": "xhigh",
+   "failed": 0,
+   "input_tokens": 62349,
+   "model_requested": "gpt-6.2-sol",
+   "model_returned": [
+    "gpt-6.2-sol"
+   ],
+   "output_tokens": 15311,
+   "prompt_sha256": "a4db596e1bbb99ad1372063fdf1a9229d22ddcb4be5bd0996e100f7c196f36f4",
+   "prompt_version": "label-sol-1",
+   "provider": "openai",
+   "role": "label-sol",
+   "usd": "0.138904"
+  },
+  {
+   "calls": 40,
+   "effort": "xhigh",
+   "failed": 0,
+   "input_tokens": 62785,
+   "model_requested": "gpt-6.2-astra",
+   "model_returned": [
+    "gpt-6.2-astra"
+   ],
+   "output_tokens": 12858,
+   "prompt_sha256": "32b5a03af7cbab0220a7ae2a8baadbe88df63156b7875f7252c8e8fcea17894d",
+   "prompt_version": "label-astra-1",
+   "provider": "openai",
+   "role": "label-astra",
+   "usd": "0.508300"
+  }
+ ],
+ "sigma": {
+  "labelled": {
+   "completeness": {
+    "items_needed": {
+     "0.05": 92,
+     "0.10": 23
+    },
+    "sigma": {
+     "both": 0.1924,
+     "label-astra": 0.2074,
+     "label-sol": 0.1903
+    }
+   },
+   "n": 24,
+   "supported_share": {
+    "items_needed": {
+     "0.05": 5,
+     "0.10": 2
+    },
+    "sigma": {
+     "both": 0.0437,
+     "label-astra": 0.034,
+     "label-sol": 0.0669
+    }
+   }
+  },
+  "pilot": {
+   "completeness": {
+    "items_needed": {
+     "0.05": 130,
+     "0.10": 33
+    },
+    "sigma": {
+     "both": 0.229,
+     "label-astra": 0.2588,
+     "label-sol": 0.2315
+    }
+   },
+   "n": 8,
+   "supported_share": {
+    "items_needed": {
+     "0.05": 3,
+     "0.10": 1
+    },
+    "sigma": {
+     "both": 0.0295,
+     "label-astra": 0.0,
+     "label-sol": 0.0589
+    }
+   }
+  }
+ },
+ "what": "Sigma for GA from the pilot (§10.7 'Power', REQ-D3-03); standard deviations only, no gate figure"
+}

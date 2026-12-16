@@ -57,3 +57,16 @@ record says how the sets were built and how the pass is held to the operator's g
 
 - The sets are redrawn for another snapshot.
 - More than a quarter of the near misses turn out answered at their confirmation.
+
+## Notes
+
+- **2026-12-16, after the pass.** (a) The answers that are labelled are R1's first items, dev items in the set's order and
+  then test items, until 24 have a sentence to label. No reserve item runs. (b) `answers freeze --drop id=reason` leaves a
+  draft out for a stated reason. Three questions about private individuals and one second question on the same story were
+  left out so; `eval/reports/m3.9-sets.json` names them. (c) Later drafting rounds filled the places of drafts that copied a
+  document or failed their check: 132 drafts in all, where ADR-055 planned 107.
+- **Sigma's sample.** 8 of the pilot's 10 Asks gave an answer with sentences to label, so decision 9's sigma rests on 8. The
+  report gives it over all 24 labelled answers as well.
+- **What the pilot's report withholds.** Each item's outcome and the labelers' agreement figures are left to pass 2. Counted,
+  the outcomes are the abstention figures, and kappa beside the raw agreement gives each label's share. Gates read both.
+  The report of sigma gives the count of disagreements only.

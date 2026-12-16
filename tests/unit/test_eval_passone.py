@@ -135,6 +135,12 @@ def test_items_run_in_the_sets_order_until_enough_have_a_sentence() -> None:
     assert [i["item_id"] for i in passone._due(turns, items, 3, answered=False)] == ["i2"]
 
 
+def test_the_run_takes_dev_items_then_test_items_and_never_the_reserve(monkeypatch: pytest.MonkeyPatch) -> None:
+    rows = [{"item_id": f"{split}-{n}", "split": split} for n in range(2) for split in ("reserve", "test", "dev")]
+    monkeypatch.setattr(golden, "read_golden_file", lambda _path: golden.GoldenFile({}, rows))
+    assert [i["item_id"] for i in passone._items("GA")] == ["dev-0", "dev-1", "test-0", "test-1"]
+
+
 # ---- labels and the report -------------------------------------------------------------------------------------------
 
 
@@ -169,6 +175,16 @@ def test_the_spread_gives_standard_deviations_and_no_mean() -> None:
     assert found["completeness"]["sigma"]["both"] == 0.3536
     assert set(found) == {"n", "supported_share", "completeness"}
     assert all(set(found[x]) == {"sigma", "items_needed"} for x in ("supported_share", "completeness"))
+
+
+def test_the_pilots_report_does_not_say_which_items_had_no_answer() -> None:
+    """Counted, the outcomes are the abstention figures that a gate reads in pass 2 (contract AC2)."""
+    turns = {"b": {"outcome": "answered", "sentences": ["One."], "failures": []},
+             "a": {"outcome": "abstained", "sentences": [], "failures": ["1"]}}  # fmt: skip
+    assert passone.withheld(turns) == [
+        {"item_id": "a", "outcome": "withheld", "checks_failed": 1},
+        {"item_id": "b", "outcome": "withheld", "checks_failed": 0},
+    ]
 
 
 def test_a_later_round_is_named_by_kind_and_split() -> None:

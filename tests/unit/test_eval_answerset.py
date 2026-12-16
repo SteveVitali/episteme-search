@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import random
 from collections import Counter
 from dataclasses import replace
 from datetime import date
@@ -128,6 +129,14 @@ def test_no_outlet_gives_a_kind_more_than_three_drafts_of_one_side() -> None:
 def test_every_scope_is_among_the_drafts() -> None:
     scopes = Counter(p.anchor.scope for p in plan() if p.kind == "story")
     assert set(scopes) == {"local", "national", "state"} and scopes["local"] > scopes["national"] > scopes["state"]
+
+
+def test_the_first_drafts_of_a_draw_are_not_all_of_one_scope() -> None:
+    """``choose`` keeps the first of them, and they are picked local first."""
+    for seed in range(5):
+        rng = random.Random(seed)  # noqa: S311 -- a seeded draw, not a secret
+        drawn = answerset._draw(S1, {"dev": 24}, set(), rng, topics=Counter(), cap=99)
+        assert len({anchor.scope for anchor, _ in drawn[:8]}) > 1
 
 
 def test_a_later_round_leaves_the_first_alone_and_draws_other_anchors() -> None:

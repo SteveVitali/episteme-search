@@ -585,8 +585,10 @@ class _Turns:  # pragma: no cover -- Claude: M3.9's run
         return record
 
 
-def _dev(set_name: str) -> list[dict[str, Any]]:
-    return [i for i in golden.read_golden_file(GOLDEN / f"{SETS[set_name]}.jsonl").items if i["split"] == "dev"]
+def _items(set_name: str) -> list[dict[str, Any]]:
+    """R1's items of a set in their order: the dev ones, then the test ones. The reserve is nobody's before R6 (O1)."""
+    rows = golden.read_golden_file(GOLDEN / f"{SETS[set_name]}.jsonl").items
+    return [i for split in ("dev", "test") for i in rows if i["split"] == split]
 
 
 def _pilot(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- Claude: M3.9's run
@@ -596,7 +598,7 @@ def _pilot(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -
 
 
 def _rest(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- Claude: M3.9's run
-    """More dev items by Batch, until as many answers with a sentence exist as §10.10 labels."""
+    """More items by Batch, until as many answers with a sentence exist as §10.10 labels."""
     return _turns(Work(args, clock), batch=True, lines=LINES_REST, what="R1's first", limit=args.limit,
                   upto=answerpass.LABELLED)  # fmt: skip
 
@@ -613,8 +615,8 @@ def _turns(
     work: Work, *, batch: bool, lines: Mapping[str, str], what: str, upto: Mapping[str, int], limit: int | None
 ) -> int:  # pragma: no cover -- Claude: M3.9's run
     args, done = work.args, work.read("turns")
-    asks = _due(done, _dev("GA"), upto["ask"], answered=batch)[:limit]
-    documents = _due(done, _dev("GSum"), upto["summary"], answered=batch)[:limit]
+    asks = _due(done, _items("GA"), upto["ask"], answered=batch)[:limit]
+    documents = _due(done, _items("GSum"), upto["summary"], answered=batch)[:limit]
     if not asks and not documents:
         print(f"{what}: nothing is left to run")
         return 0
@@ -669,7 +671,7 @@ def _answers(work: Work) -> list[Answer]:
     turns = work.read("turns")
     out = []
     for set_name, route in (("GA", "ask"), ("GSum", "summary")):
-        rows = [turns[i["item_id"]] for i in _dev(set_name) if i["item_id"] in turns]
+        rows = [turns[i["item_id"]] for i in _items(set_name) if i["item_id"] in turns]
         for row in [r for r in rows if r["sentences"]][: answerpass.LABELLED[route]]:
             said = tuple(Sentence(text, tuple(map(UUID, cited))) for text, cited in row["sentences"])
             out.append(Answer(row["item_id"], row["question"], said, summary=route == "summary"))
@@ -800,6 +802,12 @@ def spread(
     return out
 
 
+def withheld(turns: Mapping[str, Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The report's items without their outcomes: counted, those are the abstention figures that a gate reads."""
+    return [{"item_id": i, "outcome": "withheld", "checks_failed": len(r["failures"])}
+            for i, r in sorted(turns.items())]  # fmt: skip
+
+
 def _report(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- reads S1: M3.9's run
     """``m3.9-pilot.json``: M3.8's report, its gate figures absent with the reason, and ``m3.9-pilot-sigma.json``."""
     work = Work(args, clock)
@@ -816,23 +824,25 @@ def _report(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover 
         "config": {name: run[name] for name in answerreport.MEMBERS["config"]},
         "banner": golden.report_banner([x for x, n in given.items() for _ in range(n)]),
         "known_limitation": answerreport.LIMITATION, "labelers": given,
-        "per_item": [{"item_id": i, "outcome": r["outcome"], "sentences": len(r["sentences"]),
-                      "checks_failed": len(r["failures"])} for i, r in sorted(turns.items())],
+        "per_item": withheld(turns),
         "slices": [], "worst_slice": None, "bootstrap": None, "judged_at_10": None, "delta": None,
-        "agreement": {"sol-astra": labels.agreement(*(by_role[role] for role in LABELERS)), "terra-sol": None,
-                      "terra-astra": None},
+        "agreement": None,
         "estimator": None, "sentences": [], "gates": [], "counts": None, "names": None,
         "costs": {"usd": str(sum((Decimal(r.usd) for r in rows), Decimal(0))), "lines": _by_line(rows)},
-        "not_measured": {name: late for name in ("worst_slice", "bootstrap", "judged_at_10", "delta", "estimator",
-                                                 "counts", "names", "agreement.terra-sol", "agreement.terra-astra")},
+        "not_measured": dict.fromkeys(
+            ("per_item.outcome", "worst_slice", "bootstrap", "judged_at_10", "delta", "estimator", "counts", "names"),
+            late) | {"agreement": "pass 2: with kappa it gives each label's share, which a gate reads; the count "
+                                  "of disagreements is in m3.9-pilot-sigma.json"},
     }  # fmt: skip
-    first = {i["item_id"] for i in _dev("GA")[: answerpass.PILOT]}
+    first = {i["item_id"] for i in _items("GA")[: answerpass.PILOT]}
     pilot = [a for a in answers if a.item_id in first]
     sigma = {
         "what": "Sigma for GA from the pilot (§10.7 'Power', REQ-D3-03); standard deviations only, no gate figure",
         "at": work.now, "run_id": run["run_id"], "banner": report["banner"],
         "known_limitation": answerreport.LIMITATION,
-        "sigma": spread(pilot, by_role, complete),
+        "sigma": {"pilot": spread(pilot, by_role, complete),
+                  "labelled": spread([a for a in answers if not a.summary], by_role, complete)},
+        "over": "pilot: the pilot's Asks whose answer has sentences to label; labelled: every labelled Ask",
         "formula": "n = ((1.645 + 0.842) * sigma / delta)^2",
         "competence": {role: work.read(f"caught-{role}") for role in LABELERS},
         "disagreements": {"units": len(work.read("disagreements")["units"]),
