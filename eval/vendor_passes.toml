@@ -4,7 +4,8 @@
 # release and record the new read here.
 #
 # Verdicts are the operator's: OpenAI's and its three H4 models' were given at HUMAN-H4 (the operator confirmed the
-# agent-drafted terms pass of docs/build/readouts/HUMAN-H4.md, sha256 d14c17d2770c, on 2026-12-08T06:39:39Z); a verdict
+# agent-drafted terms pass of docs/build/readouts/HUMAN-H4.md, sha256 d14c17d2770c, on 2026-12-08T06:39:39Z); Astra's and
+# Anthropic's at HUMAN-H6 (docs/build/readouts/HUMAN-H6.md, sha256 c7dee068a4c8, on 2026-12-16T00:20:51Z); a verdict
 # nobody has given reads "pending" and is not called. Google and xAI are never called, whatever this file says (Q-104 for
 # Google; xAI's contract page could not be read); [google] keeps its earlier statement as history only.
 #
@@ -39,15 +40,15 @@ prices_read = "2026-12-08 (HUMAN-H4; equal to the 2026-12-02 read of 18_F3 F5)"
 verdict = "pass"
 
 # The second Answer labeler and the GA/GA-N draft reviewer (Q-104; GATE DECISIONS 2026-12-08T07:19:09Z, where the
-# operator chose the model). Its prices were read by M1.8c (run ledger docs/build/runs/M1.8c.md); its verdict is the
-# operator's and stays "pending" until they confirm this read at HUMAN-H6 (DEFERRALS D-M1.8c-1): until then no
-# label-astra or GA/GA-N review call is made.
+# operator chose the model). Its prices were read by M1.8c (run ledger docs/build/runs/M1.8c.md) and re-read for
+# HUMAN-H6, where the operator gave the verdict (DEFERRALS D-M1.8c-1). No page lists its effort levels: if the first
+# live call refuses `xhigh`, that is a finding for the operator, never a silent change of effort.
 [openai.models."gpt-6.2-astra"]
 input = 8.00
 output = 40.00
 batch_discount = 0.5
-prices_read = "2026-12-08T07:43:13Z (M1.8c: developers.openai.com pricing and model pages, short context)"
-verdict = "pending"
+prices_read = "2026-12-08T07:43:13Z (M1.8c: developers.openai.com pricing and model pages, short context); equal at the 2026-12-15 re-read (HUMAN-H6: readout docs/build/readouts/HUMAN-H6.md, agent-drafted read sha256 c7dee068a4c8, re-read 2026-12-15, confirmed by the operator 2026-12-16T00:20:51Z)"
+verdict = "pass"
 
 [google]
 statement = "On a project with an active billing account (paid services), prompts and responses are not used to improve products; abuse-monitoring retention is 55 days. The free tier and the invite-only Contributor tier are excluded."
@@ -56,17 +57,17 @@ conditions = "none: not called (Q-104)"
 verdict = "not-called"
 
 [anthropic]
-statement = "No training on API content; inputs and outputs are deleted within 30 days, up to 2 years if flagged for a usage-policy violation (Part 02 §2.10)."
-statement_read = "2026-12-02T17:44:00Z (18_F3 F4)"
-conditions = "a separate evaluation key, never the product workspace's; LLM-eligible documents only"
-verdict = "pending"
+statement = "No training on API content; inputs and outputs are deleted within 30 days, up to 2 years if flagged for a usage-policy violation (Part 02 §2.10); safety classification scores are kept up to 7 years; Batch requests and results are stored up to 29 days, deletable earlier."
+statement_read = "2026-12-15 (HUMAN-H6: readout docs/build/readouts/HUMAN-H6.md, agent-drafted read sha256 c7dee068a4c8, re-read 2026-12-15, confirmed by the operator 2026-12-16T00:20:51Z; first read 2026-12-02T17:44:00Z, 18_F3 F4)"
+conditions = "a separate evaluation key, never the product workspace's; LLM-eligible documents only. The operator waived a new evaluation-only workspace (GATE DECISIONS 2026-12-16T00:20:51Z): evaluation uses their existing key, and HUMAN-H11's product key must be another key in its own workspace"
+verdict = "pass"
 
 [anthropic.models.claude-opus-5-5]
 input = 4.00
 output = 20.00
 batch_discount = 0.5
-prices_read = "2026-12-02T17:44:00Z (18_F3 F4)"
-verdict = "pending"
+prices_read = "2026-12-15 (HUMAN-H6: readout docs/build/readouts/HUMAN-H6.md, agent-drafted read sha256 c7dee068a4c8, re-read 2026-12-15, confirmed by the operator 2026-12-16T00:20:51Z; equal to the 2026-12-02T17:44:00Z read of 18_F3 F4)"
+verdict = "pass"
 
 [xai]
 statement = "The documentation FAQ says API inputs and outputs are not used for training without permission; the contract page could not be read (HTTP 403 twice)."

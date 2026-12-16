@@ -1,5 +1,5 @@
 # HUMAN-H6 readout
-Status: PENDING
+Status: SIGNED
 
 > An operator or authorized human record supplies the decision; an agent must not sign or assume silence is
 > approval.
@@ -31,3 +31,9 @@ After the answer, the recorder copies the words to GATE DECISIONS, sets the two 
 <!-- agent-drafted:end -->
 
 ## Signature   <!-- appended at signing; nothing above is edited or deleted -->
+Item 1 (verbatim, received 2026-12-16T00:20:51Z via chat): "just use the same key from before and continue, who cares". Recorder's reading: the evaluation-only workspace is waived; evaluation uses the operator's existing Anthropic key. HUMAN-H11's product key must still be another key in its own workspace. Layer: human-completed (waiver).
+Added item and Anthropic's verdict (verbatim, received 2026-12-16T00:20:51Z via chat): "Approve both, c7dee068a4c8 (Recommended)". It covers the agent-drafted block above (sha256 c7dee068a4c8…): `gpt-6.2-astra` and Anthropic with `claude-opus-5-5` read `pass` in `eval/vendor_passes.toml`; D-M1.8c-1 is closed. Layer: human-completed.
+Next row (verbatim, received 2026-12-16T00:20:51Z via chat): "Yes, M3.9 pass 1 first (Recommended)". M3.9 pass 1 runs before HUMAN-H7, which stays under RETURN PASS. M3.9's spend gates are not answered by these words.
+GATE DECISIONS rows: 2026-12-16T00:20:51Z | HUMAN-H6 (three rows).
+What `Status: SIGNED` covers: the answers quoted above, and nothing more. The marker's exit criterion ("Both items ticked") is not met. Item 2 is open: provided: no record yet; at 2026-12-16T00:23:45Z the local environment file had no non-empty `ES_EVAL_ANTHROPIC_API_KEY` line (matching lines counted, no value read). Until the operator adds it, no evaluation call to Claude can run: `es_eval.keys.eval_key` raises without it. The operator's two boxes are unticked.
+Signed by: the operator, in the words quoted above and in GATE DECISIONS. Recorded 2026-12-16T00:24:17Z by claude-code/claude-opus-5-5/headless, which does not sign.
