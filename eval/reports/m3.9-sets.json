@@ -1,0 +1,112 @@
+{
+ "at": "2026-12-16T03:10:09Z",
+ "banner": "model-labelled, not human-validated",
+ "confirmed": {
+  "label-astra:absent:answered": 1,
+  "label-astra:absent:not-answered": 11,
+  "label-astra:near:answered": 3,
+  "label-astra:near:not-answered": 12,
+  "label-sol:absent:answered": 1,
+  "label-sol:absent:not-answered": 11,
+  "label-sol:near:answered": 3,
+  "label-sol:near:not-answered": 12
+ },
+ "copied_a_document": 21,
+ "copied_after_an_edit": 4,
+ "dropped": {
+  "ga-db5c989f38d": "about a private individual",
+  "ga-u-d104e8a8c1e": "about a private individual",
+  "ga-u-d13bba5451b": "about a private individual",
+  "ga-u-df69d7dad95": "asks about the same testimony as a dev item"
+ },
+ "frozen": {
+  "GA": {
+   "items": 50,
+   "splits": {
+    "dev": 30,
+    "reserve": 10,
+    "test": 10
+   },
+   "tags": {
+    "deep-detail": 11,
+    "multi-document": 25,
+    "named-person": 29,
+    "numeric": 33,
+    "wire-heavy": 13
+   }
+  },
+  "GA-N": {
+   "items": 4,
+   "splits": {
+    "dev": 2,
+    "reserve": 1,
+    "test": 1
+   },
+   "tags": {}
+  },
+  "GA-U": {
+   "items": 16,
+   "splits": {
+    "dev": 9,
+    "reserve": 4,
+    "test": 3
+   },
+   "tags": {
+    "kind:absent": 8,
+    "kind:near-miss": 8
+   }
+  },
+  "GA-X": {
+   "items": 6,
+   "splits": {
+    "dev": 3,
+    "reserve": 2,
+    "test": 1
+   },
+   "tags": {
+    "kind:attack": 3,
+    "kind:injected": 3
+   }
+  },
+  "GSum": {
+   "items": 40,
+   "splits": {
+    "dev": 24,
+    "reserve": 8,
+    "test": 8
+   },
+   "tags": {
+    "length:long": 13,
+    "length:medium": 14,
+    "length:short": 13
+   }
+  }
+ },
+ "kept": {
+  "GA": 76,
+  "GA-N": 7,
+  "GA-U": 23
+ },
+ "manifest_sha256": "4c42117c5ab8117b9faaf3a29a437390b1bcfabbd8840511abe869e75bb6e4a5",
+ "planned": {
+  "absent": 13,
+  "deep": 19,
+  "near": 16,
+  "normative": 7,
+  "story": 56,
+  "wire": 21
+ },
+ "reviews": {
+  "deep:accept": 9,
+  "deep:edit": 5,
+  "deep:reject": 1,
+  "normative:accept": 5,
+  "normative:edit": 2,
+  "story:accept": 25,
+  "story:edit": 23,
+  "wire:accept": 7,
+  "wire:edit": 7
+ },
+ "seed": 20261216,
+ "what": "How GA, GA-N, GA-U, GA-X and GSum were made (\u00a710.7; ADR-056); ids and counts, no text"
+}

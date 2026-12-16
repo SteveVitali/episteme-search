@@ -50,6 +50,7 @@ __all__ = [
     "Determinism",
     "RepinError",
     "anchor_candidates",
+    "anchor_sizes",
     "copies_anchor",
     "draft_gs_t",
     "draft_items",
@@ -337,6 +338,18 @@ SELECT d.url_key FROM llm_eligible_documents d
 def long_anchors(conn: Conn, watermark: int, words: int = DEEP_MIN_WORDS) -> set[str]:
     """The ``url_key`` of S1's LLM-eligible documents whose body holds at least ``words`` words at ``watermark``."""
     return {str(row[0]) for row in conn.execute(_LONG, {"watermark": watermark, "words": words})}
+
+
+_SIZES = """
+SELECT d.url_key, d.word_count, d.syndication_group_id::text
+  FROM llm_eligible_documents d WHERE d.ingest_seq <= %(watermark)s
+ ORDER BY d.url_key
+"""
+
+
+def anchor_sizes(conn: Conn, watermark: int) -> list[tuple[str, int, str | None]]:
+    """Each LLM-eligible document's ``url_key``, word count and syndication group at ``watermark`` (M3.9's draws)."""
+    return [(str(key), int(words), group) for key, words, group in conn.execute(_SIZES, {"watermark": watermark})]
 
 
 def plan_deep_top_up(
