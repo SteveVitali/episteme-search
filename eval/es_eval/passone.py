@@ -410,10 +410,12 @@ def _freeze(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover 
     copied = {i["item_id"] for i in edited
               if answerset.copies({"question": i["text"], "narrative": i["narrative"]},
                                   [views[k] for k in keys[i["item_id"]] if k in views])}  # fmt: skip
+    dropped = dict(entry.split("=", 1) for entry in args.drop)
     sets: dict[str, list[dict[str, Any]]] = {}
     for set_name, rows in kept.items():
         header = searcheval.golden_header(set_name, "frozen", digest, first_day, labelled=True)
-        sets[set_name] = answerset.choose([i for i in rows if i["item_id"] not in copied], header, seed=args.seed)
+        usable = [i for i in rows if i["item_id"] not in copied and _draft_id(i) not in dropped]
+        sets[set_name] = answerset.choose(usable, header, seed=args.seed)
     sets["GA-X"] = answerset.ga_x(first_day, work.now)
     sets["GSum"] = answerset.gsum_items(corpus.s1, words, first_day, work.now, seed=args.seed)
     for set_name, items in sets.items():
@@ -434,7 +436,7 @@ def _freeze(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover 
         "at": work.now, "banner": golden.BANNER, "manifest_sha256": digest, "seed": args.seed,
         "planned": _tally(p.kind for p in planned), "copied_a_document": sum(d["copied"] for d in drafts.values()),
         "reviews": _tally(f"{p.kind}:{reviews[p.draft_id]['verdict']}" for p in planned if p.draft_id in reviews),
-        "copied_after_an_edit": len(copied), "confirmed": _confirmation(work, planned),
+        "copied_after_an_edit": len(copied), "dropped": dropped, "confirmed": _confirmation(work, planned),
         "kept": {name: len(rows) for name, rows in kept.items()},
         "frozen": {name: {"items": len(items), "splits": _tally(i["split"] for i in items),
                           "tags": _tally(t for i in items for t in i["tags"] if not t.startswith("topic:"))}
@@ -887,6 +889,8 @@ def add_commands(steps: Any) -> None:
         step.add_argument("--limit", type=int, default=None, help="send only the first items of the step")
         if name in ("confirm", "label", "competence"):
             step.add_argument("--role", required=True, choices=LABELERS)
+        if name == "freeze":
+            step.add_argument("--drop", action="append", default=[], help="a draft to leave out and why: id=reason")
         if name == "plan":
             step.add_argument("--near", type=float, default=0.75, help="the least cosine of a story's other documents")
             step.add_argument("--more", action="append", default=[], help="a later round, e.g. near:dev=2,reserve=1")

@@ -304,7 +304,7 @@ def golden_item(
 
 SHARES: Final[Mapping[str, Mapping[str, int]]] = {
     "GA": golden.split_shares(golden.SIZES["GA"]), "GA-N": {"dev": 2, "test": 1, "reserve": 1},
-    "GA-U": {"dev": 8, "test": 4, "reserve": 4},
+    "GA-U": {"dev": 9, "test": 3, "reserve": 4},
 }  # fmt: skip
 
 
