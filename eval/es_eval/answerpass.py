@@ -1,5 +1,5 @@
-"""What M3.9's pass 1 will ask the vendors for, and what that may cost (spec Part 10 §10.7, §10.10 "Reference labels",
-"Runs", §10.14 "The rule"; REQ-D3-26; Q-27; M3.9, ADR-055).
+"""What M3.9's passes will ask the vendors for, and what that may cost (spec Part 10 §10.7, §10.10 "Reference labels",
+"Runs", §10.14 "The rule"; REQ-D3-26; Q-27; M3.9, ADR-055, ADR-057).
 
 ``pass_one`` is the plan: one :class:`Step` for each session, at token caps that the session may not pass and at the
 usage expected of it. ``es-eval answers estimate`` prints it against the ledger and the stop rule, for the operator's
@@ -9,15 +9,22 @@ that go (:data:`GO_USD`).
 §10.10's labels cover 24 answers and 15 summaries, and the pilot makes 10 of each. The others are R1's own dev items,
 run by Batch in pass 1. R1 asks the same requests again in pass 2 and finds the stored replies (``es_eval.answerrun``),
 so they are paid for once.
+
+``pass_two`` is pass 2's plan (ADR-057): the rest of R1, R2 and R3 with prompt version 2, the judge's calibration and
+its runs, both labelers on the judge's flags, and Luna's relevance top-ups. What R1 still needs is counted from the
+frozen sets and the items pass 1 ran (its committed report). ``es-eval answers estimate --pass 2`` prints it; lines B
+and C and Voyage's line are printed beside it, outside the plan.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, Final
 
 from es.clock import Clock
@@ -25,7 +32,7 @@ from es.config.llm import Route
 from es_eval import spend
 from es_eval.answerrun import admit, claude_plan
 from es_eval.drafting import drafts_needed
-from es_eval.golden import SIZES
+from es_eval.golden import SIZES, read_golden_file
 from es_eval.judges import ROLES
 from es_eval.spend import PlannedCall
 
@@ -39,6 +46,8 @@ __all__ = [
     "add_commands",
     "expected_usd",
     "pass_one",
+    "pass_two",
+    "print_beside",
     "print_estimate",
     "projected",
     "within",
@@ -55,6 +64,34 @@ GO_USD: Final = Decimal("17.39")  # the operator's go for pass 1 (LEDGER GATE DE
 CLAUDE_USD: Final[Mapping[str, Decimal]] = {"ask": Decimal("0.039"), "summary": Decimal("0.0135")}
 # §10.14's lines that are paid after pass 1: pass 2's and R6's.
 LATER: Final = ("4", "5", "7", "8", "9", "13")
+# ... and after pass 2: R6's Claude line, and line 13 for the flags of R6 (what pass 2 takes of it is subtracted).
+AFTER_PASS_TWO: Final = ("9", "13")
+
+REPO: Final = Path(__file__).resolve().parents[2]
+GOLDEN: Final = REPO / "eval" / "golden"
+PILOT_REPORT: Final = REPO / "eval" / "reports" / "m3.9-pilot.json"
+ASK_SETS: Final = ("ga", "ga-n", "ga-u", "ga-x")
+R1_STREAMED: Final = 20  # §10.10 "Runs": R1 streams 20 Asks and records them for CI; the pilot streamed 10 of them
+R23_ADVERSARIAL: Final = 4  # GA-X's non-reserve items (LEDGER GATE DECISIONS 2026-12-16T05:45:57Z: the reserve kept)
+R23_RUNS: Final = 2
+PERTURBATIONS: Final = 200  # §10.10 "The judge": about 200 for Terra
+FLAGGED: Final = (20, 30)  # answers whose judge flags both labelers label at GATE-G2: expected, at most (ADR-057)
+# Expected input and output tokens of one request, and the caps (at least twice the output): an answer, a summary, a
+# perturbed sentence. Pass 1 measured the labelers' requests (ledger, line 11 and 12: 3,473 / 761 to 962 an answer,
+# 1,815 / 387 to 521 a summary, 1,569 / 321 to 382 a perturbation); the judge, at effort low, is taken to use no more.
+ANSWER: Final = (3_500, 900)
+ANSWER_CAP: Final = (8_000, 2_000)
+SUMMARY: Final = (1_800, 500)
+SUMMARY_CAP: Final = (5_000, 1_500)
+PERTURBED: Final = (1_600, 400)
+PERTURBED_CAP: Final = (4_000, 1_000)
+FLAG: Final = ANSWER  # a labeler labels the whole answer a flag is in, as for line 11
+FLAG_CAP: Final = (8_000, 3_000)
+POOL: Final = (6_000, 400)  # one query and its documents for Luna (M1.9's ``rel-1`` rows: 5,779 to 8,966 / 314 to 506)
+POOL_CAP: Final = (24_000, 1_000)
+TOP_UP: Final = (60, 212)  # GS-T dev and test queries whose reranked top 10 needs Luna: expected, at most (ADR-057)
+GS_M_SEEDS: Final = 30  # D-M2.1-1: the judged top 10 of each GS-M seed (§10.7 "GS-M similar")
+CONDITIONAL: Final = ("B", "C")
 
 
 @dataclass(frozen=True)
@@ -63,17 +100,27 @@ class Step:
     worst: PlannedCall
     tokens: tuple[int, int] | None = None  # expected input and output of one call
     usd: Decimal | None = None  # or the expected cost of the step, where tokens do not give it
+    usual_count: int | None = None  # the calls expected, where fewer than ``worst.count`` are
 
 
-def _openai(what: str, line: str, role: str, count: int, *, cap: tuple[int, int], usual: tuple[int, int]) -> Step:
+def _openai(
+    what: str, line: str, role: str, count: int, *, cap: tuple[int, int], usual: tuple[int, int],
+    usual_count: int | None = None,
+) -> Step:  # fmt: skip
     """A step of one role. The drafter answers one call at a time; everything else goes by Batch."""
     call = PlannedCall(line, ROLES[role].provider, ROLES[role].model, *cap, count, batch=role != "drafting")
-    return Step(what, call, usual)
+    return Step(what, call, usual, usual_count=usual_count)
 
 
 def _claude(what: str, line: str, route: Route, count: int, *, batch: bool) -> Step:
     usd = CLAUDE_USD[route] * count / (2 if batch else 1)
     return Step(what, claude_plan(line, route, count, batch=batch), usd=usd)
+
+
+def _again(count: int) -> int:
+    """Batch turns that are run again to read their replies and find another pack (M3.9 pass 1, finding 1): one in
+    ten is allowed for."""
+    return -(-count // 10)
 
 
 def pass_one() -> tuple[Step, ...]:
@@ -103,26 +150,79 @@ def pass_one() -> tuple[Step, ...]:
     return tuple(steps)
 
 
+def non_reserve(name: str) -> int:
+    """The items of a frozen set that R1 runs: every one outside the reserve (§10.7, §10.10 "Runs")."""
+    return sum(item["split"] != "reserve" for item in read_golden_file(GOLDEN / f"{name}.jsonl").items)
+
+
+def ran_in_pass_one(report: Path = PILOT_REPORT) -> dict[str, int]:
+    """R1's Asks and summaries that pass 1 ran (the pilot's and R1's first), from its committed report."""
+    items = [row["item_id"] for row in json.loads(report.read_text(encoding="utf-8"))["per_item"]]
+    summaries = sum(item.startswith("gsum-") for item in items)
+    return {"ask": len(items) - summaries, "summary": summaries}
+
+
+def pass_two(ran: Mapping[str, int] | None = None) -> tuple[Step, ...]:
+    """Pass 2's sessions in their order (ADR-057). The judge's expected tokens are the labelers' measured ones in
+    pass 1, its output caps at least twice them; the labelers' are line 11's."""
+    ran = ran_in_pass_one() if ran is None else ran
+    asks = sum(non_reserve(name) for name in ASK_SETS) - ran["ask"]
+    summaries = non_reserve("gsum") - ran["summary"]
+    streamed = R1_STREAMED - PILOT
+    r23 = R23_RUNS * (sum(i["split"] == "dev" for i in read_golden_file(GOLDEN / "ga.jsonl").items) + R23_ADVERSARIAL)
+    steps = [
+        _claude("R1: Asks, streamed", "7", "ask", streamed, batch=False),
+        _claude("R1: the other Asks", "7", "ask", asks - streamed + _again(asks - streamed), batch=True),
+        _claude("R1: the other summaries", "7", "summary", summaries + _again(summaries), batch=True),
+        _claude("R2 and R3: Asks, prompt v2", "8", "ask", r23 + _again(r23), batch=True),
+        _openai("calibrate the judge: answers", "4", "faithfulness", LABELLED["ask"], cap=ANSWER_CAP, usual=ANSWER),
+        _openai("calibrate the judge: summaries", "4", "faithfulness", LABELLED["summary"], cap=SUMMARY_CAP,
+                usual=SUMMARY),
+        _openai("calibrate the judge: perturbed", "4", "faithfulness", PERTURBATIONS, cap=PERTURBED_CAP,
+                usual=PERTURBED),
+        _openai("judge R1's other answers", "5", "faithfulness", asks + ran["ask"] - LABELLED["ask"], cap=ANSWER_CAP,
+                usual=ANSWER),
+        _openai("judge R1's other summaries", "5", "faithfulness", summaries + ran["summary"] - LABELLED["summary"],
+                cap=SUMMARY_CAP, usual=SUMMARY),
+        _openai("judge R2 and R3", "5", "faithfulness", r23, cap=ANSWER_CAP, usual=ANSWER),
+    ]  # fmt: skip
+    for role in ("label-sol", "label-astra"):
+        steps.append(_openai("label the judge's flags", "13", role, FLAGGED[1], cap=FLAG_CAP, usual=FLAG,
+                             usual_count=FLAGGED[0]))  # fmt: skip
+    steps += [
+        _openai("GS-M: judge each seed's top 10", "2", "relevance", GS_M_SEEDS, cap=POOL_CAP, usual=POOL),
+        _openai("rerank gate: pool top-ups", "2", "relevance", TOP_UP[1], cap=POOL_CAP, usual=POOL,
+                usual_count=TOP_UP[0]),
+    ]  # fmt: skip
+    return tuple(steps)
+
+
 def expected_usd(step: Step, prices: Mapping[tuple[str, str], spend.Price]) -> Decimal:
     if step.usd is not None:
         return step.usd
     if step.tokens is None:
         raise ValueError(f"{step.what}: no expected usage")
     tokens_in, tokens_out = step.tokens
-    return spend.estimate([replace(step.worst, max_input_tokens=tokens_in, max_output_tokens=tokens_out)], prices)
+    count = step.worst.count if step.usual_count is None else step.usual_count
+    usual = replace(step.worst, max_input_tokens=tokens_in, max_output_tokens=tokens_out, count=count)
+    return spend.estimate([usual], prices)
 
 
-def projected(steps: Sequence[Step], prices: Mapping[tuple[str, str], spend.Price], spent: Decimal) -> Decimal:
+def projected(
+    steps: Sequence[Step], prices: Mapping[tuple[str, str], spend.Price], spent: Decimal,
+    later_lines: Sequence[str] = LATER,
+) -> Decimal:  # fmt: skip
     """What evaluation will have cost after R6 with the reserve untouched and held: the ledger, these steps as
     expected, and §10.14's later lines at their budget, less what these steps take from them."""
-    ahead = sum((expected_usd(s, prices) for s in steps if s.worst.line in LATER), Decimal(0))
-    later = sum((line.usd for line in spend.LINES if line.id in LATER), Decimal(0))
+    ahead = sum((expected_usd(s, prices) for s in steps if s.worst.line in later_lines), Decimal(0))
+    later = sum((line.usd for line in spend.LINES if line.id in later_lines), Decimal(0))
     return spent + sum((expected_usd(s, prices) for s in steps), Decimal(0)) + later - ahead + spend.HELD_RESERVE_USD
 
 
 def print_estimate(
-    steps: Sequence[Step], prices: Mapping[tuple[str, str], spend.Price], ledger: spend.SpendLedger
-) -> int:
+    steps: Sequence[Step], prices: Mapping[tuple[str, str], spend.Price], ledger: spend.SpendLedger, *,
+    name: str = "pass 1", later_lines: Sequence[str] = LATER,
+) -> int:  # fmt: skip
     """The plan step by step and line by line, then the stop rule's answer to its worst case. 1 when it is refused."""
     lines: defaultdict[str, list[Decimal]] = defaultdict(lambda: [Decimal(0), Decimal(0)])
     print(f"{'line':>4}  {'step':<31} {'model':<16} {'calls':>5}  {'mode':<6} {'expected':>8} {'at most':>8}")
@@ -137,10 +237,10 @@ def print_estimate(
     print(f"by line of §10.14 (expected / at most / the line's budget): {'; '.join(shares)}")
     usual = sum((a for a, _ in lines.values()), Decimal(0))
     spent = ledger.spent()
-    print(f"pass 1: expected ${usual:.2f}, at most ${spend.estimate([s.worst for s in steps], prices):.2f}; "
-          f"spent so far ${spent:.2f}")  # fmt: skip
-    print(f"projected after R6, the ${spend.HELD_RESERVE_USD} reserve held: ${projected(steps, prices, spent):.2f} "
-          f"of ${spend.CAP_USD}")  # fmt: skip
+    most = spend.estimate([s.worst for s in steps], prices)
+    print(f"{name}: expected ${usual:.2f}, at most ${most:.2f}; spent so far ${spent:.2f}")
+    print(f"projected after R6, the ${spend.HELD_RESERVE_USD} reserve held: "
+          f"${projected(steps, prices, spent, later_lines):.2f} of ${spend.CAP_USD}")  # fmt: skip
     try:
         found = admit([s.worst for s in steps], prices, ledger)
     except spend.SpendRefusedError as exc:
@@ -164,15 +264,38 @@ def within(
     return most
 
 
+def print_beside(
+    steps: Sequence[Step], prices: Mapping[tuple[str, str], spend.Price], ledger: spend.SpendLedger
+) -> None:
+    """What pass 2's plan leaves out: lines B and C, each on its own go and only if the ledger leaves room after the
+    plan at its worst (§10.14), and Voyage's line, outside Q-27 and the ledger."""
+    room = spend.CAP_USD - spend.HELD_RESERVE_USD - ledger.spent() - spend.estimate([s.worst for s in steps], prices)
+    budget = {line.id: line for line in spend.LINES}
+    for line in CONDITIONAL:
+        print(f"line {line} ({budget[line].what}): ${budget[line].usd}, not in this plan; "
+              "on its own go, if room is left")  # fmt: skip
+    print(f"room under the stop rule after this plan at its worst, the reserve held: ${room:.2f}")
+    print("outside Q-27 and the ledger (§10.14, Voyage): the rerank configurations, about $0.84; query embeddings; "
+          "CI recordings, at most $0.13")  # fmt: skip
+
+
 def add_commands(commands: Any) -> Any:
     answers = commands.add_parser("answers", help="the answer evaluation run (§10.10; M3.9)")
     steps = answers.add_subparsers(dest="step", required=True)
-    steps.add_parser("estimate", help="what pass 1 may cost, against the stop rule (no key, no call)")
+    estimate = steps.add_parser("estimate", help="what a pass may cost, against the stop rule (no key, no call)")
+    estimate.add_argument("--pass", dest="which", type=int, choices=(1, 2), default=2,
+                          help="pass 1 (done; as approved) or pass 2 (the default)")  # fmt: skip
     return steps
 
 
-def _estimate(_args: argparse.Namespace, _clock: Clock) -> int:
-    return print_estimate(pass_one(), spend.read_prices(), spend.SpendLedger())
+def _estimate(args: argparse.Namespace, _clock: Clock) -> int:
+    prices, ledger = spend.read_prices(), spend.SpendLedger()
+    if args.which == 1:
+        return print_estimate(pass_one(), prices, ledger)
+    steps = pass_two()
+    found = print_estimate(steps, prices, ledger, name="pass 2", later_lines=AFTER_PASS_TWO)
+    print_beside(steps, prices, ledger)
+    return found
 
 
 RUN_STEPS: Final = {"estimate": _estimate}
