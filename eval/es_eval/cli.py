@@ -24,6 +24,7 @@ from es.clock import SYSTEM_CLOCK, Clock
 from es_eval import (
     answerpass,
     early_vm,
+    floors,
     gaterun,
     golden,
     growth,
@@ -34,6 +35,8 @@ from es_eval import (
     postsnapshot,
     recordings,
     replay,
+    rerankgate,
+    runmeasures,
     spend,
     store,
 )
@@ -44,7 +47,9 @@ __all__ = ["main"]
 GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden"
 # Commands with steps of their own.
 STEPPED: Mapping[str, Mapping[str, Callable[[argparse.Namespace, Clock], int]]] = {
-    "answers": {**answerpass.RUN_STEPS, **passone.RUN_STEPS, **passtwo.RUN_STEPS}, "ci-slice": recordings.RUN_STEPS,
+    "answers": {**answerpass.RUN_STEPS, **passone.RUN_STEPS, **passtwo.RUN_STEPS, **rerankgate.RUN_STEPS,
+                **floors.RUN_STEPS, **runmeasures.RUN_STEPS},
+    "ci-slice": recordings.RUN_STEPS,
     "grow": growth.RUN_STEPS, "gs-u": postsnapshot.RUN_STEPS, "replay": replay.RUN_STEPS,
 }  # fmt: skip
 
@@ -70,6 +75,9 @@ def _parser() -> argparse.ArgumentParser:
     steps = answerpass.add_commands(commands)
     passone.add_commands(steps)
     passtwo.add_commands(steps)
+    rerankgate.add_commands(steps)
+    floors.add_commands(steps)
+    runmeasures.add_commands(steps)
     return parser
 
 

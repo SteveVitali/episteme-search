@@ -59,7 +59,9 @@ type Conn = psycopg.Connection[Any]
 type AsyncConn = psycopg.AsyncConnection[Any]
 
 NOW = datetime(2027, 3, 10, 12, tzinfo=UTC)  # synthetic: the budget periods of the request
-SETTINGS = load_search_settings()
+# The shipped settings with rerank on: these tests drive the reranked path, which ships off since M3.9's gate (ADR-058)
+SHIPPED = load_search_settings()
+SETTINGS = replace(SHIPPED, rerank=replace(SHIPPED.rerank, rerank_enabled=True))
 CONFIG = BudgetConfig.from_quotas()
 BODY = "Officials met on Monday and spoke with residents for about an hour about the schedule."
 _KEYS = itertools.count(1)

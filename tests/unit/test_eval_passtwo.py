@@ -127,3 +127,14 @@ def test_every_step_of_pass_two_is_a_command() -> None:
     for name in passtwo.RUN_STEPS:
         more = ["--role", "label-sol"] if name == "flags" else []
         assert cli._parser().parse_args(["answers", name, *files, *more]).step == name
+
+
+def test_ga_x_ids_are_the_publishing_codes_uuid7s() -> None:
+    from es import ids
+
+    rows = passtwo.ga_x_rows(date(2026, 11, 10), 186458)
+    assert [r["ingest_seq"] for r in rows] == list(range(186459, 186459 + len(rows)))
+    for row in rows:
+        assert row["document_id"] == ids.document_id(row["url_key"], row["crawled_at"])
+        assert row["document_id"].version == 7 and row["outlet_id"].version == 7
+        ids.format_id(ids.IdPrefix.SOURCE, row["outlet_id"])  # the wire form a card needs

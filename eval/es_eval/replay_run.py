@@ -274,10 +274,13 @@ async def measure(dsn: str, cache: CopyCache, clock: Clock) -> dict[str, Any]:  
             plans[query_id] = await _explain(target, seen)
         report["plans"] = plans
         # Two passes (REQ-D3-21): rerank replayed; every search must be served hybrid and reranked. Each pass has its
-        # own pipeline, so the second embeds its queries again instead of reading the first pass's cache.
+        # own pipeline, so the second embeds its queries again instead of reading the first pass's cache. Rerank is on
+        # here whatever the shipped default (off since M3.9's gate, ADR-058): the replay keeps the reranked path and
+        # its recorded scores under test, against the baseline M1.10 read with it.
+        reranked = replace(settings, rerank=replace(settings.rerank, rerank_enabled=True))
         passes, served = [], Counter[str]()
         for _ in range(2):
-            shipped = _pipeline(pool, client, gate, settings)
+            shipped = _pipeline(pool, client, gate, reranked)
             ranked, counts = await _search_all(shipped, queries, lambda q: SearchRequest(q, mode="hybrid"), names)
             passes.append(ranked)
             served.update(counts)

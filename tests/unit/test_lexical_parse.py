@@ -171,7 +171,7 @@ def test_the_shipped_settings_are_the_spec_values() -> None:
         "lexical": {"relax_min_hits": 20, "relax_fraction": "3/5"},
         "dense": {"candidates": 200},  # M1.5
         "fusion": {"rrf_weights": [1, 1]},  # M1.6a: §5.1.4's launch values
-        "rerank": {"rerank_enabled": True, "rerank_window": 50},
+        "rerank": {"rerank_enabled": False, "rerank_window": 50},  # M3.9: the rerank gate (ADR-058)
         "recency": {"recency_floor": 0.75, "recency_half_life_h": 336},  # M1.9: the recency grid's adopted half-life
     }
     assert load_search_settings() == parse_search_settings(shipped)
