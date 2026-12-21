@@ -9,7 +9,19 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from es_eval import answerpass, cli, floors, golden, passone, passtwo, rerankgate, runmeasures, spend
+from es_eval import (
+    answerpass,
+    cli,
+    floors,
+    golden,
+    gsmlabel,
+    passone,
+    passtwo,
+    rerankgate,
+    runmeasures,
+    runreport,
+    spend,
+)
 from es_eval.answerrun import claude_plan
 from es_eval.fakes import FakeOpenAI
 from es_eval.labels import ANSWER_SCHEMA, LABELERS, Answer, Label, Sentence, prompt_of
@@ -196,7 +208,13 @@ def test_a_later_round_is_named_by_kind_and_split() -> None:
 
 def test_every_step_is_a_command_beside_the_estimate() -> None:
     steps = cli.STEPPED["answers"]
-    others = {*floors.RUN_STEPS, *rerankgate.RUN_STEPS, *runmeasures.RUN_STEPS}
+    others = {
+        *floors.RUN_STEPS,
+        *rerankgate.RUN_STEPS,
+        *runmeasures.RUN_STEPS,
+        *gsmlabel.RUN_STEPS,
+        *runreport.RUN_STEPS,
+    }
     assert set(steps) == {"estimate", *passone.RUN_STEPS, *passtwo.RUN_STEPS, *others}
     files = ["--work", "w", "--dsn", "d", "--dsn-api", "a", "--post-dsn", "p", "--env-file", "e"]
     for name in passone.RUN_STEPS:

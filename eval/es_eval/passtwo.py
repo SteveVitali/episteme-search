@@ -20,7 +20,7 @@ import argparse
 import hashlib
 import json
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
@@ -488,6 +488,52 @@ def _judge_run(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cov
     return 0 if len(complete) == len(answers) else 1
 
 
+FLAGS_MOST: Final = 30  # ADR-057 decision 7: past 30 flagged answers a labeler, the operator is asked
+
+
+def flagged(answers: Sequence[Answer], judge: Mapping[Unit, Label], complete: Collection[str]) -> list[Answer]:
+    """The answers with a sentence the judge flagged that the labeler has not labelled whole (§10.10: both labelers
+    label every flag; a labeler labels the whole answer a flag is in, ADR-057 decision 7)."""
+    items = {item for (item, _n), label in judge.items() if label.label in labels.BAD}
+    return [a for a in answers if a.item_id in items and a.item_id not in complete]
+
+
+def _flags(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- Sol, Astra: M3.9's run
+    """One labeler (``--role``) on the answers Terra flagged in a run (``--work``), GA-X's in a session of their own."""
+    work = Work(args, clock)
+    run = work.read("run")
+    judge, judged = _judged(work)
+    found, complete = passone._labelled(work, args.role)
+    answers = answers_of(work.read("turns"), run_items_of())
+    unjudged = [a.item_id for a in answers if a.item_id not in judged and a.item_id not in complete]
+    if unjudged:
+        raise SystemExit(
+            f"{run['run_id']}: the judge has not read {len(unjudged)} answer(s): run `answers judge` first"
+        )
+    todo = flagged(answers, judge, complete)
+    if len(todo) > FLAGS_MOST:
+        raise SystemExit(
+            f"{run['run_id']}: {len(todo)} flagged answers for {args.role}, past {FLAGS_MOST}: ask the operator"
+        )
+    views, ga_x = _views(work, todo)
+    for mine, watermark in (
+        ([a for a in todo if not is_ga_x(a)], work.pins[1]),
+        ([a for a in todo if is_ga_x(a)], ga_x),
+    ):
+        if not mine:
+            continue
+        session = work.session("confirm the judge's flags", args.role, len(mine), labels.prompt_of(args.role),
+                               schema_name="labels", schema=labels.ANSWER_SCHEMA, watermark=watermark)  # fmt: skip
+        got, whole = labels.label_all(session, mine, views, seed=args.seed, hidden=(run["run_id"], load_llm().model))
+        found, complete = found | got, complete | whole
+        labels.write_labels(work.dir / f"labels-{args.role}.json", found, complete)
+        passone._used(session)
+        passone._note(work, args.role, session)
+    left = flagged(answers, judge, complete)
+    print(f"{run['run_id']}: {args.role} labelled {len(todo) - len(left)} of {len(todo)} flagged answers")
+    return 0 if not left else 1
+
+
 def is_ga_x(answer: Answer) -> bool:
     return answer.item_id.startswith("ga-x-")
 
@@ -510,12 +556,13 @@ def _views(work: passone.Work, answers: Sequence[Answer]) -> tuple[dict[UUID, An
 
 RUN_STEPS: Final[Mapping[str, Callable[[argparse.Namespace, Clock], int]]] = {
     "r1": _r1, "pin2": _pin, "r23": _r23, "ga-x-db": _ga_x_database, "ga-x": _ga_x, "calibrate": _calibrate,
-    "judge": _judge_run,
+    "judge": _judge_run, "flags": _flags,
 }  # fmt: skip
 _HELP: Final = {
     "r1": "the rest of R1 (paid)", "pin2": "R2's or R3's run.json (no vendor)", "r23": "R2 or R3 by Batch (paid)",
     "ga-x-db": "S1's copy with GA-X's documents (Voyage, outside Q-27)", "ga-x": "GA-X in a run (paid)",
     "calibrate": "the judge's calibration (paid)", "judge": "the judge on a run's other answers (paid)",
+    "flags": "a labeler on the answers the judge flagged (paid)",
 }  # fmt: skip
 
 

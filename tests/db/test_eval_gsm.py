@@ -65,6 +65,22 @@ def test_with_labels_p5_and_ndcg_are_reported_over_dev_and_test_and_decide_the_v
     assert rep["verdict"] == "reopen §5.8: P@5 below 0.6"
 
 
+def test_a_headline_lexical_variant_is_scored_on_the_same_labels_and_its_margin_decides() -> None:
+    good = {f"b.example/{i}": 3 for i in range(10)}
+    mixed = {f"c.example/{i}": (3 if i >= 5 else 2) for i in range(10)}  # EP-04 ranks the grade-2 half first
+    better = {"a.example/1": [f"b.example/{i}" for i in range(10)],
+              "a.example/2": [f"c.example/{i}" for i in range(9, -1, -1)]}  # fmt: skip
+    rep = gsm.report(SEEDS, RANKED, _labels(good, mixed), PINS, better)
+    compared = rep["headline_lexical_variant"]
+    assert compared["seeds"] == 2 and compared["judged10"] == 1.0 and compared["margin"] > 0
+    assert compared["margin"] == pytest.approx(compared["ndcg10"] - compared["ep04_ndcg10"], abs=1e-4)
+    assert compared["margin"] == pytest.approx((1.0 - 0.7871) / 2, abs=1e-4)  # the second seed's ideal order
+    assert rep["verdict"] == "reopen §5.8: a headline-lexical variant wins by >= 0.05 nDCG@10"
+    same = gsm.report(SEEDS, RANKED, _labels(good, mixed), PINS, {k: [x for x, _ in RANKED[k]] for k in better})
+    assert same["headline_lexical_variant"]["margin"] == 0.0 and same["verdict"] == "keep §5.8"
+    assert gsm.report(SEEDS, RANKED, None, PINS, better)["headline_lexical_variant"].startswith("not run")
+
+
 def test_the_verdict_follows_section_10_9_s_row() -> None:
     assert gsm.verdict(None) == "undecided: unlabelled"
     assert gsm.verdict(0.5999).startswith("reopen") and gsm.verdict(0.6) == "keep §5.8"

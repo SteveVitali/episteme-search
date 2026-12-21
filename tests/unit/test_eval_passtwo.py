@@ -138,3 +138,16 @@ def test_ga_x_ids_are_the_publishing_codes_uuid7s() -> None:
         assert row["document_id"] == ids.document_id(row["url_key"], row["crawled_at"])
         assert row["document_id"].version == 7 and row["outlet_id"].version == 7
         ids.format_id(ids.IdPrefix.SOURCE, row["outlet_id"])  # the wire form a card needs
+
+
+def test_a_labeler_labels_whole_the_answers_the_judge_flagged_and_no_other() -> None:
+    from es_eval.labels import Label
+
+    def answer(item: str) -> Answer:
+        return Answer(item, "Q?", (Sentence("One.", ()), Sentence("Two.", ())), summary=False)
+
+    answers = [answer("a"), answer("b"), answer("c")]
+    judge = {("a", 2): Label("contradicted", ()), ("b", 1): Label("supported", ()), ("c", 1): Label("unsupported", ())}
+    assert [x.item_id for x in passtwo.flagged(answers, judge, complete={})] == ["a", "c"]
+    assert [x.item_id for x in passtwo.flagged(answers, judge, complete={"c": 1})] == ["a"]
+    assert passtwo.FLAGS_MOST == 30
