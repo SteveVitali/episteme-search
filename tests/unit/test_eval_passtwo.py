@@ -58,7 +58,12 @@ def test_pass_two_counts_every_row_since_the_go_whatever_its_run(tmp_path: Path,
         answerpass.within_two(plan, prices, book)
 
 
-def test_the_go_is_the_estimate_the_operator_saw(prices: Any) -> None:
+def test_the_go_is_the_estimate_the_operator_saw(prices: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Printed with the perturbations' cap at 4,000; the operator raised it to 5,000 under the same go (LEDGER GATE
+    DECISIONS 2026-12-21T19:50:20Z), which ``within_two`` still holds every session to."""
+    worst = spend.estimate([s.worst for s in answerpass.pass_two()], spend.read_prices())
+    assert answerpass.PERTURBED_CAP == (5_000, 1_000) and worst > answerpass.GO_TWO_USD
+    monkeypatch.setattr(answerpass, "PERTURBED_CAP", (4_000, 1_000))
     worst = spend.estimate([s.worst for s in answerpass.pass_two()], spend.read_prices())
     assert worst.quantize(Decimal("0.01")) == answerpass.GO_TWO_USD
 

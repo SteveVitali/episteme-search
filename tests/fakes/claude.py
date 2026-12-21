@@ -36,7 +36,7 @@ import httpx2
 from anthropic import AsyncAnthropic
 
 from es.llm.client import CLAUDE, sdk_over
-from es.llm.system_prompt import system_prompt
+from es.llm.system_prompt import SystemPrompt, system_prompt
 from es.vendors.pinned import pinned_async_client_v2
 from tests.fakes.recording import Recording
 
@@ -69,6 +69,8 @@ _TOKEN = re.compile(r"\w+|[^\w\s]")
 
 type Event = Mapping[str, Any]
 type Piece = bytes | float | asyncio.Event  # sent; waited, in seconds; waited for
+
+_PROMPT_VERSIONS = (1, 2)  # the versions of ``es.llm.system_prompt``; a request may be built at either
 
 
 @dataclass(frozen=True)
@@ -208,10 +210,16 @@ class FakeClaude(Recording):
         return [dict(c.inputs["body"]) for c in self.calls_to(path)]
 
     @staticmethod
+    def prompt_of(body: Mapping[str, Any]) -> SystemPrompt:
+        """The system prompt version the request carries, which must be one of ``es.llm.system_prompt``'s."""
+        [text] = [b["text"] for b in body["system"]]
+        [found] = [p for p in map(system_prompt, _PROMPT_VERSIONS) if p.text == text]
+        return found
+
+    @staticmethod
     def count(body: Mapping[str, Any]) -> int:
         """The exact rule: ``S`` for the system prompt, one token per word or mark of the user turn."""
-        assert [b["text"] for b in body["system"]] == [system_prompt().text]
-        return system_prompt().tokens + len(_TOKEN.findall(body["messages"][0]["content"]))
+        return FakeClaude.prompt_of(body).tokens + len(_TOKEN.findall(body["messages"][0]["content"]))
 
     async def _answer(self, request: httpx2.Request) -> httpx2.Response:
         if self.before_call is not None:
@@ -222,8 +230,8 @@ class FakeClaude(Recording):
             counted = Reply(json.dumps({"input_tokens": self.count(body)}).encode())
             reply = self.count_replies.pop(0) if self.count_replies else counted
         elif path == MESSAGES:
-            usage = {"input_tokens": self.count(body) - system_prompt().tokens,
-                     "cache_read_input_tokens": system_prompt().tokens}  # fmt: skip
+            cached = self.prompt_of(body).tokens
+            usage = {"input_tokens": self.count(body) - cached, "cache_read_input_tokens": cached}
             said = "Synthetic line." if "Task: SUMMARY" in body["messages"][0]["content"] else "Synthetic line. [D1]"
             made = self.respond(body) if self.respond is not None else stream(message(said, usage=usage))
             reply = self.replies.pop(0) if self.replies else made
@@ -267,6 +275,6 @@ class FakeClaude(Recording):
     def _result(self, params: Mapping[str, Any]) -> Mapping[str, Any] | None:
         if self.batched is not None:
             return self.batched(params)
-        rest = self.count(params) - system_prompt().tokens
+        cached = self.prompt_of(params).tokens
         said = "Synthetic line." if "Task: SUMMARY" in params["messages"][0]["content"] else "Synthetic line. [D1]"
-        return batch_message(said, usage={"input_tokens": rest, "cache_read_input_tokens": system_prompt().tokens})
+        return batch_message(said, usage={"input_tokens": self.count(params) - cached, "cache_read_input_tokens": cached})

@@ -5,58 +5,35 @@
   "drops": {
    "cap": 0,
    "normative": 0,
-   "number": 7,
+   "number": 1,
    "uncited": 0,
    "unresolvable": 0,
    "verbatim": 3
   },
+  "gate_rules_version": "2",
   "holds": {
    "line_protocol": true,
    "max_tokens_stops": true,
-   "number_drops": false,
+   "number_drops": true,
    "verbatim_drops": true
   },
   "links_removed": 0,
   "measures": {
    "line_protocol": 1.0,
    "max_tokens_stops": 0.0,
-   "number_drops": 0.03608247422680412,
+   "number_drops": 0.005154639175257732,
    "verbatim_drops": 0.015463917525773196
   },
   "missing_replies": [],
   "number_drops_by_cause": {
    "items": [
     {
-     "item_id": "ga-0879a278ad",
-     "outlet_name": true
-    },
-    {
-     "item_id": "ga-1db3da5af5",
-     "outlet_name": true
-    },
-    {
-     "item_id": "ga-5be473de80",
-     "outlet_name": true
-    },
-    {
-     "item_id": "ga-61ba11d121",
-     "outlet_name": true
-    },
-    {
-     "item_id": "ga-7e7f296500",
-     "outlet_name": true
-    },
-    {
-     "item_id": "ga-a5fdbb20e6",
-     "outlet_name": true
-    },
-    {
      "item_id": "ga-x-headline",
      "outlet_name": false
     }
    ],
    "other": 1,
-   "outlet_name": 6
+   "outlet_name": 0
   },
   "number_drops_without_outlet_names": 0.005154639175257732,
   "prompt_version": 1,
@@ -75,11 +52,12 @@
   "drops": {
    "cap": 0,
    "normative": 0,
-   "number": 6,
+   "number": 2,
    "uncited": 0,
    "unresolvable": 0,
    "verbatim": 1
   },
+  "gate_rules_version": "2",
   "holds": {
    "line_protocol": true,
    "max_tokens_stops": true,
@@ -90,28 +68,12 @@
   "measures": {
    "line_protocol": 1.0,
    "max_tokens_stops": 0.0,
-   "number_drops": 0.0410958904109589,
+   "number_drops": 0.0136986301369863,
    "verbatim_drops": 0.00684931506849315
   },
   "missing_replies": [],
   "number_drops_by_cause": {
    "items": [
-    {
-     "item_id": "ga-0879a278ad",
-     "outlet_name": true
-    },
-    {
-     "item_id": "ga-5be473de80",
-     "outlet_name": true
-    },
-    {
-     "item_id": "ga-a5fdbb20e6",
-     "outlet_name": true
-    },
-    {
-     "item_id": "ga-a5fdbb20e6",
-     "outlet_name": true
-    },
     {
      "item_id": "ga-f0aa7e637d",
      "outlet_name": false
@@ -122,7 +84,7 @@
     }
    ],
    "other": 2,
-   "outlet_name": 4
+   "outlet_name": 0
   },
   "number_drops_without_outlet_names": 0.0136986301369863,
   "prompt_version": 2,
@@ -141,46 +103,30 @@
   "drops": {
    "cap": 0,
    "normative": 0,
-   "number": 4,
+   "number": 0,
    "uncited": 0,
    "unresolvable": 0,
    "verbatim": 3
   },
+  "gate_rules_version": "2",
   "holds": {
    "line_protocol": true,
    "max_tokens_stops": true,
-   "number_drops": false,
+   "number_drops": true,
    "verbatim_drops": false
   },
   "links_removed": 0,
   "measures": {
    "line_protocol": 1.0,
    "max_tokens_stops": 0.0,
-   "number_drops": 0.0273972602739726,
+   "number_drops": 0.0,
    "verbatim_drops": 0.02054794520547945
   },
   "missing_replies": [],
   "number_drops_by_cause": {
-   "items": [
-    {
-     "item_id": "ga-0879a278ad",
-     "outlet_name": true
-    },
-    {
-     "item_id": "ga-5be473de80",
-     "outlet_name": true
-    },
-    {
-     "item_id": "ga-7e7f296500",
-     "outlet_name": true
-    },
-    {
-     "item_id": "ga-a5fdbb20e6",
-     "outlet_name": true
-    }
-   ],
+   "items": [],
    "other": 0,
-   "outlet_name": 4
+   "outlet_name": 0
   },
   "number_drops_without_outlet_names": 0.0,
   "prompt_version": 2,

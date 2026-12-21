@@ -229,6 +229,17 @@ def test_a_number_is_supported_by_the_headline_the_description_and_the_whole_sto
     assert len(gate.served) == 3 and gate.drops == {Drop.NUMBER: 1}
 
 
+def test_a_number_in_a_cited_documents_outlet_name_is_supported_and_one_of_another_outlet_is_not() -> None:
+    """Q-106: the outlet name is on the request's ``outlet`` attribute, so a station's digits may be stated; only a
+    cited document's outlet counts, as for its other fields."""
+    pack = build_pack([block(1, outlet="FOX 5 Atlanta"), block(2, "Boats run twice a day.", outlet="WSB 95.5")], {})
+    gate = run(["FOX 5 Atlanta reports the ferry resumes. [D1]", "WSB 95.5 says boats run twice a day. [D2]",
+                "FOX 5 Atlanta says boats run twice a day. [D2]"], pack)  # fmt: skip
+    assert len(gate.served) == 2 and gate.drops == {Drop.NUMBER: 1}
+    assert gate_summary("FOX 5 Atlanta reports that the ferry resumes.", block(1, outlet="FOX 5 Atlanta"), K).text
+    assert gate_summary("FOX 5 Atlanta reports it.", block(1), K).failed == Drop.NUMBER
+
+
 _TEXT = st.lists(st.sampled_from("abc"), max_size=14).map(" ".join)
 
 

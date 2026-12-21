@@ -64,3 +64,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-056](ADR-056-m3-9-answer-sets-and-pass-one.md) | M3.9 pass 1: how the answer sets are made, and how the pass keeps to its go | M3.9 | Accepted |
 | [ADR-057](ADR-057-m3-9-pass-two-plan-and-estimate.md) | M3.9 pass 2: the plan behind its spend estimate | M3.9 | Accepted |
 | [ADR-058](ADR-058-m3-9-pass-two-outcomes.md) | M3.9 pass 2: the rerank gate, the abstain floors, the prompt question and what waits on the operator | M3.9 | Accepted |
+| [ADR-059](ADR-059-m3-9-number-check-reads-outlet-name-v1-5-q-106.md) | M3.9: the number check reads a cited document's outlet name (spec v1.5, Q-106), and prompt version 2 ships | M3.9 | Accepted |

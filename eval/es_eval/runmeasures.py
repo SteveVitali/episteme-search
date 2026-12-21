@@ -17,6 +17,7 @@ from typing import Any, Final
 from uuid import UUID
 
 from es.clock import Clock
+from es.guard import GATE_RULES_VERSION
 from es.llm.gate import Drop
 from es.llm.pack import Pack
 from es_eval import answerchecks, answerrun
@@ -34,8 +35,8 @@ def ask_rows(turns: Mapping[str, Mapping[str, Any]], items: Sequence[str] | None
 
 def number_drop_causes(item_id: str, judged: answerchecks.JudgedAsk, pack: Pack) -> list[dict[str, Any]]:
     """Each number drop of a reply, and whether every digit token its cited documents lack is in the name of an outlet
-    of the pack: the request shows that name on each document's Outlet line, which §6.5's number check does not read
-    (Part 10 §10.10 check 2: headline, description, body or date)."""
+    of the pack. Since Q-106 a cited document's outlet name supports its digits (§6.5, §10.10 check 2), so such a drop
+    names an outlet the unit does not cite; before it, the reading that led to Q-106."""
     by_id = {m.document_id: m.stored for m in pack.members}
     outlets = set[str]().union(*(answerchecks.number_tokens(m.stored.outlet) for m in pack.members))
     out = []
@@ -99,9 +100,9 @@ def _run(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no cover --
         chosen = None if args.items is None else json.loads(args.items.read_text(encoding="utf-8"))
         rows = ask_rows(turns, chosen)
         judged, missing, causes = asyncio.run(_judged(args.dsn, rows, replies, int(run["prompt_version"])))
-        out[run["run_id"]] = {"prompt_version": run["prompt_version"], "asks": len(rows)} | measures(
-            judged, missing, causes
-        )
+        out[run["run_id"]] = {
+            "prompt_version": run["prompt_version"], "asks": len(rows), "gate_rules_version": GATE_RULES_VERSION,
+        } | measures(judged, missing, causes)  # fmt: skip
         found = out[run["run_id"]]
         print(f"{run['run_id']} (v{run['prompt_version']}): {len(rows)} Asks, {found['units']} units, "
               f"missing {len(missing)}; {json.dumps(found['measures'])}; holds {found['holds']}")  # fmt: skip

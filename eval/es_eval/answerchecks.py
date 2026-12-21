@@ -149,10 +149,11 @@ def number_tokens(text: str) -> set[str]:
 
 
 def supported_numbers(document: DocumentBlock) -> set[str]:
-    """The numbers §6.5 lets a unit that cites ``document`` state."""
+    """The numbers §6.5 lets a unit that cites ``document`` state: its headline, description, body, date and outlet
+    name (Q-106)."""
     day = document.published
     dates = {f"{day:%Y}", f"{day:%m}", f"{day:%d}", str(day.month), str(day.day)}
-    fields = (document.headline, document.description or "", document.body)
+    fields = (document.headline, document.description or "", document.body, document.outlet)
     return dates.union(*(number_tokens(value) for value in fields))
 
 

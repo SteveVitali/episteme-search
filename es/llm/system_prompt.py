@@ -19,7 +19,9 @@ from es.config.llm import Route
 __all__ = ["PROMPTS_DIR", "PROMPT_VERSION", "TASK_LINES", "SystemPrompt", "system_prompt"]
 
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
-PROMPT_VERSION: Final = 1  # the version every call uses; recorded in spend_calls and summaries
+# The version every call uses; recorded in spend_calls and summaries. 2 since M3.9 (ADR-059): under Q-106 it meets
+# REQ-C4-27's four launch thresholds on R2 and R3 (eval/reports/m3.9-counted-measures.json).
+PROMPT_VERSION: Final = 2
 TASK_LINES: Final[dict[Route, str]] = {"ask": "Task: ANSWER", "summary": "Task: SUMMARY"}  # the user turn's first line
 
 

@@ -259,7 +259,7 @@ def test_the_request_is_the_versioned_prompt_and_the_summary_template(db: Databa
     world.claude.replies = [COPY, GOOD]
     assert world.summarize().status_code == 200
     prompt = system_prompt()
-    assert (prompt.version, "attribute" in prompt.text.lower()) == (1, True)
+    assert (prompt.version, "attribute" in prompt.text.lower()) == (2, True)  # version 2 ships since M3.9 (ADR-059)
     turn = (
         f'Task: SUMMARY\n<document id="D1" outlet="Synthetic alpha.example" published="{day}">\n'
         "<headline>Ferry plan</headline>\n<description>A &lt;b&gt;note&lt;/b&gt;.</description>\n"
@@ -786,10 +786,10 @@ def test_the_input_is_the_lead_of_the_body_inside_the_cap(db: Database) -> None:
     words = len(sent.partition("<body>")[2].partition("</body>")[0].split())
     assert sent.startswith('Task: SUMMARY\n<document id="D1"') and 1_300 < words <= 1_363
     cap = system_prompt().tokens + SUMMARY_INPUT_ROOM
-    assert cap == 4_029
+    assert cap == 4_072  # S 972 of prompt version 2 + 3,100 (4,029 at version 1)
 
     owner(db, "DELETE FROM summaries")
-    over = Reply(b'{"input_tokens": 7129}')  # twice the room: half of the body goes
+    over = Reply(f'{{"input_tokens": {cap + SUMMARY_INPUT_ROOM}}}'.encode())  # twice the room: half of the body goes
     world.claude.count_replies = [over]
     world.claude.replies = [GOOD]
     assert world.summarize().status_code == 200
@@ -811,7 +811,7 @@ def test_a_body_without_spaces_is_cut_by_size(db: Database) -> None:
     world.claude.count_replies = [Reply(b"{}", 500)] * 3
     world.claude.replies = [GOOD]
     assert world.summarize().status_code == 200
-    assert (len(world.sent().encode()) + len(system_prompt().text.encode())) / 1.6 + 50 <= 4_029
+    assert (len(world.sent().encode()) + len(system_prompt().text.encode())) / 1.6 + 50 <= 4_072
 
 
 def test_the_copy_check_covers_the_body_that_was_not_sent(db: Database) -> None:

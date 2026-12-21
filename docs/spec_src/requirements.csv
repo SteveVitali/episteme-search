@@ -228,7 +228,7 @@ REQ-C4-04,MUST,M3,live,09_C4_llm-features.md,,06,6.2,
 REQ-C4-05,MUST,M3,live,09_C4_llm-features.md,,06,6.3,
 REQ-C4-06,MUST,M3,live,09_C4_llm-features.md,,06,6.1,
 REQ-C4-07,MUST,M3,live,09_C4_llm-features.md,,06,6.4,
-REQ-C4-08,MUST,M3,amended,09_C4_llm-features.md,O2,06,6.5,a copy split over lines
+REQ-C4-08,MUST,M3,amended,09_C4_llm-features.md,O2; Q-106,06,6.5,a copy split over lines; Q-106: the number check also reads each cited document's outlet name
 REQ-C4-09,MUST,M3,live,09_C4_llm-features.md,,06,6.5,
 REQ-C4-10,MUST,M3,live,09_C4_llm-features.md,,06,6.6,
 REQ-C4-11,MUST,M3,live,09_C4_llm-features.md,,06,6.6,

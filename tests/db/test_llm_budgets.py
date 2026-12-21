@@ -43,7 +43,8 @@ from tests.support.shell import owner
 
 _ = world
 CONFIG = BudgetConfig.from_quotas()
-ASK, SUMMARY = 96_929, 47_045  # §6.9's standard worst cases
+ASK, SUMMARY = 96_972, 47_260  # §6.9's standard worst cases at the shipped prompt (version 2, S 972; v1: 96,929, 47,045)
+FITTED = 47_045  # `send()`'s reservation: `fitted()`, a summary at prompt version 1 and N = 4,029 (§6.9)
 BETWEEN = 60_000
 MONTH = 20_000_000
 MID = datetime(2027, 3, 10, 12, tzinfo=UTC)  # synthetic instants: 22 days of March are left, today counted
@@ -221,7 +222,7 @@ def test_the_reset_of_each_refusal(rows: set[str], at: datetime, reset: datetime
 @pytest.mark.parametrize("refusing", [*spend.BUDGETS, "llm_vendor_block"])
 def test_a_failed_reservation_on_each_row_and_under_the_block_shuts_generation_off(db: Database, refusing: str) -> None:
     """503 ``llm-budget-exhausted`` with §6.10's reset, nothing reserved and nothing sent."""
-    caps = {} if refusing == "llm_vendor_block" else {refusing: SUMMARY - 1}
+    caps = {} if refusing == "llm_vendor_block" else {refusing: FITTED - 1}
     fake = FakeClaude()
 
     async def body() -> ProblemError:

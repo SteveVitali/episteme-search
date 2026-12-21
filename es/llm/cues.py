@@ -25,6 +25,7 @@ CUES_DIR = Path(__file__).resolve().parent / "cue_lists"
 # gate rules version → (file, SHA-256)
 _VERSIONS: Final = {
     "1": ("normative_v1.toml", "467f75b00c41f5ccddac025c70950af78ce6718de53c58ec1e85bfa1de6c4efc"),
+    "2": ("normative_v1.toml", "467f75b00c41f5ccddac025c70950af78ce6718de53c58ec1e85bfa1de6c4efc"),  # the number rule
 }
 
 type Phrases = tuple[str, ...]

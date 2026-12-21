@@ -88,7 +88,8 @@ ANSWER_CAP: Final = (8_000, 2_000)
 SUMMARY: Final = (1_800, 500)
 SUMMARY_CAP: Final = (5_000, 1_500)
 PERTURBED: Final = (1_600, 400)
-PERTURBED_CAP: Final = (4_000, 1_000)
+# 5,000 since LEDGER GATE DECISIONS 2026-12-21T19:50:20Z: two of the 200 perturbations read 4,057 and 4,061 tokens
+PERTURBED_CAP: Final = (5_000, 1_000)
 FLAG: Final = ANSWER  # a labeler labels the whole answer a flag is in, as for line 11
 FLAG_CAP: Final = (8_000, 3_000)
 POOL: Final = (6_000, 400)  # one query and its documents for Luna (M1.9's ``rel-1`` rows: 5,779 to 8,966 / 314 to 506)
@@ -116,9 +117,14 @@ def _openai(
     return Step(what, call, usual, usual_count=usual_count)
 
 
+# Both passes' estimates were printed for the operator's go with prompt version 1's S (929); version 2 ships since
+# (ADR-059), and the estimates stay as they were approved.
+PRINTED_PROMPT_VERSION: Final = 1
+
+
 def _claude(what: str, line: str, route: Route, count: int, *, batch: bool) -> Step:
     usd = CLAUDE_USD[route] * count / (2 if batch else 1)
-    return Step(what, claude_plan(line, route, count, batch=batch), usd=usd)
+    return Step(what, claude_plan(line, route, count, batch=batch, prompt_version=PRINTED_PROMPT_VERSION), usd=usd)
 
 
 def _again(count: int) -> int:
