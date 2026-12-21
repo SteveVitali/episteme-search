@@ -43,7 +43,8 @@ from tests.support.shell import owner
 
 _ = world
 CONFIG = BudgetConfig.from_quotas()
-ASK, SUMMARY = 96_972, 47_260  # §6.9's standard worst cases at the shipped prompt (version 2, S 972; v1: 96,929, 47,045)
+# §6.9's standard worst cases at the shipped prompt (version 2, S 972); version 1's were 96,929 and 47,045
+ASK, SUMMARY = 96_972, 47_260
 FITTED = 47_045  # `send()`'s reservation: `fitted()`, a summary at prompt version 1 and N = 4,029 (§6.9)
 BETWEEN = 60_000
 MONTH = 20_000_000

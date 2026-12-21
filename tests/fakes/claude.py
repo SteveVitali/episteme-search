@@ -277,4 +277,5 @@ class FakeClaude(Recording):
             return self.batched(params)
         cached = self.prompt_of(params).tokens
         said = "Synthetic line." if "Task: SUMMARY" in params["messages"][0]["content"] else "Synthetic line. [D1]"
-        return batch_message(said, usage={"input_tokens": self.count(params) - cached, "cache_read_input_tokens": cached})
+        usage = {"input_tokens": self.count(params) - cached, "cache_read_input_tokens": cached}
+        return batch_message(said, usage=usage)
