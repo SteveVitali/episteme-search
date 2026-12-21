@@ -38,6 +38,7 @@ from es_eval.spend import PlannedCall
 
 __all__ = [
     "COMPETENCE",
+    "FLAGS_STEP",
     "GO_TWO_USD",
     "GO_USD",
     "LABELLED",
@@ -97,6 +98,7 @@ POOL_CAP: Final = (24_000, 1_000)
 TOP_UP: Final = (60, 212)  # GS-T dev and test queries whose reranked top 10 needs Luna: expected, at most (ADR-057)
 GS_M_SEEDS: Final = 30  # D-M2.1-1: the judged top 10 of each GS-M seed (§10.7 "GS-M similar")
 CONDITIONAL: Final = ("B", "C")
+FLAGS_STEP: Final = "label the judge's flags"  # the step both labelers' sessions on Terra's flags are held to
 
 
 @dataclass(frozen=True)
@@ -197,7 +199,7 @@ def pass_two(ran: Mapping[str, int] | None = None) -> tuple[Step, ...]:
         _openai("judge R2 and R3", "5", "faithfulness", r23, cap=ANSWER_CAP, usual=ANSWER),
     ]  # fmt: skip
     for role in ("label-sol", "label-astra"):
-        steps.append(_openai("label the judge's flags", "13", role, FLAGGED[1], cap=FLAG_CAP, usual=FLAG,
+        steps.append(_openai(FLAGS_STEP, "13", role, FLAGGED[1], cap=FLAG_CAP, usual=FLAG,
                              usual_count=FLAGGED[0]))  # fmt: skip
     steps += [
         _openai("GS-M: judge each seed's top 10", "2", "relevance", GS_M_SEEDS, cap=POOL_CAP, usual=POOL),

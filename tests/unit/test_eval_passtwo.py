@@ -79,6 +79,19 @@ def test_a_session_takes_pass_twos_step_and_asks_its_go_first(tmp_path: Path, pr
                      schema_name="labels", schema={}, calibrating=True)  # fmt: skip
 
 
+def test_every_session_pass_two_opens_is_a_step_of_its_plan(tmp_path: Path, prices: Any) -> None:
+    """A session named after no step of ``pass_two`` cannot open (M3.9 pass 2: the flags step once asked for "confirm
+    the judge's flags"); every name the steps pass is the plan's."""
+    source = Path(passtwo.__file__).read_text(encoding="utf-8")
+    named = set(re.findall(r'"((?:calibrate the judge|judge R)[^"]*)"', source))
+    whats = {s.what for s in answerpass.pass_two()}
+    assert named and named <= whats and "work.session(answerpass.FLAGS_STEP" in source
+    work = Work(argparse.Namespace(work=tmp_path, env_file=tmp_path / "none", limit=None), SYSTEM_CLOCK,
+                prices=prices, ledger=spend.SpendLedger(tmp_path / "ledger.jsonl"))  # fmt: skip
+    for role in ("label-sol", "label-astra"):
+        assert work.step(answerpass.FLAGS_STEP, role).worst.count == answerpass.FLAGGED[1]
+
+
 # ---- R1, R2 and R3 ---------------------------------------------------------------------------------------------------
 
 

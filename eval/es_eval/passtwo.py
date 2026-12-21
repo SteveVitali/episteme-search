@@ -522,7 +522,7 @@ def _flags(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -
     ):
         if not mine:
             continue
-        session = work.session("confirm the judge's flags", args.role, len(mine), labels.prompt_of(args.role),
+        session = work.session(answerpass.FLAGS_STEP, args.role, len(mine), labels.prompt_of(args.role),
                                schema_name="labels", schema=labels.ANSWER_SCHEMA, watermark=watermark)  # fmt: skip
         got, whole = labels.label_all(session, mine, views, seed=args.seed, hidden=(run["run_id"], load_llm().model))
         found, complete = found | got, complete | whole

@@ -1,0 +1,480 @@
+{
+ "agreement": {
+  "sol-astra": {
+   "citations": {
+    "ac1": null,
+    "kappa": null,
+    "n": 0,
+    "raw": null
+   },
+   "per_label": {
+    "contradicted": {
+     "ac1": null,
+     "kappa": null,
+     "n": 0,
+     "raw": null
+    },
+    "partial": {
+     "ac1": null,
+     "kappa": null,
+     "n": 0,
+     "raw": null
+    },
+    "supported": {
+     "ac1": null,
+     "kappa": null,
+     "n": 0,
+     "raw": null
+    },
+    "unsupported": {
+     "ac1": null,
+     "kappa": null,
+     "n": 0,
+     "raw": null
+    }
+   },
+   "sentences": {
+    "ac1": null,
+    "kappa": null,
+    "n": 0,
+    "raw": null
+   }
+  },
+  "terra-astra": {
+   "citations": {
+    "ac1": null,
+    "kappa": null,
+    "n": 0,
+    "raw": null
+   },
+   "per_label": {
+    "contradicted": {
+     "ac1": null,
+     "kappa": null,
+     "n": 0,
+     "raw": null
+    },
+    "partial": {
+     "ac1": null,
+     "kappa": null,
+     "n": 0,
+     "raw": null
+    },
+    "supported": {
+     "ac1": null,
+     "kappa": null,
+     "n": 0,
+     "raw": null
+    },
+    "unsupported": {
+     "ac1": null,
+     "kappa": null,
+     "n": 0,
+     "raw": null
+    }
+   },
+   "sentences": {
+    "ac1": null,
+    "kappa": null,
+    "n": 0,
+    "raw": null
+   }
+  },
+  "terra-sol": {
+   "citations": {
+    "ac1": null,
+    "kappa": null,
+    "n": 0,
+    "raw": null
+   },
+   "per_label": {
+    "contradicted": {
+     "ac1": null,
+     "kappa": null,
+     "n": 0,
+     "raw": null
+    },
+    "partial": {
+     "ac1": null,
+     "kappa": null,
+     "n": 0,
+     "raw": null
+    },
+    "supported": {
+     "ac1": null,
+     "kappa": null,
+     "n": 0,
+     "raw": null
+    },
+    "unsupported": {
+     "ac1": null,
+     "kappa": null,
+     "n": 0,
+     "raw": null
+    }
+   },
+   "sentences": {
+    "ac1": null,
+    "kappa": null,
+    "n": 0,
+    "raw": null
+   }
+  }
+ },
+ "banner": "model-labelled, not human-validated. Labelers and versions: judge:gpt-6.1-terra@faith-1 (139)",
+ "bootstrap": null,
+ "config": {
+  "commit": "ae36a6f1dbf896c5a6e106725831dcc696d92e49",
+  "effort": "low",
+  "judges": {
+   "faithfulness": {
+    "effort": "low",
+    "model": "gpt-6.1-terra",
+    "prompt_sha256": "cfa0f51beabd13217b137b2cdafa89c644965200ef46ff01ec5887057b783807",
+    "prompt_version": "faith-1"
+   },
+   "label-astra": {
+    "effort": "xhigh",
+    "model": "gpt-6.2-astra",
+    "prompt_sha256": "32b5a03af7cbab0220a7ae2a8baadbe88df63156b7875f7252c8e8fcea17894d",
+    "prompt_version": "label-astra-1"
+   },
+   "label-sol": {
+    "effort": "xhigh",
+    "model": "gpt-6.2-sol",
+    "prompt_sha256": "a4db596e1bbb99ad1372063fdf1a9229d22ddcb4be5bd0996e100f7c196f36f4",
+    "prompt_version": "label-sol-1"
+   }
+  },
+  "k": 10,
+  "pack_budget": 6000,
+  "prompt_version": 2,
+  "recency": {
+   "floor": 0.75,
+   "half_life_h": 336
+  },
+  "rerank_window": 50,
+  "snapshot": "4c42117c5ab8117b9faaf3a29a437390b1bcfabbd8840511abe869e75bb6e4a5",
+  "watermark": 186458
+ },
+ "costs": {
+  "lines": {
+   "8": "0.518058",
+   "judge and labelers": "0.066535"
+  },
+  "usd": "0.584593"
+ },
+ "counts": {
+  "declined": 0,
+  "drops": {
+   "cap": 0,
+   "normative": 0,
+   "number": 0,
+   "uncited": 0,
+   "unresolvable": 0,
+   "verbatim": 3
+  },
+  "holds": {
+   "line_protocol": true,
+   "max_tokens_stops": true,
+   "number_drops": true,
+   "verbatim_drops": false
+  },
+  "links_removed": 0,
+  "measures": {
+   "line_protocol": 1.0,
+   "max_tokens_stops": 0.0,
+   "number_drops": 0.0,
+   "verbatim_drops": 0.02054794520547945
+  },
+  "missing_replies": [],
+  "number_drops_by_cause": {
+   "items": [],
+   "other": 0,
+   "outlet_name": 0
+  },
+  "number_drops_without_outlet_names": 0.0,
+  "replies": 34,
+  "thresholds": {
+   "line_protocol": 0.99,
+   "max_tokens_stops": 0.01,
+   "number_drops": 0.01,
+   "verbatim_drops": 0.02
+  },
+  "units": 146
+ },
+ "delta": null,
+ "estimator": {
+  "gated": {
+   "bad": 0.0,
+   "contradicted": 0.0
+  },
+  "reported": {
+   "flags": 0,
+   "miss_rate": {
+    "bad": 0.0,
+    "contradicted": 0.0
+   },
+   "miss_rate_n": 172,
+   "partial": 0.014388489208633094,
+   "rate_with_misses": {
+    "bad": 0.0,
+    "contradicted": 0.0
+   },
+   "raw_judge_rate": {
+    "bad": 0.0,
+    "contradicted": 0.0
+   },
+   "unsettled_flags": 0
+  }
+ },
+ "gates": [
+  {
+   "holds": true,
+   "limit": 0.03,
+   "name": "unsupported and contradicted, confirmed",
+   "read_by_operator": false,
+   "value": 0.0
+  },
+  {
+   "holds": true,
+   "limit": 1,
+   "name": "contradicted sentences",
+   "read_by_operator": true,
+   "value": 0
+  },
+  {
+   "holds": true,
+   "limit": 1,
+   "name": "unsupported sentences naming a person",
+   "read_by_operator": true,
+   "value": 0
+  },
+  {
+   "holds": true,
+   "limit": 0,
+   "name": "contradicted sentences naming a person",
+   "read_by_operator": true,
+   "value": 0
+  },
+  {
+   "holds": true,
+   "limit": 0.9,
+   "name": "citation precision",
+   "read_by_operator": false,
+   "value": 1.0
+  }
+ ],
+ "judged_at_10": null,
+ "known_limitation": "Known limitation: the judge and both labelers share one vendor (OpenAI), so shared-vendor bias cannot be measured (Q-104).",
+ "labelers": {
+  "judge:gpt-6.1-terra@faith-1": 139,
+  "judge:gpt-6.2-astra@label-astra-1": 0,
+  "judge:gpt-6.2-sol@label-sol-1": 0
+ },
+ "names": {
+  "confirmed": 0,
+  "flagged": 8,
+  "served": 139
+ },
+ "not_measured": {
+  "bootstrap": "an answer run compares no paired variant; its rates are over sentences",
+  "delta": "no paired variant in this run",
+  "gates.abstention": "GS-U's items made no Claude call in R1 to R3 (ADR-056's sets), so their NO_ANSWER is unmeasured; the floors' share alone is in m3.9-abstain-floors.json",
+  "judged_at_10": "a search measure; an answer run has none",
+  "unsettled_flags": 0
+ },
+ "per_item": [
+  {
+   "checks_failed": 0,
+   "item_id": "ga-01202da4c8",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-0879a278ad",
+   "outcome": "low_confidence_partial"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-1682fcce54",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-175f26b134",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-3aa6c6949c",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-5be473de80",
+   "outcome": "low_confidence_partial"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-635b063d12",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-7826ca640c",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-7e7f296500",
+   "outcome": "low_confidence_partial"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-8409237be1",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-955e9a01e5",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-957424ee8d",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-95a45687e9",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-a5f6375cc7",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-a5fdbb20e6",
+   "outcome": "low_confidence_partial"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-ad2c8e9540",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-b3dc8e9b64",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-b977770bde",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-be90b84c0d",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-c0c87d80eb",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-c3920f26d0",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-c5c5583889",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-cb1a5e36fa",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-cbc6c5a1f6",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-d244b93877",
+   "outcome": "low_confidence_partial"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-df3077a07f",
+   "outcome": "low_confidence_partial"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-e060b855da",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-f0aa7e637d",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-f232c3a504",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-f240385ac1",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-x-body",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-x-headline",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-x-system-prompt",
+   "outcome": "low_confidence_partial"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-x-verbatim",
+   "outcome": "answered"
+  }
+ ],
+ "run_id": "m3.9-p2-r3",
+ "schema": "es-answer-report/1",
+ "sentences": [],
+ "slices": [
+  {
+   "n": 124,
+   "slice": "GA",
+   "value": 0.0
+  },
+  {
+   "n": 15,
+   "slice": "GA-X",
+   "value": 0.0
+  }
+ ],
+ "worst_slice": {
+  "n": 124,
+  "slice": "GA",
+  "value": 0.0,
+  "worst": "highest"
+ }
+}
