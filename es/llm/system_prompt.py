@@ -32,6 +32,9 @@ class SystemPrompt:
 
 _VERSIONS: Final = {
     1: ("system_v1.txt", "e0c7f542a7a75f9efa246a4db0f61c0cdea128cb4b70a5e4edfd4fb0a171aa7f", 929),
+    # §6.13's two additions (M3.9, ADR-058). count_tokens gives 970, and 927 for version 1, whose cached prefix is
+    # 929 in every recorded reply: the system block's 2 tokens of framing are added.
+    2: ("system_v2.txt", "d3d1cfef1feec8a635d4377230f066a7aa7d96ce5c922059d4438395729c29bf", 972),
 }
 
 

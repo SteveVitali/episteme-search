@@ -7,7 +7,8 @@ the runs are M1.9's and M3.9's. M1.9 adds ``draft``, ``review`` and ``determinis
 ``early-vm`` is M1.11's early measurement (``es_eval.early_vm``); ``replay`` is M1.10's ``eval-replay``
 (``es_eval.replay``); ``gsm`` is M2.1's GS-M report (``es_eval.gsm``, no vendor call); ``settle`` is the
 operator's screen for answer labels that disagree (``es_eval.labels``, M3.8); ``answers estimate`` prints what M3.9's
-pass 1 may cost (``es_eval.answerpass``), and its other steps run that pass (``es_eval.passone``). Only those steps,
+pass 1 or 2 may cost (``es_eval.answerpass``), and its other steps run the passes (``es_eval.passone``,
+``es_eval.passtwo``). Only those steps,
 ``draft`` (Luna), ``determinism`` and ``s1 build`` (Voyage) call a vendor, through the gates of ``es_eval.judges``,
 ``es_eval.answerrun`` and ``es_eval.s1``, with the key from the operator's environment file.
 """
@@ -29,6 +30,7 @@ from es_eval import (
     gsm,
     labels,
     passone,
+    passtwo,
     postsnapshot,
     recordings,
     replay,
@@ -42,7 +44,7 @@ __all__ = ["main"]
 GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden"
 # Commands with steps of their own.
 STEPPED: Mapping[str, Mapping[str, Callable[[argparse.Namespace, Clock], int]]] = {
-    "answers": {**answerpass.RUN_STEPS, **passone.RUN_STEPS}, "ci-slice": recordings.RUN_STEPS,
+    "answers": {**answerpass.RUN_STEPS, **passone.RUN_STEPS, **passtwo.RUN_STEPS}, "ci-slice": recordings.RUN_STEPS,
     "grow": growth.RUN_STEPS, "gs-u": postsnapshot.RUN_STEPS, "replay": replay.RUN_STEPS,
 }  # fmt: skip
 
@@ -65,7 +67,9 @@ def _parser() -> argparse.ArgumentParser:
     replay.add_commands(commands)
     gsm.add_commands(commands)
     labels.add_commands(commands)
-    passone.add_commands(answerpass.add_commands(commands))
+    steps = answerpass.add_commands(commands)
+    passone.add_commands(steps)
+    passtwo.add_commands(steps)
     return parser
 
 

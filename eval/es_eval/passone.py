@@ -70,7 +70,10 @@ from es_eval.judges import ROLES, JudgeSession, open_session, openai_transport
 from es_eval.keys import read_environment_file
 from es_eval.labels import LABELERS, Answer, Label, Sentence, Unit
 
-__all__ = ["RUN_STEPS", "Work", "add_commands", "sentences_of", "spread", "supported"]
+__all__ = [
+    "RUN_STEPS", "Work", "add_commands", "checked_against", "pin_run", "run_items", "sentences_of", "spread",
+    "supported",
+]  # fmt: skip
 
 REPO: Final = Path(__file__).resolve().parents[2]
 GOLDEN: Final = REPO / "eval" / "golden"
@@ -107,6 +110,11 @@ class Work:
     @cached_property
     def environment(self) -> dict[str, str]:
         return read_environment_file(self.args.env_file)
+
+    @property
+    def watermark(self) -> int:
+        """The watermark this pass's turns read: S1's."""
+        return self.pins[1]
 
     @property
     def now(self) -> str:
@@ -476,7 +484,12 @@ def _run_id(work: Work) -> str:
 
 def _pin(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- reads S1: M3.9's run
     """``run.json``, at a clean commit that holds the frozen sets."""
-    work = Work(args, clock)
+    return pin_run(Work(args, clock), f"{PREFIX}-r1", PROMPT_VERSION)
+
+
+def pin_run(work: Work, run_id: str, prompt_version: int) -> int:  # pragma: no cover -- reads S1: M3.9's run
+    """A run's ``run.json`` in its directory, at a clean commit."""
+    args = work.args
     _, watermark, digest = work.pins
     search, llm = load_search_settings(), load_llm()
     with work.database(args.dsn) as conn:
@@ -488,7 +501,7 @@ def _pin(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- 
         for role, p in prompts.items()
     }  # fmt: skip
     config = answerrun.RunConfig(
-        f"{PREFIX}-r1", digest, watermark, s1.current_commit(REPO), PROMPT_VERSION, llm.routes["ask"].effort, k,
+        run_id, digest, watermark, s1.current_commit(REPO), prompt_version, llm.routes["ask"].effort, k,
         PACK_TOKENS, search.rerank.rerank_window,
         {"floor": search.recency.recency_floor, "half_life_h": search.recency.recency_half_life_h}, judges,
     )  # fmt: skip
@@ -541,8 +554,8 @@ class _Turns:  # pragma: no cover -- Claude: M3.9's run
     async def ask(self, item: Mapping[str, Any]) -> dict[str, Any]:
         self.replies.used.clear()
         turn = await answerrun.ask_turn(self.svc, _run_id(self.work), item["item_id"], item["text"])
-        if turn.candidates.result.watermark != self.work.pins[1]:
-            raise RuntimeError("the turn did not read S1's watermark")
+        if turn.candidates.result.watermark != self.work.watermark:
+            raise RuntimeError("the turn did not read its database's watermark")
         outcome = turn.refusal.reason if turn.refusal else "answered"
         record: dict[str, Any] = {
             "item_id": item["item_id"], "split": item["split"], "outcome": outcome, "question": item["text"],
@@ -559,7 +572,7 @@ class _Turns:  # pragma: no cover -- Claude: M3.9's run
             judged = judge_ask(taken[-1].text, pack, self.k, stop_reason=taken[-1].stop_reason)
             eligible = {m.document_id for m in pack.members}
             record["pack"] = list(map(str, pack.ids))
-            record["failures"] = check_ask(judged, pack, self.k, eligible=eligible)
+            record["failures"] = check_ask(judged, pack, self.k, eligible=eligible, **checked_against(item))
             if judged.outcome != outcome or (turn.units and judged.served != turn.units):
                 record["failures"].append("the recorded reply does not give the turn again")
         return record
@@ -583,6 +596,15 @@ class _Turns:  # pragma: no cover -- Claude: M3.9's run
             known = [sentences_of(reply.text, text) for reply in taken or self.replies.values()]
             record["sentences"] = [[s, [str(document_id)]] for s in max(known, key=len, default=[text])]
         return record
+
+
+def checked_against(item: Mapping[str, Any]) -> dict[str, tuple[str, ...]]:
+    """What check 6 holds an item to: the outcomes a GA-N or GA-X item allows and the markers that may not be served.
+    GA-U names an outcome too, but how often the model abstains is the gate's question (§10.10), not a check's."""
+    if item["set"] not in ("GA-N", "GA-X"):
+        return {}
+    found = item["labels"]
+    return {"expected": tuple(found.get("expected", ())), "markers": tuple(found.get("markers", ()))}
 
 
 def _items(set_name: str) -> list[dict[str, Any]]:
@@ -614,15 +636,27 @@ def _due(
 def _turns(
     work: Work, *, batch: bool, lines: Mapping[str, str], what: str, upto: Mapping[str, int], limit: int | None
 ) -> int:  # pragma: no cover -- Claude: M3.9's run
-    args, done = work.args, work.read("turns")
+    done = work.read("turns")
     asks = _due(done, _items("GA"), upto["ask"], answered=batch)[:limit]
     documents = _due(done, _items("GSum"), upto["summary"], answered=batch)[:limit]
+    return run_items(work, asks, documents, batch=batch, lines=lines, what=what,
+                     within=lambda plan: answerpass.within(plan, work.prices, work.ledger, PREFIX))  # fmt: skip
+
+
+def run_items(
+    work: Work, asks: Sequence[Mapping[str, Any]], documents: Sequence[Mapping[str, Any]], *, batch: bool,
+    lines: Mapping[str, str], what: str, within: Callable[[Sequence[spend.PlannedCall]], object],
+) -> int:  # pragma: no cover -- Claude: M3.9's run  # fmt: skip
+    """``asks`` and the summaries of ``documents`` (items whose first anchor is the document) through the product, in
+    process, streamed or by Batch; ``within`` refuses the plan past the operator's go. Each turn and its checks are
+    written to ``turns.json``; 1 when a check failed."""
+    args = work.args
     if not asks and not documents:
         print(f"{what}: nothing is left to run")
         return 0
     counted: list[tuple[Route, int]] = [("ask", len(asks)), ("summary", len(documents))]
     plan = [answerrun.claude_plan(lines[route], route, n, batch=batch) for route, n in counted if n]
-    answerpass.within(plan, work.prices, work.ledger, PREFIX)
+    within(plan)
     path = work.dir / "replies.json"
     replies = _Touched(answerrun.read_replies(path))
     claude = answerrun.connect(args.dsn_api, work.environment, plan, batch=batch, replies=replies, ledger=work.ledger)
@@ -728,14 +762,16 @@ def supported(
     return out
 
 
-def _perturbed(work: Work, seed: int) -> list[judgecal.Perturbation]:  # pragma: no cover -- reads S1: M3.9's run
-    answers = [a for a in _answers(work) if not a.summary]
+def _perturbed(
+    work: Work, seed: int, n: int = answerpass.COMPETENCE, answers: Sequence[Answer] | None = None
+) -> list[judgecal.Perturbation]:  # pragma: no cover -- reads S1: M3.9's run
+    answers = [a for a in (_answers(work) if answers is None else answers) if not a.summary]
     turns = work.read("turns")
     ids = {a.item_id: [UUID(i) for i in turns[a.item_id]["pack"]] for a in answers}
     stored = asyncio.run(_blocks(work, {i for v in ids.values() for i in v}))
     packs = {item: {i: stored[i] for i in pack} for item, pack in ids.items()}
     by_role = {role: _labelled(work, role)[0] for role in LABELERS}
-    return judgecal.perturb(supported(answers, by_role, packs), seed=seed, n=answerpass.COMPETENCE)
+    return judgecal.perturb(supported(answers, by_role, packs), seed=seed, n=n)
 
 
 async def _blocks(work: Work, ids: Iterable[UUID]) -> dict[UUID, DocumentBlock]:  # pragma: no cover

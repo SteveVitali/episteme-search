@@ -52,6 +52,27 @@ def test_the_system_prompt_is_the_specs_text_byte_for_byte() -> None:
     assert (prompt.version, prompt.tokens) == (1, 929)
 
 
+def test_version_two_is_version_one_with_section_6_13s_two_additions() -> None:
+    one, two = system_prompt.system_prompt(1), system_prompt.system_prompt(2)
+    added = (
+        " Do not write sentences about what the documents do not cover.",
+        " When restating a list of facts, change the order and wording rather than following the article's sentence.",
+    )
+    rest = two.text
+    for sentence in added:
+        assert rest.count(sentence) == 1
+        rest = rest.replace(sentence, "")
+    assert rest == one.text and two.text.isascii() and not two.text.endswith("\n")
+    assert two.tokens > one.tokens and system_prompt.PROMPT_VERSION in (1, 2)
+
+
+def test_a_request_records_the_version_it_was_built_at() -> None:
+    made = build("ask", SETTINGS, [block(1)], question="q", prompt_version=2)
+    assert (
+        made.prompt.version == 2 and made.message_params()["system"][0]["text"] == system_prompt.system_prompt(2).text
+    )
+
+
 def test_an_edited_prompt_file_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (tmp_path / "system_v1.txt").write_text(system_prompt.system_prompt().text + "\n")
     monkeypatch.setattr(system_prompt, "PROMPTS_DIR", tmp_path)

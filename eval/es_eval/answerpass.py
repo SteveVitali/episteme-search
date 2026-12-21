@@ -38,6 +38,7 @@ from es_eval.spend import PlannedCall
 
 __all__ = [
     "COMPETENCE",
+    "GO_TWO_USD",
     "GO_USD",
     "LABELLED",
     "PILOT",
@@ -51,6 +52,7 @@ __all__ = [
     "print_estimate",
     "projected",
     "within",
+    "within_two",
 ]
 
 PILOT: Final = 10  # Asks, and as many summaries (§10.10 "Runs")
@@ -59,6 +61,8 @@ COMPETENCE: Final = 40
 REVIEW_GROUP: Final = 10  # GA drafts in one review request, as in an Opus review packet (§10.8)
 GA_U_DRAFTS: Final = SIZES["GA-U"] + 4  # both labelers must agree on an item, so some drafts fall
 GO_USD: Final = Decimal("17.39")  # the operator's go for pass 1 (LEDGER GATE DECISIONS, 2026-12-16T01:27:02Z)
+GO_TWO_USD: Final = Decimal("12.32")  # the operator's go for pass 2, at the printed worst case
+GO_TWO_AT: Final = "2026-12-21T17:14:25Z"  # when it was given (LEDGER GATE DECISIONS): pass 2's rows are the later ones
 # USD a product call is expected to cost, streamed: the middle of what was measured at effort low (Part 06, "Measured
 # cost per call"). Batch is half.
 CLAUDE_USD: Final[Mapping[str, Decimal]] = {"ask": Decimal("0.039"), "summary": Decimal("0.0135")}
@@ -261,6 +265,19 @@ def within(
     if most > GO_USD:
         raise spend.SpendRefusedError(f"pass 1 has cost ${spent:.2f} and could reach ${most:.2f}, past the go of "
                                       f"${GO_USD}: ask the operator")  # fmt: skip
+    return most
+
+
+def within_two(
+    plan: Sequence[PlannedCall], prices: Mapping[tuple[str, str], spend.Price], ledger: spend.SpendLedger
+) -> Decimal:
+    """What pass 2 will have cost at most after ``plan``, or ``SpendRefusedError`` past the operator's go. Pass 2's
+    ledger rows are those written after the go (R1's keep its run id from pass 1), whatever their run id."""
+    spent = sum((Decimal(row.usd) for row in ledger.rows() if row.at >= GO_TWO_AT), Decimal(0))
+    most = spent + spend.estimate(plan, prices)
+    if most > GO_TWO_USD:
+        raise spend.SpendRefusedError(f"pass 2 has cost ${spent:.2f} and could reach ${most:.2f}, past the go of "
+                                      f"${GO_TWO_USD}: ask the operator")  # fmt: skip
     return most
 
 
