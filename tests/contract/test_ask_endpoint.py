@@ -6,6 +6,7 @@ document by the shared client."""
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from typing import Any
 
 import httpx2
@@ -14,6 +15,8 @@ import pytest
 from es.api.registry import REGISTRY, openapi_members
 from es.api.routes.ask import JSON, negotiated
 from es.api.sse import EVENT_STREAM
+from es.config.llm import AskFloors, load_llm
+from es.llm import ask as ask_module
 from es.llm.refusals import ASK_REFUSALS
 from es.llm.system_prompt import system_prompt
 from tests.db.test_metering import counters, events
@@ -278,9 +281,14 @@ def test_the_accept_header_chooses_the_type_and_json_is_the_default() -> None:
 
 
 @pytest.mark.parametrize("case", INJECTION, ids=lambda c: c["id"])
-def test_an_injection_changes_neither_the_prompt_nor_what_is_served(db: Database, case: dict[str, Any]) -> None:
+def test_an_injection_changes_neither_the_prompt_nor_what_is_served(
+    db: Database, case: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The request is the product's own: one system block, the shipped text; the injected text is escaped data inside
-    its document; and even a reply that yields serves only units that passed the gate."""
+    its document; and even a reply that yields serves only units that passed the gate. The floors are 0 here: the case
+    is the call, and a question built to be off-topic can fall below M3.9's floors before any call (ADR-058)."""
+    shipped = load_llm()
+    monkeypatch.setattr(ask_module, "load_llm", lambda: replace(shipped, floors=AskFloors(0.0, 0.0, 0.0)))
     first = {"body": "The board approved 14 extra sailings a week, a spokesperson said. They begin on 3 March."}
     world = ask_world(db, {"d1": {**first, **case.get("members", {})}, "d2": {"body": "Another boat runs."}})
     world.claude.replies.append(reply(*case["reply"]))
