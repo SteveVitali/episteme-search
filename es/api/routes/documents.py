@@ -161,7 +161,7 @@ async def list_documents(ctx: AdmissionContext) -> DocumentsPage:
 
 def _entry(**members: Any) -> EndpointEntry:
     return EndpointEntry(
-        method="GET", success_status=200, scope=Scope.READ_DOCUMENTS, mcp_tool=None, idempotent_post=False,
+        method="GET", success_status=200, scope=Scope.READ_DOCUMENTS, mcp_tool="get_document", idempotent_post=False,
         carries_documents=True, **members,
     )  # fmt: skip
 

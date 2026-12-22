@@ -179,6 +179,15 @@ class AdmissionChain:
             if step > Step.PER_IP:
                 await self._run_step(step, ctx)
 
+    async def run_steps(self, ctx: AdmissionContext, first: Step, last: Step) -> None:
+        """Steps ``first`` to ``last``, in order (the MCP transport runs 4 to 6 on the HTTP request and the façade 7 to
+        11 on each tool call: ``es.mcp``, ADR-065)."""
+        if not Step.TRANSPORT <= first <= last < Step.HANDLER:
+            raise ValueError("a step range lies within steps 2 to 11")
+        for step in _BEFORE_HANDLER:
+            if first <= step <= last:
+                await self._run_step(step, ctx)
+
     async def settle(self, ctx: AdmissionContext, status: int) -> None:
         """Step 13, once per request; never fails the response."""
         if ctx.extras.get(SETTLED):

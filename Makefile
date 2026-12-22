@@ -23,7 +23,7 @@ ES_TEST_DSN ?= postgresql://es_owner@127.0.0.1:$(ES_TEST_DB_PORT)/postgres
 export ES_TEST_DSN
 
 .PHONY: sync lock-check ruff mypy lint-harness lint migrations worksheet-check testdb testdb-down pytest \
-	contract canary openapi schema-snapshot test up down fixtures es-eval local-secrets \
+	contract mcp-conformance canary openapi schema-snapshot test up down fixtures es-eval local-secrets \
 	eval-replay eval-replay-materialize eval-replay-measure
 
 sync:
@@ -125,6 +125,12 @@ contract:
 	$(PYTEST_ANNOUNCE)
 	$(RUN) pytest $(PYTEST_PARALLEL) --dist worksteal tests/contract
 	$(RUN) python -m tests.contract.shapes check --base "$(WIRE_BASE)"
+
+# The MCP conformance suite of Part 07 §7.9 (REQ-C5-20; M4a.5) alone: the SDK's client drives the application in
+# process, and the probes' outcomes are pinned, so an SDK upgrade that changes one fails. `contract` runs it in the
+# `test` job (§11.6's "Contract" row); this target is for an SDK bump. No database.
+mcp-conformance:
+	$(RUN) pytest tests/contract/test_mcp_conformance.py
 
 # The canary suite of §11.5.2 (tests/canary/): the matrix over every surface, with the blurb switch off and on, and the
 # coverage check. It writes the coverage and the result to CANARY_REPORT (git-ignored), which a stage's exit report
