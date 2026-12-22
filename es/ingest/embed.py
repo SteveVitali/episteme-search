@@ -34,9 +34,13 @@ the digest SHA-256 of the five joined by line feeds. ``migrate_and_gate``'s seed
 
 **``embed_stall``** (every 15 minutes, §3.8.1) is §3.5.1's 6-hour sweep. It runs three clauses in order:
 
-1. **Lexical-only.** A ``pending`` document whose newest ``embed`` job was created more than 6 hours ago, or whose
+1. **Lexical-only.** A ``pending`` document whose run of ``embed`` jobs began more than 6 hours ago, or whose
    ``embed_failed_at`` is set, is published lexical-only (the clock, ``ingest_seq``, ``indexed_at``,
-   ``sync_search_rows``); a vector that arrives later bumps ``ingest_seq`` again.
+   ``sync_search_rows``); a vector that arrives later bumps ``ingest_seq`` again. The run's first job (§3.5.1 as
+   amended by Q-107; ADR-060) is the newest surviving ``embed`` job listing the document that is ``cancelled``, else
+   the oldest surviving one: a replacement, by this sweep or by a recapture's batch, continues the run, so an outage
+   that ends each job before its 6 hours no longer keeps the document from search; only the operator's cancel
+   starts a run again.
 2. **Orphans** (ADR-031). A ``pending`` document that needs a vector and sits in no ``embed`` job's payload, in any
    state, gets an ordinary ``embed`` job through ``enqueue_embed`` (batches of 128), so its 6-hour age starts at that
    job's ``created_at``. The pre-ADR-031 ``enqueue_embed`` defect made them; a lifted suppression that restores a
@@ -529,12 +533,19 @@ async def _write(
 # ---- the 6-hour sweep (§3.5.1) ------------------------------------------------------------------------------
 
 STALL_AFTER = "6 hours"  # assumed (§3.5.1)
-# "The ``embed`` job that holds the document" is its newest one (ADR-048), so a replaced job's age does not count.
+# The age is the ``created_at`` of the first job of the document's run (§3.5.1 as amended by Q-107; ADR-060, which
+# replaces ADR-048 decision 9), read from the surviving ``embed`` jobs that list it, in any state: the newest
+# ``cancelled`` one if there is one (the operator's cancel starts a run; the sweep never replaces it), else the oldest
+# one (every other job without a vector is followed by a new one, the sweep's or a recapture's, which continues the
+# run; a purged job has left it). In (``created_at``, ``job_id``) order the first job's ``created_at`` is the largest
+# ``cancelled`` value, else the smallest; ``job_id`` only breaks ties between equal values, so it is not read.
 _STALE = """
 WITH held AS (
   SELECT i.id::uuid AS document_id
     FROM jobs j CROSS JOIN LATERAL jsonb_array_elements_text(j.payload -> 'document_ids') AS i (id)
-   WHERE j.kind = 'embed' GROUP BY 1 HAVING max(j.created_at) < now() - interval '6 hours')
+   WHERE j.kind = 'embed' GROUP BY 1
+  HAVING coalesce(max(j.created_at) FILTER (WHERE j.state = 'cancelled'), min(j.created_at))
+         < now() - interval '6 hours')
 SELECT d.document_id FROM documents d
  WHERE d.status = 'pending' AND d.rights_signals IS NOT NULL
    AND (d.embed_failed_at IS NOT NULL OR d.document_id IN (SELECT document_id FROM held))
