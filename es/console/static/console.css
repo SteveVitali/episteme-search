@@ -1,0 +1,17 @@
+/* The console's one stylesheet (spec Part 08 §8.9). No external fonts or images; nothing is fetched elsewhere. */
+:root { color-scheme: light dark; --fg: #1d1f21; --bg: #fdfdfc; --muted: #5c6166; --accent: #0b5cad; --warn: #8a3b00; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg: #e6e6e3; --bg: #17181a; --muted: #a2a7ad; --accent: #7fb3f0; --warn: #f0a46b; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--fg); background: var(--bg); font: 16px/1.5 system-ui, sans-serif; }
+header.site, footer.site, main { max-width: 42rem; margin: 0 auto; padding: 1rem; }
+header.site a { color: var(--fg); font-weight: 600; text-decoration: none; }
+footer.site { color: var(--muted); font-size: 0.875rem; }
+a { color: var(--accent); }
+h1 { font-size: 1.5rem; }
+.button, button { display: inline-block; padding: 0.5rem 1rem; border: 1px solid var(--accent); border-radius: 4px;
+  color: var(--bg); background: var(--accent); font: inherit; text-decoration: none; cursor: pointer; }
+.note, .when { color: var(--muted); }
+.problem { color: var(--warn); font-weight: 600; }
+label { cursor: pointer; }

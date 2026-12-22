@@ -3,8 +3,9 @@
 
 Read statically over ``es/``: the only code that builds an HTTP client or transport, or opens an outbound socket, is
 the host-pinned primitive ``es/vendors/pinned.py``; every pin in the product is declared at a known site; and the pins
-declared today reach Common Crawl's data host, Voyage and Anthropic only. A later client adds its pin site and hosts to
-the client inventory (``tests/unit/test_client_inventory.py``), from §9.7's table, and its host to the last test here.
+declared today reach Common Crawl's data host, Voyage, Anthropic and GitHub (M4b.1) only. A later client adds its pin
+site and hosts to the client inventory (``tests/unit/test_client_inventory.py``), from §9.7's table, and its host to
+the last test here.
 
 The one exception is the webhook client (M4a.3; Part 07 §7.6, I-16): its hosts are the caller's, so it has no pin.
 ``es/monitors/guarded.py`` builds an ``httpx.AsyncHTTPTransport``, and nothing else here, for the one address its SSRF
@@ -19,10 +20,13 @@ from pathlib import Path
 from es.llm.client import CLAUDE
 from es.llm.client import HOST as CLAUDE_HOST
 from es.sources.ccnews.client import CCNEWS_HOST, CcNewsClient
+from es.vendors.github import GITHUB
 from es.vendors.pinned import Origin
 from es.vendors.voyage import HOST as VOYAGE_HOST
 from es.vendors.voyage import VOYAGE
 from tests.unit.test_client_inventory import CLIENTS
+
+GITHUB_HOSTS = {"github.com", "api.github.com"}  # M4b.1: the authorize page, the token exchange and /user
 
 ROOT = Path(__file__).resolve().parents[2]
 PRIMITIVE = "es/vendors/pinned.py"
@@ -151,7 +155,7 @@ def test_every_pin_is_declared_at_a_known_site() -> None:
     assert sites == set(PIN_SITES)
 
 
-def test_the_product_reaches_common_crawl_voyage_and_anthropic_only_today() -> None:
+def test_the_product_reaches_common_crawl_voyage_anthropic_and_github_only_today() -> None:
     client = CcNewsClient.production("https://contact.invalid/")
     try:
         transport = client.http._transport
@@ -161,4 +165,5 @@ def test_the_product_reaches_common_crawl_voyage_and_anthropic_only_today() -> N
         client.close()
     assert VOYAGE.pin.origins == frozenset({Origin("https", VOYAGE_HOST, 443)})
     assert CLAUDE.pin.origins == frozenset({Origin("https", CLAUDE_HOST, 443)})
-    assert set().union(*PIN_SITES.values()) == {CCNEWS_HOST, VOYAGE_HOST, CLAUDE_HOST}
+    assert GITHUB.pin.origins == frozenset({Origin("https", host, 443) for host in GITHUB_HOSTS})  # M4b.1: sign-in
+    assert set().union(*PIN_SITES.values()) == {CCNEWS_HOST, VOYAGE_HOST, CLAUDE_HOST, *GITHUB_HOSTS}

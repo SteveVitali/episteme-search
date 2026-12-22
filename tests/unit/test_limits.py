@@ -18,6 +18,7 @@ import pytest
 from fastapi import FastAPI
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse
+from starlette.routing import Route
 from starlette.testclient import TestClient
 
 from es.clock import FakeClock
@@ -54,8 +55,8 @@ def _app(clock: FakeClock | None = None, **kwargs: Any) -> FastAPI:
     async def page(request: Request) -> PlainTextResponse:
         return PlainTextResponse("ok")
 
-    for path in ("/about", "/auth/github/start", "/keys/report-leak"):
-        app.add_route(path, page, methods=["GET", "POST"])
+    for path in ("/about", "/auth/github/start", "/keys/report-leak"):  # ahead of the console's routes (M4b.1)
+        app.router.routes.insert(0, Route(path, page, methods=["GET", "POST"]))
     return app
 
 

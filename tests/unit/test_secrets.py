@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from es.api.app import API_POOL_MAX, API_POOL_MIN, production_app
+from es.api.app import API_POOL_MAX, API_POOL_MIN, COOKIE_KEY_FILE, IDENTITY_KEY_FILE, production_app
 from es.config.secrets import (
     CONTAINER_SECRETS_DIR,
     SECRET_FILES,
@@ -72,8 +72,17 @@ def test_the_api_refuses_to_start_without_ip_key_outside_test_mode(tmp_path: Pat
     with pytest.raises(SecretMissingError, match=CURSOR_KEY_FILE):  # M4a.2: cursor_key, its own member file
         production_app(_settings("production"), SecretFiles("production", tmp_path))
     (tmp_path / CURSOR_KEY_FILE).write_bytes(b"c" * 32)
+    with pytest.raises(SecretMissingError, match=COOKIE_KEY_FILE):  # M4b.1: the console's keys, each its own file
+        production_app(_settings("production"), SecretFiles("production", tmp_path))
+    (tmp_path / COOKIE_KEY_FILE).write_bytes(b"o" * 32)
+    with pytest.raises(SecretMissingError, match=IDENTITY_KEY_FILE):
+        production_app(_settings("production"), SecretFiles("production", tmp_path))
+    (tmp_path / IDENTITY_KEY_FILE).write_bytes(b"i" * 32)
     app = production_app(_settings("production"), SecretFiles("production", tmp_path))
     assert app.state.es.ip_key == b"k" * 32
+    console = app.state.es.console  # M4b.1: es-github-oauth is read at the first sign-in, not at the start
+    assert (console.cookie_key, console.identity_key, console.ip_key) == (b"o" * 32, b"i" * 32, b"k" * 32)
+    assert console._client is None
     pool = app.state.es.keys.pool  # two kept open: a hybrid search's legs run in parallel on a quiet worker (M1.6a)
     assert (pool.min_size, pool.max_size) == (API_POOL_MIN, API_POOL_MAX) and API_POOL_MIN >= 2
 

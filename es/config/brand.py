@@ -74,6 +74,12 @@ class Brand:
         return self.public_base_url
 
     @property
+    def oauth_callback_url(self) -> str:
+        """The GitHub OAuth app's callback (Part 08 §8.1, the ``episteme-search`` app's row; M4b.1), derived from the
+        base URL: the ``redirect_uri`` of the authorize URL and of the code exchange."""
+        return self.public_base_url + "/auth/github/callback"
+
+    @property
     def webhook_user_agent(self) -> str:
         """WH-1's ``User-Agent`` (Part 01 §1.12.5): the product token and the receiver documentation's URL, derived
         from the base URL (M4a.4)."""

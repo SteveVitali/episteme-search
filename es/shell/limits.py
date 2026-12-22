@@ -26,7 +26,8 @@ A refusal is 429 ``rate-limited`` with ``Retry-After`` (no ``quota`` member) on 
 
 **GCRA (``rate_limits``, UNLOGGED).** One row per ``(subject, limit_class)``; §8.5's upsert, which returns no row when
 refused, then one extra ``SELECT`` for ``retry_after``. The class registry is ``LIMIT_CLASSES``: ``api_rate`` (1) and
-``key_mint`` (2) here; M4b.1 adds ``signup_ip`` (3) and ``signup_global`` (4). Step 9 (``ApiRate``) runs the upsert on
+``key_mint`` (2), and M4b.1's ``signup_ip`` (3) and ``signup_global`` (4), charged at sign-up's submit
+(``es.shell.accounts``). Step 9 (``ApiRate``) runs the upsert on
 an autocommit connection of the API's pool, so it commits on its own and no transaction spans it and steps 10 and 11;
 its rate and burst come from ``config/quotas.toml`` through M0.2's loader (plan ``free`` until M3.1 adds plan
 selection). All of an account's keys share its row. ``purge_limits`` (``es.shell.purge``, hourly) deletes rows idle
@@ -56,14 +57,18 @@ from es.shell.admission import AdmissionContext
 from es.shell.auth import AUTH, AuthOutcome, bearer_token, outcome
 from es.shell.client_ip import SUBJECT_BYTES, ClientAddress
 from es.shell.keys import secret_sha256, well_formed
+from es.shell.sessions import SESSION_COOKIE  # Part 08 §8.2: a request carrying it is not anonymous
 
 __all__ = [
     "API_RATE",
+    "GLOBAL_SIGNUP_SUBJECT",
     "KEY_MINT",
     "LIMIT_CLASSES",
     "PER_IP",
     "RATE_READING",
     "SESSION_COOKIE",
+    "SIGNUP_GLOBAL",
+    "SIGNUP_IP",
     "ApiRate",
     "BoundedMap",
     "GcraClass",
@@ -80,10 +85,11 @@ __all__ = [
     "charge_key_mint",
     "gcra",
     "key_mint_limit",
+    "signup_global_limit",
+    "signup_ip_limit",
 ]
 
 PER_IP = "per_ip"  # the ctx.extras key of the request's per-IP state
-SESSION_COOKIE = "__Host-es_session"  # Part 08 §8.2: a request carrying it is not anonymous
 
 
 # ---- token buckets and the bounded map --------------------------------------------------------------------------
@@ -400,8 +406,12 @@ class GcraClass:
 
 API_RATE = GcraClass(1, "api_rate")
 KEY_MINT = GcraClass(2, "key_mint")
-# The rate_limits class registry (§8.5's table). M4b.1 adds signup_ip (3) and signup_global (4); no number is reused.
-LIMIT_CLASSES: dict[str, GcraClass] = {c.name: c for c in (API_RATE, KEY_MINT)}
+SIGNUP_IP = GcraClass(3, "signup_ip")  # §8.1 gate 6 (M4b.1; es.shell.accounts)
+SIGNUP_GLOBAL = GcraClass(4, "signup_global")  # §8.1 gate 7
+# The rate_limits class registry (§8.5's table); no number is reused.
+LIMIT_CLASSES: dict[str, GcraClass] = {c.name: c for c in (API_RATE, KEY_MINT, SIGNUP_IP, SIGNUP_GLOBAL)}
+# Class 4's one subject: the bytes of ``global-signup`` (§8.5's table).
+GLOBAL_SIGNUP_SUBJECT = b"global-signup"
 
 
 @dataclass(frozen=True)
@@ -433,6 +443,18 @@ def key_mint_limit(plan: Values) -> GcraLimit:
     if burst < 1 or n - burst < 1:
         raise ValueError("key_mint_daily must be at least 2")
     return GcraLimit(timedelta(seconds=86_400) / (n - burst), burst)
+
+
+def signup_ip_limit(service: Values) -> GcraLimit:
+    """Class 3: T = ``signup_ip_interval_s`` (8 h), burst ``signup_ip_burst`` (3) (``config/quotas.toml`` [service])."""
+    return GcraLimit(timedelta(seconds=service.integer("signup_ip_interval_s")), service.integer("signup_ip_burst"))
+
+
+def signup_global_limit(service: Values) -> GcraLimit:
+    """Class 4: T = ``signup_global_interval_s`` (60 s), burst ``signup_global_burst`` (60)."""
+    return GcraLimit(
+        timedelta(seconds=service.integer("signup_global_interval_s")), service.integer("signup_global_burst")
+    )
 
 
 def account_subject(ip_key: bytes, account_id: UUID) -> bytes:

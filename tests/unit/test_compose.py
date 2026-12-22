@@ -229,7 +229,8 @@ def test_local_db_superuser_is_the_owner_and_each_service_connects_as_its_role()
         assert services[service]["environment"]["ES_DATABASE_URL"] == f"postgresql://{role}@db:5432/es", service
     assert "ES_DATABASE_URL" not in (services["extract"].get("environment") or {})
     assert [s["source"] for s in services["api"]["secrets"]] == [
-        "es-app-keys.ip_key", "es-app-keys.webhook_master", "es-app-keys.cursor_key"
+        "es-app-keys.ip_key", "es-app-keys.webhook_master", "es-app-keys.cursor_key",
+        "es-app-keys.cookie_key", "es-app-keys.identity_key",  # M4b.1: the console's keys (Part 08 §8.1, §8.2)
     ]  # fmt: skip
     assert [s["source"] for s in services["worker"]["secrets"]] == [
         "es-app-keys.webhook_master",
