@@ -62,6 +62,8 @@ from es.config.edge import EdgeSettings, load_edge
 from es.config.secrets import SecretFiles, database_conninfo
 from es.config.settings import Settings
 from es.db.window import require_window
+from es.monitors.ports import MonitorPorts
+from es.monitors.secrets import MASTER_FILE, load_master, rederiver
 from es.shell.admission import (
     DB_UNAVAILABLE_RETRY_AFTER_S,
     DEFER_SETTLEMENT,
@@ -728,7 +730,8 @@ def _install_openapi(app: FastAPI, registry: Sequence[EndpointEntry], version: s
     app.openapi = openapi  # type: ignore[method-assign]
 
 
-API_SECRETS = ("es-app-keys.ip_key",)  # the files the api refuses to start without (its other §9.8 files join later)
+# The files the api refuses to start without (its other §9.8 files join later); the webhook master from M4a.1.
+API_SECRETS = ("es-app-keys.ip_key", MASTER_FILE)
 
 
 def start_inputs(settings: Settings | None = None, files: SecretFiles | None = None) -> tuple[Settings, SecretFiles]:
@@ -755,7 +758,8 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
         kwargs={"autocommit": True, "application_name": "es-api"},
     )  # fmt: skip
 
-    services = production_services(pool, settings)
+    master = load_master(files)
+    services = production_services(pool, settings, MonitorPorts(master))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -770,5 +774,5 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
     return create_app(
         keys=PgKeyStore(pool), mode=settings.mode, ip_key=ip_key, revoker=PgRevoker(pool),
         api_rate=ApiRate(pool, ip_key), lifespan=lifespan, services=services, metering=QuotaMeter(pool.connection),
-        idempotency=IdempotencyStore(pool.connection),
+        idempotency=IdempotencyStore(pool.connection, rederiver(master)),
     )  # fmt: skip

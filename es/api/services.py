@@ -43,6 +43,7 @@ from es.vendors.voyage import OptOutGate, voyage_client
 
 if TYPE_CHECKING:
     from es.llm.client import Claude
+    from es.monitors.ports import MonitorPorts
 
 __all__ = ["SERVICES", "ApiServices", "production_services", "services", "unavailable"]
 
@@ -63,6 +64,7 @@ class ApiServices:
     claude: Claude | None = None  # the one client to Claude (EP-05 and EP-06 call it)
     limits: GenerationLimits = field(default_factory=load_limits)
     closing: Closing = field(default_factory=Closing)
+    monitors: MonitorPorts | None = None  # the webhook master, URL guard and ping (EP-08 to EP-14; None: 503)
 
     @property
     def leases(self) -> Leases:
@@ -103,7 +105,9 @@ def services(ctx: AdmissionContext) -> ApiServices:
     return found
 
 
-def production_services(pool: AsyncConnectionPool[Any], settings: Settings) -> ApiServices:
+def production_services(
+    pool: AsyncConnectionPool[Any], settings: Settings, monitors: MonitorPorts | None = None
+) -> ApiServices:
     """The API process's services on its pool. The Voyage and Claude clients are built lazily, at the first call that
     needs one, behind the real-client rule (``voyage_client``, ``claude_sdk``), so none exists in test or drill
     modes."""
@@ -120,4 +124,4 @@ def production_services(pool: AsyncConnectionPool[Any], settings: Settings) -> A
     from es.llm.client import Claude, claude_sdk  # noqa: PLC0415 -- the worker's registry imports this module, not the SDK
 
     claude = Claude(connections.connection, lambda: claude_sdk(settings))
-    return ApiServices(connections, pipeline, spend, llm_suspension=claude.suspension, claude=claude)
+    return ApiServices(connections, pipeline, spend, llm_suspension=claude.suspension, claude=claude, monitors=monitors)

@@ -18,7 +18,9 @@ from typing import TYPE_CHECKING, Any, Final, Literal
 from es.config.settings import Settings
 from es.ingest import embed
 from es.llm import spend, summary_cache
+from es.monitors import embedding as monitor_embedding
 from es.search import frozen
+from es.search.query_embedding import QueryEmbedder
 from es.shell import metering, purge
 from es.sources.ccnews import adapter, poller  # the sources import the queue module, never this registry
 from es.vendors.voyage import voyage_client
@@ -152,6 +154,12 @@ def _register_production(registry: Registry) -> None:
     # budget, prices and ledger state the embed handler reads (ADR-048).
     stall = embed.make_embed_stall_handler(stage)
     registry.add(JobKind("embed_stall", "embed", stall, schedule=Schedule(timedelta(minutes=15))))
+    # Part 07 §7.1, §3.8.1 (M4a.1): hourly (assumed), a monitor's pending query embedding, on the query encoder and the
+    # stage's spend line.
+    filler = monitor_embedding.make_monitor_embed(
+        lambda: QueryEmbedder(lambda: voyage_client(Settings.from_env(), stage.gate), gate=stage.gate), stage.ledger
+    )
+    registry.add(JobKind("monitor_embed", "embed", filler, schedule=Schedule(timedelta(hours=1))))
     # Part 06 §6.10, Part 05 §5.11, Part 10 §10.4: 00:00 UTC daily, Claude's rows and Voyage's; a cap change applies at
     # its first reader.
     registry.add(JobKind("budget_pacing", "maintenance", pacing.budget_pacing, schedule=Schedule(timedelta(days=1))))
