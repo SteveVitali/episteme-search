@@ -30,3 +30,10 @@ After the answer, the recorder copies your words to GATE DECISIONS, appends the 
 <!-- agent-drafted:end -->
 
 ## Signature   <!-- appended at signing; nothing above is edited or deleted -->
+**Operator decision (verbatim, received 2026-12-22T22:13:24Z via chat):** "Both yes: Episteme's account, I hold the roles", answering
+whether to defer H8 and go on to M4c.1, confirm both items, or hold. Item 1: the billing account linked to
+`episteme-search-prod` is Episteme's (provided: yes; no id recorded). Item 2: the operator's login holds a billing role
+that may create budgets and the project rights `pulumi up` needs (provided: yes). The marker's two boxes are the
+operator's to tick; `Status:` stays PENDING until then.
+GATE DECISIONS row: 2026-12-22T22:13:24Z | HUMAN-H8
+Recorded by claude-code/claude-opus-5-5/orchestrator, which does not sign. The decision confirms no agent-drafted block (0a53fe6ea818).
