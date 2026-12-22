@@ -1,9 +1,10 @@
 """The client inventory (M3.3 AC10, AC11; REQ-B2-27, REQ-D1-09, REQ-E1-06; spec Part 09 §9.7, Part 02 §2.10; I-16):
 every outbound client the application has and the host it is pinned to.
 
-A ticket that adds a client adds its row to ``CLIENTS`` (the webhook client M4a.3, GitHub M4b.1, Google M4c; the proxy's
-ACME egress M4c.4a). The test fails on a pin or a client built anywhere the table does not name. That the text reaches
-only the clients that may carry it is ``tests/db/test_llm_call.py``'s and the canary matrix's."""
+A ticket that adds a client adds its row to ``CLIENTS`` (GitHub M4b.1, Google M4c; the proxy's ACME egress M4c.4a). The
+test fails on a pin or a client built anywhere the table does not name. The webhook client (M4a.3) is the one client
+with no host pin: it reaches any host Part 07 §7.6's guard passes (§9.7), and is ``WEBHOOK``'s row. That the text
+reaches only the clients that may carry it is ``tests/db/test_llm_call.py``'s and the canary matrix's."""
 
 from __future__ import annotations
 
@@ -25,6 +26,7 @@ from es.vendors.factory import RealClientRefusedError
 from es.vendors.pinned import HostNotPinnedError, pinned_async_client_v2
 from es.vendors.voyage import VOYAGE
 from tests.lint.harness import imported_modules, iter_python_files
+from tests.lint.vendors import GUARDED_MODULE, check_host_binding
 from tests.support.pins import REPO_ROOT
 
 # module that builds the client -> (its pin's name, its hosts)
@@ -34,6 +36,8 @@ CLIENTS = {
     "es/vendors/voyage.py": ("voyage", {"api.voyageai.com"}),
     "es/sources/ccnews/client.py": ("ccnews", {"data.commoncrawl.org"}),
 }
+# The webhook client (Part 09 §9.7: "any host that passes Part 07 §7.6"; M4a.3): it builds an httpx transport itself.
+WEBHOOK = {GUARDED_MODULE: ("webhook", "§7.6")}
 # The pattern's own modules, which name no host.
 PATTERN = {"es/vendors/pinned.py", "es/vendors/client.py"}
 BUILDERS = {"pinned_client", "pinned_async_client", "pinned_async_client_v2", "build_vendor_http"}
@@ -62,6 +66,34 @@ def test_every_outbound_client_is_in_the_inventory() -> None:
         if _calls(path) & (BUILDERS | {"HostPin", "https"})
     }
     assert found - PATTERN == set(CLIENTS)
+
+
+def test_the_webhook_client_is_the_guarded_client_and_builds_only_its_transport() -> None:
+    """The one module past the pin builds one ``httpx.AsyncHTTPTransport``, in the send that its guard pinned, and no
+    client, sender or second stack (the ``host-binding`` row holds it to that)."""
+    builds = {
+        path.relative_to(REPO_ROOT).as_posix()
+        for path in iter_python_files(REPO_ROOT, "es")
+        if "AsyncHTTPTransport" in _calls(path) or "HTTPTransport" in _calls(path)
+    }
+    assert builds - {"es/vendors/pinned.py"} == set(WEBHOOK)
+    assert check_host_binding(REPO_ROOT) == []
+    tree = ast.parse((REPO_ROOT / GUARDED_MODULE).read_text(encoding="utf-8"))
+    sends = [n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef) and n.name == "send"]
+    called = {c.func.id for n in sends for c in ast.walk(n) if isinstance(c, ast.Call) and isinstance(c.func, ast.Name)}
+    assert {"parse_target", "pin"} <= called  # every send runs §7.6's static rules and its one resolution
+    transports = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and ast.unparse(n.func).endswith("Transport")]
+    assert len(transports) == 1  # one transport, built with exactly §7.6's settings
+    settings = {k.arg: ast.unparse(k.value) for k in transports[0].keywords}
+    assert settings == {
+        "verify": "self._tls",
+        "trust_env": "False",
+        "http1": "True",
+        "http2": "False",
+        "retries": "0",
+        "limits": "httpx.Limits(max_connections=1, max_keepalive_connections=0)",
+    }  # so no proxy, mount, socket option, local address or keep-alive
+    assert not transports[0].args
 
 
 def test_each_client_is_pinned_to_its_one_host() -> None:

@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from tests.lint import harness
-from tests.lint.vendors import PINNED_MODULE, check_host_binding
+from tests.lint.vendors import GUARDED_MODULE, PINNED_MODULE, check_host_binding
 from tests.support.pins import REPO_ROOT
 
 
@@ -63,3 +63,14 @@ def test_the_primitive_itself_and_the_pattern_pass(tmp_path: Path) -> None:
     _plant(tmp_path, PINNED_MODULE, "import httpx\nc = httpx.Client()\n")
     _plant(tmp_path, "es/vendors/ok.py", "import httpx\nt = httpx.Timeout(1.0)\ne = httpx.TimeoutException\n")
     assert check_host_binding(tmp_path) == []
+
+
+def test_the_guarded_module_may_build_its_transport_and_nothing_else(tmp_path: Path) -> None:
+    """M4a.3: the webhook client builds an ``httpx.AsyncHTTPTransport`` (Part 07 §7.6); any other binding there is
+    found, as anywhere else."""
+    transport = "import httpx\nt = httpx.AsyncHTTPTransport(trust_env=False)\n"
+    assert check_host_binding(_plant(tmp_path, GUARDED_MODULE, transport)) == []
+    assert check_host_binding(_plant(tmp_path / "other", "es/monitors/other.py", transport))
+    for body in [*PLANTED, "import httpx2\nt = httpx2.AsyncHTTPTransport()\n"]:
+        root = _plant(tmp_path / str(abs(hash(body))), GUARDED_MODULE, transport + body)
+        assert {v.path for v in check_host_binding(root)} == {GUARDED_MODULE}, body
