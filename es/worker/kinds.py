@@ -19,6 +19,7 @@ from es.config.settings import Settings
 from es.ingest import embed
 from es.llm import spend, summary_cache
 from es.monitors import embedding as monitor_embedding
+from es.monitors import sweep
 from es.search import frozen
 from es.search.query_embedding import QueryEmbedder
 from es.shell import metering, purge
@@ -160,6 +161,9 @@ def _register_production(registry: Registry) -> None:
         lambda: QueryEmbedder(lambda: voyage_client(Settings.from_env(), stage.gate), gate=stage.gate), stage.ledger
     )
     registry.add(JobKind("monitor_embed", "embed", filler, schedule=Schedule(timedelta(hours=1))))
+    # Part 07 §7.2, §3.8.1 (M4a.2): the one global sweep, every 60 s in the single monitors slot; its natural key is the
+    # UTC minute (the scheduler's period start). M4a.4's outbox step joins as its after-sweep call.
+    registry.add(JobKind("monitors_eval", "monitors", sweep.monitors_eval, schedule=Schedule(timedelta(minutes=1))))
     # Part 06 §6.10, Part 05 §5.11, Part 10 §10.4: 00:00 UTC daily, Claude's rows and Voyage's; a cap change applies at
     # its first reader.
     registry.add(JobKind("budget_pacing", "maintenance", pacing.budget_pacing, schedule=Schedule(timedelta(days=1))))

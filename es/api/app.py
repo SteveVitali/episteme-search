@@ -62,6 +62,7 @@ from es.config.edge import EdgeSettings, load_edge
 from es.config.secrets import SecretFiles, database_conninfo
 from es.config.settings import Settings
 from es.db.window import require_window
+from es.monitors.cursor import CURSOR_KEY_FILE, load_cursor_key
 from es.monitors.ports import MonitorPorts
 from es.monitors.secrets import MASTER_FILE, load_master, rederiver
 from es.shell.admission import (
@@ -730,8 +731,9 @@ def _install_openapi(app: FastAPI, registry: Sequence[EndpointEntry], version: s
     app.openapi = openapi  # type: ignore[method-assign]
 
 
-# The files the api refuses to start without (its other §9.8 files join later); the webhook master from M4a.1.
-API_SECRETS = ("es-app-keys.ip_key", MASTER_FILE)
+# The files the api refuses to start without (its other §9.8 files join later); the webhook master from M4a.1,
+# cursor_key from M4a.2.
+API_SECRETS = ("es-app-keys.ip_key", MASTER_FILE, CURSOR_KEY_FILE)
 
 
 def start_inputs(settings: Settings | None = None, files: SecretFiles | None = None) -> tuple[Settings, SecretFiles]:
@@ -759,7 +761,7 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
     )  # fmt: skip
 
     master = load_master(files)
-    services = production_services(pool, settings, MonitorPorts(master))
+    services = production_services(pool, settings, MonitorPorts(master, cursor_key=load_cursor_key(files)))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

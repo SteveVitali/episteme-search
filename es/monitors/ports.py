@@ -67,8 +67,10 @@ class NoPing:
 @dataclass
 class MonitorPorts:
     """What the monitor endpoints need beyond the database: the webhook master (§9.8's member file, read once at
-    start), the URL guard and the ping port."""
+    start), the URL guard, the ping port and (M4a.2) ``cursor_key``, which seals EP-13's cursors (§7.7; None: EP-13
+    answers 503, as an application built without the master does for every monitor endpoint)."""
 
     master: bytes = field(repr=False)
     url_guard: UrlGuard = field(default_factory=StrictInputOnly)
     ping: PingPort = field(default_factory=NoPing)
+    cursor_key: bytes | None = field(default=None, repr=False)
