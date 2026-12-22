@@ -11,7 +11,8 @@
 - **Harness:** claude-code/claude-opus-5-5/headless
 - **Skills:** ca89962
 - **Started:** 2026-12-22T13:16:38Z
-- **Closed:** PENDING
+- **Closed:** 2026-12-22T14:22:39Z
+- **ci:** pass #56@c0a13f3 (test 51077474318; images 51077474120; eval-replay 51077474159; extraction-gate 51077474638)
 
 ## Boundary read before the start
 
@@ -193,4 +194,13 @@ REQ-B2-02 (MCP tools), REQ-B2-33 (tool descriptions), REQ-C4-32 (the MCP leg), R
 
 ## Evidence report
 
-PENDING (written at close).
+AC1 to AC6, AC8 and AC9 are met at their stated layers. AC7 is met with a caveat, and AC10 is met.
+- MET-DIFFERENTLY: the footprint. It holds with shallow listed output schemas (ADR-066 decision 4, D-M4a.6-1 for
+  REC.2), which also departs from the contract's out-of-scope line.
+- The M4a exit report finds §11.1's row met. The contract's added clause is not met: D-M4a.1-4 (M4c.6) and D-M4a.4-1
+  (M4c.3a) stay OPEN as handoffs.
+- Deferrals: closed D-M4a.5-1; opened D-M4a.6-1. Late clauses discharged: REQ-B2-02, REQ-B2-33, REQ-C4-32 and
+  REQ-D1-13.
+- The size budget was exceeded (1,662 lines against 1,300) and the ticket was not split.
+- CI at c0a13f3: all four jobs pass. `test` took 8 min 8 s; its contract step took 1 min 42 s.
+- **ci:** pass #56@c0a13f3 (test 51077474318; images 51077474120; eval-replay 51077474159; extraction-gate 51077474638)

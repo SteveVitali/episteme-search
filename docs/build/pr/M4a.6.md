@@ -119,6 +119,7 @@ M3.5 and M3.6 opened none.
   - argument names are sanitized;
   - the shallow schemas are pinned in a snapshot.
   The rest are accepted, with reasons in the run ledger.
+- CI at c0a13f3: all four jobs pass (`pass #56@c0a13f3 (test 51077474318; images 51077474120; eval-replay 51077474159; extraction-gate 51077474638)`). `test` took 8 min 8 s, and its contract step 1 min 42 s.
 - No external service was called. No production mutation.
 
 ## Acceptance criteria → evidence
