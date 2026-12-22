@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Report a leaked key</h1>
+{% if received %}
+<p>Thank you. The report was received. If the text held a live key, that key no longer works, and its owner sees why in their console.</p>
+{% else %}
+<p>Found an API key of this service (it starts with <code>esk_</code>) somewhere public? Paste it here. A live key is revoked at once, and its owner is told in their console. Nothing else is done with the text, and the answer is the same whatever you paste.</p>
+<form method="post" action="/keys/report-leak">
+<p><label for="key">Key</label><br><textarea id="key" name="key" rows="3" cols="64" required></textarea></p>
+<p><button type="submit">Report</button></p>
+</form>
+{% endif %}
+<p>See also <a href="/legal">Legal</a>.</p>
+{% endblock %}

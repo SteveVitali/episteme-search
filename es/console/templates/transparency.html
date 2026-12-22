@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<nav class="docs"><a href="/legal">Legal</a></nav>
+<h1>Transparency</h1>
+<p>Suppressions recorded per basis per quarter (UTC). Every count below {{ small }} is shown as "fewer than {{ small }}". The page names no document, outlet or requester.</p>
+{% if quarters %}
+<table>
+<thead><tr><th>Quarter</th>{% for b in bases %}<th>{{ b }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for q in quarters %}
+<tr><td>{{ q.quarter }}</td>{% for b in bases %}<td>{{ q.cells.get(b, "fewer than " ~ small) }}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p>No suppressions have been recorded.</p>
+{% endif %}
+{% endblock %}

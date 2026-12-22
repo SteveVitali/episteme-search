@@ -15,8 +15,13 @@ approves the app and returns the ``code`` and ``state`` GitHub would send back t
   token.
 
 ``next_token`` sets the next token issued (the canary suite issues a ``TOKEN`` canary); ``fail_next(step, kind)``
-queues a fault (``timeout``, ``500``, ``decode``, ``refused``) for the next call of a step. The secret-scanning sender
-is M4b.4's addition. Identities are invented: no person's id or login.
+queues a fault (``timeout``, ``500``, ``decode``, ``refused``) for the next call of a step. Identities are invented: no
+person's id or login.
+
+**The secret-scanning sender** (M4b.4; §8.4, §11.4.5): the fake holds a test P-256 key pair under ``key_identifier``,
+serves its public key at ``GET /meta/public_keys/secret_scanning`` (step ``secret_scanning_keys``), and
+``delivery(tokens)`` builds what GitHub posts to a partner: the JSON array and the two signature headers. ``rotate()``
+replaces the pair, as GitHub's key rotation does.
 """
 
 from __future__ import annotations
@@ -31,6 +36,8 @@ from typing import Any
 from urllib.parse import parse_qs, parse_qsl, urlsplit
 
 import httpx
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 
 from es.vendors.github import API_VERSION, AUTHORIZE_URL, GitHubCredentials
 from tests.fakes.recording import Recording
@@ -76,6 +83,34 @@ class FakeGitHub(httpx.AsyncBaseTransport, Recording):
     live_tokens: set[str] = field(default_factory=set)
     revoked: list[str] = field(default_factory=list)
     faults: dict[str, list[str]] = field(default_factory=dict)
+    signing_key: ec.EllipticCurvePrivateKey = field(default_factory=lambda: ec.generate_private_key(ec.SECP256R1()))
+    key_identifier: str = field(default_factory=lambda: "fixture-key-" + secrets.token_hex(8))
+
+    # ---- the secret-scanning sender ----------------------------------------------------------------------------
+
+    def public_pem(self) -> str:
+        return (
+            self.signing_key.public_key()
+            .public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+            .decode("ascii")
+        )
+
+    def sign(self, body: bytes) -> dict[str, str]:
+        signature = self.signing_key.sign(body, ec.ECDSA(hashes.SHA256()))
+        return {"Github-Public-Key-Identifier": self.key_identifier,
+                "Github-Public-Key-Signature": base64.b64encode(signature).decode("ascii")}  # fmt: skip
+
+    def delivery(
+        self, tokens: list[str], *, url: str = "https://gist.invalid/fixture", source: str = "gist"
+    ) -> tuple[bytes, dict[str, str]]:
+        """A partner delivery: the array GitHub posts (``token``, ``type``, ``url``, ``source``) and its headers."""
+        items = [{"token": t, "type": "episteme_search_api_key", "url": url, "source": source} for t in tokens]
+        body = json.dumps(items).encode("utf-8")
+        return body, self.sign(body)
+
+    def rotate(self) -> None:
+        self.signing_key = ec.generate_private_key(ec.SECP256R1())
+        self.key_identifier = "fixture-key-" + secrets.token_hex(8)
 
     # ---- the browser's step ------------------------------------------------------------------------------------
 
@@ -105,6 +140,12 @@ class FakeGitHub(httpx.AsyncBaseTransport, Recording):
             return self._user(request)
         if host == "api.github.com" and method == "DELETE" and path.startswith("/applications/"):
             return self._revoke(request, body)
+        if (host, path, method) == ("api.github.com", "/meta/public_keys/secret_scanning", "GET"):
+            self.record("secret_scanning_keys", headers=dict(request.headers))
+            if (fault := self._fault("secret_scanning_keys", request)) is not None:
+                return fault
+            keys = [{"key_identifier": self.key_identifier, "key": self.public_pem(), "is_current": True}]
+            return httpx.Response(200, json={"public_keys": keys})
         self.record("unknown", method=method, url=str(request.url), headers=dict(request.headers), body=body)
         return httpx.Response(404, json={"message": "Not Found"})
 

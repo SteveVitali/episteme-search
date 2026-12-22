@@ -1,6 +1,6 @@
 """The GitHub sign-in client (spec Part 08 §8.1, Part 09 §9.7, §9.8; REQ-C6-01, REQ-C6-02; I-8, I-16).
 
-``GitHubClient`` makes the three calls of §8.1's callback, and nothing else:
+``GitHubClient`` makes the three calls of §8.1's callback and §8.4's public-key fetch, and nothing else:
 
 1. ``exchange``: the code for a token at ``https://github.com/login/oauth/access_token``, with the client secret and the
    PKCE verifier (``Accept: application/json``, 10 s);
@@ -8,6 +8,8 @@
    ``id``, ``login``, ``type`` and ``created_at`` are kept, in memory;
 3. ``revoke``: ``DELETE https://api.github.com/applications/{client_id}/token`` with the client's basic credentials and
    the token in the body (10 s). The grant stays, so the next sign-in is one click.
+4. ``secret_scanning_keys`` (M4b.4): one unauthenticated ``GET https://api.github.com/meta/public_keys/secret_scanning``
+   (10 s): the secret-scanning public keys, by ``key_identifier`` (PEM text).
 
 ``authorize_url`` builds the browser's redirect to ``https://github.com/login/oauth/authorize`` (no request is made):
 ``client_id``, ``redirect_uri``, ``state``, ``code_challenge``, ``code_challenge_method=S256`` and
@@ -44,6 +46,7 @@ __all__ = [
     "API_VERSION",
     "AUTHORIZE_URL",
     "GITHUB",
+    "SECRET_SCANNING_KEYS_URL",
     "TIMEOUT_S",
     "TOKEN_URL",
     "USER_URL",
@@ -61,6 +64,7 @@ API_HOST: Final = "api.github.com"
 AUTHORIZE_URL: Final = f"https://{WEB_HOST}/login/oauth/authorize"
 TOKEN_URL: Final = f"https://{WEB_HOST}/login/oauth/access_token"
 USER_URL: Final = f"https://{API_HOST}/user"
+SECRET_SCANNING_KEYS_URL: Final = f"https://{API_HOST}/meta/public_keys/secret_scanning"  # §8.4 step 2
 API_VERSION: Final = "2022-11-28"  # §8.1 step 3's X-GitHub-Api-Version
 TIMEOUT_S: Final = 10.0  # §8.1 steps 2 and 3; the revocation takes the same
 GITHUB: Final = VendorSpec("github", HostPin.https("github", [WEB_HOST, API_HOST]), "es-github-oauth")
@@ -182,6 +186,18 @@ class GitHubClient:
         url = f"https://{API_HOST}/applications/{self.credentials.client_id}/token"
         auth = httpx.BasicAuth(self.credentials.client_id, self.credentials.client_secret)
         await self._send("revoke", "DELETE", url, json={"access_token": token}, headers=_API_HEADERS, auth=auth)
+
+    async def secret_scanning_keys(self) -> dict[str, str]:
+        """§8.4 step 2: GitHub's secret-scanning public keys, ``key_identifier`` → PEM."""
+        body = _json("secret_scanning_keys", await self._send("secret_scanning_keys", "GET", SECRET_SCANNING_KEYS_URL,
+                                                              headers=_API_HEADERS))  # fmt: skip
+        keys = body.get("public_keys") if isinstance(body, dict) else None
+        if not isinstance(keys, list):
+            raise GitHubError("secret_scanning_keys", "malformed")
+        found = {k.get("key_identifier"): k.get("key") for k in keys if isinstance(k, dict)}
+        if not found or not all(isinstance(i, str) and i and isinstance(v, str) and v for i, v in found.items()):
+            raise GitHubError("secret_scanning_keys", "malformed")
+        return {str(i): str(v) for i, v in found.items()}
 
     async def _send(self, step: str, method: str, url: str, **kwargs: Any) -> httpx.Response:
         try:

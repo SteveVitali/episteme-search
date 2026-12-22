@@ -47,6 +47,7 @@ from es.db.audit import write_audit
 from es.db.rights_lock import RIGHTS_LOCK_KEY, take_rights_lock
 from es.db.versions import ensure_version
 from es.domain.rights import AiInput, SuppressionBasis, SuppressionEffect, SuppressionScope
+from es.ingest.canon import CanonError, default_canonicalizer
 from es.ingest.publish import take_clock
 from es.ingest.rights import (
     RIGHTS_COMPONENT,
@@ -58,6 +59,7 @@ from es.ingest.rights import (
     record_from_columns,
     resolve,
 )
+from es.shell.legal import LegalError, LegalKind, check_citation, cited_request, record_citation
 from es.worker.queue import LockOrderError, enqueue
 
 __all__ = [
@@ -324,6 +326,43 @@ async def _scope_fields(conn: AsyncConn, scope: Scope) -> dict[str, Any]:
     return {"scope_host": scope.hostname, "scope_path_prefix": scope.path_prefix}
 
 
+def _target_keys(urls: Iterable[str]) -> list[str]:
+    keys = []
+    for url in urls:
+        try:
+            keys.append(default_canonicalizer().canonicalize(url).url_key)
+        except CanonError:
+            continue
+    return keys
+
+
+async def _cite(
+    conn: AsyncConn, request_ref: str | None, scope: Scope | None, *, basis: str | None = None,
+    effect: str | None = None, hosts: Sequence[str] = (),
+) -> UUID | None:  # fmt: skip
+    """M4b.4's ``request_ref`` check (§8.10, Q-91): the cited ``legal_requests`` row, accepted, and for a publisher
+    request a DMARC pass with the scope inside its verified domain (``es.shell.legal.check_citation``)."""
+    if request_ref is None:
+        return None
+    try:
+        cited = await cited_request(conn, request_ref)
+        url_key = None
+        if scope is not None and scope.kind is SuppressionScope.DOCUMENT:
+            row = await (await conn.execute("SELECT url_key FROM documents WHERE document_id = %s",
+                                            [scope.document_id])).fetchone()  # fmt: skip
+            url_key = row[0] if row else None
+        elif scope is not None:
+            url_key = scope.url_key
+        if scope is not None:
+            hosts = [split_url_key(url_key)[0] if url_key else str(scope.hostname)]
+        targets = _target_keys(cited.target_urls) if cited.kind is LegalKind.DMCA else []
+        check_citation(cited, hosts=hosts, basis=basis, effect=effect,
+                       url_keys=[url_key] if url_key else [], target_keys=targets)  # fmt: skip
+    except LegalError as exc:
+        raise SuppressionError(str(exc)) from None
+    return cited.request_id
+
+
 async def _pointer(conn: AsyncConn, request: Suppression, scope_hash: bytes | None) -> tuple[Any, Any, Any]:
     """§2.7: a ``remove`` of one document or URL keeps the WARC location, except for the two bases of Q-69 and while
     an active row of theirs holds the same ``scope_hash``."""
@@ -387,6 +426,8 @@ async def write_suppression(conn: AsyncConn, request: Suppression) -> Applied:
     if not request.actor.strip():
         raise SuppressionError("a suppression names its actor")
     await _require_exclusive(conn)
+    cited = await _cite(conn, request.request_ref, request.scope, basis=request.basis.value,
+                        effect=request.effect.value)  # fmt: skip
     fields = await _scope_fields(conn, request.scope)
     scope_hash = fields.get("scope_hash")
     path, offset, length = await _pointer(conn, request, scope_hash)
@@ -409,6 +450,8 @@ async def write_suppression(conn: AsyncConn, request: Suppression) -> Applied:
         "origin_length": length,
     } | fields
     suppression_id = await _insert(conn, row)
+    if cited is not None:
+        await record_citation(conn, cited, suppression_id)
     erased: list[UUID] = []
     if request.basis in NO_POINTER_BASES and scope_hash is not None:
         erased = [r[0] for r in await (await conn.execute(_ERASE, [scope_hash, suppression_id])).fetchall()]
@@ -540,6 +583,16 @@ async def _lifted_rows(conn: AsyncConn, lifted: Sequence[UUID]) -> list[dict[str
     return rows
 
 
+async def _lifted_hosts(conn: AsyncConn, row: Mapping[str, Any]) -> list[str]:
+    """The host a lifted row covers, for a citation's domain check: its ``scope_host``, or the stored document its
+    hash names (a purged one's host is no longer known, and a publisher's citation of it is refused)."""
+    if row["scope_host"]:
+        return [str(row["scope_host"])]
+    found = await (await conn.execute("SELECT url_key FROM documents WHERE url_key_hash = %s",
+                                      [row["scope_hash"]])).fetchone()  # fmt: skip
+    return [split_url_key(found[0])[0]] if found else []
+
+
 async def write_lift(
     conn: AsyncConn, lifted: Sequence[UUID], *, actor: str, reason: str | None = None, request_ref: str | None = None,
     received_at: datetime | None = None,
@@ -553,11 +606,14 @@ async def write_lift(
     await _require_exclusive(conn)
     rows = await _lifted_rows(conn, lifted)
     first = rows[0]
+    cited = await _cite(conn, request_ref, None, hosts=await _lifted_hosts(conn, first)) if request_ref else None
     row = {k: first[k] for k in (*_SCOPE_KEYS, "scope_document_id", "basis")} | {
         "received_at": received_at, "is_lift": True, "lifts": list(lifted), "request_ref": request_ref,
         "actor": actor, "reason": reason, "origin_path": None, "origin_offset": None, "origin_length": None,
     }  # fmt: skip
     lift_id = await _insert(conn, row)
+    if cited is not None:
+        await record_citation(conn, cited, lift_id)
 
     documents = await scope_documents(conn, row)
     async with conn.cursor(row_factory=dict_row) as cur:

@@ -10,3 +10,4 @@
 - [Coverage](/docs/coverage): the corpus, its lag, its exclusions and its credit.
 - [API reference](/docs/reference): every operation and schema, generated from the [OpenAPI document](/v1/openapi.json).
 - [Changelog](/changelog): changes to the terms, quotas, API versions and incidents.
+- [Privacy](/legal/privacy): what is stored about you, for how long, and who processes it; the [terms](/legal/terms) and [acceptable use](/legal/acceptable-use) policy.

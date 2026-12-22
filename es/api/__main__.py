@@ -29,6 +29,7 @@ from es.config.prices import Prices, PricesError
 from es.config.quotas import QuotasError
 from es.config.secrets import SecretFiles, SecretMissingError, database_conninfo
 from es.config.settings import Settings, SettingsError
+from es.console.legal import LegalTextError
 from es.db.window import WindowUnsetError, require_window_sync
 from es.llm.limits import load_limits
 from es.llm.startup import checked_config, record_prices, register_guard
@@ -117,8 +118,8 @@ def main() -> int:
         record_prices_at_start(settings, files, prices)
         register_guard_at_start(settings, files)
     except (
-        EdgeConfigError, LlmConfigError, OSError, PricesError, QuotasError, SettingsError, SecretMissingError,
-        WindowUnsetError, psycopg.Error,
+        EdgeConfigError, LegalTextError, LlmConfigError, OSError, PricesError, QuotasError, SettingsError,
+        SecretMissingError, WindowUnsetError, psycopg.Error,
     ) as exc:  # fmt: skip
         print(f"api: {exc}", file=sys.stderr)
         return 2

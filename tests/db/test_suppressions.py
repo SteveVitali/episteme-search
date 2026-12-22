@@ -92,6 +92,14 @@ def docs(db: Database, conn: Conn) -> dict[str, UUID]:
     return out
 
 
+def _accepted(conn: Conn, kind: str) -> str:
+    """An accepted ``legal_requests`` row to cite (M4b.4: a ``request_ref`` names one, §8.10)."""
+    row = conn.execute("INSERT INTO legal_requests (request_id, kind, state) VALUES (uuidv7(), %s, 'accepted') "
+                       "RETURNING request_id", [kind]).fetchone()  # fmt: skip
+    assert row is not None
+    return str(row[0])
+
+
 def _apply(db: Database, request: Suppression) -> Applied:
     async def body() -> Applied:
         async with await connect(db.dsn_as("es_api")) as aconn:
@@ -354,8 +362,9 @@ def test_a_privacy_request_erases_the_earlier_pointers_of_its_hash_with_one_audi
     other = _apply(db, _req(Scope.document(docs["t"]), basis=Basis.DMCA_NOTICE))
     assert first.pointer and second.pointer and other.pointer
     before = {s: _row(conn, s) for s in (first.suppression_id, second.suppression_id)}
+    ref = _accepted(conn, "privacy_request")
     privacy = _apply(db, _req(Scope.url("gazette.example/politics/a"), basis=Basis.PRIVACY_REQUEST,
-                              request_ref="LR-1"))  # fmt: skip
+                              request_ref=ref))  # fmt: skip
     assert (privacy.pointer, set(privacy.erased)) == (False, {first.suppression_id, second.suppression_id})
     nulls = {"origin_path": None, "origin_offset": None, "origin_length": None}
     for s, old in before.items():
@@ -367,7 +376,7 @@ def test_a_privacy_request_erases_the_earlier_pointers_of_its_hash_with_one_audi
         (ACTOR, str({"pointer": True}), str({"pointer": False, "erased_by": str(privacy.suppression_id)}))
     }
     [*_, last] = _audits(conn, "suppression.apply")
-    assert (last[1], last[3]["erased"], last[3]["request_ref"]) == (str(privacy.suppression_id), 2, "LR-1")
+    assert (last[1], last[3]["erased"], last[3]["request_ref"]) == (str(privacy.suppression_id), 2, ref)
     later = _apply(db, _req(Scope.document(docs["a"]), basis=Basis.PUBLISHER_REQUEST))
     assert later.pointer is False and _row(conn, later.suppression_id)["origin_path"] is None
 
@@ -455,7 +464,8 @@ def test_a_lift_returns_a_removed_document_live_with_a_new_clock_value(
     seq = scalar(conn, "SELECT ingest_seq FROM documents WHERE document_id = %s", [docs["a"]])
     removed = _apply(db, _req(Scope.document(docs["a"]), basis=Basis.DMCA_NOTICE, reason="notice"))
     assert _covered(db, docs["a"]) == ["remove"]
-    lifted = _lift(db, [removed.suppression_id], reason="counter-notice", request_ref="LR-2")
+    ref = _accepted(conn, "other")
+    lifted = _lift(db, [removed.suppression_id], reason="counter-notice", request_ref=ref)
     assert (lifted.documents, lifted.restored, lifted.putback) == ((docs["a"],), (docs["a"],), ())
     state = document_state(conn, docs["a"])
     assert (state["status"], state["docs_listable"], state["text_listable"]) == ("live", True, True)
@@ -473,7 +483,7 @@ def test_a_lift_returns_a_removed_document_live_with_a_new_clock_value(
     assert lifted_row["origin_path"] == PATH  # the lifted row is unchanged (append-only)
     [(actor, object_id, _, new)] = _audits(conn, "suppression.lift")
     assert (actor, object_id, new["lifts"], new["restored"], new["putback"], new["request_ref"]) == (
-        ACTOR, str(lifted.suppression_id), [str(removed.suppression_id)], 1, 0, "LR-2",
+        ACTOR, str(lifted.suppression_id), [str(removed.suppression_id)], 1, 0, ref,
     )  # fmt: skip
 
 

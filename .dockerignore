@@ -7,6 +7,8 @@
 !es/
 !config/
 !data/
+# the legal texts the api renders at /legal (Part 08 §8.10; M4b.4)
+!legal/
 # the docs build's inputs, read only by the `site` stage (Part 08 §8.9; M4b.3)
 !docs/site/
 !CHANGELOG.md

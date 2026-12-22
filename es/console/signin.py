@@ -26,7 +26,7 @@ cookie names.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -107,6 +107,7 @@ class Console:
     clock: Clock = SYSTEM_CLOCK
     brand: Brand = BRAND
     safety: SafetyRecords = UNWIRED  # the safety-record function (M4c.5a); revoke and delete call it (M4b.2)
+    legal_values: Mapping[str, str] | None = None  # §8.10's placeholders, from `es-legal` (M4b.4; None: left as tokens)
     _client: GitHubClient | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self) -> None:

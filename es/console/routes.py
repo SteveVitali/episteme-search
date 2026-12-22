@@ -18,6 +18,8 @@ from starlette.routing import Route
 
 from es.console import account
 from es.console.coverage import coverage
+from es.console.leaks import REPORT_LEAK_PATH, report_leak, report_leak_form
+from es.console.legal import LEGAL_ROUTES
 from es.console.pages import CSS_PATH, css
 from es.console.signin import accept, callback, signin, start
 
@@ -54,6 +56,10 @@ def console_routes() -> list[Route]:
         # M4b.3: the public pages (§8.9): `/`, the docs and the changelog from the build, and the coverage page.
         *_site_routes(),
         Route("/coverage", coverage, methods=["GET"]),
+        # M4b.4: the legal pages (§8.10) and the leak report form (§8.4).
+        *LEGAL_ROUTES,
+        Route(REPORT_LEAK_PATH, report_leak_form, methods=["GET"]),
+        Route(REPORT_LEAK_PATH, report_leak, methods=["POST"]),
     ]
 
 

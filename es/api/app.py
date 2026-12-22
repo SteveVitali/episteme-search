@@ -70,6 +70,8 @@ from es.config.edge import EdgeSettings, load_edge
 from es.config.secrets import SecretFiles, database_conninfo
 from es.config.settings import Settings
 from es.console.headers import page_headers
+from es.console.legal import load_values as load_legal_values
+from es.console.legal import require_values as require_legal_values
 from es.console.pages import error_page
 from es.console.routes import console_routes, is_console_path
 from es.console.signin import Console
@@ -103,6 +105,7 @@ from es.shell.metering import METERING, Outcome, QuotaMeter, defer_to_stream_clo
 from es.shell.notices import AccountNotices, PolicyCache
 from es.shell.quota_header import HEADER as QUOTA_HEADER
 from es.shell.quota_header import episteme_quota, snapshot_at_stream_open
+from es.shell.secret_scanning import secret_scanning_route
 from es.vendors.github import github_client
 
 __all__ = [
@@ -762,6 +765,7 @@ def create_app(
     for entry in registry:
         _mount(app, state, entry, transport)
     app.router.routes.extend(console_routes())  # outside the registry and the OpenAPI document (Part 08 §8.9)
+    app.router.routes.append(secret_scanning_route())  # §8.4, behind secret_scanning_enabled (M4b.4)
     _install_openapi(app, registry, current_version(versions).version, brand)
     state.openapi = app.openapi
     app.state.es = state
@@ -838,6 +842,8 @@ def start_inputs(settings: Settings | None = None, files: SecretFiles | None = N
     files = files or SecretFiles.from_settings(settings)
     for name in API_SECRETS:
         files.require(name)
+    if settings.mode == "production":
+        require_legal_values(files)  # §8.10: no production start while a legal placeholder is unset (M4b.4)
     return settings, files
 
 
@@ -858,7 +864,7 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
     master, cursor_key = load_master(files), load_cursor_key(files)
     console = Console(
         pool.connection, files.require(COOKIE_KEY_FILE), files.require(IDENTITY_KEY_FILE), ip_key,
-        github=lambda: github_client(settings),
+        github=lambda: github_client(settings), legal_values=load_legal_values(files),
     )  # fmt: skip
     guarded = GuardedClient()  # §7.6's one client: the URL guard of EP-08 and EP-11, and the ping (M4a.4)
     ping = SignedPing(master, cursor_key, guarded)

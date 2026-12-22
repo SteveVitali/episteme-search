@@ -26,7 +26,7 @@ fenced transaction of its own, so a killed run resumes where it stopped and a se
 **``retention_monthly``** (the 1st, 04:00 UTC) deletes, under the retention flag (``SET LOCAL app.retention_purge =
 'on'``, which 0001's ``forbid_mutation`` lets through for a DELETE), ``audit_log`` rows older than 3 years and (M1.7b)
 lifted suppressions with their lifts, 3 years after the lift took effect: the lift row and every row it names. An
-active row is never deleted, so what blocks re-ingest stays. M4b.4 adds closed ``legal_requests``.
+active row is never deleted, so what blocks re-ingest stays; and ``legal_requests`` closed 3 years ago (M4b.4).
 
 **``outlet_stats``** (hourly) refreshes ``outlet_window_stats``, the one stored count of the window (§3.5.3); the
 window command refreshes it too, in its own transaction (``es.ops.policy.set_window``).
@@ -297,17 +297,24 @@ DELETE FROM suppressions
  WHERE suppression_id IN (SELECT suppression_id FROM old UNION SELECT unnest(lifts) FROM old)
 """
 SUPPRESSION_YEARS = 3  # §2.12 / §3.6.1: lifted suppressions with their lifts
+# §2.12 / §3.6.1 (M4b.4): a closed legal request, with its requester's contact details, 3 years after it closed (C-12).
+_CLOSED_REQUESTS = (
+    "DELETE FROM legal_requests WHERE state = 'closed' AND closed_at <= now() - make_interval(years => %s)"
+)
+LEGAL_YEARS = 3
 
 
 async def retention_monthly(job: JobContext) -> None:
-    """``audit_log`` rows older than 3 years and lifted suppressions with their lifts, under the retention flag, in one
-    fenced step with the job's finish. M4b.4 adds closed ``legal_requests``."""
+    """``audit_log`` rows older than 3 years, lifted suppressions with their lifts, and ``legal_requests`` closed 3
+    years ago, under the retention flag, in one fenced step with the job's finish."""
     async with job.step() as step:
         await step.conn.execute("SET LOCAL app.retention_purge = 'on'")
         audit = await step.conn.execute(_AUDIT, [AUDIT_YEARS])
         lifted = await step.conn.execute(_LIFTED_SUPPRESSIONS, [SUPPRESSION_YEARS])
+        requests = await step.conn.execute(_CLOSED_REQUESTS, [LEGAL_YEARS])
         await step.finish()
-    log.info("retention_monthly: audit_log=%d suppressions=%d", max(audit.rowcount, 0), max(lifted.rowcount, 0))
+    log.info("retention_monthly: audit_log=%d suppressions=%d legal_requests=%d", max(audit.rowcount, 0),
+             max(lifted.rowcount, 0), max(requests.rowcount, 0))  # fmt: skip
 
 
 # ---- outlet_stats (§3.5.3, §3.8.1: hourly) -------------------------------------------------------------------

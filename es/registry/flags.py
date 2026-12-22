@@ -13,8 +13,10 @@ outlet's stored documents as a registry load's step 3 does, syncing their search
   a document the fresh record denies loses any summary it has.
 
 The documents stay listable either way: ``status`` is untouched (REQ-B2-13: metadata still listable). Ingest reads the
-flag on its next batch (it re-reads the outlets under the shared lock). ``--request`` (a ``legal_requests`` row) is
-M4b.4's and the ``restrict_outlet`` safety record with ``--mirror-later`` M4c.5a's.
+flag on its next batch (it re-reads the outlets under the shared lock). ``--request`` (M4b.4) cites a
+``legal_requests`` row, checked like a suppression's ``request_ref`` (§8.10; ``es.shell.legal.check_citation``): an
+accepted request, and for a publisher request a DMARC pass and the outlet inside its verified domain. The audit row is
+§2.9's ``outlet.rights``. The ``restrict_outlet`` safety record with ``--mirror-later`` is M4c.5a's.
 """
 
 from __future__ import annotations
@@ -33,6 +35,7 @@ from es.db.suppressions import fresh_records, write_records
 from es.db.versions import ensure_version
 from es.ingest.rights import RIGHTS_COMPONENT, RIGHTS_VERSION, OutletRights
 from es.registry.loader import outlet_rights_from_row, reresolve_outlet
+from es.shell.legal import LegalError, check_citation, cited_request
 
 __all__ = ["OUTLET_FLAGS", "FlagError", "FlagResult", "set_outlet_flag"]
 
@@ -77,7 +80,10 @@ async def _resolve_afresh(conn: AsyncConn, outlet: OutletRights, outlet_id: UUID
     return len(docs), await write_records(conn, records)
 
 
-async def set_outlet_flag(conn: AsyncConn, domain: str, flag: str, on: bool, *, actor: str, reason: str) -> FlagResult:
+async def set_outlet_flag(
+    conn: AsyncConn, domain: str, flag: str, on: bool, *, actor: str, reason: str, request_ref: str | None = None,
+    mirror_later: bool = False,
+) -> FlagResult:  # fmt: skip
     """Set (``on``) or clear one flag of the outlet ``domain`` and re-resolve its documents, in one transaction (the
     caller's connection must be idle: this opens it)."""
     if flag not in OUTLET_FLAGS:
@@ -92,13 +98,20 @@ async def set_outlet_flag(conn: AsyncConn, domain: str, flag: str, on: bool, *, 
             raise FlagError(f"no outlet {domain!r} in the registry")
         if bool(row[flag]) == on:
             raise FlagError(f"{row['domain']}: {flag} is already {'on' if on else 'off'}")
+        if request_ref is not None:
+            try:
+                check_citation(await cited_request(conn, request_ref), hosts=[row["domain"]], flag=flag)
+            except LegalError as exc:
+                raise FlagError(str(exc)) from None
         await conn.execute(
             sql.SQL("UPDATE outlets SET {} = %s, updated_at = now() WHERE outlet_id = %s").format(sql.Identifier(flag)),
             [on, row["outlet_id"]],
         )
         await write_audit(
-            conn, actor=actor, action="outlet.flag", object_kind="outlet", object_id=row["domain"],
-            old={flag: bool(row[flag])}, new={flag: on, "reason": reason.strip()},
+            conn, actor=actor, action="outlet.rights", object_kind="outlet", object_id=row["domain"],
+            old={flag: bool(row[flag])},
+            new={flag: on, "reason": reason.strip()} | ({"request_ref": request_ref} if request_ref else {})
+            | ({"mirror_later": True} if mirror_later else {}),
         )  # fmt: skip
         rights_vid = await ensure_version(conn, RIGHTS_COMPONENT, RIGHTS_VERSION)
         outlet = outlet_rights_from_row(row | {flag: on}, row["registry_version"], row["loaded_at"])
