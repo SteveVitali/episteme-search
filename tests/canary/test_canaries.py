@@ -59,6 +59,7 @@ from tests.support.pipeline import record_opt_out, run
 from tests.support.search import search_services
 from tests.support.shell import make_keys, owner
 from tests.support.sse import parsed
+from tests.support.sweep import plant_monitor, sweep
 from tests.support.warcgen import canary
 
 PAGES = canary_pages()
@@ -70,7 +71,7 @@ TOKEN = canary("TOKEN", "canary-request")
 WEBHOOK_SECRET = canary("SECRET", "webhook-secret")
 
 WEBHOOK_MASTER = canary("SECRET", "webhook-master")
-MONITOR_ENDPOINTS = frozenset({8, 9, 10, 11, 12, 14})  # their own case: a monitor workload (M4a.1)
+MONITOR_ENDPOINTS = frozenset({8, 9, 10, 11, 12, 13, 14})  # their own cases: a monitor workload (M4a.1, M4a.2)
 
 TEST_CLIENT_LOGGER = "httpx2"
 ASK_QUESTION = "What does the notice at the town hall say?"
@@ -361,6 +362,54 @@ def test_monitor_canaries_reach_only_their_allowed_stores(db: Database, caplog: 
         assert run(_tables_holding(db.dsn, word)) == set(), word
 
 
+def test_monitor_matches_carry_no_canary(
+    db: Database, archive: FixtureServer, client: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """EP-13 (M4a.2; REQ-B2-02, I-9, §11.5.2): a lexical poll monitor whose ``q`` holds the ``QUERY`` canary, planted
+    before the canary file is ingested, matches every fixture document through the real sweep; its matches are polled
+    to the end. No body of any class reaches EP-13, no description while the display switch is off (it ships off), the
+    ``DENY_TEASER`` headline only as a title, and the query nowhere; no log line or metric holds a canary; the query
+    stays in ``monitors``, its one allowed table. The matches exist, so the scan is live."""
+    caplog.set_level(logging.DEBUG)
+    serve_canary_file(archive)
+    run(record_opt_out(db.dsn))
+    with db.connect() as conn:
+        seed_space_sync(conn)
+    w, before = monitor_world(db), METRICS.snapshot()
+    with db.connect() as conn:
+        monitor = plant_monitor(conn, w.account, f"report or notice or {QUERY}", retrieval="lexical")
+    run(ingest_canary_file(db.dsn, client, FakeVoyage()))
+    sweep(db)
+    path, params = f"/v1/monitors/mon_{monitor}/matches", {"first": 5}
+    responses = []
+    while True:
+        response = w.call("GET", path, params=params)
+        assert response.status_code == 200, response.text
+        responses.append(response)
+        page = response.json()
+        if not page["page_info"]["has_next_page"]:
+            break
+        params = {"first": 5, "after": page["page_info"]["end_cursor"]}
+    cards = [e["node"]["document"] for r in responses for e in r.json()["edges"]]
+    assert len(cards) == len(PAGES)  # every fixture document matched and was served
+    for response in responses:
+        wire = response.text + " ".join(f"{k}: {v}" for k, v in response.headers.items())
+        for word in (*_words("BODY", "DENY_BODY", "TEASER_BODY", "DESC"), QUERY):
+            assert word not in wire, word
+        untitled = json.dumps([{k: v for k, v in e["node"]["document"].items() if k != "title"}
+                               for e in response.json()["edges"]])  # fmt: skip
+        for word in _words("DENY_TEASER"):
+            assert word not in untitled + " ".join(response.headers.values()), word
+    assert any(w in c["title"] for c in cards for w in _words("DENY_TEASER"))  # the headline is a title: live
+    product = [r for r in caplog.records if not r.name.startswith(TEST_CLIENT_LOGGER)]
+    logged = " ".join(f"{r.getMessage()} {r.exc_text or ''}" for r in product)
+    metrics = repr(METRICS.snapshot()) + repr(before)
+    for word in (*_words("BODY", "DENY_BODY", "TEASER_BODY", "DESC", "DENY_TEASER"), QUERY):
+        assert word not in logged, word
+        assert word not in metrics, word
+    assert run(_tables_holding(db.dsn, QUERY)) == {"monitors"}
+
+
 def test_es_admin_writes_no_canary(
     db: Database, archive: FixtureServer, client: Any, capfd: pytest.CaptureFixture[str], monkeypatch: Any
 ) -> None:
@@ -406,7 +455,7 @@ def test_every_surface_has_a_case_and_every_case_exists() -> None:
 def test_a_surface_without_a_case_fails_the_coverage_check() -> None:
     """A planted registry entry, MCP tool, webhook event, console route and log sink without a case each fail; so
     does a case for a surface that is gone, and a case naming a test that does not exist."""
-    planted = ["endpoint:EP-13", "mcp:search_documents", "webhook:monitor.match", "route:GET /console", "log:es/x.py"]
+    planted = ["endpoint:EP-98", "mcp:search_documents", "webhook:monitor.match", "route:GET /console", "log:es/x.py"]
     found = coverage_violations([*surfaces(), *planted])
     assert [f"{s}: no canary case (§11.5.2)" for s in planted] == [f for f in found if "no canary case" in f]
     stale = {**CASES, "endpoint:EP-99": CASES["endpoint:EP-16"]}

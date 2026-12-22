@@ -260,7 +260,7 @@ def _served(w: World) -> dict[str, Any]:
         if entry.endpoint_id == 5:
             keep(entry.ep_id, client(w.app, key=w.keys[0]).post(path))
             continue
-        if entry.endpoint_id in (8, 9, 10, 11, 12, 14):  # monitors make no LLM call (tests/db/test_monitors_api.py)
+        if entry.endpoint_id in (8, 9, 10, 11, 12, 13, 14):  # monitors make no LLM call (tests/db/test_monitors_api.py)
             continue
         assert entry.method == "GET", f"{entry.ep_id}: add its request"
         given = params.get(entry.endpoint_id, {})

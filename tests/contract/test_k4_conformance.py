@@ -40,6 +40,7 @@ from tests.support.canary_pages import canary_pages
 from tests.support.database import Database
 from tests.support.fixture_server import FixtureServer
 from tests.support.pipeline import run
+from tests.support.sweep import plant_monitor, sweep
 
 __all__ = ["archive", "client", "sleeps", "test_clock"]  # the pipeline layer's fixtures, used here
 
@@ -47,7 +48,7 @@ TEXT_CLASSES = frozenset({"metadata", "publisher_blurb", "user"})
 BODIES = [p.body_text for p in canary_pages()]
 SEARCH = {"q": "local report", "first": "25"}  # EP-01 over the fixture pages (their titles), M1.6b
 DOCUMENT_ENDPOINTS = frozenset({2, 3, 4, 5})  # called per fixture document below (M2.1)
-MONITOR_ENDPOINTS = frozenset({8, 9, 10, 11, 12, 14})  # no document on them (M4a.1); their own tests call them
+MONITOR_ENDPOINTS = frozenset({8, 9, 10, 11, 12, 13, 14})  # no document on them but EP-13, called below (M4a.2)
 
 
 def k4_violations(found: Sequence[tuple[str, str, str]], bodies: Sequence[str], k: int = K) -> list[tuple[str, str]]:
@@ -108,6 +109,12 @@ def test_no_surface_carries_a_body_run_and_metadata_is_stored_metadata(
     calls = [(e.path, c.request(e.method, url(e), params=SEARCH if e.endpoint_id == 1 else valid_params(e),
                               json=valid_body(e)))
              for e in REGISTRY if e.endpoint_id not in DOCUMENT_ENDPOINTS | MONITOR_ENDPOINTS]  # fmt: skip
+    with db.connect() as conn:  # EP-13 (M4a.2): a monitor matching every stored document, swept, then polled
+        monitor = plant_monitor(conn, FIXTURE_ACCOUNT, "report or notice", retrieval="lexical", watch_from=0)
+    sweep(db)
+    matches = c.get(f"/v1/monitors/mon_{monitor}/matches", params={"first": 100})
+    assert len(matches.json()["edges"]) == len(stored), matches.text
+    calls.append(("/v1/monitors/{monitor_id}/matches", matches))
     hits = next(r.json() for path, r in calls if path == "/v1/search")
     assert len(hits["edges"]) >= len(BODIES) - 2  # EP-01's hits are document cards under the same check
     for i in stored:

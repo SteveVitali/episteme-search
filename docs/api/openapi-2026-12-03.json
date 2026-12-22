@@ -1282,6 +1282,26 @@
         "title": "Edge[DocumentCard]",
         "type": "object"
       },
+      "Edge_MonitorMatch_": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "title": "Cursor",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "node": {
+            "$ref": "#/components/schemas/MonitorMatch",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "node",
+          "cursor"
+        ],
+        "title": "Edge[MonitorMatch]",
+        "type": "object"
+      },
       "Edge_Monitor_": {
         "additionalProperties": false,
         "properties": {
@@ -1640,6 +1660,62 @@
           "logical_id"
         ],
         "title": "LogicalRef",
+        "type": "object"
+      },
+      "MatchConnection": {
+        "additionalProperties": false,
+        "properties": {
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/Edge_MonitorMatch_"
+            },
+            "title": "Edges",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Freshness"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "title": "Notices",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "page_info": {
+            "$ref": "#/components/schemas/PageInfo",
+            "x-episteme-verbatim": "never"
+          },
+          "read_model_watermark": {
+            "minimum": 0.0,
+            "title": "Read Model Watermark",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          },
+          "resume_after": {
+            "title": "Resume After",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "edges",
+          "page_info",
+          "read_model_watermark",
+          "notices",
+          "resume_after"
+        ],
+        "title": "MatchConnection",
         "type": "object"
       },
       "Monitor": {
@@ -2029,6 +2105,65 @@
           "last_failure_reason"
         ],
         "title": "MonitorDelivery",
+        "type": "object"
+      },
+      "MonitorMatch": {
+        "additionalProperties": false,
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/DocumentCard",
+            "x-episteme-verbatim": "never"
+          },
+          "match_basis": {
+            "enum": [
+              "lexical",
+              "semantic",
+              "both"
+            ],
+            "title": "Match Basis",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "match_id": {
+            "title": "Match Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "matched_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Matched At",
+            "type": "string",
+            "x-episteme-clock": "service",
+            "x-episteme-verbatim": "never"
+          },
+          "monitor_id": {
+            "title": "Monitor Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "match_id",
+          "monitor_id",
+          "matched_at",
+          "score",
+          "match_basis",
+          "document"
+        ],
+        "title": "MonitorMatch",
         "type": "object"
       },
       "MonitorPatched": {
@@ -5008,6 +5143,95 @@
         "x-episteme-endpoint-class": "live_read",
         "x-episteme-quota": "read_daily",
         "x-episteme-scope": "write:monitors"
+      }
+    },
+    "/v1/monitors/{monitor_id}/matches": {
+      "get": {
+        "operationId": "ep_13",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "monitor_id",
+            "required": true,
+            "schema": {
+              "pattern": "^mon_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Monitor Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "first",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "First",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 1024,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "After"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Episteme-Api-Version"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchConnection"
+                }
+              }
+            },
+            "description": "Success",
+            "headers": {
+              "Episteme-Api-Version": {
+                "$ref": "#/components/headers/Episteme-Api-Version"
+              },
+              "Episteme-Quota": {
+                "$ref": "#/components/headers/Episteme-Quota"
+              },
+              "Episteme-Request-Id": {
+                "$ref": "#/components/headers/Episteme-Request-Id"
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List a monitor's matches",
+        "x-episteme-endpoint-class": "list_page",
+        "x-episteme-quota": "read_daily",
+        "x-episteme-scope": "read:monitors"
       }
     },
     "/v1/monitors/{monitor_id}/rotate-secret": {

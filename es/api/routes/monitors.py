@@ -13,6 +13,12 @@ to §7.5; REQ-B1-30, REQ-C5-05, REQ-C5-07, REQ-C5-08, REQ-C5-16; I-8, I-9, I-11,
   one transaction then re-checks the state the plan started from, and the caps under the account lock, and applies
   it. A state that changed in between makes the request plan again once, then answer 503. An EP-11 without a
   ``query`` on a non-lexical monitor carries ``retrieval-degraded`` while its leg is off or pending (§7.1).
+- **EP-13** ``GET …/matches`` (M4a.2; §7.7): the monitor's matches in ``match_seq`` order after the signed cursor
+  (``es.monitors.cursor``), joined to ``listable_documents`` before the limit, so a removed document's match or one
+  that left the window is hidden; matches, cards, ``monitor_eval_through`` and the clock are read in one snapshot.
+  ``resume_after`` is ``end_cursor`` when the page has items, else the cursor at max(given, ``monitor_eval_through``).
+  It carries ``monitor-match-cap-reached`` from the day counters and, for a non-lexical monitor whose leg is off or
+  pending, ``retrieval-degraded``.
 - **EP-14** ``POST …/rotate-secret`` mints the next secret version; the old one signs for 24 h more. On
   ``secret_reset_required`` it re-activates the monitor (both caps) with no overlap. A poll monitor is 400.
 
@@ -36,21 +42,25 @@ from pydantic import BaseModel, ConfigDict, Field
 from es.api.cursors import InvalidCursorError, KeysetCursor, invalid_cursor, params_hash, same_hash
 from es.api.envelope import Connection, Edge, EnvelopeKind, Notices, PageInfo, SingleEnvelope
 from es.api.problems import InvalidParam, ProblemError, invalid_request, not_found
+from es.api.projection import DocumentCard, load_cards, read_display_policy
 from es.api.registry import EndpointClass, EndpointEntry, Metering, Quota, Scope
-from es.api.routes.search import MAX_SOURCES, SourceValue, account_of, caller_of, resolve_sources
+from es.api.routes.search import MAX_SOURCES, SourceValue, account_of, caller_of, freshness, resolve_sources
 from es.api.services import ApiServices, services, unavailable
 from es.api.strict import EndpointRequest, StrictModel, TypedId
+from es.api.summaries import cached_summaries
 from es.api.wire import NEVER, USER, ServiceTime, open_set
 from es.config.quotas import Quotas, load_quotas
 from es.ids import IdPrefix, format_id
-from es.monitors import lifecycle, limits, rules
+from es.monitors import caps, lifecycle, limits, rules
+from es.monitors.cursor import MatchCursor
 from es.monitors.embedding import IN_ACTIVE_SPACE, active_theta, embed_monitor_query
 from es.monitors.ports import MonitorPorts, PingRequest
 from es.monitors.secrets import secret_for, secret_prefix
+from es.search.pipeline import snapshot
 from es.search.query_embedding import RetrievalUnavailableError
 from es.shell.admission import AdmissionContext
 
-__all__ = ["ENTRIES", "Monitor", "MonitorCreated", "Rotation"]
+__all__ = ["ENTRIES", "MatchConnection", "Monitor", "MonitorCreated", "MonitorMatch", "Rotation"]
 
 READ: Final = Metering("default", Quota.READ_DAILY, EndpointClass.LIVE_READ)
 LIST: Final = Metering("default", Quota.READ_DAILY, EndpointClass.LIST_PAGE)
@@ -172,6 +182,23 @@ def _absent(value: object) -> bool:
 
 class MonitorPatched(Monitor):
     webhook_secret: str | None = Field(default=None, exclude_if=_absent, json_schema_extra=NEVER)  # channel → webhook
+
+
+class MonitorMatch(_Wire):
+    """§1.9.1 ``MonitorMatch``."""
+
+    match_id: str = Field(json_schema_extra=NEVER)
+    monitor_id: str = Field(json_schema_extra=NEVER)
+    matched_at: ServiceTime = Field(json_schema_extra=NEVER)
+    score: float | None = Field(json_schema_extra=NEVER)  # cosine, or null when no vector took part
+    match_basis: Literal["lexical", "semantic", "both"] = Field(json_schema_extra=NEVER)
+    document: DocumentCard = Field(json_schema_extra=NEVER)
+
+
+class MatchConnection(Connection[MonitorMatch]):
+    """EP-13's response: the list envelope and ``resume_after``, the cursor for the next poll (§1.12.4)."""
+
+    resume_after: str = Field(json_schema_extra=NEVER)
 
 
 class Rotation(_Wire):
@@ -587,6 +614,90 @@ async def rotate_secret(ctx: AdmissionContext) -> SingleEnvelope[Rotation]:
     return payload
 
 
+# ---- EP-13 ----------------------------------------------------------------------------------------------------
+
+
+class MatchesQuery(StrictModel):
+    first: int = Field(default=FIRST_DEFAULT, ge=1, le=FIRST_MAX)
+    after: str | None = Field(default=None, min_length=1, max_length=1024)
+
+
+class MatchesRequest(EndpointRequest):
+    path: MonitorPath
+    query: MatchesQuery = MatchesQuery()
+
+
+# In the snapshot: the monitor (404 when another account's), its day counters and leg, the sweep's cursor and the
+# clock in Unix seconds (the cursor's issued_at and its 30-day check, I-12).
+_MATCH_MONITOR = f"""SELECT m.retrieval::text, m.query_embedding IS NOT NULL,
+  (SELECT monitor_theta FROM embedding_spaces WHERE status = 'active'), m.day_match_date, m.day_match_count,
+  m.day_matches_dropped, {lifecycle.EVAL_THROUGH}, extract(epoch FROM now())::bigint
+FROM monitors m WHERE m.monitor_id = %(id)s AND m.account_id = %(account)s"""  # noqa: S608 -- constants only
+# §7.7 "Page" and "Hidden": the join filters before the limit (I-2); a removed document, or one past the window, is
+# not in the view.
+_MATCH_PAGE = """SELECT x.match_seq, x.match_id, x.matched_at, x.score, x.match_basis::text, x.document_id
+FROM monitor_matches x JOIN listable_documents d USING (document_id)
+WHERE x.monitor_id = %(id)s AND x.match_seq > %(after)s
+ORDER BY x.match_seq LIMIT %(limit)s"""
+
+
+async def list_matches(ctx: AdmissionContext) -> MatchConnection:
+    monitor_id: UUID = ctx.parsed.path.monitor_id  # type: ignore[union-attr]
+    query: MatchesQuery = ctx.parsed.query  # type: ignore[union-attr]
+    svc = services(ctx)
+    key = _ports(svc).cursor_key
+    if key is None:
+        raise unavailable()
+    try:
+        async with svc.connections.connection() as conn, snapshot(conn) as view:
+            params: dict[str, Any] = {"id": monitor_id, "account": account_of(ctx)}
+            found = await (await conn.execute(_MATCH_MONITOR, params)).fetchone()
+            if found is None:
+                raise not_found()
+            retrieval, embedded, theta, day, count, dropped, through, now = found
+            after = 0
+            if query.after is not None:
+                try:
+                    after = MatchCursor.decode(key, query.after, monitor_id=monitor_id, now=int(now)).match_seq
+                except InvalidCursorError:
+                    raise invalid_cursor() from None
+            params |= {"after": after, "limit": query.first + 1}
+            page = await (await conn.execute(_MATCH_PAGE, params)).fetchall()
+            rows = page[: query.first]
+            ids = [r[5] for r in rows]
+            summaries = await cached_summaries(conn, ids, await svc.summary_versions.read(conn))
+            cards = await load_cards(conn, ids, await read_display_policy(conn), summaries)
+    except psycopg.Error as exc:
+        raise unavailable() from exc
+    by_id = {card.document_id: card for card in cards}
+    wire_monitor = format_id(IdPrefix.MONITOR, monitor_id)
+    edges = [
+        Edge[MonitorMatch](
+            node=MonitorMatch(
+                match_id=format_id(IdPrefix.MATCH, r[1]), monitor_id=wire_monitor, matched_at=r[2],
+                score=None if r[3] is None else round(float(r[3]), 4), match_basis=r[4],
+                document=by_id[format_id(IdPrefix.DOCUMENT, r[5])],
+            ),
+            cursor=MatchCursor(monitor_id, int(r[0]), int(now)).encode(key),
+        )
+        for r in rows
+        if format_id(IdPrefix.DOCUMENT, r[5]) in by_id  # the same snapshot read both: never absent
+    ]  # fmt: skip
+    caps.cap_notice(caps.DayCounters(day, int(count), int(dropped)), ctx.notices)
+    if retrieval != "lexical" and rules.leg_state(theta, embedded) is not rules.Leg.ON:
+        ctx.notices.add(rules.DEGRADED[0], rules.DEGRADED[1], details={"served": "lexical"})
+    resume = edges[-1].cursor if edges else MatchCursor(monitor_id, max(after, int(through)), int(now)).encode(key)
+    return MatchConnection(
+        edges=edges,
+        page_info=PageInfo(
+            has_next_page=len(page) > query.first, has_previous_page=query.after is not None,
+            start_cursor=edges[0].cursor if edges else None, end_cursor=edges[-1].cursor if edges else None,
+        ),
+        resume_after=resume, read_model_watermark=view.watermark,
+        freshness=freshness(view.window_start, view.ingested_through, svc.clock.now()), notices=ctx.notices.as_list(),
+    )  # fmt: skip
+
+
 # ---- the registry entries -------------------------------------------------------------------------------------
 
 
@@ -603,14 +714,16 @@ _ROWS: tuple[tuple[Any, ...], ...] = (
      EnvelopeKind.SINGLE, "Change a monitor"),
     (12, "DELETE", _ONE_PATH, 204, Scope.WRITE_MONITORS, MonitorRequest, None, delete_monitor, EnvelopeKind.SINGLE,
      "Delete a monitor"),
+    (13, "GET", f"{_ONE_PATH}/matches", 200, Scope.READ_MONITORS, MatchesRequest, MatchConnection, list_matches,
+     EnvelopeKind.LIST, "List a monitor's matches"),
     (14, "POST", f"{_ONE_PATH}/rotate-secret", 200, Scope.WRITE_MONITORS, RotateRequest, SingleEnvelope[Rotation],
      rotate_secret, EnvelopeKind.SINGLE, "Rotate a monitor's webhook secret"),
 )  # fmt: skip
 ENTRIES = tuple(
     EndpointEntry(
         endpoint_id=n, method=method, path=path, success_status=status, scope=scope,
-        metering=(LIST if n == 9 else READ,), mcp_tool=None, idempotent_post=n in (8, 14), request_model=request,
-        response_model=response, handler=handler, envelope=envelope, summary=summary,
+        metering=(LIST if n in (9, 13) else READ,), mcp_tool=None, idempotent_post=n in (8, 14), request_model=request,
+        response_model=response, handler=handler, envelope=envelope, summary=summary, carries_documents=n == 13,
     )
     for n, method, path, status, scope, request, response, handler, envelope, summary in _ROWS
 )  # fmt: skip

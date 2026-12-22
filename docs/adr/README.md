@@ -67,3 +67,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-059](ADR-059-m3-9-number-check-reads-outlet-name-v1-5-q-106.md) | M3.9: the number check reads a cited document's outlet name (spec v1.5, Q-106), and prompt version 2 ships | M3.9 | Accepted |
 | [ADR-060](ADR-060-m3-4d-embed-age-from-first-job-of-run.md) | M3.4d: the sweep's 6-hour age runs from the first job of the document's run (Q-107) | M3.4d | Accepted |
 | [ADR-061](ADR-061-m4a-1-monitor-rule-lifecycle-secrets-and-seams.md) | M4a.1: the monitor rule, lifecycle, daily cap, secrets and the guard and ping seams | M4a.1 | Accepted |
+| [ADR-062](ADR-062-m4a-2-sweep-cursor-metrics-theta-and-after-sweep-seam.md) | M4a.2: the sweep, the EP-13 cursor, the monitor metrics, the θ command and the after-sweep seam | M4a.2 | Accepted |

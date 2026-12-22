@@ -63,6 +63,7 @@ services:
     secrets:
       - es-app-keys.ip_key
       - es-app-keys.webhook_master  # Part 07 §7.5, M4a.1: the webhook secrets' master
+      - es-app-keys.cursor_key  # Part 07 §7.7, M4a.2: seals EP-13's cursors
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -132,3 +133,5 @@ secrets:
     file: ./.secrets/local/es-app-keys.ip_key
   es-app-keys.webhook_master:
     file: ./.secrets/local/es-app-keys.webhook_master
+  es-app-keys.cursor_key:
+    file: ./.secrets/local/es-app-keys.cursor_key

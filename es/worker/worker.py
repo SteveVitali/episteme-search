@@ -61,11 +61,11 @@ class JobContext:
     lost: asyncio.Event = field(default_factory=asyncio.Event)
 
     @asynccontextmanager
-    async def step(self) -> AsyncIterator[FencedStep]:
-        """One fenced transaction (``queue.fenced_step``) on a pooled connection; raises ``StaleClaimError`` when the
-        claim is no longer current, before any effect runs."""
+    async def step(self, *, isolation: psycopg.IsolationLevel | None = None) -> AsyncIterator[FencedStep]:
+        """One fenced transaction (``queue.fenced_step``, at ``isolation`` when given) on a pooled connection; raises
+        ``StaleClaimError`` when the claim is no longer current, before any effect runs."""
         async with self.pool.connection() as conn:
-            async with queue.fenced_step(conn, self.job) as fenced:
+            async with queue.fenced_step(conn, self.job, isolation=isolation) as fenced:
                 yield fenced
             if fenced.finished:
                 self.finished = True

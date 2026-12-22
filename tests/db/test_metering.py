@@ -66,7 +66,7 @@ from tests.support.api import NOW, assert_problem, client
 from tests.support.claude import open_claude, seed_budgets, spend_rows
 from tests.support.claude import send as send_claude
 from tests.support.database import Database
-from tests.support.monitors import TEST_MASTER
+from tests.support.monitors import TEST_CURSOR_KEY, TEST_MASTER
 from tests.support.pins import REPO_ROOT
 from tests.support.pipeline import as_worker, job, record_opt_out, run
 from tests.support.search import DsnConnections, as_api, search_services
@@ -110,7 +110,7 @@ def metered_app(
         clock=FakeClock(now), registry=registry, keys=PgKeyStore(pool), ip_key=IP_KEY, revoker=PgRevoker(pool),
         api_rate=ApiRate(pool, IP_KEY, quotas), chain=chain, metering=meter,
         services=replace(search_services(db.dsn, clock=FakeClock(now), rerank=rerank or FakeVoyage()), claude=claude,
-                         monitors=MonitorPorts(TEST_MASTER)),
+                         monitors=MonitorPorts(TEST_MASTER, cursor_key=TEST_CURSOR_KEY)),
     )  # fmt: skip
     return app, meter
 
@@ -699,7 +699,7 @@ def test_every_event_names_the_registry_entry_route_and_operation_that_served_it
     assert len(by_call) == len(calls)
 
 
-MONITOR_IDS = frozenset({8, 9, 10, 11, 12, 14})
+MONITOR_IDS = frozenset({8, 9, 10, 11, 12, 13, 14})
 
 
 def _monitor_calls(world: World, entry: EndpointEntry, made: dict[str, str]) -> list[tuple[EndpointEntry, str, Any]]:
@@ -718,7 +718,8 @@ def _monitor_calls(world: World, entry: EndpointEntry, made: dict[str, str]) -> 
         assert gone.status_code == 204
         return [(create, "default", created), (entry, "default", gone)]
     response = {9: lambda: c.get("/v1/monitors"), 10: lambda: c.get(one),
-                11: lambda: c.patch(one, json={"name": "m2"}), 14: lambda: c.post(f"{one}/rotate-secret")}[
+                11: lambda: c.patch(one, json={"name": "m2"}), 13: lambda: c.get(f"{one}/matches"),
+                14: lambda: c.post(f"{one}/rotate-secret")}[
         entry.endpoint_id]()  # fmt: skip
     assert response.status_code == 200, (entry.ep_id, response.text)
     return [(entry, "default", response)]

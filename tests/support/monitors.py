@@ -28,6 +28,7 @@ from tests.support.shell import IP_KEY, db_now, make_keys, owner
 
 __all__ = [
     "FIXTURE_HOOK",
+    "TEST_CURSOR_KEY",
     "TEST_MASTER",
     "MonitorWorld",
     "ScriptedGuard",
@@ -38,6 +39,7 @@ __all__ = [
 ]
 
 TEST_MASTER = bytes(32)  # the webhook master of API tests (§7.5's test vector uses it)
+TEST_CURSOR_KEY = b"c" * 32  # cursor_key of API tests (M4a.2, §7.7)
 FIXTURE_HOOK = "https://hooks.example/fixture"
 
 _INSERT = """INSERT INTO monitors (monitor_id, account_id, name, channel, webhook_url, secret_version, secret_prefix,
@@ -126,7 +128,7 @@ def monitor_world(db: Database, *, github_id: int = 4401, quotas: Quotas | None 
     conns = DsnConnections(as_api(db.dsn))
     pool = cast(Any, conns)
     fake, guard, ping = embed or FakeVoyage(), ScriptedGuard(), ScriptedPing()
-    services = replace(search_services(db.dsn, embed=fake), monitors=MonitorPorts(master, guard, ping))
+    services = replace(search_services(db.dsn, embed=fake), monitors=MonitorPorts(master, guard, ping, TEST_CURSOR_KEY))
     app = create_app(
         clock=FakeClock(db_now(db)), keys=PgKeyStore(pool), ip_key=IP_KEY, revoker=PgRevoker(pool),
         api_rate=ApiRate(pool, IP_KEY, quotas), metering=QuotaMeter(conns.connection, quotas),

@@ -8,7 +8,8 @@ the runs are M1.9's and M3.9's. M1.9 adds ``draft``, ``review`` and ``determinis
 (``es_eval.replay``); ``gsm`` is M2.1's GS-M report (``es_eval.gsm``, no vendor call); ``settle`` is the
 operator's screen for answer labels that disagree (``es_eval.labels``, M3.8); ``answers estimate`` prints what M3.9's
 pass 1 or 2 may cost (``es_eval.answerpass``), and its other steps run the passes (``es_eval.passone``,
-``es_eval.passtwo``). Only those steps,
+``es_eval.passtwo``). ``theta`` is §7.1's monitor θ procedure (``es_eval.theta``, M4a.2; Voyage and Luna, run at
+M4c.7). Only those steps, ``theta``,
 ``draft`` (Luna), ``determinism`` and ``s1 build`` (Voyage) call a vendor, through the gates of ``es_eval.judges``,
 ``es_eval.answerrun`` and ``es_eval.s1``, with the key from the operator's environment file.
 """
@@ -41,6 +42,7 @@ from es_eval import (
     runreport,
     spend,
     store,
+    theta,
 )
 from es_eval import commands as tools
 
@@ -75,6 +77,7 @@ def _parser() -> argparse.ArgumentParser:
     replay.add_commands(commands)
     gsm.add_commands(commands)
     labels.add_commands(commands)
+    theta.add_commands(commands)
     steps = answerpass.add_commands(commands)
     passone.add_commands(steps)
     passtwo.add_commands(steps)
@@ -136,6 +139,8 @@ def main(argv: Sequence[str] | None = None, clock: Clock = SYSTEM_CLOCK) -> int:
         return tools.RUN_STEPS[args.command](args, clock)
     if args.command in STEPPED:
         return STEPPED[args.command][args.step](args, clock)
+    if args.command == "theta":
+        return theta.command(args, clock)
     if args.command == "settle":
         return labels.settle_command(args, clock)
     if args.command in gsm.RUN_STEPS:

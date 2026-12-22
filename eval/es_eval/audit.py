@@ -36,6 +36,7 @@ import psycopg
 from es_eval.fingerprint import Prompt
 
 __all__ = [
+    "RELEVANCE_SENDABLE_SQL",
     "AuditedPayload",
     "AuthoredItem",
     "ClaudeOutput",
@@ -117,6 +118,12 @@ SELECT d.document_id, false, o.name, d.published_at, d.title, d.publisher_descri
   FROM llm_eligible_documents d JOIN outlets o USING (outlet_id)
  WHERE d.document_id = ANY (%(ids)s::uuid[]) AND d.ingest_seq <= %(watermark)s
 """
+# Whether ``read_documents`` would send a ``listable_documents`` row ``d`` for relevance (§10.15), as an SQL
+# condition: membership only, no text (the θ check of ``es_eval.theta`` draws only such documents).
+RELEVANCE_SENDABLE_SQL = (
+    "(EXISTS (SELECT FROM llm_eligible_documents x WHERE x.document_id = d.document_id)"
+    " OR (d.content_class = 'teaser_only' AND d.ai_input = 'allow'))"
+)
 # Relevance only: the headline and teaser of a listable teaser-only document with ai_input = allow, at the watermark.
 _TEASER_SQL = """
 SELECT d.document_id, true, o.name, d.published_at, d.title, d.publisher_description, NULL::text

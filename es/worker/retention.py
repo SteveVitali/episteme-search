@@ -20,8 +20,8 @@ fenced transaction of its own, so a killed run resumes where it stopped and a se
    pairs at 30 (REQ-C1-26's sketches), finished jobs at 7 days after ``finished_at`` (§3.8); (M3.1) the fold of each
    closed UTC day still whole in ``usage_events`` into ``usage_daily``, an upsert that replaces the day's rows, so a
    repeat changes nothing (Part 08 §8.6), then ``usage_events`` and ``quota_counters`` at 35 days and ``usage_daily``
-   at 13 months (§2.12). Spend, idempotency, monitor and session rows, ``legal_requests`` and ``ops_journal`` arrive
-   with their writers.
+   at 13 months (§2.12); (M4a.2) ``monitor_matches`` and terminal ``webhook_deliveries`` at 30 days. Spend,
+   idempotency and session rows, ``legal_requests`` and ``ops_journal`` arrive with their writers.
 
 **``retention_monthly``** (the 1st, 04:00 UTC) deletes, under the retention flag (``SET LOCAL app.retention_purge =
 'on'``, which 0001's ``forbid_mutation`` lets through for a DELETE), ``audit_log`` rows older than 3 years and (M1.7b)
@@ -54,6 +54,7 @@ __all__ = [
     "BATCH",
     "FILE_HOURS",
     "FINISHED_JOB_HOURS",
+    "MATCH_HOURS",
     "MAX_AGE_HOURS",
     "NO_WINDOW_EVENT",
     "OVERDUE_EVENT",
@@ -192,6 +193,14 @@ ON CONFLICT (day, account_id, key_id, endpoint_class) DO UPDATE SET calls = EXCL
 _USAGE_EVENTS = "DELETE FROM usage_events WHERE called_at <= now() - make_interval(hours => %s)"
 _QUOTA_COUNTERS = "DELETE FROM quota_counters WHERE window_start <= now() - make_interval(hours => %s)"
 _USAGE_DAILY = "DELETE FROM usage_daily WHERE day < ((now() AT TIME ZONE 'UTC') - make_interval(months => %s))::date"
+# M4a.2 (Part 07 §7.3 "Match retention", Part 03 §3.6.1): matches at 30 days, by when they were made, which also bounds
+# the seen-set (§3.9.4); terminal deliveries at 30 days after their last attempt (or their creation, never attempted).
+_MONITOR_MATCHES = "DELETE FROM monitor_matches WHERE matched_at <= now() - make_interval(hours => %s)"
+_DELIVERIES = (
+    "DELETE FROM webhook_deliveries WHERE state IN ('succeeded', 'dropped', 'cancelled') "
+    "AND coalesce(last_attempt_at, created_at) <= now() - make_interval(hours => %s)"
+)
+MATCH_HOURS = 30 * 24
 
 # (name, statement, period) after the documents, in order; the period is in the unit its statement names (hours, or
 # months for usage_daily). A later writer appends its own step (the manifest's shared decision: M3.1 usage and quotas,
@@ -206,6 +215,8 @@ _STEPS: tuple[tuple[str, str, int], ...] = (
     ("usage_events", _USAGE_EVENTS, USAGE_HOURS),
     ("quota_counters", _QUOTA_COUNTERS, USAGE_HOURS),
     ("usage_daily", _USAGE_DAILY, USAGE_DAILY_MONTHS),
+    ("monitor_matches", _MONITOR_MATCHES, MATCH_HOURS),
+    ("webhook_deliveries", _DELIVERIES, MATCH_HOURS),
 )
 
 

@@ -398,15 +398,26 @@ WHERE job_id = %(job)s AND generation = %(generation)s AND state = 'running'
 
 
 @asynccontextmanager
-async def fenced_step(conn: AsyncConn, job: ClaimedJob) -> AsyncIterator[FencedStep]:
+async def fenced_step(
+    conn: AsyncConn, job: ClaimedJob, *, isolation: psycopg.IsolationLevel | None = None
+) -> AsyncIterator[FencedStep]:
     """A transaction whose first statement is the fence (it also renews the lease). Raises ``StaleClaimError`` and
-    rolls back when the fence touches 0 rows; any exception in the body rolls the step's effects back."""
+    rolls back when the fence touches 0 rows; any exception in the body rolls the step's effects back. ``isolation``
+    opens it at that level (``BEGIN ISOLATION LEVEL …``), so the fence's snapshot is the step's (the sweep's
+    ``REPEATABLE READ``, Part 07 §7.2); the connection's own level is restored after."""
     if conn.info.transaction_status != pq.TransactionStatus.IDLE:
         raise LockOrderError("a fenced step opens its own transaction: the fence must be its first statement")
-    async with conn.transaction():
-        if not await _fence(conn, job):
-            raise StaleClaimError(f"job {job.job_id} generation {job.generation} is no longer current")
-        yield FencedStep(conn, job)
+    previous = conn.isolation_level
+    if isolation is not None:
+        await conn.set_isolation_level(isolation)
+    try:
+        async with conn.transaction():
+            if not await _fence(conn, job):
+                raise StaleClaimError(f"job {job.job_id} generation {job.generation} is no longer current")
+            yield FencedStep(conn, job)
+    finally:
+        if isolation is not None and conn.info.transaction_status == pq.TransactionStatus.IDLE:
+            await conn.set_isolation_level(previous)
 
 
 # ----------------------------------------------------------------------------------------------------------------
