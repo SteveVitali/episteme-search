@@ -35,6 +35,7 @@ _MATCHES = "tests/canary/test_canaries.py::test_monitor_matches_carry_no_canary"
 _WEBHOOKS = "tests/canary/test_canaries.py::test_webhook_deliveries_and_the_ping_carry_no_canary"  # M4a.4
 _MCP = "tests/canary/test_canaries.py::test_mcp_tools_carry_no_canary"  # M4a.5
 _CONSOLE = "tests/canary/test_canaries.py::test_console_sign_in_carries_no_canary"  # M4b.1
+_ACCOUNT = "tests/canary/test_canaries.py::test_the_signed_in_console_carries_no_canary"  # M4b.2
 _ADMIN = "tests/canary/test_canaries.py::test_es_admin_writes_no_canary"
 _EXTRACT = "tests/canary/test_canaries.py::test_the_extract_service_and_its_child_log_no_canary"
 _API_PROCESS = (
@@ -83,6 +84,24 @@ CASES: Mapping[str, str] = {
     "route:POST /signup/accept": _CONSOLE,
     "route:GET /static/console.css": _CONSOLE,
     "route:HEAD /static/console.css": _CONSOLE,
+    # The signed-in console (M4b.2): every page read (GET and HEAD) and every form posted, by one person, with a key
+    # that is the KEY canary.
+    "route:GET /account": _ACCOUNT,
+    "route:HEAD /account": _ACCOUNT,
+    "route:GET /account/keys": _ACCOUNT,
+    "route:HEAD /account/keys": _ACCOUNT,
+    "route:POST /account/keys": _ACCOUNT,
+    "route:POST /account/keys/{key_id}/rotate": _ACCOUNT,
+    "route:POST /account/keys/{key_id}/revoke": _ACCOUNT,
+    "route:GET /account/usage": _ACCOUNT,
+    "route:HEAD /account/usage": _ACCOUNT,
+    "route:GET /account/export": _ACCOUNT,
+    "route:HEAD /account/export": _ACCOUNT,
+    "route:GET /account/delete": _ACCOUNT,
+    "route:HEAD /account/delete": _ACCOUNT,
+    "route:POST /account/delete": _ACCOUNT,
+    "route:POST /signout": _ACCOUNT,
+    "route:POST /account/sessions/revoke-all": _ACCOUNT,
     # Log sinks: the records the worker writes are captured in process by the matrix (the pipeline and the worker's
     # job code); the extract service and its sandboxed child run for real over the canary records, faults included,
     # in their own case; the api process's own handlers (configure_logging and uvicorn's error log) are run as

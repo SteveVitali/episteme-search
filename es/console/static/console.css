@@ -15,3 +15,9 @@ h1 { font-size: 1.5rem; }
 .note, .when { color: var(--muted); }
 .problem { color: var(--warn); font-weight: 600; }
 label { cursor: pointer; }
+table { border-collapse: collapse; width: 100%; font-size: 0.875rem; }
+th, td { padding: 0.25rem 0.5rem; border-bottom: 1px solid var(--muted); text-align: left; vertical-align: top; }
+nav.account form.inline, form.inline { display: inline; }
+.banner { padding: 0.5rem 0.75rem; border-left: 4px solid var(--warn); }
+input.secret { font-family: ui-monospace, monospace; width: 100%; }
+fieldset { border: 1px solid var(--muted); }

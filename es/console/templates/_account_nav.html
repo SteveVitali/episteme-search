@@ -1,0 +1,9 @@
+<nav class="account">
+<a href="/account">Account</a> · <a href="/account/keys">Keys</a> · <a href="/account/usage">Usage</a> ·
+<a href="/account/export">Export</a> · <a href="/account/delete">Delete account</a>
+<form class="inline" method="post" action="/signout"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Sign out</button></form>
+</nav>
+<p class="note">Signed in as GitHub user <strong>{{ login }}</strong>{% if suspended %} (suspended: read-only){% endif %}.</p>
+{% for banner in banners %}
+<p class="banner banner-{{ banner.kind }}">{{ banner.message }}</p>
+{% endfor %}

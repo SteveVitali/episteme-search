@@ -73,3 +73,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-065](ADR-065-m4a-5-mcp-transport-facade-catalog-and-error-forms.md) | M4a.5: the MCP transport and façade layout, the outputSchema derivation, the renderer dispatch and the error text forms | M4a.5 | Accepted |
 | [ADR-066](ADR-066-m4a-6-mcp-renderers-shallow-output-schemas-ask-progress-and-resources.md) | M4a.6: the MCP renderers and sanitizer, shallow listed output schemas, `ask_news` progress, the document resource and the offline o200k proxy | M4a.6 | Accepted |
 | [ADR-067](ADR-067-m4b-1-github-sign-in-console-base-and-sign-up-gates.md) | M4b.1: GitHub sign-in, the console base, the sign-up gates and the ban upsert | M4b.1 | Accepted |
+| [ADR-068](ADR-068-m4b-2-sessions-signed-in-console-deletion-and-export.md) | M4b.2: sessions, the signed-in console, self-deletion, export and the store table | M4b.2 | Accepted |

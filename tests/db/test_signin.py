@@ -322,7 +322,9 @@ def test_sign_up_is_refused_while_closed(db: Database) -> None:
 
 def test_a_29_day_old_github_account_is_refused_with_its_eligible_date(db: Database) -> None:
     now = db_now(db)
-    created = now - timedelta(days=29)
+    # mid-minute, whole seconds: GitHub's timestamp has no fraction, so a time in a minute's first second would round
+    # differently here and in the product (a 1-in-60 flake seen in M4b.2's full run)
+    created = (now - timedelta(days=29)).replace(second=30, microsecond=0)
     app, fake, _ = _setup(db, _fake(created_at=created))
     open_signup(db)
     with browser(app) as client:

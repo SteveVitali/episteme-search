@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p>Copy the secret now: it is shown once and cannot be shown again.</p>
+<p><input class="secret" type="text" readonly value="{{ secret }}" aria-label="Your new API key" size="60"></p>
+<p>Prefix <code>{{ prefix }}</code>; scopes {{ scopes | join(", ") }}; expires {{ expires or "never" }}.</p>
+{% if rotated_from %}<p class="note">The key it replaces keeps working for 7 days.</p>{% endif %}
+<p><a href="/account/keys">Back to your keys</a></p>
+{% endblock %}

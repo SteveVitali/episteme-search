@@ -14,6 +14,7 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
+from uuid import UUID
 
 import httpx2
 import psycopg
@@ -26,8 +27,11 @@ from es.clock import Clock
 from es.config.policy import seed_policy
 from es.config.quotas import Quotas, load_quotas
 from es.console.signin import Console
+from es.ops import admin
 from es.ops.policy import set_policy
 from es.shell.keys import PgKeyStore
+from es.shell.safety import UNWIRED, SafetyRecords
+from es.shell.sessions import mint_session
 from es.vendors.github import GitHubClient
 from tests.fakes.github import CREDENTIALS, FakeGitHub
 from tests.support.api import fixture_entries
@@ -43,8 +47,12 @@ __all__ = [
     "browser",
     "callback_url",
     "console_app",
+    "csrf_of",
+    "new_session",
     "open_signup",
+    "session_for",
     "sign_in",
+    "tables_holding",
 ]
 
 COOKIE_KEY = b"fixture-cookie-key-not-a-secret0"
@@ -77,12 +85,18 @@ class _Pool:
 
 
 def console_app(
-    db: Database, fake: FakeGitHub, clock: Clock, *, quotas: Quotas | None = None, console: bool = True
+    db: Database,
+    fake: FakeGitHub,
+    clock: Clock,
+    *,
+    quotas: Quotas | None = None,
+    console: bool = True,
+    safety: SafetyRecords = UNWIRED,
 ) -> FastAPI:
     pool = _Pool(db)
     backend = Console(
         pool.connection, COOKIE_KEY, IDENTITY_KEY, IP_KEY, github=lambda: GitHubClient.over(CREDENTIALS, fake),
-        quotas=quotas or load_quotas(), clock=clock,
+        quotas=quotas or load_quotas(), clock=clock, safety=safety,
     )  # fmt: skip
     return create_app(
         clock=clock, registry=fixture_entries(), keys=PgKeyStore(pool), ip_key=IP_KEY,  # type: ignore[arg-type]
@@ -129,3 +143,46 @@ def open_signup(db: Database, *, min_age_days: int | None = None) -> None:
     asyncio.run(body())
     with psycopg.connect(db.dsn, autocommit=True) as conn:
         seed_policy(conn, {"terms_version": TERMS})
+
+
+def session_for(db: Database, github_id: int, *, login: str | None = None) -> tuple[UUID, str]:
+    """A new account (through ``es-admin account create``'s function) and a session minted for it: the account id and
+    the cookie's token (M4b.2's signed-in pages)."""
+
+    async def body() -> tuple[UUID, str]:
+        async with await connect(api_dsn(db)) as conn:
+            account = await admin.account_create(conn, github_id=github_id, login=login or f"fixture-{github_id}")
+            return account, await mint_session(conn, account, old_token=None)
+
+    return asyncio.run(body())
+
+
+def new_session(db: Database, account: UUID) -> str:
+    """Another session for an existing account: the cookie's token."""
+
+    async def body() -> str:
+        async with await connect(api_dsn(db)) as conn:
+            return await mint_session(conn, account, old_token=None)
+
+    return asyncio.run(body())
+
+
+def csrf_of(html: str) -> str:
+    """The hidden ``csrf`` field a page carries."""
+    return html.split('name="csrf" value="', 1)[1].split('"', 1)[0]
+
+
+def tables_holding(db: Database, word: str) -> set[str]:
+    """The tables whose rows' text holds ``word`` (or its UTF-8 hex, as a bytea column shows it)."""
+    patterns = [f"%{word}%", f"%{word.encode().hex()}%"]
+    found = set()
+    with psycopg.connect(db.dsn, autocommit=True) as conn:
+        tables = [r[0] for r in conn.execute("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")]
+        for table in tables:
+            row = conn.execute(
+                f'SELECT count(*) FROM "{table}" t WHERE t::text LIKE %s OR t::text LIKE %s',  # noqa: S608
+                patterns,
+            ).fetchone()
+            if row and row[0]:
+                found.add(table)
+    return found

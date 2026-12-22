@@ -17,8 +17,8 @@
 
 ```
 projectStatus:   IN_PROGRESS              # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M4b.2              # docs/tickets/53_M4b.2__sessions-console-deletion-export.md; forks from M4b.1's branch; HUMAN-H13 still owed before GATE-G3
-lastCompleted:   M4b.1               # done 2026-12-22 (PR #57, pass #57@a330269); ADR-067; D-M4b.1-1 opened
+nextTicket:      M4b.3              # docs/tickets/54_M4b.3__docs-coverage-changelog-notices.md; forks from M4b.2's branch; HUMAN-H13 still owed before GATE-G3
+lastCompleted:   M4b.2               # done 2026-12-22 (PR #58, pass #58@c49fd1b); ADR-068; D-M4b.2-1 to -4 opened
 blockedOn:                          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
 returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H6, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13  # comma-separated ticket ids only
@@ -29,13 +29,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m4b.1-github-sign-in-sign-up-gates
+chainTip:        build/m4b.2-sessions-console-deletion-export
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-22T16:14:53Z
+updatedAt:       2026-12-22T17:30:25Z
 ```
 
 ## OPEN FINDINGS
@@ -469,3 +469,4 @@ updatedAt:       2026-12-22T16:14:53Z
 - 2026-12-22T14:39:40Z — HUMAN-H13 pause (gate pending) — no branch · no PR · base: chain tip build/m4a.6-mcp-rendering-ask-news-resources @ c668b0a (PR #56 merged to `main` by the operator's account at 2026-12-22T14:38:06Z, d7fa930, under ext:merge-in-order; this docs-only pause commit is pushed after that merge, so it lands with the next chain PR) · operator act pending: no H13 words in GATE DECISIONS or RETURN PASS, no DEFERRALS row citing H13, and the marker's seven boxes unticked. The readout `docs/build/readouts/HUMAN-H13.md` is written with Status PENDING and an agent-drafted block (sha256 b81733e1f17c) giving the seven items, their `{{…}}` placeholders (Part 08 §8.10), the alternate names (Part 02 §2.9) and the question at this boundary: go on to M4b.1 with H13 on RETURN PASS (M4b.4 opens the D-row), or hold. It proposes no value, and no tick, answer or signature was entered for the operator · **Verify:** ci-boundary M4a.6: pass #56@c668b0a (test 51081592598; eval-replay 51081592724; images 51081592628; extraction-gate 51081592604); check-build-memory: 1 violation, the drive-build loop's own `LEDGER.md.drive-lock` (known), plus warnings · **Deferrals:** none opened or closed (DEFERRALS read) · **Deviations:** none · chainTip and next unchanged (HUMAN-H13, awaits the operator) · returnPass + HUMAN-H13 · layer: n-a · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-22T14:56:19Z — HUMAN-H13 answered on the schedule only (GATE DECISIONS 2026-12-22T14:56:03Z): continue to M4b with H13 open; its items stay owed before GATE-G3 (RETURN PASS row unchanged); readout Status stays PENDING; next → M4b.1 · harness: claude-code/claude-opus-5-5/orchestrator
 - 2026-12-22T16:14:53Z — M4b.1 done — build/m4b.1-github-sign-in-sign-up-gates · PR #57 · base main @ d7fa930 (PR #56 merged; forks from chain tip 5e13c14) · Part 08 §8.1, §8.2: GitHub sign-in (no scope, `allow_signup=false`, state cookie, PKCE S256 from `cookie_key`, one `GET /user`, revocation after the response), the decision table, sign-up gates 1 to 7 (pending-identity cookie, `signup_ip`/`signup_global` GCRA, insert after both boxes, lost race signs in), the ban upsert and its purge, the session mint, §8.2's CSRF check, Jinja2 pages with no script; FakeGitHub; the client inventory's GitHub row; no migration · **Verify:** AC1 to AC8 met (fixture-verified), AC9 engineered, AC10 agentic; `make pytest` 4,783, contract 450, canary 13, lint clean; independent review: 0 blockers, 4 should-fix, 6 nits — all fixed with tests; 12 of 12 mutants caught · **Deferrals:** opened D-M4b.1-1 (H, production api mounts, M4c.3a); none closed; late REQ-B2-27, REQ-D1-09 GitHub row discharged (no D-row) · **Deviations:** size 2,782 changed lines against 1,500 · chainTip → build/m4b.1-github-sign-in-sign-up-gates · next → M4b.2 · ci: pass #57@a330269 (eval-replay 51102574910; test 51102574596; extraction-gate 51102575247; images 51102574462) · layer: fixture-verified · harness: claude-code/claude-opus-5-5/headless
+- 2026-12-22T17:30:25Z — M4b.2 done — build/m4b.2-sessions-console-deletion-export · PR #58 · base main @ 18998ad (PR #57 merged; forks from chain tip 5866dda) · Part 08 §8.2, §8.3, §8.8, §8.11 to §8.13: sessions validated by hash (8 h, 30 min idle, last use once a minute, `purge_sessions` every 15 min, the suspension hook), CSRF on every console POST, the page headers and no-store paths, key create/rotate/revoke in the console with the safety-record call points (`UNWIRED` until M4c.5a), /account, usage, export, self-deletion in one transaction, sign-out and everywhere, the suspended console read-only, banners at render, §8.11's store table as `config/store_table.toml` with a schema test, the `merge-keys` lint; the fold now skips deleted accounts; no migration · **Verify:** AC1 to AC7 and AC9 met (fixture-verified), AC8 and AC10 engineered, AC11 agentic; `make pytest` 4,867, contract 450, canary 14, lint clean; independent review: 0 blockers, findings fixed with tests (one deferred); 24 of 24 mutants killed · **Deferrals:** opened D-M4b.2-1 (H, M4c.1), D-M4b.2-2 (H, M4c.3a), D-M4b.2-3 (D, REC.2), D-M4b.2-4 (H, M4c.5a); none closed · **Deviations:** size 3,351 changed lines against 1,700; §8.11's wording of three columns (ADR-068 decision 2) · chainTip → build/m4b.2-sessions-console-deletion-export · next → M4b.3 · ci: pass #58@c49fd1b (test 51119995376; eval-replay 51119995223) · layer: fixture-verified · harness: claude-code/claude-opus-5-5/headless

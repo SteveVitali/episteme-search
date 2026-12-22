@@ -1,0 +1,316 @@
+# What is stored about users (spec Part 08 §8.11; REQ-C6-24). The one committed source of the privacy policy's
+# "what we store" section: M4b.4's privacy page renders `store`, `fields` and `kept` of each row verbatim, in order,
+# and `never_stored` after them. The text is §8.11's table, word for word; a test compares it with the spec.
+#
+# `tables` maps each database table a row names to its columns, each column to the phrase of `fields` (or, where a
+# row names a column only through how long it is kept, of `kept`) that discloses it. A schema test fails when a
+# user-linked table or any of its columns is missing here, and when a phrase is not in its row's text. Rows that are
+# not database tables (logs, mail, snapshots) have no `tables`. `export_omits` lists the columns of a table that
+# `/account/export` leaves out, with the reason in the comment beside it (§8.11 "Export").
+#
+# Only `es/config/store_table.py` reads this file.
+
+never_stored = "the GitHub token, email, name, avatar, biography or followers; the GitHub account's creation date; key secrets; raw IPs in Postgres; query text outside the request log, monitors and idempotency records."
+
+[[store]]
+store = "`accounts`"
+fields = "account id, GitHub id, GitHub login, created, last sign-in, terms version and time, eligibility time, status, suspension time and reason, plan"
+kept = "while the account exists"
+[store.tables.accounts]
+account_id = "account id"
+github_user_id = "GitHub id"
+github_login = "GitHub login"
+created_at = "created"
+last_sign_in_at = "last sign-in"
+tos_version = "terms version"
+tos_accepted_at = "terms version and time"
+eligibility_affirmed_at = "eligibility time"
+status = "status"
+suspended_at = "suspension time"
+suspended_reason = "suspension time and reason"
+plan = "plan"
+
+[[store]]
+store = "`api_keys`"
+fields = "key id, SHA-256 of the key, prefix, name, scopes, status, created, last used (minute precision), expiry, grace end, revoked time and reason, successor"
+kept = "while the account exists"
+export_omits = ["secret_sha256"] # §8.11 "Export": key metadata without hashes
+[store.tables.api_keys]
+key_id = "key id"
+account_id = "while the account exists" # the row's account: the fields text does not list it (ADR-068)
+secret_sha256 = "SHA-256 of the key"
+display_prefix = "prefix"
+name = "name"
+scopes = "scopes"
+status = "status"
+created_at = "created"
+last_used_at = "last used (minute precision)"
+expires_at = "expiry"
+grace_until = "grace end"
+revoked_at = "revoked time"
+revoked_reason = "revoked time and reason"
+replaced_by = "successor"
+
+[[store]]
+store = "`console_sessions`"
+fields = "SHA-256 of the token, account id, created, last seen, expiry"
+kept = "at most 8 hours, then until the next 15-minute purge"
+[store.tables.console_sessions]
+session_hash = "SHA-256 of the token"
+account_id = "account id"
+created_at = "created"
+last_seen_at = "last seen"
+expires_at = "expiry"
+
+[[store]]
+store = "`usage_events`"
+fields = "call id, account and key ids, time, endpoint id and class, units, status, latency, API version, surface, quota class; no query text, no IP"
+kept = "35 days"
+[store.tables.usage_events]
+call_id = "call id"
+account_id = "account and key ids"
+key_id = "account and key ids"
+called_at = "time"
+endpoint_id = "endpoint id"
+endpoint_class = "endpoint id and class"
+units = "units"
+status = "status"
+latency_ms = "latency"
+api_version = "API version"
+surface = "surface"
+quota = "quota class"
+
+[[store]]
+store = "`usage_daily`"
+fields = "per day, account, key and endpoint class: calls, units"
+kept = "13 months"
+[store.tables.usage_daily]
+day = "per day"
+account_id = "account"
+key_id = "key"
+endpoint_class = "endpoint class"
+calls = "calls"
+units = "units"
+
+[[store]]
+store = "`quota_counters`"
+fields = "per account, quota and day: units used"
+kept = "35 days"
+[store.tables.quota_counters]
+account_id = "per account"
+quota = "quota"
+window_start = "day"
+used = "units used"
+
+[[store]]
+store = "`rate_limits`"
+fields = "HMAC of the account id or the IP prefix (never a raw IP), a timestamp"
+kept = "at most 48 hours after the last use"
+[store.tables.rate_limits]
+subject = "HMAC of the account id or the IP prefix (never a raw IP)"
+limit_class = "HMAC of the account id or the IP prefix" # which limiter the HMAC is charged to (ADR-068)
+tat = "a timestamp"
+
+[[store]]
+store = "`banned_identities`"
+fields = "HMAC of the GitHub id, reason, time, expiry"
+kept = "abuse: 12 months; cooldown: until the next 00:00 UTC"
+[store.tables.banned_identities]
+github_id_hash = "HMAC of the GitHub id"
+reason = "reason"
+banned_at = "time"
+expires_at = "expiry"
+
+[[store]]
+store = "`monitors`, `monitor_matches`, `webhook_deliveries`"
+fields = "query, filters, webhook URL, matches and delivery state (Part 07)"
+kept = "monitors while they exist; matches as Part 02 §2.12"
+export_omits = ["query_tsq", "query_embedding", "query_space_id"] # derived from the query, which the export carries
+[store.tables.monitors]
+monitor_id = "(Part 07)"
+account_id = "monitors while they exist" # the row's account: the fields text does not list it (ADR-068)
+name = "(Part 07)"
+q = "query"
+query_tsq = "query"
+query_embedding = "query"
+query_space_id = "query"
+retrieval = "filters"
+collapse_syndicated = "filters"
+sources = "filters"
+exclude_sources = "filters"
+channel = "webhook URL"
+webhook_url = "webhook URL"
+secret_version = "webhook URL"
+secret_prefix = "webhook URL"
+prev_secret_valid_until = "webhook URL"
+status = "(Part 07)"
+status_reason = "(Part 07)"
+created_at = "(Part 07)"
+updated_at = "(Part 07)"
+watch_from = "matches"
+outbox_through = "delivery state"
+last_evaluated_at = "matches"
+last_match_at = "matches"
+day_match_date = "matches"
+day_match_count = "matches"
+day_matches_dropped = "matches"
+last_success_at = "delivery state"
+failing_since = "delivery state"
+consecutive_failures = "delivery state"
+last_failure_reason = "delivery state"
+[store.tables.monitor_matches]
+match_id = "matches"
+monitor_id = "matches"
+match_seq = "matches"
+matched_at = "matches"
+document_id = "matches"
+syndication_group_id = "matches"
+score = "matches"
+match_basis = "matches"
+[store.tables.webhook_deliveries]
+delivery_id = "delivery state"
+monitor_id = "delivery state"
+created_at = "delivery state"
+next_attempt_at = "delivery state"
+last_attempt_at = "delivery state"
+first_match_seq = "delivery state"
+last_match_seq = "delivery state"
+attempts = "delivery state"
+last_status = "delivery state"
+state = "delivery state"
+last_error = "delivery state"
+
+[[store]]
+store = "`search_sets`, `inflight_leases`"
+fields = "account id, ranked document ids, a hash of the parameters; a lease and its expiry"
+kept = "30 minutes; minutes"
+[store.tables.search_sets]
+set_id = "ranked document ids"
+account_id = "account id"
+kind = "ranked document ids"
+anchor_id = "ranked document ids"
+retrieval = "ranked document ids"
+watermark = "ranked document ids"
+document_ids = "ranked document ids"
+scores = "ranked document ids"
+notices = "ranked document ids"
+params_hash = "a hash of the parameters"
+created_at = "30 minutes"
+expires_at = "30 minutes"
+[store.tables.inflight_leases]
+subject = "a lease"
+kind = "a lease"
+holder_turn_id = "a lease"
+expires_at = "a lease and its expiry"
+
+[[store]]
+store = "`idempotency_records`"
+fields = "account id, hashes, the saved response, which for Ask holds the question and the answer"
+kept = "24 hours"
+[store.tables.idempotency_records]
+account_id = "account id"
+scope_hash = "hashes"
+fingerprint = "hashes"
+status_code = "the saved response"
+response = "the saved response"
+created_at = "24 hours"
+expires_at = "24 hours"
+
+[[store]]
+store = "`spend_calls`"
+fields = "account and key ids, call costs and token counts, document ids; no prompt text"
+kept = "13 months"
+[store.tables.spend_calls]
+account_id = "account and key ids"
+key_id = "account and key ids"
+call_id = "call costs and token counts"
+request_id = "call costs and token counts"
+turn_id = "call costs and token counts"
+created_at = "call costs and token counts"
+settled_at = "call costs and token counts"
+reserved_micro_usd = "call costs"
+settled_micro_usd = "call costs"
+input_tokens = "token counts"
+output_tokens = "token counts"
+thinking_tokens = "token counts"
+cache_read_tokens = "token counts"
+cache_write_tokens = "token counts"
+prompt_version = "call costs and token counts"
+provider = "call costs and token counts"
+feature = "call costs and token counts"
+state = "call costs and token counts"
+budgets = "call costs"
+model = "call costs and token counts"
+effort = "call costs and token counts"
+stop_reason = "call costs and token counts"
+refusal_category = "call costs and token counts"
+provider_request_id = "call costs and token counts"
+error = "call costs and token counts"
+document_ids = "document ids"
+document_ai_input = "document ids"
+
+[[store]]
+store = "`legal_requests`"
+fields = "requester contact details and the request"
+kept = "3 years after close"
+[store.tables.legal_requests]
+requester_name = "requester contact details"
+requester_email = "requester contact details"
+requester_org = "requester contact details"
+request_id = "the request"
+kind = "the request"
+state = "the request"
+received_at = "the request"
+closed_at = "the request"
+target_urls = "the request"
+statements = "the request"
+verification = "the request"
+suppression_ids = "the request"
+notes = "the request"
+
+[[store]]
+store = "Intake mail, in the operator's mailbox at the mail provider"
+fields = "the sender's address, the message and any template reply"
+kept = "3 years after the request closes"
+
+[[store]]
+store = "`audit_log`"
+fields = "operator actions naming an account id"
+kept = "3 years"
+[store.tables.audit_log]
+audit_id = "operator actions"
+at = "operator actions"
+actor = "operator actions"
+action = "operator actions"
+object_kind = "operator actions naming an account id"
+object_id = "operator actions naming an account id"
+old_value = "operator actions"
+new_value = "operator actions"
+
+[[store]]
+store = "Request logs"
+fields = "ids, endpoint, status, latency, client IP, query text (search and Ask)"
+kept = "30 days"
+
+[[store]]
+store = "Proxy error log"
+fields = "address and status; no URI"
+kept = "30 days"
+
+[[store]]
+store = "Blocked addresses"
+fields = "address, reason, expiry"
+kept = "at most 30 days"
+
+[[store]]
+store = "Disk snapshots, safety records, user-state copies"
+fields = "images of the rows above"
+kept = "at most 14 days"
+[store.tables.ops_journal]
+seq = "safety records"
+at = "safety records"
+op = "safety records"
+table_name = "images of the rows above"
+pk = "images of the rows above"
+row_image = "images of the rows above"
+mirrored_at = "safety records"

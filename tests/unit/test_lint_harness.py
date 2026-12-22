@@ -218,6 +218,7 @@ def minimal_tree(root: Path) -> Path:
     files["es/db/__init__.py"] = ""
     files["es/db/migrations/0001_init.sql"] = ""
     files["config/policy_defaults.toml"] = "display_publisher_description = false\n"  # the blurb-default row (M1.3)
+    files["docs/spec_src/11_build-ladder.md"] = "## 11.11 Map\n\nE-6 (sign-in) and E-7 (keys).\n"  # merge-keys (M4b.2)
     return plant(root, files)
 
 

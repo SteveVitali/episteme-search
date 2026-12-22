@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>API keys</h1>
+{% include "_account_nav.html" %}
+{% if problem %}<p class="problem">{{ problem }}</p>{% endif %}
+{% if keys %}
+<table>
+<tr><th>Name</th><th>Prefix</th><th>Scopes</th><th>Status</th><th>Created</th><th>Expires</th><th>Last used</th><th>Calls a day (today first)</th>{% if not suspended %}<th></th>{% endif %}</tr>
+{% for key in keys %}
+<tr>
+<td>{{ key.name }}</td><td><code>{{ key.prefix }}</code></td><td>{{ key.scopes | join(", ") }}</td>
+<td>{{ key.status }}{% if key.status == "rotating" %}: works until {{ key.grace_until }}, replaced by <code>{{ key.successor }}</code>{% endif %}{% if key.revoked %} {{ key.revoked }}{% endif %}</td>
+<td>{{ key.created }}</td><td>{{ key.expires or "never" }}</td><td>{{ key.last_used }}</td><td>{{ key.calls | join(" · ") }}</td>
+{% if not suspended %}<td>
+{% if key.rotatable %}<form class="inline" method="post" action="/account/keys/{{ key.key_id }}/rotate"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Rotate</button></form>{% endif %}
+{% if key.live %}<form class="inline" method="post" action="/account/keys/{{ key.key_id }}/revoke"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Revoke</button></form>{% endif %}
+</td>{% endif %}
+</tr>
+{% endfor %}
+</table>
+{% else %}
+<p>No keys yet.</p>
+{% endif %}
+<p class="note">Rotating a key creates its successor; both work for 7 days. Revoking a key stops it at its next
+request.</p>
+{% if not suspended %}
+<h2>Create a key</h2>
+<form method="post" action="/account/keys">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<p><label>Name <input type="text" name="name" maxlength="{{ name_max }}" required></label></p>
+<fieldset><legend>Scopes</legend>
+{% for scope in scopes %}<label><input type="checkbox" name="scope" value="{{ scope }}" checked> {{ scope }}</label><br>
+{% endfor %}</fieldset>
+<p><label>Expiry <select name="expiry"><option value="none">never</option>{% for days in expiries %}<option value="{{ days }}">{{ days }} days</option>{% endfor %}</select></label></p>
+<p><button type="submit">Create key</button></p>
+</form>
+<p class="note">At most 3 active keys, and 10 creations or rotations in any 24 hours. The secret is shown once.</p>
+{% endif %}
+{% endblock %}

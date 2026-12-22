@@ -3,7 +3,8 @@ REQ-B2-28, REQ-B2-44).
 
 ``Console`` is what the routes need from the process: a connection factory on the API's autocommit pool, the
 ``cookie_key``, ``identity_key`` and ``ip_key`` members, the GitHub client (built lazily at first use, behind the
-real-client rule, so none exists in test or drill modes), the quotas and the clock. ``production_app`` builds it; an
+real-client rule, so none exists in test or drill modes), the quotas, the clock and the safety-record function that
+the signed-in console's revocations and deletions call (``es.shell.safety``; M4b.2). ``production_app`` builds it; an
 application without one answers every console route with the 503 error page.
 
 - ``GET /signin``: the sign-in page.
@@ -15,7 +16,8 @@ application without one answers every console route with the 503 error page.
   callback's query from any other line (M1.2b). The token is revoked after the response is sent (a background task
   of the response: "without waiting for the answer"), and held nowhere else.
 - ``POST /signup/accept``: the pending identity re-checked, the CSRF check with its nonce, gates 1 and 3 again, the
-  form's two boxes, then gates 6 and 7 charged, then the row and a session, and a 303 to ``/account`` (M4b.2's page).
+  form's two boxes, then gates 6 and 7 charged, then the row and a session, and a 303 to ``/account``
+  (``es.console.account``).
 
 A sign-in that opens a session mints it through ``es.shell.sessions.mint_session``, which deletes the session the old
 cookie names.
@@ -68,6 +70,7 @@ from es.shell.oauth import (
     new_state,
     state_matches,
 )
+from es.shell.safety import UNWIRED, SafetyRecords
 from es.shell.sessions import SESSION_COOKIE, mint_session, session_cookie
 from es.vendors.github import GitHubClient, GitHubError
 
@@ -83,7 +86,7 @@ __all__ = [
 
 log = logging.getLogger("es.console.signin")
 
-ACCOUNT_PATH: Final = "/account"  # where a session lands (M4b.2's page)
+ACCOUNT_PATH: Final = "/account"  # where a session lands (es.console.account)
 FORM_MAX_BYTES: Final = 4096  # the sign-up form holds three short fields
 _COOKIE_ATTRS: Final = "Secure; HttpOnly; SameSite=Lax; Path=/"
 
@@ -103,6 +106,7 @@ class Console:
     quotas: Quotas = field(default_factory=load_quotas)
     clock: Clock = SYSTEM_CLOCK
     brand: Brand = BRAND
+    safety: SafetyRecords = UNWIRED  # the safety-record function (M4c.5a); revoke and delete call it (M4b.2)
     _client: GitHubClient | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self) -> None:

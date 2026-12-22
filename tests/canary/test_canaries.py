@@ -32,6 +32,7 @@ from es.api.registry import MCP_TOOLS, REGISTRY, EndpointEntry
 from es.api.routes.ask import JSON
 from es.api.sse import EVENT_STREAM
 from es.clock import FakeClock
+from es.ids import IdPrefix, format_id
 from es.ingest.embed import seed_space_sync
 from es.monitors.deliveries import DeliveryRunner
 from es.monitors.ping import SignedPing
@@ -39,7 +40,9 @@ from es.monitors.ports import PingRequest
 from es.obs.metrics import METRICS
 from es.ops.admin import log as admin_log
 from es.ops.admin import main as admin_main
+from es.shell.csrf import csrf_token
 from es.shell.keys import BODY_LENGTH, checksum
+from es.shell.sessions import SESSION_COOKIE, session_hash
 from tests.canary.coverage import CASES, coverage_violations, surfaces
 from tests.db.jobs import connect
 from tests.fakes.claude import FakeClaude
@@ -68,7 +71,18 @@ from tests.support.canary import (
     set_policy_values,
 )
 from tests.support.canary_pages import canary_pages
-from tests.support.console import SAME_ORIGIN, accept, browser, callback_url, console_app, open_signup, sign_in
+from tests.support.console import (
+    COOKIE_KEY,
+    SAME_ORIGIN,
+    accept,
+    browser,
+    callback_url,
+    console_app,
+    new_session,
+    open_signup,
+    session_for,
+    sign_in,
+)
 from tests.support.database import Database
 from tests.support.deliveries import HOST, hook, loopback_client, sweep_and_outbox, webhook_monitor
 from tests.support.extract_faults import FAULTY
@@ -665,6 +679,68 @@ def test_console_sign_in_carries_no_canary(
             assert word not in response.text, word
     for word in _words("BODY", "DENY_BODY", "TEASER_BODY", "DESC", "DENY_TEASER"):
         assert all(word not in r.text for r in responses), word
+
+
+def test_the_signed_in_console_carries_no_canary(
+    db: Database, archive: FixtureServer, client: Any, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every signed-in console route (M4b.2; §11.5.2 "a case for each new console route"; REQ-C6-11, REQ-C6-24, I-8,
+    I-9): over the canary corpus, a person reads every page (GET and HEAD), creates a key that is the ``KEY`` canary,
+    rotates and revokes it, exports, signs out everywhere, signs in again and deletes the account, with a ``QUERY``
+    canary in every console URL. The ``KEY`` canary appears in the one POST response that reveals it and nowhere else:
+    no other response, response header, table or log line. The ``QUERY`` canary and the document classes reach no
+    response, table or log line. Each route answered (the case is live)."""
+    import es.shell.keys as keys_module
+
+    serve_canary_file(archive)
+    caplog.set_level(logging.DEBUG)
+    run(ingest_canary_file(db.dsn, client, FakeVoyage()))
+    app = console_app(db, FakeGitHub(), FakeClock(db_now(db)))
+    account, token = session_for(db, 7_100_001, login="canary-person")
+    generated = iter([KEY])
+    real = keys_module.generate_key
+    monkeypatch.setattr(keys_module, "generate_key", lambda: next(generated, None) or real())
+    q = f"q={QUERY}"
+    csrf = csrf_token(COOKIE_KEY, session_hash(token))
+    pages = ("/account", "/account/keys", "/account/usage", "/account/export", "/account/delete")
+    with browser(app) as person:
+        person.cookies.set(SESSION_COOKIE, token)
+
+        def post(path: str, **fields: Any) -> Any:
+            return person.post(f"{path}?{q}", data={"csrf": csrf, **fields}, headers=SAME_ORIGIN)
+
+        before = [person.get(f"{p}?{q}") for p in pages] + [person.head(f"{p}?{q}") for p in pages]
+        created = post("/account/keys", name="laptop", scope=["read:documents"], expiry="none")
+        [(key_id,)] = owner(db, "SELECT key_id FROM api_keys WHERE account_id = %s", [account])
+        kid = format_id(IdPrefix.KEY, key_id)
+        rotated = post(f"/account/keys/{kid}/rotate")
+        revoked = post(f"/account/keys/{kid}/revoke")
+        after = [person.get(f"{p}?{q}") for p in pages] + [person.head(f"{p}?{q}") for p in pages]
+        everywhere = post("/account/sessions/revoke-all")
+        token = new_session(db, account)
+        person.cookies.set(SESSION_COOKIE, token)
+        csrf = csrf_token(COOKIE_KEY, session_hash(token))
+        out = post("/signout")
+        token = new_session(db, account)
+        person.cookies.set(SESSION_COOKIE, token)
+        csrf = csrf_token(COOKIE_KEY, session_hash(token))
+        deleted = post("/account/delete", login="canary-person")
+    others = [*before, rotated, revoked, *after, everywhere, out, deleted]
+    assert [r.status_code for r in before + after] == [200] * 20
+    assert (created.status_code, rotated.status_code, revoked.status_code) == (201, 200, 303)
+    assert (everywhere.status_code, out.status_code, deleted.status_code) == (303, 303, 200)
+    assert KEY in created.text  # the one response that reveals it (the case is live)
+    assert KEY not in " ".join(f"{k}: {v}" for k, v in created.headers.items())
+    product = [r for r in caplog.records if not r.name.startswith(TEST_CLIENT_LOGGER)]
+    logged = " ".join(f"{r.getMessage()} {r.exc_text or ''}" for r in product)
+    for word in (KEY, KEY_WORD, QUERY, token):
+        assert run(_tables_holding(db.dsn, word)) == set(), word
+        assert word not in logged, word
+        for response in others:
+            assert word not in " ".join(f"{k}: {v}" for k, v in response.headers.items()), word
+            assert word not in response.text, word
+    for word in _words("BODY", "DENY_BODY", "TEASER_BODY", "DESC", "DENY_TEASER"):
+        assert all(word not in r.text for r in [created, *others]), word
 
 
 def test_every_surface_has_a_case_and_every_case_exists() -> None:
