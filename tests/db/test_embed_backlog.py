@@ -192,8 +192,10 @@ def test_a_dead_jobs_lexical_only_document_is_embedded_once_the_budget_allows(
         assert queued(conn) == []
 
 
-def test_a_pending_document_ages_from_its_new_job_and_is_embedded(db: Database) -> None:
-    """Deliverable 1a: the holding job is the newest one, so the dead job's age no longer publishes the document."""
+def test_a_pending_document_ages_from_its_first_job_and_is_embedded(db: Database) -> None:
+    """Deliverable 1a, converted by M3.4d to ADR-060 (which replaces ADR-048 decision 9; §3.5.1 as amended by Q-107):
+    the new job continues the dead job's run, so the document ages from the dead job, the run's first, and the 9-hour
+    dead job publishes it lexical-only at the second sweep while its 5-hour new job stays queued and embeds it."""
     st = stage(FakeVoyage())
     with db.connect() as conn:
         (doc,) = pending(conn, ["Harbor ferry schedule"])
@@ -206,11 +208,8 @@ def test_a_pending_document_ages_from_its_new_job_and_is_embedded(db: Database) 
         conn.execute("UPDATE jobs SET created_at = now() - interval '5 hours' WHERE state = 'queued'")
     sweep(db, st)
     with db.connect() as conn:
-        assert status(conn, doc) == "pending" and len(queued(conn)) == 1  # 5 hours old by its new job
-        conn.execute("UPDATE jobs SET created_at = now() - interval '7 hours' WHERE state = 'queued'")
-    sweep(db, st)
-    with db.connect() as conn:
-        assert status(conn, doc) == "live" and vectors(conn, [doc]) == 0
+        assert status(conn, doc) == "live" and vectors(conn, [doc]) == 0  # 9 hours old by its first job
+        assert queued(conn) == [[str(doc)]]  # the new job is kept, and no other is enqueued
     drain(db, st)
     with db.connect() as conn:
         assert vectors(conn, [doc]) == 1
