@@ -206,14 +206,14 @@ def test_local_stack_has_no_cloud_credential_and_only_generated_app_keys() -> No
             assert not banned.search(key), (service, key)
     local = REPO_ROOT / ".secrets" / "local"
     for name, secret in config.get("secrets", {}).items():
-        assert name.startswith("es-app-keys."), name
+        assert name.startswith("es-app-keys.") or name == "es-legal", name  # es-legal: invented values (M4b.4)
         assert Path(secret["file"]).parent == local, name
     ignored = subprocess.run(["git", "check-ignore", "-q", ".secrets/local/x"], cwd=REPO_ROOT, check=False)
     assert ignored.returncode == 0  # never committed
     assert ".secrets" not in (REPO_ROOT / ".dockerignore").read_text()  # the build context is an allow-list
     makefile = (REPO_ROOT / "Makefile").read_text()
     names = re.search(r"^LOCAL_SECRET_NAMES := (.*)$", makefile, re.MULTILINE)
-    assert names is not None and set(names[1].split()) == set(config.get("secrets", {}))
+    assert names is not None and set(names[1].split()) | {"es-legal"} == set(config.get("secrets", {}))
 
 
 def test_local_db_superuser_is_the_owner_and_each_service_connects_as_its_role() -> None:
@@ -231,6 +231,7 @@ def test_local_db_superuser_is_the_owner_and_each_service_connects_as_its_role()
     assert [s["source"] for s in services["api"]["secrets"]] == [
         "es-app-keys.ip_key", "es-app-keys.webhook_master", "es-app-keys.cursor_key",
         "es-app-keys.cookie_key", "es-app-keys.identity_key",  # M4b.1: the console's keys (Part 08 §8.1, §8.2)
+        "es-legal",  # M4b.4: §8.10's placeholders
     ]  # fmt: skip
     assert [s["source"] for s in services["worker"]["secrets"]] == [
         "es-app-keys.webhook_master",
@@ -309,7 +310,8 @@ def test_app_image_copies_only_the_product() -> None:
     *builders, final = _stages(text)
     sources = [line.split()[1] for line in final if line.startswith("COPY") and "--from=" not in line]
     # config/: the files es/config reads (M0.2; §9.9); data/: the registry versions the loader reads (M0.4; §11.3)
-    assert sources == ["es/", "config/", "data/"]
+    # legal/: the texts /legal renders (Part 08 §8.10; M4b.4)
+    assert sources == ["es/", "config/", "data/", "legal/"]
     # The final stage takes the dependency set and the built docs (M4b.3, §8.9), never docs/ or CHANGELOG.md themselves.
     assert [line.split()[1:3] for line in final if "--from=" in line] == [
         ["--from=deps", "/opt/venv"], ["--from=site", "/site/"]
@@ -327,7 +329,7 @@ def test_app_image_copies_only_the_product() -> None:
     ]
     assert rules[0] == "*"  # deny-all first, then an allow-list
     allowed = {line[1:].rstrip("/") for line in rules if line.startswith("!")}
-    assert {"es", "config", "data"} <= allowed
+    assert {"es", "config", "data", "legal"} <= allowed
     assert not {a for a in allowed if a in {"eval", "tests", "ops"} or a.startswith(("eval/", "tests/", "ops/infra"))}
 
 

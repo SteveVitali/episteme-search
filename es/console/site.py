@@ -66,8 +66,9 @@ ATOM: Final = "/changelog.atom"
 _ENTRY = re.compile(r"^## (\d{4}-\d{2}-\d{2}) — (.+)$")
 _EXTERNAL = ("https://", "http://", "mailto:")
 # Paths the application serves outside the build that a page may link to: the console's (es.console.routes), the
-# coverage page, and the public API documents (EP-16, EP-17). /legal joins with M4b.4.
-_SERVED_ELSEWHERE: Final = ("/coverage", "/signin", "/account", "/v1/openapi.json", "/v1/versions")
+# coverage page, the public API documents (EP-16, EP-17) and the legal documents (M4b.4; `/legal/{doc}` is a template).
+_SERVED_ELSEWHERE: Final = ("/coverage", "/signin", "/account", "/v1/openapi.json", "/v1/versions", "/legal/terms",
+                            "/legal/acceptable-use", "/legal/privacy")  # fmt: skip
 
 
 class DocsBuildError(ValueError):

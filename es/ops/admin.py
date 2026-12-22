@@ -1,7 +1,8 @@
 """``es-admin`` (``python -m es.ops.admin``): the operator's commands (spec Part 08 §8.12; Part 04 §4.14; ADR-009).
 
 M0.8 owns the entry and three commands; M1.2a adds ``account create`` and ``key create``, M1.3 ``outlet flag``,
-``policy set`` and ``policy show``, M1.7a ``window set``, M4b.4 the rest of §8.12. Each change writes one ``audit_log``
+``policy set`` and ``policy show``, M1.7a ``window set``, M4b.3 ``banner`` and ``terms publish``, M4b.4 the rest of
+§8.12. Each change writes one ``audit_log``
 row (actor ``es-admin``) in the transaction that makes it, with ``--reason`` where §8.12 shows one.
 
 - ``backfill seed``: §4.14. Every listed file whose name time lies within ``window_days`` of now gets its
@@ -31,6 +32,12 @@ row (actor ``es-admin``) in the transaction that makes it, with ``--reason`` whe
   console banner and as the ``service-notice`` API notice (§8.8). One line, at most 280 characters.
 - ``terms publish <terms|acceptable-use|privacy> <version> --effective <date> [--editorial]``: §8.8 (M4b.3;
   ``es.shell.terms.publish``): a material version needs 30 days' notice; ``--editorial`` changes ``current`` only.
+  From M4b.4 the version's text must exist as ``legal/<doc>/<version>.md`` (ADR-070).
+- M4b.4 (§8.12's remaining rows): ``account show|suspend|unsuspend|terminate`` and ``key revoke [--mirror-later]``
+  and ``signup pause|resume`` (``es.ops.accounts``); ``legal list|show|add|state|replied`` (``es.shell.legal``);
+  ``ai-output purge``, ``suppression apply|lift`` and ``llm clear-vendor-block`` (``es.ops.content``);
+  ``outlet flag … --request <id> [--mirror-later]``. ``account show`` and ``legal list|show`` print on standard
+  output; ``legal add`` prints the request id and, when due, the one reply.
 
 It connects as ``es_api`` (Part 03 §3.2.3, §8.12; migration 0002) with ``ES_DATABASE_URL`` and, in production, the
 role's password from the ``es-db`` secret file (``es.config.secrets``). The listings are read with the real CC-NEWS
@@ -53,19 +60,26 @@ from uuid import UUID
 
 import psycopg
 
+from es.clock import SYSTEM_CLOCK
 from es.config.quotas import Quotas, QuotasError, load_quotas
 from es.config.secrets import SecretFiles, SecretMissingError, database_conninfo
 from es.config.settings import Settings, SettingsError
+from es.console.legal import versions_on_disk
 from es.db.audit import write_audit
 from es.ids import IdPrefix, InvalidIdError, format_id, parse_id
 from es.ingest.admission import window_bounds
 from es.monitors import lifecycle
 from es.monitors.secrets import load_master
+from es.ops import accounts, content
+from es.ops.accounts import AccountCommandError
+from es.ops.content import OPERATOR_BASES, ContentCommandError
 from es.ops.policy import POLICY_KEYS, PolicyError, parse_value, set_policy, set_window, show_policy
 from es.registry.flags import OUTLET_FLAGS, FlagError, set_outlet_flag
-from es.shell import terms
+from es.shell import legal, terms
 from es.shell.keys import ALL_SCOPES, EXPIRY_DAYS, MintedKey, MintError, mint_key
+from es.shell.legal import DMCA_ELEMENTS, Dmarc, LegalError, LegalKind, LegalState
 from es.shell.redaction import install_redaction
+from es.shell.safety import SafetyRecordError
 from es.sources.ccnews.poller import INGEST_FILE, Month, fetch_listings, listing_months, production_client
 from es.vendors.factory import RealClientRefusedError
 from es.worker import schedules
@@ -382,11 +396,95 @@ async def banner_clear(conn: AsyncConn) -> int:
     return change.version
 
 
+def _utc(text: str) -> datetime:
+    try:
+        at = datetime.fromisoformat(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not an ISO 8601 time") from None
+    return at if at.tzinfo is not None else at.replace(tzinfo=UTC)
+
+
 def _date(text: str) -> date:
     try:
         return date.fromisoformat(text)
     except ValueError:
         raise argparse.ArgumentTypeError(f"{text!r} is not a date (YYYY-MM-DD)") from None
+
+
+def _account_parser(groups: Any) -> None:
+    accounts = groups.add_parser("account").add_subparsers(dest="command", required=True)
+    account = accounts.add_parser("create")
+    account.add_argument("--github-id", type=int, required=True)
+    account.add_argument("--login", required=True)
+    account.add_argument("--plan", default="free")
+    accounts.add_parser("show").add_argument("account", help="acc_ id or GitHub login")
+    for name in ("suspend", "unsuspend", "terminate"):
+        change = accounts.add_parser(name)
+        change.add_argument("account", help="acc_ id or GitHub login")
+        change.add_argument("--reason", required=True)
+    keys = groups.add_parser("key").add_subparsers(dest="command", required=True)
+    key = keys.add_parser("create")
+    key.add_argument("--account", required=True, help="acc_ id or GitHub login")
+    key.add_argument("--name", required=True)
+    key.add_argument("--scope", action="append", choices=ALL_SCOPES, dest="scopes", help="repeat; default all six")
+    key.add_argument("--expires-days", type=int, choices=sorted(EXPIRY_DAYS))
+    revoke = keys.add_parser("revoke")
+    revoke.add_argument("key", help="key_ id or display prefix")
+    revoke.add_argument("--mirror-later", action="store_true")
+    signup = groups.add_parser("signup").add_subparsers(dest="command", required=True)
+    for name in ("pause", "resume"):
+        signup.add_parser(name).add_argument("--reason")
+
+
+def _legal_parser(groups: Any) -> None:
+    legal = groups.add_parser("legal").add_subparsers(dest="command", required=True)
+    legal.add_parser("list").add_argument("--open", action="store_true", help="only requests not closed")
+    legal.add_parser("show").add_argument("request_id")
+    add = legal.add_parser("add")
+    add.add_argument("--kind", required=True, choices=[k.value for k in LegalKind])
+    add.add_argument("--url", action="append", default=[], dest="urls", help="a target URL; repeat")
+    add.add_argument("--element", action="append", default=[], choices=tuple(DMCA_ELEMENTS),
+                     help="a DMCA element the notice contains; repeat")  # fmt: skip
+    add.add_argument("--domain", help="publisher_request: the outlet's domain")
+    add.add_argument("--scope", choices=("url_key", "host", "host_prefix", "outlet"), help="publisher_request")
+    add.add_argument("--effect", choices=("remove", "ai_off", "blurb_off", "crawl_blocked"), help="publisher_request")
+    add.add_argument("--dmarc", choices=[d.value for d in Dmarc], help="publisher_request: the email's DMARC result")
+    add.add_argument("--received", type=_utc, help="when it arrived (ISO 8601, UTC unless an offset is given)")
+    for name in ("name", "email", "org", "notes"):
+        add.add_argument(f"--{name}")
+    state = legal.add_parser("state")
+    state.add_argument("request_id")
+    state.add_argument("state", choices=[s.value for s in LegalState])
+    state.add_argument("--reason", required=True)
+    state.add_argument("--element", action="append", default=[], choices=tuple(DMCA_ELEMENTS), help="arrived")
+    state.add_argument("--dmarc", choices=[d.value for d in Dmarc], help="the DMARC result that arrived")
+    legal.add_parser("replied").add_argument("request_id")
+
+
+def _content_parser(groups: Any) -> None:
+    purge = groups.add_parser("ai-output").add_subparsers(dest="command", required=True).add_parser("purge")
+    purge.add_argument("document", help="doc_ id")
+    purge.add_argument("--reason", required=True)
+    purge.add_argument("--request")
+    purge.add_argument("--ai-off", action="store_true", help="also a document-scope ai_off suppression (policy)")
+    purge.add_argument("--mirror-later", action="store_true")
+    suppression = groups.add_parser("suppression").add_subparsers(dest="command", required=True)
+    apply = suppression.add_parser("apply")
+    scope = apply.add_mutually_exclusive_group(required=True)
+    for name in ("document", "url", "host", "host-prefix"):
+        scope.add_argument(f"--{name}")
+    apply.add_argument("--effect", required=True, choices=("remove", "ai_off", "blurb_off"))
+    apply.add_argument("--basis", required=True, choices=OPERATOR_BASES)
+    apply.add_argument("--reason", required=True)
+    apply.add_argument("--request")
+    apply.add_argument("--mirror-later", action="store_true")
+    lift = suppression.add_parser("lift")
+    lift.add_argument("ids", nargs="+", help="suppression ids")
+    lift.add_argument("--reason", required=True)
+    lift.add_argument("--request")
+    groups.add_parser("llm").add_subparsers(dest="command", required=True).add_parser(
+        "clear-vendor-block"
+    ).add_argument("--reason")
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -402,15 +500,9 @@ def _parser() -> argparse.ArgumentParser:
     job = groups.add_parser("job").add_subparsers(dest="command", required=True).add_parser("cancel")
     job.add_argument("job_id", type=int)
     job.add_argument("--reason", required=True)
-    account = groups.add_parser("account").add_subparsers(dest="command", required=True).add_parser("create")
-    account.add_argument("--github-id", type=int, required=True)
-    account.add_argument("--login", required=True)
-    account.add_argument("--plan", default="free")
-    key = groups.add_parser("key").add_subparsers(dest="command", required=True).add_parser("create")
-    key.add_argument("--account", required=True, help="acc_ id or GitHub login")
-    key.add_argument("--name", required=True)
-    key.add_argument("--scope", action="append", choices=ALL_SCOPES, dest="scopes", help="repeat; default all six")
-    key.add_argument("--expires-days", type=int, choices=sorted(EXPIRY_DAYS))
+    _account_parser(groups)
+    _legal_parser(groups)
+    _content_parser(groups)
     policy = groups.add_parser("policy").add_subparsers(dest="command", required=True)
     policy_set = policy.add_parser("set")
     policy_set.add_argument("key", choices=sorted(POLICY_KEYS))
@@ -426,6 +518,8 @@ def _parser() -> argparse.ArgumentParser:
     flag.add_argument("flag", choices=OUTLET_FLAGS)
     flag.add_argument("state", choices=("on", "off"))
     flag.add_argument("--reason", required=True)
+    flag.add_argument("--request", help="the legal_requests id the change answers (§8.10)")
+    flag.add_argument("--mirror-later", action="store_true")
     banner = groups.add_parser("banner").add_subparsers(dest="command", required=True)
     banner.add_parser("set").add_argument("text")
     banner.add_parser("clear")
@@ -467,7 +561,8 @@ async def _window(conn: AsyncConn, args: argparse.Namespace) -> str:
 async def _outlet_flag(conn: AsyncConn, args: argparse.Namespace) -> str:
     try:
         on = args.state == "on"
-        result = await set_outlet_flag(conn, args.domain, args.flag, on, actor=ACTOR, reason=args.reason)
+        result = await set_outlet_flag(conn, args.domain, args.flag, on, actor=ACTOR, reason=args.reason,
+                                       request_ref=args.request, mirror_later=args.mirror_later)  # fmt: skip
     except FlagError as exc:
         raise AdminError(str(exc)) from None
     return (
@@ -499,6 +594,8 @@ async def _banner(conn: AsyncConn, args: argparse.Namespace) -> str:
 
 
 async def _terms(conn: AsyncConn, args: argparse.Namespace) -> str:
+    if args.version not in versions_on_disk(args.doc):
+        raise AdminError(f"legal/{args.doc}/{args.version}.md does not exist: a published version has its text")
     try:
         change = await terms.publish(conn, args.doc, args.version, args.effective, editorial=args.editorial,
                                      actor=ACTOR)  # fmt: skip
@@ -507,24 +604,121 @@ async def _terms(conn: AsyncConn, args: argparse.Namespace) -> str:
     return f"{change.key} = {json.dumps(change.new)} (version {change.version})"
 
 
+async def _account(conn: AsyncConn, args: argparse.Namespace, files: SecretFiles | None) -> str:
+    if args.command == "create":
+        account_id = await account_create(conn, github_id=args.github_id, login=args.login, plan=args.plan)
+        return f"account {format_id(IdPrefix.ACCOUNT, account_id)} created"
+    if args.command == "show":
+        print("\n".join(await accounts.account_show(conn, args.account)), flush=True)
+        return "account shown"
+    if args.command == "suspend":
+        done = await accounts.account_suspend(conn, args.account, reason=args.reason)
+        saved = "" if done.record_saved else "; its safety record is not saved yet (the worker retries; alert)"
+        return (f"account {format_id(IdPrefix.ACCOUNT, done.account_id)} suspended; {done.sessions_ended} sessions "
+                f"ended{saved}")  # fmt: skip
+    if args.command == "unsuspend":
+        account_id = await accounts.account_unsuspend(conn, args.account, reason=args.reason)
+        return f"account {format_id(IdPrefix.ACCOUNT, account_id)} unsuspended"
+    if files is None:
+        raise AdminError("account terminate reads es-app-keys.identity_key; no secret files were given")
+    account_id = await accounts.account_terminate(conn, args.account, reason=args.reason,
+                                                  identity_key=files.require("es-app-keys.identity_key"))  # fmt: skip
+    return f"account {format_id(IdPrefix.ACCOUNT, account_id)} terminated; its GitHub identity banned 12 months"
+
+
+async def _key(conn: AsyncConn, args: argparse.Namespace, files: SecretFiles | None) -> str:
+    if args.command == "revoke":
+        revoked = await accounts.key_revoke(conn, args.key, mirror_later=args.mirror_later)
+        return f"key {revoked.display_prefix} ({format_id(IdPrefix.KEY, revoked.key_id)}) revoked: operator"
+    if files is None:
+        raise AdminError("key create reads es-app-keys.ip_key; no secret files were given")
+    minted = await key_create(
+        conn, account=args.account, name=args.name, scopes=args.scopes, expires_days=args.expires_days,
+        ip_key=files.require("es-app-keys.ip_key"),
+    )  # fmt: skip
+    print(minted.key, flush=True)  # the secret, once, alone on standard output (§8.3)
+    return f"key {minted.display_prefix} ({format_id(IdPrefix.KEY, minted.key_id)}) created"
+
+
+async def _signup(conn: AsyncConn, args: argparse.Namespace) -> str:
+    version = await accounts.signup_set(conn, open_=args.command == "resume", reason=args.reason)
+    return f"sign-up {'resumed' if args.command == 'resume' else 'paused'} (version {version})"
+
+
+async def _legal(conn: AsyncConn, args: argparse.Namespace) -> str:
+    if args.command in ("list", "show"):
+        lines = await (legal.list_requests(conn, open_only=args.open) if args.command == "list"
+                       else legal.show_request(conn, args.request_id))  # fmt: skip
+        print("\n".join(lines), flush=True)  # requester text is escaped (§8.10)
+        return f"legal {args.command}"
+    if args.command == "replied":
+        sent = await legal.mark_replied(conn, args.request_id, actor=ACTOR)
+        return f"legal request {args.request_id}: the reply recorded as sent at {sent:%Y-%m-%dT%H:%M:%SZ}"
+    if args.command == "state":
+        old, new = await legal.set_state(conn, args.request_id, LegalState(args.state), actor=ACTOR,
+                                         reason=args.reason, elements=args.element,
+                                         dmarc=Dmarc(args.dmarc) if args.dmarc else None)  # fmt: skip
+        return f"legal request {args.request_id}: {old} -> {new}"
+    kind = LegalKind(args.kind)
+    foreign = [f"--{n}" for n in ("domain", "scope", "effect", "dmarc") if getattr(args, n) is not None]
+    if kind is not LegalKind.PUBLISHER and foreign:
+        raise AdminError(f"{', '.join(foreign)}: a publisher_request's checklist, not a {kind}'s")
+    if kind is not LegalKind.DMCA and args.element:
+        raise AdminError(f"--element: a dmca_notice's checklist, not a {kind}'s")
+    statements: dict[str, Any] = {}
+    verification: dict[str, Any] = {}
+    if kind is LegalKind.DMCA:
+        statements["elements"] = {e: e in args.element for e in DMCA_ELEMENTS}
+    if kind is LegalKind.PUBLISHER:
+        statements.update(scope=args.scope, effect=args.effect)
+        verification.update(method="dmarc", domain=args.domain or "", dmarc=args.dmarc,
+                            checked_at=SYSTEM_CLOCK.now().strftime("%Y-%m-%dT%H:%M:%SZ"))  # fmt: skip
+    added = await legal.add_request(
+        conn, kind, actor=ACTOR, target_urls=args.urls, statements=statements, verification=verification,
+        requester={"name": args.name, "email": args.email, "org": args.org}, notes=args.notes,
+        received_at=args.received,
+    )  # fmt: skip
+    print(f"request {added.request_id}  {added.kind}  {added.state}", flush=True)  # the id the one reply quotes
+    if added.missing:
+        print(f"missing: {', '.join(added.missing)}", flush=True)
+    if added.reply_due_on is not None:
+        print(f"the one reply is due by {added.reply_due_on} (legal show {added.request_id} prints it; record it "
+              f"with legal replied {added.request_id}):", flush=True)  # fmt: skip
+        print(legal.reply_text(added.request_id, added.received_at, added.missing), flush=True)
+    return f"legal request {added.request_id} entered: {added.state}"
+
+
+async def _content(conn: AsyncConn, args: argparse.Namespace) -> str:
+    if args.group == "llm":
+        at = await content.clear_vendor_block(conn, reason=args.reason)
+        return f"vendor block (set {at}) cleared"
+    if args.group == "ai-output":
+        done = await content.ai_output_purge(conn, args.document, reason=args.reason, request_ref=args.request,
+                                             ai_off=args.ai_off, mirror_later=args.mirror_later)  # fmt: skip
+        extra = f"; ai_off suppression {done.suppression.suppression_id}" if done.suppression else ""
+        return f"{args.document}: summary {'purged' if done.summary_deleted else 'absent'}{extra}"
+    if args.command == "lift":
+        lifted = await content.suppression_lift(conn, args.ids, reason=args.reason, request_ref=args.request)
+        return (f"lift {lifted.suppression_id}: {len(lifted.documents)} documents re-resolved, "
+                f"{len(lifted.restored)} restored, {len(lifted.putback)} queued for put-back")  # fmt: skip
+    scope = content.parse_scope(document=args.document, url=args.url, host=args.host, host_prefix=args.host_prefix)
+    applied = await content.suppression_apply(conn, scope, args.effect, args.basis, reason=args.reason,
+                                              request_ref=args.request, mirror_later=args.mirror_later)  # fmt: skip
+    return (f"suppression {applied.suppression_id}: {len(applied.documents)} documents, "
+            f"{applied.summaries_deleted} summaries deleted")  # fmt: skip
+
+
 _BY_GROUP = {"policy": _policy, "banner": _banner, "terms": _terms, "outlet": _outlet_flag, "window": _window,
-             "job": _cancel_or_skip, "ingest-file": _cancel_or_skip}  # fmt: skip
+             "job": _cancel_or_skip, "ingest-file": _cancel_or_skip, "signup": _signup, "legal": _legal,
+             "ai-output": _content, "suppression": _content, "llm": _content}  # fmt: skip
 
 
 async def _run(args: argparse.Namespace, conninfo: str, files: SecretFiles | None = None) -> str:
     async with await psycopg.AsyncConnection.connect(conninfo, application_name="es-admin") as conn:
         if args.group == "account":
-            account_id = await account_create(conn, github_id=args.github_id, login=args.login, plan=args.plan)
-            return f"account {format_id(IdPrefix.ACCOUNT, account_id)} created"
+            return await _account(conn, args, files)
         if args.group == "key":
-            if files is None:
-                raise AdminError("key create reads es-app-keys.ip_key; no secret files were given")
-            minted = await key_create(
-                conn, account=args.account, name=args.name, scopes=args.scopes, expires_days=args.expires_days,
-                ip_key=files.require("es-app-keys.ip_key"),
-            )  # fmt: skip
-            print(minted.key, flush=True)  # the secret, once, alone on standard output (§8.3)
-            return f"key {minted.display_prefix} ({format_id(IdPrefix.KEY, minted.key_id)}) created"
+            return await _key(conn, args, files)
         if args.group in _BY_GROUP:
             return await _BY_GROUP[args.group](conn, args)
         if args.group == "webhook":
@@ -557,7 +751,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         settings = Settings.from_env()
         files = SecretFiles.from_settings(settings)
         log.info("%s", asyncio.run(_run(args, database_conninfo(settings, files), files)))
-    except (SettingsError, SecretMissingError, AdminError, RealClientRefusedError, psycopg.Error) as exc:
+    except (
+        SettingsError, SecretMissingError, AdminError, RealClientRefusedError, psycopg.Error, AccountCommandError,
+        ContentCommandError, LegalError, SafetyRecordError,
+    ) as exc:  # fmt: skip
         log.error("%s", exc)
         return 1
     return 0

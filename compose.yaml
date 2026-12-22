@@ -66,6 +66,7 @@ services:
       - es-app-keys.cursor_key  # Part 07 §7.7, M4a.2: seals EP-13's cursors
       - es-app-keys.cookie_key  # Part 08 §8.1, §8.2, M4b.1: OAuth binding, PKCE, sign-up cookie, CSRF
       - es-app-keys.identity_key  # Part 08 §8.1, M4b.1: the hash of banned GitHub ids
+      - es-legal  # Part 08 §8.10, M4b.4: the legal pages' placeholders (invented values locally)
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -144,3 +145,5 @@ secrets:
     file: ./.secrets/local/es-app-keys.cookie_key
   es-app-keys.identity_key:
     file: ./.secrets/local/es-app-keys.identity_key
+  es-legal:
+    file: ./.secrets/local/es-legal

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import builtins
 import io
+import json
 import os
 import subprocess
 import sys
@@ -22,6 +23,7 @@ from es.config.secrets import (
     test_value,
 )
 from es.config.settings import Settings
+from es.console.legal import INVENTED_VALUES
 from es.monitors.cursor import CURSOR_KEY_FILE
 from es.monitors.secrets import MASTER_FILE
 from tests.lint.harness import RULES
@@ -78,7 +80,11 @@ def test_the_api_refuses_to_start_without_ip_key_outside_test_mode(tmp_path: Pat
     with pytest.raises(SecretMissingError, match=IDENTITY_KEY_FILE):
         production_app(_settings("production"), SecretFiles("production", tmp_path))
     (tmp_path / IDENTITY_KEY_FILE).write_bytes(b"i" * 32)
+    with pytest.raises(SecretMissingError, match="es-legal"):  # M4b.4: §8.10's placeholders, REQ-C6-27
+        production_app(_settings("production"), SecretFiles("production", tmp_path))
+    (tmp_path / "es-legal").write_text(json.dumps(INVENTED_VALUES))
     app = production_app(_settings("production"), SecretFiles("production", tmp_path))
+    assert app.state.es.console.legal_values == INVENTED_VALUES
     assert app.state.es.ip_key == b"k" * 32
     console = app.state.es.console  # M4b.1: es-github-oauth is read at the first sign-in, not at the start
     assert (console.cookie_key, console.identity_key, console.ip_key) == (b"o" * 32, b"i" * 32, b"k" * 32)
@@ -180,7 +186,7 @@ def test_the_database_password_comes_from_es_db_and_never_from_the_environment(t
 def test_the_path_table_is_section_9_8s() -> None:
     """Every in-container file of §9.8 with its consumers; extract gets none (the host side, M4c.3a, matches it)."""
     members = {"cookie_key", "ip_key", "identity_key", "webhook_master", "cursor_key", "probe_key"}
-    assert set(SECRET_FILES) == {"es-anthropic", "es-voyage", "es-github-oauth", "es-db"} | {
+    assert set(SECRET_FILES) == {"es-anthropic", "es-voyage", "es-github-oauth", "es-db", "es-legal"} | {
         f"es-app-keys.{m}" for m in members
     }
     assert all("extract" not in f.consumers for f in SECRET_FILES.values())

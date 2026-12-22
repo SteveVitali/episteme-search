@@ -19,6 +19,7 @@ import pytest
 from es.api.app import create_app
 from es.clock import FakeClock
 from es.console import coverage as coverage_module
+from es.console.legal import versions_on_disk
 from es.console.signin import _landing
 from es.console.status import StatusLine
 from es.ops import admin
@@ -39,6 +40,26 @@ from tests.support.shell import api_dsn, connect, db_now, owner
 DOC_URL = "/v1/documents/doc_01900000-0000-7000-8000-000000000000"
 GATED = ("/account", "/account/keys", "/account/usage")
 OPEN = ("/account/export", "/account/delete", "/account/terms")
+
+
+class _Every:
+    def __contains__(self, _: object) -> bool:
+        return True
+
+
+@pytest.fixture(autouse=True)
+def _texts_exist(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests exercise §8.8's version rules (M4b.3) with versions that have no text under ``legal/``; M4b.4's
+    check that a published version has its file is ``test_terms_publish_refuses_a_version_without_its_text``."""
+    monkeypatch.setattr(admin, "versions_on_disk", lambda doc: _Every())
+
+
+def test_terms_publish_refuses_a_version_without_its_text(db: Database, monkeypatch: pytest.MonkeyPatch) -> None:
+    """ADR-070 decision 2: a published version names a file ``legal/<doc>/<version>.md``."""
+    monkeypatch.setattr(admin, "versions_on_disk", versions_on_disk)
+    assert "does not exist" in _refused(db, "terms", "publish", "terms", "2026-12-01", "--effective", _day(db, 0))
+    assert _versions(db) is None  # nothing written: the refusal precedes the write
+    assert "terms_version" in _es_admin(db, "terms", "publish", "terms", "2026-12-22", "--effective", _day(db, 0))
 
 
 def _es_admin(db: Database, *argv: str) -> str:

@@ -95,8 +95,11 @@ def test_version_1_round_trips_into_outlets(db: Database, conn: psycopg.Connecti
     components = dict(conn.execute("SELECT component, version FROM pipeline_versions").fetchall())
     assert components[hosts.PSL_COMPONENT] == hosts.psl_snapshot_version()
     assert components[RIGHTS_COMPONENT] == RIGHTS_VERSION
-    # One audit row per inserted outlet.
-    assert scalar(conn, "SELECT count(*) FROM audit_log WHERE action = 'registry.load' AND actor = %s", [ACTOR]) == 439
+    # One `outlet.rights` row per inserted outlet and one `registry.load` for the version (§2.9's table; M4b.4).
+    assert scalar(conn, "SELECT count(*) FROM audit_log WHERE action = 'outlet.rights' AND actor = %s", [ACTOR]) == 439
+    assert conn.execute("SELECT object_kind, object_id FROM audit_log WHERE action = 'registry.load'").fetchall() == [
+        ("registry_version", "1")
+    ]
 
 
 def test_reloading_a_version_changes_nothing_and_version_2_adds_one_denylist_row(
@@ -110,7 +113,7 @@ def test_reloading_a_version_changes_nothing_and_version_2_adds_one_denylist_row
     assert (v2.inserted, v2.changed, v2.tightened) == (["marketbeat.com"], [], [])
     assert scalar(conn, "SELECT count(*) FROM outlets WHERE in_scope") == 426
     assert scalar(conn, "SELECT in_scope FROM outlets WHERE domain = 'marketbeat.com'") is False
-    assert scalar(conn, "SELECT count(*) FROM audit_log") == audits + 1
+    assert scalar(conn, "SELECT count(*) FROM audit_log") == audits + 2  # the new outlet's outlet.rights, registry.load
     # Every row now carries version 2; the matcher over the stored rows denylists the new host.
     assert scalar(conn, "SELECT count(DISTINCT registry_version) FROM outlets") == 1
     rows = {r[0]: r for r in conn.execute("SELECT domain, in_scope, crawl_blocked FROM outlets").fetchall()}
@@ -227,7 +230,7 @@ def test_a_tightening_reload_reresolves_deletes_summaries_audits_and_keeps_docum
     audit = conn.execute(
         "SELECT action, object_id, old_value, new_value FROM audit_log ORDER BY audit_id OFFSET %s", [audits]
     ).fetchall()
-    assert [(a[0], a[1]) for a in audit] == [("registry.update", "gazette.example")]
+    assert [(a[0], a[1]) for a in audit] == [("outlet.rights", "gazette.example"), ("registry.load", "2")]
     assert audit[0][3]["registry_version"] == 2
 
 

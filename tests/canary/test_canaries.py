@@ -745,7 +745,7 @@ def test_the_signed_in_console_carries_no_canary(
 
 
 def test_the_public_pages_and_the_terms_page_carry_no_canary(
-    db: Database, archive: FixtureServer, client: Any, caplog: pytest.LogCaptureFixture
+    db: Database, archive: FixtureServer, client: Any, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The public pages and the acceptance page (M4b.3; §11.5.2 "a case for each new console route"; REQ-C6-26,
     REQ-A1-09, REQ-C6-29; I-8, I-9): over the canary corpus with the blurb switch off, every docs page, the changelog,
@@ -758,6 +758,7 @@ def test_the_public_pages_and_the_terms_page_carry_no_canary(
     from es.ops import admin
     from tests.support.shell import api_dsn
 
+    monkeypatch.setattr(admin, "versions_on_disk", lambda doc: {"2026-12-01", "2027-02-01"})  # M4b.4's check
     serve_canary_file(archive)
     caplog.set_level(logging.DEBUG)
     run(ingest_canary_file(db.dsn, client, FakeVoyage()))
@@ -793,6 +794,39 @@ def test_the_public_pages_and_the_terms_page_carry_no_canary(
     for word in _words("BODY", "DENY_BODY", "TEASER_BODY", "DESC", "DENY_TEASER"):
         assert all(word not in r.text for r in responses), word
         assert word not in logged, word
+
+
+def test_the_legal_pages_and_the_leak_paths_carry_no_canary(db: Database, caplog: pytest.LogCaptureFixture) -> None:
+    """The legal pages, the transparency page, ``/keys/report-leak`` and the secret-scanning endpoint (M4b.4; §11.5.2
+    "a case for each new console route"; REQ-C6-13, REQ-C6-14, REQ-C6-27; I-8, I-9): each is read (GET and HEAD) with a
+    ``QUERY`` canary in the URL; the report form is posted the ``KEY`` canary (a well-formed key no account holds), and
+    a signed secret-scanning delivery names it with a ``QUERY`` canary as its URL. Neither canary reaches a response, a
+    header, a log line or a table. Each route answered (the case is live)."""
+    caplog.set_level(logging.DEBUG)
+    run(set_policy_values(db.dsn, {"secret_scanning_enabled": True}))
+    fake = FakeGitHub()
+    app = console_app(db, fake, FakeClock(db_now(db)), status=True)
+    q = f"q={QUERY}"
+    paths = ["/legal", "/legal/transparency", "/legal/terms", "/legal/terms/2026-12-22", "/keys/report-leak"]
+    with browser(app) as visitor:
+        pages = [visitor.get(f"{p}?{q}") for p in paths] + [visitor.head(f"{p}?{q}") for p in paths]
+        report = visitor.post(f"/keys/report-leak?{q}", data={"key": f"found {KEY} here"}, headers=SAME_ORIGIN)
+        body, headers = fake.delivery([KEY], url=f"https://gist.invalid/{QUERY}")
+        scanned = visitor.post(f"/internal/github/secret-scanning?{q}", content=body, headers=headers)
+        other = [visitor.request(m, f"/internal/github/secret-scanning?{q}")
+                 for m in ("GET", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS")]  # fmt: skip
+    assert [r.status_code for r in pages] == [200] * (2 * len(paths))
+    assert {r.status_code for r in other} == {405}
+    assert (report.status_code, scanned.status_code, scanned.json()) == (200, 200, [])
+    responses = [*pages, report, scanned, *other]
+    product = [r for r in caplog.records if not r.name.startswith(TEST_CLIENT_LOGGER)]
+    logged = " ".join(f"{r.getMessage()} {r.exc_text or ''}" for r in product)
+    for word in (QUERY, KEY_WORD):
+        assert run(_tables_holding(db.dsn, word)) == set(), word
+        assert word not in logged, word
+        for response in responses:
+            assert word not in " ".join(f"{k}: {v}" for k, v in response.headers.items()), word
+            assert word not in response.text, word
 
 
 def test_every_surface_has_a_case_and_every_case_exists() -> None:

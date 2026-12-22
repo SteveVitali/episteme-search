@@ -65,8 +65,9 @@ def _flag(db: Database, flag: str, on: bool, domain: str = DOMAIN, reason: str =
 
 def _audits(conn: psycopg.Connection[Any]) -> list[tuple[Any, ...]]:
     return conn.execute(
-        "SELECT actor, object_kind, object_id, old_value, new_value FROM audit_log WHERE action = 'outlet.flag' "
-        "ORDER BY audit_id"
+        "SELECT actor, object_kind, object_id, old_value, new_value FROM audit_log WHERE action = 'outlet.rights' "
+        # the flag's rows, not a registry load's
+        "AND old_value IS NOT NULL AND NOT new_value ? 'registry_version' ORDER BY audit_id"
     ).fetchall()
 
 

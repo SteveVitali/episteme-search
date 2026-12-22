@@ -36,6 +36,7 @@ WORKDIR /app
 COPY es/ /app/es/
 COPY config/ /app/config/
 COPY data/ /app/data/
+COPY legal/ /app/legal/
 COPY --from=site /site/ /app/build/site/
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONPATH=/app \

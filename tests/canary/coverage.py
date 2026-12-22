@@ -37,6 +37,7 @@ _MCP = "tests/canary/test_canaries.py::test_mcp_tools_carry_no_canary"  # M4a.5
 _CONSOLE = "tests/canary/test_canaries.py::test_console_sign_in_carries_no_canary"  # M4b.1
 _ACCOUNT = "tests/canary/test_canaries.py::test_the_signed_in_console_carries_no_canary"  # M4b.2
 _PUBLIC = "tests/canary/test_canaries.py::test_the_public_pages_and_the_terms_page_carry_no_canary"  # M4b.3
+_LEGAL = "tests/canary/test_canaries.py::test_the_legal_pages_and_the_leak_paths_carry_no_canary"  # M4b.4
 _ADMIN = "tests/canary/test_canaries.py::test_es_admin_writes_no_canary"
 _EXTRACT = "tests/canary/test_canaries.py::test_the_extract_service_and_its_child_log_no_canary"
 _API_PROCESS = (
@@ -120,6 +121,17 @@ CASES: Mapping[str, str] = {
     "route:GET /account/terms": _PUBLIC,
     "route:HEAD /account/terms": _PUBLIC,
     "route:POST /account/terms": _PUBLIC,
+    # The legal pages, the leak report form and the secret-scanning endpoint (M4b.4).
+    **{
+        f"route:{m} {p}": _LEGAL
+        for p in ("/legal", "/legal/transparency", "/legal/{doc}", "/legal/{doc}/{version}", "/keys/report-leak")
+        for m in ("GET", "HEAD")
+    },
+    "route:POST /keys/report-leak": _LEGAL,
+    **{
+        f"route:{m} /internal/github/secret-scanning": _LEGAL
+        for m in ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+    },  # every method: off is 404 for each
     # Log sinks: the records the worker writes are captured in process by the matrix (the pipeline and the worker's
     # job code); the extract service and its sandboxed child run for real over the canary records, faults included,
     # in their own case; the api process's own handlers (configure_logging and uvicorn's error log) are run as

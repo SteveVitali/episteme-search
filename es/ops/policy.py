@@ -120,6 +120,8 @@ POLICY_KEYS: Mapping[str, PolicyKey] = {
         PolicyKey("terms_version", KeyKind.TERMS, command="terms publish"),
         PolicyKey("aup_version", KeyKind.TERMS, command="terms publish"),
         PolicyKey("privacy_version", KeyKind.TERMS, command="terms publish"),
+        # M4b.4: the secret-scanning endpoint's switch (§8.4), off until GitHub enrols the key format (H17).
+        PolicyKey("secret_scanning_enabled", KeyKind.BOOLEAN),
     )
 }
 

@@ -176,6 +176,7 @@ down:
 # The local stack's app keys (Part 09 §9.8's es-app-keys members it mounts): random values, created once under the
 # git-ignored .secrets/local/ and kept. The directory is 0700 (other host users stay out); each file is 0644 so the
 # container user reads it through the bind mount. Production's come from Secret Manager (M4c.3a, HUMAN-H11).
+# es-legal holds §8.10's placeholders: locally invented values (es.console.legal); production's are HUMAN-H13's.
 LOCAL_SECRETS := .secrets/local
 LOCAL_SECRET_NAMES := es-app-keys.ip_key es-app-keys.webhook_master es-app-keys.cursor_key es-app-keys.cookie_key es-app-keys.identity_key
 local-secrets:
@@ -184,3 +185,4 @@ local-secrets:
 	  file="$(LOCAL_SECRETS)/$$name"; \
 	  if [ ! -s "$$file" ]; then openssl rand -hex 32 > "$$file" && chmod 0644 "$$file"; fi; \
 	done
+	@if [ ! -s "$(LOCAL_SECRETS)/es-legal" ]; then $(RUN) python -m es.console.legal local-values > "$(LOCAL_SECRETS)/es-legal" && chmod 0644 "$(LOCAL_SECRETS)/es-legal"; fi

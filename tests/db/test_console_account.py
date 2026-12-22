@@ -354,7 +354,19 @@ def test_a_crawl_of_every_console_route_finds_no_script_and_every_header(db: Dat
     owner(db, "UPDATE accounts SET tos_version = %s WHERE account_id = %s", [TERMS["required"], w.account])
     fake = FakeGitHub()
     w.app = console_app(db, fake, w.clock)
-    public = ("/", "/docs", "/docs/quickstart", "/coverage", "/changelog", "/changelog.atom")  # M4b.3
+    public = (
+        "/",
+        "/docs",
+        "/docs/quickstart",
+        "/coverage",
+        "/changelog",
+        "/changelog.atom",  # M4b.3
+        "/legal",
+        "/legal/transparency",
+        "/legal/terms",
+        "/legal/privacy/2026-12-22",
+        "/legal/nope",
+    )  # M4b.4
     responses: list[tuple[str, Any]] = []
     with browser(w.app) as anonymous:
         for path in ("/signin", "/static/console.css", "/auth/github/start", *GETS, "/account/keys/x/rotate",
@@ -377,7 +389,8 @@ def test_a_crawl_of_every_console_route_finds_no_script_and_every_header(db: Dat
             ("/account/keys", client.post("/account/keys", data={}, headers={"Sec-Fetch-Site": "cross-site"})),
             ("/account", client.put("/account")),
         ]
-    crawled = {route.path for route in console_routes()}
+    templated = {"/legal/{doc}": "/legal/terms", "/legal/{doc}/{version}": "/legal/privacy/2026-12-22"}  # M4b.4
+    crawled = {templated.get(route.path, route.path) for route in console_routes()}
     posted_only = {"/account/keys/{key_id}/rotate", "/account/keys/{key_id}/revoke", "/account/sessions/revoke-all",
                    "/signout", "/docs/{page}"}  # fmt: skip
     assert crawled <= {p for p, _ in responses} | posted_only
@@ -391,8 +404,8 @@ def test_a_crawl_of_every_console_route_finds_no_script_and_every_header(db: Dat
         if path.startswith(_NO_STORE) or path == "/signin":
             assert response.headers.get("cache-control") == "no-store", (path, response.status_code)
     # the sign-in page, the sign-up form, the five signed-in pages, the forms' answers, the errors, and (M4b.3) /,
-    # /docs, a docs page, /coverage and /changelog
-    assert html == 19
+    # /docs, a docs page, /coverage and /changelog; (M4b.4) the report-leak form and five legal pages, a 404 included
+    assert html == 25
 
 
 # ---- REQ-C6-11, REQ-A3-23: the key lifecycle ------------------------------------------------------------------------

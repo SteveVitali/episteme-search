@@ -21,7 +21,8 @@ Rules:
 
 Every later consumer reads through ``SecretFiles`` and adds no second reader: ``es-voyage`` (M1.5), ``es-anthropic``
 (M3.3), the webhook master (M4a.1), ``cursor_key`` (M4a.2), ``es-github-oauth``, ``cookie_key`` and ``identity_key``
-(M4b.1), ``probe_key`` (M4c.4b). A lint row, ``secret-reader``, fails any other module that names ``/run/secrets``.
+(M4b.1), ``es-legal`` (M4b.4), ``probe_key`` (M4c.4b). A lint row, ``secret-reader``, fails any other module that
+names ``/run/secrets``.
 """
 
 from __future__ import annotations
@@ -74,6 +75,7 @@ SECRET_FILES: Mapping[str, SecretFile] = {
         SecretFile("es-app-keys.webhook_master", "es-app-keys", ("api", "worker")),
         SecretFile("es-app-keys.cursor_key", "es-app-keys", ("api", "worker")),  # the worker: resume_after (ADR-064)
         SecretFile("es-app-keys.probe_key", "es-app-keys", ("api",)),
+        SecretFile("es-legal", "es-legal", ("api",)),  # §8.10's eight placeholder values, JSON (M4b.4, ADR-070)
     )
 }
 

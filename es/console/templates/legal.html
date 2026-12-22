@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<nav class="docs"><a href="/legal">Legal</a> · <a href="/legal/terms">Terms</a> · <a href="/legal/acceptable-use">Acceptable use</a> · <a href="/legal/privacy">Privacy</a> · <a href="/legal/transparency">Transparency</a></nav>
+{% if shown %}
+<p class="note">Version {{ shown.version }}: {{ shown.status }}.{% if shown.status == "in force" %} Effective {{ shown.version }}.{% endif %}</p>
+{% endif %}
+{{ body|safe }}
+{% if docs %}
+<h2 id="documents">Documents and versions</h2>
+<ul>
+{% for d in docs %}
+<li><a href="/legal/{{ d.doc }}">{{ d.title }}</a>{% for v in d.versions %} · <a href="/legal/{{ d.doc }}/{{ v.version }}">{{ v.version }}</a> ({{ v.status }}){% endfor %}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if versions %}
+<h2 id="versions">Other versions</h2>
+<ul>
+{% for v in versions %}
+<li><a href="/legal/{{ doc }}/{{ v.version }}">{{ v.version }}</a> ({{ v.status }})</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

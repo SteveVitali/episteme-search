@@ -82,6 +82,9 @@ _MAPPED = (
     "rsl_license",
 )
 _FLAGS = ("crawl_blocked", "blurb_off", "summary_disabled")
+# Part 02 §2.9's audit table (M4b.4): `outlet.rights` for an outlet whose in_scope, rights_class or a flag changed (a
+# new outlet included); `registry.update` for one whose other columns changed; one `registry.load` per version.
+_RIGHTS_KEYS = frozenset({"in_scope", "rights_class", *_FLAGS})
 
 
 @dataclass
@@ -300,7 +303,7 @@ async def load_registry(conn: AsyncConn, registry: RegistryFile, *, actor: str, 
                 await write_audit(
                     conn,
                     actor=actor,
-                    action="registry.load" if old is None else "registry.update",
+                    action="outlet.rights" if old is None or _RIGHTS_KEYS & after.keys() else "registry.update",
                     object_kind="outlet",
                     object_id=row.domain,
                     old=before or None,
@@ -324,6 +327,11 @@ async def load_registry(conn: AsyncConn, registry: RegistryFile, *, actor: str, 
                 result.documents_reresolved += n_docs
                 result.summaries_deleted += n_summaries
         result.documents_removed = await _remove_opted_out(conn, result.opted_out, registry.version, actor)
+        await write_audit(
+            conn, actor=actor, action="registry.load", object_kind="registry_version", object_id=str(registry.version),
+            new={"rows": len(registry.rows), "inserted": len(result.inserted), "changed": len(result.changed),
+                 "tightened": len(result.tightened), "note": note},
+        )  # fmt: skip
     return result
 
 
