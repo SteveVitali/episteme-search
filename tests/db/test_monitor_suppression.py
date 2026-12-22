@@ -8,7 +8,10 @@ after publication and before the sweep, some after the sweep and before EP-13 is
   removed document never matches; every other one carries the monitor's word in its title, so each must match);
 - EP-13 serves exactly the matches no ``remove`` covers now (a match removed after the sweep is hidden);
 - a served document under an ``ai_off`` shows ``ai_input: deny`` and no summary, and under a ``blurb_off`` no blurb
-  (the display switch is on here, so a blurb would show).
+  (the display switch is on here, so a blurb would show);
+- a webhook monitor on the same word (M4a.4, the REQ-B2-19 clause's webhook path) is delivered, after the later
+  suppressions, exactly the documents EP-13 serves, each card under the same rules: the payload is built at the
+  attempt, so a match removed after the sweep is absent from the delivery.
 
 Each example has its own outlets, word and monitor, so the examples share the database without touching each other's
 documents. Coverage is computed here from the url_keys, not by the code under test. Synthetic text (I-6).
@@ -17,6 +20,7 @@ documents. Coverage is computed here from the url_keys, not by the code under te
 from __future__ import annotations
 
 import itertools
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
@@ -34,12 +38,14 @@ from es.ids import IdPrefix, format_id
 from es.ingest.embed import seed_space_sync
 from tests.db.jobs import connect
 from tests.db.search_rows import outlet
+from tests.fakes.receiver import Receiver
 from tests.support.database import Database
+from tests.support.deliveries import HOST, hook, loopback_client, runner, sweep_and_outbox, webhook_monitor
 from tests.support.monitors import MonitorWorld, monitor_world
 from tests.support.pipeline import record_opt_out, run
 from tests.support.search import as_api
 from tests.support.shell import db_now, quotas_with
-from tests.support.sweep import Doc, matches, plant_monitor, publish_now, sweep
+from tests.support.sweep import Doc, matches, plant_monitor, publish_now
 
 BODY = "Officials met on Monday and spoke with residents for about an hour about the schedule."
 OUTLETS = ("north", "south", "east")
@@ -114,6 +120,12 @@ def w(db: Database, tmp_path: Path) -> MonitorWorld:
     return monitor_world(db, quotas=quotas_with(tmp_path, rate_minute=6000))  # every example polls
 
 
+@pytest.fixture
+def receiver() -> Iterator[Receiver]:
+    with Receiver([HOST]) as running:
+        yield running
+
+
 def _apply(db: Database, requests: list[Suppression]) -> None:
     async def body() -> None:
         async with await connect(as_api(db.dsn)) as conn:
@@ -147,7 +159,7 @@ def _poll_all(w: MonitorWorld, monitor: UUID) -> list[dict[str, Any]]:
 @given(supps=st.lists(SUPPS, max_size=4))
 @example(supps=[])
 @example(supps=MIXED)
-def test_no_suppressed_document_is_matched_or_served(w: MonitorWorld, supps: list[Supp]) -> None:
+def test_no_suppressed_document_is_matched_or_served(w: MonitorWorld, receiver: Receiver, supps: list[Supp]) -> None:
     n = next(_EXAMPLES)
     word = f"kestrel{n}"
     domains = [f"{name}-{n}.example" for name in OUTLETS]
@@ -156,6 +168,7 @@ def test_no_suppressed_document_is_matched_or_served(w: MonitorWorld, supps: lis
     with psycopg.connect(w.db.dsn, autocommit=True) as conn:
         now = db_now(w.db)
         monitor = plant_monitor(conn, w.account, word, retrieval="lexical")
+        webhook_monitor(conn, w.account, word, hook(receiver, f"/example-{n}"))
         for domain in domains:
             docs = [Doc(f"Ferry {word} schedule {i}", now - timedelta(hours=i + 1), BODY,
                         description=f"A short note on the ferry schedule, number {i}.", url_key=_key(domain, i))
@@ -165,7 +178,7 @@ def test_no_suppressed_document_is_matched_or_served(w: MonitorWorld, supps: lis
     before = [s for s in supps if not s.after_sweep]
     later = [s for s in supps if s.after_sweep]
     _apply(w.db, [Suppression(s.scope(ids, keys, domains), s.effect, SuppressionBasis.POLICY, "test") for s in before])
-    sweep(w.db)
+    sweep_and_outbox(w.db)
     _apply(w.db, [Suppression(s.scope(ids, keys, domains), s.effect, SuppressionBasis.POLICY, "test") for s in later])
 
     def removed(by: list[Supp]) -> set[UUID]:
@@ -178,9 +191,15 @@ def test_no_suppressed_document_is_matched_or_served(w: MonitorWorld, supps: lis
     served = [UUID(node["document"]["document_id"].removeprefix("doc_")) for node in nodes]
     assert len(served) == len(set(served))
     assert set(served) == matched - removed(supps), "EP-13 served a removed match, or hid a listable one"
+    slots = runner(w.db, loopback_client(receiver))
+    while (outcome := run(slots.deliver_one())) is not None:
+        assert outcome in {"succeeded", "cancelled"}, outcome  # cancelled: every match of the row was removed
+    sent = [m["document"] for x in receiver.received() if x.path == f"/example-{n}" for m in x.json["matches"]]
+    delivered = [UUID(card["document_id"].removeprefix("doc_")) for card in sent]
+    assert len(delivered) == len(set(delivered))
+    assert set(delivered) == set(served), "a delivery carried a removed match, or left out a listable one"
     index = {d: i for i, d in enumerate(ids)}
-    for node in nodes:
-        card = node["document"]
+    for card in [node["document"] for node in nodes] + sent:
         i = index[UUID(card["document_id"].removeprefix("doc_"))]
         covering = {s.effect for s in supps if s.covers(i, keys, domains)}
         if AI_OFF in covering:

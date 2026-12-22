@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import logging
+import uuid
 from collections.abc import Iterable
 from datetime import timedelta
 from typing import Any
@@ -30,6 +31,9 @@ from es.api.registry import REGISTRY, EndpointEntry
 from es.api.routes.ask import JSON
 from es.api.sse import EVENT_STREAM
 from es.ingest.embed import seed_space_sync
+from es.monitors.deliveries import DeliveryRunner
+from es.monitors.ping import SignedPing
+from es.monitors.ports import PingRequest
 from es.obs.metrics import METRICS
 from es.ops.admin import log as admin_log
 from es.ops.admin import main as admin_main
@@ -37,7 +41,7 @@ from es.shell.keys import BODY_LENGTH, checksum
 from tests.canary.coverage import CASES, coverage_violations, surfaces
 from tests.db.jobs import connect
 from tests.fakes.claude import FakeClaude
-from tests.fakes.receiver import FakeResolver
+from tests.fakes.receiver import FakeResolver, Receiver
 from tests.fakes.voyage import FakeVoyage
 from tests.pipeline.test_extract_service import faulted, running
 from tests.support.api import FIXTURE_ACCOUNT, client, fixture_keys, url, valid_body, valid_params
@@ -53,12 +57,13 @@ from tests.support.canary import (
 )
 from tests.support.canary_pages import canary_pages
 from tests.support.database import Database
+from tests.support.deliveries import HOST, hook, loopback_client, sweep_and_outbox, webhook_monitor
 from tests.support.extract_faults import FAULTY
 from tests.support.fixture_server import FixtureServer
 from tests.support.idempotency import MONITORS, Scripted, idem_app, make_effects_table
-from tests.support.monitors import FIXTURE_HOOK, PUBLIC_ADDRESS, monitor_world, public_guard
-from tests.support.pipeline import record_opt_out, run
-from tests.support.search import search_services
+from tests.support.monitors import FIXTURE_HOOK, PUBLIC_ADDRESS, TEST_CURSOR_KEY, monitor_world, public_guard
+from tests.support.pipeline import as_worker, record_opt_out, run
+from tests.support.search import DsnConnections, search_services
 from tests.support.shell import make_keys, owner
 from tests.support.sse import parsed
 from tests.support.sweep import plant_monitor, sweep
@@ -413,6 +418,61 @@ def test_monitor_matches_carry_no_canary(
     logged = " ".join(f"{r.getMessage()} {r.exc_text or ''}" for r in product)
     metrics = repr(METRICS.snapshot()) + repr(before)
     for word in (*_words("BODY", "DENY_BODY", "TEASER_BODY", "DESC", "DENY_TEASER"), QUERY):
+        assert word not in logged, word
+        assert word not in metrics, word
+    assert run(_tables_holding(db.dsn, QUERY)) == {"monitors"}
+
+
+def test_webhook_deliveries_and_the_ping_carry_no_canary(
+    db: Database, archive: FixtureServer, client: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """``monitor.matches`` and ``monitor.ping`` (M4a.4; REQ-B2-02, REQ-C5-09, I-9, §11.5.2): a lexical webhook monitor
+    whose ``q`` and ``name`` hold the ``QUERY`` canary, signed by a master that is a ``SECRET`` canary, matches every
+    fixture document; the outbox cuts its rows and the slots deliver them to the loopback receiver, then one ping is
+    sent. No body of any class reaches a delivery, no description while the display switch is off, the
+    ``DENY_TEASER`` headline only as a title, and neither the query, the name nor the master anywhere: not in a body,
+    a header, a log line or a metric. Every match was delivered, so the scan is live."""
+    caplog.set_level(logging.DEBUG)
+    serve_canary_file(archive)
+    run(record_opt_out(db.dsn))
+    with db.connect() as conn:
+        seed_space_sync(conn)
+    account, _ = make_keys(db, 4471)
+    master, before = WEBHOOK_MASTER.encode()[:32].ljust(32, b"0"), METRICS.snapshot()
+    with Receiver([HOST]) as receiver, db.connect() as conn:
+        monitor = webhook_monitor(conn, account, f"report or notice or {QUERY}", hook(receiver),
+                                  name=f"Desk {QUERY}")  # fmt: skip
+        run(ingest_canary_file(db.dsn, client, FakeVoyage()))
+        sweep_and_outbox(db)
+        guarded = loopback_client(receiver)
+        slots = DeliveryRunner(DsnConnections(as_worker(db.dsn)).connection, master, TEST_CURSOR_KEY, guarded)
+        while (outcome := run(slots.deliver_one())) is not None:
+            assert outcome == "succeeded", outcome
+        seq = int(
+            owner(db, "SELECT max(last_match_seq) FROM webhook_deliveries WHERE monitor_id = %s", [monitor])[0][0]
+        )
+        pinged = run(SignedPing(master, TEST_CURSOR_KEY, guarded).ping(
+            PingRequest(monitor, hook(receiver), 1, seq, uuid.uuid7())))  # fmt: skip
+        assert pinged.ok
+        received = receiver.received()
+    events = [r.header("episteme-event") for r in received]
+    assert events[-1] == "monitor.ping" and set(events[:-1]) == {"monitor.matches"}
+    cards = [m["document"] for r in received[:-1] for m in r.json["matches"]]
+    assert len(cards) == len(PAGES)  # every fixture document matched and was delivered
+    for r in received:
+        wire = r.body.decode() + json.dumps(r.headers)
+        for word in (*_words("BODY", "DENY_BODY", "TEASER_BODY", "DESC"), QUERY, WEBHOOK_MASTER):
+            assert word not in wire, word
+        untitled = json.dumps([{k: v for k, v in m["document"].items() if k != "title"}
+                               for m in r.json.get("matches", [])]) + json.dumps(r.headers)  # fmt: skip
+        for word in _words("DENY_TEASER"):
+            assert word not in untitled, word
+    assert any(w in c["title"] for c in cards for w in _words("DENY_TEASER"))  # the headline is a title: live
+    product = [r for r in caplog.records if not r.name.startswith(TEST_CLIENT_LOGGER)]
+    logged = " ".join(f"{r.getMessage()} {r.exc_text or ''}" for r in product)
+    assert "delivery dlv_" in logged  # the slots logged: the scan is live
+    metrics = repr(METRICS.snapshot()) + repr(before)
+    for word in (*_words("BODY", "DENY_BODY", "TEASER_BODY", "DESC", "DENY_TEASER"), QUERY, WEBHOOK_MASTER):
         assert word not in logged, word
         assert word not in metrics, word
     assert run(_tables_holding(db.dsn, QUERY)) == {"monitors"}

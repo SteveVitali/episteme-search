@@ -7,10 +7,19 @@ resolver, a rebinding resolver, trustme certificates and a loopback TLS receiver
 - ``Receiver`` is an HTTPS server on 127.0.0.1 with a certificate for ``names`` from a trustme CA. It answers each
   ``POST`` with the next scripted ``Answer`` (200 when none is left) and counts TCP connections and the SNI names
   presented. ``trust()`` is the client context that trusts its CA (``LoopbackSeam``'s ``trust``).
+
+M4a.4 adds the receiver's side of WH-1 (§1.12.5's "Receiver duties"): ``received()`` gives each request as a
+``Received`` (headers by lower-case name, the raw body, the parsed JSON), ``in_flight``/``most_in_flight`` count
+requests being answered at once (a held ``Answer`` keeps one open), and ``verify`` checks an ``Episteme-Signature``
+as a receiver should: ``t`` within 300 s and a ``v1`` equal, in constant time, to one computed with a secret it holds.
+The scripted answers cover §11.4.5's list: 2xx, 4xx, 410, ``Retry-After`` and a redirect to the metadata address.
 """
 
 from __future__ import annotations
 
+import hashlib
+import hmac
+import json
 import socket
 import ssl
 import threading
@@ -27,7 +36,7 @@ import trustme
 from es.monitors.ssrf import Address
 from tests.fakes.recording import Recording
 
-__all__ = ["METADATA_REDIRECT", "Answer", "FakeResolver", "RebindingResolver", "Receiver"]
+__all__ = ["METADATA_REDIRECT", "Answer", "FakeResolver", "RebindingResolver", "Received", "Receiver", "verify"]
 
 METADATA_REDIRECT = "http://169.254.169.254/latest/meta-data/"
 
@@ -81,7 +90,14 @@ class _Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
         receiver.record("deliver", path=self.path, headers=list(self.headers.items()), body=body)
         answer = receiver.next_answer()
-        time.sleep(answer.hold_s)
+        with receiver.lock:
+            receiver.in_flight += 1
+            receiver.most_in_flight = max(receiver.most_in_flight, receiver.in_flight)
+        try:
+            time.sleep(answer.hold_s)
+        finally:
+            with receiver.lock:
+                receiver.in_flight -= 1
         self.send_response(answer.status)
         for name, value in answer.headers.items():
             self.send_header(name, value)
@@ -136,6 +152,7 @@ class Receiver(Recording):
         self.server_context.sni_callback = self._sni
         self.answers: deque[Answer] = deque()
         self.connections = 0
+        self.in_flight = self.most_in_flight = 0
         self.sni: list[str | None] = []
         self.lock = threading.Lock()
         self._server = _Server(self)
@@ -161,6 +178,10 @@ class Receiver(Recording):
         with self.lock:
             return self.answers.popleft() if self.answers else Answer()
 
+    def received(self) -> list[Received]:
+        """Every request so far, in arrival order."""
+        return [Received.of(c.inputs) for c in self.calls_to("deliver")]
+
     def __enter__(self) -> Self:
         self._thread.start()
         return self
@@ -169,3 +190,39 @@ class Receiver(Recording):
         self._server.shutdown()
         self._server.server_close()
         self._thread.join(5)
+
+
+@dataclass(frozen=True)
+class Received:
+    """One request as the receiver saw it: the path, every header by lower-case name (a repeated name keeps all its
+    values, in order), the raw body and its JSON."""
+
+    path: str
+    headers: Mapping[str, list[str]]
+    body: bytes
+
+    @classmethod
+    def of(cls, inputs: Mapping[str, Any]) -> Received:
+        headers: dict[str, list[str]] = {}
+        for name, value in inputs["headers"]:
+            headers.setdefault(name.lower(), []).append(value)
+        return cls(inputs["path"], headers, inputs["body"])
+
+    def header(self, name: str) -> str:
+        [value] = self.headers[name.lower()]
+        return value
+
+    @property
+    def json(self) -> Any:
+        return json.loads(self.body)
+
+
+def verify(signature: str, body: bytes, secrets: Iterable[str], *, now: int, tolerance_s: int = 300) -> bool:
+    """§1.12.5's receiver duties: ``t`` at most ``tolerance_s`` from ``now``, and one ``v1`` equal, compared in
+    constant time, to HMAC-SHA256(secret, ``"<t>.<raw body>"``) for a secret the receiver holds."""
+    fields = [part.split("=", 1) for part in signature.split(",")]
+    stamps = [value for key, value in fields if key == "t"]
+    if len(stamps) != 1 or not stamps[0].isdigit() or abs(now - int(stamps[0])) > tolerance_s:
+        return False
+    expected = [hmac.new(s.encode(), f"{stamps[0]}.".encode() + body, hashlib.sha256).hexdigest() for s in secrets]
+    return any(hmac.compare_digest(value, e) for key, value in fields if key == "v1" for e in expected)

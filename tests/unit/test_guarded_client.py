@@ -228,10 +228,26 @@ def _calls(name: str) -> list[tuple[str, ast.Call]]:
 
 def test_production_holds_one_address_policy_and_no_call_site_passes_the_seam() -> None:
     """The loopback seam (ADR-063) is a test's alone: no product module builds a ``LoopbackSeam`` or passes ``seam``,
-    the api wires a ``GuardedClient()`` with no argument, and the ports' default is the client on ``allowed``."""
+    the api and the worker each wire one ``GuardedClient()`` with no argument (M4a.4: the worker's for the slots),
+    and the ports' default is the client on ``allowed``."""
     assert _calls("LoopbackSeam") == []
     seams = [(path, node.lineno) for path, node in _calls("GuardedClient") if node.args or node.keywords]
     assert seams == []
-    assert [path for path, _ in _calls("GuardedClient")] == ["es/api/app.py"]
+    assert sorted(path for path, _ in _calls("GuardedClient")) == ["es/api/app.py", "es/worker/__main__.py"]
     default = MonitorPorts(b"m" * 32).url_guard
     assert isinstance(default, GuardedClient) and default._policy is allowed
+
+
+def test_deliveries_and_the_ping_send_only_through_the_guarded_client() -> None:
+    """I-16 (M4a.4): the slots and the ping import no HTTP library and hold §7.6's client; the api's ping shares the
+    api's one guard, so EP-08, EP-11 and the ping run one policy."""
+    for module in ("es/monitors/deliveries.py", "es/monitors/ping.py", "es/monitors/webhook.py"):
+        tree = ast.parse((REPO_ROOT / module).read_text())
+        imported = {a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+        imported |= {(n.module or "").split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+        assert not imported & {"httpx", "requests", "urllib3", "aiohttp", "http"}, module
+    from es.monitors.deliveries import DeliveryRunner
+    from es.monitors.ping import SignedPing
+
+    assert DeliveryRunner.__dataclass_fields__["client"].type == "GuardedClient"
+    assert SignedPing.__dataclass_fields__["client"].type == "GuardedClient"
