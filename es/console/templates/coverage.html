@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Coverage</h1>
+<h2 id="corpus">What the corpus is</h2>
+<p>US English-language news from Common Crawl's CC-NEWS (<a href="https://commoncrawl.org">commoncrawl.org</a>), which seeds this corpus, over the last {{ c.days }} days. Articles usually appear about 3 hours after publication (the measured median) and within a day at the 95th percentile. Ingest is complete through {{ c.ingested_through }}.</p>
+<h2 id="in-the-corpus">In the corpus</h2>
+<p><strong>{{ c.total_outlets }}</strong> outlets with <strong>{{ c.total_documents }}</strong> documents in the last {{ c.days }} days.</p>
+<table>
+<thead><tr><th>Outlet</th><th>Domain</th><th>Scope</th><th>Documents</th><th>Newest</th><th>Summaries and Answer</th></tr></thead>
+<tbody>
+{% for o in c.outlets %}
+<tr><td>{{ o.name }}</td><td>{{ o.domain }}</td><td>{{ o.scope }}</td><td>{{ o.documents }}</td><td>{{ o.newest }}</td><td>{{ "yes" if o.ai else "no" }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+<h2 id="not-in-the-corpus">Not in the corpus</h2>
+<p>Many national outlets ask Common Crawl not to crawl them, so they are absent today; they arrive with Episteme's own corpus. The outlet registry has {{ c.registry.rows }} rows, {{ c.registry.in_scope }} of them in scope, and is frozen: nothing re-reads a publisher's robots.txt. These {{ c.registry.blocked }} outlets ({{ c.registry.blocked_in_scope }} of them in scope) block Common Crawl's crawler, CCBot; the registry was read on {{ c.registry.read_at or "an unknown date" }}.</p>
+<ul>
+{% for b in c.blocked %}
+<li>{{ b.name }} ({{ b.domain }}){% if not b.in_scope %}, out of scope{% endif %}</li>
+{% endfor %}
+</ul>
+<p>Aggregators and non-English outlets are excluded by policy.</p>
+<h2 id="teaser-only">Teaser only</h2>
+<p>Wire copy and paywalled pages carry metadata and a teaser only; they never feed summaries or Answer.</p>
+<h2 id="removal">Removal and opt-out</h2>
+<p>To ask for removal or to opt out, see <a href="/legal">Legal</a>. <a href="/docs/coverage">How coverage works</a>, including how a publisher blocks CCBot.</p>
+{% endblock %}

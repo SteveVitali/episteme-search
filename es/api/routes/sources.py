@@ -31,7 +31,7 @@ from es.api.wire import METADATA, NEVER, PublisherTime
 from es.ids import IdPrefix, format_id
 from es.shell.admission import AdmissionContext
 
-__all__ = ["ENDPOINT_ID", "ENTRY", "LEVELS", "Source", "SourcesQuery"]
+__all__ = ["ENDPOINT_ID", "ENTRY", "LEVELS", "LIST_SQL", "Source", "SourcesQuery"]
 
 ENDPOINT_ID = 7
 FIRST_DEFAULT, FIRST_MAX = 25, 100  # §1.6.4, keyset lists
@@ -72,7 +72,8 @@ class Source(_Wire):
     provenance: Provenance = Field(json_schema_extra=NEVER)
 
 
-_LIST = """
+# EP-07's query; the coverage page reads through it too (Part 08 §8.9; es.console.coverage).
+LIST_SQL = """
 SELECT o.outlet_id, o.source_key, o.name, o.domain, o.scope::text AS scope, o.language,
        coalesce(s.document_count, 0) AS document_count, s.newest_published_at,
        (o.rights_class = 'metadata_only' OR o.crawl_blocked OR o.summary_disabled) AS denies,
@@ -125,7 +126,7 @@ async def list_sources(ctx: AdmissionContext) -> Connection[Source]:
     try:
         async with svc.connections.connection() as conn, conn.transaction():
             async with conn.cursor(row_factory=dict_row) as cur:
-                rows = await (await cur.execute(_LIST, params)).fetchall()
+                rows = await (await cur.execute(LIST_SQL, params)).fetchall()
             watermark = rows[0]["watermark"] if rows else (await (await conn.execute(_WATERMARK)).fetchone() or (0,))[0]
     except psycopg.Error as exc:
         raise unavailable() from exc

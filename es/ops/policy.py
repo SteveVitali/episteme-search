@@ -18,12 +18,17 @@ later than now.
 A change of ``verbatim_guard_k`` also writes the ``guard`` version of the new k, which ends every cached summary (§2.2,
 ``es.llm.summary_cache``). A restricting change's ``restrict_policy`` safety record and ``--mirror-later`` are M4c.5a's
 (Q-90); the rest of §8.12's keys arrive with M4b.4.
+
+``console_banner`` (``null`` or ``{"message": string}``) and the three version members (§8.8's object, validated by
+``es.shell.terms.valid_versions``) are M4b.3's: ``es-admin banner set|clear`` and ``es-admin terms publish`` write them
+through ``set_policy``; ``policy set`` refuses them.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -40,6 +45,7 @@ from es.db.versions import ensure_version
 from es.guard.verbatim import GUARD_COMPONENT, guard_version_string
 
 __all__ = [
+    "BANNER_MAX",
     "GUARD_COMPONENT",
     "POLICY_KEYS",
     "WINDOW_KEY",
@@ -47,6 +53,7 @@ __all__ = [
     "PolicyChange",
     "PolicyError",
     "PolicyKey",
+    "banner_text_ok",
     "parse_value",
     "set_policy",
     "set_window",
@@ -59,6 +66,15 @@ _REFRESH_WINDOW_STATS = "REFRESH MATERIALIZED VIEW CONCURRENTLY outlet_window_st
 _TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")  # §1.5.2's form: UTC, Z, seconds
 
 
+BANNER_MAX = 280  # the operator's broadcast, in characters (assumed; ADR-069)
+
+
+def banner_text_ok(text: str) -> bool:
+    """One line of 1 to ``BANNER_MAX`` characters with no control or format character, trimmed."""
+    return (0 < len(text) <= BANNER_MAX and text == text.strip()
+            and not any(unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") for c in text))  # fmt: skip
+
+
 class PolicyError(ValueError):
     """A policy change refused: nothing was written."""
 
@@ -67,6 +83,8 @@ class KeyKind(StrEnum):
     BOOLEAN = "boolean"
     INTEGER = "integer"
     TIMESTAMP = "timestamp"
+    BANNER = "banner"  # null or {"message": string} (Part 08's opening table)
+    TERMS = "terms"  # §8.8's {"current", "required", "next", "next_effective_at"}
 
 
 @dataclass(frozen=True)
@@ -97,6 +115,11 @@ POLICY_KEYS: Mapping[str, PolicyKey] = {
         # gate 4's age, an integer of at least 0 (Q-48: 30).
         PolicyKey("signup_open", KeyKind.BOOLEAN, command="signup"),
         PolicyKey("signup_min_github_age_days", KeyKind.INTEGER, 0, None),
+        # M4b.3: the operator's broadcast and the three version members (§8.8), each with its own command.
+        PolicyKey("console_banner", KeyKind.BANNER, command="banner"),
+        PolicyKey("terms_version", KeyKind.TERMS, command="terms publish"),
+        PolicyKey("aup_version", KeyKind.TERMS, command="terms publish"),
+        PolicyKey("privacy_version", KeyKind.TERMS, command="terms publish"),
     )
 }
 
@@ -127,6 +150,8 @@ def parse_value(name: str, text: str) -> Any:
         if not re.fullmatch(r"-?[0-9]+", text):
             raise PolicyError(f"{name} is an integer")
         return int(text)
+    if key.kind is not KeyKind.TIMESTAMP:
+        raise PolicyError(f"{name} is set by the `{key.command}` command")
     return text
 
 
@@ -146,6 +171,9 @@ def validate_value(name: str, value: Any, *, now: datetime) -> None:
                 raise PolicyError(f"{name} must be at least {key.minimum}, not {value}")
             raise PolicyError(f"{name} must lie in {key.minimum} to {key.maximum}, not {value}")
         return
+    if key.kind in (KeyKind.BANNER, KeyKind.TERMS):
+        _validate_object(key, value)
+        return
     if not isinstance(value, str) or not _TIMESTAMP.match(value):
         raise PolicyError(f"{name} is a UTC timestamp, YYYY-MM-DDTHH:MM:SSZ")
     try:
@@ -154,6 +182,23 @@ def validate_value(name: str, value: Any, *, now: datetime) -> None:
         raise PolicyError(f"{name}: {value} is not a valid time") from None
     if at > now:
         raise PolicyError(f"{name}: {value} is later than now; record the time the opt-out took effect")
+
+
+def _validate_object(key: PolicyKey, value: Any) -> None:
+    """Part 08's two object keys: ``console_banner`` and the version members (§8.8)."""
+    if key.kind is KeyKind.BANNER:
+        if value is not None and not (
+            isinstance(value, dict)
+            and set(value) == {"message"}
+            and isinstance(value["message"], str)
+            and banner_text_ok(value["message"])
+        ):
+            raise PolicyError(f'{key.name} is null or {{"message": text}}: one line of 1 to {BANNER_MAX} characters')
+        return
+    from es.shell.terms import valid_versions  # noqa: PLC0415 -- es.shell.terms writes through this module
+
+    if not valid_versions(value):
+        raise PolicyError(f"{key.name} is §8.8's object: current, required, next and next_effective_at")
 
 
 def _check_ruling(key: PolicyKey, value: Any, ruling: str | None, rulings: Mapping[str, Ruling]) -> None:

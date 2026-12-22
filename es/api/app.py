@@ -73,6 +73,9 @@ from es.console.headers import page_headers
 from es.console.pages import error_page
 from es.console.routes import console_routes, is_console_path
 from es.console.signin import Console
+from es.console.site import Site
+from es.console.status import CURRENT as STATUS_LINE
+from es.console.status import StatusLine
 from es.db.window import require_window
 from es.monitors.cursor import CURSOR_KEY_FILE, load_cursor_key
 from es.monitors.guarded import GuardedClient
@@ -97,6 +100,7 @@ from es.shell.keys import KeyStore, PgKeyStore
 from es.shell.leaks import LeakGuard, PgRevoker, Revoker
 from es.shell.limits import ApiRate, PerIpLayer, PerIpRefusal
 from es.shell.metering import METERING, Outcome, QuotaMeter, defer_to_stream_close, meter_state
+from es.shell.notices import AccountNotices, PolicyCache
 from es.shell.quota_header import HEADER as QUOTA_HEADER
 from es.shell.quota_header import episteme_quota, snapshot_at_stream_open
 from es.vendors.github import github_client
@@ -190,6 +194,8 @@ class ApiState:
     metering: QuotaMeter | None = None  # steps 11 and 13 (M3.1; es.shell.metering)
     idempotency: IdempotencyStore | None = None  # step 10 (M3.2; es.shell.idempotency)
     console: Console | None = None  # the console's process inputs (M4b.1; es.console.signin)
+    site: Site | None = None  # the built docs, `/` and the changelog (M4b.3; es.console.site)
+    status: StatusLine | None = None  # the console pages' status line (M4b.3; es.console.status)
 
 
 def _matcher(path: str) -> re.Pattern[str]:
@@ -606,6 +612,8 @@ class ApiMiddleware:
                     held = problem
                 await self._problem(ctx, held, sent, send_with_id)
                 return
+            if self.state.status is not None:  # §8.8: the status line of every console page
+                STATUS_LINE.set(await self.state.status.text())
             await self.app(scope, receive, send_with_id)
         finally:
             self._finish_per_ip(ctx, sent["status"])
@@ -684,6 +692,9 @@ def create_app(
     metering: QuotaMeter | None = None,
     idempotency: IdempotencyStore | None = None,
     console: Console | None = None,
+    policy: PolicyCache | None = None,
+    site: Site | None = None,
+    status: StatusLine | None = None,
 ) -> FastAPI:
     """The application: one route per registry entry, the admission chain with steps 2 to 9 installed, and the
     registry check and the OpenAPI lint run once at start-up (an application that fails either does not start).
@@ -700,7 +711,10 @@ def create_app(
     ``idempotency`` is step 10 (``es.shell.idempotency``); without it ``Idempotency-Key`` is not honoured.
     ``console`` is what the console's routes need (``es.console.signin.Console``: the pool, the cookie, identity and
     IP keys, the GitHub client); the routes are mounted on every application, and without it they answer the 503
-    error page.
+    error page. ``policy`` is the cached read of ``terms_version`` and ``console_banner`` that step 7's notice hook
+    uses for ``terms-update`` and ``service-notice`` (``es.shell.notices``; M4b.3); without it only the key codes
+    are sent. ``site`` is the built docs (``es.console.site.Site``; without it ``/``, ``/docs*`` and the changelog
+    answer the 503 page) and ``status`` the status line every console page shows (``es.console.status``).
     ``mcp_tools`` is the tool map checked (default: ``MCP_TOOLS``, or with no EP-18 the part of it ``registry`` names,
     ``tools_in``); with EP-18 in ``registry`` the MCP transport is mounted and its session manager runs inside
     ``lifespan``. ``mcp_hosts`` are ``Host`` values it accepts besides the public host (tests add theirs; §7.9)."""
@@ -718,7 +732,7 @@ def create_app(
         mode=mode, edge=edge, ip_key=ip_key, keys=keys,
         per_ip=per_ip or PerIpLayer(edge.l1b, edge.l2, clock), leaks=LeakGuard(revoker),
         response_checks=[display_check], services=services, brand=brand, metering=metering, idempotency=idempotency,
-        console=console,
+        console=console, site=site, status=status,
     )  # fmt: skip
     chain.install(Step.TRANSPORT, transport_checks(state))
     chain.install(Step.TRANSPORT, state.leaks.detect, first=True)
@@ -726,6 +740,7 @@ def create_app(
     chain.install(Step.PER_IP, state.per_ip.step)
     chain.install(Step.PER_IP, state.leaks.revoke)
     install_authentication(chain, keys or _NoKeyStore(), clock)
+    chain.install(Step.SCOPE, AccountNotices(clock, policy, brand).step)  # §8.8's four codes, after the scope check
     chain.install(Step.VALIDATION, validate(state))
     if api_rate is not None:
         chain.install(Step.API_RATE, api_rate)
@@ -864,4 +879,6 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
         keys=PgKeyStore(pool), mode=settings.mode, ip_key=ip_key, revoker=PgRevoker(pool),
         api_rate=ApiRate(pool, ip_key), lifespan=lifespan, services=services, metering=QuotaMeter(pool.connection),
         idempotency=IdempotencyStore(pool.connection, rederiver(master)), console=console,
+        policy=PolicyCache(pool.connection, SYSTEM_CLOCK), site=Site.load(),
+        status=StatusLine(pool.connection, SYSTEM_CLOCK, services.llm_suspension),
     )  # fmt: skip

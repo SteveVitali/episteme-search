@@ -1,0 +1,31 @@
+<h1 id="api-reference">API reference</h1>
+<p>Generated from the OpenAPI document of {{ title }}, API version {{ version }}, served at <a href="/v1/openapi.json"><code>/v1/openapi.json</code></a>. Each field's verbatim class and clock are its <code>x-episteme-verbatim</code> and <code>x-episteme-clock</code>.</p>
+<h2 id="operations">Operations</h2>
+<ul>
+{% for op in operations %}
+<li><a href="#{{ op.id }}"><code>{{ op.method }} {{ op.path }}</code></a>{% if op.summary %}: {{ op.summary }}{% endif %}</li>
+{% endfor %}
+</ul>
+{% for op in operations %}
+<h3 id="{{ op.id }}"><code>{{ op.method }} {{ op.path }}</code></h3>
+{% if op.summary %}<p>{{ op.summary }}</p>{% endif %}
+<p>Scope: {% if op.scope %}<code>{{ op.scope }}</code>{% else %}none (public){% endif %}. Quota: {% if op.quota is mapping %}{% for k, v in op.quota.items() %}<code>{{ v }}</code> ({{ k }}){% if not loop.last %}, {% endif %}{% endfor %}{% elif op.quota %}<code>{{ op.quota }}</code>{% else %}none{% endif %}.</p>
+{% if op.params %}
+<table><thead><tr><th>Parameter</th><th>In</th><th>Required</th><th>Type</th></tr></thead><tbody>
+{% for p in op.params %}<tr><td><code>{{ p.name }}</code></td><td>{{ p.in }}</td><td>{{ "yes" if p.required else "no" }}</td><td>{{ p.type }}</td></tr>
+{% endfor %}</tbody></table>
+{% endif %}
+{% if op.body %}<p>Request body: <a href="#schema-{{ op.body }}"><code>{{ op.body }}</code></a> (JSON).</p>{% endif %}
+<ul>
+{% for r in op.responses %}<li>{{ r.status }}: {% if r.problem %}a problem document (<a href="/docs/errors">errors</a>){% else %}{% for media, type in r.media.items() %}<code>{{ media }}</code> {% if type.startswith("array") or " " in type %}{{ type }}{% else %}<a href="#schema-{{ type }}"><code>{{ type }}</code></a>{% endif %}{% if not loop.last %}; {% endif %}{% else %}no body{% endfor %}{% endif %}</li>
+{% endfor %}</ul>
+{% endfor %}
+<h2 id="schemas">Schemas</h2>
+{% for s in schemas %}
+<h3 id="{{ s.id }}"><code>{{ s.name }}</code></h3>
+{% if s.fields %}
+<table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Verbatim class</th><th>Clock</th></tr></thead><tbody>
+{% for f in s.fields %}<tr><td><code>{{ f.name }}</code></td><td>{{ f.type }}</td><td>{{ "yes" if f.required else "no" }}</td><td>{{ f.verbatim or "" }}</td><td>{{ f.clock or "" }}</td></tr>
+{% endfor %}</tbody></table>
+{% else %}<p>{{ s.type }}</p>{% endif %}
+{% endfor %}

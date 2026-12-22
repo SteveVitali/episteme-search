@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from functools import cache
 from typing import Any
 from uuid import UUID
 
@@ -27,9 +28,13 @@ from es.clock import Clock
 from es.config.policy import seed_policy
 from es.config.quotas import Quotas, load_quotas
 from es.console.signin import Console
+from es.console.site import Site, build_site
+from es.console.status import StatusLine
+from es.llm.suspension import AlwaysAvailable
 from es.ops import admin
 from es.ops.policy import set_policy
 from es.shell.keys import PgKeyStore
+from es.shell.notices import PolicyCache
 from es.shell.safety import UNWIRED, SafetyRecords
 from es.shell.sessions import mint_session
 from es.vendors.github import GitHubClient
@@ -45,6 +50,7 @@ __all__ = [
     "TERMS",
     "accept",
     "browser",
+    "built_site",
     "callback_url",
     "console_app",
     "csrf_of",
@@ -92,7 +98,12 @@ def console_app(
     quotas: Quotas | None = None,
     console: bool = True,
     safety: SafetyRecords = UNWIRED,
+    site: Site | None = None,
+    status: bool = False,
+    policy: bool = False,
 ) -> FastAPI:
+    """The console's application on ``db`` (``site``: the built docs by default; ``status``: the status line on the
+    pool; ``policy``: the notices' cached policy read on the pool, kept for no time)."""
     pool = _Pool(db)
     backend = Console(
         pool.connection, COOKIE_KEY, IDENTITY_KEY, IP_KEY, github=lambda: GitHubClient.over(CREDENTIALS, fake),
@@ -100,8 +111,16 @@ def console_app(
     )  # fmt: skip
     return create_app(
         clock=clock, registry=fixture_entries(), keys=PgKeyStore(pool), ip_key=IP_KEY,  # type: ignore[arg-type]
-        lifespan=pool.lifespan, console=backend if console else None,
+        lifespan=pool.lifespan, console=backend if console else None, site=site or built_site(),
+        status=StatusLine(pool.connection, clock, AlwaysAvailable()) if status else None,
+        policy=PolicyCache(pool.connection, clock, ttl_s=0) if policy else None,
     )  # fmt: skip
+
+
+@cache
+def built_site() -> Site:
+    """The repository's docs, built once per test process."""
+    return build_site()
 
 
 def browser(app: FastAPI, address: str = V4) -> TestClient:

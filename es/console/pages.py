@@ -3,7 +3,8 @@
 
 - ``ENVIRONMENT``: one Jinja2 environment over ``es/console/templates``, autoescaping every template (``.html``), with
   ``StrictUndefined`` so a page missing a value fails its test instead of rendering a blank.
-- ``base.html``: the layout every page extends (title, the one stylesheet, a header naming the service, a footer).
+- ``base.html``: the layout every page extends (title, the one stylesheet, a header naming the service, the status
+  line of §8.8 (``es.console.status``), a footer).
 - ``CSS_PATH``: the one CSS file, ``es/console/static/console.css``, served by ``css``.
 - ``page``: a rendered page as an ``HTMLResponse``; ``error_page``: the one HTML error page (status, title, message),
   which every console failure uses; ``refusal_page``: a refusal that says when to try again.
@@ -23,6 +24,7 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, Response
 
 from es.config.brand import BRAND
+from es.console.status import current as status_line
 
 __all__ = [
     "CSS_FILE",
@@ -47,7 +49,7 @@ ENVIRONMENT: Final = Environment(
     trim_blocks=True,
     lstrip_blocks=True,
 )
-ENVIRONMENT.globals.update(service_name=BRAND.api_title, css_path=CSS_PATH)
+ENVIRONMENT.globals.update(service_name=BRAND.api_title, css_path=CSS_PATH, status_line=status_line)
 
 
 def render(template: str, **context: Any) -> str:

@@ -3,13 +3,15 @@
 
 A banner is never stored: each page that shows banners calls ``banners``, which runs every source of ``SOURCES`` in
 order on the signed-in account and the database clock. §8.8's list, less the pending-terms banner (M4b.3 adds its
-source to ``SOURCES``):
+source to ``SOURCES``, M4b.3 added it):
 
 - ``leak``: a key revoked for a leak (``leak_github``, ``leak_reported``, ``leak_url``, ``leak_http``) in the last 30
   days, with its display prefix (§8.4: "shows a console banner with the key's display prefix for 30 days");
 - ``key-rotating``: a key in its grace, with the successor's prefix and the end of the grace;
 - ``key-expiring``: a live key whose ``expires_at`` is within 7 days;
 - ``monitor-suspended``: a suspended monitor with its reason (§7.4);
+- ``terms-pending``: a published Terms version (with the Acceptable Use Policy it incorporates) that the account has
+  not accepted, during its notice, and a pending privacy policy version for every account (§8.8; M4b.3);
 - ``account-suspended``: the account's suspension, with its reason and time (the console is read-only, §8.12);
 - ``llm-suspended``: Ask or summaries suspended by the budgets (Part 06 §6.10's test, the provider EP-15 reads);
 - ``service``: ``console_banner``'s message, when it is set (``{"message": string}``; ``es-admin banner`` is M4b.3's).
@@ -28,6 +30,7 @@ import psycopg
 
 from es.llm.suspension import AlwaysAvailable, LlmSuspension
 from es.shell.sessions import SessionAccount
+from es.shell.terms import DOCS, PRIVACY_DOC, TERMS_DOC, Versions, accepted
 
 __all__ = ["LEAK_REASONS", "SOURCES", "Banner", "BannerContext", "banners"]
 
@@ -118,6 +121,40 @@ async def _monitors(ctx: BannerContext) -> list[Banner]:
     ]  # fmt: skip
 
 
+_DOC_NAMES: Final = {TERMS_DOC: "Terms of Service", "acceptable-use": "Acceptable Use Policy",
+                     PRIVACY_DOC: "Privacy Policy"}  # fmt: skip
+
+
+async def _terms(ctx: BannerContext) -> list[Banner]:
+    """§8.8 "the notice and banner during it": a pending Terms version reaches only an account that has not accepted
+    it; a pending Acceptable Use version ships with a Terms version of its date (``tos_version`` records the Terms
+    alone), so it reaches only an account that has not accepted that Terms version; a pending privacy version, which
+    takes no acceptance, reaches all."""
+    rows = await (
+        await ctx.conn.execute("SELECT key, value, now() FROM policy_config WHERE key = ANY(%s)", [list(DOCS.values())])
+    ).fetchall()
+    if not rows:
+        return []
+    now: datetime = rows[0][2]
+    by_key = {key: Versions.parse(value) for key, value, _ in rows}
+    terms = by_key.get(DOCS[TERMS_DOC])
+    terms_next = None if terms is None else terms.at(now).next
+    out: list[Banner] = []
+    for doc, key in DOCS.items():
+        found = by_key.get(key)
+        seen = None if found is None else found.at(now)
+        if seen is None or seen.next is None or seen.next_effective_at is None:
+            continue
+        needs = seen.next if doc == TERMS_DOC else terms_next or seen.next  # the Terms version that covers it
+        if doc != PRIVACY_DOC and accepted(ctx.account.tos_version, Versions(needs, needs, None, None), now):
+            continue
+        action = " Review and accept them at /account/terms." if doc == TERMS_DOC else ""
+        text = (f"A new version of the {_DOC_NAMES[doc]} ({seen.next}) takes effect on {_at(seen.next_effective_at)}: "
+                f"/legal/{doc}/{seen.next}.{action}")  # fmt: skip
+        out.append(Banner("terms-pending", text))
+    return out
+
+
 async def _account(ctx: BannerContext) -> list[Banner]:
     account = ctx.account
     if not account.suspended:
@@ -149,8 +186,8 @@ async def _service(ctx: BannerContext) -> list[Banner]:
     return []
 
 
-# §8.8's list in its order, less the pending-terms banner (M4b.3 inserts its source after "monitor-suspended").
-SOURCES: list[BannerSource] = [_leaks, _keys, _monitors, _account, _llm, _service]
+# §8.8's list in its order.
+SOURCES: list[BannerSource] = [_leaks, _keys, _monitors, _terms, _account, _llm, _service]
 
 
 async def banners(

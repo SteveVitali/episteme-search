@@ -7,7 +7,8 @@
 <link rel="stylesheet" href="{{ css_path }}">
 </head>
 <body>
-<header class="site"><a href="/">{{ service_name }}</a></header>
+<header class="site"><a href="/">{{ service_name }}</a> · <a href="/docs">Docs</a> · <a href="/coverage">Coverage</a> · <a href="/changelog">Changelog</a> · <a href="/account">Account</a>
+<p class="status">{{ status_line() }}</p></header>
 <main>
 {% block content %}{% endblock %}
 </main>

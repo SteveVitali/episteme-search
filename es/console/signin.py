@@ -328,9 +328,19 @@ def _signup_form(
                 problem=problem)  # fmt: skip
 
 
+async def _landing(conn: psycopg.AsyncConnection[Any], account_id: Any) -> str:
+    """Where a new session lands: the acceptance page when it offers anything (§8.8: "the first page of its
+    session"), else ``/account``."""
+    from es.console.account import TERMS_PATH, terms_offer  # noqa: PLC0415 -- es.console.account imports this module
+
+    row = await (await conn.execute("SELECT tos_version FROM accounts WHERE account_id = %s", [account_id])).fetchone()
+    found = None if row is None else await terms_offer(conn, str(row[0]))
+    return ACCOUNT_PATH if found is None else TERMS_PATH
+
+
 async def _signed_in(request: Request, conn: psycopg.AsyncConnection[Any], account_id: Any) -> Response:
     token = await mint_session(conn, account_id, old_token=request.cookies.get(SESSION_COOKIE))
-    response = RedirectResponse(ACCOUNT_PATH, status_code=303)
+    response = RedirectResponse(await _landing(conn, account_id), status_code=303)
     response.headers.append("set-cookie", session_cookie(token))
     return response
 

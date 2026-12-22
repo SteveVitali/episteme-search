@@ -187,7 +187,7 @@ def test_an_unknown_v1_path_is_404(path: str) -> None:
     assert_problem(client(fixture_app()).get(path), "not-found")
 
 
-@pytest.mark.parametrize("path", ["/", "/v2/versions", "/healthz"])
+@pytest.mark.parametrize("path", ["/nope", "/v2/versions", "/healthz"])
 def test_paths_outside_v1_pass_to_their_routes_and_an_unknown_one_is_still_a_problem(path: str) -> None:
     app = fixture_app()
 
