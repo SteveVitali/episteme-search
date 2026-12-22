@@ -26,8 +26,9 @@ export ES_TEST_DSN
 	contract mcp-conformance canary openapi schema-snapshot test up down fixtures es-eval local-secrets \
 	eval-replay eval-replay-materialize eval-replay-measure
 
+# `ops` too: the Pulumi mock suite of `test` imports pulumi and pulumi_gcp (Part 11 §11.4.5; M4c.1).
 sync:
-	$(UV) sync --locked --extra dev
+	$(UV) sync --locked --extra dev --extra ops
 
 lock-check:
 	$(UV) lock --check

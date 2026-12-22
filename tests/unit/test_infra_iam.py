@@ -1,0 +1,122 @@
+"""The identities of Part 09 §9.1 and every binding, under Pulumi mocks (REQ-D1-01, REQ-D1-17, REQ-D1-21)."""
+
+from __future__ import annotations
+
+from es_infra.iam import CUSTOM_ROLES
+
+from tests.support.infra import Recorded, recorded
+
+BACKUP = "es-mock-project-es-backup"
+CONTROL = "es-mock-project-es-control"
+EVAL = "es-mock-project-es-eval"
+EMAIL = "{}@es-mock-project.iam.gserviceaccount.com"
+
+
+def _bindings(run: Recorded) -> list[tuple[str, str, str, str]]:
+    """(account, resource, role, condition) for every IAM member binding the program registers."""
+    out = []
+    for r in run:
+        if r.type.endswith(("IAMMember", "IamMember")):
+            member = r.inputs["member"]
+            account = member.removeprefix("serviceAccount:").split("@")[0] if "@" in member else member
+            where = next((str(r.inputs[k]) for k in ("bucket", "secretId", "repository", "instance", "instanceName",
+                                                      "serviceAccountId") if k in r.inputs), "project")  # fmt: skip
+            out.append((account, where, r.inputs["role"], (r.inputs.get("condition") or {}).get("expression", "")))
+    return out
+
+
+def test_the_four_accounts_and_no_capper_yet() -> None:
+    accounts = {r.inputs["accountId"] for r in recorded().of("gcp:serviceaccount/account:Account")}
+    assert accounts == {"es-vm", "es-app", "es-ci", "es-deployer"}  # es-capper@ is M4c.2's
+
+
+def test_no_service_account_key_exists_anywhere() -> None:
+    run = recorded()
+    assert not [r for r in run if r.type.startswith("gcp:serviceaccount/key:") or "privateKey" in r.inputs]
+
+
+def test_es_vm_holds_exactly_its_grants() -> None:
+    vm = sorted((w, role, c != "") for a, w, role, c in _bindings(recorded()) if a == "es-vm")
+    assert vm == sorted([
+        ("project", "roles/logging.logWriter", False),
+        ("project", "roles/monitoring.metricWriter", False),
+        ("project", "projects/es-mock-project/roles/esVmSnapshotRead", False),
+        ("project", "projects/es-mock-project/roles/esVmSnapshotSweep", True),
+        ("es", "roles/artifactregistry.reader", False),
+        *[(name, "roles/secretmanager.secretAccessor", False) for name in
+          ("es-anthropic", "es-voyage", "es-github-oauth", "es-app-keys", "es-db", "es-legal")],
+        (CONTROL, "roles/storage.objectViewer", True),
+        (BACKUP, "roles/storage.objectCreator", False),
+        (BACKUP, "roles/storage.objectViewer", False),
+        (f"projects/es-mock-project/serviceAccounts/{EMAIL.format('es-app')}",
+         "projects/es-mock-project/roles/esVmMintToken", False),
+    ])  # fmt: skip
+    roles = {
+        r.inputs["roleId"]: r.inputs["permissions"] for r in recorded().of("gcp:projects/iAMCustomRole:IAMCustomRole")
+    }
+    assert roles == CUSTOM_ROLES
+    assert roles["esVmSnapshotSweep"] == ["compute.snapshots.delete"]
+    assert set(roles["esVmSnapshotRead"]) == {"compute.snapshots.list", "compute.snapshots.get",
+                                              "compute.disks.list", "compute.disks.get"}  # fmt: skip
+
+
+def test_the_sweep_may_delete_only_predeploy_snapshots() -> None:
+    (cond,) = [c for a, _, role, c in _bindings(recorded()) if role.endswith("/esVmSnapshotSweep")]
+    assert cond == 'resource.name.startsWith("projects/es-mock-project/global/snapshots/predeploy-")'
+
+
+def test_neither_vm_account_can_delete_or_overwrite_in_the_backup_bucket() -> None:
+    backup = [(a, role) for a, w, role, _ in _bindings(recorded()) if w == BACKUP]
+    # objectCreator creates and never deletes; an overwrite needs delete. No admin, user or legacy role.
+    assert {role for _, role in backup} <= {"roles/storage.objectCreator", "roles/storage.objectViewer"}
+    assert {a for a, _ in backup} == {"es-vm", "es-app"}
+    assert not [b for b in _bindings(recorded()) if b[1] == EVAL]  # the evaluation bucket is the operator's
+
+
+def test_es_app_reaches_only_safety_and_userstate_manifests() -> None:
+    app = {role: c for a, w, role, c in _bindings(recorded()) if a == "es-app"}
+    assert set(app) == {"roles/storage.objectCreator", "roles/storage.objectViewer"}
+    creator, viewer = app["roles/storage.objectCreator"], app["roles/storage.objectViewer"]
+    assert f'buckets/{BACKUP}/objects/safety/"' in creator and "userstate" not in creator
+    assert f'buckets/{BACKUP}/objects/safety/"' in viewer
+    assert f'buckets/{BACKUP}/objects/userstate/manifests/"' in viewer
+    assert '"userstate/hourly/' not in viewer and '"userstate/"' not in viewer
+    # es-vm@ mints tokens for es-app@ and for no one else; nobody mints for es-vm@.
+    minters = [(a, w) for a, w, role, _ in _bindings(recorded()) if "TokenCreator" in role or "MintToken" in role]
+    assert minters == [("es-vm", f"projects/es-mock-project/serviceAccounts/{EMAIL.format('es-app')}")]
+    assert CUSTOM_ROLES["esVmMintToken"] == ["iam.serviceAccounts.getAccessToken"]  # no signBlob, signJwt or ID token
+
+
+def test_es_vm_reads_only_control_in_the_control_bucket() -> None:
+    (cond,) = [c for a, w, _, c in _bindings(recorded()) if a == "es-vm" and w == CONTROL]
+    assert cond == (
+        f'resource.name.startsWith("projects/_/buckets/{CONTROL}/objects/control/") || '
+        '(resource.type == "storage.googleapis.com/Bucket" && '
+        '(api.getAttribute("storage.googleapis.com/objectListPrefix", "").startsWith("control/")))'
+    )
+
+
+def test_ci_and_deployer_grants() -> None:
+    by = _bindings(recorded())
+    ci = sorted((w, role) for a, w, role, _ in by if a == "es-ci")
+    assert ci == [("es", "roles/artifactregistry.writer")]
+    deployer = sorted((w, role) for a, w, role, _ in by if a == "es-deployer")
+    assert deployer == sorted([
+        ("project", "projects/es-mock-project/roles/esDeployerSnapshots"),  # its condition: below
+        ("es", "roles/artifactregistry.reader"),
+        ("es", "projects/es-mock-project/roles/esDeployerTags"),
+        ("es-vm", "roles/iap.tunnelResourceAccessor"),
+        ("es-vm", "roles/compute.osLogin"),  # not osAdminLogin: no administrator rights
+        (f"projects/es-mock-project/serviceAccounts/{EMAIL.format('es-vm')}", "roles/iam.serviceAccountUser"),
+    ])  # fmt: skip
+    assert not [b for b in by if "admin" in b[2].lower() or b[2] in {"roles/owner", "roles/editor"}]
+
+
+def test_the_deployer_snapshots_only_es_data_never_the_boot_disk() -> None:
+    """The boot disk holds the certificate store's private key (§9.3): no account may snapshot it."""
+    (cond,) = [c for a, _, role, c in _bindings(recorded()) if role.endswith("/esDeployerSnapshots")]
+    assert cond == 'resource.type != "compute.googleapis.com/Disk" || resource.name.endsWith("/disks/es-data")'
+    creators = [role for a, _, role, _ in _bindings(recorded()) if "Snapshots" in role or "compute" in role]
+    assert all(r.endswith(("esDeployerSnapshots", "esVmSnapshotRead", "esVmSnapshotSweep", "compute.osLogin"))
+               for r in creators)  # fmt: skip
+    assert "compute.disks.createSnapshot" not in CUSTOM_ROLES["esVmSnapshotRead"] + CUSTOM_ROLES["esVmSnapshotSweep"]

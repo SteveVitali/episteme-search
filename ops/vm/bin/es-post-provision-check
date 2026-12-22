@@ -1,0 +1,8 @@
+#!/usr/bin/python3 -P
+"""es-post-provision-check: the host entry of es_host.post_provision (Part 09 §9.1). PYTHONPATH=/opt/es/host/lib on the VM."""
+
+import sys
+
+from es_host.post_provision import main
+
+sys.exit(main())

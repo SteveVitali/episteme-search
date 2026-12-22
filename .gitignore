@@ -19,3 +19,5 @@ scratch/
 !tests/fixtures/warc/*.warc.gz
 # the canary suite's report (make canary), quoted by a stage's exit report
 /build/
+# the Pulumi stack configuration: the operator's project, billing and account ids (ops/infra/Pulumi.yaml)
+/ops/infra/Pulumi.*.yaml

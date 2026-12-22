@@ -1,0 +1,8 @@
+#!/usr/bin/python3 -P
+"""es-snapshot-sweep: the host entry of es_host.snapshot_sweep (Part 09 §9.1). PYTHONPATH=/opt/es/host/lib on the VM."""
+
+import sys
+
+from es_host.snapshot_sweep import main
+
+sys.exit(main())

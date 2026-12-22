@@ -1,0 +1,9 @@
+# The Pulumi project of Part 09 §9.1. Stack files (Pulumi.<stack>.yaml) hold the operator's configuration and are
+# ignored by git: no project, billing or account id is committed (ops/infra/es_infra/settings.py lists the keys).
+name: es-infra
+description: Episteme search on GCP, one project and one VM (Part 09)
+runtime:
+  name: python
+  options:
+    toolchain: pip
+    virtualenv: ../../.venv
