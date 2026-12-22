@@ -4,8 +4,9 @@
   §7.5 whole, §7.6 "At send", §7.8 "deliveries by outcome", §7.15 REQ-C5-09 to -12; Part 01 §1.12.5, §1.16 REQ-B1-32;
   Part 02 §2.1; Part 03 §3.8, §3.8.1 `deliveries`; Part 04 §4.15/§4.16 REQ-A3-19; Part 09 §9.8; Part 11 §11.1,
   §11.4.5, §11.5.2)
-- **Base:** `build/m4a.3-ssrf-guarded-client` @ 1a8b2c7 (the chain tip; PR #53 open against `main`, so this PR's base
-  is that branch)
+- **Base:** `build/m4a.3-ssrf-guarded-client` @ 1a8b2c7 (the chain tip). PR #53 was merged to `main` at
+  2026-12-22T10:07:51Z (ac4673c), 13 s after this branch was created, so PR #54 was retargeted to `main` @ ac4673c,
+  which contains 1a8b2c7.
 - **Branch:** `build/m4a.4-outbox-signing-retries-suspension`, created 2026-12-22T10:07:38Z
 - **Config:** implement-spec full; autonomous
 - **Harness:** claude-code/claude-opus-5-5/headless

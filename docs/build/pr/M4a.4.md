@@ -2,8 +2,8 @@
 
 Implements `docs/tickets/48_M4a.4__outbox-signing-retries-suspension.md`. Spec: Part 07 §7.4 (event rows, the ping
 bullet), §7.5, §7.6 "At send", §7.8, §7.15; Part 01 §1.12.5, §1.16; Part 02 §2.1; Part 03 §3.8, §3.8.1; Part 09 §9.8;
-Part 11 §11.3, §11.5.2. Decision record: ADR-064. Base: `build/m4a.3-ssrf-guarded-client` @ 1a8b2c7 (PR #53 open), so
-this PR stacks on it.
+Part 11 §11.3, §11.5.2. Decision record: ADR-064. Base: `main` @ ac4673c (PR #53 merged); the branch forks from the chain
+tip 1a8b2c7, which is in it.
 
 **Requirement ids:** REQ-C5-09, REQ-C5-10, REQ-C5-11, REQ-C5-12, REQ-B1-32, REQ-A3-19.
 
