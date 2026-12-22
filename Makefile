@@ -171,7 +171,7 @@ down:
 # git-ignored .secrets/local/ and kept. The directory is 0700 (other host users stay out); each file is 0644 so the
 # container user reads it through the bind mount. Production's come from Secret Manager (M4c.3a, HUMAN-H11).
 LOCAL_SECRETS := .secrets/local
-LOCAL_SECRET_NAMES := es-app-keys.ip_key es-app-keys.webhook_master es-app-keys.cursor_key
+LOCAL_SECRET_NAMES := es-app-keys.ip_key es-app-keys.webhook_master es-app-keys.cursor_key es-app-keys.cookie_key es-app-keys.identity_key
 local-secrets:
 	@umask 077 && mkdir -p $(LOCAL_SECRETS)
 	@for name in $(LOCAL_SECRET_NAMES); do \

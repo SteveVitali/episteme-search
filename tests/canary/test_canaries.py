@@ -31,6 +31,7 @@ from es.api.openapi import document_violations
 from es.api.registry import MCP_TOOLS, REGISTRY, EndpointEntry
 from es.api.routes.ask import JSON
 from es.api.sse import EVENT_STREAM
+from es.clock import FakeClock
 from es.ingest.embed import seed_space_sync
 from es.monitors.deliveries import DeliveryRunner
 from es.monitors.ping import SignedPing
@@ -42,6 +43,7 @@ from es.shell.keys import BODY_LENGTH, checksum
 from tests.canary.coverage import CASES, coverage_violations, surfaces
 from tests.db.jobs import connect
 from tests.fakes.claude import FakeClaude
+from tests.fakes.github import FakeGitHub
 from tests.fakes.receiver import FakeResolver, Receiver
 from tests.fakes.voyage import FakeVoyage
 from tests.pipeline.test_extract_service import faulted, running
@@ -66,6 +68,7 @@ from tests.support.canary import (
     set_policy_values,
 )
 from tests.support.canary_pages import canary_pages
+from tests.support.console import SAME_ORIGIN, accept, browser, callback_url, console_app, open_signup, sign_in
 from tests.support.database import Database
 from tests.support.deliveries import HOST, hook, loopback_client, sweep_and_outbox, webhook_monitor
 from tests.support.extract_faults import FAULTY
@@ -75,7 +78,7 @@ from tests.support.mcp import envelope, mcp_http, mcp_session, probe
 from tests.support.monitors import FIXTURE_HOOK, PUBLIC_ADDRESS, TEST_CURSOR_KEY, monitor_world, public_guard
 from tests.support.pipeline import as_worker, record_opt_out, run
 from tests.support.search import DsnConnections, search_services
-from tests.support.shell import make_keys, owner
+from tests.support.shell import db_now, make_keys, owner
 from tests.support.sse import parsed
 from tests.support.sweep import plant_monitor, sweep
 from tests.support.warcgen import canary
@@ -613,6 +616,55 @@ def test_the_extract_service_and_its_child_log_no_canary(
     assert "extract_error at offset" in logged  # and the child's
     for word in _words("BODY", "DENY_BODY", "TEASER_BODY", "DESC", "DENY_TEASER"):
         assert word not in logged, word
+
+
+def test_console_sign_in_carries_no_canary(
+    db: Database, archive: FixtureServer, client: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Every console route (M4b.1; §11.5.2 "a case for each new console route"; REQ-C6-02, REQ-B2-28, I-8, I-9) and
+    the GitHub client's inventory row (M3.3's late clause; REQ-B2-27, REQ-D1-09): over the canary corpus, a person
+    signs up and signs in again through FakeGitHub, which issues a ``TOKEN`` canary, with a ``QUERY`` canary in every
+    console URL and a ``KEY`` canary as a session cookie. No ``BODY`` or ``QUERY`` canary (nor any other document
+    class) reaches GitHub; the token, the code and the key reach no table, log line or response header, and no
+    response body. Each route answered (the case is live)."""
+    serve_canary_file(archive)
+    caplog.set_level(logging.DEBUG)
+    run(ingest_canary_file(db.dsn, client, FakeVoyage()))
+    fake = FakeGitHub()
+    fake.next_token = TOKEN
+    app = console_app(db, fake, FakeClock(db_now(db)))
+    open_signup(db)
+    q = f"q={QUERY}"
+    with browser(app) as person:
+        person.cookies.set("__Host-es_session", KEY)  # a stale session cookie: its hash names no row
+        pages = [person.get(f"/signin?{q}"), person.head(f"/signin?{q}"), person.get(f"/static/console.css?{q}"),
+                 person.head("/static/console.css"), person.head(f"/auth/github/start?{q}")]  # fmt: skip
+        started = person.get(f"/auth/github/start?{q}")
+        callback = fake.authorize(started.headers["location"])
+        form = person.get(callback_url(callback) + f"&{q}")
+        done = accept(person, form)
+        again = sign_in(person, fake, extra=f"&{q}")
+        replay = person.get(callback_url(callback) + f"&{q}")  # a replayed callback: the generic page
+        head = person.head(callback_url(callback))  # GET only: HEAD runs nothing
+        posted = person.post(f"/signup/accept?{q}", headers=SAME_ORIGIN)  # no pending identity: refused
+    responses = [*pages, started, form, done, again, replay, head, posted]
+    assert [r.status_code for r in pages] == [200, 200, 200, 200, 405]
+    assert (started.status_code, form.status_code, done.status_code, again.status_code) == (303, 200, 303, 303)
+    assert (replay.status_code, head.status_code, posted.status_code) == (400, 405, 400)
+    assert fake.revoked and TOKEN in fake.revoked  # the canary token was issued, used and revoked (the scan is live)
+    for word in (*_words(*ALLOWED_TABLES, "TEASER_BODY"), QUERY, KEY, KEY_WORD, SECRET):
+        assert not fake.saw(word), word  # REQ-B2-27: GitHub gets identity calls only
+    product = [r for r in caplog.records if not r.name.startswith(TEST_CLIENT_LOGGER)]
+    logged = " ".join(f"{r.getMessage()} {r.exc_text or ''}" for r in product)
+    assert "api.github.com/user" in logged  # the product's log was captured
+    for word in (TOKEN, callback["code"], KEY, KEY_WORD):
+        assert run(_tables_holding(db.dsn, word)) == set(), word
+        assert word not in logged, word
+        for response in responses:
+            assert word not in " ".join(f"{k}: {v}" for k, v in response.headers.items()), word
+            assert word not in response.text, word
+    for word in _words("BODY", "DENY_BODY", "TEASER_BODY", "DESC", "DENY_TEASER"):
+        assert all(word not in r.text for r in responses), word
 
 
 def test_every_surface_has_a_case_and_every_case_exists() -> None:

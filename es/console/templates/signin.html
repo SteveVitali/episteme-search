@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Sign in</h1>
+<p>Sign in with your GitHub account. No GitHub permission is requested: your public numeric id, login, account type
+and creation date are read, only the id and the login are kept, and no email address is asked for or stored.</p>
+<p><a class="button" href="/auth/github/start">Sign in with GitHub</a></p>
+{% if min_age_days is not none %}
+<p class="note">A new account needs a personal GitHub account at least {{ min_age_days }} days old.</p>
+{% endif %}
+{% endblock %}

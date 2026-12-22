@@ -69,6 +69,9 @@ from es.config.brand import BRAND, Brand
 from es.config.edge import EdgeSettings, load_edge
 from es.config.secrets import SecretFiles, database_conninfo
 from es.config.settings import Settings
+from es.console.pages import error_page
+from es.console.routes import CONSOLE_PATHS, console_routes
+from es.console.signin import Console
 from es.db.window import require_window
 from es.monitors.cursor import CURSOR_KEY_FILE, load_cursor_key
 from es.monitors.guarded import GuardedClient
@@ -95,6 +98,7 @@ from es.shell.limits import ApiRate, PerIpLayer, PerIpRefusal
 from es.shell.metering import METERING, Outcome, QuotaMeter, defer_to_stream_close, meter_state
 from es.shell.quota_header import HEADER as QUOTA_HEADER
 from es.shell.quota_header import episteme_quota, snapshot_at_stream_open
+from es.vendors.github import github_client
 
 __all__ = [
     "API_POOL_MAX",
@@ -184,6 +188,7 @@ class ApiState:
     brand: Brand = BRAND  # config/brand.toml: the problem-type base and the deprecation link
     metering: QuotaMeter | None = None  # steps 11 and 13 (M3.1; es.shell.metering)
     idempotency: IdempotencyStore | None = None  # step 10 (M3.2; es.shell.idempotency)
+    console: Console | None = None  # the console's process inputs (M4b.1; es.console.signin)
 
 
 def _matcher(path: str) -> re.Pattern[str]:
@@ -431,8 +436,13 @@ async def _replay(state: ApiState, ctx: AdmissionContext, stored: StoredResponse
 
 
 def _problem_for_http_exception(request: Request, exc: Exception) -> Response:
-    """A routing refusal outside ``/v1`` (404, 405) as a problem: §1.7 covers every application response."""
+    """A routing refusal outside ``/v1`` (404, 405) as a problem: §1.7 covers every application response; on a console
+    path, the console's HTML error page (M4b.1)."""
     assert isinstance(exc, HTTPException)  # noqa: S101 -- registered for HTTPException only
+    if request.url.path in CONSOLE_PATHS:  # a console path answers HTML, errors included (Part 08 §8.9)
+        titles = {404: "Page not found", 405: "Method not allowed"}
+        title = titles.get(exc.status_code, "Request refused")
+        return error_page(exc.status_code, title, "This request cannot be served.", headers=dict(exc.headers or {}))
     ctx: AdmissionContext = request.scope["state"]["es_ctx"]
     slug = {404: "not-found", 405: "method-not-allowed"}.get(exc.status_code) or next(
         (s for s, p in PROBLEMS.items() if p.status == exc.status_code), "internal"
@@ -672,6 +682,7 @@ def create_app(
     brand: Brand = BRAND,
     metering: QuotaMeter | None = None,
     idempotency: IdempotencyStore | None = None,
+    console: Console | None = None,
 ) -> FastAPI:
     """The application: one route per registry entry, the admission chain with steps 2 to 9 installed, and the
     registry check and the OpenAPI lint run once at start-up (an application that fails either does not start).
@@ -686,6 +697,9 @@ def create_app(
     the deprecation link. ``metering`` is steps 11 and 13 (daily quotas, refunds, the usage ledger, ``rerank_daily``;
     ``es.shell.metering``); without it nothing is charged or recorded (an application without a database).
     ``idempotency`` is step 10 (``es.shell.idempotency``); without it ``Idempotency-Key`` is not honoured.
+    ``console`` is what the console's routes need (``es.console.signin.Console``: the pool, the cookie, identity and
+    IP keys, the GitHub client); the routes are mounted on every application, and without it they answer the 503
+    error page.
     ``mcp_tools`` is the tool map checked (default: ``MCP_TOOLS``, or with no EP-18 the part of it ``registry`` names,
     ``tools_in``); with EP-18 in ``registry`` the MCP transport is mounted and its session manager runs inside
     ``lifespan``. ``mcp_hosts`` are ``Host`` values it accepts besides the public host (tests add theirs; §7.9)."""
@@ -703,6 +717,7 @@ def create_app(
         mode=mode, edge=edge, ip_key=ip_key, keys=keys,
         per_ip=per_ip or PerIpLayer(edge.l1b, edge.l2, clock), leaks=LeakGuard(revoker),
         response_checks=[display_check], services=services, brand=brand, metering=metering, idempotency=idempotency,
+        console=console,
     )  # fmt: skip
     chain.install(Step.TRANSPORT, transport_checks(state))
     chain.install(Step.TRANSPORT, state.leaks.detect, first=True)
@@ -730,6 +745,7 @@ def create_app(
     )  # fmt: skip
     for entry in registry:
         _mount(app, state, entry, transport)
+    app.router.routes.extend(console_routes())  # outside the registry and the OpenAPI document (Part 08 §8.9)
     _install_openapi(app, registry, current_version(versions).version, brand)
     state.openapi = app.openapi
     app.state.es = state
@@ -791,8 +807,11 @@ def _install_openapi(app: FastAPI, registry: Sequence[EndpointEntry], version: s
 
 
 # The files the api refuses to start without (its other §9.8 files join later); the webhook master from M4a.1,
-# cursor_key from M4a.2.
-API_SECRETS = ("es-app-keys.ip_key", MASTER_FILE, CURSOR_KEY_FILE)
+# cursor_key from M4a.2, cookie_key and identity_key from M4b.1. es-github-oauth is read at the first sign-in (the
+# client is built lazily, behind the real-client rule), so the api starts before the OAuth app exists (HUMAN-H11).
+COOKIE_KEY_FILE = "es-app-keys.cookie_key"
+IDENTITY_KEY_FILE = "es-app-keys.identity_key"
+API_SECRETS = ("es-app-keys.ip_key", MASTER_FILE, CURSOR_KEY_FILE, COOKIE_KEY_FILE, IDENTITY_KEY_FILE)
 
 
 def start_inputs(settings: Settings | None = None, files: SecretFiles | None = None) -> tuple[Settings, SecretFiles]:
@@ -811,7 +830,8 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
     (refused at start-up when absent outside ``ES_MODE=test``), and the key store, the leak revoker and step 9's
     ``api_rate`` on a pool of at most ``API_POOL_MAX`` autocommit connections as ``es_api``, opened and closed with the
     application, the search services, step 10 (``es.shell.idempotency.IdempotencyStore``) and steps 11 and 13
-    (``es.shell.metering.QuotaMeter``) on the same pool."""
+    (``es.shell.metering.QuotaMeter``) on the same pool, and the console (``es.console.signin.Console``: the pool,
+    ``cookie_key``, ``identity_key``, ``ip_key`` and the GitHub client, built at its first use)."""
     settings, files = start_inputs(settings, files)
     ip_key = files.require("es-app-keys.ip_key")
     pool: AsyncConnectionPool[Any] = AsyncConnectionPool(
@@ -820,6 +840,10 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
     )  # fmt: skip
 
     master, cursor_key = load_master(files), load_cursor_key(files)
+    console = Console(
+        pool.connection, files.require(COOKIE_KEY_FILE), files.require(IDENTITY_KEY_FILE), ip_key,
+        github=lambda: github_client(settings),
+    )  # fmt: skip
     guarded = GuardedClient()  # §7.6's one client: the URL guard of EP-08 and EP-11, and the ping (M4a.4)
     ping = SignedPing(master, cursor_key, guarded)
     services = production_services(pool, settings, MonitorPorts(master, guarded, ping, cursor_key))
@@ -832,10 +856,11 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
             yield
         finally:
             await services.aclose()
+            await console.aclose()
             await pool.close()
 
     return create_app(
         keys=PgKeyStore(pool), mode=settings.mode, ip_key=ip_key, revoker=PgRevoker(pool),
         api_rate=ApiRate(pool, ip_key), lifespan=lifespan, services=services, metering=QuotaMeter(pool.connection),
-        idempotency=IdempotencyStore(pool.connection, rederiver(master)),
+        idempotency=IdempotencyStore(pool.connection, rederiver(master)), console=console,
     )  # fmt: skip

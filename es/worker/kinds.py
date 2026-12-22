@@ -171,7 +171,8 @@ def _register_production(registry: Registry) -> None:
     # Part 06 §6.9, Part 03 §3.8.1 (M3.3): every 60 s (assumed); Claude reservations that nothing settled.
     registry.add(JobKind("spend_sweep", "maintenance", spend.spend_sweep, schedule=Schedule(timedelta(minutes=1))))
 
-    # Part 03 §3.6.1, §3.8.1: hourly; rate_limits rows idle 23 hours (Part 08 §8.5). M4b.1 adds banned_identities.
+    # Part 03 §3.6.1, §3.8.1: hourly; rate_limits rows idle 23 hours (Part 08 §8.5) and expired banned_identities
+    # (M4b.1).
     registry.add(JobKind("purge_limits", "maintenance", purge.purge_limits, schedule=Schedule(timedelta(hours=1))))
     # Part 03 §3.6.1, §3.8.1: every 5 minutes; expired search_sets (M1.6b), idempotency_records (M3.2) and
     # inflight_leases (M3.6).

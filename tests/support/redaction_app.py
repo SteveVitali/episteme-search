@@ -10,6 +10,7 @@ import logging
 
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse
+from starlette.routing import Route
 
 from es.api import API_LOG_FORMAT
 from es.shell.redaction import configure_logging
@@ -32,4 +33,5 @@ async def callback(request: Request) -> PlainTextResponse:
 
 
 app.add_route("/echo", echo, methods=["GET"])
-app.add_route("/auth/github/callback", callback, methods=["GET"])
+# Ahead of the console's own callback (M4b.1), which this stand-in replaces: it fails the way a careless handler would.
+app.router.routes.insert(0, Route("/auth/github/callback", callback, methods=["GET"]))

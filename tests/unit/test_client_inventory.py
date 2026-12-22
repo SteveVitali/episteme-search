@@ -1,7 +1,8 @@
 """The client inventory (M3.3 AC10, AC11; REQ-B2-27, REQ-D1-09, REQ-E1-06; spec Part 09 §9.7, Part 02 §2.10; I-16):
 every outbound client the application has and the host it is pinned to.
 
-A ticket that adds a client adds its row to ``CLIENTS`` (GitHub M4b.1, Google M4c; the proxy's ACME egress M4c.4a). The
+A ticket that adds a client adds its row to ``CLIENTS`` (GitHub at M4b.1, Google M4c; the proxy's ACME egress M4c.4a).
+That GitHub gets no ``BODY`` or ``QUERY`` canary is the canary suite's console case (M4b.1). The
 test fails on a pin or a client built anywhere the table does not name. The webhook client (M4a.3) is the one client
 with no host pin: it reaches any host Part 07 §7.6's guard passes (§9.7), and is ``WEBHOOK``'s row. That the text
 reaches only the clients that may carry it is ``tests/db/test_llm_call.py``'s and the canary matrix's."""
@@ -23,6 +24,7 @@ from es.config.settings import Settings
 from es.llm.client import CLAUDE, claude_sdk
 from es.sources.ccnews.client import CCNEWS_HOST
 from es.vendors.factory import RealClientRefusedError
+from es.vendors.github import GITHUB
 from es.vendors.pinned import HostNotPinnedError, pinned_async_client_v2
 from es.vendors.voyage import VOYAGE
 from tests.lint.harness import imported_modules, iter_python_files
@@ -35,6 +37,7 @@ CLIENTS = {
     "es/llm/evaluation.py": ("claude", {"api.anthropic.com"}),  # eval/ only, with evaluation's key (M3.8)
     "es/vendors/voyage.py": ("voyage", {"api.voyageai.com"}),
     "es/sources/ccnews/client.py": ("ccnews", {"data.commoncrawl.org"}),
+    "es/vendors/github.py": ("github", {"github.com", "api.github.com"}),  # M4b.1: sign-in (identity calls only)
 }
 # The webhook client (Part 09 §9.7: "any host that passes Part 07 §7.6"; M4a.3): it builds an httpx transport itself.
 WEBHOOK = {GUARDED_MODULE: ("webhook", "§7.6")}
@@ -97,14 +100,16 @@ def test_the_webhook_client_is_the_guarded_client_and_builds_only_its_transport(
 
 
 def test_each_client_is_pinned_to_its_one_host() -> None:
-    pins = {"claude": CLAUDE.pin, "voyage": VOYAGE.pin}
+    pins = {"claude": CLAUDE.pin, "voyage": VOYAGE.pin, "github": GITHUB.pin}
     for name, hosts in CLIENTS.values():
         if name == "ccnews":  # its pin is built from the settings (test mode's loopback); the host is the constant
             assert {CCNEWS_HOST} == hosts
         else:
-            assert pins[name].describe() == f"https://{next(iter(hosts))}:443"
+            assert pins[name].describe() == ", ".join(sorted(f"https://{host}:443" for host in hosts))
     assert (CLAUDE.service, CLAUDE.secret) == ("claude", "es-anthropic")
     assert SECRET_FILES["es-anthropic"].consumers == ("api",)
+    assert (GITHUB.service, GITHUB.secret) == ("github", "es-github-oauth")  # M4b.1
+    assert SECRET_FILES["es-github-oauth"].consumers == ("api",)
 
 
 @pytest.mark.parametrize("url", ["https://example.org/v1/messages", "http://api.anthropic.com/v1/messages"])

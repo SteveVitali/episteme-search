@@ -93,6 +93,10 @@ POLICY_KEYS: Mapping[str, PolicyKey] = {
         PolicyKey("verbatim_guard_k", KeyKind.INTEGER, 1, 50, ruled=True),
         PolicyKey("voyage_training_opt_out_at", KeyKind.TIMESTAMP),
         PolicyKey("window_days", KeyKind.INTEGER, 30, 90, command="window"),
+        # Part 08's opening table (M4b.1): sign-up's gate 1, changed by `es-admin signup pause|resume` (M4b.4), and
+        # gate 4's age, an integer of at least 0 (Q-48: 30).
+        PolicyKey("signup_open", KeyKind.BOOLEAN, command="signup"),
+        PolicyKey("signup_min_github_age_days", KeyKind.INTEGER, 0, None),
     )
 }
 
@@ -138,6 +142,8 @@ def validate_value(name: str, value: Any, *, now: datetime) -> None:
         if not isinstance(value, int) or isinstance(value, bool):
             raise PolicyError(f"{name} is an integer")
         if (key.minimum is not None and value < key.minimum) or (key.maximum is not None and value > key.maximum):
+            if key.maximum is None:
+                raise PolicyError(f"{name} must be at least {key.minimum}, not {value}")
             raise PolicyError(f"{name} must lie in {key.minimum} to {key.maximum}, not {value}")
         return
     if not isinstance(value, str) or not _TIMESTAMP.match(value):

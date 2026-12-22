@@ -34,6 +34,7 @@ _MONITORS = "tests/canary/test_canaries.py::test_monitor_canaries_reach_only_the
 _MATCHES = "tests/canary/test_canaries.py::test_monitor_matches_carry_no_canary"  # M4a.2
 _WEBHOOKS = "tests/canary/test_canaries.py::test_webhook_deliveries_and_the_ping_carry_no_canary"  # M4a.4
 _MCP = "tests/canary/test_canaries.py::test_mcp_tools_carry_no_canary"  # M4a.5
+_CONSOLE = "tests/canary/test_canaries.py::test_console_sign_in_carries_no_canary"  # M4b.1
 _ADMIN = "tests/canary/test_canaries.py::test_es_admin_writes_no_canary"
 _EXTRACT = "tests/canary/test_canaries.py::test_the_extract_service_and_its_child_log_no_canary"
 _API_PROCESS = (
@@ -73,6 +74,15 @@ CASES: Mapping[str, str] = {
     # The webhook events (M4a.4): a delivery and a ping to the loopback receiver, with the canaries planted.
     "webhook:monitor.matches": _WEBHOOKS,
     "webhook:monitor.ping": _WEBHOOKS,
+    # The console's routes (M4b.1): sign-in, the callback, sign-up and the stylesheet, each driven with the canaries
+    # (GitHub's two are GET only: HEAD would run their side effects).
+    "route:GET /signin": _CONSOLE,
+    "route:HEAD /signin": _CONSOLE,
+    "route:GET /auth/github/start": _CONSOLE,
+    "route:GET /auth/github/callback": _CONSOLE,
+    "route:POST /signup/accept": _CONSOLE,
+    "route:GET /static/console.css": _CONSOLE,
+    "route:HEAD /static/console.css": _CONSOLE,
     # Log sinks: the records the worker writes are captured in process by the matrix (the pipeline and the worker's
     # job code); the extract service and its sandboxed child run for real over the canary records, faults included,
     # in their own case; the api process's own handlers (configure_logging and uvicorn's error log) are run as

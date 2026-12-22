@@ -25,6 +25,8 @@ from es.shell.limits import (
     API_RATE,
     KEY_MINT,
     LIMIT_CLASSES,
+    SIGNUP_GLOBAL,
+    SIGNUP_IP,
     account_subject,
     api_rate_limit,
     gcra,
@@ -199,7 +201,8 @@ def test_key_mint_allows_5_creations_then_refuses_and_a_refused_creation_is_not_
     assert owner(db, "SELECT count(*) FROM api_keys WHERE account_id = %s", [account]) == [(5,)]
     rows = owner(db, "SELECT subject, limit_class FROM rate_limits")
     assert rows == [(account_subject(IP_KEY, account), KEY_MINT.number)]
-    assert set(LIMIT_CLASSES) == {"api_rate", "key_mint"} and (API_RATE.number, KEY_MINT.number) == (1, 2)
+    assert set(LIMIT_CLASSES) == {"api_rate", "key_mint", "signup_ip", "signup_global"}  # sign-up's two: M4b.1
+    assert (API_RATE.number, KEY_MINT.number, SIGNUP_IP.number, SIGNUP_GLOBAL.number) == (1, 2, 3, 4)
 
 
 # ---- purge_limits ---------------------------------------------------------------------------------------------------
@@ -209,6 +212,9 @@ def test_purge_limits_deletes_rows_idle_23_hours_as_the_worker(db: Database) -> 
     owner(db, "INSERT INTO rate_limits (subject, limit_class, tat) VALUES "
               "('\\x01', 1, now() - interval '24 hours'), ('\\x02', 1, now() - interval '22 hours'), "
               "('\\x03', 2, now() + interval '1 hour')")  # fmt: skip
+    owner(db, "INSERT INTO banned_identities (github_id_hash, reason, banned_at, expires_at) VALUES "
+              "('\\x0a', 'deletion_cooldown', now() - interval '2 days', now() - interval '1 day'), "
+              "('\\x0b', 'abuse', now() - interval '1 day', now() + interval '1 day')")  # fmt: skip
     kind = REGISTRY.get("purge_limits")
     assert kind is not None and kind.slot == "maintenance" and kind.handler is purge_limits
     assert kind.schedule is not None and kind.schedule.every == timedelta(hours=1)
@@ -221,6 +227,7 @@ def test_purge_limits_deletes_rows_idle_23_hours_as_the_worker(db: Database) -> 
 
     asyncio.run(body())
     assert sorted(bytes(r[0]) for r in owner(db, "SELECT subject FROM rate_limits")) == [b"\x02", b"\x03"]
+    assert [bytes(r[0]) for r in owner(db, "SELECT github_id_hash FROM banned_identities")] == [b"\x0b"]  # expired go
     assert owner(db, "SELECT state::text FROM jobs WHERE kind = 'purge_limits'") == [("succeeded",)]
 
 
