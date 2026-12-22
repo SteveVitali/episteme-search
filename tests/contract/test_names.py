@@ -122,13 +122,20 @@ def test_a_registry_entry_on_an_episteme_only_path_or_tool_fails() -> None:
     assert "MCP tools: ask reuses Episteme's ask (§1.15)" in name_violations(names)
 
 
+# §1.12.5 and the shared-names table ("on webhooks"): the headers of an outbound delivery, which the OpenAPI document
+# of the REST surface does not hold (M4a.4 writes them).
+WEBHOOK_HEADERS = frozenset({"Episteme-Signature", "Episteme-Event", "Episteme-Delivery-Id"})
+
+
 def test_the_code_s_episteme_headers_are_all_documented() -> None:
-    """The headers the code writes are the ones the document declares: none is emitted undocumented."""
+    """The headers the code writes are the ones the document declares, or §1.12.5's three on a webhook delivery:
+    none is emitted undocumented."""
     doc = create_app().openapi()
     documented = set(doc["components"]["headers"]) | {
         p["name"] for p in doc["components"]["parameters"].values() if p["in"] == "header"
     }
-    assert code_headers() and code_headers() <= documented
+    assert code_headers() and code_headers() <= documented | WEBHOOK_HEADERS
+    assert not WEBHOOK_HEADERS & documented  # never a REST response's header
 
 
 def test_shared_names_pass() -> None:

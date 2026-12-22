@@ -231,6 +231,10 @@ def test_local_db_superuser_is_the_owner_and_each_service_connects_as_its_role()
     assert [s["source"] for s in services["api"]["secrets"]] == [
         "es-app-keys.ip_key", "es-app-keys.webhook_master", "es-app-keys.cursor_key"
     ]  # fmt: skip
+    assert [s["source"] for s in services["worker"]["secrets"]] == [
+        "es-app-keys.webhook_master",
+        "es-app-keys.cursor_key",
+    ]  # fmt: skip  (M4a.4: the slots sign and build resume_after; ADR-064)
 
 
 def test_local_builds_from_this_tree_and_proxy_matches_prod() -> None:

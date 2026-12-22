@@ -75,6 +75,9 @@ services:
     command: ["python", "-m", "es.worker"]
     environment:
       ES_DATABASE_URL: postgresql://es_worker@db:5432/es
+    secrets:
+      - es-app-keys.webhook_master  # Part 07 §7.5, M4a.4: signs the deliveries
+      - es-app-keys.cursor_key  # Part 07 §7.5, M4a.4: seals a delivery's resume_after (ADR-064)
     depends_on:
       migrate:
         condition: service_completed_successfully

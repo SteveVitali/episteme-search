@@ -21,6 +21,9 @@ row (actor ``es-admin``) in the transaction that makes it, with ``--reason`` whe
   standard output, an unset one as ``unset``.
 - ``outlet flag <domain> <crawl_blocked|blurb_off|summary_disabled> <on|off> --reason <text>``: Part 02 §2.4; sets or
   clears one flag under the rights lock and re-resolves the outlet's documents (``es.registry.flags``).
+- ``webhook master-replaced --reason <text>``: Part 07 §7.5's master-leak procedure (M4a.4; RB-6 cites it), run once
+  the new webhook master is installed (its file must be there): every webhook monitor becomes ``suspended``,
+  ``secret_reset_required``, ``prev_secret_valid_until`` null, open deliveries cancelled; each owner calls EP-14.
 - ``window set <days> --reason <text>``: Part 03 §3.5.3 (M1.7a): the searchable window, 30 to 90 days, through the
   audited write (``es.ops.policy.set_window``), which refreshes ``outlet_window_stats`` in the same transaction. A
   shorter window hides older documents at once, and the daily ``retention`` deletes them: not undone by lengthening.
@@ -51,6 +54,8 @@ from es.config.settings import Settings, SettingsError
 from es.db.audit import write_audit
 from es.ids import IdPrefix, InvalidIdError, format_id, parse_id
 from es.ingest.admission import window_bounds
+from es.monitors import lifecycle
+from es.monitors.secrets import load_master
 from es.ops.policy import POLICY_KEYS, PolicyError, parse_value, set_policy, set_window, show_policy
 from es.registry.flags import OUTLET_FLAGS, FlagError, set_outlet_flag
 from es.shell.keys import ALL_SCOPES, EXPIRY_DAYS, MintedKey, MintError, mint_key
@@ -243,6 +248,24 @@ async def job_cancel(conn: AsyncConn, job_id: int, *, reason: str) -> None:
         )
 
 
+_WEBHOOK_LOCKS = "SELECT FROM monitors WHERE channel = 'webhook' ORDER BY monitor_id FOR NO KEY UPDATE"
+
+
+async def webhook_master_replaced(conn: AsyncConn, *, reason: str) -> int:
+    """§7.5's master-leak procedure (RB-6, Part 09 §9.13; REQ-C5-10; ADR-064), run once the new master is installed:
+    every webhook monitor becomes ``suspended``, ``secret_reset_required``, with ``prev_secret_valid_until`` null and
+    its open deliveries ``cancelled`` (M4a.1's ``master_replaced``), and one audit row records the count. Each owner
+    then calls EP-14. Running it again finds the monitors already reset and changes nothing but their frozen time."""
+    async with conn.transaction():
+        await conn.execute(_WEBHOOK_LOCKS)  # monitor_id order, the outbox's order (ADR-064)
+        moved = await lifecycle.master_replaced(conn)
+        await write_audit(
+            conn, actor=ACTOR, action="webhook_master_replaced", object_kind="monitors", object_id="webhook",
+            new={"status_reason": lifecycle.SECRET_RESET, "monitors": moved, "reason": reason},
+        )  # fmt: skip
+    return moved
+
+
 async def account_create(
     conn: AsyncConn, *, github_id: int, login: str, plan: str = "free", quotas: Quotas | None = None
 ) -> UUID:
@@ -363,6 +386,8 @@ def _parser() -> argparse.ArgumentParser:
     flag.add_argument("flag", choices=OUTLET_FLAGS)
     flag.add_argument("state", choices=("on", "off"))
     flag.add_argument("--reason", required=True)
+    webhook = groups.add_parser("webhook").add_subparsers(dest="command", required=True).add_parser("master-replaced")
+    webhook.add_argument("--reason", required=True)
     return parser
 
 
@@ -411,6 +436,18 @@ async def _cancel_or_skip(conn: AsyncConn, args: argparse.Namespace) -> str:
     return f"{args.path} skipped"
 
 
+async def _webhook(conn: AsyncConn, args: argparse.Namespace, files: SecretFiles | None) -> str:
+    if files is None:
+        raise AdminError("webhook master-replaced reads es-app-keys.webhook_master; no secret files were given")
+    load_master(files)  # the new master is installed: its file is there (its value is not used here)
+    moved = await webhook_master_replaced(conn, reason=args.reason)
+    return f"webhook master replaced: {moved} webhook monitors now need EP-14 (secret_reset_required)"
+
+
+_BY_GROUP = {"policy": _policy, "outlet": _outlet_flag, "window": _window, "job": _cancel_or_skip,
+             "ingest-file": _cancel_or_skip}  # fmt: skip
+
+
 async def _run(args: argparse.Namespace, conninfo: str, files: SecretFiles | None = None) -> str:
     async with await psycopg.AsyncConnection.connect(conninfo, application_name="es-admin") as conn:
         if args.group == "account":
@@ -425,10 +462,10 @@ async def _run(args: argparse.Namespace, conninfo: str, files: SecretFiles | Non
             )  # fmt: skip
             print(minted.key, flush=True)  # the secret, once, alone on standard output (§8.3)
             return f"key {minted.display_prefix} ({format_id(IdPrefix.KEY, minted.key_id)}) created"
-        if args.group in ("policy", "outlet", "window"):
-            return await {"policy": _policy, "outlet": _outlet_flag, "window": _window}[args.group](conn, args)
-        if args.group in ("job", "ingest-file"):
-            return await _cancel_or_skip(conn, args)
+        if args.group in _BY_GROUP:
+            return await _BY_GROUP[args.group](conn, args)
+        if args.group == "webhook":
+            return await _webhook(conn, args, files)
         if args.file:
             await backfill_file(conn, args.file, reason=args.reason)
             return f"{args.file} queued again"

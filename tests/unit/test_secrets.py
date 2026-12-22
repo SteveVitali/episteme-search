@@ -90,6 +90,22 @@ def test_the_api_entry_refuses_to_start_without_its_secret(tmp_path: Path) -> No
     assert "SecretMissingError" in proc.stderr and IP_KEY in proc.stderr
 
 
+def test_the_worker_refuses_to_start_without_the_master_or_cursor_key_outside_test_mode(tmp_path: Path) -> None:
+    """M4a.4 (§9.8; ADR-064): the slots sign with the master and seal ``resume_after`` with ``cursor_key``; the
+    worker's entry point names the missing file and exits 2 before the loop starts."""
+    from es.worker.__main__ import deliveries
+
+    for mode in ("production", "drill"):
+        with pytest.raises(SecretMissingError, match=MASTER_FILE):
+            deliveries(SecretFiles(mode, tmp_path))
+    (tmp_path / MASTER_FILE).write_bytes(b"m" * 32)
+    with pytest.raises(SecretMissingError, match=CURSOR_KEY_FILE):
+        deliveries(SecretFiles("production", tmp_path))
+    (tmp_path / CURSOR_KEY_FILE).write_bytes(b"c" * 32)
+    assert callable(deliveries(SecretFiles("production", tmp_path)))
+    assert callable(deliveries(SecretFiles("test", tmp_path / "absent")))  # test mode: the fixed test values
+
+
 def test_the_start_command_refuses_before_uvicorn_forks_its_workers(tmp_path: Path) -> None:
     """``python -m es.api`` as Compose runs it, production mode, an empty secret directory: the process exits at once
     with the secret named. Found only inside uvicorn's workers, the error would be restarted forever instead."""
@@ -161,6 +177,7 @@ def test_the_path_table_is_section_9_8s() -> None:
     assert all("extract" not in f.consumers for f in SECRET_FILES.values())
     assert SECRET_FILES["es-voyage"].consumers == ("api", "worker")
     assert SECRET_FILES["es-app-keys.webhook_master"].consumers == ("api", "worker")
+    assert SECRET_FILES["es-app-keys.cursor_key"].consumers == ("api", "worker")  # ADR-064: resume_after in deliveries
     assert SECRET_FILES["es-anthropic"].consumers == ("api",)  # the worker holds no Anthropic key
 
 

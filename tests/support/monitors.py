@@ -16,7 +16,7 @@ from es.api.app import create_app
 from es.clock import FakeClock
 from es.config.quotas import Quotas
 from es.monitors.guarded import GuardedClient
-from es.monitors.ports import MonitorPorts, PingRequest, PingResult, UrlGuard
+from es.monitors.ports import MonitorPorts, PingPort, PingRequest, PingResult, UrlGuard
 from es.monitors.secrets import rederiver
 from es.shell.idempotency import IdempotencyStore
 from es.shell.keys import PgKeyStore
@@ -116,7 +116,7 @@ class MonitorWorld:
     key: str
     embed: FakeVoyage
     guard: Any  # a ScriptedGuard, or the guarded client
-    ping: ScriptedPing
+    ping: Any  # a ScriptedPing, or production's SignedPing (M4a.4)
 
     def call(self, method: str, path: str, *, key: str | None = None, **kwargs: Any) -> Any:
         from tests.support.api import client
@@ -132,14 +132,15 @@ class MonitorWorld:
 
 
 def monitor_world(db: Database, *, github_id: int = 4401, quotas: Quotas | None = None, master: bytes = TEST_MASTER,
-                  embed: FakeVoyage | None = None, guard: UrlGuard | None = None) -> MonitorWorld:  # fmt: skip
+                  embed: FakeVoyage | None = None, guard: UrlGuard | None = None,
+                  ping: PingPort | None = None) -> MonitorWorld:  # fmt: skip
     """The production registry over ``db`` as ``production_app`` wires it (keys, step 9, step 10 with the secret's
-    re-derivation, steps 11 and 13), the search services on FakeVoyage, a scripted ping port, and a scripted guard
-    unless ``guard`` is given."""
+    re-derivation, steps 11 and 13), the search services on FakeVoyage, and a scripted guard and ping port unless
+    ``guard`` and ``ping`` are given."""
     account, [key] = make_keys(db, github_id)
     conns = DsnConnections(as_api(db.dsn))
     pool = cast(Any, conns)
-    fake, guard, ping = embed or FakeVoyage(), guard or ScriptedGuard(), ScriptedPing()
+    fake, guard, ping = embed or FakeVoyage(), guard or ScriptedGuard(), ping or ScriptedPing()
     services = replace(search_services(db.dsn, embed=fake), monitors=MonitorPorts(master, guard, ping, TEST_CURSOR_KEY))
     app = create_app(
         clock=FakeClock(db_now(db)), keys=PgKeyStore(pool), ip_key=IP_KEY, revoker=PgRevoker(pool),

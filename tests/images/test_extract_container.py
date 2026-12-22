@@ -106,6 +106,9 @@ def project(app_image: str) -> Iterator[None]:
     if app_image != COMPOSE_IMAGE:  # the images workflow builds es-app:ci; compose.yaml runs es-app:local
         subprocess.run(["docker", "tag", app_image, COMPOSE_IMAGE], check=True, timeout=60)
     compose("down", "--volumes", "--remove-orphans", check=False)
+    # From M4a.4 the worker mounts the webhook master and cursor_key (compose.yaml); compose refuses a missing bind
+    # source, so the git-ignored local stand-ins are made as `make up` makes them (ADR-013, ADR-064).
+    subprocess.run(["make", "local-secrets"], cwd=REPO_ROOT, check=True, timeout=60)
     try:
         yield
     finally:

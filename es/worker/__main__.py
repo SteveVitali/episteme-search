@@ -1,9 +1,10 @@
 """``python -m es.worker``: the one worker process (spec Part 03 §3.8; the command both Compose files name).
 
 It reads ``ES_DATABASE_URL`` (``es.config.Settings``), refuses an Episteme source enabled without its prerequisites
-(``es.config.sources``, §11.12), runs the resident loops with the production kind registry, and
-stops cleanly on SIGTERM or SIGINT: running jobs are cancelled, and their leases lapse to the reaper of whichever
-worker runs next.
+(``es.config.sources``, §11.12) and refuses to start without its secret files (the webhook master and ``cursor_key``,
+Part 09 §9.8; M4a.4), runs the resident loops with the production kind registry and the delivery slots (§7.5, through
+§7.6's guarded client), and stops cleanly on SIGTERM or SIGINT: running jobs and attempts are cancelled, and their
+leases lapse to the reaper of whichever worker runs next.
 """
 
 from __future__ import annotations
@@ -12,11 +13,31 @@ import asyncio
 import logging
 import signal
 import sys
+from typing import Any
 
+from psycopg_pool import AsyncConnectionPool
+
+from es.config.secrets import SecretFiles, SecretMissingError
 from es.config.settings import Settings, SettingsError
 from es.config.sources import SourcesConfigError, check_sources, load_sources
+from es.monitors.cursor import load_cursor_key
+from es.monitors.deliveries import DeliveryRunner
+from es.monitors.guarded import GuardedClient
+from es.monitors.secrets import load_master
 from es.shell.redaction import configure_logging
-from es.worker.worker import Worker
+from es.worker.worker import DeliveriesFactory, Worker
+
+
+def deliveries(files: SecretFiles) -> DeliveriesFactory:
+    """The delivery slots over the worker's pool, with the worker's one guarded client (§7.6, I-16) and the two files
+    it refuses to start without (§9.8): the webhook master, which signs, and ``cursor_key``, which seals a delivery's
+    ``resume_after``."""
+    master, cursor_key, client = load_master(files), load_cursor_key(files), GuardedClient()
+
+    def build(pool: AsyncConnectionPool[Any]) -> DeliveryRunner:
+        return DeliveryRunner(pool.connection, master, cursor_key, client)
+
+    return build
 
 
 async def _serve(worker: Worker) -> None:
@@ -31,10 +52,11 @@ def main() -> int:
     try:
         settings = Settings.from_env()
         check_sources(load_sources())  # §11.12: adapter 2 is refused until E-2 and E-5 exist
-    except (SettingsError, SourcesConfigError) as exc:
+        slots = deliveries(SecretFiles.from_settings(settings))
+    except (SettingsError, SourcesConfigError, SecretMissingError) as exc:
         print(f"worker: {exc}", file=sys.stderr)
         return 2
-    asyncio.run(_serve(Worker(settings.database_url)))
+    asyncio.run(_serve(Worker(settings.database_url, deliveries=slots)))
     return 0
 
 

@@ -6,9 +6,10 @@ REQ-C5-14; I-16; ADR-061, ADR-063).
   ``invalid-request`` on ``webhook_url``. It is §7.6's guarded client (``es.monitors.guarded``): the static rules,
   then the one resolution, whose refusal is ``ssrf_refused``.
 - **The ping** is the signed ``monitor.ping`` that re-activates a ``webhook_failing`` monitor (§7.4). The API calls it
-  through ``PingPort`` before the transaction, with no row lock held. M4a.4 supplies the real port (the guarded client,
-  the signature header, the 10 s limit). Until then ``NoPing`` answers 503 ``service-unavailable``: nothing is ever
-  sent to a stored URL by this ticket's code, and no monitor can be ``webhook_failing`` before M4a.4's deliveries.
+  through ``PingPort`` before the transaction, with no row lock held. The api wires M4a.4's ``SignedPing``
+  (``es.monitors.ping``: the guarded client, the signature header, the 10 s limit). ``NoPing`` remains the default of
+  an application built without it (test worlds that never re-activate): it answers 503 ``service-unavailable`` and
+  sends nothing.
 """
 
 from __future__ import annotations
@@ -32,13 +33,15 @@ class UrlGuard(Protocol):
 @dataclass(frozen=True)
 class PingRequest:
     """What the ping needs: the monitor, the URL to send to, the current secret's version (the port derives and signs),
-    and ``resume_seq``, the newest ``last_match_seq`` among the monitor's ``succeeded`` deliveries or ``None``, which
-    the port encodes as EP-13's cursor (§7.7) for ``resume_after``."""
+    ``resume_seq``, the newest ``last_match_seq`` among the monitor's ``succeeded`` deliveries or ``None``, which the
+    port encodes as EP-13's cursor (§7.7) for ``resume_after``, and the fresh ``delivery_id`` (M4a.4; the database's
+    ``uuidv7()``)."""
 
     monitor_id: UUID
     webhook_url: str
     secret_version: int
     resume_seq: int | None
+    delivery_id: UUID
 
 
 @dataclass(frozen=True)
@@ -52,7 +55,8 @@ class PingPort(Protocol):
 
 
 class NoPing:
-    """The port until M4a.4 wires the real ping: re-activation is briefly unavailable, and nothing is sent."""
+    """The port of an application built without the ping (M4a.4 wires ``SignedPing`` in the api): re-activation is
+    unavailable, and nothing is sent."""
 
     async def ping(self, request: PingRequest) -> PingResult:
         raise ProblemError("service-unavailable", "Re-activation is not available yet.", retry_after=60)

@@ -1,8 +1,9 @@
 """The one loader of ``config/brand.toml``: the deployment's public names.
 
 The public base URL (§1.2.1), the registrable domain of §7.6's host rule, the API title and description, and the
-problem-type base (Appendix D.2). The host and the problem-type base are reserved strings of the spec's Appendix D.2,
-so a change to them is a spec amendment, not a configuration tweak; the title and description are recorded by the
+problem-type base (Appendix D.2); derived from them, EP-16's ``versions_url`` and WH-1's ``webhook_user_agent``. The
+host and the problem-type base are reserved strings of the spec's Appendix D.2, so a change to them is a spec
+amendment, not a configuration tweak; the title and description are recorded by the
 dated OpenAPI snapshot under ``docs/api/``. The loader refuses a missing or unknown key, a URL that is not
 ``https://``, and a problem base without its trailing slash, rather than fall back to a default. Later public names
 (the MCP allowed hosts, the OAuth callback, the CORS origin, the webhook ``User-Agent``) are added here as keys,
@@ -60,6 +61,12 @@ class Brand:
     @property
     def versions_url(self) -> str:
         return self.public_base_url + "/v1/versions"
+
+    @property
+    def webhook_user_agent(self) -> str:
+        """WH-1's ``User-Agent`` (Part 01 §1.12.5): the product token and the receiver documentation's URL, derived
+        from the base URL (M4a.4)."""
+        return f"episteme-search-webhooks/1 (+{self.public_base_url}/docs/webhooks)"
 
 
 def parse_brand(data: dict[str, Any]) -> Brand:

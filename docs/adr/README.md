@@ -69,3 +69,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-061](ADR-061-m4a-1-monitor-rule-lifecycle-secrets-and-seams.md) | M4a.1: the monitor rule, lifecycle, daily cap, secrets and the guard and ping seams | M4a.1 | Accepted |
 | [ADR-062](ADR-062-m4a-2-sweep-cursor-metrics-theta-and-after-sweep-seam.md) | M4a.2: the sweep, the EP-13 cursor, the monitor metrics, the θ command and the after-sweep seam | M4a.2 | Accepted |
 | [ADR-063](ADR-063-m4a-3-ssrf-guarded-client-and-loopback-seam.md) | M4a.3: the SSRF-guarded client, its call shape, the fakes and the loopback test seam | M4a.3 | Accepted |
+| [ADR-064](ADR-064-m4a-4-deliveries-slot-loop-master-leak-and-ping.md) | M4a.4: the delivery slots and their cadence, the master-leak entry point, the ping and the receiver fake | M4a.4 | Accepted |

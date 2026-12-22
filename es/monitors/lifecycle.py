@@ -28,13 +28,17 @@ from uuid import UUID
 import psycopg
 
 from es.api.problems import InvalidParam, ProblemError, invalid_request
+from es.monitors import metrics
 
 __all__ = [
+    "ACCOUNT_SUSPENDED",
     "API_FIELDS",
     "CLOCK",
     "EVALUATED",
     "NEWEST_MATCH",
+    "SECRET_RESET",
     "STATES",
+    "WEBHOOK_FAILING",
     "Plan",
     "Row",
     "State",
@@ -126,9 +130,12 @@ WHERE m.account_id = %s AND m.status = 'suspended' AND m.status_reason = '{WEBHO
 
 async def cancel_open(conn: AsyncConn, monitor_ids: list[UUID], states: tuple[str, ...] = _OPEN) -> None:
     """Open deliveries (``pending`` and ``delivering``) become ``cancelled``; an attempt in flight then finishes and its
-    outcome update, guarded by ``delivering``, touches no row."""
+    outcome update, guarded by ``delivering``, touches no row. Each row counts in §7.8's ``cancelled`` (M4a.4) when the
+    statement runs, in the process that runs it (ADR-064)."""
     if monitor_ids:
-        await conn.execute(_CANCEL, [monitor_ids, list(states)])
+        cancelled = (await conn.execute(_CANCEL, [monitor_ids, list(states)])).rowcount
+        for _ in range(max(cancelled, 0)):
+            metrics.delivery_outcome("cancelled")
 
 
 # ---- transition functions for M4a.4 and M4b.4 ---------------------------------------------------------------

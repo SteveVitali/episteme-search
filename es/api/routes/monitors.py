@@ -42,7 +42,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from es.api.cursors import InvalidCursorError, KeysetCursor, invalid_cursor, params_hash, same_hash
 from es.api.envelope import Connection, Edge, EnvelopeKind, Notices, PageInfo, SingleEnvelope
 from es.api.problems import InvalidParam, ProblemError, invalid_request, not_found
-from es.api.projection import DocumentCard, load_cards, read_display_policy
+from es.api.projection import load_cards, read_display_policy
 from es.api.registry import EndpointClass, EndpointEntry, Metering, Quota, Scope
 from es.api.routes.search import MAX_SOURCES, SourceValue, account_of, caller_of, freshness, resolve_sources
 from es.api.services import ApiServices, services, unavailable
@@ -56,6 +56,7 @@ from es.monitors.cursor import MatchCursor
 from es.monitors.embedding import IN_ACTIVE_SPACE, active_theta, embed_monitor_query
 from es.monitors.ports import MonitorPorts, PingRequest
 from es.monitors.secrets import secret_for, secret_prefix
+from es.monitors.webhook import MonitorMatch  # §1.9.1's item, shared with WH-1's body (M4a.4)
 from es.search.pipeline import snapshot
 from es.search.query_embedding import RetrievalUnavailableError
 from es.shell.admission import AdmissionContext
@@ -182,17 +183,6 @@ def _absent(value: object) -> bool:
 
 class MonitorPatched(Monitor):
     webhook_secret: str | None = Field(default=None, exclude_if=_absent, json_schema_extra=NEVER)  # channel → webhook
-
-
-class MonitorMatch(_Wire):
-    """§1.9.1 ``MonitorMatch``."""
-
-    match_id: str = Field(json_schema_extra=NEVER)
-    monitor_id: str = Field(json_schema_extra=NEVER)
-    matched_at: ServiceTime = Field(json_schema_extra=NEVER)
-    score: float | None = Field(json_schema_extra=NEVER)  # cosine, or null when no vector took part
-    match_basis: Literal["lexical", "semantic", "both"] = Field(json_schema_extra=NEVER)
-    document: DocumentCard = Field(json_schema_extra=NEVER)
 
 
 class MatchConnection(Connection[MonitorMatch]):
@@ -475,7 +465,9 @@ async def delete_monitor(ctx: AdmissionContext) -> None:
 
 _LOCK = """SELECT m.monitor_id, m.status::text, m.status_reason, m.channel::text, m.webhook_url, m.secret_version
 FROM monitors m WHERE m.monitor_id = %s AND m.account_id = %s"""
-_RESUME_SEQ = "SELECT max(last_match_seq) FROM webhook_deliveries WHERE monitor_id = %s AND state = 'succeeded'"
+# The ping's resume point (§7.4: the newest last_match_seq among succeeded deliveries) and its fresh delivery_id.
+_PING_INPUTS = """SELECT uuidv7(),
+  (SELECT max(last_match_seq) FROM webhook_deliveries WHERE monitor_id = %s AND state = 'succeeded')"""
 _NOT_NULL = ("name", "query", "channel", "status")
 _PLANS = 2  # a state changed under the plan: plan once more, then 503
 
@@ -489,8 +481,11 @@ async def _row(conn: psycopg.AsyncConnection[Any], monitor_id: UUID, account: UU
 
 async def _ping(conn: psycopg.AsyncConnection[Any], ports: MonitorPorts, row: lifecycle.Row, url: str) -> None:
     """The re-activation ping, before the transaction: anything but a 2xx is 400 on ``webhook_url``."""
-    seq = (await (await conn.execute(_RESUME_SEQ, [row.monitor_id])).fetchone() or (None,))[0]
-    result = await ports.ping.ping(PingRequest(row.monitor_id, url, row.secret_version or 1, seq))
+    found = await (await conn.execute(_PING_INPUTS, [row.monitor_id])).fetchone()
+    if found is None:  # pragma: no cover - a SELECT without FROM has its one row
+        raise unavailable()
+    delivery_id, seq = found
+    result = await ports.ping.ping(PingRequest(row.monitor_id, url, row.secret_version or 1, seq, delivery_id))
     if not result.ok:
         raise _bad("webhook_url", result.code or "ping_failed", "The webhook did not answer the ping with a 2xx.")
 
