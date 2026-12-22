@@ -173,3 +173,8 @@ secrets, `es-legal` among them since ADR-070).
 See `docs/build/pr/M4c.1.md` (the PR body): summary, the AC → evidence table, the review and the deviations.
 
 ## CI
+
+`ci: pass #61@3ea5805 (test 51191893778; images 51191893812)`
+
+Validation at close: `check-build-memory.sh . --staged` no violations; `check-build-memory.sh .` one violation, the
+untracked `docs/build/LEDGER.md.drive-lock` directory the driving loop holds as its lock (not a record of this run).

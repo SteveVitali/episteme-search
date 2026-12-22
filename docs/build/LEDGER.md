@@ -17,8 +17,8 @@
 
 ```
 projectStatus:   IN_PROGRESS              # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M4c.1              # docs/tickets/58_M4c.1__infrastructure-as-code-eval-bucket.md; HUMAN-H8 items 1–2 confirmed (GATE DECISIONS 2026-12-22T22:13:24Z), boxes the operator's; HUMAN-H13 and H14 (dates, publish) owed before GATE-G3
-lastCompleted:   M4b.4               # done 2026-12-22 (PR #60, pass #60@05566dd); ADR-070; D-M4b.4-1 to -5 opened
+nextTicket:      M4c.2              # docs/tickets/59_M4c.2__budget-capper.md; HUMAN-H8 boxes stay the operator's; HUMAN-H13 and H14 (dates, publish) owed before GATE-G3
+lastCompleted:   M4c.1               # done 2026-12-22 (PR #61, pass #61@3ea5805); ADR-071; D-M4c.1-1 opened, D-M4b.2-1 closed
 blockedOn:                          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
 returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H6, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13, HUMAN-H14, HUMAN-H8  # comma-separated ticket ids only
@@ -29,13 +29,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m4b.4-legal-pages-notices-operator-commands
+chainTip:        build/m4c.1-infrastructure-as-code-eval-bucket
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-22T22:13:44Z
+updatedAt:       2026-12-22T23:15:43Z
 ```
 
 ## OPEN FINDINGS
@@ -491,3 +491,4 @@ updatedAt:       2026-12-22T22:13:44Z
 - 2026-12-22T22:01:37Z — HUMAN-H14 items 1–3 answered (GATE DECISIONS 2026-12-22T22:01:15Z): the three legal texts approved as written (terms f09908045d52, acceptable-use 5e6ff537cd72, privacy 586a3db450a5 (sha256 of `legal/<doc>/2026-12-22.md` at the chain tip)); item 4, the rename, the publish (D-M4b.4-2) and the boxes stay owed; H14 stays on `returnPass`; readout Status stays PENDING; next → HUMAN-H8 · harness: claude-code/claude-opus-5-5/orchestrator
 - 2026-12-22T22:03:49Z — HUMAN-H8 pause (gate pending) — no branch · no PR · base: chain tip build/m4b.4-legal-pages-notices-operator-commands @ 4334e0f (PR #60 merged to `main` at 2026-12-22T20:50:49Z; this docs-only pause commit lands with the next chain PR) · operator act pending: GATE DECISIONS, RETURN PASS and DEFERRALS hold no H8 words or row, and the marker's two boxes are unticked; H20's record (GATE DECISIONS 2026-12-07T08:10:34Z) shows `episteme-search-prod` billing-linked to an account it does not name as Episteme's, and no budget rights. The readout `docs/build/readouts/HUMAN-H8.md` is written with Status PENDING and an agent-drafted block (sha256 0a53fe6ea818) giving both items, the read-only `gcloud billing` checks the operator may run, and the question at this boundary: confirm now, go on to M4c.1 with H8 open (the first deferral; M4c.1 opens the D-row) or hold. It proposes no answer, no `gcloud` call was made, and no tick, answer or signature was entered for the operator · **Verify:** ci-boundary M4b.4: pass #60@22b124a (eval-replay 51163551811; test 51163551647; extraction-gate 51163551563; images 51163551572); check-build-memory: see the digest · **Deferrals:** none opened or closed (DEFERRALS read) · **Deviations:** none · chainTip and next unchanged (HUMAN-H8, awaits the operator) · returnPass + HUMAN-H8 · layer: n-a · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-22T22:13:44Z — HUMAN-H8 answered (GATE DECISIONS 2026-12-22T22:13:24Z): both items provided: yes (Episteme's billing account; the operator holds the budget and project roles); the two boxes stay the operator's, so H8 stays on `returnPass` for the ticks; next → M4c.1 · harness: claude-code/claude-opus-5-5/orchestrator
+- 2026-12-22T23:15:43Z — M4c.1 done — build/m4c.1-infrastructure-as-code-eval-bucket · PR #61 · base chain tip 9097030 (PR #60 merged to `main` as 275c6c4) · Part 09 §9.1, §9.4, §9.8 to §9.11, Part 10 §10.5, §10.6: the GCP footprint as one Pulumi (Python) program in `ops/infra/` (project, 18 APIs, es-vpc, address, es-vm and disks, three firewall rules, four keyless identities with conditional grants, Workload Identity Federation by claim value, the `es` repository and its cleanup policy, `es-data-4h` snapshots and the recycle bin, backup, control and evaluation buckets, six empty secrets, the $64 budget), proved by an 82-resource mock suite in `test`; `ops/vm/` layout with the daily predeploy sweep, the post-provision check, the Ops Agent file and the digest rule · **Verify:** 12 AC met (engineered); lint, mypy, ruff clean; `make pytest` 5,327 passed + 2 skipped; serial leg 22 (one known poller flake, passed alone); `make contract` 455; `make canary` 16; fresh-context review: blocker and findings fixed with tests (ADR-071); nine mutations killed · **Deferrals:** opened D-M4c.1-1 (H, es.clock host install, M4c.3a/M4c.4b); closed D-M4b.2-1 (14-day backup lifecycle) · **Deviations:** size about 2,264 changed lines vs 1,400 (not split); six secrets (es-legal added by M4b.4); no `pulumi preview` or `gcloud` call (HUMAN-H18) · chainTip → build/m4c.1-infrastructure-as-code-eval-bucket · next → M4c.2 · ci: pass #61@3ea5805 (test 51191893778; images 51191893812) · layer: engineered · harness: claude-code/claude-opus-5-5/headless
