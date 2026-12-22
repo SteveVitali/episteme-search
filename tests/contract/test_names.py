@@ -115,7 +115,7 @@ def test_a_registry_entry_on_an_episteme_only_path_or_tool_fails() -> None:
     tool."""
     _, create, _read = fixture_entries()
     on_watchlists = replace(create, path="/v1/watchlists")
-    names = names_here((*REGISTRY, on_watchlists), MCP_TOOLS)
+    names = names_here((*(e for e in REGISTRY if e.endpoint_id != create.endpoint_id), on_watchlists), MCP_TOOLS)
     assert "Paths: /v1/watchlists reuses Episteme's /v1/watchlists… (§1.15)" in name_violations(names)
     tool = replace(next(e for e in REGISTRY if e.endpoint_id == 2), mcp_tool="ask")
     names = names_here((*(e for e in REGISTRY if e.endpoint_id != 2), tool), {"ask": tool.endpoint_id})

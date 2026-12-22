@@ -228,7 +228,7 @@ def test_local_db_superuser_is_the_owner_and_each_service_connects_as_its_role()
     for service, role in roles.items():
         assert services[service]["environment"]["ES_DATABASE_URL"] == f"postgresql://{role}@db:5432/es", service
     assert "ES_DATABASE_URL" not in (services["extract"].get("environment") or {})
-    assert [s["source"] for s in services["api"]["secrets"]] == ["es-app-keys.ip_key"]
+    assert [s["source"] for s in services["api"]["secrets"]] == ["es-app-keys.ip_key", "es-app-keys.webhook_master"]
 
 
 def test_local_builds_from_this_tree_and_proxy_matches_prod() -> None:

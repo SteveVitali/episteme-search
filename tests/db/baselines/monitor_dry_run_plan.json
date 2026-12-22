@@ -1,0 +1,18 @@
+{
+  "corpus": {
+    "documents": 12000,
+    "seed": 3,
+    "word_rank": 20
+  },
+  "node_types": [
+    "Aggregate",
+    "Result",
+    "Sort",
+    "Nested Loop",
+    "Nested Loop",
+    "Index Scan",
+    "Index Scan",
+    "Index Scan"
+  ],
+  "shared_buffers": 136
+}

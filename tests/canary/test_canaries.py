@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Iterable
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -27,6 +28,7 @@ from es.api.openapi import document_violations
 from es.api.registry import REGISTRY, EndpointEntry
 from es.api.routes.ask import JSON
 from es.api.sse import EVENT_STREAM
+from es.ingest.embed import seed_space_sync
 from es.obs.metrics import METRICS
 from es.ops.admin import log as admin_log
 from es.ops.admin import main as admin_main
@@ -52,9 +54,10 @@ from tests.support.database import Database
 from tests.support.extract_faults import FAULTY
 from tests.support.fixture_server import FixtureServer
 from tests.support.idempotency import MONITORS, Scripted, idem_app, make_effects_table
-from tests.support.pipeline import run
+from tests.support.monitors import FIXTURE_HOOK, monitor_world
+from tests.support.pipeline import record_opt_out, run
 from tests.support.search import search_services
-from tests.support.shell import make_keys
+from tests.support.shell import make_keys, owner
 from tests.support.sse import parsed
 from tests.support.warcgen import canary
 
@@ -65,6 +68,9 @@ KEY = f"esk_{(KEY_WORD + '0' * BODY_LENGTH)[:BODY_LENGTH]}{checksum((KEY_WORD + 
 SECRET = canary("SECRET", "ip-key-file")
 TOKEN = canary("TOKEN", "canary-request")
 WEBHOOK_SECRET = canary("SECRET", "webhook-secret")
+
+WEBHOOK_MASTER = canary("SECRET", "webhook-master")
+MONITOR_ENDPOINTS = frozenset({8, 9, 10, 11, 12, 14})  # their own case: a monitor workload (M4a.1)
 
 TEST_CLIENT_LOGGER = "httpx2"
 ASK_QUESTION = "What does the notice at the town hall say?"
@@ -217,7 +223,7 @@ def test_document_canaries_reach_only_their_allowed_stores(
     run(set_policy_values(db.dsn, POLICY_STATES[state]))
     switch = bool(POLICY_STATES[state].get("display_publisher_description"))
     shows = switch and POLICY_STATES[state].get("blurb_cap_chars", 300) > 0
-    ids, entries = run(_document_ids(db.dsn)), REGISTRY
+    ids, entries = run(_document_ids(db.dsn)), tuple(e for e in REGISTRY if e.endpoint_id not in MONITOR_ENDPOINTS)
     assert len(ids) == len(PAGES)
     search_embed, search_rerank = FakeVoyage(), FakeVoyage()  # EP-01's query embedding and rerank (M1.6b)
     services = search_services(db.dsn, embed=search_embed, rerank=search_rerank)
@@ -311,6 +317,50 @@ def test_idempotency_records_hold_no_key_token_or_secret(db: Database, caplog: p
         assert word not in logged, word
 
 
+def test_monitor_canaries_reach_only_their_allowed_stores(db: Database, caplog: pytest.LogCaptureFixture) -> None:
+    """EP-08 to EP-12 and EP-14 (M4a.1 AC7, AC8; REQ-C1-27, I-8, I-9): a monitor workload whose ``q`` holds the
+    ``QUERY`` canary, with idempotent creates and rotations, a channel change and a delete, on an application whose
+    webhook master is a ``SECRET`` canary. The query reaches only ``monitors`` and, for at most 24 hours,
+    ``idempotency_records`` (and Voyage, its embedding); every derived secret appears only in the responses that reveal
+    it (EP-08, its replay, EP-11 to webhook, EP-14); the master appears nowhere; no table or log holds either."""
+    caplog.set_level(logging.DEBUG)
+    run(record_opt_out(db.dsn))  # so the query embedding is called, and its spend recorded
+    with db.connect() as conn:
+        seed_space_sync(conn)
+    w = monitor_world(db, master=WEBHOOK_MASTER.encode())
+    body = {"name": "watch", "query": {"q": f"harbor {QUERY}"}, "channel": "webhook", "webhook_url": FIXTURE_HOOK}
+    created = w.call("POST", "/v1/monitors", json=body, headers={"Idempotency-Key": "c-1"})
+    replay = w.call("POST", "/v1/monitors", json=body, headers={"Idempotency-Key": "c-1"})
+    path = f"/v1/monitors/{created.json()['data']['monitor_id']}"
+    poll = w.call("POST", "/v1/monitors", json={**body, "channel": "poll", "webhook_url": None})
+    revealing = [created, replay,
+                 w.call("PATCH", f"/v1/monitors/{poll.json()['data']['monitor_id']}",
+                        json={"channel": "webhook", "webhook_url": FIXTURE_HOOK}),
+                 w.call("POST", f"{path}/rotate-secret", headers={"Idempotency-Key": "r-1"}),
+                 w.call("POST", f"{path}/rotate-secret", headers={"Idempotency-Key": "r-1"})]  # fmt: skip
+    quiet = [poll, w.call("GET", "/v1/monitors"), w.call("GET", path), w.call("PATCH", path, json={"name": "w2"}),
+             w.call("DELETE", f"/v1/monitors/{poll.json()['data']['monitor_id']}")]  # fmt: skip
+    assert [r.status_code for r in revealing] == [201, 201, 200, 200, 200]
+    assert [r.status_code for r in quiet] == [201, 200, 200, 200, 204]
+    secrets = {r.json()["data"]["webhook_secret"] for r in revealing}
+    assert len(secrets) == 3 and None not in secrets  # v1 (twice), the poll monitor's v1, v2 (twice)
+    for response in quiet:
+        assert not any(s in response.text for s in secrets)
+    for response in (*revealing, *quiet):
+        headers = " ".join(f"{k}: {v}" for k, v in response.headers.items())
+        assert WEBHOOK_MASTER not in response.text + headers and not any(s in headers for s in secrets)
+    assert run(_tables_holding(db.dsn, QUERY)) == {"monitors", "idempotency_records"}
+    lifetimes = owner(db, "SELECT max(expires_at - created_at) FROM idempotency_records")
+    assert lifetimes[0][0] <= timedelta(hours=24)
+    assert w.embed.saw(QUERY) and not w.embed.saw(WEBHOOK_MASTER)
+    product = [r for r in caplog.records if not r.name.startswith(TEST_CLIENT_LOGGER)]
+    logged = " ".join(f"{r.getMessage()} {r.exc_text or ''}" for r in product)
+    for word in (QUERY, WEBHOOK_MASTER, *secrets):
+        assert word not in logged, word
+    for word in (WEBHOOK_MASTER, *secrets):
+        assert run(_tables_holding(db.dsn, word)) == set(), word
+
+
 def test_es_admin_writes_no_canary(
     db: Database, archive: FixtureServer, client: Any, capfd: pytest.CaptureFixture[str], monkeypatch: Any
 ) -> None:
@@ -356,7 +406,7 @@ def test_every_surface_has_a_case_and_every_case_exists() -> None:
 def test_a_surface_without_a_case_fails_the_coverage_check() -> None:
     """A planted registry entry, MCP tool, webhook event, console route and log sink without a case each fail; so
     does a case for a surface that is gone, and a case naming a test that does not exist."""
-    planted = ["endpoint:EP-08", "mcp:search_documents", "webhook:monitor.match", "route:GET /console", "log:es/x.py"]
+    planted = ["endpoint:EP-13", "mcp:search_documents", "webhook:monitor.match", "route:GET /console", "log:es/x.py"]
     found = coverage_violations([*surfaces(), *planted])
     assert [f"{s}: no canary case (§11.5.2)" for s in planted] == [f for f in found if "no canary case" in f]
     stale = {**CASES, "endpoint:EP-99": CASES["endpoint:EP-16"]}

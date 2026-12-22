@@ -268,7 +268,12 @@ def registered() -> tuple[EndpointEntry, ...]:
 VALID_PARAMS: dict[int, dict[str, str]] = {1: {"q": "harbor ferry"}, 3: {"ids": wire(FIXTURE_DOCUMENT)}}
 
 
-VALID_BODIES: dict[int, dict[str, Any]] = {6: {"question": "harbor ferry"}}  # the same for a body (M3.5: EP-06)
+# The same for a body (M3.5: EP-06; M4a.1: EP-08 creates a poll monitor, EP-11 renames the fixture monitor).
+VALID_BODIES: dict[int, dict[str, Any]] = {
+    6: {"question": "harbor ferry"},
+    8: {"name": "Harbor watch", "query": {"q": "harbor ferry"}, "channel": "poll"},
+    11: {"name": "Harbor watch"},
+}
 
 
 def valid_params(entry: EndpointEntry, **overrides: str) -> dict[str, str]:
@@ -283,14 +288,18 @@ def valid_body(entry: EndpointEntry) -> dict[str, Any] | None:
 
 def db_app(dsn: str, **kwargs: Any) -> FastAPI:
     """The production registry over the database ``dsn``: EP-01, EP-07 (M1.6b) and EP-02 to EP-04 (M2.1) served by
-    ``search_services``, with the fixture document every ``{document_id}`` of ``url`` names stored; and, for EP-05
-    (M3.7) and EP-06 (M3.5), the meter and a Claude client on a ``FakeClaude`` of its own."""
+    ``search_services``, with the fixture document every ``{document_id}`` of ``url`` names stored; for EP-05
+    (M3.7) and EP-06 (M3.5), the meter and a Claude client on a ``FakeClaude`` of its own; and, for EP-08 to EP-14
+    (M4a.1), the fixture monitor every ``{monitor_id}`` names and the test webhook master."""
     from tests.support.ask import asking
+    from tests.support.monitors import seed_fixture_monitor
 
     seed_fixture_document(dsn)
     kwargs.setdefault("clock", FakeClock(NOW))
     kwargs.setdefault("keys", fixture_keys())
-    return create_app(**{**asking(dsn, FIXTURE_ACCOUNT, services=kwargs.pop("services", None)), **kwargs})
+    made = asking(dsn, FIXTURE_ACCOUNT, services=kwargs.pop("services", None))
+    seed_fixture_monitor(dsn, FIXTURE_ACCOUNT, FIXTURE_DOCUMENT)
+    return create_app(**{**made, **kwargs})
 
 
 def url(entry: EndpointEntry) -> str:

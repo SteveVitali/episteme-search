@@ -63,7 +63,8 @@ def test_the_ask_stream_is_a_list_of_its_named_events() -> None:
     doc = create_app().openapi()
     schemas = doc["components"]["schemas"]
     for entry in REGISTRY:
-        success = doc["paths"][entry.path][entry.method.lower()]["responses"][str(entry.success_status)]["content"]
+        operation = doc["paths"][entry.path][entry.method.lower()]
+        success = operation["responses"][str(entry.success_status)].get("content", {})  # a 204 has none (EP-12)
         assert ("text/event-stream" in success) is (entry.endpoint_id == 6), entry.ep_id
     content = doc["paths"]["/v1/ask"]["post"]["responses"]["200"]["content"]
     listed = content["text/event-stream"]["schema"]["items"]["oneOf"]

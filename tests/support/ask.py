@@ -20,6 +20,7 @@ from es.api.sse import EVENT_STREAM
 from es.clock import FakeClock
 from es.config.quotas import Quotas
 from es.llm.limits import ASK_CALL, SUMMARY_CALL, load_limits
+from es.monitors.ports import MonitorPorts
 from es.shell.idempotency import IdempotencyStore
 from es.shell.keys import PgKeyStore
 from es.shell.leaks import PgRevoker
@@ -30,6 +31,7 @@ from tests.fakes.claude import FakeClaude, Reply, message, stream
 from tests.fakes.voyage import FakeVoyage
 from tests.support.claude import open_claude, spend_rows
 from tests.support.database import Database
+from tests.support.monitors import TEST_MASTER
 from tests.support.pipeline import record_opt_out, run
 from tests.support.search import DsnConnections, as_api, search_services
 from tests.support.shell import IP_KEY, db_now, make_keys
@@ -75,7 +77,11 @@ def asking(
     claude = open_claude(dsn, fake or FakeClaude(), caps)
     return {
         "services": replace(
-            services or search_services(dsn), claude=claude, llm_suspension=claude.suspension, limits=QUICK
+            services or search_services(dsn),
+            claude=claude,
+            llm_suspension=claude.suspension,
+            limits=QUICK,
+            monitors=(services.monitors if services is not None else None) or MonitorPorts(TEST_MASTER),
         ),
         "metering": QuotaMeter(DsnConnections(as_api(dsn)).connection),
     }
