@@ -12,6 +12,8 @@
 - **Harness:** claude-code/claude-opus-5-5/headless
 - **Skills:** ca89962
 - **Started:** 2026-12-22T10:07:38Z
+- **Closed:** 2026-12-22T11:17:01Z
+- **ci:** pass #54@7f755c4 (test 51040664175; eval-replay 51040664339; images 51040663990)
 
 ## Boundary read before the start
 
@@ -172,9 +174,15 @@ REQ-B1-19, REQ-B2-02, REQ-B2-19.
   cancellation; the suspension test's claim order made deterministic with counter checks; tests for a deleted
   monitor mid-attempt and a paused monitor's held rows. Nits applied: no silent version fallback. Noted, not
   changed: EP-11 holds a pool connection during the ping (M4a.1's structure, no lock held).
+- CI, first run at f1ef6ad: `images` failed. `tests/images/test_extract_container.py` runs the `worker` service with
+  `docker compose run`, and compose refused the missing bind source `.secrets/local/es-app-keys.webhook_master` (the
+  worker now mounts the master and `cursor_key`). Fixed in 7f755c4: the test's compose fixture runs
+  `make local-secrets`, as `make up` does. `test` and `eval-replay` passed at f1ef6ad; all three pass at 7f755c4.
+- PR #53 was merged to `main` 13 s after this branch was created; PR #54 was retargeted to `main` (ac4673c).
 
 ## Evidence report
 
 All nine ACs met at their stated layers; one MET-DIFFERENTLY (§9.8 `cursor_key` in the worker, ADR-064, D-M4a.4-2).
 Late clauses discharged: REQ-B1-19 (pending-webhook case), REQ-B2-02 (webhooks), REQ-B2-19 (webhook path). New
 deferrals: D-M4a.4-1 (M4c.3a: production mounts), D-M4a.4-2 (REC.2: §9.8 reconciliation).
+- **ci:** pass #54@7f755c4 (test 51040664175; eval-replay 51040664339; images 51040663990)
