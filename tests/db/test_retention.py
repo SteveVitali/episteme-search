@@ -399,6 +399,43 @@ def test_finished_jobs_go_7_days_after_finishing_and_open_ones_stay(db: Database
     assert keys == {"failed-young", "queued-old"}
 
 
+def test_matches_and_terminal_deliveries_go_at_30_days(db: Database, conn: Conn) -> None:
+    """§3.6.1 and Part 07 §7.3 "Match retention" (M4a.2): a match made over 30 days ago is deleted and a younger one
+    kept; a terminal delivery whose last attempt (or creation) is over 30 days old is deleted; an open one is kept,
+    however old."""
+    o = new_outlet(conn, "matches.example")
+    docs = [aged(conn, o, 2) for _ in range(2)]
+    monitor = _monitor_of(conn)
+    for n, (document, days) in enumerate(zip(docs, (30.1, 29.9), strict=True)):
+        conn.execute(
+            "INSERT INTO monitor_matches (matched_at, match_seq, match_id, monitor_id, document_id, match_basis) "
+            "VALUES (now() - make_interval(hours => %s), %s, uuidv7(), %s, %s, 'lexical')",
+            [round(days * 24), 9_000_000 + n, monitor, document],
+        )
+    conn.execute(
+        """
+        INSERT INTO webhook_deliveries (delivery_id, monitor_id, first_match_seq, last_match_seq, state,
+                                        created_at, last_attempt_at) VALUES
+          (uuidv7(), %(m)s, 1, 1, 'succeeded', now() - interval '40 days', now() - interval '31 days'),
+          (uuidv7(), %(m)s, 2, 2, 'dropped', now() - interval '40 days', now() - interval '29 days'),
+          (uuidv7(), %(m)s, 3, 3, 'cancelled', now() - interval '31 days', NULL),
+          (uuidv7(), %(m)s, 4, 4, 'pending', now() - interval '40 days', now() - interval '35 days')
+        """,
+        {"m": monitor},
+    )
+    report = _retention(db)
+    assert (report.deleted["monitor_matches"], report.deleted["webhook_deliveries"]) == (1, 2)
+    assert [r[0] for r in conn.execute("SELECT document_id FROM monitor_matches")] == [docs[1]]
+    states = sorted(r[0] for r in conn.execute("SELECT state::text FROM webhook_deliveries"))
+    assert states == ["dropped", "pending"]
+
+
+def _monitor_of(conn: Conn) -> UUID:
+    from tests.db.retention_rows import _monitor
+
+    return _monitor(conn)
+
+
 def test_the_steps_run_in_section_3_6_1s_order(db: Database, conn: Conn) -> None:
     """Documents first, then ingest_files, then the rest (§3.6.1); each later writer appends its own step. A file
     referenced only by an expired document goes in the same run: its document went first."""
@@ -411,6 +448,8 @@ def test_the_steps_run_in_section_3_6_1s_order(db: Database, conn: Conn) -> None
         "usage_events",
         "quota_counters",
         "usage_daily",
+        "monitor_matches",  # M4a.2: matches and terminal deliveries at 30 days (Part 07 §7.3)
+        "webhook_deliveries",
     ]
     o = new_outlet(conn, "order.example")
     expired = aged(conn, o, 95)

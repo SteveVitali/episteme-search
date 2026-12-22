@@ -31,7 +31,7 @@ from tests.fakes.claude import FakeClaude, Reply, message, stream
 from tests.fakes.voyage import FakeVoyage
 from tests.support.claude import open_claude, spend_rows
 from tests.support.database import Database
-from tests.support.monitors import TEST_MASTER
+from tests.support.monitors import TEST_CURSOR_KEY, TEST_MASTER
 from tests.support.pipeline import record_opt_out, run
 from tests.support.search import DsnConnections, as_api, search_services
 from tests.support.shell import IP_KEY, db_now, make_keys
@@ -81,7 +81,8 @@ def asking(
             claude=claude,
             llm_suspension=claude.suspension,
             limits=QUICK,
-            monitors=(services.monitors if services is not None else None) or MonitorPorts(TEST_MASTER),
+            monitors=(services.monitors if services is not None else None)
+            or MonitorPorts(TEST_MASTER, cursor_key=TEST_CURSOR_KEY),
         ),
         "metering": QuotaMeter(DsnConnections(as_api(dsn)).connection),
     }

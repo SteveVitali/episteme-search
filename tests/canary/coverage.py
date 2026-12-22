@@ -31,6 +31,7 @@ __all__ = ["CASES", "coverage", "coverage_violations", "log_sinks", "surfaces"]
 
 _MATRIX = "tests/canary/test_canaries.py::test_document_canaries_reach_only_their_allowed_stores"
 _MONITORS = "tests/canary/test_canaries.py::test_monitor_canaries_reach_only_their_allowed_stores"  # M4a.1
+_MATCHES = "tests/canary/test_canaries.py::test_monitor_matches_carry_no_canary"  # M4a.2
 _ADMIN = "tests/canary/test_canaries.py::test_es_admin_writes_no_canary"
 _EXTRACT = "tests/canary/test_canaries.py::test_the_extract_service_and_its_child_log_no_canary"
 _API_PROCESS = (
@@ -51,6 +52,7 @@ CASES: Mapping[str, str] = {
     "endpoint:EP-10": _MONITORS,
     "endpoint:EP-11": _MONITORS,
     "endpoint:EP-12": _MONITORS,
+    "endpoint:EP-13": _MATCHES,
     "endpoint:EP-14": _MONITORS,
     "endpoint:EP-15": _MATRIX,
     "endpoint:EP-16": _MATRIX,
