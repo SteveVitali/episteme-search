@@ -71,3 +71,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-063](ADR-063-m4a-3-ssrf-guarded-client-and-loopback-seam.md) | M4a.3: the SSRF-guarded client, its call shape, the fakes and the loopback test seam | M4a.3 | Accepted |
 | [ADR-064](ADR-064-m4a-4-deliveries-slot-loop-master-leak-and-ping.md) | M4a.4: the delivery slots and their cadence, the master-leak entry point, the ping and the receiver fake | M4a.4 | Accepted |
 | [ADR-065](ADR-065-m4a-5-mcp-transport-facade-catalog-and-error-forms.md) | M4a.5: the MCP transport and façade layout, the outputSchema derivation, the renderer dispatch and the error text forms | M4a.5 | Accepted |
+| [ADR-066](ADR-066-m4a-6-mcp-renderers-shallow-output-schemas-ask-progress-and-resources.md) | M4a.6: the MCP renderers and sanitizer, shallow listed output schemas, `ask_news` progress, the document resource and the offline o200k proxy | M4a.6 | Accepted |
