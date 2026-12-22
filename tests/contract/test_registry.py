@@ -6,16 +6,18 @@ the planted breaks of the check stay there.
 from __future__ import annotations
 
 from es.api.app import create_app
-from es.api.registry import MCP_TOOLS, REGISTRY, EndpointClass, check_registry, openapi_members
+from es.api.registry import MCP_TOOLS, OUTSIDE_OPENAPI, REGISTRY, EndpointClass, check_registry, openapi_members
 from es.api.routes.openapi import ENTRY as EP_17
 
 
 def test_the_production_registry_is_consistent_three_ways() -> None:
     app = create_app()
     assert check_registry(app, REGISTRY, MCP_TOOLS) == []
-    # Every entry: one route and one OpenAPI operation, both under the registry's operation id and members.
+    # Every entry: one route and one OpenAPI operation, both under the registry's operation id and members; EP-18 has
+    # its route and no operation (ADR-065).
     operations = app.openapi()["paths"]
-    for entry in REGISTRY:
+    assert [e.endpoint_id for e in REGISTRY if e.path not in operations] == sorted(OUTSIDE_OPENAPI)
+    for entry in (e for e in REGISTRY if e.endpoint_id not in OUTSIDE_OPENAPI):
         operation = operations[entry.path][entry.method.lower()]
         assert operation["operationId"] == entry.operation_id
         assert {k: operation[k] for k in openapi_members(entry)} == openapi_members(entry)

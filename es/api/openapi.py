@@ -30,7 +30,7 @@ from pydantic.json_schema import JsonSchemaMode
 
 from es.api.problems import PROBLEM_MEDIA_TYPE, Problem
 from es.api.projection import display_schema_violations
-from es.api.registry import EndpointEntry, openapi_members
+from es.api.registry import OUTSIDE_OPENAPI, EndpointEntry, openapi_members
 from es.api.sse import DONE, ERROR, EVENT_STREAM
 from es.api.strict import part_model
 from es.api.wire import (
@@ -532,10 +532,11 @@ def _timestamp(owner: str, name: str, member: dict[str, Any]) -> list[str]:
 
 
 def _operation_lint(doc: dict[str, Any], registry: Sequence[EndpointEntry]) -> list[str]:
-    """Coverage (every entry has its operation, every ``/v1`` operation its entry), the operation members, the
-    security scheme and the error rule (every non-2xx response is the shared Problem)."""
+    """Coverage (every entry has its operation, but EP-18, which has none: ADR-065; every ``/v1`` operation its
+    entry), the operation members, the security scheme and the error rule (every non-2xx response is the shared
+    Problem)."""
     found: list[str] = []
-    by_key = {(e.method, e.path): e for e in registry}
+    by_key = {(e.method, e.path): e for e in registry if e.endpoint_id not in OUTSIDE_OPENAPI}
     operations = {(m, p): op for m, p, op in _operations(doc)}
     found += [f"{e.ep_id}: no operation {e.method} {e.path}" for k, e in by_key.items() if k not in operations]
     problem = {PROBLEM_MEDIA_TYPE: {"schema": {"$ref": REF.format(model="Problem")}}}

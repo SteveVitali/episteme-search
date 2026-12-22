@@ -51,7 +51,7 @@ def code_headers() -> set[str]:
     return {m for path in (ROOT / "es").rglob("*.py") for m in pattern.findall(path.read_text(encoding="utf-8"))}
 
 
-def names_here(registry: Sequence[EndpointEntry], mcp_tools: Mapping[str, int]) -> dict[str, set[str]]:
+def names_here(registry: Sequence[EndpointEntry], mcp_tools: Mapping[str, tuple[int, ...]]) -> dict[str, set[str]]:
     """The names this API uses, by kind: the registry's paths and scopes, the problem slugs, the headers of the OpenAPI
     document and of the code, the id prefixes and the MCP tools."""
     doc = create_app(registry=registry, mcp_tools=dict(mcp_tools)).openapi()
@@ -118,7 +118,8 @@ def test_a_registry_entry_on_an_episteme_only_path_or_tool_fails() -> None:
     names = names_here((*(e for e in REGISTRY if e.endpoint_id != create.endpoint_id), on_watchlists), MCP_TOOLS)
     assert "Paths: /v1/watchlists reuses Episteme's /v1/watchlists… (§1.15)" in name_violations(names)
     tool = replace(next(e for e in REGISTRY if e.endpoint_id == 2), mcp_tool="ask")
-    names = names_here((*(e for e in REGISTRY if e.endpoint_id != 2), tool), {"ask": tool.endpoint_id})
+    tools = {name: tuple(i for i in ids if i != 2) for name, ids in MCP_TOOLS.items()}
+    names = names_here((*(e for e in REGISTRY if e.endpoint_id != 2), tool), {**tools, "ask": (2,)})
     assert "MCP tools: ask reuses Episteme's ask (§1.15)" in name_violations(names)
 
 

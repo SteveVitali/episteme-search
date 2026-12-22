@@ -62,7 +62,7 @@ from tests.db.search_rows import Doc, outlet
 from tests.db.test_search_pipeline import put
 from tests.fakes.claude import FakeClaude
 from tests.fakes.voyage import FakeVoyage
-from tests.support.api import NOW, assert_problem, client
+from tests.support.api import NOW, assert_problem, client, rest_registered
 from tests.support.claude import open_claude, seed_budgets, spend_rows
 from tests.support.claude import send as send_claude
 from tests.support.database import Database
@@ -108,7 +108,7 @@ def metered_app(
     now = db_now(db)  # the rerank stamps ``spend_calls.created_at`` from this clock; the rebuild reads that day
     app = create_app(
         clock=FakeClock(now), registry=registry, keys=PgKeyStore(pool), ip_key=IP_KEY, revoker=PgRevoker(pool),
-        api_rate=ApiRate(pool, IP_KEY, quotas), chain=chain, metering=meter,
+        api_rate=ApiRate(pool, IP_KEY, quotas), chain=chain, metering=meter, mcp_hosts=("testserver",),
         services=replace(search_services(db.dsn, clock=FakeClock(now), rerank=rerank or FakeVoyage()), claude=claude,
                          monitors=MonitorPorts(TEST_MASTER, public_guard(), cursor_key=TEST_CURSOR_KEY)),
     )  # fmt: skip
@@ -650,7 +650,7 @@ def test_every_event_names_the_registry_entry_route_and_operation_that_served_it
     document = world.app.openapi()
     calls: list[tuple[EndpointEntry, str, Any]] = []
     monitors: dict[str, str] = {}
-    for entry in REGISTRY:
+    for entry in rest_registered():  # EP-18's events: tests/db/test_mcp_facade.py (M4a.5)
         if entry.public:
             continue
         owner(world.db, "DELETE FROM rate_limits")  # every entry with the whole burst

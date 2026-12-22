@@ -24,6 +24,7 @@ from es.api.registry import (
     check_registry,
     entry_violations,
     openapi_members,
+    tools_in,
 )
 from es.api.routes.versions import ENTRY as EP_16
 from tests.support.api import fixture_app, fixture_entries
@@ -59,12 +60,32 @@ def test_a_v1_route_outside_the_registry_fails() -> None:
 
 
 def test_an_mcp_tool_mapped_outside_the_catalog_fails() -> None:
-    found = check_registry(create_app(), REGISTRY, {"some_tool": 99})
+    app = create_app()
+    assert check_registry(app, REGISTRY, MCP_TOOLS) == []
+    found = check_registry(app, REGISTRY, {**MCP_TOOLS, "some_tool": (99,)})
     assert found == ["MCP tool some_tool maps to EP-99, which is not in the registry"]
-    found = check_registry(create_app(), REGISTRY, {"search_news": 1})  # EP-01 is registered (M1.6b) without a tool
-    assert found == ["MCP tool search_news maps to EP-01, whose entry names another tool"]
+    found = check_registry(app, REGISTRY, {**MCP_TOOLS, "search_news": (1, 7)})  # EP-07 is list_sources' twin
+    assert found == ["MCP tool search_news maps to EP-07, whose entry names another tool"]
+    found = check_registry(app, REGISTRY, {**MCP_TOOLS, "get_document": (2,)})  # EP-03 names it but is left out
+    assert found == ["EP-03: its MCP tool get_document is not in the tool map"]
+    assert "MCP tool get_usage maps to no endpoint" in check_registry(app, REGISTRY, {**MCP_TOOLS, "get_usage": ()})
     named = replace(EP_16, mcp_tool="list_versions")  # an entry naming a tool the map lacks
     assert "EP-16: its MCP tool list_versions is not in the tool map" in check_registry(create_app(), (named,), {})
+
+
+def test_the_tool_map_is_section_7_10s_and_a_partial_registry_checks_its_part() -> None:
+    """§7.10's table, in its order: the six required tools, then the three recommended; ``get_document`` is EP-02,
+    and EP-03 when called with ``url``. An application without EP-18 checks the part of the map its entries name."""
+    assert list(MCP_TOOLS) == [
+        "search_news", "get_document", "find_similar_documents", "summarize_document", "ask_news", "list_sources",
+        "get_usage", "list_monitors", "list_monitor_matches",
+    ]  # fmt: skip
+    assert MCP_TOOLS["get_document"] == (2, 3)
+    assert {e.endpoint_id for e in REGISTRY if e.mcp_tool} == {i for ids in MCP_TOOLS.values() for i in ids}
+    assert tools_in(REGISTRY) == dict(MCP_TOOLS)
+    assert tools_in(fixture_entries()) == {}  # the fixture's EP-02 names no tool
+    documents = [e for e in REGISTRY if e.endpoint_id in (2, 16)]
+    assert tools_in(documents) == {"get_document": (2,)}
 
 
 def test_the_operations_x_episteme_members_must_match_the_registry() -> None:
@@ -138,6 +159,21 @@ def test_ep_17_and_ep_18_can_be_registered_and_ep_18_is_authenticated() -> None:
     assert entry_violations(ep_18) == []
     assert not ep_18.public  # no single scope, but every admission step runs (§1.2.3, §8.6 "MCP")
     assert openapi_members(ep_18)["x-episteme-scope"] == "per-tool"
+
+
+def test_ep_18_is_routed_but_outside_the_document() -> None:
+    """ADR-065: EP-18 has its route (the MCP transport) and no OpenAPI operation; an operation for it, or no route, is
+    a violation."""
+    app = create_app()
+    assert "/v1/mcp" not in app.openapi()["paths"]
+    assert any(getattr(r, "path", None) == "/v1/mcp" for r in app.routes)
+    app.openapi_schema = copy.deepcopy(app.openapi())
+    app.openapi_schema["paths"]["/v1/mcp"] = {"post": {"operationId": "mcp", "responses": {}}}
+    assert "EP-18: an OpenAPI operation at POST /v1/mcp, which the document leaves out" in check_registry(
+        app, REGISTRY, MCP_TOOLS
+    )
+    bare = create_app(registry=[e for e in REGISTRY if e.endpoint_id != 18])
+    assert "EP-18: no route POST /v1/mcp" in check_registry(bare, REGISTRY, MCP_TOOLS)
 
 
 def test_a_mount_under_v1_is_outside_the_registry() -> None:

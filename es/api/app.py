@@ -15,6 +15,11 @@ request, inside ``/v1`` or not, has its client address resolved once by ``es.she
 ``ctx.extras["client_ip"]`` (``None`` for a non-global peer, which logs ``client-ip-lost`` in production). A response
 is validated against its schema, its envelope rules and the installed response checks before it is sent; a failure
 withholds it as 500 ``contract-violation`` (never trimmed and sent).
+
+EP-18 (``POST /v1/mcp``) is a Starlette route to ``es.mcp.transport.McpTransport``, not an operation: after steps 2
+and 3 here, it runs steps 4 to 6 itself and the SDK answers in JSON-RPC; each tool call runs steps 7 to 13 on a
+context of its own through ``es.mcp.facade`` (``render_body`` and ``as_problem`` are the engine's halves it shares).
+Its session manager runs inside the application's lifespan (ADR-065).
 """
 
 from __future__ import annotations
@@ -25,7 +30,7 @@ import logging
 import re
 import secrets
 import time
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -39,6 +44,7 @@ from pydantic import BaseModel, ValidationError
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
+from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from es.api.envelope import envelope_violations
@@ -47,10 +53,12 @@ from es.api.problems import PROBLEM_MEDIA_TYPE, PROBLEMS, ProblemError, invalid_
 from es.api.projection import display_check
 from es.api.registry import (
     MCP_TOOLS,
+    OUTSIDE_OPENAPI,
     REGISTRY,
     EndpointEntry,
     check_registry,
     registry_violations,
+    tools_in,
 )
 from es.api.services import SERVICES, ApiServices, production_services
 from es.api.sse import DONE, SSE_HEADERS, EventStream, EventStreamResponse, StreamHooks
@@ -96,11 +104,13 @@ __all__ = [
     "START_CHECK_TIMEOUT_S",
     "ApiState",
     "ResponseCheck",
+    "as_problem",
     "check_window_at_open",
     "create_app",
     "install_log_context",
     "mint_request_id",
     "production_app",
+    "render_body",
     "request_id_var",
 ]
 
@@ -280,6 +290,11 @@ def _render(state: ApiState, entry: EndpointEntry, payload: BaseModel) -> bytes:
     )  # fmt: skip
 
 
+def render_body(state: ApiState, entry: EndpointEntry, payload: BaseModel) -> bytes:
+    """``_render`` for the MCP façade: a tool's ``structuredContent`` is the body REST would send."""
+    return _render(state, entry, payload)
+
+
 def _render_event(state: ApiState, entry: EndpointEntry, event: str, payload: BaseModel) -> bytes:
     """The data of one event of a stream, checked as a response body is; ``done`` is the response body."""
     return _render(state, entry, payload) if event == DONE else _checked(state, entry, entry.events[event], payload)
@@ -317,6 +332,11 @@ def _as_problem(ctx: AdmissionContext, exc: Exception) -> ProblemError:
         )
     log.error("internal error on %s: %s", where, type(exc).__name__)
     return ProblemError("internal", "An unexpected error occurred.")
+
+
+def as_problem(ctx: AdmissionContext, exc: Exception) -> ProblemError:
+    """``_as_problem`` for the MCP façade: a tool error carries the problem REST would answer."""
+    return _as_problem(ctx, exc)
 
 
 def _problem_document(state: ApiState, ctx: AdmissionContext, problem: ProblemError) -> bytes:
@@ -637,7 +657,8 @@ def create_app(
     clock: Clock = SYSTEM_CLOCK,
     versions: Sequence[ApiVersion] = VERSIONS,
     registry: Sequence[EndpointEntry] = REGISTRY,
-    mcp_tools: dict[str, int] | None = None,
+    mcp_tools: Mapping[str, tuple[int, ...]] | None = None,
+    mcp_hosts: Sequence[str] = (),
     chain: AdmissionChain | None = None,
     keys: KeyStore | None = None,
     mode: str = "production",
@@ -664,7 +685,10 @@ def create_app(
     ``config/brand.toml``'s public names: the title, the OpenAPI document's server URL, the problem-type base and
     the deprecation link. ``metering`` is steps 11 and 13 (daily quotas, refunds, the usage ledger, ``rerank_daily``;
     ``es.shell.metering``); without it nothing is charged or recorded (an application without a database).
-    ``idempotency`` is step 10 (``es.shell.idempotency``); without it ``Idempotency-Key`` is not honoured."""
+    ``idempotency`` is step 10 (``es.shell.idempotency``); without it ``Idempotency-Key`` is not honoured.
+    ``mcp_tools`` is the tool map checked (default: ``MCP_TOOLS``, or with no EP-18 the part of it ``registry`` names,
+    ``tools_in``); with EP-18 in ``registry`` the MCP transport is mounted and its session manager runs inside
+    ``lifespan``. ``mcp_hosts`` are ``Host`` values it accepts besides the public host (tests add theirs; §7.9)."""
     install_log_context()
     problems = registry_violations(registry)
     if problems:
@@ -694,31 +718,64 @@ def create_app(
     if metering is not None:
         chain.install(Step.DAILY_QUOTA, metering.daily_quota)
         chain.install(Step.SETTLEMENT, metering.settle)
+    transport = None
+    if any(entry.endpoint_id == MCP_ENDPOINT for entry in registry):
+        from es.mcp.transport import McpTransport  # noqa: PLC0415 -- es.mcp imports this module's engine halves
+
+        transport = McpTransport(state, mcp_hosts)
+        lifespan = _with_mcp(transport, lifespan)
     app = FastAPI(
         title=brand.api_title, version=current_version(versions).version,
         openapi_url=None, docs_url=None, redoc_url=None, lifespan=lifespan,
     )  # fmt: skip
     for entry in registry:
-        responses: dict[int | str, dict[str, Any]] = {}
-        if entry.response_model is not None:
-            responses[entry.success_status] = {"model": entry.response_model, "description": "Success"}
-        app.add_api_route(
-            entry.path, _endpoint(state, entry), methods=[entry.method], operation_id=entry.operation_id,
-            status_code=entry.success_status, summary=entry.summary or None, responses=responses,
-            response_model=None,
-        )  # fmt: skip
+        _mount(app, state, entry, transport)
     _install_openapi(app, registry, current_version(versions).version, brand)
     state.openapi = app.openapi
     app.state.es = state
     app.add_exception_handler(HTTPException, _problem_for_http_exception)
     app.add_middleware(ApiMiddleware, state=state)
-    problems = check_registry(app, registry, MCP_TOOLS if mcp_tools is None else mcp_tools)
+    if mcp_tools is None:
+        mcp_tools = MCP_TOOLS if transport is not None else tools_in(registry)
+    problems = check_registry(app, registry, mcp_tools)
     if problems:
         raise RuntimeError("the endpoint registry is inconsistent: " + "; ".join(problems))
     problems = document_violations(app.openapi(), registry)
     if problems:
         raise RuntimeError("the OpenAPI document breaks its rules: " + "; ".join(problems))
     return app
+
+
+MCP_ENDPOINT = 18
+
+
+def _mount(app: FastAPI, state: ApiState, entry: EndpointEntry, transport: Any) -> None:
+    """``entry``'s route: an operation through ``_endpoint``, or EP-18's ASGI route to the MCP transport."""
+    if entry.endpoint_id in OUTSIDE_OPENAPI:
+        if transport is not None:
+            app.router.routes.append(Route(entry.path, endpoint=transport, methods=[entry.method]))
+        return
+    responses: dict[int | str, dict[str, Any]] = {}
+    if entry.response_model is not None:
+        responses[entry.success_status] = {"model": entry.response_model, "description": "Success"}
+    app.add_api_route(
+        entry.path, _endpoint(state, entry), methods=[entry.method], operation_id=entry.operation_id,
+        status_code=entry.success_status, summary=entry.summary or None, responses=responses,
+        response_model=None,
+    )  # fmt: skip
+
+
+def _with_mcp(
+    transport: Any, given: Callable[[FastAPI], AbstractAsyncContextManager[None]] | None
+) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
+    """The application's lifespan with the MCP session manager running inside it (§7.9)."""
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        async with given(app) if given is not None else nullcontext(), transport.running():
+            yield
+
+    return lifespan
 
 
 def _install_openapi(app: FastAPI, registry: Sequence[EndpointEntry], version: str, brand: Brand = BRAND) -> None:

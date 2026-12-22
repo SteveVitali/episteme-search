@@ -22,6 +22,7 @@ from tests.support.api import (
     data_headers_hold,
     db_app,
     registered,
+    rest_registered,
     url,
     valid_body,
     valid_params,
@@ -29,7 +30,7 @@ from tests.support.api import (
 from tests.support.database import Database
 
 
-@pytest.mark.parametrize("entry", registered(), ids=lambda e: e.ep_id)
+@pytest.mark.parametrize("entry", rest_registered(), ids=lambda e: e.ep_id)
 def test_headers_per_registered_endpoint(entry: EndpointEntry, db: Database) -> None:
     response = client(db_app(db.dsn)).request(
         entry.method, url(entry), params=valid_params(entry), json=valid_body(entry)
@@ -38,7 +39,7 @@ def test_headers_per_registered_endpoint(entry: EndpointEntry, db: Database) -> 
     data_headers_hold(entry, response.headers)
 
 
-@pytest.mark.parametrize("entry", [e for e in registered() if e.response_model], ids=lambda e: e.ep_id)
+@pytest.mark.parametrize("entry", [e for e in rest_registered() if e.response_model], ids=lambda e: e.ep_id)
 def test_envelope_schema_per_registered_endpoint(entry: EndpointEntry, db: Database) -> None:
     body = (
         client(db_app(db.dsn))
@@ -59,7 +60,7 @@ _NAMES = st.text(st.characters(codec="ascii", categories=["L", "N"]), min_size=1
 _VALUES = st.text(st.characters(codec="utf-8", exclude_categories=["Cs"]), max_size=40)
 
 
-@pytest.mark.parametrize("entry", registered(), ids=lambda e: e.ep_id)
+@pytest.mark.parametrize("entry", rest_registered(), ids=lambda e: e.ep_id)
 @settings(max_examples=60, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
 @given(st.lists(st.tuples(_NAMES, _VALUES), max_size=6))
 def test_fuzzed_parameters_per_registered_endpoint(

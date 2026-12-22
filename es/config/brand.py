@@ -63,6 +63,17 @@ class Brand:
         return self.public_base_url + "/v1/versions"
 
     @property
+    def public_host(self) -> str:
+        """The base URL's host (with its port, if it names one): MCP's one allowed ``Host`` (Part 07 §7.9, M4a.5)."""
+        return urlsplit(self.public_base_url).netloc
+
+    @property
+    def public_origin(self) -> str:
+        """The base URL as an origin: MCP's one allowed ``Origin`` (Part 07 §7.9, Part 01 §1.14; M4a.5). The base URL is
+        an origin already (no path, no trailing slash), so this is it, named for what it is used as."""
+        return self.public_base_url
+
+    @property
     def webhook_user_agent(self) -> str:
         """WH-1's ``User-Agent`` (Part 01 §1.12.5): the product token and the receiver documentation's URL, derived
         from the base URL (M4a.4)."""

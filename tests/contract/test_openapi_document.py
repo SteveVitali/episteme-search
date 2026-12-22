@@ -21,7 +21,7 @@ from es.api.envelope import SingleEnvelope
 from es.api.openapi import document_violations, structural_violations
 from es.api.registry import REGISTRY
 from es.api.wire import NEVER, CrawlTime, DateOnly, ServiceTime
-from tests.support.api import client, fixture_app, fixture_entries
+from tests.support.api import client, fixture_app, fixture_entries, rest_registered
 
 Doc = dict[str, Any]
 
@@ -48,7 +48,7 @@ def test_every_operation_carries_the_registry_members_bearer_and_problem_errors(
     assert doc["components"]["securitySchemes"]["bearer"] == {
         "type": "http", "scheme": "bearer", "description": "An esk_ API key.",
     }  # fmt: skip
-    for entry in REGISTRY:
+    for entry in rest_registered():
         operation = doc["paths"][entry.path][entry.method.lower()]
         assert operation["security"] == ([] if entry.public else [{"bearer": []}])
         problem_ref = {"$ref": "#/components/responses/Problem"}
@@ -62,7 +62,7 @@ def test_the_ask_stream_is_a_list_of_its_named_events() -> None:
     problem. An entry without a stream answers in JSON alone."""
     doc = create_app().openapi()
     schemas = doc["components"]["schemas"]
-    for entry in REGISTRY:
+    for entry in rest_registered():
         operation = doc["paths"][entry.path][entry.method.lower()]
         success = operation["responses"][str(entry.success_status)].get("content", {})  # a 204 has none (EP-12)
         assert ("text/event-stream" in success) is (entry.endpoint_id == 6), entry.ep_id

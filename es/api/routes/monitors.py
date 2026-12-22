@@ -714,10 +714,12 @@ _ROWS: tuple[tuple[Any, ...], ...] = (
     (14, "POST", f"{_ONE_PATH}/rotate-secret", 200, Scope.WRITE_MONITORS, RotateRequest, SingleEnvelope[Rotation],
      rotate_secret, EnvelopeKind.SINGLE, "Rotate a monitor's webhook secret"),
 )  # fmt: skip
+_TOOLS = {9: "list_monitors", 13: "list_monitor_matches"}  # Part 07 §7.10: reads only; writes stay in REST (§1.14)
 ENTRIES = tuple(
     EndpointEntry(
         endpoint_id=n, method=method, path=path, success_status=status, scope=scope,
-        metering=(LIST if n in (9, 13) else READ,), mcp_tool=None, idempotent_post=n in (8, 14), request_model=request,
+        metering=(LIST if n in (9, 13) else READ,), mcp_tool=_TOOLS.get(n), idempotent_post=n in (8, 14),
+        request_model=request,
         response_model=response, handler=handler, envelope=envelope, summary=summary, carries_documents=n == 13,
     )
     for n, method, path, status, scope, request, response, handler, envelope, summary in _ROWS

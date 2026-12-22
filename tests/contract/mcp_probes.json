@@ -1,0 +1,64 @@
+{
+  "server/discover": {
+    "status": 200,
+    "media": "application/json"
+  },
+  "tools/list": {
+    "status": 200,
+    "media": "application/json"
+  },
+  "header mismatch (-32020)": {
+    "status": 400,
+    "media": "application/json",
+    "code": -32020
+  },
+  "unsupported revision (-32022)": {
+    "status": 400,
+    "media": "application/json",
+    "code": -32022
+  },
+  "unknown method (-32601)": {
+    "status": 404,
+    "media": "application/json",
+    "code": -32601
+  },
+  "unknown tool (-32602)": {
+    "status": 400,
+    "media": "application/json",
+    "code": -32602
+  },
+  "notification": {
+    "status": 202,
+    "media": ""
+  },
+  "not json": {
+    "status": 400,
+    "media": "application/json",
+    "code": -32700
+  },
+  "GET": {
+    "status": 405,
+    "media": "application/problem+json",
+    "slug": "method-not-allowed"
+  },
+  "DELETE (legacy)": {
+    "status": 405,
+    "media": "application/problem+json",
+    "slug": "method-not-allowed"
+  },
+  "413": {
+    "status": 413,
+    "media": "application/problem+json",
+    "slug": "payload-too-large"
+  },
+  "bad Origin": {
+    "status": 403,
+    "media": "application/problem+json",
+    "slug": "invalid-request"
+  },
+  "foreign Host": {
+    "status": 403,
+    "media": "application/problem+json",
+    "slug": "invalid-request"
+  }
+}

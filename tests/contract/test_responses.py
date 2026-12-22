@@ -14,11 +14,11 @@ import pytest
 
 from es.api.app import create_app
 from es.api.registry import EndpointEntry
-from tests.support.api import client, contract_violations, db_app, registered, url, valid_body, valid_params
+from tests.support.api import client, contract_violations, db_app, rest_registered, url, valid_body, valid_params
 from tests.support.database import Database
 
 
-@pytest.mark.parametrize("entry", registered(), ids=lambda e: e.ep_id)
+@pytest.mark.parametrize("entry", rest_registered(), ids=lambda e: e.ep_id)
 def test_every_registered_endpoint_answers_inside_its_contract(entry: EndpointEntry, db: Database) -> None:
     c = client(db_app(db.dsn))  # the response hook validates each response against the document
     params, body = valid_params(entry), valid_body(entry)

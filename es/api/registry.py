@@ -2,12 +2,15 @@
 
 Routes, the OpenAPI operations and their ``x-episteme-*`` members, the MCP tool map, the ledger's ``endpoint_id``,
 class and units, and the registry-driven tests all read ``REGISTRY``. A ticket adds an endpoint by adding one entry
-here with its models and handler (ADR-011). EP-01 to EP-12 and EP-14 to EP-17 are registered (M4a.1 added EP-08 to
-EP-12 and EP-14); M4a.2 adds EP-13, M4a.5 EP-18 and ``MCP_TOOLS``.
+here with its models and handler (ADR-011). EP-01 to EP-18 are registered (M4a.1 added EP-08 to EP-12 and EP-14,
+M4a.2 EP-13, M4a.5 EP-18 and ``MCP_TOOLS``).
 
 ``check_registry`` is §11.5.1 row 1: every entry has its route and its OpenAPI operation with the registry's
-``x-episteme-*`` members; every ``/v1`` route and operation has its entry; every MCP tool maps to an entry. The
-OpenAPI leg reads the application's post-processed document (``es.api.openapi``, ADR-012).
+``x-episteme-*`` members; every ``/v1`` route and operation has its entry; every MCP tool maps to entries that name
+it, and every entry that names a tool is in its map. The OpenAPI leg reads the application's post-processed document
+(``es.api.openapi``, ADR-012). EP-18's route is the SDK's ASGI application, and the document leaves it out: its
+JSON-RPC errors (400 ``-32020``, 404 ``-32601``) are not problems, which the document's error rule would require of
+an operation, and MCP describes itself (``server/discover``, ``tools/list``; ADR-065).
 """
 
 from __future__ import annotations
@@ -28,6 +31,7 @@ __all__ = [
     "IDEMPOTENT_POSTS",
     "MCP_TOOLS",
     "METERING_VARIANT",
+    "OUTSIDE_OPENAPI",
     "PER_TOOL_SCOPE",
     "PUBLIC_ENDPOINTS",
     "REGISTRY",
@@ -41,6 +45,7 @@ __all__ = [
     "entry_violations",
     "openapi_members",
     "registry_violations",
+    "tools_in",
 ]
 
 
@@ -83,6 +88,7 @@ UNITS: Mapping[EndpointClass, int] = {
 IDEMPOTENT_POSTS = frozenset({5, 6, 8, 14})  # §1.2.3, §1.8
 PUBLIC_ENDPOINTS = frozenset({16, 17})  # §1.2.1: no key, no scope, no quota, no event
 PER_TOOL_SCOPE = frozenset({18})  # §1.2.3: "EP-18 resolves it per tool"; authenticated, but no single scope
+OUTSIDE_OPENAPI = frozenset({18})  # routed, but no OpenAPI operation: MCP describes itself (ADR-065)
 
 
 # The ``ctx.extras`` key a handler of an entry with more than one metering variant sets to the variant that served the
@@ -243,6 +249,12 @@ def _surface_violations(app: Any, keyed: Mapping[tuple[str, str], EndpointEntry]
         for method, operation in item.items()
     }
     for key, entry in keyed.items():
+        if entry.endpoint_id in OUTSIDE_OPENAPI:  # an ASGI route (no operation id), and no operation (ADR-065)
+            if key not in routes:
+                found.append(f"{entry.ep_id}: no route {key[0]} {key[1]}")
+            if key in operations:
+                found.append(f"{entry.ep_id}: an OpenAPI operation at {key[0]} {key[1]}, which the document leaves out")
+            continue
         if routes.get(key, "absent") != entry.operation_id:
             found.append(f"{entry.ep_id}: no route {key[0]} {key[1]} with operation id {entry.operation_id}")
         operation = operations.get(key)
@@ -257,18 +269,24 @@ def _surface_violations(app: Any, keyed: Mapping[tuple[str, str], EndpointEntry]
     return found
 
 
-def _mcp_violations(entries: list[EndpointEntry], mcp_tools: Mapping[str, int]) -> list[str]:
+def _mcp_violations(entries: list[EndpointEntry], mcp_tools: Mapping[str, tuple[int, ...]]) -> list[str]:
+    """Tool ↔ entries (REQ-C6-22 extended to tool names, REQ-C5-23): each tool maps to one or more entries, each of
+    which names it (``get_document``: EP-02, and EP-03 when called with ``url``; Part 07 §7.10); each entry that names
+    a tool is among that tool's entries; a tool's first entry is its twin by default."""
     by_id = {entry.endpoint_id: entry for entry in entries}
     found: list[str] = []
-    for tool, endpoint_id in mcp_tools.items():
-        if endpoint_id not in by_id:
-            found.append(f"MCP tool {tool} maps to EP-{endpoint_id:02d}, which is not in the registry")
-        elif by_id[endpoint_id].mcp_tool != tool:
-            found.append(f"MCP tool {tool} maps to {by_id[endpoint_id].ep_id}, whose entry names another tool")
+    for tool, endpoint_ids in mcp_tools.items():
+        if not endpoint_ids:
+            found.append(f"MCP tool {tool} maps to no endpoint")
+        for endpoint_id in endpoint_ids:
+            if endpoint_id not in by_id:
+                found.append(f"MCP tool {tool} maps to EP-{endpoint_id:02d}, which is not in the registry")
+            elif by_id[endpoint_id].mcp_tool != tool:
+                found.append(f"MCP tool {tool} maps to {by_id[endpoint_id].ep_id}, whose entry names another tool")
     found += [
         f"{entry.ep_id}: its MCP tool {entry.mcp_tool} is not in the tool map"
         for entry in entries
-        if entry.mcp_tool is not None and mcp_tools.get(entry.mcp_tool) != entry.endpoint_id
+        if entry.mcp_tool is not None and entry.endpoint_id not in mcp_tools.get(entry.mcp_tool, ())
     ]
     return found
 
@@ -284,15 +302,39 @@ def registry_violations(entries: Iterable[EndpointEntry]) -> list[str]:
     return found
 
 
-def check_registry(app: Any, entries: Iterable[EndpointEntry], mcp_tools: Mapping[str, int]) -> list[str]:
+def check_registry(app: Any, entries: Iterable[EndpointEntry], mcp_tools: Mapping[str, tuple[int, ...]]) -> list[str]:
     """§11.5.1 row 1 and REQ-C6-22: registry ↔ route ↔ OpenAPI operation ↔ MCP tool. Empty when consistent."""
     entries = list(entries)
     keyed = {(entry.method, entry.path): entry for entry in entries}
     return registry_violations(entries) + _surface_violations(app, keyed) + _mcp_violations(entries, mcp_tools)
 
 
-# The tool map of Part 07 §7.10: tool name → endpoint id. Empty until M4a.5.
-MCP_TOOLS: Mapping[str, int] = {}
+# The tool map of Part 07 §7.10, in its order (``tools/list``'s): tool name → the endpoints behind it, its twin first.
+# The six "required" tools, then the three "recommended" ones. ``es.mcp.catalog`` adds each tool's description, hints
+# and argument names; the schemas come from these entries' models.
+MCP_TOOLS: Mapping[str, tuple[int, ...]] = {
+    "search_news": (1,),
+    "get_document": (2, 3),
+    "find_similar_documents": (4,),
+    "summarize_document": (5,),
+    "ask_news": (6,),
+    "list_sources": (7,),
+    "get_usage": (15,),
+    "list_monitors": (9,),
+    "list_monitor_matches": (13,),
+}
+
+
+def tools_in(
+    entries: Iterable[EndpointEntry], tool_map: Mapping[str, tuple[int, ...]] = MCP_TOOLS
+) -> dict[str, tuple[int, ...]]:
+    """The tool map an application of ``entries`` without EP-18 checks (one built on part of the registry, as tests
+    build): each tool's endpoints among them that name it, and the tools with none left out. An application that
+    serves EP-18 checks the whole map (``es.api.app.create_app``); ``es.mcp.catalog`` lists only a tool whose every
+    endpoint is present."""
+    by_id = {entry.endpoint_id: entry for entry in entries}
+    kept = {tool: tuple(i for i in ids if i in by_id and by_id[i].mcp_tool == tool) for tool, ids in tool_map.items()}
+    return {tool: ids for tool, ids in kept.items() if ids}
 
 
 def _build() -> tuple[EndpointEntry, ...]:
@@ -300,6 +342,7 @@ def _build() -> tuple[EndpointEntry, ...]:
     from es.api.routes.ask import ENTRY as EP_06  # noqa: PLC0415
     from es.api.routes.documents import DOCUMENT_ENTRY as EP_02  # noqa: PLC0415
     from es.api.routes.documents import DOCUMENTS_ENTRY as EP_03  # noqa: PLC0415
+    from es.api.routes.mcp import ENTRY as EP_18  # noqa: PLC0415
     from es.api.routes.monitors import ENTRIES as MONITORS  # noqa: PLC0415
     from es.api.routes.openapi import ENTRY as EP_17  # noqa: PLC0415
     from es.api.routes.search import ENTRY as EP_01  # noqa: PLC0415
@@ -309,7 +352,7 @@ def _build() -> tuple[EndpointEntry, ...]:
     from es.api.routes.usage import ENTRY as EP_15  # noqa: PLC0415
     from es.api.routes.versions import ENTRY as EP_16  # noqa: PLC0415
 
-    return (EP_01, EP_02, EP_03, EP_04, EP_05, EP_06, EP_07, *MONITORS, EP_15, EP_16, EP_17)
+    return (EP_01, EP_02, EP_03, EP_04, EP_05, EP_06, EP_07, *MONITORS, EP_15, EP_16, EP_17, EP_18)
 
 
 REGISTRY: tuple[EndpointEntry, ...] = _build()

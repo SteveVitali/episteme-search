@@ -33,6 +33,7 @@ _MATRIX = "tests/canary/test_canaries.py::test_document_canaries_reach_only_thei
 _MONITORS = "tests/canary/test_canaries.py::test_monitor_canaries_reach_only_their_allowed_stores"  # M4a.1
 _MATCHES = "tests/canary/test_canaries.py::test_monitor_matches_carry_no_canary"  # M4a.2
 _WEBHOOKS = "tests/canary/test_canaries.py::test_webhook_deliveries_and_the_ping_carry_no_canary"  # M4a.4
+_MCP = "tests/canary/test_canaries.py::test_mcp_tools_carry_no_canary"  # M4a.5
 _ADMIN = "tests/canary/test_canaries.py::test_es_admin_writes_no_canary"
 _EXTRACT = "tests/canary/test_canaries.py::test_the_extract_service_and_its_child_log_no_canary"
 _API_PROCESS = (
@@ -58,6 +59,17 @@ CASES: Mapping[str, str] = {
     "endpoint:EP-15": _MATRIX,
     "endpoint:EP-16": _MATRIX,
     "endpoint:EP-17": _MATRIX,
+    # EP-18 and every MCP tool (M4a.5): each tool called over MCP with the canaries planted.
+    "endpoint:EP-18": _MCP,
+    "mcp:search_news": _MCP,
+    "mcp:get_document": _MCP,
+    "mcp:find_similar_documents": _MCP,
+    "mcp:summarize_document": _MCP,
+    "mcp:ask_news": _MCP,
+    "mcp:list_sources": _MCP,
+    "mcp:get_usage": _MCP,
+    "mcp:list_monitors": _MCP,
+    "mcp:list_monitor_matches": _MCP,
     # The webhook events (M4a.4): a delivery and a ping to the loopback receiver, with the canaries planted.
     "webhook:monitor.matches": _WEBHOOKS,
     "webhook:monitor.ping": _WEBHOOKS,

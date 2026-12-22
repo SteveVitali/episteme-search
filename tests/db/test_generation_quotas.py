@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 from es.api.problems import ProblemError
-from es.api.registry import REGISTRY, Quota
+from es.api.registry import Quota
 from es.llm.builder import build
 from es.llm.suspension import AlwaysAvailable, LlmSuspension, Suspension
 from es.search.budget import BudgetConfig
@@ -36,7 +36,7 @@ from tests.db.test_metering import (
 )
 from tests.db.test_usage_quota_headers import quota
 from tests.fakes.claude import FakeClaude
-from tests.support.api import assert_problem, client
+from tests.support.api import assert_problem, client, rest_registered
 from tests.support.claude import SETTINGS, block, fitted, open_claude, seed_budgets, spend_rows
 from tests.support.claude import send as send_claude
 from tests.support.documents import plant_summary
@@ -252,7 +252,7 @@ def _served(w: World) -> dict[str, Any]:
         notices = [(n["code"], n.get("details")) for n in body.get("notices", [])]
         found[name] = (response.status_code, ids, notices, "its counters" if name == "EP-15" else body.get("data"))
 
-    for entry in REGISTRY:
+    for entry in rest_registered():  # EP-18's tools are these entries' twins (M4a.5)
         if entry.endpoint_id == 6:  # the one that needs the budget: tests/db/test_ask_turn.py has its 503
             continue
         owner(w.db, "DELETE FROM rate_limits")  # every entry with the whole burst
