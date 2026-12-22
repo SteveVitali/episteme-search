@@ -12,6 +12,8 @@
 - **Harness:** claude-code/claude-opus-5-5/headless
 - **Skills:** ca89962
 - **Started:** 2026-12-22T17:43:28Z (git reflog, branch creation)
+- **Closed:** 2026-12-22T18:48:47Z
+- **ci:** pass #59@af9bdc1 (test 51137719639; images 51137719745)
 
 ## Boundary read before the start
 
@@ -170,3 +172,12 @@ REQ-C4-32 (docs).
 PR: see `docs/build/pr/M4b.3.md`. Every AC is met at its required layer (gap table above); no deferral opened or
 closed; one MET-DIFFERENTLY reading (privacy over the API, ADR-069). Verification: lint, `make pytest`,
 `make contract`, `make canary`, `make docs` and the image build, all green locally; CI is read at close.
+
+## CI
+
+`ci: pass #59@af9bdc1 (test 51137719639; images 51137719745)` (`ci-boundary.sh --pr 59`). The `test` job ran 12m54s
+(M4b.2's #58: 11m11s); its "Docs build" step took 3 s. The job's length against §11.6's 8-minute median is the open
+D-M3.4c-1 row and the 2026-12-15 OPEN FINDINGS line, not this ticket's: the docs build is 3 s of it.
+
+Validation at close: `check-build-memory.sh . --staged` no violations; `check-build-memory.sh .` one violation, the
+untracked `docs/build/LEDGER.md.drive-lock` directory the driving loop holds as its lock (not a record of this run).
