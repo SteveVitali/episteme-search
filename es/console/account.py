@@ -20,6 +20,11 @@ the 403 page and changes nothing.
   4 in one transaction).
 - ``POST /signout``: this session's row; ``POST /account/sessions/revoke-all``: every session of the account.
 
+**Terms acceptance** (§8.8; M4b.3): ``GET /account/terms`` is the acceptance page and ``POST /account/terms``
+accepts the version it offered (``tos_version`` and ``tos_accepted_at``). While the account has not accepted the
+``required`` version, every page here but export, deletion and sign-out answers a 303 to it (``_gated``); during a
+notice the page offers ``next``, is the first page after sign-in, and can be deferred (a link on to ``/account``).
+
 A suspended account still signs in (M4b.1); its console is read-only and shows the reason (§8.12): creating, rotating
 and revoking keys answer the 403 page, while sign-out, export and deletion work.
 """
@@ -50,9 +55,12 @@ from es.shell.keys import ALL_SCOPES, EXPIRY_DAYS, NAME_MAX, MintedKey, MintErro
 from es.shell.revoke import revoke_key
 from es.shell.safety import SafetyRecordError
 from es.shell.sessions import SESSION_COOKIE, SessionAccount, end_account_sessions, end_session, validate_session
+from es.shell.terms import Offer, offer, read_versions
 
 __all__ = [
     "FORM_MAX_BYTES",
+    "TERMS_PATH",
+    "accept_terms",
     "account",
     "create_key",
     "delete_confirm",
@@ -63,6 +71,8 @@ __all__ = [
     "revoke_all",
     "rotate",
     "signout",
+    "terms",
+    "terms_offer",
     "usage",
 ]
 
@@ -71,6 +81,7 @@ log = logging.getLogger("es.console.account")
 FORM_MAX_BYTES: Final = 4096
 _FORM_MAX_FIELDS: Final = 16
 _SIGNIN: Final = "/signin"
+TERMS_PATH: Final = "/account/terms"
 _KEYS: Final = "/account/keys"
 _DAILY: Final = ("search_daily", "read_daily", "summary_daily", "ask_daily")  # EP-15's four (§8.7)
 _USAGE_DAYS: Final = 30
@@ -124,8 +135,24 @@ async def _read_form(request: Request) -> list[tuple[str, str]] | None:
         return None
 
 
-def _session_page(step: str, handler: Handler) -> Callable[[Request], Awaitable[Response]]:
-    """A GET page that needs a session."""
+async def terms_offer(conn: psycopg.AsyncConnection[Any], tos_version: str) -> Offer | None:
+    """What the acceptance page offers this account now (``es.shell.terms.offer`` at the database clock)."""
+    versions = await read_versions(conn)
+    if versions is None:
+        return None
+    row = await (await conn.execute("SELECT now()")).fetchone()
+    assert row is not None  # noqa: S101 -- SELECT now() returns its row
+    return offer(tos_version, versions, row[0])
+
+
+async def _gated(conn: psycopg.AsyncConnection[Any], who: SessionAccount) -> Response | None:
+    """§8.8: an account that has not accepted the version in force reaches the acceptance page first."""
+    found = await terms_offer(conn, who.tos_version)
+    return None if found is None or found.deferrable else RedirectResponse(TERMS_PATH, status_code=303)
+
+
+def _session_page(step: str, handler: Handler, *, gated: bool = True) -> Callable[[Request], Awaitable[Response]]:
+    """A GET page that needs a session (``gated``: and the Terms in force accepted)."""
 
     async def endpoint(request: Request) -> Response:
         console = _console(request)
@@ -136,6 +163,8 @@ def _session_page(step: str, handler: Handler) -> Callable[[Request], Awaitable[
                 who = await validate_session(conn, request.cookies.get(SESSION_COOKIE))
                 if who is None:
                     return _to_signin()
+                if gated and (redirect := await _gated(conn, who)) is not None:
+                    return redirect
                 return await handler(request, console, conn, who)
         except Exception:
             return _trouble(step)
@@ -144,10 +173,11 @@ def _session_page(step: str, handler: Handler) -> Callable[[Request], Awaitable[
     return endpoint
 
 
-def _session_form(step: str, handler: FormHandler) -> Callable[[Request], Awaitable[Response]]:
-    """A POST that needs a session: §8.2's checks 1 and 2, the session, then check 3 against its hash."""
+def _session_form(step: str, handler: FormHandler, *, gated: bool = True) -> Callable[[Request], Awaitable[Response]]:
+    """A POST that needs a session: §8.2's checks 1 and 2, the session, then check 3 against its hash (``gated``:
+    and the Terms in force accepted)."""
 
-    async def endpoint(request: Request) -> Response:
+    async def endpoint(request: Request) -> Response:  # noqa: PLR0911 -- one return per refusal, in §8.2's order
         console = _console(request)
         if console is None:
             return _unavailable()
@@ -169,6 +199,8 @@ def _session_form(step: str, handler: FormHandler) -> Callable[[Request], Awaita
                 if failure is not None:
                     log.warning("console form refused by the CSRF check: %s", failure)
                     return _forbidden()
+                if gated and (redirect := await _gated(conn, who)) is not None:
+                    return redirect
                 return await handler(request, console, conn, who, form)
         except Exception:
             return _trouble(step)
@@ -469,14 +501,44 @@ async def _revoke_all(
     return _to_signin()
 
 
+# ---- the acceptance page (§8.8; M4b.3) ------------------------------------------------------------------------------
+
+
+async def _terms_page(
+    request: Request, console: Console, conn: psycopg.AsyncConnection[Any], who: SessionAccount
+) -> Response:
+    found = await terms_offer(conn, who.tos_version)
+    if found is None:
+        return RedirectResponse("/account", status_code=303)
+    effective = None if found.effective_at is None else _minute(found.effective_at)
+    return page("terms.html", title="Terms of Service", offer=found, effective=effective,
+                **await _common(request, conn, console, who))  # fmt: skip
+
+
+async def _accept(
+    request: Request, console: Console, conn: psycopg.AsyncConnection[Any], who: SessionAccount,
+    form: list[tuple[str, str]],
+) -> Response:  # fmt: skip
+    """Accept the version the page offered: the form names it, and a version no longer offered changes nothing."""
+    found = await terms_offer(conn, who.tos_version)
+    version = next((v for k, v in form if k == "version"), None)
+    if found is None or version != found.version:
+        return RedirectResponse(TERMS_PATH if found is not None else "/account", status_code=303)
+    await conn.execute("UPDATE accounts SET tos_version = %s, tos_accepted_at = now() WHERE account_id = %s",
+                       [found.version, who.account_id])  # fmt: skip
+    return RedirectResponse("/account", status_code=303)
+
+
 account = _session_page("account", _account)
 keys = _session_page("keys", _keys_get)
 usage = _session_page("usage", _usage_page)
-export = _session_page("export", _export)
-delete_form = _session_page("delete form", _delete_form)
+export = _session_page("export", _export, gated=False)  # §8.8: export and deletion stay reachable
+delete_form = _session_page("delete form", _delete_form, gated=False)
+terms = _session_page("terms", _terms_page, gated=False)
 create_key = _session_form("key create", _create)
 rotate = _session_form("key rotate", _rotate)
 revoke = _session_form("key revoke", _revoke)
-delete_confirm = _session_form("account delete", _delete)
-signout = _session_form("sign-out", _signout)
-revoke_all = _session_form("sign out everywhere", _revoke_all)
+delete_confirm = _session_form("account delete", _delete, gated=False)
+accept_terms = _session_form("terms accept", _accept, gated=False)
+signout = _session_form("sign-out", _signout, gated=False)
+revoke_all = _session_form("sign out everywhere", _revoke_all, gated=False)

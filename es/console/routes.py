@@ -1,7 +1,8 @@
 """The console's routes (spec Part 08 §8.9): outside the endpoint registry and the OpenAPI document, so each is a
 Starlette ``Route``, not an operation. ``create_app`` mounts them on every application; one without a ``Console``
 answers them with the 503 error page (``es.console.signin``). M4b.1 built sign-in and sign-up, M4b.2 the signed-in
-console (``es.console.account``); M4b.3 and M4b.4 add their pages here.
+console (``es.console.account``), M4b.3 the acceptance page, ``/``, the docs, the changelog and ``/coverage``; M4b.4
+adds its pages here.
 
 A console path answers HTML, errors included: ``is_console_path`` is what ``es.api.app`` reads to render a routing
 refusal (404, 405) on one of these paths as the HTML error page rather than a problem document. ``CONSOLE_PATHS`` are
@@ -16,6 +17,7 @@ from typing import Final
 from starlette.routing import Route
 
 from es.console import account
+from es.console.coverage import coverage
 from es.console.pages import CSS_PATH, css
 from es.console.signin import accept, callback, signin, start
 
@@ -46,7 +48,19 @@ def console_routes() -> list[Route]:
         Route("/account/delete", account.delete_confirm, methods=["POST"]),
         Route("/signout", account.signout, methods=["POST"]),
         Route("/account/sessions/revoke-all", account.revoke_all, methods=["POST"]),
+        # M4b.3: the acceptance page (§8.8).
+        Route(account.TERMS_PATH, account.terms, methods=["GET"]),
+        Route(account.TERMS_PATH, account.accept_terms, methods=["POST"]),
+        # M4b.3: the public pages (§8.9): `/`, the docs and the changelog from the build, and the coverage page.
+        *_site_routes(),
+        Route("/coverage", coverage, methods=["GET"]),
     ]
+
+
+def _site_routes() -> list[Route]:
+    from es.console.site import SITE_ROUTES  # noqa: PLC0415 -- the docs build reads CONSOLE_PATHS
+
+    return list(SITE_ROUTES)
 
 
 CONSOLE_PATHS: Final = frozenset(route.path for route in console_routes())

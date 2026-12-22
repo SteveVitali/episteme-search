@@ -27,6 +27,10 @@ row (actor ``es-admin``) in the transaction that makes it, with ``--reason`` whe
 - ``window set <days> --reason <text>``: Part 03 §3.5.3 (M1.7a): the searchable window, 30 to 90 days, through the
   audited write (``es.ops.policy.set_window``), which refreshes ``outlet_window_stats`` in the same transaction. A
   shorter window hides older documents at once, and the daily ``retention`` deletes them: not undone by lengthening.
+- ``banner set <text>``, ``banner clear``: §8.12 (M4b.3): ``console_banner``, the operator's broadcast, shown as a
+  console banner and as the ``service-notice`` API notice (§8.8). One line, at most 280 characters.
+- ``terms publish <terms|acceptable-use|privacy> <version> --effective <date> [--editorial]``: §8.8 (M4b.3;
+  ``es.shell.terms.publish``): a material version needs 30 days' notice; ``--editorial`` changes ``current`` only.
 
 It connects as ``es_api`` (Part 03 §3.2.3, §8.12; migration 0002) with ``ES_DATABASE_URL`` and, in production, the
 role's password from the ``es-db`` secret file (``es.config.secrets``). The listings are read with the real CC-NEWS
@@ -37,12 +41,13 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import logging
 import re
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -58,6 +63,7 @@ from es.monitors import lifecycle
 from es.monitors.secrets import load_master
 from es.ops.policy import POLICY_KEYS, PolicyError, parse_value, set_policy, set_window, show_policy
 from es.registry.flags import OUTLET_FLAGS, FlagError, set_outlet_flag
+from es.shell import terms
 from es.shell.keys import ALL_SCOPES, EXPIRY_DAYS, MintedKey, MintError, mint_key
 from es.shell.redaction import install_redaction
 from es.sources.ccnews.poller import INGEST_FILE, Month, fetch_listings, listing_months, production_client
@@ -72,6 +78,8 @@ __all__ = [
     "SeedResult",
     "account_create",
     "backfill_seed",
+    "banner_clear",
+    "banner_set",
     "ingest_file_skip",
     "job_cancel",
     "key_create",
@@ -349,6 +357,38 @@ async def key_create(
     return minted
 
 
+BANNER_KEY = "console_banner"
+
+
+async def banner_set(conn: AsyncConn, text: str) -> int:
+    """``banner set``: ``console_banner`` = ``{"message": text}`` through the audited write; returns its version."""
+    try:
+        change = await set_policy(conn, BANNER_KEY, {"message": text.strip()}, actor=ACTOR, reason="banner set")
+    except PolicyError as exc:
+        raise AdminError(str(exc)) from None
+    return change.version
+
+
+async def banner_clear(conn: AsyncConn) -> int:
+    """``banner clear``: ``console_banner`` = null; refused when no banner is set."""
+    row = await (await conn.execute("SELECT value FROM policy_config WHERE key = %s", [BANNER_KEY])).fetchone()
+    await conn.commit()
+    if row is None or row[0] is None:
+        raise AdminError("no banner is set")
+    try:
+        change = await set_policy(conn, BANNER_KEY, None, actor=ACTOR, reason="banner clear")
+    except PolicyError as exc:
+        raise AdminError(str(exc)) from None
+    return change.version
+
+
+def _date(text: str) -> date:
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a date (YYYY-MM-DD)") from None
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="es-admin")
     groups = parser.add_subparsers(dest="group", required=True)
@@ -386,6 +426,14 @@ def _parser() -> argparse.ArgumentParser:
     flag.add_argument("flag", choices=OUTLET_FLAGS)
     flag.add_argument("state", choices=("on", "off"))
     flag.add_argument("--reason", required=True)
+    banner = groups.add_parser("banner").add_subparsers(dest="command", required=True)
+    banner.add_parser("set").add_argument("text")
+    banner.add_parser("clear")
+    publish = groups.add_parser("terms").add_subparsers(dest="command", required=True).add_parser("publish")
+    publish.add_argument("doc", choices=tuple(terms.DOCS))
+    publish.add_argument("version", help="YYYY-MM-DD")
+    publish.add_argument("--effective", type=_date, required=True, help="YYYY-MM-DD (UTC)")
+    publish.add_argument("--editorial", action="store_true", help="change current only; no notice")
     webhook = groups.add_parser("webhook").add_subparsers(dest="command", required=True).add_parser("master-replaced")
     webhook.add_argument("--reason", required=True)
     return parser
@@ -444,8 +492,23 @@ async def _webhook(conn: AsyncConn, args: argparse.Namespace, files: SecretFiles
     return f"webhook master replaced: {moved} webhook monitors now need EP-14 (secret_reset_required)"
 
 
-_BY_GROUP = {"policy": _policy, "outlet": _outlet_flag, "window": _window, "job": _cancel_or_skip,
-             "ingest-file": _cancel_or_skip}  # fmt: skip
+async def _banner(conn: AsyncConn, args: argparse.Namespace) -> str:
+    if args.command == "set":
+        return f"banner set (version {await banner_set(conn, args.text)})"
+    return f"banner cleared (version {await banner_clear(conn)})"
+
+
+async def _terms(conn: AsyncConn, args: argparse.Namespace) -> str:
+    try:
+        change = await terms.publish(conn, args.doc, args.version, args.effective, editorial=args.editorial,
+                                     actor=ACTOR)  # fmt: skip
+    except PolicyError as exc:
+        raise AdminError(str(exc)) from None
+    return f"{change.key} = {json.dumps(change.new)} (version {change.version})"
+
+
+_BY_GROUP = {"policy": _policy, "banner": _banner, "terms": _terms, "outlet": _outlet_flag, "window": _window,
+             "job": _cancel_or_skip, "ingest-file": _cancel_or_skip}  # fmt: skip
 
 
 async def _run(args: argparse.Namespace, conninfo: str, files: SecretFiles | None = None) -> str:

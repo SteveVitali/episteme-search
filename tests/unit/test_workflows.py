@@ -109,7 +109,7 @@ def test_ci_job_is_named_test_and_runs_on_every_pull_request_and_main_push() -> 
 
 
 TEST_JOB_TARGETS = [
-    "sync", "lock-check", "ruff", "mypy", "lint-harness", "migrations", "worksheet-check", "testdb", "pytest",
+    "sync", "lock-check", "ruff", "mypy", "lint-harness", "migrations", "worksheet-check", "docs", "testdb", "pytest",
     "contract", "canary",
 ]  # fmt: skip
 

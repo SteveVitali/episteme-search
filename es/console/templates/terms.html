@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Terms of Service</h1>
+<p class="note">Signed in as GitHub user <strong>{{ login }}</strong>.</p>
+{% if offer.deferrable %}
+<p>A new version of the Terms of Service, <a href="/legal/terms/{{ offer.version }}">{{ offer.version }}</a>, takes effect on {{ effective }}. It incorporates the Acceptable Use Policy. Using the service after that date accepts it.</p>
+{% else %}
+<p>Please review and accept the Terms of Service, version <a href="/legal/terms/{{ offer.version }}">{{ offer.version }}</a>, which incorporate the Acceptable Use Policy, to continue to your account.</p>
+{% endif %}
+<form method="post" action="/account/terms">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="version" value="{{ offer.version }}">
+<p><button type="submit">Accept version {{ offer.version }}</button></p>
+</form>
+{% if offer.deferrable %}
+<p><a href="/account">Later</a></p>
+{% endif %}
+<p>You can also <a href="/account/export">export your data</a> or <a href="/account/delete">delete your account</a>.</p>
+<form class="inline" method="post" action="/signout"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Sign out</button></form>
+{% endblock %}

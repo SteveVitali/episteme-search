@@ -293,11 +293,31 @@ def test_every_base_image_is_pinned_by_digest(dockerfile: str) -> None:
         assert DIGEST.search(image), image
 
 
+def _stages(text: str) -> list[list[str]]:
+    """Each stage's lines, from its FROM line on."""
+    stages: list[list[str]] = []
+    for line in text.splitlines():
+        if line.startswith("FROM"):
+            stages.append([])
+        if stages:
+            stages[-1].append(line)
+    return stages
+
+
 def test_app_image_copies_only_the_product() -> None:
     text = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
-    sources = [line.split()[1] for line in text.splitlines() if line.startswith("COPY") and "--from=" not in line]
+    *builders, final = _stages(text)
+    sources = [line.split()[1] for line in final if line.startswith("COPY") and "--from=" not in line]
     # config/: the files es/config reads (M0.2; §9.9); data/: the registry versions the loader reads (M0.4; §11.3)
-    assert sources == ["pyproject.toml", "es/", "config/", "data/"]
+    assert sources == ["es/", "config/", "data/"]
+    # The final stage takes the dependency set and the built docs (M4b.3, §8.9), never docs/ or CHANGELOG.md themselves.
+    assert [line.split()[1:3] for line in final if "--from=" in line] == [
+        ["--from=deps", "/opt/venv"], ["--from=site", "/site/"]
+    ]  # fmt: skip
+    site = next(s for s in builders if s[0].endswith(" AS site"))
+    assert [line.split()[1] for line in site if line.startswith("COPY") and "--from=" not in line] == [
+        "es/", "config/", "data/", "docs/site/", "CHANGELOG.md"
+    ]  # fmt: skip
     assert "--no-dev" in text and "--locked" in text and "--no-build" in text
     assert "--extra" not in text and "--all-extras" not in text  # no evaluation or operations SDKs
     rules = [

@@ -90,6 +90,7 @@ class SessionAccount:
     suspended_reason: str | None
     plan: str
     created_at: datetime
+    tos_version: str = "pre-launch"  # the Terms version the account accepted (§8.8; M4b.3's acceptance page)
 
     @property
     def suspended(self) -> bool:
@@ -97,7 +98,7 @@ class SessionAccount:
 
 
 _VALIDATE = """SELECT s.session_hash, a.account_id, a.github_login, a.status::text, a.suspended_at, a.suspended_reason,
-       a.plan, a.created_at, s.last_seen_at < now() - interval '60 seconds'
+       a.plan, a.created_at, s.last_seen_at < now() - interval '60 seconds', a.tos_version
 FROM console_sessions s JOIN accounts a USING (account_id)
 WHERE s.session_hash = %s AND now() < s.expires_at AND now() < s.last_seen_at + interval '30 minutes'"""
 _SEEN = """UPDATE console_sessions SET last_seen_at = now()
@@ -118,7 +119,8 @@ async def validate_session(conn: psycopg.AsyncConnection[Any], token: str | None
         return None
     if row[8]:
         await conn.execute(_SEEN, [digest])
-    return SessionAccount(bytes(row[0]), row[1], str(row[2]), str(row[3]), row[4], row[5], str(row[6]), row[7])
+    return SessionAccount(bytes(row[0]), row[1], str(row[2]), str(row[3]), row[4], row[5], str(row[6]), row[7],
+                          str(row[9]))  # fmt: skip
 
 
 async def end_session(conn: psycopg.AsyncConnection[Any], token: str | None) -> None:

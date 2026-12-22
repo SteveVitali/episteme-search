@@ -389,6 +389,7 @@ ALLOWED_TOP_LEVEL = frozenset(
         ".github",
         ".gitignore",
         "README.md",
+        "CHANGELOG.md",  # Part 08 §8.8: /changelog and its Atom feed are built from it (M4b.3)
         "AGENTS.md",
         "CLAUDE.md",
         "LICENSE",

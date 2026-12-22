@@ -76,6 +76,7 @@ from tests.support.console import (
     SAME_ORIGIN,
     accept,
     browser,
+    built_site,
     callback_url,
     console_app,
     new_session,
@@ -741,6 +742,57 @@ def test_the_signed_in_console_carries_no_canary(
             assert word not in response.text, word
     for word in _words("BODY", "DENY_BODY", "TEASER_BODY", "DESC", "DENY_TEASER"):
         assert all(word not in r.text for r in [created, *others]), word
+
+
+def test_the_public_pages_and_the_terms_page_carry_no_canary(
+    db: Database, archive: FixtureServer, client: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The public pages and the acceptance page (M4b.3; §11.5.2 "a case for each new console route"; REQ-C6-26,
+    REQ-A1-09, REQ-C6-29; I-8, I-9): over the canary corpus with the blurb switch off, every docs page, the changelog,
+    its feed and ``/coverage`` are read (GET and HEAD) with a ``QUERY`` canary in every URL; then a published Terms
+    ``next`` is read and accepted on ``/account/terms``. No canary of any class reaches a response, a response header or
+    a log line, and the ``QUERY`` canary reaches no table; ``DESC`` never appears while the switch is off. Each route
+    answered (the case is live)."""
+    import asyncio
+
+    from es.ops import admin
+    from tests.support.shell import api_dsn
+
+    serve_canary_file(archive)
+    caplog.set_level(logging.DEBUG)
+    run(ingest_canary_file(db.dsn, client, FakeVoyage()))
+    run(set_policy_values(db.dsn, {"display_publisher_description": False}))
+    app = console_app(db, FakeGitHub(), FakeClock(db_now(db)), status=True)
+    site = built_site()
+    q = f"q={QUERY}"
+    paths = [*site.pages, "/changelog.atom", "/coverage"]
+    with browser(app) as visitor:
+        public = [visitor.get(f"{p}?{q}") for p in paths] + [visitor.head(f"{p}?{q}") for p in paths]
+    effective = (db_now(db).date() + timedelta(days=30)).isoformat()
+    for version, at in (("2026-12-01", db_now(db).date().isoformat()), ("2027-02-01", effective)):
+        asyncio.run(admin._run(admin._parser().parse_args(["terms", "publish", "terms", version, "--effective", at]),
+                               api_dsn(db)))  # fmt: skip
+    account, token = session_for(db, 7_100_002, login="canary-reader")
+    csrf = csrf_token(COOKIE_KEY, session_hash(token))
+    with browser(app) as person:
+        person.cookies.set(SESSION_COOKIE, token)
+        terms = [person.get(f"/account/terms?{q}"), person.head(f"/account/terms?{q}")]
+        accepted = person.post(f"/account/terms?{q}", data={"csrf": csrf, "version": "2027-02-01"}, headers=SAME_ORIGIN)
+    assert [r.status_code for r in public + terms] == [200] * (2 * len(paths) + 2)
+    assert accepted.status_code == 303 and "2027-02-01" in terms[0].text
+    assert owner(db, "SELECT tos_version FROM accounts WHERE account_id = %s", [account]) == [("2027-02-01",)]
+    responses = [*public, *terms, accepted]
+    product = [r for r in caplog.records if not r.name.startswith(TEST_CLIENT_LOGGER)]
+    logged = " ".join(f"{r.getMessage()} {r.exc_text or ''}" for r in product)
+    for word in (QUERY, token):
+        assert run(_tables_holding(db.dsn, word)) == set(), word
+        assert word not in logged, word
+        for response in responses:
+            assert word not in " ".join(f"{k}: {v}" for k, v in response.headers.items()), word
+            assert word not in response.text, word
+    for word in _words("BODY", "DENY_BODY", "TEASER_BODY", "DESC", "DENY_TEASER"):
+        assert all(word not in r.text for r in responses), word
+        assert word not in logged, word
 
 
 def test_every_surface_has_a_case_and_every_case_exists() -> None:

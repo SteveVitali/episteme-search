@@ -36,6 +36,7 @@ _WEBHOOKS = "tests/canary/test_canaries.py::test_webhook_deliveries_and_the_ping
 _MCP = "tests/canary/test_canaries.py::test_mcp_tools_carry_no_canary"  # M4a.5
 _CONSOLE = "tests/canary/test_canaries.py::test_console_sign_in_carries_no_canary"  # M4b.1
 _ACCOUNT = "tests/canary/test_canaries.py::test_the_signed_in_console_carries_no_canary"  # M4b.2
+_PUBLIC = "tests/canary/test_canaries.py::test_the_public_pages_and_the_terms_page_carry_no_canary"  # M4b.3
 _ADMIN = "tests/canary/test_canaries.py::test_es_admin_writes_no_canary"
 _EXTRACT = "tests/canary/test_canaries.py::test_the_extract_service_and_its_child_log_no_canary"
 _API_PROCESS = (
@@ -102,6 +103,23 @@ CASES: Mapping[str, str] = {
     "route:POST /account/delete": _ACCOUNT,
     "route:POST /signout": _ACCOUNT,
     "route:POST /account/sessions/revoke-all": _ACCOUNT,
+    # The public pages (M4b.3): the docs, the changelog and its feed and /coverage, read (GET and HEAD) with the
+    # blurb switch off; and the acceptance page, read and posted by a person a published Terms version is offered to.
+    "route:GET /": _PUBLIC,
+    "route:HEAD /": _PUBLIC,
+    "route:GET /docs": _PUBLIC,
+    "route:HEAD /docs": _PUBLIC,
+    "route:GET /docs/{page}": _PUBLIC,
+    "route:HEAD /docs/{page}": _PUBLIC,
+    "route:GET /changelog": _PUBLIC,
+    "route:HEAD /changelog": _PUBLIC,
+    "route:GET /changelog.atom": _PUBLIC,
+    "route:HEAD /changelog.atom": _PUBLIC,
+    "route:GET /coverage": _PUBLIC,
+    "route:HEAD /coverage": _PUBLIC,
+    "route:GET /account/terms": _PUBLIC,
+    "route:HEAD /account/terms": _PUBLIC,
+    "route:POST /account/terms": _PUBLIC,
     # Log sinks: the records the worker writes are captured in process by the matrix (the pipeline and the worker's
     # job code); the extract service and its sandboxed child run for real over the canary records, faults included,
     # in their own case; the api process's own handlers (configure_logging and uvicorn's error log) are run as

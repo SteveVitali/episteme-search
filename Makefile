@@ -22,7 +22,7 @@ TESTDB := es-testdb-$(ES_TEST_DB_PORT)
 ES_TEST_DSN ?= postgresql://es_owner@127.0.0.1:$(ES_TEST_DB_PORT)/postgres
 export ES_TEST_DSN
 
-.PHONY: sync lock-check ruff mypy lint-harness lint migrations worksheet-check testdb testdb-down pytest \
+.PHONY: sync lock-check ruff mypy lint-harness lint migrations worksheet-check docs testdb testdb-down pytest \
 	contract mcp-conformance canary openapi schema-snapshot test up down fixtures es-eval local-secrets \
 	eval-replay eval-replay-materialize eval-replay-measure
 
@@ -74,6 +74,12 @@ fixtures:
 
 worksheet-check:
 	$(RUN) python docs/design/capacity/worksheet.py --check
+
+# The docs build of Part 08 §8.9 (M4b.3; REQ-C6-26): docs/site/*.md, the reference from the OpenAPI document and the
+# changelog from CHANGELOG.md into build/site/site.json (git-ignored), which the api serves; it fails on a broken
+# internal link or an operation missing from the reference. The image builds the same file in its `site` stage.
+docs:
+	$(RUN) python -m es.console.site build
 
 # Start (or reuse) the Postgres layer's server and print the image it runs (the CI log shows the db digest). A running
 # server on another image (the pin moved since it started) is refused, not reused: `make testdb-down` first.
@@ -149,7 +155,7 @@ schema-snapshot: testdb
 	$(RUN) python -m tests.db.catalog --write
 
 # The `test` job's list (spec §11.6), in its order.
-test: sync lock-check lint migrations worksheet-check testdb pytest contract canary
+test: sync lock-check lint migrations worksheet-check docs testdb pytest contract canary
 
 # Start the local stack's db, run `migrate` (the migrations, then the policy seed) to completion, then the db startup
 # test and the migrated-database check against it (M0 exit (1)). A volume initialised before M0.2 has no es_owner

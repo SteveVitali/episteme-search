@@ -82,6 +82,11 @@ jobs:
 
       # The Postgres layer's server: the db base image docker/db/Dockerfile pins (read from that file; §11.4.2).
       # Its line in the log names the digest; pytest's header repeats the pin and its summary the clone times.
+      # §11.6: the docs build joins `test` at M4b.3 (Part 08 §8.9; REQ-C6-26).
+      - name: Docs build
+        if: steps.scope.outputs.docs_only != 'true'
+        run: make docs
+
       - name: Test database (the db base image, by digest)
         if: steps.scope.outputs.docs_only != 'true'
         run: make testdb

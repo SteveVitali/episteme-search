@@ -200,6 +200,7 @@ def test_only_registry_entries_are_mounted_under_v1() -> None:
     paths = [(getattr(r, "path", ""), getattr(r, "methods", None) or ()) for r in app.routes]
     mounted = {(m, path) for path, methods in paths for m in methods if path.startswith("/v1")}
     assert mounted == {(e.method, e.path) for e in fixture_entries()}
-    # FastAPI's own document routes are off: EP-17 serves OpenAPI (M1.1b).
-    for path in ("/openapi.json", "/docs", "/redoc"):
+    # FastAPI's own document routes are off: EP-17 serves OpenAPI (M1.1b); /docs is the product's docs site (M4b.3).
+    for path in ("/openapi.json", "/redoc"):
         assert TestClient(app).get(path).status_code == 404
+    assert "swagger" not in TestClient(app).get("/docs").text.lower()

@@ -17,6 +17,18 @@ COPY pyproject.toml uv.lock .python-version ./
 # --locked: the lock must match pyproject.toml; --no-build: wheels only, every one hash-checked from uv.lock.
 RUN uv sync --locked --no-build --no-dev --no-install-project
 
+# The docs build (Part 08 §8.9; M4b.3): docs/site/, the OpenAPI document and CHANGELOG.md rendered at build time into
+# one file the api serves; only that file enters the image, never docs/.
+FROM python:3.14-slim-trixie@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604 AS site
+COPY --from=deps /opt/venv /opt/venv
+WORKDIR /src
+COPY es/ /src/es/
+COPY config/ /src/config/
+COPY data/ /src/data/
+COPY docs/site/ /src/docs/site/
+COPY CHANGELOG.md /src/
+RUN /opt/venv/bin/python -m es.console.site build --out /site/site.json
+
 FROM python:3.14-slim-trixie@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
 RUN groupadd --system --gid 10001 es && useradd --system --uid 10001 --gid es --no-create-home es
 COPY --from=deps /opt/venv /opt/venv
@@ -24,6 +36,7 @@ WORKDIR /app
 COPY es/ /app/es/
 COPY config/ /app/config/
 COPY data/ /app/data/
+COPY --from=site /site/ /app/build/site/
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONPATH=/app \
     PYTHONDONTWRITEBYTECODE=1 \

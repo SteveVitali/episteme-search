@@ -37,6 +37,7 @@ from tests.support.console import (
     COOKIE_KEY,
     IDENTITY_KEY,
     SAME_ORIGIN,
+    TERMS,
     accept,
     browser,
     console_app,
@@ -350,17 +351,20 @@ def test_a_crawl_of_every_console_route_finds_no_script_and_every_header(db: Dat
 
     w = _World(db)
     open_signup(db)
+    owner(db, "UPDATE accounts SET tos_version = %s WHERE account_id = %s", [TERMS["required"], w.account])
     fake = FakeGitHub()
     w.app = console_app(db, fake, w.clock)
+    public = ("/", "/docs", "/docs/quickstart", "/coverage", "/changelog", "/changelog.atom")  # M4b.3
     responses: list[tuple[str, Any]] = []
     with browser(w.app) as anonymous:
-        for path in ("/signin", "/static/console.css", "/auth/github/start", *GETS, "/account/keys/x/rotate"):
+        for path in ("/signin", "/static/console.css", "/auth/github/start", *GETS, "/account/keys/x/rotate",
+                     *public):  # fmt: skip
             responses.append((path, anonymous.get(path)))
         form = sign_in(anonymous, fake)
         responses += [("/auth/github/callback", form), ("/signup/accept", accept(anonymous, form))]
         responses.append(("/keys/report-leak", anonymous.get("/keys/report-leak")))
     with w.browser() as client:
-        for path in GETS:
+        for path in (*GETS, "/account/terms"):
             responses.append((path, client.get(path)))
         created = w.create(client, "crawl")
         [key] = _key_ids(db, w.account)
@@ -374,8 +378,9 @@ def test_a_crawl_of_every_console_route_finds_no_script_and_every_header(db: Dat
             ("/account", client.put("/account")),
         ]
     crawled = {route.path for route in console_routes()}
-    assert crawled <= {p for p, _ in responses} | {"/account/keys/{key_id}/rotate", "/account/keys/{key_id}/revoke",
-                                                   "/account/sessions/revoke-all", "/signout"}  # fmt: skip
+    posted_only = {"/account/keys/{key_id}/rotate", "/account/keys/{key_id}/revoke", "/account/sessions/revoke-all",
+                   "/signout", "/docs/{page}"}  # fmt: skip
+    assert crawled <= {p for p, _ in responses} | posted_only
     html = 0
     for path, response in responses:
         if response.headers.get("content-type", "").startswith("text/html"):
@@ -385,7 +390,9 @@ def test_a_crawl_of_every_console_route_finds_no_script_and_every_header(db: Dat
                 assert response.headers.get(name) == value, (path, name, response.status_code)
         if path.startswith(_NO_STORE) or path == "/signin":
             assert response.headers.get("cache-control") == "no-store", (path, response.status_code)
-    assert html == 14  # the sign-in page, the sign-up form, the five signed-in pages, the forms' answers, the errors
+    # the sign-in page, the sign-up form, the five signed-in pages, the forms' answers, the errors, and (M4b.3) /,
+    # /docs, a docs page, /coverage and /changelog
+    assert html == 19
 
 
 # ---- REQ-C6-11, REQ-A3-23: the key lifecycle ------------------------------------------------------------------------
