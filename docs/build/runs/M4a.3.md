@@ -10,6 +10,8 @@
 - **Harness:** claude-code/claude-opus-5-5/headless
 - **Skills:** ca89962
 - **Started:** 2026-12-22T08:47:28Z
+- **Closed:** 2026-12-22T09:51:25Z
+- **ci:** pass #53@f493cba (test 51023934296; extraction-gate 51023934188; images 51023934122)
 
 ## Boundary read before the start
 
@@ -190,6 +192,7 @@ first failing test is named): 14 of 14 caught.
 
 ## Evidence report
 
+- **PR:** https://github.com/SteveVitali/episteme-search/pull/53 (body: `docs/build/pr/M4a.3.md`), base `main` @ 4ac56f3.
 - **Met:** AC1, AC2 and AC3 (fixture-verified), AC4 and AC5 (engineered). AC6 is met at closeout with the PR, its CI
   line, the BUILD_INDEX row and the LEDGER advance.
 - **Met differently (ADR-063):** host A-labels are IDNA 2008/UTS #46 (§3); the resolver has its own bounded pool and a
@@ -202,3 +205,4 @@ first failing test is named): 14 of 14 caught.
 - **For M4a.4:** build `GuardedClient()` in the worker; call `static_check` before every attempt and `send` for each
   attempt; record `ssrf_refused` as a failed attempt; add 410 and other statuses to the receiver's scripts as
   needed.
+- **ci:** pass #53@f493cba (test 51023934296; extraction-gate 51023934188; images 51023934122)
