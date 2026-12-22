@@ -117,6 +117,17 @@ def test_a_live_key_in_the_query_gets_400_and_is_dead_on_its_next_call(db: Datab
     assert actor == LEAK_ACTOR and new["source"] == "url" and new["position"] == "query"
 
 
+def test_a_live_key_in_the_mcp_url_gets_400_before_json_rpc_and_is_dead_on_its_next_call(db: Database) -> None:
+    """REQ-C5-22, REQ-B1-42 (M4a.5): ``/v1/mcp`` runs step 2's URL-key detection before the SDK sees the request."""
+    _, (key,) = make_keys(db, 303)
+    with http_client(pg_app(db)) as client:
+        sent = client.post(f"/v1/mcp?key={key}", headers=bearer(key), json={"jsonrpc": "2.0", "id": 1})
+        body = assert_problem(sent, "invalid-request")
+        assert REVOKED_CLAIM in body["detail"] and key not in json.dumps(body)
+        _dead(client, key)
+    assert _status(db, key) == ("revoked", "leak_url")
+
+
 def test_a_key_in_the_url_of_a_path_that_does_not_exist_is_revoked_too(db: Database) -> None:
     _, (key, in_path) = make_keys(db, 303, 2)
     with http_client(pg_app(db)) as client:

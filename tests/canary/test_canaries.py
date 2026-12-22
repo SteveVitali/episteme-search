@@ -23,11 +23,12 @@ from datetime import timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
+import anyio
 import pytest
 
 from es.api.app import create_app
 from es.api.openapi import document_violations
-from es.api.registry import REGISTRY, EndpointEntry
+from es.api.registry import MCP_TOOLS, REGISTRY, EndpointEntry
 from es.api.routes.ask import JSON
 from es.api.sse import EVENT_STREAM
 from es.ingest.embed import seed_space_sync
@@ -44,7 +45,16 @@ from tests.fakes.claude import FakeClaude
 from tests.fakes.receiver import FakeResolver, Receiver
 from tests.fakes.voyage import FakeVoyage
 from tests.pipeline.test_extract_service import faulted, running
-from tests.support.api import FIXTURE_ACCOUNT, client, fixture_keys, url, valid_body, valid_params
+from tests.support.api import (
+    FIXTURE_ACCOUNT,
+    FIXTURE_KEY,
+    client,
+    fixture_keys,
+    rest_registered,
+    url,
+    valid_body,
+    valid_params,
+)
 from tests.support.ask import asking
 from tests.support.canary import (
     OWN_SENTENCE,
@@ -61,6 +71,7 @@ from tests.support.deliveries import HOST, hook, loopback_client, sweep_and_outb
 from tests.support.extract_faults import FAULTY
 from tests.support.fixture_server import FixtureServer
 from tests.support.idempotency import MONITORS, Scripted, idem_app, make_effects_table
+from tests.support.mcp import envelope, mcp_http, mcp_session, probe
 from tests.support.monitors import FIXTURE_HOOK, PUBLIC_ADDRESS, TEST_CURSOR_KEY, monitor_world, public_guard
 from tests.support.pipeline import as_worker, record_opt_out, run
 from tests.support.search import DsnConnections, search_services
@@ -81,6 +92,7 @@ WEBHOOK_MASTER = canary("SECRET", "webhook-master")
 MONITOR_ENDPOINTS = frozenset({8, 9, 10, 11, 12, 13, 14})  # their own cases: a monitor workload (M4a.1, M4a.2)
 
 TEST_CLIENT_LOGGER = "httpx2"
+MCP_CLIENT_LOGGER = "mcp.client"  # the SDK's client, which the MCP case drives (it logs what it sends)
 ASK_QUESTION = "What does the notice at the town hall say?"
 
 # §11.5.2's "may reach" over the stores this stage has: tables, FakeVoyage; every other store is "never".
@@ -231,7 +243,10 @@ def test_document_canaries_reach_only_their_allowed_stores(
     run(set_policy_values(db.dsn, POLICY_STATES[state]))
     switch = bool(POLICY_STATES[state].get("display_publisher_description"))
     shows = switch and POLICY_STATES[state].get("blurb_cap_chars", 300) > 0
-    ids, entries = run(_document_ids(db.dsn)), tuple(e for e in REGISTRY if e.endpoint_id not in MONITOR_ENDPOINTS)
+    ids, entries = (
+        run(_document_ids(db.dsn)),
+        tuple(e for e in rest_registered() if e.endpoint_id not in MONITOR_ENDPOINTS),
+    )
     assert len(ids) == len(PAGES)
     search_embed, search_rerank = FakeVoyage(), FakeVoyage()  # EP-01's query embedding and rerank (M1.6b)
     services = search_services(db.dsn, embed=search_embed, rerank=search_rerank)
@@ -421,6 +436,85 @@ def test_monitor_matches_carry_no_canary(
         assert word not in logged, word
         assert word not in metrics, word
     assert run(_tables_holding(db.dsn, QUERY)) == {"monitors"}
+
+
+def _mcp_calls(app: Any, ids: list[str], monitor: uuid.UUID) -> list[tuple[str, Any]]:
+    """Every tool of the catalog over MCP, with the ``QUERY`` canary as its query or question where it takes one; a
+    ``KEY`` canary as a stranger's credential and in the URL. Returns (tool, result) pairs, and ("http", response) for
+    the refused requests."""
+    document = ids[0]
+
+    async def body() -> list[tuple[str, Any]]:
+        found: list[tuple[str, Any]] = []
+        async with mcp_session(app, FIXTURE_KEY) as session:
+            for tool, arguments in (
+                ("search_news", {"query": QUERY}), ("search_news", {"query": "report notice"}),
+                ("get_document", {"document_id": document}), ("find_similar_documents", {"document_id": document}),
+                ("summarize_document", {"document_id": document}),
+                ("ask_news", {"question": f"{ASK_QUESTION} {QUERY}", "max_documents": 8}),
+                ("list_sources", {"query": QUERY}), ("get_usage", {}), ("list_monitors", {}),
+                ("list_monitor_matches", {"monitor_id": f"mon_{monitor}", "limit": 25}),
+            ):  # fmt: skip
+                found.append((tool, await session.call_tool(tool, arguments)))
+            found += [("get_document", await session.call_tool("get_document", {"document_id": i})) for i in ids]
+        async with mcp_http(app, KEY) as http:
+            found.append(("http", await probe(http, envelope("tools/list"))))
+        async with mcp_http(app, None) as http:
+            found.append(("http", await http.post("/v1/mcp", params={"key": KEY}, json=envelope("tools/list"))))
+        return found
+
+    return anyio.run(body)
+
+
+def test_mcp_tools_carry_no_canary(
+    db: Database, archive: FixtureServer, client: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """EP-18 and every MCP tool (M4a.5; §11.5.2, REQ-B2-02, I-9): each tool's ``content`` and ``structuredContent``,
+    over the canary corpus with the display switch off (as it ships): no body of any class, no description, the
+    ``DENY_TEASER`` headline only as a title; no query text but the question an Ask turn returns, no key, no secret,
+    in a result, a header, a log line, a metric or a table. Each tool answered (the case is live)."""
+    serve_canary_file(archive)
+    caplog.set_level(logging.DEBUG)
+    before = METRICS.snapshot()
+    run(ingest_canary_file(db.dsn, client, FakeVoyage()))
+    ids = run(_document_ids(db.dsn))
+    claude = FakeClaude(respond=copying)
+    app = create_app(registry=REGISTRY, keys=fixture_keys(), ip_key=SECRET.encode(), mcp_hosts=("testserver",),
+                     **asking(db.dsn, FIXTURE_ACCOUNT, fake=claude))  # fmt: skip
+    with db.connect() as conn:
+        monitor = plant_monitor(conn, FIXTURE_ACCOUNT, "report or notice", retrieval="lexical", watch_from=0)
+    sweep(db)
+    calls = _mcp_calls(app, ids, monitor)
+    answered = {tool for tool, r in calls if tool != "http" and not r.is_error}
+    assert answered >= set(MCP_TOOLS) - {"summarize_document"}, answered  # a canary summary may be refused (409)
+    refused = [r for tool, r in calls if tool == "http"]
+    assert refused[0].status_code == 401  # a stranger's key
+    assert refused[1].json()["type"].endswith("/invalid-request")  # a key in the URL, refused at step 2
+    for tool, result in calls:
+        if tool == "http":
+            wire = result.text + " ".join(f"{k}: {v}" for k, v in result.headers.items())
+        else:
+            structured = dict(result.structured_content or {})
+            data = structured.get("data")
+            if tool == "ask_news" and isinstance(data, dict):  # the caller's own question comes back, as in REST
+                structured["data"] = {k: v for k, v in data.items() if k != "question"}
+            text = result.content[0].text
+            question = json.dumps(f"{ASK_QUESTION} {QUERY}", ensure_ascii=False)
+            wire = json.dumps(structured, ensure_ascii=False) + text.replace(question, "")
+        for word in (*_words("BODY", "DENY_BODY", "TEASER_BODY", "DESC"), QUERY, KEY_WORD, SECRET):
+            assert word not in wire, (tool, word)
+    titles = [d["data"]["title"] for t, r in calls if t == "get_document" and not r.is_error
+              for d in [r.structured_content]]  # fmt: skip
+    assert any(w in t for t in titles for w in _words("DENY_TEASER"))  # the headline is a title: live
+    product = [r for r in caplog.records if not r.name.startswith((TEST_CLIENT_LOGGER, MCP_CLIENT_LOGGER))]
+    assert {r.name for r in product if r.name.startswith("mcp.")}, "the SDK's server logged nothing: the scan is idle"
+    logged = " ".join(f"{r.getMessage()} {r.exc_text or ''}" for r in product)
+    metrics = repr(METRICS.snapshot()) + repr(before)
+    for word in (*_words("BODY", "DENY_BODY", "TEASER_BODY", "DESC", "DENY_TEASER"), QUERY, KEY_WORD, SECRET):
+        assert word not in logged, word
+        assert word not in metrics, word
+    for word in (QUERY, KEY_WORD, SECRET):
+        assert run(_tables_holding(db.dsn, word)) == set(), word
 
 
 def test_webhook_deliveries_and_the_ping_carry_no_canary(

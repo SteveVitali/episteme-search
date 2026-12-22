@@ -26,7 +26,7 @@ from tests.db.jobs import connect
 from tests.fakes.claude import FakeClaude
 from tests.fakes.voyage import FakeVoyage
 from tests.pipeline.conftest import archive, client, sleeps, test_clock
-from tests.support.api import FIXTURE_ACCOUNT, fixture_keys, url, valid_body, valid_params
+from tests.support.api import FIXTURE_ACCOUNT, fixture_keys, rest_registered, url, valid_body, valid_params
 from tests.support.api import client as api_client
 from tests.support.ask import asking
 from tests.support.canary import (
@@ -108,7 +108,7 @@ def test_no_surface_carries_a_body_run_and_metadata_is_stored_metadata(
     doc, c = app.openapi(), api_client(app)
     calls = [(e.path, c.request(e.method, url(e), params=SEARCH if e.endpoint_id == 1 else valid_params(e),
                               json=valid_body(e)))
-             for e in REGISTRY if e.endpoint_id not in DOCUMENT_ENDPOINTS | MONITOR_ENDPOINTS]  # fmt: skip
+             for e in rest_registered() if e.endpoint_id not in DOCUMENT_ENDPOINTS | MONITOR_ENDPOINTS]  # fmt: skip
     with db.connect() as conn:  # EP-13 (M4a.2): a monitor matching every stored document, swept, then polled
         monitor = plant_monitor(conn, FIXTURE_ACCOUNT, "report or notice", retrieval="lexical", watch_from=0)
     sweep(db)

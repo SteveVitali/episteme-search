@@ -203,7 +203,7 @@ def ask_world(
     app = create_app(
         clock=clock, keys=PgKeyStore(pool), ip_key=IP_KEY, revoker=PgRevoker(pool),
         api_rate=ApiRate(pool, IP_KEY, quotas), idempotency=IdempotencyStore(conns.connection),
-        services=ready["services"], metering=QuotaMeter(conns.connection, quotas),
+        services=ready["services"], metering=QuotaMeter(conns.connection, quotas), mcp_hosts=("testserver",),
     )  # fmt: skip
     return AskWorld(db, app, fake, embed, rerank, account, key, docs)
 

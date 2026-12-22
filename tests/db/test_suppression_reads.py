@@ -7,7 +7,7 @@ property test applies random suppressions through the one writer (``apply_suppre
 the search, some between its first page and the rest. Every served document must then be outside every ``remove``
 that was active when it was read, show ``ai_input: deny`` and no summary under an ``ai_off``, and show no blurb under a
 ``blurb_off`` (the display switch is on here, so a blurb would show). The coverage is computed here from the url_keys,
-not by the code under test.
+not by the code under test. The property runs over REST and over MCP's ``search_news`` (M4a.5: REQ-B2-19's MCP tools).
 
 A suppressed document answers exactly like one that never existed: two clones hold the same corpus, one with an extra
 document that is then removed; the same request against each gives the same response. HTTP 451 appears nowhere: not in
@@ -37,8 +37,9 @@ from es.domain.rights import SuppressionBasis, SuppressionEffect
 from tests.db.jobs import connect
 from tests.db.search_rows import Doc, outlet
 from tests.db.test_search_pipeline import put
-from tests.support.api import NOW, client, fixture_keys
+from tests.support.api import FIXTURE_KEY, NOW, TEST_HOST, client, fixture_keys
 from tests.support.database import Database
+from tests.support.mcp import call_tool
 from tests.support.pipeline import record_opt_out, run
 from tests.support.search import as_api, rows_of, scalar, search_services
 
@@ -188,29 +189,54 @@ def _node_id(edge: dict[str, Any]) -> UUID:
     return UUID(edge["node"]["document_id"].removeprefix("doc_"))
 
 
+def _searcher(db: Database, surface: str, case: Case) -> Any:
+    """EP-01 over REST, or ``search_news`` over MCP (M4a.5: the façade runs the same engine, and its
+    ``structuredContent`` is the REST body): a page by its cursor (None: the first)."""
+    app = create_app(clock=FakeClock(NOW), keys=fixture_keys(), services=search_services(db.dsn),
+                     mcp_hosts=(TEST_HOST,))  # fmt: skip
+    if surface == "rest":
+        c = client(app)
+        params: dict[str, str | int] = {"q": QUERY, "retrieval": case.mode, "sort": case.sort, "first": case.first}
+
+        def rest(after: str | None) -> dict[str, Any]:
+            response = c.get("/v1/search", params={**params, **({"after": after} if after else {})})
+            assert response.status_code == 200, response.text
+            body: dict[str, Any] = response.json()
+            return body
+
+        return rest
+    arguments = {"query": QUERY, "retrieval": case.mode, "sort": case.sort, "limit": case.first}
+
+    def mcp(after: str | None) -> dict[str, Any]:
+        result = call_tool(app, FIXTURE_KEY, "search_news", {**arguments, **({"cursor": after} if after else {})})
+        assert not result.is_error and result.structured_content is not None, result
+        body: dict[str, Any] = result.structured_content
+        return body
+
+    return mcp
+
+
 @settings(max_examples=30, deadline=None, derandomize=True,
           suppress_health_check=[HealthCheck.function_scoped_fixture])  # fmt: skip
 @given(case=CASES)
 @example(case=PLAIN)
 @example(case=MIXED)
-def test_no_suppressed_document_is_served_on_any_page(db: Database, corpus: dict[str, Any], case: Case) -> None:
+@pytest.mark.parametrize("surface", ["rest", "mcp"])
+def test_no_suppressed_document_is_served_on_any_page(
+    db: Database, corpus: dict[str, Any], case: Case, surface: str
+) -> None:
     ids, keys = corpus["ids"], corpus["keys"]
     index = {d: i for i, d in enumerate(ids)}
     before = [s for s in case.supps if not s.between]
     try:
         _apply(db, [Suppression(s.scope(ids, keys), s.effect, SuppressionBasis.POLICY, "test") for s in before])
-        c = client(create_app(clock=FakeClock(NOW), keys=fixture_keys(), services=search_services(db.dsn)))
-        params: dict[str, str | int] = {"q": QUERY, "retrieval": case.mode, "sort": case.sort, "first": case.first}
-        first = c.get("/v1/search", params=params)
-        assert first.status_code == 200, first.text
-        pages = [(first.json(), before)]
-        body = first.json()
+        page = _searcher(db, surface, case)
+        body = page(None)
+        pages = [(body, before)]
         later = [s for s in case.supps if s.between]
         _apply(db, [Suppression(s.scope(ids, keys), s.effect, SuppressionBasis.POLICY, "test") for s in later])
         while body["page_info"]["has_next_page"]:
-            response = c.get("/v1/search", params={**params, "after": body["page_info"]["end_cursor"]})
-            assert response.status_code == 200, response.text
-            body = response.json()
+            body = page(body["page_info"]["end_cursor"])
             pages.append((body, case.supps))
         with db.connect() as conn:
             ranked: list[UUID] = scalar(conn, "SELECT document_ids FROM search_sets ORDER BY created_at DESC LIMIT 1")

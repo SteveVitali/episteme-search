@@ -1,0 +1,355 @@
+[
+  {
+    "name": "search_news",
+    "description": "Search recent US news (US outlets in Common Crawl's news crawl; see list_sources). Returns titles, links and metadata, never article text. The first page uses one search_daily unit, later pages one read_daily.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        },
+        "published_after": {
+          "description": "RFC 3339 date-time, or YYYY-MM-DD (T00:00:00Z)",
+          "type": "string"
+        },
+        "published_before": {
+          "description": "RFC 3339 date-time, or YYYY-MM-DD (T00:00:00Z)",
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 25,
+          "type": "array"
+        },
+        "exclude_sources": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 25,
+          "type": "array"
+        },
+        "sort": {
+          "default": "relevance",
+          "enum": [
+            "relevance",
+            "newest"
+          ],
+          "type": "string"
+        },
+        "retrieval": {
+          "default": "hybrid",
+          "enum": [
+            "hybrid",
+            "lexical",
+            "semantic"
+          ],
+          "type": "string"
+        },
+        "limit": {
+          "default": 10,
+          "maximum": 25,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "cursor": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "get_document",
+    "description": "Get one document's metadata, links and any cached AI summary, by document_id or url. Covers US outlets in Common Crawl's news crawl; see list_sources. Uses one read_daily unit.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "document_id": {
+          "pattern": "^doc_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+          "type": "string"
+        },
+        "url": {
+          "maxLength": 2048,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "document_id"
+          ]
+        },
+        {
+          "required": [
+            "url"
+          ]
+        }
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "find_similar_documents",
+    "description": "Find documents similar to a given one (US outlets in Common Crawl's news crawl; see list_sources). The first page uses one search_daily unit, later pages one read_daily.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "document_id": {
+          "pattern": "^doc_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+          "type": "string"
+        },
+        "published_after": {
+          "description": "RFC 3339 date-time, or YYYY-MM-DD (T00:00:00Z)",
+          "type": "string"
+        },
+        "published_before": {
+          "description": "RFC 3339 date-time, or YYYY-MM-DD (T00:00:00Z)",
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 25,
+          "type": "array"
+        },
+        "exclude_sources": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 25,
+          "type": "array"
+        },
+        "limit": {
+          "default": 10,
+          "maximum": 25,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "cursor": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "document_id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "summarize_document",
+    "description": "Get an AI-generated summary of one document (US outlets in Common Crawl's news crawl; see list_sources). Uses one summary_daily unit, or one read_daily if cached. Do not rely on AI output without checking its accuracy.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "document_id": {
+          "pattern": "^doc_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document_id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "ask_news",
+    "description": "Answer a question from recent US news with cited sources (US outlets in Common Crawl's news crawl; see list_sources). Takes up to 90 s. Uses one search_daily unit, plus one ask_daily if AI is called. Do not rely on AI output without checking its accuracy.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "question": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "published_after": {
+          "description": "RFC 3339 date-time, or YYYY-MM-DD (T00:00:00Z)",
+          "type": "string"
+        },
+        "published_before": {
+          "description": "RFC 3339 date-time, or YYYY-MM-DD (T00:00:00Z)",
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 25,
+          "minItems": 1,
+          "type": "array"
+        },
+        "exclude_sources": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 25,
+          "type": "array"
+        },
+        "max_documents": {
+          "default": 6,
+          "maximum": 8,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "question"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "list_sources",
+    "description": "List the covered outlets: US outlets in Common Crawl's news crawl. Uses one read_daily unit.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        "domain": {
+          "type": "string"
+        },
+        "limit": {
+          "default": 10,
+          "maximum": 25,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "cursor": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "get_usage",
+    "description": "Show this account's quotas, use and reset times. Uses no daily quota.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "list_monitors",
+    "description": "List this account's news monitors and their status. Covers US outlets in Common Crawl's news crawl; see list_sources. Uses one read_daily unit.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "default": 10,
+          "maximum": 25,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "cursor": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "list_monitor_matches",
+    "description": "List one monitor's matches, oldest first; pass resume_after back as cursor to continue. Covers US outlets in Common Crawl's news crawl; see list_sources. Uses one read_daily unit.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "monitor_id": {
+          "pattern": "^mon_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+          "type": "string"
+        },
+        "cursor": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "type": "string"
+        },
+        "limit": {
+          "default": 10,
+          "maximum": 25,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "monitor_id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  }
+]

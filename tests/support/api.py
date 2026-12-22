@@ -25,7 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from es.api.app import create_app
 from es.api.envelope import EnvelopeKind, Freshness, SingleEnvelope
 from es.api.problems import PROBLEM_TYPE_PREFIX, PROBLEMS, Problem
-from es.api.registry import REGISTRY, EndpointClass, EndpointEntry, Metering, Quota, Scope
+from es.api.registry import OUTSIDE_OPENAPI, REGISTRY, EndpointClass, EndpointEntry, Metering, Quota, Scope
 from es.api.routes.versions import ENTRY as EP_16
 from es.api.strict import EndpointRequest, StrictModel, TypedId
 from es.api.versioning import VERSIONS, ApiVersion
@@ -182,8 +182,14 @@ def fixture_entries() -> tuple[EndpointEntry, ...]:
     return (EP_16, create, read)
 
 
+# The ``Host`` the test clients send, which the MCP transport accepts besides the public host (Part 07 §7.9: "tests add
+# their own host").
+TEST_HOST = "testserver"
+
+
 def fixture_app(**kwargs: Any) -> FastAPI:
     kwargs.setdefault("clock", FakeClock(NOW))
+    kwargs.setdefault("mcp_hosts", (TEST_HOST,))
     kwargs.setdefault("registry", fixture_entries())
     kwargs.setdefault("keys", fixture_keys())
     return create_app(**kwargs)
@@ -224,7 +230,8 @@ def contract_violations(
 
 
 def _against_the_contract(app: FastAPI) -> Any:
-    """Row 2 on every ``/v1`` response the client receives for a registered operation."""
+    """Row 2 on every ``/v1`` response the client receives for a registered operation (EP-18 has none: its errors
+    before JSON-RPC are problems, which the problem leg checks, and the MCP conformance suite covers the rest)."""
     state = app.state.es
 
     def check(response: Any) -> None:
@@ -232,7 +239,7 @@ def _against_the_contract(app: FastAPI) -> Any:
         if request.method == "HEAD" or response.status_code == 204:
             return
         matched = next((e for p, e in state.matchers if p.match(request.url.path) and e.method == request.method), None)
-        if matched is None:
+        if matched is None or matched.endpoint_id in OUTSIDE_OPENAPI:
             return  # an unknown path or method: the problem leg (above) covers it
         response.read()
         media = response.headers.get("content-type", "").split(";")[0].strip()
@@ -250,7 +257,7 @@ def client(
     """A test client of ``app`` that sends ``key`` as its Bearer credential (none when ``key`` is None). By default
     its peer is Starlette's ``testclient``, which is no address, so the per-IP layers and the plain-HTTP rule skip it;
     ``address`` and ``scheme`` make it a client at that address over that scheme (M1.2b)."""
-    app = app or create_app(clock=FakeClock(NOW))
+    app = app or create_app(clock=FakeClock(NOW), mcp_hosts=(TEST_HOST,))
     headers = {"Authorization": f"Bearer {key}"} if key is not None else None
     peer = (address, 40000) if address is not None else ("testclient", 50000)  # Starlette's default peer
     c = TestClient(app, raise_server_exceptions=False, headers=headers, base_url=f"{scheme}://testserver", client=peer)
@@ -261,6 +268,12 @@ def client(
 def registered() -> tuple[EndpointEntry, ...]:
     """The production registry, as the registry-driven tests iterate it (later entries inherit the tests)."""
     return REGISTRY
+
+
+def rest_registered() -> tuple[EndpointEntry, ...]:
+    """The entries with an OpenAPI operation, as the REST-shaped tests iterate them (a success, an envelope, a fuzzed
+    query): every entry but EP-18, whose answers are JSON-RPC (``tests/contract/test_mcp_conformance.py``; ADR-065)."""
+    return tuple(e for e in REGISTRY if e.endpoint_id not in OUTSIDE_OPENAPI)
 
 
 # The parameters an entry requires, so the registry-driven tests can call it into its success leg (M1.6b: EP-01's
@@ -297,6 +310,7 @@ def db_app(dsn: str, **kwargs: Any) -> FastAPI:
     seed_fixture_document(dsn)
     kwargs.setdefault("clock", FakeClock(NOW))
     kwargs.setdefault("keys", fixture_keys())
+    kwargs.setdefault("mcp_hosts", (TEST_HOST,))
     made = asking(dsn, FIXTURE_ACCOUNT, services=kwargs.pop("services", None))
     seed_fixture_monitor(dsn, FIXTURE_ACCOUNT, FIXTURE_DOCUMENT)
     return create_app(**{**made, **kwargs})

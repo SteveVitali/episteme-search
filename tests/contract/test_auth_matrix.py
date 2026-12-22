@@ -156,3 +156,29 @@ def test_every_authenticated_entry_needs_a_key(entries: Sequence[EndpointEntry])
         else:
             assert_problem(response, "unauthenticated")
             assert response.headers["www-authenticate"] == 'Bearer realm="episteme-search"'
+
+
+def test_the_scope_matrix_over_every_mcp_tool() -> None:
+    """REQ-B1-03's MCP leg (M4a.5): each tool checks its twin's scope per call (§7.10), whatever ``tools/list``
+    showed. A key holding only that scope passes step 7 (no database here, so the twin then answers 503); one holding
+    every other scope is refused ``insufficient-scope`` as a tool error naming the scope."""
+    from es.api.registry import MCP_TOOLS, REGISTRY
+    from tests.support.mcp import call_tool
+
+    arguments = {"search_news": {"query": "harbor"}, "get_document": {"url": "https://a.example/story"},
+                 "find_similar_documents": {"document_id": f"doc_{FIXTURE_ACCOUNT}"},
+                 "summarize_document": {"document_id": f"doc_{FIXTURE_ACCOUNT}"}, "ask_news": {"question": "harbor"},
+                 "list_monitor_matches": {"monitor_id": f"mon_{FIXTURE_ACCOUNT}"}}  # fmt: skip
+    for tool, ids in MCP_TOOLS.items():
+        scope = next(e for e in REGISTRY if e.endpoint_id == ids[0]).scope
+        assert scope is not None
+        for held, admitted in ((frozenset({scope.value}), True), (frozenset(ALL_SCOPES) - {scope.value}, False)):
+            store = FixtureKeyStore()
+            key = fixture_key(1)
+            store.add(key, scopes=held)
+            result = call_tool(fixture_app(keys=store, registry=registered()), key, tool, arguments.get(tool, {}))
+            assert result.is_error and result.structured_content is not None, tool
+            slug = result.structured_content["type"].rsplit("/", 1)[-1]
+            assert slug == ("service-unavailable" if admitted else "insufficient-scope"), (tool, slug)
+            if not admitted:
+                assert result.structured_content["required_scope"] == scope.value
