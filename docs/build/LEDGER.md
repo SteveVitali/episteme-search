@@ -17,8 +17,8 @@
 
 ```
 projectStatus:   IN_PROGRESS              # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M3.4d              # docs/tickets/44a_M3.4d__embed-age-from-first-job.md; inserted after GATE-G2 (SKIPPED-BY-OPERATOR) on the operator's ruling of D-M3.4a-1 (GATE DECISIONS 2026-12-22T04:15:13Z); forks from chainTip; then M4a.1 (forks from M3.4d's branch)
-lastCompleted:   M3.9                # done 2026-12-22 (PR #49, pass #49@bdc9982); ADR-059 (spec v1.5, Q-106); D-M3.9-3 and D-M2.1-1 closed; D-M3.9-6 opened
+nextTicket:      M4a.1              # docs/tickets/45_M4a.1__monitors-api-lifecycle.md; forks from M3.4d's branch; landing barrier: the M3 chain on `main` first (§11.1; PR #50 open)
+lastCompleted:   M3.4d               # done 2026-12-22 (PR #50, pass #50@926c464); ADR-060 (Q-107); D-M3.4a-1 closed
 blockedOn:                          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
 returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H6, HUMAN-H7, M3.9, GATE-G2  # comma-separated ticket ids only
@@ -29,13 +29,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m3.9-answer-evaluation-run
+chainTip:        build/m3.4d-embed-age-from-first-job
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-22T04:23:47Z
+updatedAt:       2026-12-22T05:21:09Z
 ```
 
 ## OPEN FINDINGS
@@ -449,3 +449,4 @@ updatedAt:       2026-12-22T04:23:47Z
 
 - 2026-12-22T04:16:13Z — GATE-G2 SKIPPED-BY-OPERATOR (GATE DECISIONS 2026-12-22T04:15:13Z, three rows): readout `docs/build/readouts/GATE-G2.md` written (agent-drafted sha256 97fb7c2c090a); D-M3.4a-1 ruled "Run from the first job" (an insert follows through decompose-spec mode=extend); D-M3.9-6 kept open; `returnPass` gains GATE-G2; next → the D-M3.4a-1 insert, then M4a.1 · harness: claude-code/claude-opus-5-5/orchestrator
 - 2026-12-22T04:29:55Z — M3.4d inserted — no branch · no PR · base: chain tip build/m3.9-answer-evaluation-run @ bb7ac3f · on the operator's decision (GATE DECISIONS 2026-12-22T04:15:13Z, GATE-G2 / D-M3.4a-1, "Run from the first job (Recommended)"), through decompose-spec mode=extend scoped to the insert: `44a_M3.4d__embed-age-from-first-job.md` (Sequence 44a, after GATE-G2, before M4a.1), chain row under Round 1 and a Plan extensions line; row 45 (M4a.1) now forks from M3.4d's branch, `build/m3.4d-embed-age-from-first-job` · scope: §3.5.1's 6-hour age from the first job of a `pending` document's run (the newest surviving `cancelled` `embed` job, else the oldest surviving one; no migration), every other rule of M3.4a kept; closes D-M3.4a-1 with its PR · spec: §3.5.1 clarified as Q-107 (v1.6, wording only; manifest § Spec amendments applied, 2026-12-22), approver the same GATE DECISIONS row; M3.4a's contract gains a `> Amended 2026-12-22` note · Phase-4 review (fresh context): 1 blocker, 5 should-fix, 5 nits, all applied · nextTicket → M3.4d; lastCompleted, chainTip, returnPass and pauseRequested unchanged · harness: claude-code/claude-opus-5-5/orchestrator
+- 2026-12-22 — M3.4d done — build/m3.4d-embed-age-from-first-job · PR #50 · base main @ a8f3f1e (PR #49 merged; forks from chain tip a7433f3) · §3.5.1 as amended by Q-107, on the operator's ruling (GATE DECISIONS 2026-12-22T04:15:13Z): the sweep's first clause ages a `pending` document by the `created_at` of its run's first `embed` job (the newest surviving `cancelled` one, else the oldest surviving one), one aggregate in `_STALE`'s `HAVING`, no migration; every other rule of M3.4a unchanged · **Verify:** AC-1 to AC-6 met (fixture-verified, engineered); `make pytest` 4,329 + 22, contract 350, canary 8, lint clean (locally-green); 4 mutation checks caught; the 20,000-document sweep no slower (old 6.47–9.34 s, new 6.66–9.63 s); independent review: 0 blockers, 0 should-fix, 6 nits applied · **Deferrals:** opened none; closed D-M3.4a-1 · **Deviations:** none · chainTip → build/m3.4d-embed-age-from-first-job · next → M4a.1 (landing barrier: the M3 chain, PR #50, on `main` first) · ci: pass #50@926c464 (test 50977882551; eval-replay 50977882468) · layer: fixture-verified · harness: claude-code/claude-opus-5-5/headless
