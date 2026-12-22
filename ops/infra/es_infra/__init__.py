@@ -1,0 +1,50 @@
+"""The Pulumi (Python) program of Part 09: the GCP footprint of one project, one VM (REQ-D1-01).
+
+``build(settings)`` declares every resource; ``ops/infra/__main__.py`` calls it with the operator's stack
+configuration. CI never runs it against a cloud: the mock suite (``tests/unit/test_infra_*.py``, through
+``tests/support/infra.py``) records every resource the program registers and asserts its inputs (Part 11 §11.4.5).
+
+Modules: ``settings`` (the stack configuration keys), ``base`` (the provider, the project, its APIs),
+``network`` (VPC, subnet, address, the GCP firewall), ``compute`` (VM, disks, snapshot schedule, recycle bin),
+``storage`` (buckets, the ``es`` repository, the secrets), ``iam`` (identities, grants, federation) and
+``budget`` (budget and topic). Later tickets add their resources as modules of their own: the capper (M4c.2), the
+uptime check and log retention (M4c.3a), the alert channel and policies (M4c.3b).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import pulumi
+
+from es_infra.base import Ctx, new_ctx
+from es_infra.budget import budget
+from es_infra.compute import Vm, vm
+from es_infra.iam import Accounts, accounts, grants
+from es_infra.network import Network, network
+from es_infra.settings import Settings
+from es_infra.storage import Storage, storage
+
+__all__ = ["Footprint", "build"]
+
+
+@dataclass(frozen=True)
+class Footprint:
+    ctx: Ctx
+    network: Network
+    accounts: Accounts
+    vm: Vm
+    storage: Storage
+
+
+def build(settings: Settings) -> Footprint:
+    ctx = new_ctx(settings)
+    net = network(ctx)
+    who = accounts(ctx)
+    machine = vm(ctx, net, who.vm)
+    store = storage(ctx)
+    grants(ctx, who, machine, store)
+    budget(ctx)
+    pulumi.export("address", net.address.address)
+    pulumi.export("registry", settings.registry)
+    return Footprint(ctx, net, who, machine, store)

@@ -1,0 +1,12 @@
+# Daily, whether or not a release runs (Part 09 §9.1 "es-snapshot-sweep.timer", O2). Persistent: a run missed while
+# the VM was stopped happens at the next boot.
+[Unit]
+Description=Daily sweep of predeploy-* snapshots
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 UTC
+Persistent=true
+Unit=es-snapshot-sweep.service
+
+[Install]
+WantedBy=timers.target

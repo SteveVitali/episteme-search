@@ -76,3 +76,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-068](ADR-068-m4b-2-sessions-signed-in-console-deletion-and-export.md) | M4b.2: sessions, the signed-in console, self-deletion, export and the store table | M4b.2 | Accepted |
 | [ADR-069](ADR-069-m4b-3-docs-build-coverage-changelog-terms-and-notices.md) | M4b.3: the docs build, the coverage page, the changelog, terms changes and the API notices | M4b.3 | Accepted |
 | [ADR-070](ADR-070-m4b-4-legal-pages-intake-leaked-keys-and-operator-commands.md) | M4b.4: the legal pages and their placeholders, intake, the leaked-key endpoints and the operator commands | M4b.4 | Accepted |
+| [ADR-071](ADR-071-m4c-1-infrastructure-program-host-layout-and-digest-rule.md) | M4c.1: the infrastructure program, its mock harness, the `ops/vm/` host layout and the digest rule | M4c.1 | Accepted |

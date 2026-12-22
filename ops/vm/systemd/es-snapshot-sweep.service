@@ -1,0 +1,15 @@
+# The daily predeploy-* sweep (Part 09 §9.1 host units, §9.10; REQ-D1-21). Started only by its timer. It reads no
+# release state and waits for none: a release in progress or not, the sweep runs.
+[Unit]
+Description=Delete predeploy-* snapshots older than 11 days
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=PYTHONPATH=/opt/es/host/lib
+ExecStart=/usr/bin/python3 -P /opt/es/host/bin/es-snapshot-sweep
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes

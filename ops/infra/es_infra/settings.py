@@ -1,0 +1,101 @@
+"""The program's inputs: the operator's stack configuration, and the budget from ``config/quotas.toml``.
+
+No value below is committed. The operator sets each key once in the stack file the repository ignores
+(``ops/infra/Pulumi.<stack>.yaml``), e.g. ``pulumi config set es-infra:project <project id>``:
+
+============================  ==============================================================================
+``es-infra:project``          the project id of HUMAN-H8 (Part 09 §9.1: a new project on Episteme's billing account)
+``es-infra:region``           ``us-central1``, the only region accepted (§9.1 "Location")
+``es-infra:zone``             one zone of that region
+``es-infra:billingAccount``   the billing account id the budget belongs to (§9.2)
+``es-infra:githubRepository`` ``<owner>/<name>`` of the repository, for the ``workflow_ref`` claims (§9.9)
+``es-infra:githubRepositoryId``, ``es-infra:githubOwnerId``, ``es-infra:operatorGithubId``
+                              the numeric ids the federation conditions compare (§9.9 "Credentials")
+============================  ==============================================================================
+
+The state backend is a versioned bucket the operator creates before the first ``pulumi up`` (§9.1 "IaC"); the
+program never holds its credentials, and Pulumi runs under the operator's own login (§9.1 "Who runs it").
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from es.config.quotas import load_quotas
+
+__all__ = ["CONFIG_KEYS", "LABELS", "REGION", "Settings", "SettingsError", "settings_from"]
+
+CONFIG_KEYS = (
+    "project", "region", "zone", "billingAccount",
+    "githubRepository", "githubRepositoryId", "githubOwnerId", "operatorGithubId",
+)  # fmt: skip
+LABELS = {"app": "episteme-search", "cost-line": "search"}  # §9.1 "Project"
+REGION = "us-central1"  # §9.1 "Location": one region, one zone in it; the stack names it, the program checks it
+
+_PROJECT = re.compile(r"[a-z][a-z0-9-]{4,28}[a-z0-9]")
+_BILLING = re.compile(r"[0-9A-F]{6}-[0-9A-F]{6}-[0-9A-F]{6}")
+_NUMERIC = re.compile(r"[1-9][0-9]*")
+_REPOSITORY = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+")
+
+
+class SettingsError(ValueError):
+    """A stack configuration value is missing or malformed. The message names the key, never the value."""
+
+
+@dataclass(frozen=True)
+class Settings:
+    project: str
+    region: str
+    zone: str
+    billing_account: str
+    github_repository: str
+    github_repository_id: str
+    github_owner_id: str
+    operator_github_id: str
+    gcp_budget_usd: int  # Part 10 §10.5, from config/quotas.toml [budgets] gcp_budget
+
+    @property
+    def registry(self) -> str:
+        """The image path prefix of the project's ``es`` repository (§9.9 "Build")."""
+        return f"{self.region}-docker.pkg.dev/{self.project}/es"
+
+    def bucket(self, role: str) -> str:
+        """``<project>-es-<role>`` (§9.1, §9.10)."""
+        return f"{self.project}-es-{role}"
+
+
+def settings_from(get: Callable[[str], str | None]) -> Settings:
+    """Build the settings from a reader of the stack configuration (``pulumi.Config().get``, or a dict's ``get``)."""
+    raw: dict[str, str] = {}
+    for key in CONFIG_KEYS:
+        value = (get(key) or "").strip()
+        if not value:
+            raise SettingsError(f"es-infra:{key} is not set (pulumi config set es-infra:{key} …)")
+        raw[key] = value
+    checks = {
+        "project": _PROJECT, "billingAccount": _BILLING, "githubRepository": _REPOSITORY,
+        "githubRepositoryId": _NUMERIC, "githubOwnerId": _NUMERIC, "operatorGithubId": _NUMERIC,
+    }  # fmt: skip
+    for key, pattern in checks.items():
+        if not pattern.fullmatch(raw[key]):
+            raise SettingsError(f"es-infra:{key} is malformed")
+    if raw["region"] != REGION:
+        raise SettingsError(f'es-infra:region is not {REGION} (§9.1 "Location")')
+    if not raw["zone"].startswith(raw["region"] + "-"):
+        raise SettingsError("es-infra:zone is not a zone of es-infra:region (§9.1: one zone, everything in it)")
+    budget = load_quotas().budgets["gcp_budget"]
+    if budget != int(budget):
+        raise SettingsError("the budget amount gcp_budget is not whole dollars")
+    return Settings(
+        project=raw["project"],
+        region=raw["region"],
+        zone=raw["zone"],
+        billing_account=raw["billingAccount"],
+        github_repository=raw["githubRepository"],
+        github_repository_id=raw["githubRepositoryId"],
+        github_owner_id=raw["githubOwnerId"],
+        operator_github_id=raw["operatorGithubId"],
+        gcp_budget_usd=int(budget),
+    )

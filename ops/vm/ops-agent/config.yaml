@@ -1,0 +1,31 @@
+# The Ops Agent's configuration, /etc/google-cloud-ops-agent/config.yaml on the VM (Part 09 §9.11 "Metrics";
+# REQ-D1-25). Hypervisor metrics are free; the agent sends memory, disk usage and swap only, about 15 series and
+# 5 MiB a month. Everything else is dropped here: processes, interfaces, network, CPU, disk I/O and the agent's own
+# metrics. The logging pipeline (journald, parse_json, to _Default) is M4c.3a's addition to this file.
+metrics:
+  receivers:
+    hostmetrics:
+      type: hostmetrics
+      collection_interval: 60s
+  processors:
+    metrics_filter:
+      type: exclude_metrics
+      metrics_pattern:
+        - agent.googleapis.com/processes/*
+        - agent.googleapis.com/interface/*
+        - agent.googleapis.com/network/*
+        - agent.googleapis.com/cpu/*
+        - agent.googleapis.com/agent/*
+        - agent.googleapis.com/disk/io_time
+        - agent.googleapis.com/disk/merged_operations
+        - agent.googleapis.com/disk/operation_count
+        - agent.googleapis.com/disk/operation_time
+        - agent.googleapis.com/disk/pending_operations
+        - agent.googleapis.com/disk/read_bytes_count
+        - agent.googleapis.com/disk/weighted_io_time
+        - agent.googleapis.com/disk/write_bytes_count
+  service:
+    pipelines:
+      default_pipeline:
+        receivers: [hostmetrics]
+        processors: [metrics_filter]
