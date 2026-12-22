@@ -326,7 +326,7 @@ notices, the parameter hash and, for similar documents, the anchor. Part 05 §5.
 |---|---|---|---|
 | none | admitted observation (Part 04 §4.13) | `pending` | `documents`, `document_texts` (full text only), `search_text` and `search_docs` with `listable = false`, dedup rows, counters, resume point |
 | `pending` | the embed stage writes the vector (Part 04 §4.12) | `live` | the clock (§3.4), `ingest_seq`, `indexed_at`, `doc_embeddings`, `search_docs.space_id` and `code`, `sync_search_rows` |
-| `pending` | no vector 6 h (assumed) after its embed job was enqueued, or `embed_failed_at` set; `rights_signals` not NULL | `live`, lexical only | the clock, `ingest_seq`, `indexed_at`, `sync_search_rows` |
+| `pending` | no vector 6 h (assumed) after the first embed job of its run was enqueued (below), or `embed_failed_at` set; `rights_signals` not NULL | `live`, lexical only | the clock, `ingest_seq`, `indexed_at`, `sync_search_rows` |
 | `live` without a vector | the vector arrives late | `live` | the clock, a new `ingest_seq`, the vector columns |
 | `pending`, `live` | `remove` suppression (§3.6) | `removed` | `removed_at`, `sync_search_rows`, summary deletion |
 | `removed`, not purged | lift | `live`, or `pending` if it never had an `ingest_seq` | the clock if live, `sync_search_rows` |
@@ -335,9 +335,12 @@ notices, the parameter hash and, for similar documents, the anchor. Part 05 §5.
 - A `live` row always has an `ingest_seq` (CHECK); the column is unique.
 - A row whose `rights_signals` is NULL is never chosen by the embed stage or the sweep and never published (Part 02
   §2.5); it is counted and alerts.
-- **The 6-hour sweep** lets search work through an embedding outage. Its age is the `created_at` of the `embed` job that
-  holds the document (O1): 0001 stores no ingest time, and `first_seen_at` is the capture time, which a backfill would
-  exceed at once. `search_docs_unembedded` finds the backlog. A late vector bumps `ingest_seq`, so monitors evaluate the
+- **The 6-hour sweep** lets search work through an embedding outage. Its age is the `created_at` of the first `embed`
+  job of the document's run (O1, Q-107): 0001 stores no ingest time, and `first_seen_at` is the capture time, which a
+  backfill would exceed at once. A job that ends without a vector and is followed by a new one, from the sweep or from
+  a recapture that rewrites the text, does not restart the age, so a document caught in an outage or behind a refused
+  key is still published 6 hours after its first job. Only the operator's cancel of a job starts a new run.
+  `search_docs_unembedded` finds the backlog. A late vector bumps `ingest_seq`, so monitors evaluate the
   document again; the seen-set stops a second match.
 - A teaser-only document has no `document_texts` row and is embedded on title and declared description. Every admitted
   document is embedded, whatever its `ai_input` (Q-35). Part 04 §4.10 sets the rights columns.

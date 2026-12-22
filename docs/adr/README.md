@@ -53,7 +53,7 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-045](ADR-045-m3-2-usage-quota-headers-idempotency.md) | M3.2: the usage endpoint, `Episteme-Quota` and idempotency: the decisions the ticket owns | M3.2 | Accepted |
 | [ADR-046](ADR-046-m3-3-llm-module-reserve-and-settle.md) | M3.3: the LLM module, its pinned client, and reserve and settle: the decisions the ticket owns | M3.3 | Accepted |
 | [ADR-047](ADR-047-m3-4-budget-pacing-shutoff-and-feature-state.md) | M3.4: one pacing routine, the shut-off and the feature state: the decisions the ticket owns | M3.4 | Accepted |
-| [ADR-048](ADR-048-m3-4a-the-sweep-replaces-finished-embed-jobs.md) | M3.4a: the 6-hour sweep gives a document without a vector a new `embed` job | M3.4a | Accepted |
+| [ADR-048](ADR-048-m3-4a-the-sweep-replaces-finished-embed-jobs.md) | M3.4a: the 6-hour sweep gives a document without a vector a new `embed` job | M3.4a | Superseded by ADR-060 (2026-12-22) in part, M3.4d: decision 9. The sweep's 6-hour age runs from the first job of the document's run (§3.5.1 as amended by Q-107), not from its newest job. |
 | [ADR-049](ADR-049-m3-4b-a-broken-ranged-read-is-resumed.md) | M3.4b: a ranged read that breaks inside its body is resumed, within one count of 8 tries | M3.4b | Accepted |
 | [ADR-050](ADR-050-m3-4c-the-test-job-runs-pytest-on-four-workers.md) | M3.4c: the `test` job runs pytest on four workers, and the public-safety scan checks only lines that can match | M3.4c | Accepted |
 | [ADR-051](ADR-051-m3-5-ask-the-turn-its-gate-and-its-refusals.md) | M3.5: Ask in JSON: the turn, its gate and its refusals: the decisions the ticket owns | M3.5 | Accepted |
@@ -65,3 +65,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-057](ADR-057-m3-9-pass-two-plan-and-estimate.md) | M3.9 pass 2: the plan behind its spend estimate | M3.9 | Accepted |
 | [ADR-058](ADR-058-m3-9-pass-two-outcomes.md) | M3.9 pass 2: the rerank gate, the abstain floors, the prompt question and what waits on the operator | M3.9 | Accepted |
 | [ADR-059](ADR-059-m3-9-number-check-reads-outlet-name-v1-5-q-106.md) | M3.9: the number check reads a cited document's outlet name (spec v1.5, Q-106), and prompt version 2 ships | M3.9 | Accepted |
+| [ADR-060](ADR-060-m3-4d-embed-age-from-first-job-of-run.md) | M3.4d: the sweep's 6-hour age runs from the first job of the document's run (Q-107) | M3.4d | Accepted |
