@@ -9,8 +9,8 @@
 - **Harness:** claude-code/claude-opus-5-5/headless
 - **Skills:** ca89962
 - **Started:** 2026-12-22T07:22:01Z
-- **Closed:** (at closeout)
-- **ci:** (at closeout)
+- **Closed:** 2026-12-22T08:32:14Z
+- **ci:** pass #52@6332e0c (eval-replay 51008423970; test 51008424016; images 51008424039)
 
 ## Boundary read before the start
 
@@ -142,12 +142,13 @@ in the sweep or EP-13 and returned five findings. Each was checked against the s
 
 ## Evidence report
 
-- **PR:** (at closeout) (body: `docs/build/pr/M4a.2.md`), base `main` @ fcc0640.
+- **PR:** https://github.com/SteveVitali/episteme-search/pull/52 (body: `docs/build/pr/M4a.2.md`), base `main` @ fcc0640.
 - **Acceptance criteria:** every AC met at fixture-verified, the universal AC agentic (the gap table).
 - **Gap analysis:** the first implementation met every row on its tests; the full run then showed four
   registry-driven suites that had to learn EP-13, and the independent review found two bugs and a deviation in θ's
   candidate read, five weak tests and the unemitted gauges. All were fixed, each with a test.
 - **Verification:** locally-green (above); 8 mutants caught (one by a hang).
 - **Deviations:** size over budget (ADR-062 decision 8), recorded rather than cutting a deliverable. Otherwise none.
+- **ci:** pass #52@6332e0c (eval-replay 51008423970; test 51008424016; images 51008424039)
 - **For the operator:** nothing owed by this ticket. `cursor_key` is a new `es-app-keys` member: `LOCAL_SECRET_NAMES`
   (Makefile) creates it locally; any deployment must provision it, since the API refuses to start without it.

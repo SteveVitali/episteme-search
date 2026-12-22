@@ -17,8 +17,8 @@
 
 ```
 projectStatus:   IN_PROGRESS              # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M4a.2              # docs/tickets/46_M4a.2__sweep-match-rule-polling.md; forks from M4a.1's branch; closes D-M4a.1-1 to D-M4a.1-3
-lastCompleted:   M4a.1               # done 2026-12-22 (PR #51, pass #51@961c6c5); ADR-061; D-M1.7a-2 closed; D-M4a.1-1 to -4 opened
+nextTicket:      M4a.3              # docs/tickets/47_M4a.3__ssrf-guarded-client.md; forks from M4a.2's branch
+lastCompleted:   M4a.2               # done 2026-12-22 (PR #52, pass #52@6332e0c); ADR-062; D-M4a.1-1 to -3 closed
 blockedOn:                          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
 returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H6, HUMAN-H7, M3.9, GATE-G2  # comma-separated ticket ids only
@@ -29,13 +29,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m4a.1-monitors-api-lifecycle
+chainTip:        build/m4a.2-sweep-match-rule-polling
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-22T07:05:59Z
+updatedAt:       2026-12-22T08:32:25Z
 ```
 
 ## OPEN FINDINGS
@@ -454,3 +454,4 @@ updatedAt:       2026-12-22T07:05:59Z
 - 2026-12-22 — M3.4d done — build/m3.4d-embed-age-from-first-job · PR #50 · base main @ a8f3f1e (PR #49 merged; forks from chain tip a7433f3) · §3.5.1 as amended by Q-107, on the operator's ruling (GATE DECISIONS 2026-12-22T04:15:13Z): the sweep's first clause ages a `pending` document by the `created_at` of its run's first `embed` job (the newest surviving `cancelled` one, else the oldest surviving one), one aggregate in `_STALE`'s `HAVING`, no migration; every other rule of M3.4a unchanged · **Verify:** AC-1 to AC-6 met (fixture-verified, engineered); `make pytest` 4,329 + 22, contract 350, canary 8, lint clean (locally-green); 4 mutation checks caught; the 20,000-document sweep no slower (old 6.47–9.34 s, new 6.66–9.63 s); independent review: 0 blockers, 0 should-fix, 6 nits applied · **Deferrals:** opened none; closed D-M3.4a-1 · **Deviations:** none · chainTip → build/m3.4d-embed-age-from-first-job · next → M4a.1 (landing barrier: the M3 chain, PR #50, on `main` first) · ci: pass #50@926c464 (test 50977882551; eval-replay 50977882468) · layer: fixture-verified · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-22T05:39:53Z — repair — M3.4d close, CI: the digest commit 6e45a13 failed `test` at the public-safety lint (run 50981747831: `docs/build/reports/digests/2026-12-22.md:35` held a home-relative path); the drive printed `blockedOn: CI fail on #50 (test)` and dispatched nothing. Fixed in 4518fa4 (the path replaced by "a file outside the repository"; no test or lint changed); `blockedOn` is left empty pending the CI read at 4518fa4. Merge authority confirmed by the operator (GATE DECISIONS 2026-12-22T05:39:38Z, two rows): #49's landing words, and ext:merge-in-order still in force for #50 onward · harness: claude-code/claude-opus-5-5/orchestrator
 - 2026-12-22 — M4a.1 done — build/m4a.1-monitors-api-lifecycle · PR #51 · base main @ 867383a (PR #50 merged; forks from chain tip ee16cef) · Part 07 §7.1 to §7.5: EP-08 to EP-12 and EP-14 in the registry; `es/monitors/` (the predicate expressions and collapse key, the dry run, §7.4's lifecycle and transition functions for M4a.4 and M4b.4, the limits under the account lock, the daily counters and cap notice, the webhook-secret primitives and signing set, the query embedding and hourly `monitor_embed`, the space-switch steps, the URL-guard and ping seams); the webhook master as its own secret file; no migration · **Verify:** AC1 to AC13 met (fixture-verified; AC9 engineered; AC13 agentic); `make pytest` 4,371 + 22, contract 385, canary 9, lint clean, additive shapes (locally-green); dry-run plan baseline on 12,000 documents; independent review: 4 bugs, 3 deviations, 2 hazards, 3 nits — 9 fixed and 1 hardened, each with a test, 2 nits left with reasons; 8 of 8 mutants caught · **Deferrals:** opened D-M4a.1-1, D-M4a.1-2, D-M4a.1-3 (kind H, M4a.2), D-M4a.1-4 (kind H, the switching transaction, M4c.6); closed D-M1.7a-2 · **Deviations:** size 2,641 changed lines against 1,600 (ADR-061 decision 11) · chainTip → build/m4a.1-monitors-api-lifecycle · next → M4a.2 · ci: pass #51@961c6c5 (test 50994521770; images 50994521654) · layer: fixture-verified · harness: claude-code/claude-opus-5-5/headless
+- 2026-12-22 — M4a.2 done — build/m4a.2-sweep-match-rule-polling · PR #52 · base main @ fcc0640 (PR #51 merged; forks from chain tip cd56d82) · Part 07 §7.1 to §7.3, §7.7, §7.8: the global `monitors_eval` sweep (REPEATABLE READ fenced windows, §7.2's statement from M4a.1's rule, per-plan cap, cursor in the same transaction, conflict retries, the after-sweep seam for M4a.4); EP-13 with a sealed cursor (`cursor_key`, a new `es-app-keys` member); the §7.8 counters, a log line a sweep and database gauges; retention of matches and terminal deliveries at 30 days; `es-eval theta` on fakes; no migration · **Verify:** every AC met (fixture-verified; the universal AC agentic); `make pytest` 4,427 + 22, contract 391, canary 10, lint clean, additive shapes; independent review: 2 θ bugs, 1 θ deviation, 5 weak tests, unemitted gauges — all fixed with tests; 8 mutants caught · **Deferrals:** opened none; closed D-M4a.1-1, D-M4a.1-2, D-M4a.1-3 · **Deviations:** size about 2,640 changed lines against 1,700 (ADR-062 decision 8) · chainTip → build/m4a.2-sweep-match-rule-polling · next → M4a.3 · ci: pass #52@6332e0c (eval-replay 51008423970; test 51008424016; images 51008424039) · layer: fixture-verified · harness: claude-code/claude-opus-5-5/headless
