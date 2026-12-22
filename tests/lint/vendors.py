@@ -5,10 +5,13 @@
   (``httpx.Client``, ``httpx.AsyncClient``, ``httpx.HTTPTransport``, ``httpx.AsyncHTTPTransport``), subclasses an
   ``httpx`` transport, or sends through ``httpx``'s module-level functions (``httpx.get``, ``httpx.post``,
   ``httpx.request``, ``httpx.stream`` …); and no module imports a second HTTP stack (``requests``, ``aiohttp``,
-  ``urllib3``, ``http.client``, ``urllib.request``). ``httpx2``, the Anthropic SDK's HTTP library, is held the same way
-  (M3.3), neither is imported under another name, and an SDK client (``AsyncAnthropic`` …) is given the pinned
-  ``http_client`` and an explicit ``base_url``. Every vendor client is therefore built on the pin, through
-  ``es/vendors/client.py``'s pattern. The one secret-file reader is the ``secret-reader`` row (M1.2a).
+  ``urllib3``, ``http.client``, ``urllib.request``, or ``httpcore`` beneath httpx). ``httpx2``, the Anthropic SDK's
+  HTTP library, is held the same way (M3.3), neither is imported under another name, and an SDK client
+  (``AsyncAnthropic`` …) is given the pinned ``http_client`` and an explicit ``base_url``. Every vendor client is
+  therefore built on the pin, through ``es/vendors/client.py``'s pattern. The one secret-file reader is the
+  ``secret-reader`` row (M1.2a).
+- The one exception is the webhook client (M4a.3; Part 07 §7.6, I-16): ``es/monitors/guarded.py`` builds an
+  ``httpx.AsyncHTTPTransport``, which it points at the address its SSRF guard pinned, and nothing else of the list.
 """
 
 from __future__ import annotations
@@ -18,16 +21,17 @@ from pathlib import Path
 
 from tests.lint.harness import Violation, _parse, _rel, iter_python_files, nodes
 
-__all__ = ["PINNED_MODULE", "check_host_binding"]
+__all__ = ["GUARDED_MODULE", "PINNED_MODULE", "check_host_binding"]
 
 PINNED_MODULE = "es/vendors/pinned.py"
+GUARDED_MODULE = "es/monitors/guarded.py"  # the SSRF-guarded webhook client (M4a.3)
 _BUILDERS = frozenset({"Client", "AsyncClient", "HTTPTransport", "AsyncHTTPTransport"})
 _SENDERS = frozenset({"get", "post", "put", "patch", "delete", "head", "options", "request", "stream"})
 _TRANSPORT_BASES = frozenset({"BaseTransport", "AsyncBaseTransport", "HTTPTransport", "AsyncHTTPTransport"})
 _LIBRARIES = frozenset({"httpx", "httpx2"})
 _SDK_CLIENTS = frozenset({"Anthropic", "AsyncAnthropic"})
 _SDK_OWN_HTTP = frozenset({"DefaultHttpxClient", "DefaultAsyncHttpxClient", "DefaultAioHttpClient"})
-_SECOND_STACKS = ("requests", "aiohttp", "urllib3", "http.client", "urllib.request")
+_SECOND_STACKS = ("requests", "aiohttp", "urllib3", "http.client", "urllib.request", "httpcore")
 
 
 def _httpx_attr(node: ast.expr) -> str | None:
@@ -70,11 +74,11 @@ def _import_message(node: ast.AST) -> str | None:
     return None
 
 
-def _binding_message(node: ast.AST) -> str | None:
-    """Why ``node`` binds or sends past the pin, or None."""
+def _binding_message(node: ast.AST, allowed: frozenset[str]) -> str | None:
+    """Why ``node`` binds or sends past the pin, or None (``allowed``: the builder calls the module may make)."""
     if isinstance(node, ast.Call):
         attr = _httpx_attr(node.func)
-        if attr in _BUILDERS:
+        if attr in _BUILDERS and ast.unparse(node.func) not in allowed:
             return f"builds httpx.{attr}; only {PINNED_MODULE} binds a client to its hosts"
         if attr in _SENDERS:
             return f"sends through httpx.{attr}, past the host pin"
@@ -90,8 +94,9 @@ def check_host_binding(root: Path) -> list[Violation]:
         tree, _error = _parse(root, path)
         if rel == PINNED_MODULE or tree is None:
             continue
+        allowed = frozenset({"httpx.AsyncHTTPTransport"}) if rel == GUARDED_MODULE else frozenset()
         for node in nodes(tree):
-            message = _sdk_message(node) or _import_message(node) or _binding_message(node)
+            message = _sdk_message(node) or _import_message(node) or _binding_message(node, allowed)
             if message:
                 found.append(Violation(rel, getattr(node, "lineno", 0), "host-binding", message))
     return found

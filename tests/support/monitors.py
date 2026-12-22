@@ -1,5 +1,6 @@
 """Monitor fixtures for API tests (M4a.1): the test webhook master, the fixture monitor ``db_app`` seeds, and a
-world of the production registry with scripted URL-guard and ping ports."""
+world of the production registry with scripted URL-guard and ping ports (or, M4a.3, §7.6's guarded client over a fake
+resolver: ``public_guard``)."""
 
 from __future__ import annotations
 
@@ -14,13 +15,15 @@ import psycopg
 from es.api.app import create_app
 from es.clock import FakeClock
 from es.config.quotas import Quotas
-from es.monitors.ports import MonitorPorts, PingRequest, PingResult
+from es.monitors.guarded import GuardedClient
+from es.monitors.ports import MonitorPorts, PingRequest, PingResult, UrlGuard
 from es.monitors.secrets import rederiver
 from es.shell.idempotency import IdempotencyStore
 from es.shell.keys import PgKeyStore
 from es.shell.leaks import PgRevoker
 from es.shell.limits import ApiRate
 from es.shell.metering import QuotaMeter
+from tests.fakes.receiver import FakeResolver
 from tests.fakes.voyage import FakeVoyage
 from tests.support.database import Database
 from tests.support.search import DsnConnections, as_api, search_services
@@ -35,9 +38,11 @@ __all__ = [
     "ScriptedPing",
     "insert_monitor",
     "monitor_world",
+    "public_guard",
     "seed_fixture_monitor",
 ]
 
+PUBLIC_ADDRESS = "8.8.8.8"  # §7.6's own example of an allowed address; the fakes never connect to it
 TEST_MASTER = bytes(32)  # the webhook master of API tests (§7.5's test vector uses it)
 TEST_CURSOR_KEY = b"c" * 32  # cursor_key of API tests (M4a.2, §7.7)
 FIXTURE_HOOK = "https://hooks.example/fixture"
@@ -68,6 +73,12 @@ def seed_fixture_monitor(dsn: str, account: UUID, monitor_id: UUID) -> None:
     with psycopg.connect(dsn) as conn:
         conn.execute("DELETE FROM monitors WHERE account_id = %s AND monitor_id <> %s", [account, monitor_id])
         insert_monitor(conn, monitor_id, account)
+
+
+def public_guard(resolver: FakeResolver | None = None) -> GuardedClient:
+    """§7.6's guarded client as production builds it, over a resolver that answers every name with a public address
+    unless ``resolver`` says otherwise. It only checks: nothing here sends."""
+    return GuardedClient(resolver or FakeResolver(default=[PUBLIC_ADDRESS]))
 
 
 @dataclass
@@ -104,7 +115,7 @@ class MonitorWorld:
     account: UUID
     key: str
     embed: FakeVoyage
-    guard: ScriptedGuard
+    guard: Any  # a ScriptedGuard, or the guarded client
     ping: ScriptedPing
 
     def call(self, method: str, path: str, *, key: str | None = None, **kwargs: Any) -> Any:
@@ -120,14 +131,15 @@ class MonitorWorld:
         return owner(self.db, statement, params)
 
 
-def monitor_world(db: Database, *, github_id: int = 4401, quotas: Quotas | None = None,
-                  master: bytes = TEST_MASTER, embed: FakeVoyage | None = None) -> MonitorWorld:  # fmt: skip
+def monitor_world(db: Database, *, github_id: int = 4401, quotas: Quotas | None = None, master: bytes = TEST_MASTER,
+                  embed: FakeVoyage | None = None, guard: UrlGuard | None = None) -> MonitorWorld:  # fmt: skip
     """The production registry over ``db`` as ``production_app`` wires it (keys, step 9, step 10 with the secret's
-    re-derivation, steps 11 and 13), the search services on FakeVoyage, and scripted guard and ping ports."""
+    re-derivation, steps 11 and 13), the search services on FakeVoyage, a scripted ping port, and a scripted guard
+    unless ``guard`` is given."""
     account, [key] = make_keys(db, github_id)
     conns = DsnConnections(as_api(db.dsn))
     pool = cast(Any, conns)
-    fake, guard, ping = embed or FakeVoyage(), ScriptedGuard(), ScriptedPing()
+    fake, guard, ping = embed or FakeVoyage(), guard or ScriptedGuard(), ScriptedPing()
     services = replace(search_services(db.dsn, embed=fake), monitors=MonitorPorts(master, guard, ping, TEST_CURSOR_KEY))
     app = create_app(
         clock=FakeClock(db_now(db)), keys=PgKeyStore(pool), ip_key=IP_KEY, revoker=PgRevoker(pool),

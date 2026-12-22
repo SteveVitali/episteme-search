@@ -66,7 +66,7 @@ from tests.support.api import NOW, assert_problem, client
 from tests.support.claude import open_claude, seed_budgets, spend_rows
 from tests.support.claude import send as send_claude
 from tests.support.database import Database
-from tests.support.monitors import TEST_CURSOR_KEY, TEST_MASTER
+from tests.support.monitors import TEST_CURSOR_KEY, TEST_MASTER, public_guard
 from tests.support.pins import REPO_ROOT
 from tests.support.pipeline import as_worker, job, record_opt_out, run
 from tests.support.search import DsnConnections, as_api, search_services
@@ -110,7 +110,7 @@ def metered_app(
         clock=FakeClock(now), registry=registry, keys=PgKeyStore(pool), ip_key=IP_KEY, revoker=PgRevoker(pool),
         api_rate=ApiRate(pool, IP_KEY, quotas), chain=chain, metering=meter,
         services=replace(search_services(db.dsn, clock=FakeClock(now), rerank=rerank or FakeVoyage()), claude=claude,
-                         monitors=MonitorPorts(TEST_MASTER, cursor_key=TEST_CURSOR_KEY)),
+                         monitors=MonitorPorts(TEST_MASTER, public_guard(), cursor_key=TEST_CURSOR_KEY)),
     )  # fmt: skip
     return app, meter
 

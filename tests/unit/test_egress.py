@@ -5,6 +5,10 @@ Read statically over ``es/``: the only code that builds an HTTP client or transp
 the host-pinned primitive ``es/vendors/pinned.py``; every pin in the product is declared at a known site; and the pins
 declared today reach Common Crawl's data host, Voyage and Anthropic only. A later client adds its pin site and hosts to
 the client inventory (``tests/unit/test_client_inventory.py``), from §9.7's table, and its host to the last test here.
+
+The one exception is the webhook client (M4a.3; Part 07 §7.6, I-16): its hosts are the caller's, so it has no pin.
+``es/monitors/guarded.py`` builds an ``httpx.AsyncHTTPTransport``, and nothing else here, for the one address its SSRF
+guard admitted; the client inventory holds it to that call's settings.
 """
 
 from __future__ import annotations
@@ -22,6 +26,8 @@ from tests.unit.test_client_inventory import CLIENTS
 
 ROOT = Path(__file__).resolve().parents[2]
 PRIMITIVE = "es/vendors/pinned.py"
+GUARDED = "es/monitors/guarded.py"  # the SSRF-guarded webhook client (M4a.3; §7.6)
+GUARDED_CALLS = frozenset({"httpx.AsyncHTTPTransport"})
 
 # Names whose use builds an outbound client or connection; only the primitive may use them.
 _HTTP_CALLS = ("Client", "AsyncClient", "HTTPTransport", "AsyncHTTPTransport", "get", "post", "put", "head", "delete",
@@ -37,7 +43,7 @@ OUTBOUND = frozenset(
     }
 )
 # Modules no product code imports at all: other HTTP stacks bypass the pin.
-FORBIDDEN_MODULES = frozenset({"requests", "aiohttp", "urllib3", "http.client", "urllib.request", "pycurl"})
+FORBIDDEN_MODULES = frozenset({"requests", "aiohttp", "urllib3", "http.client", "urllib.request", "pycurl", "httpcore"})
 
 # Each pin site of the product and the hosts §9.7 gives it: the client inventory's rows, and the pattern's module.
 PIN_SITES: dict[str, set[str]] = {
@@ -118,6 +124,7 @@ def test_only_the_pinned_primitive_builds_an_outbound_client() -> None:
     calls = {rel: OUTBOUND & _uses(tree, calls_only=True) for rel, tree in _modules() if rel != PRIMITIVE}
     for rel in UNIX_SOCKET_MODULES:  # AF_UNIX only (test_the_extract_link_builds_unix_sockets_only)
         calls[rel] = calls[rel] - {"socket.socket"}
+    assert calls.pop(GUARDED) == GUARDED_CALLS  # the webhook client builds its transport and nothing else
     assert {rel: sorted(found) for rel, found in calls.items() if found} == {}
 
 

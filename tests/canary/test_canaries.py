@@ -20,6 +20,7 @@ import logging
 from collections.abc import Iterable
 from datetime import timedelta
 from typing import Any
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -36,6 +37,7 @@ from es.shell.keys import BODY_LENGTH, checksum
 from tests.canary.coverage import CASES, coverage_violations, surfaces
 from tests.db.jobs import connect
 from tests.fakes.claude import FakeClaude
+from tests.fakes.receiver import FakeResolver
 from tests.fakes.voyage import FakeVoyage
 from tests.pipeline.test_extract_service import faulted, running
 from tests.support.api import FIXTURE_ACCOUNT, client, fixture_keys, url, valid_body, valid_params
@@ -54,7 +56,7 @@ from tests.support.database import Database
 from tests.support.extract_faults import FAULTY
 from tests.support.fixture_server import FixtureServer
 from tests.support.idempotency import MONITORS, Scripted, idem_app, make_effects_table
-from tests.support.monitors import FIXTURE_HOOK, monitor_world
+from tests.support.monitors import FIXTURE_HOOK, PUBLIC_ADDRESS, monitor_world, public_guard
 from tests.support.pipeline import record_opt_out, run
 from tests.support.search import search_services
 from tests.support.shell import make_keys, owner
@@ -323,12 +325,15 @@ def test_monitor_canaries_reach_only_their_allowed_stores(db: Database, caplog: 
     ``QUERY`` canary, with idempotent creates and rotations, a channel change and a delete, on an application whose
     webhook master is a ``SECRET`` canary. The query reaches only ``monitors`` and, for at most 24 hours,
     ``idempotency_records`` (and Voyage, its embedding); every derived secret appears only in the responses that reveal
-    it (EP-08, its replay, EP-11 to webhook, EP-14); the master appears nowhere; no table or log holds either."""
+    it (EP-08, its replay, EP-11 to webhook, EP-14); the master appears nowhere; no table or log holds either. The URL
+    guard is §7.6's guarded client (M4a.3; REQ-B2-27, REQ-D1-09): its resolver is reached by the webhook's host alone,
+    never by a canary."""
     caplog.set_level(logging.DEBUG)
     run(record_opt_out(db.dsn))  # so the query embedding is called, and its spend recorded
     with db.connect() as conn:
         seed_space_sync(conn)
-    w = monitor_world(db, master=WEBHOOK_MASTER.encode())
+    resolver = FakeResolver(default=[PUBLIC_ADDRESS])
+    w = monitor_world(db, master=WEBHOOK_MASTER.encode(), guard=public_guard(resolver))
     body = {"name": "watch", "query": {"q": f"harbor {QUERY}"}, "channel": "webhook", "webhook_url": FIXTURE_HOOK}
     created = w.call("POST", "/v1/monitors", json=body, headers={"Idempotency-Key": "c-1"})
     replay = w.call("POST", "/v1/monitors", json=body, headers={"Idempotency-Key": "c-1"})
@@ -360,6 +365,9 @@ def test_monitor_canaries_reach_only_their_allowed_stores(db: Database, caplog: 
         assert word not in logged, word
     for word in (WEBHOOK_MASTER, *secrets):
         assert run(_tables_holding(db.dsn, word)) == set(), word
+    assert {c.inputs["host"] for c in resolver.calls} == {urlsplit(FIXTURE_HOOK).hostname}  # the guard ran: live
+    for word in (QUERY, WEBHOOK_MASTER, *secrets, *_words("BODY", "DENY_BODY", "TEASER_BODY", "DESC")):
+        assert not resolver.saw(word), word
 
 
 def test_monitor_matches_carry_no_canary(
