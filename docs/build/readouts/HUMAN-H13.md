@@ -36,3 +36,8 @@ After the answer, the recorder copies the words to GATE DECISIONS, appends the S
 <!-- agent-drafted:end -->
 
 ## Signature   <!-- appended at signing; nothing above is edited or deleted -->
+**Operator decision on the schedule (verbatim, received 2026-12-22T14:56:03Z via chat):** "Continue to M4b, H13 later (Recommended)",
+answering (a) continue to M4b.1 with H13 open or (b) hold the chain until its seven items are done. The items are not
+done and no box is ticked; `Status:` stays PENDING. H13 stays on `returnPass`, owed before GATE-G3.
+GATE DECISIONS row: 2026-12-22T14:56:03Z | HUMAN-H13
+Recorded by claude-code/claude-opus-5-5/orchestrator, which does not sign. The decision confirms no agent-drafted block (b81733e1f17c).
