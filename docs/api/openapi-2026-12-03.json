@@ -669,6 +669,56 @@
         "title": "CitationHealth",
         "type": "object"
       },
+      "Connection_Monitor_": {
+        "additionalProperties": false,
+        "properties": {
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/Edge_Monitor_"
+            },
+            "title": "Edges",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Freshness"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "title": "Notices",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "page_info": {
+            "$ref": "#/components/schemas/PageInfo",
+            "x-episteme-verbatim": "never"
+          },
+          "read_model_watermark": {
+            "minimum": 0.0,
+            "title": "Read Model Watermark",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "edges",
+          "page_info",
+          "read_model_watermark",
+          "notices"
+        ],
+        "title": "Connection[Monitor]",
+        "type": "object"
+      },
       "Connection_Source_": {
         "additionalProperties": false,
         "properties": {
@@ -743,6 +793,48 @@
           "source"
         ],
         "title": "Copy",
+        "type": "object"
+      },
+      "CreateBody": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "enum": [
+              "webhook",
+              "poll"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "query": {
+            "$ref": "#/components/schemas/QueryIn"
+          },
+          "webhook_url": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Webhook Url"
+          }
+        },
+        "required": [
+          "name",
+          "query",
+          "channel"
+        ],
+        "title": "CreateBody",
         "type": "object"
       },
       "Document": {
@@ -1190,6 +1282,26 @@
         "title": "Edge[DocumentCard]",
         "type": "object"
       },
+      "Edge_Monitor_": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "title": "Cursor",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "node": {
+            "$ref": "#/components/schemas/Monitor",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "node",
+          "cursor"
+        ],
+        "title": "Edge[Monitor]",
+        "type": "object"
+      },
       "Edge_SearchHit_": {
         "additionalProperties": false,
         "properties": {
@@ -1530,6 +1642,624 @@
         "title": "LogicalRef",
         "type": "object"
       },
+      "Monitor": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "enum": [
+              "webhook",
+              "poll"
+            ],
+            "title": "Channel",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "created_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Created At",
+            "type": "string",
+            "x-episteme-clock": "service",
+            "x-episteme-verbatim": "never"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MonitorDelivery"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "evaluated_through": {
+            "minimum": 0.0,
+            "title": "Evaluated Through",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          },
+          "last_evaluated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "type": "string",
+                "x-episteme-clock": "service"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Evaluated At",
+            "x-episteme-verbatim": "never"
+          },
+          "last_match_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "type": "string",
+                "x-episteme-clock": "service"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Match At",
+            "x-episteme-verbatim": "never"
+          },
+          "monitor_id": {
+            "title": "Monitor Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string",
+            "x-episteme-verbatim": "user"
+          },
+          "query": {
+            "$ref": "#/components/schemas/MonitorQuery",
+            "x-episteme-verbatim": "never"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "paused",
+              "suspended"
+            ],
+            "title": "Status",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "status_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "webhook_failing",
+                  "secret_reset_required",
+                  "account_suspended"
+                ],
+                "type": "string",
+                "x-episteme-open-set": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Reason",
+            "x-episteme-verbatim": "never"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Updated At",
+            "type": "string",
+            "x-episteme-clock": "service",
+            "x-episteme-verbatim": "never"
+          },
+          "webhook_secret_prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Webhook Secret Prefix",
+            "x-episteme-verbatim": "never"
+          },
+          "webhook_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Webhook Url",
+            "x-episteme-verbatim": "user"
+          }
+        },
+        "required": [
+          "monitor_id",
+          "name",
+          "status",
+          "status_reason",
+          "query",
+          "channel",
+          "webhook_url",
+          "webhook_secret_prefix",
+          "created_at",
+          "updated_at",
+          "last_evaluated_at",
+          "evaluated_through",
+          "last_match_at",
+          "delivery"
+        ],
+        "title": "Monitor",
+        "type": "object"
+      },
+      "MonitorCreated": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "enum": [
+              "webhook",
+              "poll"
+            ],
+            "title": "Channel",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "created_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Created At",
+            "type": "string",
+            "x-episteme-clock": "service",
+            "x-episteme-verbatim": "never"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MonitorDelivery"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "evaluated_through": {
+            "minimum": 0.0,
+            "title": "Evaluated Through",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          },
+          "last_evaluated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "type": "string",
+                "x-episteme-clock": "service"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Evaluated At",
+            "x-episteme-verbatim": "never"
+          },
+          "last_match_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "type": "string",
+                "x-episteme-clock": "service"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Match At",
+            "x-episteme-verbatim": "never"
+          },
+          "monitor_id": {
+            "title": "Monitor Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string",
+            "x-episteme-verbatim": "user"
+          },
+          "query": {
+            "$ref": "#/components/schemas/MonitorQuery",
+            "x-episteme-verbatim": "never"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "paused",
+              "suspended"
+            ],
+            "title": "Status",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "status_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "webhook_failing",
+                  "secret_reset_required",
+                  "account_suspended"
+                ],
+                "type": "string",
+                "x-episteme-open-set": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Reason",
+            "x-episteme-verbatim": "never"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Updated At",
+            "type": "string",
+            "x-episteme-clock": "service",
+            "x-episteme-verbatim": "never"
+          },
+          "webhook_secret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Webhook Secret",
+            "x-episteme-verbatim": "never"
+          },
+          "webhook_secret_prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Webhook Secret Prefix",
+            "x-episteme-verbatim": "never"
+          },
+          "webhook_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Webhook Url",
+            "x-episteme-verbatim": "user"
+          }
+        },
+        "required": [
+          "monitor_id",
+          "name",
+          "status",
+          "status_reason",
+          "query",
+          "channel",
+          "webhook_url",
+          "webhook_secret_prefix",
+          "created_at",
+          "updated_at",
+          "last_evaluated_at",
+          "evaluated_through",
+          "last_match_at",
+          "delivery",
+          "webhook_secret"
+        ],
+        "title": "MonitorCreated",
+        "type": "object"
+      },
+      "MonitorDelivery": {
+        "additionalProperties": false,
+        "properties": {
+          "consecutive_failures": {
+            "minimum": 0.0,
+            "title": "Consecutive Failures",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          },
+          "last_failure_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "timeout",
+                  "connect",
+                  "tls",
+                  "redirect",
+                  "ssrf_refused",
+                  "http_410"
+                ],
+                "type": "string",
+                "x-episteme-open-set": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Failure Reason",
+            "x-episteme-verbatim": "never"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "type": "string",
+                "x-episteme-clock": "service"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "last_success_at",
+          "consecutive_failures",
+          "last_failure_reason"
+        ],
+        "title": "MonitorDelivery",
+        "type": "object"
+      },
+      "MonitorPatched": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "enum": [
+              "webhook",
+              "poll"
+            ],
+            "title": "Channel",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "created_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Created At",
+            "type": "string",
+            "x-episteme-clock": "service",
+            "x-episteme-verbatim": "never"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MonitorDelivery"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "evaluated_through": {
+            "minimum": 0.0,
+            "title": "Evaluated Through",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          },
+          "last_evaluated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "type": "string",
+                "x-episteme-clock": "service"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Evaluated At",
+            "x-episteme-verbatim": "never"
+          },
+          "last_match_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "type": "string",
+                "x-episteme-clock": "service"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Match At",
+            "x-episteme-verbatim": "never"
+          },
+          "monitor_id": {
+            "title": "Monitor Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string",
+            "x-episteme-verbatim": "user"
+          },
+          "query": {
+            "$ref": "#/components/schemas/MonitorQuery",
+            "x-episteme-verbatim": "never"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "paused",
+              "suspended"
+            ],
+            "title": "Status",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "status_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "webhook_failing",
+                  "secret_reset_required",
+                  "account_suspended"
+                ],
+                "type": "string",
+                "x-episteme-open-set": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Reason",
+            "x-episteme-verbatim": "never"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "title": "Updated At",
+            "type": "string",
+            "x-episteme-clock": "service",
+            "x-episteme-verbatim": "never"
+          },
+          "webhook_secret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Webhook Secret",
+            "x-episteme-verbatim": "never"
+          },
+          "webhook_secret_prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Webhook Secret Prefix",
+            "x-episteme-verbatim": "never"
+          },
+          "webhook_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Webhook Url",
+            "x-episteme-verbatim": "user"
+          }
+        },
+        "required": [
+          "monitor_id",
+          "name",
+          "status",
+          "status_reason",
+          "query",
+          "channel",
+          "webhook_url",
+          "webhook_secret_prefix",
+          "created_at",
+          "updated_at",
+          "last_evaluated_at",
+          "evaluated_through",
+          "last_match_at",
+          "delivery"
+        ],
+        "title": "MonitorPatched",
+        "type": "object"
+      },
+      "MonitorQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "collapse_syndicated": {
+            "title": "Collapse Syndicated",
+            "type": "boolean",
+            "x-episteme-verbatim": "never"
+          },
+          "exclude_sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Exclude Sources",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "q": {
+            "title": "Q",
+            "type": "string",
+            "x-episteme-verbatim": "user"
+          },
+          "retrieval": {
+            "enum": [
+              "hybrid",
+              "lexical",
+              "semantic"
+            ],
+            "title": "Retrieval",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "q",
+          "retrieval",
+          "sources",
+          "exclude_sources",
+          "collapse_syndicated"
+        ],
+        "title": "MonitorQuery",
+        "type": "object"
+      },
+      "NoBody": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "NoBody",
+        "type": "object"
+      },
       "Notice": {
         "additionalProperties": false,
         "properties": {
@@ -1684,6 +2414,83 @@
           "end_cursor"
         ],
         "title": "PageInfo",
+        "type": "object"
+      },
+      "PatchBody": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "enum": [
+                  "webhook",
+                  "poll"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Channel"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "query": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueryIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "active",
+                  "paused"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Status"
+          },
+          "webhook_url": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Webhook Url"
+          }
+        },
+        "title": "PatchBody",
         "type": "object"
       },
       "Problem": {
@@ -1918,6 +2725,69 @@
         "title": "PublicEnvelope[VersionsData]",
         "type": "object"
       },
+      "QueryIn": {
+        "additionalProperties": false,
+        "properties": {
+          "collapse_syndicated": {
+            "default": true,
+            "title": "Collapse Syndicated",
+            "type": "boolean"
+          },
+          "exclude_sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 25,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Exclude Sources"
+          },
+          "q": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Q",
+            "type": "string"
+          },
+          "retrieval": {
+            "default": "hybrid",
+            "enum": [
+              "hybrid",
+              "lexical",
+              "semantic"
+            ],
+            "title": "Retrieval",
+            "type": "string"
+          },
+          "sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 25,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sources"
+          }
+        },
+        "required": [
+          "q"
+        ],
+        "title": "QueryIn",
+        "type": "object"
+      },
       "QuotaUse": {
         "additionalProperties": false,
         "properties": {
@@ -1997,6 +2867,49 @@
           "ai_input"
         ],
         "title": "Rights",
+        "type": "object"
+      },
+      "Rotation": {
+        "additionalProperties": false,
+        "properties": {
+          "monitor_id": {
+            "title": "Monitor Id",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "previous_secret_valid_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "type": "string",
+                "x-episteme-clock": "service"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Secret Valid Until",
+            "x-episteme-verbatim": "never"
+          },
+          "webhook_secret": {
+            "title": "Webhook Secret",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          },
+          "webhook_secret_prefix": {
+            "title": "Webhook Secret Prefix",
+            "type": "string",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "monitor_id",
+          "webhook_secret",
+          "webhook_secret_prefix",
+          "previous_secret_valid_until"
+        ],
+        "title": "Rotation",
         "type": "object"
       },
       "SearchHit": {
@@ -2434,6 +3347,170 @@
           "notices"
         ],
         "title": "SingleEnvelope[Document]",
+        "type": "object"
+      },
+      "SingleEnvelope_MonitorCreated_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MonitorCreated",
+            "x-episteme-verbatim": "never"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Freshness"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "title": "Notices",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "read_model_watermark": {
+            "minimum": 0.0,
+            "title": "Read Model Watermark",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "data",
+          "read_model_watermark",
+          "notices"
+        ],
+        "title": "SingleEnvelope[MonitorCreated]",
+        "type": "object"
+      },
+      "SingleEnvelope_MonitorPatched_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MonitorPatched",
+            "x-episteme-verbatim": "never"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Freshness"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "title": "Notices",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "read_model_watermark": {
+            "minimum": 0.0,
+            "title": "Read Model Watermark",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "data",
+          "read_model_watermark",
+          "notices"
+        ],
+        "title": "SingleEnvelope[MonitorPatched]",
+        "type": "object"
+      },
+      "SingleEnvelope_Monitor_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Monitor",
+            "x-episteme-verbatim": "never"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Freshness"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "title": "Notices",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "read_model_watermark": {
+            "minimum": 0.0,
+            "title": "Read Model Watermark",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "data",
+          "read_model_watermark",
+          "notices"
+        ],
+        "title": "SingleEnvelope[Monitor]",
+        "type": "object"
+      },
+      "SingleEnvelope_Rotation_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Rotation",
+            "x-episteme-verbatim": "never"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Freshness"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-episteme-verbatim": "never"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "title": "Notices",
+            "type": "array",
+            "x-episteme-verbatim": "never"
+          },
+          "read_model_watermark": {
+            "minimum": 0.0,
+            "title": "Read Model Watermark",
+            "type": "integer",
+            "x-episteme-verbatim": "never"
+          }
+        },
+        "required": [
+          "data",
+          "read_model_watermark",
+          "notices"
+        ],
+        "title": "SingleEnvelope[Rotation]",
         "type": "object"
       },
       "SingleEnvelope_SummaryData_": {
@@ -3617,6 +4694,394 @@
           "hit": "read_daily"
         },
         "x-episteme-scope": "summarize:documents"
+      }
+    },
+    "/v1/monitors": {
+      "get": {
+        "operationId": "ep_09",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "first",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "First",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 1024,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "After"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Episteme-Api-Version"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Connection_Monitor_"
+                }
+              }
+            },
+            "description": "Success",
+            "headers": {
+              "Episteme-Api-Version": {
+                "$ref": "#/components/headers/Episteme-Api-Version"
+              },
+              "Episteme-Quota": {
+                "$ref": "#/components/headers/Episteme-Quota"
+              },
+              "Episteme-Request-Id": {
+                "$ref": "#/components/headers/Episteme-Request-Id"
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the monitors",
+        "x-episteme-endpoint-class": "list_page",
+        "x-episteme-quota": "read_daily",
+        "x-episteme-scope": "read:monitors"
+      },
+      "post": {
+        "operationId": "ep_08",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          },
+          {
+            "$ref": "#/components/parameters/Episteme-Api-Version"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleEnvelope_MonitorCreated_"
+                }
+              }
+            },
+            "description": "Success",
+            "headers": {
+              "Episteme-Api-Version": {
+                "$ref": "#/components/headers/Episteme-Api-Version"
+              },
+              "Episteme-Quota": {
+                "$ref": "#/components/headers/Episteme-Quota"
+              },
+              "Episteme-Request-Id": {
+                "$ref": "#/components/headers/Episteme-Request-Id"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a monitor",
+        "x-episteme-endpoint-class": "live_read",
+        "x-episteme-quota": "read_daily",
+        "x-episteme-scope": "write:monitors"
+      }
+    },
+    "/v1/monitors/{monitor_id}": {
+      "delete": {
+        "operationId": "ep_12",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "monitor_id",
+            "required": true,
+            "schema": {
+              "pattern": "^mon_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Monitor Id",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Episteme-Api-Version"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response",
+            "headers": {
+              "Episteme-Api-Version": {
+                "$ref": "#/components/headers/Episteme-Api-Version"
+              },
+              "Episteme-Quota": {
+                "$ref": "#/components/headers/Episteme-Quota"
+              },
+              "Episteme-Request-Id": {
+                "$ref": "#/components/headers/Episteme-Request-Id"
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete a monitor",
+        "x-episteme-endpoint-class": "live_read",
+        "x-episteme-quota": "read_daily",
+        "x-episteme-scope": "write:monitors"
+      },
+      "get": {
+        "operationId": "ep_10",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "monitor_id",
+            "required": true,
+            "schema": {
+              "pattern": "^mon_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Monitor Id",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Episteme-Api-Version"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleEnvelope_Monitor_"
+                }
+              }
+            },
+            "description": "Success",
+            "headers": {
+              "Episteme-Api-Version": {
+                "$ref": "#/components/headers/Episteme-Api-Version"
+              },
+              "Episteme-Quota": {
+                "$ref": "#/components/headers/Episteme-Quota"
+              },
+              "Episteme-Request-Id": {
+                "$ref": "#/components/headers/Episteme-Request-Id"
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read a monitor",
+        "x-episteme-endpoint-class": "live_read",
+        "x-episteme-quota": "read_daily",
+        "x-episteme-scope": "read:monitors"
+      },
+      "patch": {
+        "operationId": "ep_11",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "monitor_id",
+            "required": true,
+            "schema": {
+              "pattern": "^mon_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Monitor Id",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Episteme-Api-Version"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleEnvelope_MonitorPatched_"
+                }
+              }
+            },
+            "description": "Success",
+            "headers": {
+              "Episteme-Api-Version": {
+                "$ref": "#/components/headers/Episteme-Api-Version"
+              },
+              "Episteme-Quota": {
+                "$ref": "#/components/headers/Episteme-Quota"
+              },
+              "Episteme-Request-Id": {
+                "$ref": "#/components/headers/Episteme-Request-Id"
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a monitor",
+        "x-episteme-endpoint-class": "live_read",
+        "x-episteme-quota": "read_daily",
+        "x-episteme-scope": "write:monitors"
+      }
+    },
+    "/v1/monitors/{monitor_id}/rotate-secret": {
+      "post": {
+        "operationId": "ep_14",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "monitor_id",
+            "required": true,
+            "schema": {
+              "pattern": "^mon_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "title": "Monitor Id",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          },
+          {
+            "$ref": "#/components/parameters/Episteme-Api-Version"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoBody"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleEnvelope_Rotation_"
+                }
+              }
+            },
+            "description": "Success",
+            "headers": {
+              "Episteme-Api-Version": {
+                "$ref": "#/components/headers/Episteme-Api-Version"
+              },
+              "Episteme-Quota": {
+                "$ref": "#/components/headers/Episteme-Quota"
+              },
+              "Episteme-Request-Id": {
+                "$ref": "#/components/headers/Episteme-Request-Id"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Rotate a monitor's webhook secret",
+        "x-episteme-endpoint-class": "live_read",
+        "x-episteme-quota": "read_daily",
+        "x-episteme-scope": "write:monitors"
       }
     },
     "/v1/openapi.json": {

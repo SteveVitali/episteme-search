@@ -47,6 +47,7 @@ TEXT_CLASSES = frozenset({"metadata", "publisher_blurb", "user"})
 BODIES = [p.body_text for p in canary_pages()]
 SEARCH = {"q": "local report", "first": "25"}  # EP-01 over the fixture pages (their titles), M1.6b
 DOCUMENT_ENDPOINTS = frozenset({2, 3, 4, 5})  # called per fixture document below (M2.1)
+MONITOR_ENDPOINTS = frozenset({8, 9, 10, 11, 12, 14})  # no document on them (M4a.1); their own tests call them
 
 
 def k4_violations(found: Sequence[tuple[str, str, str]], bodies: Sequence[str], k: int = K) -> list[tuple[str, str]]:
@@ -106,7 +107,7 @@ def test_no_surface_carries_a_body_run_and_metadata_is_stored_metadata(
     doc, c = app.openapi(), api_client(app)
     calls = [(e.path, c.request(e.method, url(e), params=SEARCH if e.endpoint_id == 1 else valid_params(e),
                               json=valid_body(e)))
-             for e in REGISTRY if e.endpoint_id not in DOCUMENT_ENDPOINTS]  # fmt: skip
+             for e in REGISTRY if e.endpoint_id not in DOCUMENT_ENDPOINTS | MONITOR_ENDPOINTS]  # fmt: skip
     hits = next(r.json() for path, r in calls if path == "/v1/search")
     assert len(hits["edges"]) >= len(BODIES) - 2  # EP-01's hits are document cards under the same check
     for i in stored:

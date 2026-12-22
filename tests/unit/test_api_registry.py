@@ -38,9 +38,9 @@ def test_ep_16_is_registered_as_the_catalog_row() -> None:
 
 
 def test_a_catalog_entry_without_a_route_or_operation_fails() -> None:
-    app = create_app()
     _, create, _read = fixture_entries()
-    found = check_registry(app, (*REGISTRY, create), MCP_TOOLS)
+    others = tuple(e for e in REGISTRY if e.endpoint_id != create.endpoint_id)
+    found = check_registry(create_app(registry=others), (*others, create), MCP_TOOLS)
     assert "EP-08: no route POST /v1/monitors with operation id ep_08" in found
     assert "EP-08: no OpenAPI operation ep_08 at POST /v1/monitors" in found
 

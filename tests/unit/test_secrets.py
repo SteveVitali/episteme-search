@@ -22,6 +22,7 @@ from es.config.secrets import (
     test_value,
 )
 from es.config.settings import Settings
+from es.monitors.secrets import MASTER_FILE
 from tests.lint.harness import RULES
 from tests.support.pins import REPO_ROOT
 
@@ -64,6 +65,9 @@ def test_the_api_refuses_to_start_without_ip_key_outside_test_mode(tmp_path: Pat
         with pytest.raises(SecretMissingError, match=IP_KEY):
             production_app(_settings(mode), SecretFiles(mode, tmp_path))
     (tmp_path / IP_KEY).write_bytes(b"k" * 32)
+    with pytest.raises(SecretMissingError, match=MASTER_FILE):  # M4a.1: the webhook master, its own member file
+        production_app(_settings("production"), SecretFiles("production", tmp_path))
+    (tmp_path / MASTER_FILE).write_bytes(b"m" * 32)
     app = production_app(_settings("production"), SecretFiles("production", tmp_path))
     assert app.state.es.ip_key == b"k" * 32
     pool = app.state.es.keys.pool  # two kept open: a hybrid search's legs run in parallel on a quiet worker (M1.6a)

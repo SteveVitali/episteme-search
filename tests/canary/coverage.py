@@ -30,6 +30,7 @@ from tests.support.pins import REPO_ROOT
 __all__ = ["CASES", "coverage", "coverage_violations", "log_sinks", "surfaces"]
 
 _MATRIX = "tests/canary/test_canaries.py::test_document_canaries_reach_only_their_allowed_stores"
+_MONITORS = "tests/canary/test_canaries.py::test_monitor_canaries_reach_only_their_allowed_stores"  # M4a.1
 _ADMIN = "tests/canary/test_canaries.py::test_es_admin_writes_no_canary"
 _EXTRACT = "tests/canary/test_canaries.py::test_the_extract_service_and_its_child_log_no_canary"
 _API_PROCESS = (
@@ -45,6 +46,12 @@ CASES: Mapping[str, str] = {
     "endpoint:EP-05": _MATRIX,
     "endpoint:EP-06": _MATRIX,
     "endpoint:EP-07": _MATRIX,
+    "endpoint:EP-08": _MONITORS,
+    "endpoint:EP-09": _MONITORS,
+    "endpoint:EP-10": _MONITORS,
+    "endpoint:EP-11": _MONITORS,
+    "endpoint:EP-12": _MONITORS,
+    "endpoint:EP-14": _MONITORS,
     "endpoint:EP-15": _MATRIX,
     "endpoint:EP-16": _MATRIX,
     "endpoint:EP-17": _MATRIX,

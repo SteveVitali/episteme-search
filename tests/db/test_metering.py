@@ -36,6 +36,7 @@ from es.clock import FakeClock
 from es.config.quotas import Quotas
 from es.ids import IdPrefix
 from es.llm.client import Claude
+from es.monitors.ports import MonitorPorts
 from es.shell.admission import SETTLE_AT_CLOSE, AdmissionChain, AdmissionContext, Step
 from es.shell.keys import PgKeyStore
 from es.shell.leaks import PgRevoker
@@ -65,6 +66,7 @@ from tests.support.api import NOW, assert_problem, client
 from tests.support.claude import open_claude, seed_budgets, spend_rows
 from tests.support.claude import send as send_claude
 from tests.support.database import Database
+from tests.support.monitors import TEST_MASTER
 from tests.support.pins import REPO_ROOT
 from tests.support.pipeline import as_worker, job, record_opt_out, run
 from tests.support.search import DsnConnections, as_api, search_services
@@ -107,7 +109,8 @@ def metered_app(
     app = create_app(
         clock=FakeClock(now), registry=registry, keys=PgKeyStore(pool), ip_key=IP_KEY, revoker=PgRevoker(pool),
         api_rate=ApiRate(pool, IP_KEY, quotas), chain=chain, metering=meter,
-        services=replace(search_services(db.dsn, clock=FakeClock(now), rerank=rerank or FakeVoyage()), claude=claude),
+        services=replace(search_services(db.dsn, clock=FakeClock(now), rerank=rerank or FakeVoyage()), claude=claude,
+                         monitors=MonitorPorts(TEST_MASTER)),
     )  # fmt: skip
     return app, meter
 
@@ -646,6 +649,7 @@ def test_every_event_names_the_registry_entry_route_and_operation_that_served_it
     world = replace(world, app=metered_app(world.db, claude=open_claude(world.db.dsn, FakeClaude()))[0])
     document = world.app.openapi()
     calls: list[tuple[EndpointEntry, str, Any]] = []
+    monitors: dict[str, str] = {}
     for entry in REGISTRY:
         if entry.public:
             continue
@@ -667,6 +671,9 @@ def test_every_event_names_the_registry_entry_route_and_operation_that_served_it
                 made = client(world.app, key=world.keys[0]).post(path)
                 assert made.status_code == 200, made.text
                 calls.append((entry, variant.variant, made))
+            continue
+        if entry.endpoint_id in MONITOR_IDS:  # M4a.1: a create, the reads, a change, a delete, a rotation
+            calls += _monitor_calls(world, entry, monitors)
             continue
         first = world.get(path, **params)
         assert first.status_code == 200, entry.ep_id
@@ -690,6 +697,31 @@ def test_every_event_names_the_registry_entry_route_and_operation_that_served_it
         assert operation["x-episteme-endpoint-class"] in (event["endpoint_class"], {
             m.variant: m.endpoint_class.value for m in entry.metering})  # fmt: skip
     assert len(by_call) == len(calls)
+
+
+MONITOR_IDS = frozenset({8, 9, 10, 11, 12, 14})
+
+
+def _monitor_calls(world: World, entry: EndpointEntry, made: dict[str, str]) -> list[tuple[EndpointEntry, str, Any]]:
+    """One metered call of a monitor entry, in the registry's order (EP-12 deletes a monitor it creates first)."""
+    c = client(world.app, key=world.keys[0])
+    body = {"name": "m", "query": {"q": "harbor ferry"}, "channel": "webhook", "webhook_url": "https://hooks.example/m"}
+    one = f"/v1/monitors/{made.get('hook', '')}"
+    if entry.endpoint_id in (8, 12):
+        created = c.post("/v1/monitors", json=body)
+        assert created.status_code == 201, created.text
+        made.setdefault("hook", created.json()["data"]["monitor_id"])
+        if entry.endpoint_id == 8:
+            return [(entry, "default", created)]
+        create = next(e for e in REGISTRY if e.endpoint_id == 8)
+        gone = c.delete(f"/v1/monitors/{created.json()['data']['monitor_id']}")
+        assert gone.status_code == 204
+        return [(create, "default", created), (entry, "default", gone)]
+    response = {9: lambda: c.get("/v1/monitors"), 10: lambda: c.get(one),
+                11: lambda: c.patch(one, json={"name": "m2"}), 14: lambda: c.post(f"{one}/rotate-secret")}[
+        entry.endpoint_id]()  # fmt: skip
+    assert response.status_code == 200, (entry.ep_id, response.text)
+    return [(entry, "default", response)]
 
 
 # ---- AC10: the later surfaces' rows of §8.6, at the settlement seam ------------------------------------------------

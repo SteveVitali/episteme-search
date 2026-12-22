@@ -38,7 +38,7 @@ def test_headers_per_registered_endpoint(entry: EndpointEntry, db: Database) -> 
     data_headers_hold(entry, response.headers)
 
 
-@pytest.mark.parametrize("entry", registered(), ids=lambda e: e.ep_id)
+@pytest.mark.parametrize("entry", [e for e in registered() if e.response_model], ids=lambda e: e.ep_id)
 def test_envelope_schema_per_registered_endpoint(entry: EndpointEntry, db: Database) -> None:
     body = (
         client(db_app(db.dsn))
