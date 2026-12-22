@@ -33,3 +33,9 @@ After the answer, the recorder copies the words to GATE DECISIONS, appends the S
 <!-- agent-drafted:end -->
 
 ## Signature   <!-- appended at signing; nothing above is edited or deleted -->
+**Operator decision (verbatim, received 2026-12-22T22:01:15Z via chat):** "I approve all three as written", answering whether to defer H14
+and go on to HUMAN-H8, approve all three texts as written, or hold the chain. It approves items 1 to 3 for the three texts
+as they stand: terms f09908045d52, acceptable-use 5e6ff537cd72, privacy 586a3db450a5 (sha256 of `legal/<doc>/2026-12-22.md` at the chain tip), including S-32's clause at line 57 of the Terms. Owed still: item 4 (each effective date), the rename,
+the publish after HUMAN-H18, and the four boxes, which are the operator's to tick. `Status:` stays PENDING.
+GATE DECISIONS row: 2026-12-22T22:01:15Z | HUMAN-H14
+Recorded by claude-code/claude-opus-5-5/orchestrator, which does not sign. The decision confirms no agent-drafted block (79d9c42d68d4).
