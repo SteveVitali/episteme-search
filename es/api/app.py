@@ -63,6 +63,7 @@ from es.config.secrets import SecretFiles, database_conninfo
 from es.config.settings import Settings
 from es.db.window import require_window
 from es.monitors.cursor import CURSOR_KEY_FILE, load_cursor_key
+from es.monitors.guarded import GuardedClient
 from es.monitors.ports import MonitorPorts
 from es.monitors.secrets import MASTER_FILE, load_master, rederiver
 from es.shell.admission import (
@@ -761,7 +762,9 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
     )  # fmt: skip
 
     master = load_master(files)
-    services = production_services(pool, settings, MonitorPorts(master, cursor_key=load_cursor_key(files)))
+    services = production_services(
+        pool, settings, MonitorPorts(master, url_guard=GuardedClient(), cursor_key=load_cursor_key(files))
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

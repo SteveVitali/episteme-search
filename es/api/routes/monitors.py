@@ -92,7 +92,7 @@ class CreateBody(StrictModel):
     name: str = Field(min_length=1, max_length=100)
     query: QueryIn
     channel: Literal["webhook", "poll"]
-    webhook_url: str | None = Field(default=None, min_length=1)  # §7.6's rules are the URL guard's (M4a.3)
+    webhook_url: str | None = Field(default=None, min_length=1)  # §7.6's rules are the URL guard's
 
 
 class PatchBody(StrictModel):
@@ -277,7 +277,7 @@ def _bad(name: str, reason: str, detail: str = "The request is not valid.") -> P
 
 
 async def _guard(ports: MonitorPorts, url: str) -> None:
-    """§7.6's call point (M4a.3 fills it): a refusal is 400 on ``webhook_url`` with its reason code."""
+    """§7.6's call point: a refusal is 400 on ``webhook_url`` with its reason code, never an address."""
     code = await ports.url_guard.check(url)
     if code is not None:
         raise _bad("webhook_url", code, "The webhook URL is not allowed.")
