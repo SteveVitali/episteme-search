@@ -64,6 +64,7 @@ from es.config.settings import Settings
 from es.db.window import require_window
 from es.monitors.cursor import CURSOR_KEY_FILE, load_cursor_key
 from es.monitors.guarded import GuardedClient
+from es.monitors.ping import SignedPing
 from es.monitors.ports import MonitorPorts
 from es.monitors.secrets import MASTER_FILE, load_master, rederiver
 from es.shell.admission import (
@@ -761,10 +762,10 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
         kwargs={"autocommit": True, "application_name": "es-api"},
     )  # fmt: skip
 
-    master = load_master(files)
-    services = production_services(
-        pool, settings, MonitorPorts(master, url_guard=GuardedClient(), cursor_key=load_cursor_key(files))
-    )
+    master, cursor_key = load_master(files), load_cursor_key(files)
+    guarded = GuardedClient()  # §7.6's one client: the URL guard of EP-08 and EP-11, and the ping (M4a.4)
+    ping = SignedPing(master, cursor_key, guarded)
+    services = production_services(pool, settings, MonitorPorts(master, guarded, ping, cursor_key))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

@@ -1,6 +1,7 @@
 """The one worker process of spec Part 03 §3.8 and §3.8.1: one asyncio process, the slots as concurrency limits,
-``LISTEN jobs`` with a poll fallback, and the resident loops this stage needs (the scheduler, the claim loop, the
-reaper). Resident loops are not jobs, so a busy slot never delays them (O1).
+``LISTEN jobs`` with a poll fallback, and the resident loops (the scheduler, the claim loop, the reaper and, from
+M4a.4, the delivery slots with their reaper, ``es.monitors.deliveries``). Resident loops are not jobs, so a busy slot
+never delays them (O1).
 
 A second worker process running over the same queue stays correct (a deploy can overlap two): claims use SKIP LOCKED,
 every effect is fenced, and the scheduler and reaper are single statements or SKIP LOCKED transactions.
@@ -24,13 +25,13 @@ from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import psycopg
 from psycopg_pool import AsyncConnectionPool
 
 from es.worker import queue, schedules
-from es.worker.kinds import REGISTRY, Registry, Slot
+from es.worker.kinds import REGISTRY, SLOTS, Registry, Slot
 from es.worker.queue import (
     DEFAULT_CONFIG,
     ClaimedJob,
@@ -41,7 +42,13 @@ from es.worker.queue import (
     error_code,
 )
 
-__all__ = ["JobContext", "Worker", "default_worker_id"]
+if TYPE_CHECKING:
+    from es.monitors.deliveries import DeliveryRunner
+
+__all__ = ["DeliveriesFactory", "JobContext", "Worker", "default_worker_id"]
+
+# The deliveries slots (Part 07 §7.5, M4a.4): a resident loop built over the worker's pool once it is open.
+type DeliveriesFactory = Callable[[AsyncConnectionPool[Any]], "DeliveryRunner"]
 
 log = logging.getLogger("es.worker")
 
@@ -80,8 +87,10 @@ class Worker:
         *,
         worker_id: str | None = None,
         rng: random.Random | None = None,
+        deliveries: DeliveriesFactory | None = None,
     ) -> None:
         self.dsn = dsn
+        self._deliveries = deliveries
         self.registry = registry
         self.config = config
         self.worker_id = worker_id or default_worker_id()
@@ -104,6 +113,8 @@ class Worker:
         """Run the resident loops until ``stop``. A loop that dies of an unexpected error ends the process (its
         supervisor restarts it) rather than leaving the worker half-alive."""
         size = 3 + 2 * sum(slot.size for slot, _ in self._slots)  # claim, reaper, scheduler; a step + a beat per job
+        if self._deliveries is not None:
+            size += SLOTS["deliveries"].size + 1  # one connection per place at a time, and the deliveries reaper
         pool: AsyncConnectionPool[Any] = AsyncConnectionPool(
             self.dsn, min_size=1, max_size=size, open=False, kwargs=self._connection_options(), name="es.worker"
         )
@@ -118,6 +129,8 @@ class Worker:
                 ),
                 asyncio.create_task(self._claim_loop(pool), name="claim"),
             ]
+            if self._deliveries is not None:
+                loops.append(asyncio.create_task(self._deliveries(pool).run(), name="deliveries"))
             stopper = asyncio.create_task(self._stop.wait(), name="stop")
             done, _ = await asyncio.wait([stopper, *loops], return_when=asyncio.FIRST_COMPLETED)
             for task in [stopper, *loops, *self._running]:

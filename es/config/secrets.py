@@ -72,7 +72,7 @@ SECRET_FILES: Mapping[str, SecretFile] = {
         SecretFile("es-app-keys.ip_key", "es-app-keys", ("api",)),
         SecretFile("es-app-keys.identity_key", "es-app-keys", ("api",)),
         SecretFile("es-app-keys.webhook_master", "es-app-keys", ("api", "worker")),
-        SecretFile("es-app-keys.cursor_key", "es-app-keys", ("api",)),
+        SecretFile("es-app-keys.cursor_key", "es-app-keys", ("api", "worker")),  # the worker: resume_after (ADR-064)
         SecretFile("es-app-keys.probe_key", "es-app-keys", ("api",)),
     )
 }
