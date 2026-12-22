@@ -293,6 +293,15 @@ def test_dates_of_a_cited_document_support_a_number() -> None:
     assert checked(judged, pack) == []
 
 
+def test_a_cited_documents_outlet_name_supports_a_number_as_in_the_product() -> None:
+    """Q-106: check 2 reads the outlet name, as §6.5 does, and agrees with the product's verdicts."""
+    fox, other = block(1, "No digits.", outlet="FOX 5 Atlanta"), block(2, "No digits either.")
+    pack = Pack((PackMember(fox, fox, None), PackMember(other, other, None)))
+    judged = judge_ask("FOX 5 Atlanta reports it. [D1]\nFOX 5 Atlanta reports it. [D2]", pack, K)
+    assert [u.verdict for u in judged.units] == ["served", "number"]
+    assert "5" in answerchecks.supported_numbers(fox) and checked(judged, pack) == []
+
+
 def test_an_item_that_names_its_outcome_gets_it() -> None:
     normative = "out_of_scope_normative_arbitration"
     assert checked(judge_ask("NORMATIVE", PACK, K), expected=[normative]) == []

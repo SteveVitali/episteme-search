@@ -1,11 +1,11 @@
 {
- "reason": "the rules in force at M3.8; M3.9 records the replies",
+ "reason": "the rules after Q-106 (gate rules version 2: the number check reads a cited document's outlet name); no recordings yet (D-M3.9-4)",
  "rules": {
   "cues_sha256": "d900d3702e207ee6e61bf8e6ca1a5cca90bc53e8c28279f882d099b90b8b543a",
-  "gate_rules_version": "1",
+  "gate_rules_version": "2",
   "k": 10
  },
  "verdicts": {},
  "what": "The gate's verdicts on the recorded Asks of asks.jsonl (\u00a710.12 'Ask replay'); no text",
- "written_at": "2026-12-15T22:36:37Z"
+ "written_at": "2026-12-21T19:56:11Z"
 }

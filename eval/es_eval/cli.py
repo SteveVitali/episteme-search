@@ -6,25 +6,55 @@ At M0 it validates golden files, reports spend against the stop rule and manages
 the runs are M1.9's and M3.9's. M1.9 adds ``draft``, ``review`` and ``determinism`` (``es_eval.searcheval``).
 ``early-vm`` is M1.11's early measurement (``es_eval.early_vm``); ``replay`` is M1.10's ``eval-replay``
 (``es_eval.replay``); ``gsm`` is M2.1's GS-M report (``es_eval.gsm``, no vendor call); ``settle`` is the
-operator's screen for answer labels that disagree (``es_eval.labels``, M3.8). Only ``draft`` (Luna),
-``determinism`` and ``s1 build`` (Voyage) call a vendor, through the gates of ``es_eval.judges`` and ``es_eval.s1``,
-with the key from the operator's environment file.
+operator's screen for answer labels that disagree (``es_eval.labels``, M3.8); ``answers estimate`` prints what M3.9's
+pass 1 or 2 may cost (``es_eval.answerpass``), and its other steps run the passes (``es_eval.passone``,
+``es_eval.passtwo``). Only those steps,
+``draft`` (Luna), ``determinism`` and ``s1 build`` (Voyage) call a vendor, through the gates of ``es_eval.judges``,
+``es_eval.answerrun`` and ``es_eval.s1``, with the key from the operator's environment file.
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from es.clock import SYSTEM_CLOCK, Clock
+from es_eval import (
+    answerpass,
+    early_vm,
+    floors,
+    gaterun,
+    golden,
+    growth,
+    gsm,
+    gsmlabel,
+    labels,
+    passone,
+    passtwo,
+    postsnapshot,
+    recordings,
+    replay,
+    rerankgate,
+    runmeasures,
+    runreport,
+    spend,
+    store,
+)
 from es_eval import commands as tools
-from es_eval import early_vm, gaterun, golden, growth, gsm, labels, postsnapshot, recordings, replay, spend, store
 
 __all__ = ["main"]
 
 GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden"
+# Commands with steps of their own.
+STEPPED: Mapping[str, Mapping[str, Callable[[argparse.Namespace, Clock], int]]] = {
+    "answers": {**answerpass.RUN_STEPS, **passone.RUN_STEPS, **passtwo.RUN_STEPS, **rerankgate.RUN_STEPS,
+                **floors.RUN_STEPS, **runmeasures.RUN_STEPS,
+                **gsmlabel.RUN_STEPS, **runreport.RUN_STEPS},
+    "ci-slice": recordings.RUN_STEPS,
+    "grow": growth.RUN_STEPS, "gs-u": postsnapshot.RUN_STEPS, "replay": replay.RUN_STEPS,
+}  # fmt: skip
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -45,6 +75,14 @@ def _parser() -> argparse.ArgumentParser:
     replay.add_commands(commands)
     gsm.add_commands(commands)
     labels.add_commands(commands)
+    steps = answerpass.add_commands(commands)
+    passone.add_commands(steps)
+    passtwo.add_commands(steps)
+    rerankgate.add_commands(steps)
+    floors.add_commands(steps)
+    runmeasures.add_commands(steps)
+    gsmlabel.add_commands(steps)
+    runreport.add_commands(steps)
     return parser
 
 
@@ -96,14 +134,8 @@ def main(argv: Sequence[str] | None = None, clock: Clock = SYSTEM_CLOCK) -> int:
         return early_vm.command(args, clock)
     if args.command in tools.RUN_STEPS:
         return tools.RUN_STEPS[args.command](args, clock)
-    if args.command == "ci-slice":
-        return recordings.RUN_STEPS[args.step](args, clock)
-    if args.command == "gs-u":
-        return postsnapshot.RUN_STEPS[args.step](args, clock)
-    if args.command == "grow":
-        return growth.RUN_STEPS[args.step](args, clock)
-    if args.command == "replay":
-        return replay.RUN_STEPS[args.step](args, clock)
+    if args.command in STEPPED:
+        return STEPPED[args.command][args.step](args, clock)
     if args.command == "settle":
         return labels.settle_command(args, clock)
     if args.command in gsm.RUN_STEPS:

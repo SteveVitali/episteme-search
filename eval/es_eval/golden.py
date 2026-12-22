@@ -24,10 +24,12 @@ from pathlib import Path
 from typing import Any
 
 __all__ = [
+    "AUTHORED_LABELER",
     "BANNER",
     "CONSTRUCTION_RULES",
     "FAMILIES",
     "GS_K_LABELER",
+    "SAMPLED_LABELER",
     "SCHEMA",
     "SETS",
     "SIZES",
@@ -130,8 +132,12 @@ _LABELERS = (
 # never a human's or a model's judgment. The registry of rules is closed; each rule belongs to one set.
 CONSTRUCTION_RULES: dict[str, str] = {
     "anchor-syndication-group": "GS-K",  # the known item is the anchor and its syndication group
+    "authored-item": "GA-X",  # question, documents, markers and allowed outcomes are written together (ADR-056)
+    "stratified-draw": "GSum",  # a document drawn by length, scope and topic; nothing is judged (ADR-056)
 }
 GS_K_LABELER = "construction:anchor-syndication-group"
+AUTHORED_LABELER = "construction:authored-item"
+SAMPLED_LABELER = "construction:stratified-draw"
 LABELER_KINDS = "judge:<model>@<prompt>, reference:claude-opus-5.5-xhigh@<prompt>, consensus:<a>+<b>, operator or "\
     "construction:<rule>"  # fmt: skip
 
@@ -406,13 +412,10 @@ def _check_splits(golden: GoldenFile, rule: SetRule, lines: Mapping[str, int]) -
                 )
             )
         day = (date.fromisoformat(item["anchor_date"]) - first).days + 1
-        if set_name == "GS-U":
-            if day not in POST_SNAPSHOT_DAYS:
-                found.append(
-                    Problem(
-                        line, "chronological", f"GS-U anchors lie in the 7 days after S1 (day {day})", item["item_id"]
-                    )
-                )
+        if set_name == "GS-U" or (set_name == "GA-U" and "kind:absent" in item["tags"]):
+            if day not in POST_SNAPSHOT_DAYS:  # absent from S1 because it happened after it (§10.7)
+                message = f"{set_name} anchors lie in the 7 days after S1 (day {day})"
+                found.append(Problem(line, "chronological", message, item["item_id"]))
         elif not rule.tuned:
             if day not in S1_DAYS:
                 found.append(

@@ -1,6 +1,6 @@
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.4 · 2026-12-09 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-105;
+- **Status:** canonical · v1.5 · 2026-12-21 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-106;
   every Q row is answered
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
@@ -30,8 +30,14 @@
   and its syndication group). Requirements change: REQ-D3-04 is amended in place. No id is added or withdrawn. Q-105
   also records that S1's size is accepted as built (186,078 documents under §10.6's rule of 21 days and everything the
   pipeline admits); §10.6's rule and its derived range are unchanged.
+- **v1.4 → v1.5 delta (2026-12-21), one paragraph:** the operator's ruling Q-106, recorded under the manifest's
+  `## Spec amendments applied`, widens §6.5's number check: a digit token may also occur in the outlet name of a cited
+  document, the registry name the request carries in each document's `outlet` attribute (§6.2). M3.9 found that 14 of
+  the 15 number drops of its runs were digits of a broadcaster's name, such as "FOX 5 Atlanta". §10.10's check 2, the
+  second implementation, reads the same fields. The gate rules change, so the `guard` version changes with them
+  (§6.5 "Versioning"). Requirements change: REQ-C4-08 is amended in place. No id is added or withdrawn.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-105 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-106 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -183,7 +189,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-105, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-106, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |

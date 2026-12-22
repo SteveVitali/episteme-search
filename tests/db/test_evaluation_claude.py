@@ -65,7 +65,8 @@ def client(dsn: str, fake: FakeClaude, *, batch: bool = True, cap: int = CAP, **
 
 
 def summary(n: int) -> FittedRequest:
-    return fitted(build("summary", SETTINGS, [block(n)]))
+    """At prompt version 1, as ``fitted()``: ``WORST`` is §6.9's reservation at its S."""
+    return fitted(build("summary", SETTINGS, [block(n)], prompt_version=1))
 
 
 async def hold(claude: EvaluationClaude, *numbers: int) -> None:

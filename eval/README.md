@@ -70,6 +70,10 @@ the rules are compared. A reply that copies a passage is never recorded.
 | `judgecal` | the perturbations; the judge's calibration |
 | `flags` | the confirmed-flag estimator, the gates that read it, the table the operator signs from |
 | `answerreport` | the report's schema and its scan for article text; the one writer of a report |
+| `answerpass` | what M3.9's pass 1 may cost, step by step, against the stop rule (ADR-055); `within` holds the pass to its go |
+| `answerset` | GA, GA-N, GA-U, GA-X and GSum: the draws, the review groups, GA-U's rule, the freeze (ADR-056) |
+| `adversarial` | GA-X's six authored items and their synthetic documents |
+| `passone` | M3.9's pass 1 as resumable steps (`answers plan` to `answers report`) |
 
 Claude is reached only through `es.llm.evaluation`, which no module outside `eval/` may import (lint row
 `evaluation-entry`). `answerrun.connect` checks, in this order, that the database is an evaluation database, that the run
@@ -78,5 +82,13 @@ fits the stop rule, and that the evaluation key is there. Every call is reserved
 Answers, label packets and settlements hold article text or stand beside it. They stay outside git, and the tools refuse a
 directory inside a working tree. The operator settles disagreements with `make es-eval ARGS="settle --dir <directory>"`: one
 key an item, and a stopped sitting goes on where it ended.
+
+Before pass 1 of M3.9 spends anything, `make es-eval ARGS="answers estimate"` prints its steps, what each is expected to
+cost and what it can cost at most, and the stop rule's answer. It needs no key. The operator's go is given on that print.
+
+The pass itself is `answers plan`, `draft`, `review`, `confirm`, `freeze`, `pin`, `pilot`, `rest`, `label`, `competence`,
+`packets` and `report`, in that order. Each step keeps its files under `--work`, outside git, and asks only for what is
+missing, so a stopped step is started again. `--limit` sends the first items of a paid step, to see their usage first.
+Each paid step is refused once the pass could cost more than the operator's go.
 
 Run the commands with `make es-eval ARGS="…"`.

@@ -1,0 +1,466 @@
+{
+ "agree": true,
+ "at_head": {
+  "delta": 0.06376059695686967,
+  "judged_at_10": {
+   "hybrid": 0.9919811320754718,
+   "hybrid_rerank": 0.9900943396226415
+  },
+  "lower": 0.04287865565717535,
+  "ships": false,
+  "variance": 0.0001611424404593007,
+  "worst_slice": {
+   "mean": -0.042524543396671666,
+   "n": 25,
+   "tag": "deep-detail"
+  },
+  "worst_slice_holds": false
+ },
+ "corrected": {
+  "corrected": 0.05602327599103087,
+  "labels": "luna, corrected on the reference slice by opus",
+  "lower": 0.030668709275434726,
+  "m": 96,
+  "n": 212,
+  "ships": false,
+  "uncorrected": 0.05257069430515429,
+  "uncorrected_lower": 0.031789388325870846,
+  "variance": 0.00023756397421886936,
+  "worst_slice_holds": false
+ },
+ "decides": {
+  "delta": 0.06438633069416903,
+  "judged_at_10": {
+   "hybrid": 0.9962264150943396,
+   "hybrid_rerank": 0.9952830188679245
+  },
+  "labels": "opus (\u00a710.8 'Luna fails')",
+  "lower": 0.04336038491635824,
+  "ships": false,
+  "variance": 0.00016337262067107268,
+  "worst_slice": {
+   "mean": -0.0397694982938471,
+   "n": 25,
+   "tag": "deep-detail"
+  },
+  "worst_slice_holds": false
+ },
+ "estimated_at": "2026-12-21T17:43:21Z",
+ "inputs_sha256": {
+  "bm25-labels.jsonl": "ec2e6a2ed593197f2123280220fe55343a004dc98efb5dc7c019a0133866d9f8",
+  "grow-union-labels.jsonl": "31486f4297e39e060922f815347b065841776307bd7d01559ee62284688a2b80",
+  "gs-t-grow-luna.jsonl": "26fa20a979d3712034940adcebc196658825dd7b0e090ce1c2e9c7ee039f8478",
+  "gs-t-luna.jsonl": "98131dc8df5059684409bf066a6c05ec8603ec935ee743a45e09524e8acdb163",
+  "gs-t-pools-grown.json": "f50d4f981e8734fd56a87ecb9cfed966b1c72f84e55ee20c00c8ca19bdcbab8e",
+  "gs-t-reference-labels.jsonl": "2eef299cdd9b1c3ef0faea9184ac5fbd1eb620195fde0e912d5a0a8afbb91746",
+  "gs-t-rerank-runs.json": "ec8cf133cab8c61455f3bb210c9e3dc84257f2e536f8b1696f9ac68a183eb254",
+  "gs-t-runs-grown.json": "009890f3b390a82311f462a0e3017579bc36651320d62fc1c1d886ad24ffcb65",
+  "gs-t.jsonl": "5f6a8119cccfca51d51715be38b86c86e4d9711532e3b068acee82f33a17fa16",
+  "m1.9-gate-unions.json": "ef4229058eb22a7ea6c87d4b395594b16920b8f22ae3ae0cd1e2bd9fa94540d3",
+  "m1.9-reference-slice.json": "12c128b114a243f9b2e36166cb79e90ec3651d44e2b6e2cfed8caeaa1eb73d84",
+  "union-labels.jsonl": "3761c9408245e2b54cc2c2734ef2cdcd9f0c1cc7b230a60221e446cb08045438"
+ },
+ "luna_worst_slice": {
+  "mean": -0.07973413576705216,
+  "n": 25,
+  "tag": "deep-detail"
+ },
+ "m": 96,
+ "n": 212,
+ "same_lists_as_first_runs": {
+  "hybrid": 192,
+  "hybrid_rerank": 175,
+  "queries": 212
+ },
+ "ships": false,
+ "slices": [
+  {
+   "mean": 0.07350265545059263,
+   "n": 39,
+   "tag": "broad"
+  },
+  {
+   "mean": -0.0397694982938471,
+   "n": 25,
+   "tag": "deep-detail"
+  },
+  {
+   "mean": 0.04994319726296897,
+   "n": 86,
+   "tag": "local"
+  },
+  {
+   "mean": 0.015106642859451354,
+   "n": 74,
+   "tag": "rare-identifier"
+  },
+  {
+   "mean": 0.15890701143592292,
+   "n": 36,
+   "tag": "style:agent"
+  },
+  {
+   "mean": 0.034825179851512574,
+   "n": 62,
+   "tag": "style:entity"
+  },
+  {
+   "mean": 0.024030787845311954,
+   "n": 61,
+   "tag": "style:keyword"
+  },
+  {
+   "mean": 0.08121151860590195,
+   "n": 53,
+   "tag": "style:question"
+  },
+  {
+   "mean": 0.09318184922286939,
+   "n": 157,
+   "tag": "time-sensitive"
+  },
+  {
+   "mean": 0.028240043678021798,
+   "n": 1,
+   "tag": "topic:alaska-state-news"
+  },
+  {
+   "mean": 0.004308056162024454,
+   "n": 1,
+   "tag": "topic:arts-and-entertainment"
+  },
+  {
+   "mean": 0.0,
+   "n": 2,
+   "tag": "topic:arts-culture"
+  },
+  {
+   "mean": -0.05217587303651518,
+   "n": 2,
+   "tag": "topic:as-heard-on-npr"
+  },
+  {
+   "mean": 0.025004722436090754,
+   "n": 1,
+   "tag": "topic:atlanta"
+  },
+  {
+   "mean": 1.0,
+   "n": 1,
+   "tag": "topic:baltimore"
+  },
+  {
+   "mean": -0.1605095136393776,
+   "n": 1,
+   "tag": "topic:business"
+  },
+  {
+   "mean": 0.04191954049313612,
+   "n": 1,
+   "tag": "topic:business-and-economy"
+  },
+  {
+   "mean": 0.0,
+   "n": 1,
+   "tag": "topic:business-finance-and-tech"
+  },
+  {
+   "mean": 0.2680950980772081,
+   "n": 1,
+   "tag": "topic:bwwtv"
+  },
+  {
+   "mean": 0.24521336601386173,
+   "n": 2,
+   "tag": "topic:chicago"
+  },
+  {
+   "mean": 0.0,
+   "n": 1,
+   "tag": "topic:clips"
+  },
+  {
+   "mean": -0.023398824454471723,
+   "n": 1,
+   "tag": "topic:collectibles"
+  },
+  {
+   "mean": 0.10607108749935827,
+   "n": 6,
+   "tag": "topic:college"
+  },
+  {
+   "mean": -0.009199149189151434,
+   "n": 1,
+   "tag": "topic:colorado"
+  },
+  {
+   "mean": -0.6309297535714574,
+   "n": 1,
+   "tag": "topic:comics"
+  },
+  {
+   "mean": 0.024953465917188944,
+   "n": 3,
+   "tag": "topic:community-calendar"
+  },
+  {
+   "mean": -0.053841186322204415,
+   "n": 1,
+   "tag": "topic:culture-npr"
+  },
+  {
+   "mean": 0.3756792420956794,
+   "n": 1,
+   "tag": "topic:david-strom"
+  },
+  {
+   "mean": 0.01814843286476253,
+   "n": 2,
+   "tag": "topic:detroit"
+  },
+  {
+   "mean": 0.18682730966778516,
+   "n": 1,
+   "tag": "topic:entertainment"
+  },
+  {
+   "mean": 0.04065155378818208,
+   "n": 1,
+   "tag": "topic:environment"
+  },
+  {
+   "mean": 0.00987332306481048,
+   "n": 1,
+   "tag": "topic:environment-agriculture"
+  },
+  {
+   "mean": 0.04273336429191965,
+   "n": 1,
+   "tag": "topic:europe"
+  },
+  {
+   "mean": 0.05297779837591288,
+   "n": 2,
+   "tag": "topic:football"
+  },
+  {
+   "mean": -0.5,
+   "n": 2,
+   "tag": "topic:gaming"
+  },
+  {
+   "mean": 0.050695369991249795,
+   "n": 1,
+   "tag": "topic:jazz"
+  },
+  {
+   "mean": 0.13104371362756984,
+   "n": 1,
+   "tag": "topic:jenniferoo"
+  },
+  {
+   "mean": 0.034029111071886,
+   "n": 1,
+   "tag": "topic:kyle-becker"
+  },
+  {
+   "mean": 0.010879576417649028,
+   "n": 1,
+   "tag": "topic:losangeles"
+  },
+  {
+   "mean": -0.38685280723454163,
+   "n": 1,
+   "tag": "topic:missouri-news"
+  },
+  {
+   "mean": 0.04885982610467995,
+   "n": 3,
+   "tag": "topic:mlb"
+  },
+  {
+   "mean": 0.0,
+   "n": 1,
+   "tag": "topic:music"
+  },
+  {
+   "mean": 0.14174188269192953,
+   "n": 1,
+   "tag": "topic:national-news"
+  },
+  {
+   "mean": 0.007435137170157702,
+   "n": 3,
+   "tag": "topic:national-world-news"
+  },
+  {
+   "mean": 0.23958803159591835,
+   "n": 3,
+   "tag": "topic:nba"
+  },
+  {
+   "mean": -0.06704778051762117,
+   "n": 1,
+   "tag": "topic:new-jersey"
+  },
+  {
+   "mean": 0.04690697106648676,
+   "n": 38,
+   "tag": "topic:news"
+  },
+  {
+   "mean": -0.014107288683974725,
+   "n": 6,
+   "tag": "topic:news-from-npr"
+  },
+  {
+   "mean": 0.194766773108806,
+   "n": 5,
+   "tag": "topic:nfl"
+  },
+  {
+   "mean": 0.5337894851971288,
+   "n": 1,
+   "tag": "topic:nhl"
+  },
+  {
+   "mean": 0.08390968853245974,
+   "n": 36,
+   "tag": "topic:none"
+  },
+  {
+   "mean": 0.002111068682817685,
+   "n": 1,
+   "tag": "topic:npr-breaking-news"
+  },
+  {
+   "mean": 0.018062282648559358,
+   "n": 1,
+   "tag": "topic:npr-food"
+  },
+  {
+   "mean": 0.23841885663376783,
+   "n": 1,
+   "tag": "topic:npr-headlines"
+  },
+  {
+   "mean": 0.08710943087532402,
+   "n": 4,
+   "tag": "topic:npr-national-news"
+  },
+  {
+   "mean": 0.09910431902544174,
+   "n": 22,
+   "tag": "topic:npr-news"
+  },
+  {
+   "mean": 0.0,
+   "n": 1,
+   "tag": "topic:npr-top-news"
+  },
+  {
+   "mean": -0.028511348622692723,
+   "n": 2,
+   "tag": "topic:npr-top-stories"
+  },
+  {
+   "mean": 0.5067118883319897,
+   "n": 1,
+   "tag": "topic:onsi"
+  },
+  {
+   "mean": 0.3600495665460569,
+   "n": 1,
+   "tag": "topic:outdoors-leisure-and-sports"
+  },
+  {
+   "mean": -0.15142592724406445,
+   "n": 1,
+   "tag": "topic:philadelphia"
+  },
+  {
+   "mean": -0.020588216492901323,
+   "n": 1,
+   "tag": "topic:pismo-beach"
+  },
+  {
+   "mean": 0.020781300218333743,
+   "n": 2,
+   "tag": "topic:player-news"
+  },
+  {
+   "mean": -0.0051138228306908395,
+   "n": 1,
+   "tag": "topic:podcast"
+  },
+  {
+   "mean": 0.13531852659838728,
+   "n": 1,
+   "tag": "topic:politics"
+  },
+  {
+   "mean": 0.020664641776152126,
+   "n": 1,
+   "tag": "topic:science-health"
+  },
+  {
+   "mean": -0.006368092466420117,
+   "n": 1,
+   "tag": "topic:show"
+  },
+  {
+   "mean": 0.05899714115546371,
+   "n": 21,
+   "tag": "topic:sports"
+  },
+  {
+   "mean": -0.01504946773308724,
+   "n": 1,
+   "tag": "topic:television"
+  },
+  {
+   "mean": 0.19754452752521268,
+   "n": 1,
+   "tag": "topic:the-conversation"
+  },
+  {
+   "mean": -0.006710453718827503,
+   "n": 2,
+   "tag": "topic:the-show"
+  },
+  {
+   "mean": 0.0,
+   "n": 1,
+   "tag": "topic:uncategorized"
+  },
+  {
+   "mean": 0.10868750917698794,
+   "n": 2,
+   "tag": "topic:weather"
+  }
+ ],
+ "spread": {
+  "grows": true,
+  "limit": 0.06,
+  "m": 96,
+  "queries": 40,
+  "read_at": "2026-12-21T17:43:21Z",
+  "sd": 0.09432452630343188
+ },
+ "threshold": {
+  "delta_at_least": 0.03,
+  "lower_above": 0.0,
+  "slice_tolerance": 0.03
+ },
+ "uncorrected": {
+  "delta": 0.05257069430515429,
+  "labels": "luna",
+  "lower": 0.031789388325870846
+ },
+ "worst_slice": {
+  "mean": -0.0397694982938471,
+  "n": 25,
+  "tag": "deep-detail"
+ }
+}

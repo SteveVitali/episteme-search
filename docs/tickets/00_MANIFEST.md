@@ -1123,6 +1123,20 @@ ledger is frozen and was not edited.
   and design notes are frozen and unedited · approver: the operator, **"Add a construction kind (Recommended)"**
   (D-M1.9-2) and **"Accept as built (Recommended)"** (D-M1.9-4 (b)) (GATE DECISIONS 2026-12-09T06:10:18Z) · Q-105 ·
   ADR: `docs/adr/ADR-032-m1-9a-construction-labeler-kind-v1-4-q-105.md`.
+- 2026-12-21 · Part 06 §6.5 ("Number check"; REQ-C4-08's source cell in §6.16), Part 10 §10.10 (check 2); Appendix A
+  (regenerated); Appendix B (new row Q-106; the register's preamble); the status block (v1.5 and its delta) and the Q
+  ranges of Part 0, Part 11 and Appendix B; `docs/spec_src/requirements.csv`; `docs/spec_src/check_spec.py` (the Q pin
+  105 → 106) · before: a unit's digit tokens had to occur in the headline, description, stored body or publication date
+  of a cited document; in M3.9's R1 to R3, 14 of 15 number drops were digits of a broadcaster's name that Claude reads in
+  the request's `outlet` attribute, so no prompt version met §6.13's number drops ≤ 1% (D-M3.9-3) → after: the outlet
+  name of a cited document (for a summary, the document) supports its digits too; §10.10's check 2 reads the same; the
+  gate rules are a new version (§6.5 "Versioning"). **Not wording-only: a requirement's rule changes.** Amended in place
+  (`amended_by` gains Q-106, "; Q-106: …" appended to its `amendment` cell): REQ-C4-08 (already amended, so §0.2's
+  counts are unchanged); none added or withdrawn. Tickets updated by appended `> Amended 2026-12-21` notes: M3.5 (the
+  gate's number check), M3.8 (check 2, the second implementation) and M3.9 (deliverable 7, AC6). The research ledger
+  and design notes are frozen and unedited · approver: the operator, **"Amend: check reads Outlet line
+  (Recommended)"** (GATE DECISIONS 2026-12-21T19:50:20Z) · Q-106 · ADR:
+  `docs/adr/ADR-059-m3-9-number-check-reads-outlet-name-v1-5-q-106.md`.
 
 ## Decomposition decisions
 

@@ -14,7 +14,7 @@ from es.llm import spend
 from es.llm.system_prompt import system_prompt
 
 PRICE = load_prices().claude(load_llm().model)
-S = system_prompt().tokens
+S = system_prompt(1).tokens  # §6.9's check values are stated at prompt version 1's S (929)
 
 
 def reserve(n: int, max_tokens: int) -> int:

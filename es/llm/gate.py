@@ -176,7 +176,10 @@ def _date_numbers(day: date) -> set[str]:
 
 
 def _document_numbers(stored: DocumentBlock) -> set[str]:
-    found = _numbers(stored.headline) | _numbers(stored.body) | _date_numbers(stored.published)
+    """The numbers a unit citing ``stored`` may state: its headline, body, date, description and outlet name, the
+    registry name the request shows in the document's ``outlet`` attribute (§6.5, Q-106)."""
+    found = _numbers(stored.headline) | _numbers(stored.body) | _numbers(stored.outlet)
+    found |= _date_numbers(stored.published)
     return found | (_numbers(stored.description) if stored.description else set())
 
 

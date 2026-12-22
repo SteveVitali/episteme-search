@@ -1,0 +1,218 @@
+{
+ "at": "2026-12-21T22:10:11Z",
+ "banner": "model-labelled, not human-validated",
+ "figures": {
+  "agreement": {
+   "terra-astra": {
+    "citations": {
+     "ac1": 1.0,
+     "kappa": 1.0,
+     "n": 267,
+     "raw": 1.0
+    },
+    "per_label": {
+     "contradicted": {
+      "ac1": 1.0,
+      "kappa": 1.0,
+      "n": 177,
+      "raw": 1.0
+     },
+     "partial": {
+      "ac1": 0.9884423259002906,
+      "kappa": 0.49572649572649574,
+      "n": 177,
+      "raw": 0.9887005649717514
+     },
+     "supported": {
+      "ac1": 0.9825652980480357,
+      "kappa": 0.39175257731958757,
+      "n": 177,
+      "raw": 0.9830508474576272
+     },
+     "unsupported": {
+      "ac1": 0.9943182730117969,
+      "kappa": 0.0,
+      "n": 177,
+      "raw": 0.9943502824858758
+     }
+    },
+    "sentences": {
+     "ac1": 0.9828916633105115,
+     "kappa": 0.3938356164383562,
+     "n": 177,
+     "raw": 0.9830508474576272
+    }
+   },
+   "terra-sol": {
+    "citations": {
+     "ac1": 1.0,
+     "kappa": 1.0,
+     "n": 267,
+     "raw": 1.0
+    },
+    "per_label": {
+     "contradicted": {
+      "ac1": 1.0,
+      "kappa": 1.0,
+      "n": 177,
+      "raw": 1.0
+     },
+     "partial": {
+      "ac1": 0.9645349807981299,
+      "kappa": 0.24251069900142652,
+      "n": 177,
+      "raw": 0.9661016949152542
+     },
+     "supported": {
+      "ac1": 0.9583900055412826,
+      "kappa": 0.2083067092651757,
+      "n": 177,
+      "raw": 0.96045197740113
+     },
+     "unsupported": {
+      "ac1": 0.9943182730117969,
+      "kappa": 0.0,
+      "n": 177,
+      "raw": 0.9943502824858758
+     }
+    },
+    "sentences": {
+     "ac1": 0.9597860013740054,
+     "kappa": 0.21183206106870245,
+     "n": 177,
+     "raw": 0.96045197740113
+    }
+   }
+  },
+  "checks": {
+   "citation_agreement": true,
+   "sensitivity": true,
+   "specificity": true
+  },
+  "citation_agreement": {
+   "half_width": 0.0,
+   "n": 261,
+   "value": 1.0
+  },
+  "natural": 173,
+  "perturbations": 200,
+  "sensitivity": {
+   "half_width": 0.030637434975451183,
+   "n": 200,
+   "value": 0.925
+  },
+  "specificity": {
+   "half_width": 0.009647968403824111,
+   "n": 170,
+   "value": 0.9941176470588236
+  },
+  "thresholds": {
+   "citation_agreement": 0.85,
+   "sensitivity": 0.8,
+   "specificity": 0.9
+  },
+  "unsettled": 0
+ },
+ "fingerprint": {
+  "effort": "low",
+  "model_requested": "gpt-6.1-terra",
+  "model_returned": "gpt-6.1-terra",
+  "prompt_sha256": "cfa0f51beabd13217b137b2cdafa89c644965200ef46ff01ec5887057b783807",
+  "prompt_version": "faith-1",
+  "role": "faithfulness",
+  "verdict": "pass"
+ },
+ "known_limitation": "Known limitation: the judge and both labelers share one vendor (OpenAI), so shared-vendor bias cannot be measured (Q-104).",
+ "natural": {
+  "by_label": {
+   "partial": 3,
+   "supported": 170
+  },
+  "labeler": [
+   "consensus:gpt-6.2-sol@label-sol-1+gpt-6.2-astra@label-astra-1"
+  ],
+  "left_out_unsettled": [
+   [
+    "ga-635b063d12",
+    3
+   ],
+   [
+    "ga-c0c87d80eb",
+    5
+   ],
+   [
+    "ga-c5c5583889",
+    1
+   ],
+   [
+    "gsum-82f49727db",
+    1
+   ]
+  ],
+  "left_out_why": "HUMAN-H7 deferred by the operator (LEDGER GATE DECISIONS 2026-12-21T16:41:58Z): a sentence still unsettled leaves the judge's calibration (§10.10)",
+  "sentences": 173
+ },
+ "passes": true,
+ "perturbations": {
+  "by_kind": {
+   "citation": 52,
+   "name": 52,
+   "negation": 52,
+   "number": 44
+  },
+  "first_40": "the labelers' competence check of pass 1",
+  "n": 200,
+  "seed": 20261216
+ },
+ "sessions": [
+  {
+   "effort": "low",
+   "returned": [
+    "gpt-6.1-terra"
+   ],
+   "run_id": "m3.9-p2-calibrate-faithfulness-172420",
+   "what": "calibrate the judge: answers"
+  },
+  {
+   "effort": "low",
+   "returned": [
+    "gpt-6.1-terra"
+   ],
+   "run_id": "m3.9-p2-calibrate-faithfulness-172624",
+   "what": "calibrate the judge: summaries"
+  },
+  {
+   "effort": "low",
+   "returned": [
+    "gpt-6.1-terra"
+   ],
+   "run_id": "m3.9-p2-calibrate-faithfulness-172726",
+   "what": "calibrate the judge: perturbed"
+  },
+  {
+   "effort": "low",
+   "returned": [
+    "gpt-6.1-terra"
+   ],
+   "run_id": "m3.9-p2-calibrate-faithfulness-172936",
+   "what": "calibrate the judge: answers"
+  },
+  {
+   "effort": "low",
+   "returned": [
+    "gpt-6.1-terra"
+   ],
+   "run_id": "m3.9-p2-calibrate-faithfulness-173340",
+   "what": "calibrate the judge: summaries"
+  },
+  {
+   "effort": "low",
+   "returned": [
+    "gpt-6.1-terra"
+   ],
+   "run_id": "m3.9-p2-calibrate-faithfulness-195245",
+   "what": "calibrate the judge: perturbed"
+  }
+ ],
+ "what": "The faithfulness judge's calibration (§10.10 'The judge'; REQ-D3-11), before any Ask gate figure"
+}

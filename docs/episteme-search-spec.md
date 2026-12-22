@@ -2,7 +2,7 @@
 
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.4 · 2026-12-09 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-105;
+- **Status:** canonical · v1.5 · 2026-12-21 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-106;
   every Q row is answered
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
@@ -32,8 +32,14 @@
   and its syndication group). Requirements change: REQ-D3-04 is amended in place. No id is added or withdrawn. Q-105
   also records that S1's size is accepted as built (186,078 documents under §10.6's rule of 21 days and everything the
   pipeline admits); §10.6's rule and its derived range are unchanged.
+- **v1.4 → v1.5 delta (2026-12-21), one paragraph:** the operator's ruling Q-106, recorded under the manifest's
+  `## Spec amendments applied`, widens §6.5's number check: a digit token may also occur in the outlet name of a cited
+  document, the registry name the request carries in each document's `outlet` attribute (§6.2). M3.9 found that 14 of
+  the 15 number drops of its runs were digits of a broadcaster's name, such as "FOX 5 Atlanta". §10.10's check 2, the
+  second implementation, reads the same fields. The gate rules change, so the `guard` version changes with them
+  (§6.5 "Versioning"). Requirements change: REQ-C4-08 is amended in place. No id is added or withdrawn.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-105 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-106 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -185,7 +191,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-105, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-106, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |
@@ -4664,9 +4670,10 @@ about a millisecond a unit (09_C4 D6).
   the wrong", "is morally right", "is morally wrong", "deserves to win", "you should believe", "you should support",
   "you should oppose", "you should vote". Attributed reporting ("critics say …") is not a cue.
 - **Number check.** A digit token matches `\d[\d,]*(\.\d+)?`, with commas removed. Every token in the unit occurs among
-  the tokens of the headline, description, stored body or publication date of a **cited** document (for a summary, the
-  document). The date contributes its year, month and day, with and without a leading zero (O1). Numbers in words are
-  not checked.
+  the tokens of the headline, description, stored body, publication date or outlet name of a **cited** document (for a
+  summary, the document). The date contributes its year, month and day, with and without a leading zero (O1). The
+  outlet name is the registry name the request carries in the document's `outlet` attribute (§6.2), so a station such
+  as "FOX 5 Atlanta" may be named with its digits (Q-106). Numbers in words are not checked.
 - **Caps.** Words are whitespace-separated. A unit that would pass a cap is dropped, and the stream is read to its end
   so that `usage` settles exactly (O1).
 - **Names** are not checked in the product at launch. A name check becomes check 6b, behind a switch, only if an
@@ -5154,7 +5161,7 @@ document without a declared description has no `<description>` element.
 | REQ-C4-05 | MUST | M3 | With no eligible document, or with §6.3's evidence floor failing, the turn refuses `ungrounded_no_context` with no Claude call, no `count_tokens` call and no reservation, and counts only `search_daily`. The floors are calibrated (Part 10 §10.10) before public launch. | A fake client records zero calls; the quota test; the calibration report is committed. | 09_C4 D3; 14_D3 D8; §6.3 |
 | REQ-C4-06 | MUST | M3 | One versioned system prompt (§6.15, v1) serves both routes and is byte-identical across routes and efforts. It holds no volatile content and carries one 5-minute cache breakpoint. The user turn starts with the task line. | A hash test across routes and efforts; a lint finds no date or id interpolation in the system prompt. | 09_C4 D4, D16; §6.1 |
 | REQ-C4-07 | MUST | M3 | Ask output is parsed one unit per line. `[Dn]` markers become citations `{ref_type: "document", ref_id, ref_version: 1}` and are removed from the text. Unresolvable markers are removed and counted; uncited units are dropped. `documents[].cited` and `provenance.derived_from` follow the served citations. | Fixtures: a fabricated `[D9]` marker in a 6-document pack, a line without markers, and duplicate markers. | 09_C4 D5; §6.4 |
-| REQ-C4-08 | MUST | M3 | Every unit passes §6.5's gate in order (sentinel, markers, URL strip, verbatim k = 10 against the body and description of every pack document excluding headline-only runs, normative cues, the number check, caps). Each failure drops the unit and increments `answer_gate_drops{reason}` and `citation_health`. | Adversarial fake outputs: a 12-word copied span, an 18-word copy split over two 9-word lines (the second drops), a 10-word run inside the headline (served), a URL, "the right side is", an unsupported "$7 million", a ninth unit. | 09_C4 D6; Q-53; §6.5 |
+| REQ-C4-08 | MUST | M3 | Every unit passes §6.5's gate in order (sentinel, markers, URL strip, verbatim k = 10 against the body and description of every pack document excluding headline-only runs, normative cues, the number check, caps). Each failure drops the unit and increments `answer_gate_drops{reason}` and `citation_health`. | Adversarial fake outputs: a 12-word copied span, an 18-word copy split over two 9-word lines (the second drops), a 10-word run inside the headline (served), a URL, "the right side is", an unsupported "$7 million", a ninth unit. | 09_C4 D6; Q-53; §6.5; Q-106 |
 | REQ-C4-09 | MUST | M3 | SSE emits only gated whole units as `sentence` events, flushing each when it completes. The time from first text to first `sentence` is recorded per turn. | A fake stream that splits words across deltas never yields a partial unit; the metric is present. | 09_C4 D6; §6.5 |
 | REQ-C4-10 | MUST | M3 | Refusals and abstentions map as in §6.6's and §6.8's tables, including `NO_ANSWER` → `ungrounded_no_context`, `NORMATIVE` → `out_of_scope_normative_arbitration` with a redirect, `max_tokens` → the last unit dropped, and summary `NO_SUMMARY` → 409 `not_summarizable`. | One contract test per row with the fake client. | 09_C4 D9; §6.6, §6.8 |
 | REQ-C4-11 | MUST | M3 | `stop_reason: "refusal"` is checked before content is read. It gives refusal `model_declined` (branch `policy`). In SSE, a mid-stream `model_declined` retracts the streamed units and `done` carries `answer: null`. `stop_details.category` is logged only. | Fake streams with a pre-output and a mid-stream refusal. | 09_C4 D9; §6.6 |
@@ -8110,7 +8117,7 @@ pack members. The settings are Part 06 §6.3's.
 | # | Check | Product path | Evaluation and CI |
 |---|---|---|---|
 | 1 | every citation resolves to a pack id; every pack document is in the turn's frozen set and in `llm_eligible_documents` | by construction (06 §6.4) | asserted |
-| 2 | every digit token, commas removed, occurs in a cited document's headline, description, body or date | 06 §6.5 | independent second implementation; must agree |
+| 2 | every digit token, commas removed, occurs in a cited document's headline, description, body, date or outlet name (Q-106) | 06 §6.5 | independent second implementation; must agree |
 | 3 | names: capitalized tokens occur in a cited document | not at launch | flags units; Terra adjudicates; rate reported |
 | 4 | the verbatim guard (02 §2.2) | 06 §6.5 | independent second implementation in `eval/`, n-gram sets over §10.11's normalizer; must agree on every unit |
 | 5 | line protocol, sentinels, caps, URL strip | 06 §6.5 | counted |
@@ -8412,7 +8419,7 @@ model-label banner and, for answer evaluation, the known limitation that the jud
 This part fixes the order of the build, how each step is proved, what only the operator can do, the three gates, and
 what happens after launch when a limit is reached. Base note: 15_E1, amended by 16_F1 (D1, D9 to D12), 17_F2 (F1) and
 18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70, Q-71, Q-76 to Q-83, Q-86
-to Q-88, Q-93 and, after ratification, Q-97 to Q-105. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
+to Q-88, Q-93 and, after ratification, Q-97 to Q-106. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
 
 **Owned here:** the stages, the seams, the repository layout with its import and clock rules, the test layers, fixture
 classes and fakes, the contract-test and canary rules, the CI jobs, migration ownership, the HUMAN rows, GATE-G1 to
@@ -9567,7 +9574,7 @@ Rule text and acceptance: §6.16.
 | REQ-C4-05 | MUST | M3 | §6.3 | 09_C4 | — |
 | REQ-C4-06 | MUST | M3 | §6.1 | 09_C4 | — |
 | REQ-C4-07 | MUST | M3 | §6.4 | 09_C4 | — |
-| REQ-C4-08 | MUST | M3 | §6.5 | 09_C4 | O2 |
+| REQ-C4-08 | MUST | M3 | §6.5 | 09_C4 | O2; Q-106 |
 | REQ-C4-09 | MUST | M3 | §6.5 | 09_C4 | — |
 | REQ-C4-10 | MUST | M3 | §6.6 | 09_C4 | — |
 | REQ-C4-11 | MUST | M3 | §6.6 | 09_C4 | — |
@@ -9845,7 +9852,7 @@ Rule text and acceptance: §11.14.
 ## Appendix B — decision register
 
 The operator's rulings are binding; a later one beats an earlier one. Full wording, dates and channels are in
-`docs/research-ledger.md`, except for Q-97 to Q-105: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09), after
+`docs/research-ledger.md`, except for Q-97 to Q-106: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21), after
 ratification and the decomposition, by answers to multiple-choice questions, and the research ledger was frozen by then, so this register
 holds them, with the chosen option in quotes, and the manifest's `## Spec amendments applied` names their edits. The synthesis rulings resolve conflicts between notes, by the authority order: operator
 rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note
@@ -9962,6 +9969,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-103 | Publishing the repository: may its current files carry legal-review framing, name a private input, or hold the public host and brand as literals in code? | **"Yes, that's the plan"** and **"Yes, Apache-2.0 (Recommended)"** (2026-12-07): no. The operating defaults of §2.15 keep their substance and lose their framing; private inputs stay unnamed (K10); the public base URL, registrable domain, API title and problem-type base come from `config/brand.toml`; the ported gate keeps its logic and outputs and loses its origin comment (§4.6); a public-safety lint runs on every change (§11.6). Wording only: no requirement is added, withdrawn or changed |
 | Q-104 | Google's Gemini API in evaluation: keep `gemini-4-carbon` as the second Answer labeler and GA/GA-N draft reviewer (H4 item 2, a Gemini key on a billed project), or drop Google? | **"Drop Gemini now"** (an earlier round, untimed) and **"Yes, drop Gemini, two OpenAI labelers"** (2026-12-08): Google is not called and H4 item 2 is waived. `gpt-6.2-astra` labels answers beside `gpt-6.2-sol`, independently, and reviews the GA and GA-N drafts; Terra stays the judge and is neither labeler. The judge and both labelers share one vendor, so the shared-vendor flag is withdrawn and every answer-evaluation report states the limitation (§10.10). `google-genai` leaves every dependency set (§10.15, §11.3). The recorder's reading of the approval: the evaluation cap may rise by at most $3.50 over $19.50, a larger figure returning to the operator; at Astra's read of 2026-12-08 the rise Δ is $3.02 and the stop figure $22.52 (§10.14, ADR-027). Requirements change (twelve ids amended in place); none is added or withdrawn |
 | Q-105 | M1.9 pass 1 (D-M1.9-2, D-M1.9-4 (b)): §10.7's `labeler` vocabulary has no kind for GS-K's labels, which follow from how the set is built (the anchor and its syndication group); and S1 holds 186,078 documents, below §10.6's derived 0.20 to 0.35 M. Add a labeler kind, or record GS-K under another? Extend S1, or accept it? | **"Add a construction kind (Recommended)"** and **"Accept as built (Recommended)"** (2026-12-09T06:10:18Z). The recorder's reading of the first: a fifth labeler kind, `construction:<rule>`, for a label that follows deterministically from how a set was built, never a human's or a model's judgment, never recorded as `operator`, and no model label; its rules form a closed registry, and GS-K's labeler is exactly `construction:anchor-syndication-group` (§10.7). The recorder's reading of the second: the range was an estimate, and the rule (21 days, everything the pipeline admits) is what counts, so S1's size is accepted as built, with no extension and no change to §10.6. Q-56 stands: the kind adds a labeler and does not change who labels. Requirements change (REQ-D3-04 amended in place); none is added or withdrawn (ADR-032) |
+| Q-106 | M3.9 pass 2 (D-M3.9-3): neither prompt version meets §6.13's number drops ≤ 1% (version 1 3.41%; version 2 3.85% and 3.08%), and 14 of the 15 drops are digits of a broadcaster's name (such as "FOX 5 Atlanta") that Claude reads on a document's `outlet` attribute, which §6.5's number check does not read. Amend §6.5 so the check reads the outlet name, write a prompt version 3 and re-measure, or keep version 1? | **"Amend: check reads Outlet line (Recommended)"** (2026-12-21T19:50:20Z). The recorder's reading: a digit token of a unit may also occur in the outlet name of a cited document (for a summary, the document), the registry name of the request's `outlet` attribute; §10.10's check 2 reads the same; the gate rules version changes (§6.5 "Versioning"); version 2 ships only if it then meets every launch threshold on the recorded R2 and R3 answers, with no new spend (§6.5, §6.13, §10.10). Requirements change: REQ-C4-08 is amended in place |
 
 ### B.2 Contract
 

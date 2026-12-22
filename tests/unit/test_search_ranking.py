@@ -262,7 +262,7 @@ def test_score_never_increases_with_rank_and_lies_in_0_1(
 def test_the_shipped_fusion_rerank_and_recency_settings_are_the_launch_values() -> None:
     shipped = load_search_settings()
     assert shipped.fusion == FusionSettings((1, 1))
-    assert shipped.rerank == RerankSettings(True, 50)
+    assert shipped.rerank == RerankSettings(False, 50)  # M3.9: the rerank gate failed its worst-slice rule (ADR-058)
     # M1.9's recency grid (§10.9) adopted the 14-day half-life at the assumed floor; the floor and the rest stand
     assert shipped.recency == RecencySettings(0.75, 336)
 

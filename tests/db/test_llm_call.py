@@ -175,7 +175,7 @@ def test_only_eligible_documents_are_read_and_sent(db: Database) -> None:
     assert (row["document_ids"], row["document_ai_input"]) == ([ids[0]], "{allow}")
 
 
-@pytest.mark.parametrize("size", [0, system_prompt().tokens - 1, 4_030])
+@pytest.mark.parametrize("size", [0, system_prompt(1).tokens - 1, 4_030])  # `fitted()` is at prompt version 1
 def test_a_size_that_is_not_the_requests_is_refused(db: Database, size: int) -> None:
     """A request is never sent under-reserved (below the system prompt alone) or over its cap (S + 3,100)."""
     fake = FakeClaude()
@@ -208,7 +208,7 @@ def test_the_recorded_streams_settle_at_the_specs_amounts(
     route: Any = "summary" if name.endswith("summary") else "ask"
     question = None if route == "summary" else "When?"
     documents = [block(1)] if route == "summary" else [block(1), block(2)]
-    built = build(route, SETTINGS, documents, question=question)
+    built = build(route, SETTINGS, documents, question=question, prompt_version=1)  # recorded at version 1
     request = FittedRequest(built, min(tokens + 929, input_cap(built)))  # two of the four were measured before the cap
     fake = FakeClaude(replies=[recorded(name)])
 

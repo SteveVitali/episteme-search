@@ -1,0 +1,133 @@
+{
+ "m3.9-p1-r1": {
+  "asks": 55,
+  "declined": 0,
+  "drops": {
+   "cap": 0,
+   "normative": 0,
+   "number": 0,
+   "uncited": 0,
+   "unresolvable": 0,
+   "verbatim": 2
+  },
+  "gate_rules_version": "2",
+  "holds": {
+   "line_protocol": true,
+   "max_tokens_stops": true,
+   "number_drops": true,
+   "verbatim_drops": true
+  },
+  "links_removed": 0,
+  "measures": {
+   "line_protocol": 1.0,
+   "max_tokens_stops": 0.0,
+   "number_drops": 0.0,
+   "verbatim_drops": 0.011363636363636364
+  },
+  "missing_replies": [],
+  "number_drops_by_cause": {
+   "items": [],
+   "other": 0,
+   "outlet_name": 0
+  },
+  "number_drops_without_outlet_names": 0.0,
+  "prompt_version": 1,
+  "replies": 55,
+  "thresholds": {
+   "line_protocol": 0.99,
+   "max_tokens_stops": 0.01,
+   "number_drops": 0.01,
+   "verbatim_drops": 0.02
+  },
+  "units": 176
+ },
+ "m3.9-p2-r2": {
+  "asks": 30,
+  "declined": 0,
+  "drops": {
+   "cap": 0,
+   "normative": 0,
+   "number": 1,
+   "uncited": 0,
+   "unresolvable": 0,
+   "verbatim": 0
+  },
+  "gate_rules_version": "2",
+  "holds": {
+   "line_protocol": true,
+   "max_tokens_stops": true,
+   "number_drops": true,
+   "verbatim_drops": true
+  },
+  "links_removed": 0,
+  "measures": {
+   "line_protocol": 1.0,
+   "max_tokens_stops": 0.0,
+   "number_drops": 0.007692307692307693,
+   "verbatim_drops": 0.0
+  },
+  "missing_replies": [],
+  "number_drops_by_cause": {
+   "items": [
+    {
+     "item_id": "ga-f0aa7e637d",
+     "outlet_name": false
+    }
+   ],
+   "other": 1,
+   "outlet_name": 0
+  },
+  "number_drops_without_outlet_names": 0.007692307692307693,
+  "prompt_version": 2,
+  "replies": 30,
+  "thresholds": {
+   "line_protocol": 0.99,
+   "max_tokens_stops": 0.01,
+   "number_drops": 0.01,
+   "verbatim_drops": 0.02
+  },
+  "units": 130
+ },
+ "m3.9-p2-r3": {
+  "asks": 30,
+  "declined": 0,
+  "drops": {
+   "cap": 0,
+   "normative": 0,
+   "number": 0,
+   "uncited": 0,
+   "unresolvable": 0,
+   "verbatim": 2
+  },
+  "gate_rules_version": "2",
+  "holds": {
+   "line_protocol": true,
+   "max_tokens_stops": true,
+   "number_drops": true,
+   "verbatim_drops": true
+  },
+  "links_removed": 0,
+  "measures": {
+   "line_protocol": 1.0,
+   "max_tokens_stops": 0.0,
+   "number_drops": 0.0,
+   "verbatim_drops": 0.015384615384615385
+  },
+  "missing_replies": [],
+  "number_drops_by_cause": {
+   "items": [],
+   "other": 0,
+   "outlet_name": 0
+  },
+  "number_drops_without_outlet_names": 0.0,
+  "prompt_version": 2,
+  "replies": 30,
+  "thresholds": {
+   "line_protocol": 0.99,
+   "max_tokens_stops": 0.01,
+   "number_drops": 0.01,
+   "verbatim_drops": 0.02
+  },
+  "units": 130
+ }
+}

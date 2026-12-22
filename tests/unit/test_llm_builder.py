@@ -44,7 +44,9 @@ def ask(documents: Sequence[DocumentBlock], question: str = "When does the ferry
 
 
 def test_the_system_prompt_is_the_specs_text_byte_for_byte() -> None:
-    prompt = system_prompt.system_prompt()
+    """§6.15 states version 1, the normative baseline; version 2 ships since M3.9 (ADR-059)."""
+    assert system_prompt.PROMPT_VERSION == 2 and system_prompt.system_prompt() == system_prompt.system_prompt(2)
+    prompt = system_prompt.system_prompt(1)
     stated = SPEC.split("```text\n", 1)[1].split("\n```", 1)[0]
     data = prompt.text.encode()
     assert prompt.text == stated and len(data) == 3_116
@@ -52,11 +54,34 @@ def test_the_system_prompt_is_the_specs_text_byte_for_byte() -> None:
     assert (prompt.version, prompt.tokens) == (1, 929)
 
 
+def test_version_two_is_version_one_with_section_6_13s_two_additions() -> None:
+    one, two = system_prompt.system_prompt(1), system_prompt.system_prompt(2)
+    added = (
+        " Do not write sentences about what the documents do not cover.",
+        " When restating a list of facts, change the order and wording rather than following the article's sentence.",
+    )
+    rest = two.text
+    for sentence in added:
+        assert rest.count(sentence) == 1
+        rest = rest.replace(sentence, "")
+    assert rest == one.text and two.text.isascii() and not two.text.endswith("\n")
+    assert two.tokens > one.tokens and system_prompt.PROMPT_VERSION in (1, 2)
+
+
+def test_a_request_records_the_version_it_was_built_at() -> None:
+    made = build("ask", SETTINGS, [block(1)], question="q", prompt_version=2)
+    assert (
+        made.prompt.version == 2 and made.message_params()["system"][0]["text"] == system_prompt.system_prompt(2).text
+    )
+
+
 def test_an_edited_prompt_file_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    (tmp_path / "system_v1.txt").write_text(system_prompt.system_prompt().text + "\n")
+    for version in (1, 2):
+        (tmp_path / f"system_v{version}.txt").write_text(system_prompt.system_prompt(version).text + "\n")
     monkeypatch.setattr(system_prompt, "PROMPTS_DIR", tmp_path)
-    with pytest.raises(RuntimeError, match="a change is a new version"):
-        system_prompt.system_prompt.__wrapped__()
+    for version in (1, 2):
+        with pytest.raises(RuntimeError, match="a change is a new version"):
+            system_prompt.system_prompt.__wrapped__(version)
 
 
 def test_the_system_block_is_identical_across_routes_efforts_and_documents() -> None:

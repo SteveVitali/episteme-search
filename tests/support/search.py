@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from typing import Any
 
 import psycopg
@@ -18,7 +19,7 @@ from psycopg.conninfo import make_conninfo
 
 from es.api.services import ApiServices
 from es.clock import SYSTEM_CLOCK, Clock
-from es.config.search import SearchSettings
+from es.config.search import SearchSettings, load_search_settings
 from es.search.budget import SpendLedger
 from es.search.frozen import set_lifetime
 from es.search.pipeline import SearchPipeline
@@ -78,8 +79,11 @@ def search_services(
     connections = DsnConnections(as_api(dsn))
     embed_fake, rerank_fake = embed or FakeVoyage(), rerank or FakeVoyage()
     ledger = SpendLedger() if spend else None
-    kwargs: dict[str, Any] = {} if settings is None else {"settings": settings}
-    rerank_kwargs: dict[str, Any] = {} if settings is None else {"settings": settings.rerank}
+    if settings is None:  # the shipped settings with rerank on: the path these tests exercise (ADR-058)
+        shipped = load_search_settings()
+        settings = replace(shipped, rerank=replace(shipped.rerank, rerank_enabled=True))
+    kwargs: dict[str, Any] = {"settings": settings}
+    rerank_kwargs: dict[str, Any] = {"settings": settings.rerank}
     pipeline = SearchPipeline(
         connections,
         QueryEmbedder(lambda: embed_fake, clock=clock),

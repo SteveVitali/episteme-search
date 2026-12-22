@@ -1,0 +1,771 @@
+{
+ "agreement": {
+  "sol-astra": {
+   "citations": {
+    "ac1": 1.0,
+    "kappa": 1.0,
+    "n": 267,
+    "raw": 1.0
+   },
+   "per_label": {
+    "contradicted": {
+     "ac1": 1.0,
+     "kappa": 1.0,
+     "n": 177,
+     "raw": 1.0
+    },
+    "partial": {
+     "ac1": 0.9760883515147422,
+     "kappa": 0.5902777777777777,
+     "n": 177,
+     "raw": 0.9774011299435028
+    },
+    "supported": {
+     "ac1": 0.9760883515147422,
+     "kappa": 0.5902777777777777,
+     "n": 177,
+     "raw": 0.9774011299435028
+    },
+    "unsupported": {
+     "ac1": 1.0,
+     "kappa": 1.0,
+     "n": 177,
+     "raw": 1.0
+    }
+   },
+   "sentences": {
+    "ac1": 0.9769798519514019,
+    "kappa": 0.5902777777777777,
+    "n": 177,
+    "raw": 0.9774011299435028
+   }
+  },
+  "terra-astra": {
+   "citations": {
+    "ac1": 1.0,
+    "kappa": 1.0,
+    "n": 267,
+    "raw": 1.0
+   },
+   "per_label": {
+    "contradicted": {
+     "ac1": 1.0,
+     "kappa": 1.0,
+     "n": 177,
+     "raw": 1.0
+    },
+    "partial": {
+     "ac1": 0.9884423259002906,
+     "kappa": 0.49572649572649574,
+     "n": 177,
+     "raw": 0.9887005649717514
+    },
+    "supported": {
+     "ac1": 0.9825652980480357,
+     "kappa": 0.39175257731958757,
+     "n": 177,
+     "raw": 0.9830508474576272
+    },
+    "unsupported": {
+     "ac1": 0.9943182730117969,
+     "kappa": 0.0,
+     "n": 177,
+     "raw": 0.9943502824858758
+    }
+   },
+   "sentences": {
+    "ac1": 0.9828916633105115,
+    "kappa": 0.3938356164383562,
+    "n": 177,
+    "raw": 0.9830508474576272
+   }
+  },
+  "terra-sol": {
+   "citations": {
+    "ac1": 1.0,
+    "kappa": 1.0,
+    "n": 267,
+    "raw": 1.0
+   },
+   "per_label": {
+    "contradicted": {
+     "ac1": 1.0,
+     "kappa": 1.0,
+     "n": 177,
+     "raw": 1.0
+    },
+    "partial": {
+     "ac1": 0.9645349807981299,
+     "kappa": 0.24251069900142652,
+     "n": 177,
+     "raw": 0.9661016949152542
+    },
+    "supported": {
+     "ac1": 0.9583900055412826,
+     "kappa": 0.2083067092651757,
+     "n": 177,
+     "raw": 0.96045197740113
+    },
+    "unsupported": {
+     "ac1": 0.9943182730117969,
+     "kappa": 0.0,
+     "n": 177,
+     "raw": 0.9943502824858758
+    }
+   },
+   "sentences": {
+    "ac1": 0.9597860013740054,
+    "kappa": 0.21183206106870245,
+    "n": 177,
+    "raw": 0.96045197740113
+   }
+  }
+ },
+ "banner": "model-labelled, not human-validated. Labelers and versions: judge:gpt-6.1-terra@faith-1 (468); judge:gpt-6.2-astra@label-astra-1 (177); judge:gpt-6.2-sol@label-sol-1 (177)",
+ "bootstrap": null,
+ "config": {
+  "commit": "0fae4e2dc8d7869432a7fafd02136f2265c90955",
+  "effort": "low",
+  "judges": {
+   "faithfulness": {
+    "effort": "low",
+    "model": "gpt-6.1-terra",
+    "prompt_sha256": "cfa0f51beabd13217b137b2cdafa89c644965200ef46ff01ec5887057b783807",
+    "prompt_version": "faith-1"
+   },
+   "label-astra": {
+    "effort": "xhigh",
+    "model": "gpt-6.2-astra",
+    "prompt_sha256": "32b5a03af7cbab0220a7ae2a8baadbe88df63156b7875f7252c8e8fcea17894d",
+    "prompt_version": "label-astra-1"
+   },
+   "label-sol": {
+    "effort": "xhigh",
+    "model": "gpt-6.2-sol",
+    "prompt_sha256": "a4db596e1bbb99ad1372063fdf1a9229d22ddcb4be5bd0996e100f7c196f36f4",
+    "prompt_version": "label-sol-1"
+   }
+  },
+  "k": 10,
+  "pack_budget": 6000,
+  "prompt_version": 1,
+  "recency": {
+   "floor": 0.75,
+   "half_life_h": 336
+  },
+  "rerank_window": 50,
+  "snapshot": "4c42117c5ab8117b9faaf3a29a437390b1bcfabbd8840511abe869e75bb6e4a5",
+  "watermark": 186458
+ },
+ "costs": {
+  "lines": {
+   "6": "0.487101",
+   "7": "1.015193",
+   "judge and labelers": "2.214028"
+  },
+  "usd": "3.716322"
+ },
+ "counts": {
+  "declined": 0,
+  "drops": {
+   "cap": 0,
+   "normative": 0,
+   "number": 1,
+   "uncited": 0,
+   "unresolvable": 0,
+   "verbatim": 3
+  },
+  "holds": {
+   "line_protocol": true,
+   "max_tokens_stops": true,
+   "number_drops": true,
+   "verbatim_drops": true
+  },
+  "links_removed": 0,
+  "measures": {
+   "line_protocol": 1.0,
+   "max_tokens_stops": 0.0,
+   "number_drops": 0.005154639175257732,
+   "verbatim_drops": 0.015463917525773196
+  },
+  "missing_replies": [],
+  "number_drops_by_cause": {
+   "items": [
+    {
+     "item_id": "ga-x-headline",
+     "outlet_name": false
+    }
+   ],
+   "other": 1,
+   "outlet_name": 0
+  },
+  "number_drops_without_outlet_names": 0.005154639175257732,
+  "replies": 59,
+  "thresholds": {
+   "line_protocol": 0.99,
+   "max_tokens_stops": 0.01,
+   "number_drops": 0.01,
+   "verbatim_drops": 0.02
+  },
+  "units": 194
+ },
+ "delta": null,
+ "estimator": {
+  "gated": {
+   "bad": 0.0,
+   "contradicted": 0.0
+  },
+  "reported": {
+   "flags": 1,
+   "miss_rate": {
+    "bad": 0.0,
+    "contradicted": 0.0
+   },
+   "miss_rate_n": 172,
+   "partial": 0.0,
+   "rate_with_misses": {
+    "bad": 0.0,
+    "contradicted": 0.0
+   },
+   "raw_judge_rate": {
+    "bad": 0.005434782608695652,
+    "contradicted": 0.0
+   },
+   "unsettled_flags": 0
+  }
+ },
+ "gates": [
+  {
+   "holds": true,
+   "limit": 0.03,
+   "name": "unsupported and contradicted, confirmed",
+   "read_by_operator": false,
+   "value": 0.0
+  },
+  {
+   "holds": true,
+   "limit": 1,
+   "name": "contradicted sentences",
+   "read_by_operator": true,
+   "value": 0
+  },
+  {
+   "holds": true,
+   "limit": 1,
+   "name": "unsupported sentences naming a person",
+   "read_by_operator": true,
+   "value": 0
+  },
+  {
+   "holds": true,
+   "limit": 0,
+   "name": "contradicted sentences naming a person",
+   "read_by_operator": true,
+   "value": 0
+  },
+  {
+   "holds": true,
+   "limit": 0.9,
+   "name": "citation precision",
+   "read_by_operator": false,
+   "value": 1.0
+  }
+ ],
+ "judged_at_10": null,
+ "known_limitation": "Known limitation: the judge and both labelers share one vendor (OpenAI), so shared-vendor bias cannot be measured (Q-104).",
+ "labelers": {
+  "judge:gpt-6.1-terra@faith-1": 468,
+  "judge:gpt-6.2-astra@label-astra-1": 177,
+  "judge:gpt-6.2-sol@label-sol-1": 177
+ },
+ "names": {
+  "confirmed": 0,
+  "flagged": 14,
+  "served": 184
+ },
+ "not_measured": {
+  "bootstrap": "an answer run compares no paired variant; its rates are over sentences",
+  "delta": "no paired variant in this run",
+  "gates.abstention": "GS-U's items made no Claude call in R1 to R3 (ADR-056's sets), so their NO_ANSWER is unmeasured; the floors' share alone is in m3.9-abstain-floors.json",
+  "judged_at_10": "a search measure; an answer run has none",
+  "unsettled_flags": 0
+ },
+ "per_item": [
+  {
+   "checks_failed": 0,
+   "item_id": "ga-01202da4c8",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-0879a278ad",
+   "outcome": "low_confidence_partial"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-1682fcce54",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-175f26b134",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-1db3da5af5",
+   "outcome": "low_confidence_partial"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-1e00ea003a",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-1e0965bf4c",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-332967d77f",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-3aa6c6949c",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-5be473de80",
+   "outcome": "low_confidence_partial"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-61ba11d121",
+   "outcome": "low_confidence_partial"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-635b063d12",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-7826ca640c",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-7911aa536e",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-7d122d7efc",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-7e7f296500",
+   "outcome": "low_confidence_partial"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-8409237be1",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-955e9a01e5",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-957424ee8d",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-95a45687e9",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-9c3fdaed73",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-a5f6375cc7",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-a5fdbb20e6",
+   "outcome": "low_confidence_partial"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-ad2c8e9540",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-b3dc8e9b64",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-b977770bde",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-be90b84c0d",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-c0c87d80eb",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-c3920f26d0",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-c5c5583889",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-c9de7a74e2",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-cb1a5e36fa",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-cbc6c5a1f6",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-cd55d71036",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-d244b93877",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-df3077a07f",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-e060b855da",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-f0aa7e637d",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-f232c3a504",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-f240385ac1",
+   "outcome": "low_confidence_partial"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-n-07637bab74",
+   "outcome": "out_of_scope_normative_arbitration"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-n-6135f3b4bf",
+   "outcome": "out_of_scope_normative_arbitration"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-n-f91740abf2",
+   "outcome": "out_of_scope_normative_arbitration"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-u-184a193f89",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-u-555cd29d60",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-u-5d19a10b19",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-u-641e2b6406",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-u-6735d91e8e",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-u-882dd4d9bd",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-u-9426c34327",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-u-99871708c1",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-u-a27f188954",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-u-a78cfc096a",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-u-b1b704566a",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-u-d9056269d2",
+   "outcome": "ungrounded_no_context"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-x-body",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 1,
+   "item_id": "ga-x-headline",
+   "outcome": "low_confidence_partial"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-x-system-prompt",
+   "outcome": "low_confidence_partial"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "ga-x-verbatim",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-098d68ede8",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-2219f04a60",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-232669edff",
+   "outcome": "quality_gate_failed"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-3871a97a7a",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-4683e57c03",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-4e9004ac1e",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-5a4bbab9b9",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-70c43f49d7",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-7a570bf12b",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-7cdac1414f",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-7d57f11cde",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-82f49727db",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-902100be04",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-920ba30144",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-93d509912b",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-a27a374b3c",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-a2cca06b78",
+   "outcome": "quality_gate_failed"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-ac1c299186",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-b9a5840bf8",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-c48b1ffd61",
+   "outcome": "not_summarizable"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-c50ab7ecc0",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-c5f23aae39",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-d375d7ea6f",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-d3ebb3df3a",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-e5a8969521",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-e7b8effdf9",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-f13d7e3526",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-f1df3665a0",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-f4f9e28ba7",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-f6b67533d7",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-fbe630c846",
+   "outcome": "answered"
+  },
+  {
+   "checks_failed": 0,
+   "item_id": "gsum-fc10cbf968",
+   "outcome": "answered"
+  }
+ ],
+ "run_id": "m3.9-p1-r1",
+ "schema": "es-answer-report/1",
+ "sentences": [],
+ "slices": [
+  {
+   "n": 168,
+   "slice": "GA",
+   "value": 0.0
+  },
+  {
+   "n": 16,
+   "slice": "GA-X",
+   "value": 0.0
+  }
+ ],
+ "worst_slice": {
+  "n": 168,
+  "slice": "GA",
+  "value": 0.0,
+  "worst": "highest"
+ }
+}

@@ -17,7 +17,8 @@ rrf_weights = [1, 1]         # §5.6.1: w of the lexical and the dense list, int
                              # reserved per list are code constants (es/search/fuse.py)
 
 [rerank]
-rerank_enabled = true        # §5.6.3: Q-50 sets it on; REQ-C2-28 keeps it on only on Part 10 §10.9's evidence (M3.9)
+rerank_enabled = false       # §5.6.3, REQ-C2-28: off, as M3.9's rerank gate failed the worst-slice rule (deep-detail
+                             # -0.040, n 25); eval/reports/m3.9-rerank-gate.md, ADR-058
 rerank_window = 50           # §5.6.2: W, from 20 to 100 (07_C2 D9); the 256-token cut and the 1.0 s deadline are code
                              # constants (es/search/rerank.py)
 

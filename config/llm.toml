@@ -9,10 +9,11 @@ claude_slots = 6               # §6.7: Claude streams open at once on the VM, a
 [ask]
 effort = "low"                 # 09_C4 D7; Part 10 §10.10 holds the comparison that could change it
 max_tokens = 3000              # thinking plus text
-# §6.3's evidence floors: 0 disables one. M3.9 sets them from Part 10 §10.10's calibration (Q-80).
-min_rerank_score = 0.0         # abstain when every reranked candidate scores below it
-min_dense_cosine = 0.0         # without rerank: abstain when no word matched and the top cosine is below it
-min_pack_score = 0.0           # trim reranked members from the pack's tail below it, never D1
+# §6.3's evidence floors: 0 disables one. M3.9 set them from Part 10 §10.10's calibration (Q-80), with no Claude call:
+# eval/reports/m3.9-abstain-floors.json (GA dev's lowest values, rounded down; the trim the 2nd percentile).
+min_rerank_score = 0.3719      # abstain when every reranked candidate scores below it
+min_dense_cosine = 0.3994      # without rerank: abstain when no word matched and the top cosine is below it
+min_pack_score = 0.5077        # trim reranked members from the pack's tail below it, never D1
 
 [summary]
 effort = "low"

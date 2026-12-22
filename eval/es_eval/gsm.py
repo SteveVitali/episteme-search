@@ -135,13 +135,33 @@ def _mean(values: Sequence[float]) -> float | None:
     return round(sum(values) / len(values), 4) if values else None
 
 
+def _variant(
+    gate: Sequence[Mapping[str, Any]], variant: Mapping[str, Sequence[str]] | None,
+    grades: Mapping[str, Mapping[str, int]],
+) -> dict[str, Any] | None:  # fmt: skip
+    """The headline-lexical variant against EP-04 on the labelled dev + test seeds: mean nDCG@10 of each, the margin
+    (variant minus EP-04) and the variant's judged@10."""
+    if variant is None or not gate:
+        return None
+    seeds = [r["url_key"] for r in gate]
+    ndcg = [metrics.ndcg_at_10(list(variant.get(s, ())), grades[s]) for s in seeds]
+    judged = [metrics.judged_at_10(list(variant.get(s, ())), grades[s]) for s in seeds]
+    base = _mean([r["ndcg10"] for r in gate])
+    mine = _mean(ndcg)
+    return {"seeds": len(seeds), "ndcg10": mine, "ep04_ndcg10": base, "judged10": _mean(judged),
+            "margin": None if mine is None or base is None else round(mine - base, 4),
+            "what": "the product's lexical search for the seed's headline, the seed's group left out"}  # fmt: skip
+
+
 def report(
     seeds: Sequence[Mapping[str, Any]],
     ranked: Mapping[str, Ranked | str],
     labels: Mapping[str, Any] | None,
     pins: Mapping[str, Any],
+    variant: Mapping[str, Sequence[str]] | None = None,
 ) -> dict[str, Any]:
-    """The GS-M report (no article text): per seed and per split, with the verdict on dev + test."""
+    """The GS-M report (no article text): per seed and per split, with the verdict on dev + test. ``variant`` holds
+    the headline-lexical variant's top 10 of each seed (M3.9, ``es_eval.gsmlabel``), scored on the same labels."""
     grades: Mapping[str, Mapping[str, int]] = (labels or {}).get("grades", {})
     rows: list[dict[str, Any]] = []
     by_split = {s: _Split() for s in SPLITS}
@@ -169,19 +189,22 @@ def report(
     }
     gate = [r for r in rows if r["split"] in ("dev", "test") and r["p5"] is not None]
     p5 = _mean([r["p5"] for r in gate])
+    compared = _variant(gate, variant, grades)
     return {
         "banner": BANNER,
         "set": "GS-M",
         "rule": "§10.9 Similar documents: P@5 (grade >= 2) < 0.6, or a headline-lexical variant winning by >= 0.05 "
         "nDCG@10, reopens §5.8",
-        "verdict": verdict(p5),
+        "verdict": verdict(p5, None if compared is None else compared["margin"]),
         "p5_dev_test": p5,
         "ndcg10_dev_test": _mean([r["ndcg10"] for r in gate]),
         "n": len(rows),
         "n_labelled": sum(v.labelled for v in by_split.values()),
         "splits": splits,
         "labelers": list((labels or {}).get("labelers", [])) or "none",
-        "headline_lexical_variant": "not run: no labels to compare it on (M3.9 runs it with the labels)",
+        "headline_lexical_variant": compared
+        if compared is not None
+        else "not run: no labels to compare it on (M3.9 runs it with the labels)",
         "gap": None
         if labels
         else "GS-M has no labels: the judged top 10 of each seed is M3.9's labelling run "
@@ -245,6 +268,7 @@ def _gsm(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no cover --
     commit = s1.current_commit(REPO)
     record = json.loads(args.seeds.read_text(encoding="utf-8"))
     labels = json.loads(args.labels.read_text(encoding="utf-8")) if args.labels else None
+    variant = json.loads(args.variant.read_text(encoding="utf-8")) if args.variant else None
     ledger_before = _ledger_rows()
     ranked, counts = asyncio.run(run_seeds(args.dsn, record["seeds"]))
     ledger_after = _ledger_rows()
@@ -258,7 +282,7 @@ def _gsm(args: argparse.Namespace, _clock: Clock) -> int:  # pragma: no cover --
         "spend_calls_before": counts["spend_calls_before"], "spend_calls_after": counts["spend_calls_after"],
         "ledger_rows_before": ledger_before, "ledger_rows_after": ledger_after, "paid_calls": paid,
     }  # fmt: skip
-    rep = report(record["seeds"], ranked, labels, pins)
+    rep = report(record["seeds"], ranked, labels, pins, variant)
     args.report.write_text(json.dumps(rep, indent=1, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
     args.report.with_suffix(".md").write_text(render(rep), encoding="utf-8")
     print(f"gsm: {rep['n']} seed(s), {rep['n_labelled']} labelled; verdict {rep['verdict']}; paid calls {paid}")
@@ -275,4 +299,5 @@ def add_commands(commands: Any) -> None:
     gsm.add_argument("--dsn", required=True, help="the S1 database")
     gsm.add_argument("--seeds", type=Path, default=SEEDS)
     gsm.add_argument("--labels", type=Path, default=None, help="the judged top 10 of each seed (M3.9)")
+    gsm.add_argument("--variant", type=Path, default=None, help="the headline-lexical variant's top 10s (M3.9)")
     gsm.add_argument("--report", type=Path, default=REPORT)

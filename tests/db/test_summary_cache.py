@@ -263,6 +263,6 @@ def test_the_versions_in_force_fail_closed(db: Database) -> None:
     none, made, k = as_operator(db, body)
     assert none is None and k == 10
     assert as_operator(db, InForce().read) == made
-    assert (made.model, made.prompt_version) == ("claude-opus-5-5", 1)
+    assert (made.model, made.prompt_version) == ("claude-opus-5-5", 2)  # version 2 ships since M3.9 (ADR-059)
     owner(db, "UPDATE policy_config SET value = '\"ten\"' WHERE key = 'verbatim_guard_k'")
     assert as_operator(db, guard_k) == 10

@@ -55,7 +55,8 @@ K = 10
 NORMALIZER_VERSION = "1"
 # Bumped by any change to the output gate's cue list, URL rule, number rule or summary cap (``es.llm.gate``,
 # ``es.llm.cues``): a cached summary that passed other rules is then no longer current (Part 06 §6.5, §6.8).
-GATE_RULES_VERSION = "1"
+# "2" (Q-106, spec v1.5): the number rule also reads a cited document's outlet name.
+GATE_RULES_VERSION = "2"
 
 _QUOTES = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'})
 

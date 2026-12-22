@@ -539,7 +539,7 @@ pack members. The settings are Part 06 §6.3's.
 | # | Check | Product path | Evaluation and CI |
 |---|---|---|---|
 | 1 | every citation resolves to a pack id; every pack document is in the turn's frozen set and in `llm_eligible_documents` | by construction (06 §6.4) | asserted |
-| 2 | every digit token, commas removed, occurs in a cited document's headline, description, body or date | 06 §6.5 | independent second implementation; must agree |
+| 2 | every digit token, commas removed, occurs in a cited document's headline, description, body, date or outlet name (Q-106) | 06 §6.5 | independent second implementation; must agree |
 | 3 | names: capitalized tokens occur in a cited document | not at launch | flags units; Terra adjudicates; rate reported |
 | 4 | the verbatim guard (02 §2.2) | 06 §6.5 | independent second implementation in `eval/`, n-gram sets over §10.11's normalizer; must agree on every unit |
 | 5 | line protocol, sentinels, caps, URL strip | 06 §6.5 | counted |

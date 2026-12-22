@@ -49,8 +49,9 @@ def block(n: int, body: str = "The harbor ferry resumes on Monday.", **changes: 
     return replace(made, **changes)
 
 
-def summary_request(n: int = 1) -> ClaudeRequest:
-    return build("summary", SETTINGS, [block(n)])
+def summary_request(n: int = 1, *, prompt_version: int = 1) -> ClaudeRequest:
+    """At prompt version 1 by default: §6.9's check values (N = 4,029, the reservation 47,045) are stated at its S."""
+    return build("summary", SETTINGS, [block(n)], prompt_version=prompt_version)
 
 
 def fitted(request: ClaudeRequest | None = None, input_tokens: int = 4_029) -> FittedRequest:

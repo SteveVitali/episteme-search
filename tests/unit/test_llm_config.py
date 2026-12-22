@@ -41,7 +41,8 @@ def test_the_shipped_settings_are_the_specs() -> None:
     assert {r: (s.effort, s.max_tokens) for r, s in settings.routes.items()} == {
         "ask": ("low", 3_000), "summary": ("low", 1_500),
     }  # fmt: skip
-    assert settings.floors == AskFloors(0.0, 0.0, 0.0)  # §6.3: disabled until M3.9 calibrates them
+    # §6.3: M3.9 calibrated them with no Claude call (eval/reports/m3.9-abstain-floors.json; test_eval_floors.py)
+    assert settings.floors == AskFloors(0.3719, 0.3994, 0.5077)
 
 
 def test_the_shipped_claude_row_is_the_specs() -> None:

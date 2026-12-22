@@ -419,7 +419,9 @@ def test_the_plan_prints_the_split_fields_and_counts() -> None:
 
 def test_a_construction_label_parses_to_its_rule_and_is_no_model_label() -> None:
     assert parse_labeler(golden.GS_K_LABELER) == ("construction", {"rule": "anchor-syndication-group"})
-    assert set(golden.CONSTRUCTION_RULES) == {"anchor-syndication-group"}  # one rule: GS-K's
+    assert golden.CONSTRUCTION_RULES == {  # one rule a set (GS-K: Q-105; GA-X and GSum: ADR-056)
+        "anchor-syndication-group": "GS-K", "authored-item": "GA-X", "stratified-draw": "GSum",
+    }  # fmt: skip
     assert golden.is_model_label(golden.GS_K_LABELER) is False
     assert golden.is_model_label("operator") is False
     assert golden.is_model_label("judge:gpt-6-luna@rel-v1") is True

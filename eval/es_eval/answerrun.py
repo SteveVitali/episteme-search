@@ -109,10 +109,14 @@ class RunConfig:
 # ---- the estimate and the cut order ---------------------------------------------------------------------------------
 
 
-def claude_plan(line: str, route: Route, count: int, *, batch: bool) -> spend.PlannedCall:
-    """``count`` calls of ``route`` at their worst: the input cap, its system prompt written to the cache, all output
-    tokens. A summary that fails the gate is generated twice, so its worst case is two calls."""
-    settings, prompt = load_llm(), system_prompt()
+def claude_plan(
+    line: str, route: Route, count: int, *, batch: bool, prompt_version: int | None = None
+) -> spend.PlannedCall:
+    """``count`` calls of ``route`` at their worst: the input cap, its system prompt (``prompt_version``, by default
+    the shipped one) written to the cache, all output tokens. A summary that fails the gate is generated twice, so its
+    worst case is two calls."""
+    settings = load_llm()
+    prompt = system_prompt() if prompt_version is None else system_prompt(prompt_version)
     write = math.ceil(prompt.tokens * Decimal("0.25"))  # a cache write costs a quarter more than an input token
     return spend.PlannedCall(
         line, "anthropic", settings.model, route_input_cap(route, prompt) + write, settings.routes[route].max_tokens,
