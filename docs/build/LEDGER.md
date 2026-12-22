@@ -17,7 +17,7 @@
 
 ```
 projectStatus:   IN_PROGRESS              # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      GATE-G2            # docs/tickets/44_GATE-G2__answer-quality-after-m3.md; paused before it on the operator's instruction (2026-12-21: pause after M3.9 closes); readout inputs: docs/build/readouts/M3-EXIT.md (PENDING) and M3.9's run reports; HUMAN-H7 owed before it
+nextTicket:      M3.4d              # docs/tickets/44a_M3.4d__embed-age-from-first-job.md; inserted after GATE-G2 (SKIPPED-BY-OPERATOR) on the operator's ruling of D-M3.4a-1 (GATE DECISIONS 2026-12-22T04:15:13Z); forks from chainTip; then M4a.1 (forks from M3.4d's branch)
 lastCompleted:   M3.9                # done 2026-12-22 (PR #49, pass #49@bdc9982); ADR-059 (spec v1.5, Q-106); D-M3.9-3 and D-M2.1-1 closed; D-M3.9-6 opened
 blockedOn:                          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
@@ -35,7 +35,7 @@ autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-22T04:16:13Z
+updatedAt:       2026-12-22T04:23:47Z
 ```
 
 ## OPEN FINDINGS
@@ -448,3 +448,4 @@ updatedAt:       2026-12-22T04:16:13Z
 | GATE-G2 | SKIPPED-BY-OPERATOR (2026-12-22T04:15:13Z); open: D-M3.9-2, D-M3.9-4, D-M3.9-5, D-M3.9-6, D-M3.4a-1 | settle HUMAN-H7's 4 sentences (`make es-eval ARGS="settle --dir <h7 directory>"`) and say so; a go, or not, for GS-U's Asks (about 19, by Batch) when its estimate is printed; the CI recordings need an inserted ticket or M3.9's return pass; at re-presentation, a ruling on D-M3.9-6 (an optional Opus labeling run); D-M3.4a-1 closes with its inserted ticket | re-present `docs/tickets/44_GATE-G2__answer-quality-after-m3.md` with `docs/build/readouts/GATE-G2.md` once those rows close |
 
 - 2026-12-22T04:16:13Z — GATE-G2 SKIPPED-BY-OPERATOR (GATE DECISIONS 2026-12-22T04:15:13Z, three rows): readout `docs/build/readouts/GATE-G2.md` written (agent-drafted sha256 97fb7c2c090a); D-M3.4a-1 ruled "Run from the first job" (an insert follows through decompose-spec mode=extend); D-M3.9-6 kept open; `returnPass` gains GATE-G2; next → the D-M3.4a-1 insert, then M4a.1 · harness: claude-code/claude-opus-5-5/orchestrator
+- 2026-12-22T04:29:55Z — M3.4d inserted — no branch · no PR · base: chain tip build/m3.9-answer-evaluation-run @ bb7ac3f · on the operator's decision (GATE DECISIONS 2026-12-22T04:15:13Z, GATE-G2 / D-M3.4a-1, "Run from the first job (Recommended)"), through decompose-spec mode=extend scoped to the insert: `44a_M3.4d__embed-age-from-first-job.md` (Sequence 44a, after GATE-G2, before M4a.1), chain row under Round 1 and a Plan extensions line; row 45 (M4a.1) now forks from M3.4d's branch, `build/m3.4d-embed-age-from-first-job` · scope: §3.5.1's 6-hour age from the first job of a `pending` document's run (the newest surviving `cancelled` `embed` job, else the oldest surviving one; no migration), every other rule of M3.4a kept; closes D-M3.4a-1 with its PR · spec: §3.5.1 clarified as Q-107 (v1.6, wording only; manifest § Spec amendments applied, 2026-12-22), approver the same GATE DECISIONS row; M3.4a's contract gains a `> Amended 2026-12-22` note · Phase-4 review (fresh context): 1 blocker, 5 should-fix, 5 nits, all applied · nextTicket → M3.4d; lastCompleted, chainTip, returnPass and pauseRequested unchanged · harness: claude-code/claude-opus-5-5/orchestrator

@@ -149,7 +149,8 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 42 | `42_HUMAN-H7__answer-label-disagreements.md` | M3 | human | §11.8 H7: settle about 40 answer-label disagreements, done during M3.9 | operator act · blocks M3.9's second pass; GATE-G2 |
 | 43 | `43_M3.9__answer-evaluation-run.md` | M3 | ticket | §11.2 M3.9: Answer evaluation run: pilot, answer labels (H7), R1–R3, prompt v2, recordings (ag (H6, H7), two passes ⊕ M3.8) | Gate status: HUMAN-H6, H7 · two passes (RETURN PASS between them) · M3 exit report |
 | 44 | `44_GATE-G2__answer-quality-after-m3.md` | M3 | gate | §11.9 GATE-G2, after M3: rows 1 to 10 quoted verbatim (faithfulness, named persons, citation precision, summaries, abstention, deterministic counts, normative and adversarial, judge, rerank default, canary at M3 exit); Q-53's ruling only | STOP: operator disposition · `readouts/GATE-G2.md` |
-| 45 | `45_M4a.1__monitors-api-lifecycle.md` | M4a | ticket | §11.2 M4a.1: Monitors API, lifecycle, dry run, limits (d) | landing barrier: the M3 chain on `main` first (§11.1) |
+| 44a | `44a_M3.4d__embed-age-from-first-job.md` | M3 | ticket | run-time insert (operator decision 2026-12-22T04:15:13Z, GATE-G2 / D-M3.4a-1): §3.5.1's 6-hour age (Q-107, spec v1.6) runs from the `created_at` of the first job of a `pending` document's run of `embed` jobs, read from stored jobs (the newest surviving `cancelled` job, else the oldest surviving one; a replacement or a recapture's job continues the run), not from the newest job (ADR-048 decision 9); every other rule of M3.4a, its precheck and `embed_backlog_enqueued` unchanged; no migration (d) | closes D-M3.4a-1 (DONE with its PR) |
+| 45 | `45_M4a.1__monitors-api-lifecycle.md` | M4a | ticket | §11.2 M4a.1: Monitors API, lifecycle, dry run, limits (d) | landing barrier: the M3 chain on `main` first (§11.1) · forks from M3.4d's branch, `build/m3.4d-embed-age-from-first-job` |
 | 46 | `46_M4a.2__sweep-match-rule-polling.md` | M4a | ticket | §11.2 M4a.2: Sweep, match rule, polling; the monitor query shapes (d) | — |
 | 47 | `47_M4a.3__ssrf-guarded-client.md` | M4a | ticket | §11.2 M4a.3: SSRF-guarded client (d ⊕ M4a.4) | landing barrier: the M3 chain on `main` first (§11.1) |
 | 48 | `48_M4a.4__outbox-signing-retries-suspension.md` | M4a | ticket | §11.2 M4a.4: Outbox, signing, retries, suspension (d) | — |
@@ -1137,6 +1138,20 @@ ledger is frozen and was not edited.
   and design notes are frozen and unedited · approver: the operator, **"Amend: check reads Outlet line
   (Recommended)"** (GATE DECISIONS 2026-12-21T19:50:20Z) · Q-106 · ADR:
   `docs/adr/ADR-059-m3-9-number-check-reads-outlet-name-v1-5-q-106.md`.
+- 2026-12-22 · Part 03 §3.5.1 (the states table's `pending` → `live, lexical only` row; "The 6-hour sweep" bullet);
+  Appendix B (new row Q-107; the register's preamble); Appendix D (S-142); the status block (v1.6 and its delta) and the Q ranges of Part
+  0, Part 11 and Appendix B; `docs/spec_src/check_spec.py` (the Q pin 106 → 107) · before: the age was "the
+  `created_at` of the `embed` job that holds the document", read by ADR-048 decision 9 as the newest job, so each
+  replacement by the sweep restarted it and a `pending` document caught in an outage or behind a refused key was never
+  published lexical-only (D-M3.4a-1) → after: the row reads "6 h after the first embed job of its run was enqueued";
+  the bullet's age is the `created_at` of the first `embed` job of the document's run: a job that ends without a vector
+  and is followed by a new one, from the sweep or from a recapture, does not restart it, and only the operator's cancel
+  of a job starts a new run; Appendix D's S-142 follows. **Wording only:** no requirement is added,
+  withdrawn or changed; Part 04 §4.12's "Voyage down or over budget" row ("lexical-only after 6 h") already says the
+  same. Tickets updated by appended `> Amended 2026-12-22` notes: M3.4a (deliverable 1a, AC-2; executed). The research
+  ledger and design notes are frozen and unedited · approver: the operator, **"Run from the first job
+  (Recommended)"** (GATE DECISIONS 2026-12-22T04:15:13Z, D-M3.4a-1) · Q-107 · ADR: ADR-060, written by M3.4d
+  (`44a_M3.4d__embed-age-from-first-job.md`), superseding ADR-048 decision 9.
 
 ## Decomposition decisions
 
@@ -1934,3 +1949,45 @@ Each is also recorded in the named contract, which stops and asks rather than gu
   - the scan's target, its line separators and where a process pool may run are stated; `ci_median.py` can leave a run
     out by id; more files with tight clocks are named; local comparisons run with `CI=1`;
   - the check's cost, the meaning of `auto`, the recipe that prints `nproc`, and this line.
+- 2026-12-22 · Round 1 · insert `44a_M3.4d__embed-age-from-first-job.md` (M3.4d, Sequence 44a of 86) after GATE-G2
+  and before M4a.1, on the operator's decision (ledger GATE DECISIONS 2026-12-22T04:15:13Z, GATE-G2 / D-M3.4a-1: "Run
+  from the first job (Recommended)"; the option read: matches the spec's aim of letting search work through an
+  embedding outage; a small fix ticket with a test, inserted before M4c deploys anything). Authored by
+  `decompose-spec mode=extend` scoped to this insert (Phase 3 contract, Phase 4 fresh-context review). Scope:
+  - `_STALE` ages a `pending` document by the first job of its run: the newest surviving `cancelled` `embed` job that
+    lists it, else the oldest surviving one, read from `jobs` as stored (no migration); today it is the newest job
+    (ADR-048 decision 9), so each replacement restarted the 6-hour age;
+  - every other rule of M3.4a stays: which finished jobs are replaced and when, `cancelled` left alone, the
+    non-counting precheck (a refusing budget or an unset opt-out enqueues nothing), the clause order and
+    `embed_backlog_enqueued` with its warning;
+  - D-M3.4a-1's two tests (published lexical-only 6 hours after the first job while every job is younger; a document
+    whose old job is past 6 hours is published and still gets its new job in the same sweep), the run's boundaries,
+    the one M3.4a test that pinned the restart converted in its own commit (BM-TEST-01), ADR-060 superseding ADR-048
+    decision 9, D-M3.4a-1 to DONE with the PR.
+
+  The spec reading it rests on: §3.5.1 clarified as Q-107 (spec v1.6, wording only; § Spec amendments applied, the
+  2026-12-22 line), approved by the same GATE DECISIONS row. The planner's reading, written into §3.5.1 and Q-107: a
+  job ingest enqueues when a recapture rewrites a document's text continues the run like the sweep's replacement (the
+  stored rows cannot tell them apart, and a recapture during an outage must not restart the age either), and only the
+  operator's cancel of a job starts a new run, so M3.4a's AC-9 (`test_cancelled_is_never_replaced_until_its_purge`)
+  stands unchanged. No other spec rule conflicts: §4.12's "Voyage down or over budget" row already reads
+  "lexical-only after 6 h".
+
+  Forks from the chain tip (`build/m3.9-answer-evaluation-run`, merged into `main`); depends on M3.4a for its code and
+  on GATE-G2 for chain order. M4a.1 now forks from M3.4d's branch, `build/m3.4d-embed-age-from-first-job` (row 45). Owns
+  no requirement id (REQ-C3-15 and REQ-C2-16 stay indexed to M1.5). Size: 400 changed lines, working set ≈ 35k of 90k;
+  not split. FakeVoyage only, no paid call. No row moved, no file renamed; `nextTicket` becomes M3.4d; `lastCompleted`,
+  `chainTip`, `returnPass` and `pauseRequested` are unchanged. Dispatch: headless, Opus 5.5, 1M, effort high.
+
+  Phase-4 review (fresh-context subagent): 1 blocker, 5 should-fix and 5 nits, all applied:
+  - blocker: the first draft walked back from the newest job through `dead`, `failed` and `succeeded` jobs, so a newest
+    `cancelled` job inherited an older `dead` job's age and M3.4a's cancelled test failed; the rule became "the newest
+    `cancelled` job, else the oldest", and AC-3 covers both cancelled cases;
+  - the recapture reading was beyond the first Q-107 text; the uncommitted amendment was widened through the protocol
+    and the reading is named for the operator;
+  - AC-1's self-contradiction (the run longer than 6 hours, each job younger) restated; its `dead` job made by helper,
+    since `max_attempts` makes a real one slow; the purged-first-job case built by deleting that job alone; the speed
+    clause made checkable on ADR-048's 20,000-document case;
+  - Load gains `write.py`'s recapture path, `enqueue_embed` and `test_merge_and_embed.py`; the states-table row reads
+    "the first embed job of its run"; Appendix D's S-142 amended; ADR-060 states that the rule reads current states
+    (an older live job is in the run); AC-3 parametrised to stay in the size budget.

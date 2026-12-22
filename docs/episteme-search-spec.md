@@ -2,7 +2,7 @@
 
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.5 · 2026-12-21 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-106;
+- **Status:** canonical · v1.6 · 2026-12-22 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-107;
   every Q row is answered
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
@@ -38,8 +38,14 @@
   the 15 number drops of its runs were digits of a broadcaster's name, such as "FOX 5 Atlanta". §10.10's check 2, the
   second implementation, reads the same fields. The gate rules change, so the `guard` version changes with them
   (§6.5 "Versioning"). Requirements change: REQ-C4-08 is amended in place. No id is added or withdrawn.
+- **v1.5 → v1.6 delta (2026-12-22), one paragraph:** a wording-only amendment, the operator's ruling Q-107, recorded
+  under the manifest's `## Spec amendments applied`. §3.5.1's 6-hour age does not restart when a document's `embed`
+  job ends without a vector and a new one follows, from the sweep or from a recapture: it runs from the `created_at` of
+  the first job of the document's run, and only the operator's cancel of a job starts a new run. So a `pending`
+  document caught in an embedding outage or behind a refused key is published lexical-only 6 hours after its first
+  job, as §4.12's "Voyage down or over budget" row already says. No requirement is added, withdrawn or changed.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-106 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-107 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -191,7 +197,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-106, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-107, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |
@@ -2330,7 +2336,7 @@ notices, the parameter hash and, for similar documents, the anchor. Part 05 §5.
 |---|---|---|---|
 | none | admitted observation (Part 04 §4.13) | `pending` | `documents`, `document_texts` (full text only), `search_text` and `search_docs` with `listable = false`, dedup rows, counters, resume point |
 | `pending` | the embed stage writes the vector (Part 04 §4.12) | `live` | the clock (§3.4), `ingest_seq`, `indexed_at`, `doc_embeddings`, `search_docs.space_id` and `code`, `sync_search_rows` |
-| `pending` | no vector 6 h (assumed) after its embed job was enqueued, or `embed_failed_at` set; `rights_signals` not NULL | `live`, lexical only | the clock, `ingest_seq`, `indexed_at`, `sync_search_rows` |
+| `pending` | no vector 6 h (assumed) after the first embed job of its run was enqueued (below), or `embed_failed_at` set; `rights_signals` not NULL | `live`, lexical only | the clock, `ingest_seq`, `indexed_at`, `sync_search_rows` |
 | `live` without a vector | the vector arrives late | `live` | the clock, a new `ingest_seq`, the vector columns |
 | `pending`, `live` | `remove` suppression (§3.6) | `removed` | `removed_at`, `sync_search_rows`, summary deletion |
 | `removed`, not purged | lift | `live`, or `pending` if it never had an `ingest_seq` | the clock if live, `sync_search_rows` |
@@ -2339,9 +2345,12 @@ notices, the parameter hash and, for similar documents, the anchor. Part 05 §5.
 - A `live` row always has an `ingest_seq` (CHECK); the column is unique.
 - A row whose `rights_signals` is NULL is never chosen by the embed stage or the sweep and never published (Part 02
   §2.5); it is counted and alerts.
-- **The 6-hour sweep** lets search work through an embedding outage. Its age is the `created_at` of the `embed` job that
-  holds the document (O1): 0001 stores no ingest time, and `first_seen_at` is the capture time, which a backfill would
-  exceed at once. `search_docs_unembedded` finds the backlog. A late vector bumps `ingest_seq`, so monitors evaluate the
+- **The 6-hour sweep** lets search work through an embedding outage. Its age is the `created_at` of the first `embed`
+  job of the document's run (O1, Q-107): 0001 stores no ingest time, and `first_seen_at` is the capture time, which a
+  backfill would exceed at once. A job that ends without a vector and is followed by a new one, from the sweep or from
+  a recapture that rewrites the text, does not restart the age, so a document caught in an outage or behind a refused
+  key is still published 6 hours after its first job. Only the operator's cancel of a job starts a new run.
+  `search_docs_unembedded` finds the backlog. A late vector bumps `ingest_seq`, so monitors evaluate the
   document again; the seen-set stops a second match.
 - A teaser-only document has no `document_texts` row and is embedded on title and declared description. Every admitted
   document is embedded, whatever its `ai_input` (Q-35). Part 04 §4.10 sets the rights columns.
@@ -8419,7 +8428,7 @@ model-label banner and, for answer evaluation, the known limitation that the jud
 This part fixes the order of the build, how each step is proved, what only the operator can do, the three gates, and
 what happens after launch when a limit is reached. Base note: 15_E1, amended by 16_F1 (D1, D9 to D12), 17_F2 (F1) and
 18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70, Q-71, Q-76 to Q-83, Q-86
-to Q-88, Q-93 and, after ratification, Q-97 to Q-106. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
+to Q-88, Q-93 and, after ratification, Q-97 to Q-107. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
 
 **Owned here:** the stages, the seams, the repository layout with its import and clock rules, the test layers, fixture
 classes and fakes, the contract-test and canary rules, the CI jobs, migration ownership, the HUMAN rows, GATE-G1 to
@@ -9852,7 +9861,7 @@ Rule text and acceptance: §11.14.
 ## Appendix B — decision register
 
 The operator's rulings are binding; a later one beats an earlier one. Full wording, dates and channels are in
-`docs/research-ledger.md`, except for Q-97 to Q-106: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21), after
+`docs/research-ledger.md`, except for Q-97 to Q-107: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21, Q-107 on 2026-12-22), after
 ratification and the decomposition, by answers to multiple-choice questions, and the research ledger was frozen by then, so this register
 holds them, with the chosen option in quotes, and the manifest's `## Spec amendments applied` names their edits. The synthesis rulings resolve conflicts between notes, by the authority order: operator
 rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note
@@ -9970,6 +9979,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-104 | Google's Gemini API in evaluation: keep `gemini-4-carbon` as the second Answer labeler and GA/GA-N draft reviewer (H4 item 2, a Gemini key on a billed project), or drop Google? | **"Drop Gemini now"** (an earlier round, untimed) and **"Yes, drop Gemini, two OpenAI labelers"** (2026-12-08): Google is not called and H4 item 2 is waived. `gpt-6.2-astra` labels answers beside `gpt-6.2-sol`, independently, and reviews the GA and GA-N drafts; Terra stays the judge and is neither labeler. The judge and both labelers share one vendor, so the shared-vendor flag is withdrawn and every answer-evaluation report states the limitation (§10.10). `google-genai` leaves every dependency set (§10.15, §11.3). The recorder's reading of the approval: the evaluation cap may rise by at most $3.50 over $19.50, a larger figure returning to the operator; at Astra's read of 2026-12-08 the rise Δ is $3.02 and the stop figure $22.52 (§10.14, ADR-027). Requirements change (twelve ids amended in place); none is added or withdrawn |
 | Q-105 | M1.9 pass 1 (D-M1.9-2, D-M1.9-4 (b)): §10.7's `labeler` vocabulary has no kind for GS-K's labels, which follow from how the set is built (the anchor and its syndication group); and S1 holds 186,078 documents, below §10.6's derived 0.20 to 0.35 M. Add a labeler kind, or record GS-K under another? Extend S1, or accept it? | **"Add a construction kind (Recommended)"** and **"Accept as built (Recommended)"** (2026-12-09T06:10:18Z). The recorder's reading of the first: a fifth labeler kind, `construction:<rule>`, for a label that follows deterministically from how a set was built, never a human's or a model's judgment, never recorded as `operator`, and no model label; its rules form a closed registry, and GS-K's labeler is exactly `construction:anchor-syndication-group` (§10.7). The recorder's reading of the second: the range was an estimate, and the rule (21 days, everything the pipeline admits) is what counts, so S1's size is accepted as built, with no extension and no change to §10.6. Q-56 stands: the kind adds a labeler and does not change who labels. Requirements change (REQ-D3-04 amended in place); none is added or withdrawn (ADR-032) |
 | Q-106 | M3.9 pass 2 (D-M3.9-3): neither prompt version meets §6.13's number drops ≤ 1% (version 1 3.41%; version 2 3.85% and 3.08%), and 14 of the 15 drops are digits of a broadcaster's name (such as "FOX 5 Atlanta") that Claude reads on a document's `outlet` attribute, which §6.5's number check does not read. Amend §6.5 so the check reads the outlet name, write a prompt version 3 and re-measure, or keep version 1? | **"Amend: check reads Outlet line (Recommended)"** (2026-12-21T19:50:20Z). The recorder's reading: a digit token of a unit may also occur in the outlet name of a cited document (for a summary, the document), the registry name of the request's `outlet` attribute; §10.10's check 2 reads the same; the gate rules version changes (§6.5 "Versioning"); version 2 ships only if it then meets every launch threshold on the recorded R2 and R3 answers, with no new spend (§6.5, §6.13, §10.10). Requirements change: REQ-C4-08 is amended in place |
+| Q-107 | GATE-G2 (D-M3.4a-1): while Voyage embeddings fail, the sweep gives a `pending` document whose `embed` job ended without a vector a new job, and §3.5.1's 6-hour age restarted at each new job (ADR-048), so in a long outage the document was never published lexical-only. Should the 6 hours run from its first `embed` job instead? | **"Run from the first job (Recommended)"** (2026-12-22T04:15:13Z). The recorder's reading: §3.5.1's 6-hour age runs from the `created_at` of the document's first `embed` job in an unbroken run of replacements; a re-enqueued document whose old job is past 6 hours still gets its new job. The planner's reading, written into §3.5.1: a new job from the sweep or from a recapture continues the run, and only the operator's cancel of a job starts a new one; a refusing budget or an unset opt-out enqueues nothing, so the old job's age runs on as before. Wording only: no requirement is added, withdrawn or changed |
 
 ### B.2 Contract
 
@@ -10161,7 +10171,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | S-139 | Which Voyage calls write a spend row (06_C1 D12, REQ-C2-16) | Every call. The rows cost about 0.3 GB in 13 months (derived), which the worksheet does not carry. |
 | S-140 | Journal retention and row images | 13 days; `row_image` becomes NULL once mirrored (O1). |
 | S-141 | What the restore gate replays | Every mirrored entry absent from `ops_journal`, read with a 10,000-entry margin. Steps 3 to 6 run only when the database is behind the mirror. The gate removes orphans and completes account deletions. An empty database with a non-empty journal is refused and takes the cold path (O1). |
-| S-142 | Age that triggers the 6-hour publication sweep | The age of the document's embed job; `embed_failed_at` publishes at once (O1). |
+| S-142 | Age that triggers the 6-hour publication sweep | The age of the first embed job of the document's run (§3.5.1, Q-107); `embed_failed_at` publishes at once (O1). |
 | S-143 | Natural key of an embed job | `embed:<first document_id>:<n>`, so a later attempt is not refused as a repeat (O1). |
 | S-144 | First use of a budget row in a period | The first reservation inserts it. |
 | S-145 | Who runs the user-state dump | A host timer through the `db` container (O1). |
