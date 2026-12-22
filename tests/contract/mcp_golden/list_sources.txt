@@ -1,0 +1,3 @@
+Synthetic Alpha Gazette (alpha.example) | 1204 documents | newest 2026-06-01T08:15Z
+Beta \*Daily\* \<News\> (beta.example) | 0 documents | newest none
+More: call list_sources again with the same arguments and cursor="djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ1".

@@ -1,0 +1,3 @@
+search_daily: 2/500 (resets 2026-06-02T00:00Z)
+monitors_active: 1/3 (resets never)
+Notice [terms-update]: The terms change on 2026-07-01.

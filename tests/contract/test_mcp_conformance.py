@@ -19,6 +19,7 @@ from typing import Any
 import anyio
 import httpx2
 import pytest
+from mcp.shared.exceptions import MCPError
 
 from es.api.problems import ProblemError
 from es.api.registry import MCP_TOOLS, REGISTRY
@@ -34,6 +35,7 @@ from tests.support.mcp import CURRENT, MCP_ACCEPT, envelope, mcp_http, mcp_sessi
 
 SNAPSHOT = Path(__file__).with_name("mcp_probes.json")
 DESCRIPTORS = Path(__file__).with_name("mcp_tools.json")
+SHALLOW = Path(__file__).with_name("mcp_output_schemas.json")  # the listed (shallow) outputSchema per tool, ADR-066
 ORDER = list(MCP_TOOLS)
 
 
@@ -66,7 +68,7 @@ def test_tools_list_is_the_catalog_in_order_with_its_cache_hint_in_both_eras(mod
     _drive(body)
 
 
-def test_server_discover_names_the_server_its_version_instructions_and_tools_only() -> None:
+def test_server_discover_names_the_server_its_version_instructions_tools_and_resources_only() -> None:
     async def body() -> None:
         async with mcp_http(_app(), FIXTURE_KEY) as http:
             response = await probe(http, envelope("server/discover"))
@@ -77,6 +79,8 @@ def test_server_discover_names_the_server_its_version_instructions_and_tools_onl
             assert result["supportedVersions"] == [CURRENT]
             assert result["instructions"] == INSTRUCTIONS
             assert result["capabilities"]["tools"] == {"listChanged": False}
+            assert result["capabilities"]["resources"] == {"subscribe": False, "listChanged": False}  # §7.9, M4a.6
+            assert set(result["capabilities"]) == {"tools", "resources"}
             assert "subscriptions" not in json.dumps(result["capabilities"])
             listed = tool_result(await probe(http, envelope("tools/list")))["result"]
             assert (listed["ttlMs"], listed["cacheScope"]) == (TOOLS_LIST_TTL_MS, "private")
@@ -98,6 +102,36 @@ def test_tools_list_is_filtered_by_the_keys_scopes_and_a_hidden_tool_still_answe
             assert hidden.content[0].text.startswith("Error 403 insufficient-scope: ")  # type: ignore[union-attr]
 
     _drive(body)
+
+
+def test_the_template_is_listed_to_a_key_that_reads_documents_and_a_hidden_read_is_insufficient_scope() -> None:
+    """REQ-B1-41 (M4a.6): the template reads EP-02, so a key without ``read:documents`` lists none; its read still
+    answers, as the JSON-RPC error ``-32602`` with the 403 problem in ``data`` (§7.10 "Resources")."""
+    store = FixtureKeyStore()
+    key = fixture_key(4)
+    store.add(key, scopes=frozenset({"read:usage"}))
+
+    async def body() -> None:
+        async with mcp_session(_app(), FIXTURE_KEY) as client:
+            [template] = (await client.list_resource_templates()).resource_templates
+            assert template.uri_template == "episteme://v1/documents/{document_id}"
+        async with mcp_session(_app(keys=store), key) as client:
+            assert (await client.list_resource_templates()).resource_templates == []
+            with pytest.raises(MCPError) as refused:
+                await client.read_resource(f"episteme://v1/documents/doc_{FIXTURE_DOCUMENT}")
+        assert refused.value.code == -32602
+        assert refused.value.error.data["type"].endswith("/insufficient-scope")
+
+    _drive(body)
+
+
+def test_the_llm_tools_descriptions_carry_the_short_accuracy_notice() -> None:
+    """REQ-B2-33's tool-description leg (Part 02 §2.13; the late clause M4a.6 discharges), read from M4a.5's pinned
+    descriptor snapshot: the two tools that return AI output end with the notice, and no other tool does."""
+    notice = "Do not rely on AI output without checking its accuracy."
+    pinned = {d["name"]: d["description"] for d in json.loads(DESCRIPTORS.read_text(encoding="utf-8"))}
+    assert {name for name, text in pinned.items() if notice in text} == {"summarize_document", "ask_news"}
+    assert all(pinned[name].endswith(notice) for name in ("summarize_document", "ask_news"))
 
 
 def test_every_scope_lists_exactly_its_tools() -> None:
@@ -354,10 +388,12 @@ def test_the_probe_outcomes_are_pinned() -> None:
 # ---- the catalog ----------------------------------------------------------------------------------------------------
 
 
-def test_the_descriptors_are_pinned_and_their_output_schemas_are_self_contained() -> None:
-    """§7.10's wordings and input schemas, pinned (a snapshot test, 10_C5 D13); each ``outputSchema`` is
-    self-contained and bare. That it admits the real bodies is checked where they exist: the SDK's client validates
-    every successful result against it (``tests/db/test_mcp_facade.py``). Rewrite with ``ES_WRITE_MCP_PROBES=1``."""
+def test_the_descriptors_are_pinned_and_their_output_schemas_are_shallow_and_full() -> None:
+    """§7.10's wordings and input schemas, pinned (a snapshot test, 10_C5 D13). Each listed ``outputSchema`` is the
+    shallow form (ADR-066): the response's members and their JSON types, one level, no reference. Each tool's full form
+    is self-contained and bare (ADR-065). That they admit the real bodies is checked where they exist: the SDK's
+    client validates every successful result against the listed one, and ``tests/support/mcp.py`` every result against
+    the full one. The listed forms are pinned too. Rewrite with ``ES_WRITE_MCP_PROBES=1``."""
     import os
 
     app = _app()
@@ -371,15 +407,26 @@ def test_the_descriptors_are_pinned_and_their_output_schemas_are_self_contained(
     if os.environ.get("ES_WRITE_MCP_PROBES") == "1":
         DESCRIPTORS.write_text(json.dumps(descriptors, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     assert descriptors == json.loads(DESCRIPTORS.read_text(encoding="utf-8"))
+    shallow = {name: tool.tool.output_schema for name, tool in catalog.tools.items()}
+    if os.environ.get("ES_WRITE_MCP_PROBES") == "1":
+        SHALLOW.write_text(json.dumps(shallow, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    assert shallow == json.loads(SHALLOW.read_text(encoding="utf-8"))
     for name, tool in catalog.tools.items():
-        schema = tool.tool.output_schema
-        assert schema is not None and schema["type"] == "object", name
+        listed = tool.tool.output_schema
+        assert listed is not None and listed["type"] == "object", name
+        for branch in listed.get("oneOf", [listed]):
+            assert branch["additionalProperties"] is False and branch["required"], name
+            assert all(set(member) == {"type"} for member in branch["properties"].values()), name  # one level
+        assert "$ref" not in json.dumps(listed) and "$defs" not in listed, name
+        schema = tool.full_output_schema
+        assert schema["type"] == "object", name
         refs = set(re.findall(r'"\$ref": "([^"]+)"', json.dumps(schema)))
         assert refs == {f"#/$defs/{n}" for n in schema.get("$defs", {})}, name  # self-contained, nothing unused
         assert not list(_annotations(schema)), name
         assert TOOL_SPECS[name].description == tool.tool.description
-    either = catalog.tools["get_document"].tool.output_schema
-    assert either is not None and len(either["oneOf"]) == 2  # EP-02's and EP-03's (O1, ADR-065)
+    either = catalog.tools["get_document"]
+    assert len(either.full_output_schema["oneOf"]) == 2  # EP-02's and EP-03's (O1, ADR-065)
+    assert either.tool.output_schema is not None and len(either.tool.output_schema["oneOf"]) == 2
 
 
 def _annotations(node: Any) -> Any:

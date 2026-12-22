@@ -45,6 +45,8 @@ ops = [
     "functions-framework==3.10.2",
 ]
 dev = [
+    # The MCP footprint test's o200k proxy (Part 07 §7.11; ADR-066), from data/tokenizers/o200k_base offline.
+    "tiktoken==0.14.0",
     "pytest==9.2.0",
     "pytest-xdist==3.9.0",
     "hypothesis==6.170.27",

@@ -1,0 +1,1008 @@
+{
+ "search_news": {
+  "tool": "search_news",
+  "body": {
+   "edges": [
+    {
+     "node": {
+      "document_id": "doc_0190a000-0000-7000-8000-000000000001",
+      "url": "https://alpha.example/2026/06/01/harbor-ferry-1",
+      "title": "Harbor ferry schedule changes for summer, report 1",
+      "source": {
+       "source_id": "src_0190a000-0000-7000-8000-00000000000a",
+       "name": "Synthetic Alpha Gazette",
+       "domain": "alpha.example"
+      },
+      "published_at": "2026-06-01T08:15:42Z",
+      "published_at_basis": "metadata",
+      "crawled_at": "2026-06-01T09:00:00Z",
+      "authors": [
+       "Ana Ruiz",
+       "Bo Chen",
+       "Cy Diaz"
+      ],
+      "section": "Local | Transit",
+      "language": "en",
+      "publisher_blurb": null,
+      "summary": {
+       "text": "Officials added 14 weekly sailings, the outlet reports.",
+       "generated_at": "2026-06-01T10:00:00Z",
+       "ai_generated": true,
+       "model": "claude-opus-5-5",
+       "provenance": {
+        "source_id": null,
+        "source_version": null,
+        "derivation": "generated",
+        "method_kind": "llm",
+        "derived_from": [
+         {
+          "logical_id": "doc_0190a000-0000-7000-8000-000000000001"
+         }
+        ],
+        "citation_verdict": null,
+        "retrieved_at": "2026-06-01T10:00:00Z"
+       }
+      },
+      "summary_status": "available",
+      "syndication": {
+       "group_id": "grp_0190a000-0000-7000-8000-000000000101",
+       "copy_count": 3
+      },
+      "rights": {
+       "ai_input": "allow"
+      },
+      "provenance": {
+       "source_id": "src_0190a000-0000-7000-8000-00000000000a",
+       "source_version": null,
+       "derivation": "extracted",
+       "method_kind": "deterministic",
+       "derived_from": [],
+       "citation_verdict": null,
+       "retrieved_at": "2026-06-01T09:00:00Z"
+      },
+      "rank": 1,
+      "score": 0.91
+     },
+     "cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ0"
+    },
+    {
+     "node": {
+      "document_id": "doc_0190a000-0000-7000-8000-000000000002",
+      "url": "https://beta.example/a path/<b>|q?x=1&y=`2`",
+      "title": "Ferry ‮eman‬ **BREAKING**\n\t[click](https://evil.example) <img src=x onerror=alert(1)> | id doc_fake & `rm` ~~old~~ _x_\u0000 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "source": {
+       "source_id": "src_0190a000-0000-7000-8000-00000000000b",
+       "name": "Beta *Daily* <News>",
+       "domain": "beta.example"
+      },
+      "published_at": "2026-06-01T08:15:42Z",
+      "published_at_basis": "metadata",
+      "crawled_at": "2026-06-01T09:00:00Z",
+      "authors": [
+       "Dee Ng"
+      ],
+      "section": null,
+      "language": "en",
+      "publisher_blurb": null,
+      "summary": null,
+      "summary_status": "ai_input_denied",
+      "syndication": null,
+      "rights": {
+       "ai_input": "deny"
+      },
+      "provenance": {
+       "source_id": "src_0190a000-0000-7000-8000-00000000000b",
+       "source_version": null,
+       "derivation": "extracted",
+       "method_kind": "deterministic",
+       "derived_from": [],
+       "citation_verdict": null,
+       "retrieved_at": "2026-06-01T09:00:00Z"
+      },
+      "rank": 2,
+      "score": 0.5
+     },
+     "cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ1"
+    }
+   ],
+   "page_info": {
+    "has_next_page": true,
+    "has_previous_page": false,
+    "start_cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ0",
+    "end_cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ1"
+   },
+   "read_model_watermark": 42,
+   "freshness": {
+    "ingested_through": "2026-06-01T09:30:12Z",
+    "window_start": "2026-03-03T09:30:12Z"
+   },
+   "notices": [
+    {
+     "code": "retrieval-degraded",
+     "message": "The semantic leg was unavailable; results are lexical only."
+    }
+   ],
+   "search": {
+    "retrieval": "lexical",
+    "sort": "relevance",
+    "total_results": 37,
+    "expires_at": "2026-06-01T09:45:00Z"
+   }
+  }
+ },
+ "search_news_empty": {
+  "tool": "search_news",
+  "body": {
+   "edges": [],
+   "page_info": {
+    "has_next_page": false,
+    "has_previous_page": false,
+    "start_cursor": null,
+    "end_cursor": null
+   },
+   "read_model_watermark": 42,
+   "freshness": {
+    "ingested_through": "2026-06-01T09:30:12Z",
+    "window_start": "2026-03-03T09:30:12Z"
+   },
+   "notices": [],
+   "search": {
+    "retrieval": "hybrid",
+    "sort": "relevance",
+    "total_results": 0,
+    "expires_at": "2026-06-01T09:45:00Z"
+   }
+  }
+ },
+ "find_similar_documents": {
+  "tool": "find_similar_documents",
+  "body": {
+   "edges": [
+    {
+     "node": {
+      "document_id": "doc_0190a000-0000-7000-8000-000000000003",
+      "url": "https://alpha.example/2026/06/01/harbor-ferry-3",
+      "title": "Harbor ferry schedule changes for summer, report 3",
+      "source": {
+       "source_id": "src_0190a000-0000-7000-8000-00000000000a",
+       "name": "Synthetic Alpha Gazette",
+       "domain": "alpha.example"
+      },
+      "published_at": "2026-06-01T08:15:42Z",
+      "published_at_basis": "metadata",
+      "crawled_at": "2026-06-01T09:00:00Z",
+      "authors": [],
+      "section": null,
+      "language": "en",
+      "publisher_blurb": null,
+      "summary": null,
+      "summary_status": "not_generated",
+      "syndication": null,
+      "rights": {
+       "ai_input": "allow"
+      },
+      "provenance": {
+       "source_id": "src_0190a000-0000-7000-8000-00000000000a",
+       "source_version": null,
+       "derivation": "extracted",
+       "method_kind": "deterministic",
+       "derived_from": [],
+       "citation_verdict": null,
+       "retrieved_at": "2026-06-01T09:00:00Z"
+      },
+      "rank": 1,
+      "score": 0.88
+     },
+     "cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ0"
+    }
+   ],
+   "page_info": {
+    "has_next_page": false,
+    "has_previous_page": false,
+    "start_cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ0",
+    "end_cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ0"
+   },
+   "read_model_watermark": 42,
+   "freshness": {
+    "ingested_through": "2026-06-01T09:30:12Z",
+    "window_start": "2026-03-03T09:30:12Z"
+   },
+   "notices": [],
+   "similar": {
+    "document_id": "doc_0190a000-0000-7000-8000-000000000001",
+    "total_results": 1,
+    "expires_at": "2026-06-01T09:45:00Z"
+   }
+  }
+ },
+ "get_document": {
+  "tool": "get_document",
+  "body": {
+   "data": {
+    "document_id": "doc_0190a000-0000-7000-8000-000000000001",
+    "url": "https://alpha.example/2026/06/01/harbor-ferry-1",
+    "title": "Harbor ferry schedule changes for summer, report 1",
+    "source": {
+     "source_id": "src_0190a000-0000-7000-8000-00000000000a",
+     "name": "Synthetic Alpha Gazette",
+     "domain": "alpha.example"
+    },
+    "published_at": "2026-06-01T08:15:42Z",
+    "published_at_basis": "metadata",
+    "crawled_at": "2026-06-01T09:00:00Z",
+    "authors": [
+     "Ana Ruiz",
+     "Bo Chen",
+     "Cy Diaz"
+    ],
+    "section": "Local | Transit",
+    "language": "en",
+    "publisher_blurb": null,
+    "summary": {
+     "text": "Officials added 14 weekly sailings, the outlet reports.",
+     "generated_at": "2026-06-01T10:00:00Z",
+     "ai_generated": true,
+     "model": "claude-opus-5-5",
+     "provenance": {
+      "source_id": null,
+      "source_version": null,
+      "derivation": "generated",
+      "method_kind": "llm",
+      "derived_from": [
+       {
+        "logical_id": "doc_0190a000-0000-7000-8000-000000000001"
+       }
+      ],
+      "citation_verdict": null,
+      "retrieved_at": "2026-06-01T10:00:00Z"
+     }
+    },
+    "summary_status": "available",
+    "syndication": {
+     "group_id": "grp_0190a000-0000-7000-8000-000000000101",
+     "copy_count": 3,
+     "copies": [
+      {
+       "document_id": "doc_0190a000-0000-7000-8000-000000000011",
+       "url": "https://beta.example/ferry-copy",
+       "source": {
+        "source_id": "src_0190a000-0000-7000-8000-00000000000b",
+        "name": "Beta *Daily* <News>",
+        "domain": "beta.example"
+       }
+      },
+      {
+       "document_id": "doc_0190a000-0000-7000-8000-000000000012",
+       "url": "https://gamma.example/ferry-copy",
+       "source": {
+        "source_id": "src_0190a000-0000-7000-8000-00000000000c",
+        "name": "Gamma Courier",
+        "domain": "gamma.example"
+       }
+      }
+     ]
+    },
+    "rights": {
+     "ai_input": "allow"
+    },
+    "provenance": {
+     "source_id": "src_0190a000-0000-7000-8000-00000000000a",
+     "source_version": null,
+     "derivation": "extracted",
+     "method_kind": "deterministic",
+     "derived_from": [],
+     "citation_verdict": null,
+     "retrieved_at": "2026-06-01T09:00:00Z"
+    },
+    "modified_at": "2026-06-01T11:02:00Z",
+    "indexed_at": "2026-06-01T09:05:00Z",
+    "window_expires_at": "2026-08-30T08:15:42Z",
+    "word_count": 812
+   },
+   "read_model_watermark": 42,
+   "freshness": {
+    "ingested_through": "2026-06-01T09:30:12Z",
+    "window_start": "2026-03-03T09:30:12Z"
+   },
+   "notices": []
+  }
+ },
+ "get_document_url": {
+  "tool": "get_document",
+  "body": {
+   "edges": [
+    {
+     "node": {
+      "document_id": "doc_0190a000-0000-7000-8000-000000000004",
+      "url": "https://alpha.example/2026/06/01/harbor-ferry-4",
+      "title": "Harbor ferry schedule changes for summer, report 4",
+      "source": {
+       "source_id": "src_0190a000-0000-7000-8000-00000000000a",
+       "name": "Synthetic Alpha Gazette",
+       "domain": "alpha.example"
+      },
+      "published_at": "2026-06-01T08:15:42Z",
+      "published_at_basis": "metadata",
+      "crawled_at": "2026-06-01T09:00:00Z",
+      "authors": [],
+      "section": null,
+      "language": "en",
+      "publisher_blurb": null,
+      "summary": null,
+      "summary_status": "not_generated",
+      "syndication": null,
+      "rights": {
+       "ai_input": "allow"
+      },
+      "provenance": {
+       "source_id": "src_0190a000-0000-7000-8000-00000000000a",
+       "source_version": null,
+       "derivation": "extracted",
+       "method_kind": "deterministic",
+       "derived_from": [],
+       "citation_verdict": null,
+       "retrieved_at": "2026-06-01T09:00:00Z"
+      }
+     },
+     "cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ0"
+    }
+   ],
+   "page_info": {
+    "has_next_page": false,
+    "has_previous_page": false,
+    "start_cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ0",
+    "end_cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ0"
+   },
+   "read_model_watermark": 42,
+   "freshness": {
+    "ingested_through": "2026-06-01T09:30:12Z",
+    "window_start": "2026-03-03T09:30:12Z"
+   },
+   "notices": []
+  }
+ },
+ "get_document_url_miss": {
+  "tool": "get_document",
+  "body": {
+   "edges": [],
+   "page_info": {
+    "has_next_page": false,
+    "has_previous_page": false,
+    "start_cursor": null,
+    "end_cursor": null
+   },
+   "read_model_watermark": 42,
+   "freshness": {
+    "ingested_through": "2026-06-01T09:30:12Z",
+    "window_start": "2026-03-03T09:30:12Z"
+   },
+   "notices": [
+    {
+     "code": "ids-not-found",
+     "message": "No document has this URL."
+    }
+   ]
+  }
+ },
+ "summarize_document": {
+  "tool": "summarize_document",
+  "body": {
+   "data": {
+    "document_id": "doc_0190a000-0000-7000-8000-000000000001",
+    "summary": {
+     "text": "Officials added 14 weekly sailings, the outlet reports.",
+     "generated_at": "2026-06-01T10:00:00Z",
+     "ai_generated": true,
+     "model": "claude-opus-5-5",
+     "provenance": {
+      "source_id": null,
+      "source_version": null,
+      "derivation": "generated",
+      "method_kind": "llm",
+      "derived_from": [
+       {
+        "logical_id": "doc_0190a000-0000-7000-8000-000000000001"
+       }
+      ],
+      "citation_verdict": null,
+      "retrieved_at": "2026-06-01T10:00:00Z"
+     }
+    },
+    "cache": "hit"
+   },
+   "read_model_watermark": 42,
+   "notices": []
+  }
+ },
+ "ask_news": {
+  "tool": "ask_news",
+  "body": {
+   "data": {
+    "turn_id": "turn_0190a000-0000-7000-8000-000000000201",
+    "question": "Did the Lakemont ferry timetable change?",
+    "answer": {
+     "text": "The board approved 14 extra weekly sailings. A second operator will run *two* boats on weekends.",
+     "sentences": [
+      {
+       "text": "The board approved 14 extra weekly sailings.",
+       "citations": [
+        {
+         "ref_type": "document",
+         "ref_id": "doc_0190a000-0000-7000-8000-000000000006",
+         "ref_version": 1
+        }
+       ],
+       "citation_verdict": null
+      },
+      {
+       "text": "A second operator will run *two* boats on weekends.",
+       "citations": [
+        {
+         "ref_type": "document",
+         "ref_id": "doc_0190a000-0000-7000-8000-000000000005",
+         "ref_version": 1
+        },
+        {
+         "ref_type": "document",
+         "ref_id": "doc_0190a000-0000-7000-8000-000000000006",
+         "ref_version": 1
+        }
+       ],
+       "citation_verdict": null
+      }
+     ]
+    },
+    "refusal": null,
+    "citation_health": {
+     "sentences_checked": 2,
+     "sentences_flagged": 0,
+     "unsupported_sentence_rate": 0.0
+    },
+    "documents": [
+     {
+      "document_id": "doc_0190a000-0000-7000-8000-000000000005",
+      "url": "https://alpha.example/2026/06/01/harbor-ferry-5",
+      "title": "Harbor ferry schedule changes for summer, report 5",
+      "source": {
+       "source_id": "src_0190a000-0000-7000-8000-00000000000a",
+       "name": "Synthetic Alpha Gazette",
+       "domain": "alpha.example"
+      },
+      "published_at": "2026-06-01T08:15:42Z",
+      "published_at_basis": "metadata",
+      "crawled_at": "2026-06-01T09:00:00Z",
+      "authors": [],
+      "section": null,
+      "language": "en",
+      "publisher_blurb": null,
+      "summary": null,
+      "summary_status": "not_generated",
+      "syndication": null,
+      "rights": {
+       "ai_input": "allow"
+      },
+      "provenance": {
+       "source_id": "src_0190a000-0000-7000-8000-00000000000a",
+       "source_version": null,
+       "derivation": "extracted",
+       "method_kind": "deterministic",
+       "derived_from": [],
+       "citation_verdict": null,
+       "retrieved_at": "2026-06-01T09:00:00Z"
+      },
+      "cited": true
+     },
+     {
+      "document_id": "doc_0190a000-0000-7000-8000-000000000006",
+      "url": "https://beta.example/2026/06/01/harbor-ferry-6",
+      "title": "Harbor ferry schedule changes for summer, report 6",
+      "source": {
+       "source_id": "src_0190a000-0000-7000-8000-00000000000b",
+       "name": "Beta *Daily* <News>",
+       "domain": "beta.example"
+      },
+      "published_at": "2026-06-01T08:15:42Z",
+      "published_at_basis": "metadata",
+      "crawled_at": "2026-06-01T09:00:00Z",
+      "authors": [],
+      "section": null,
+      "language": "en",
+      "publisher_blurb": null,
+      "summary": null,
+      "summary_status": "not_generated",
+      "syndication": null,
+      "rights": {
+       "ai_input": "allow"
+      },
+      "provenance": {
+       "source_id": "src_0190a000-0000-7000-8000-00000000000b",
+       "source_version": null,
+       "derivation": "extracted",
+       "method_kind": "deterministic",
+       "derived_from": [],
+       "citation_verdict": null,
+       "retrieved_at": "2026-06-01T09:00:00Z"
+      },
+      "cited": true
+     }
+    ],
+    "ai_generated": true,
+    "model": "claude-opus-5-5",
+    "generated_at": "2026-06-01T10:00:00Z",
+    "provenance": {
+     "source_id": null,
+     "source_version": null,
+     "retrieved_at": "2026-06-01T10:00:00Z",
+     "derivation": "generated",
+     "method_kind": "llm",
+     "derived_from": [
+      {
+       "logical_id": "doc_0190a000-0000-7000-8000-000000000006"
+      },
+      {
+       "logical_id": "doc_0190a000-0000-7000-8000-000000000005"
+      }
+     ],
+     "citation_verdict": null
+    }
+   },
+   "read_model_watermark": 42,
+   "freshness": {
+    "ingested_through": "2026-06-01T09:30:12Z",
+    "window_start": "2026-03-03T09:30:12Z"
+   },
+   "notices": []
+  }
+ },
+ "ask_news_partial": {
+  "tool": "ask_news",
+  "body": {
+   "data": {
+    "turn_id": "turn_0190a000-0000-7000-8000-000000000201",
+    "question": "Did the Lakemont ferry timetable change?",
+    "answer": {
+     "text": "The board approved 14 extra weekly sailings.",
+     "sentences": [
+      {
+       "text": "The board approved 14 extra weekly sailings.",
+       "citations": [
+        {
+         "ref_type": "document",
+         "ref_id": "doc_0190a000-0000-7000-8000-000000000006",
+         "ref_version": 1
+        }
+       ],
+       "citation_verdict": null
+      }
+     ]
+    },
+    "refusal": {
+     "reason": "low_confidence_partial",
+     "branch": "epistemic",
+     "redirect": null
+    },
+    "citation_health": {
+     "sentences_checked": 2,
+     "sentences_flagged": 1,
+     "unsupported_sentence_rate": 0.5
+    },
+    "documents": [
+     {
+      "document_id": "doc_0190a000-0000-7000-8000-000000000006",
+      "url": "https://beta.example/2026/06/01/harbor-ferry-6",
+      "title": "Harbor ferry schedule changes for summer, report 6",
+      "source": {
+       "source_id": "src_0190a000-0000-7000-8000-00000000000b",
+       "name": "Beta *Daily* <News>",
+       "domain": "beta.example"
+      },
+      "published_at": "2026-06-01T08:15:42Z",
+      "published_at_basis": "metadata",
+      "crawled_at": "2026-06-01T09:00:00Z",
+      "authors": [],
+      "section": null,
+      "language": "en",
+      "publisher_blurb": null,
+      "summary": null,
+      "summary_status": "not_generated",
+      "syndication": null,
+      "rights": {
+       "ai_input": "allow"
+      },
+      "provenance": {
+       "source_id": "src_0190a000-0000-7000-8000-00000000000b",
+       "source_version": null,
+       "derivation": "extracted",
+       "method_kind": "deterministic",
+       "derived_from": [],
+       "citation_verdict": null,
+       "retrieved_at": "2026-06-01T09:00:00Z"
+      },
+      "cited": true
+     },
+     {
+      "document_id": "doc_0190a000-0000-7000-8000-000000000005",
+      "url": "https://alpha.example/2026/06/01/harbor-ferry-5",
+      "title": "Harbor ferry schedule changes for summer, report 5",
+      "source": {
+       "source_id": "src_0190a000-0000-7000-8000-00000000000a",
+       "name": "Synthetic Alpha Gazette",
+       "domain": "alpha.example"
+      },
+      "published_at": "2026-06-01T08:15:42Z",
+      "published_at_basis": "metadata",
+      "crawled_at": "2026-06-01T09:00:00Z",
+      "authors": [],
+      "section": null,
+      "language": "en",
+      "publisher_blurb": null,
+      "summary": null,
+      "summary_status": "not_generated",
+      "syndication": null,
+      "rights": {
+       "ai_input": "allow"
+      },
+      "provenance": {
+       "source_id": "src_0190a000-0000-7000-8000-00000000000a",
+       "source_version": null,
+       "derivation": "extracted",
+       "method_kind": "deterministic",
+       "derived_from": [],
+       "citation_verdict": null,
+       "retrieved_at": "2026-06-01T09:00:00Z"
+      },
+      "cited": false
+     }
+    ],
+    "ai_generated": true,
+    "model": "claude-opus-5-5",
+    "generated_at": "2026-06-01T10:00:00Z",
+    "provenance": {
+     "source_id": null,
+     "source_version": null,
+     "retrieved_at": "2026-06-01T10:00:00Z",
+     "derivation": "generated",
+     "method_kind": "llm",
+     "derived_from": [
+      {
+       "logical_id": "doc_0190a000-0000-7000-8000-000000000006"
+      }
+     ],
+     "citation_verdict": null
+    }
+   },
+   "read_model_watermark": 42,
+   "freshness": {
+    "ingested_through": "2026-06-01T09:30:12Z",
+    "window_start": "2026-03-03T09:30:12Z"
+   },
+   "notices": []
+  }
+ },
+ "list_sources": {
+  "tool": "list_sources",
+  "body": {
+   "edges": [
+    {
+     "node": {
+      "source_id": "src_0190a000-0000-7000-8000-00000000000a",
+      "source_key": "domain:alpha.example",
+      "name": "Synthetic Alpha Gazette",
+      "domain": "alpha.example",
+      "home_jurisdiction": {
+       "country": "US",
+       "level": "local",
+       "subdivision": null
+      },
+      "language": [
+       "en"
+      ],
+      "document_count": 1204,
+      "newest_published_at": "2026-06-01T08:15:42Z",
+      "rights": {
+       "ai_input": "allow"
+      },
+      "provenance": {
+       "source_id": "src_0190a000-0000-7000-8000-00000000000a",
+       "source_version": null,
+       "derivation": "resolved",
+       "method_kind": "human",
+       "derived_from": [],
+       "citation_verdict": null,
+       "retrieved_at": null
+      }
+     },
+     "cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ0"
+    },
+    {
+     "node": {
+      "source_id": "src_0190a000-0000-7000-8000-00000000000b",
+      "source_key": "domain:beta.example",
+      "name": "Beta *Daily* <News>",
+      "domain": "beta.example",
+      "home_jurisdiction": {
+       "country": "US",
+       "level": "local",
+       "subdivision": null
+      },
+      "language": [
+       "en"
+      ],
+      "document_count": 0,
+      "newest_published_at": null,
+      "rights": {
+       "ai_input": "allow"
+      },
+      "provenance": {
+       "source_id": "src_0190a000-0000-7000-8000-00000000000b",
+       "source_version": null,
+       "derivation": "resolved",
+       "method_kind": "human",
+       "derived_from": [],
+       "citation_verdict": null,
+       "retrieved_at": null
+      }
+     },
+     "cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ1"
+    }
+   ],
+   "page_info": {
+    "has_next_page": true,
+    "has_previous_page": false,
+    "start_cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ0",
+    "end_cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ1"
+   },
+   "read_model_watermark": 42,
+   "notices": []
+  }
+ },
+ "list_monitors": {
+  "tool": "list_monitors",
+  "body": {
+   "edges": [
+    {
+     "node": {
+      "monitor_id": "mon_0190a000-0000-7000-8000-000000000301",
+      "name": "Ferry | schedule\nwatch",
+      "status": "active",
+      "status_reason": null,
+      "query": {
+       "q": "ferry",
+       "retrieval": "lexical",
+       "sources": [],
+       "exclude_sources": [],
+       "collapse_syndicated": true
+      },
+      "channel": "poll",
+      "webhook_url": null,
+      "webhook_secret_prefix": null,
+      "created_at": "2026-05-01T00:00:00Z",
+      "updated_at": "2026-05-02T00:00:00Z",
+      "last_evaluated_at": "2026-06-01T09:30:00Z",
+      "evaluated_through": 4200,
+      "last_match_at": "2026-06-01T09:31:07Z",
+      "delivery": null
+     },
+     "cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ0"
+    },
+    {
+     "node": {
+      "monitor_id": "mon_0190a000-0000-7000-8000-000000000302",
+      "name": "Harbor works",
+      "status": "suspended",
+      "status_reason": "webhook_failing",
+      "query": {
+       "q": "ferry",
+       "retrieval": "lexical",
+       "sources": [],
+       "exclude_sources": [],
+       "collapse_syndicated": true
+      },
+      "channel": "webhook",
+      "webhook_url": "https://hooks.example/in",
+      "webhook_secret_prefix": "whsec_ab12",
+      "created_at": "2026-05-01T00:00:00Z",
+      "updated_at": "2026-05-02T00:00:00Z",
+      "last_evaluated_at": "2026-06-01T09:30:00Z",
+      "evaluated_through": 4200,
+      "last_match_at": null,
+      "delivery": {
+       "last_success_at": null,
+       "consecutive_failures": 6,
+       "last_failure_reason": "timeout"
+      }
+     },
+     "cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ1"
+    }
+   ],
+   "page_info": {
+    "has_next_page": false,
+    "has_previous_page": false,
+    "start_cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ0",
+    "end_cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ1"
+   },
+   "read_model_watermark": 42,
+   "notices": []
+  }
+ },
+ "list_monitors_empty": {
+  "tool": "list_monitors",
+  "body": {
+   "edges": [],
+   "page_info": {
+    "has_next_page": false,
+    "has_previous_page": false,
+    "start_cursor": null,
+    "end_cursor": null
+   },
+   "read_model_watermark": 42,
+   "notices": []
+  }
+ },
+ "list_monitor_matches": {
+  "tool": "list_monitor_matches",
+  "body": {
+   "edges": [
+    {
+     "node": {
+      "match_id": "mat_0190a000-0000-7000-8000-000000000401",
+      "monitor_id": "mon_0190a000-0000-7000-8000-000000000301",
+      "matched_at": "2026-06-01T09:31:07Z",
+      "score": null,
+      "match_basis": "lexical",
+      "document": {
+       "document_id": "doc_0190a000-0000-7000-8000-000000000007",
+       "url": "https://alpha.example/2026/06/01/harbor-ferry-7",
+       "title": "Harbor ferry schedule changes for summer, report 7",
+       "source": {
+        "source_id": "src_0190a000-0000-7000-8000-00000000000a",
+        "name": "Synthetic Alpha Gazette",
+        "domain": "alpha.example"
+       },
+       "published_at": "2026-06-01T08:15:42Z",
+       "published_at_basis": "metadata",
+       "crawled_at": "2026-06-01T09:00:00Z",
+       "authors": [],
+       "section": null,
+       "language": "en",
+       "publisher_blurb": null,
+       "summary": null,
+       "summary_status": "not_generated",
+       "syndication": null,
+       "rights": {
+        "ai_input": "allow"
+       },
+       "provenance": {
+        "source_id": "src_0190a000-0000-7000-8000-00000000000a",
+        "source_version": null,
+        "derivation": "extracted",
+        "method_kind": "deterministic",
+        "derived_from": [],
+        "citation_verdict": null,
+        "retrieved_at": "2026-06-01T09:00:00Z"
+       }
+      }
+     },
+     "cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ0"
+    },
+    {
+     "node": {
+      "match_id": "mat_0190a000-0000-7000-8000-000000000402",
+      "monitor_id": "mon_0190a000-0000-7000-8000-000000000301",
+      "matched_at": "2026-06-01T09:32:00Z",
+      "score": 0.73456,
+      "match_basis": "both",
+      "document": {
+       "document_id": "doc_0190a000-0000-7000-8000-000000000008",
+       "url": "https://beta.example/2026/06/01/harbor-ferry-8",
+       "title": "Harbor ferry schedule changes for summer, report 8",
+       "source": {
+        "source_id": "src_0190a000-0000-7000-8000-00000000000b",
+        "name": "Beta *Daily* <News>",
+        "domain": "beta.example"
+       },
+       "published_at": "2026-06-01T08:15:42Z",
+       "published_at_basis": "metadata",
+       "crawled_at": "2026-06-01T09:00:00Z",
+       "authors": [],
+       "section": null,
+       "language": "en",
+       "publisher_blurb": null,
+       "summary": null,
+       "summary_status": "ai_input_denied",
+       "syndication": null,
+       "rights": {
+        "ai_input": "deny"
+       },
+       "provenance": {
+        "source_id": "src_0190a000-0000-7000-8000-00000000000b",
+        "source_version": null,
+        "derivation": "extracted",
+        "method_kind": "deterministic",
+        "derived_from": [],
+        "citation_verdict": null,
+        "retrieved_at": "2026-06-01T09:00:00Z"
+       }
+      }
+     },
+     "cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ1"
+    }
+   ],
+   "page_info": {
+    "has_next_page": false,
+    "has_previous_page": false,
+    "start_cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ0",
+    "end_cursor": "djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ1"
+   },
+   "read_model_watermark": 42,
+   "notices": [
+    {
+     "code": "monitor-match-cap-reached",
+     "message": "This monitor reached its daily cap; later matches were dropped.",
+     "details": {
+      "day": "2026-05-31",
+      "dropped": 5
+     }
+    }
+   ],
+   "resume_after": "bWF0Y2g6NDIwMQ"
+  }
+ },
+ "get_usage": {
+  "tool": "get_usage",
+  "body": {
+   "data": {
+    "account_id": "acc_0190a000-0000-7000-8000-000000000501",
+    "plan": "free",
+    "key": {
+     "key_id": "key_0190a000-0000-7000-8000-000000000601",
+     "display_prefix": "esk_Fixture1",
+     "name": "k0",
+     "scopes": [
+      "read:documents",
+      "read:usage"
+     ],
+     "status": "active",
+     "created_at": "2026-05-01T00:00:00Z",
+     "last_used_at": "2026-06-01T09:00:00Z",
+     "expires_at": null
+    },
+    "quotas": [
+     {
+      "quota": "search_daily",
+      "limit": 500,
+      "used": 2,
+      "remaining": 498,
+      "window": "day",
+      "resets_at": "2026-06-02T00:00:00Z"
+     },
+     {
+      "quota": "monitors_active",
+      "limit": 3,
+      "used": 1,
+      "remaining": 2,
+      "window": "none",
+      "resets_at": null
+     }
+    ],
+    "llm_features": {
+     "ask": {
+      "status": "suspended",
+      "resumes_at": "2026-06-02T00:00:00Z"
+     },
+     "summary": {
+      "status": "available",
+      "resumes_at": null
+     }
+    }
+   },
+   "read_model_watermark": 42,
+   "notices": [
+    {
+     "code": "terms-update",
+     "message": "The terms change on 2026-07-01."
+    }
+   ]
+  }
+ }
+}

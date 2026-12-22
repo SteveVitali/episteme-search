@@ -16,6 +16,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from es.mcp.render import inline
+
 __all__ = ["problem_text", "refusal_text"]
 
 
@@ -31,7 +33,7 @@ def problem_text(problem: Mapping[str, Any]) -> str:
         text += f" Retry after {retry_after} s."
     invalid = problem.get("invalid_params") or []
     if invalid:
-        text += " Invalid: " + "; ".join(f"{p['name']} ({p['reason']})" for p in invalid) + "."
+        text += " Invalid: " + "; ".join(f"{inline(p['name'])} ({inline(p['reason'])})" for p in invalid) + "."
     return text
 
 

@@ -1,0 +1,5 @@
+The board approved 14 extra weekly sailings. [1] A second operator will run \*two\* boats on weekends. [2][1]
+[1] Harbor ferry schedule changes for summer, report 6 | Beta \*Daily\* \<News\> | 2026-06-01 | https://beta.example/2026/06/01/harbor-ferry-6 | id doc_0190a000-0000-7000-8000-000000000006
+[2] Harbor ferry schedule changes for summer, report 5 | Synthetic Alpha Gazette | 2026-06-01 | https://alpha.example/2026/06/01/harbor-ferry-5 | id doc_0190a000-0000-7000-8000-000000000005
+citations checked: 2, withheld: 0
+AI-generated answer (claude-opus-5-5).
