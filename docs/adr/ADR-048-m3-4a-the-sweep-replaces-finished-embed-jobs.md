@@ -112,3 +112,6 @@ No spec row changes. §4.12, §3.5.1, §3.8 and §3.8.1 stand as written.
 - An embedding-space switch (§5.3) comes to rely on `live` documents with no `space_id` being left alone.
 - `jobs` grows past §3.8's revisit point (100,000 jobs a day); then index the payload lookup.
 - A sweep over a real backlog holds the embed slot for longer than its 15-minute period; then cap the batches a sweep.
+
+Superseded in part by ADR-060 (decision 9), 2026-12-22: the sweep's 6-hour age runs from the first job of the
+document's run (§3.5.1 as amended by Q-107).

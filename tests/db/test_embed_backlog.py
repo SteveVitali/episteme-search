@@ -1,5 +1,7 @@
 """The backlog clause of ``embed_stall`` on Postgres with FakeVoyage (M3.4a AC-1 to AC-5a, AC-7 to AC-10; ADR-048;
-closes D-M1.5-1; REQ-C3-15, REQ-C2-16, REQ-D2-03, REQ-C1-11 cited; spec Part 04 §4.12, §4.14, Part 03 §3.5.1, §3.8.1).
+closes D-M1.5-1; REQ-C3-15, REQ-C2-16, REQ-D2-03, REQ-C1-11 cited; spec Part 04 §4.12, §4.14, Part 03 §3.5.1, §3.8.1),
+and the 6-hour age from the first job of a document's run (M3.4d AC-1 to AC-3, AC-5; ADR-060; closes D-M3.4a-1;
+§3.5.1 as amended by Q-107).
 
 A document that needs a vector and that no live ``embed`` job holds gets a new job by its newest job's state: ``dead``,
 ``succeeded`` or purged at the next sweep, ``failed`` an hour after it failed, ``cancelled`` never; and only while the
@@ -811,7 +813,7 @@ def test_replacements_spanning_6_hours_publish_the_document_6_hours_after_its_fi
     st = stage(fake)
     with db.connect() as conn:
         (doc,) = pending(conn, ["Harbor ferry schedule"])
-        first = finished(conn, [doc], "dead", created_h=0.5, finished_min=1)  # dead after its retries (an UPDATE)
+        first = finished(conn, [doc], "dead", created_h=0.5, finished_min=1)  # dead after its retries (inserted)
     run(record_opt_out(db.dsn))
     sweep(db, st)  # the dead job is replaced at the next sweep
     with db.connect() as conn:
@@ -835,6 +837,10 @@ def test_replacements_spanning_6_hours_publish_the_document_6_hours_after_its_fi
         ages(conn, first, created_min=6 * 60 + 1)
         assert one(conn, "SELECT count(*) FROM jobs WHERE kind = 'embed' "
                          "AND (coalesce(finished_at, now()) - created_at) >= interval '6 hours'") == 0  # fmt: skip
+        # Each job was replaced (the next one created) within 6 hours of its own creation.
+        assert one(conn, "SELECT bool_and(next - created_at < interval '6 hours') FROM (SELECT created_at, "
+                         "lead(created_at) OVER (ORDER BY created_at, job_id) AS next FROM jobs "
+                         "WHERE kind = 'embed') j WHERE next IS NOT NULL")  # fmt: skip
     sweep(db, st)
     with db.connect() as conn:
         assert status(conn, doc) == "live" and vectors(conn, [doc]) == 0

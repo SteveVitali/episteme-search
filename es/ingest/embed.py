@@ -39,7 +39,7 @@ the digest SHA-256 of the five joined by line feeds. ``migrate_and_gate``'s seed
    ``sync_search_rows``); a vector that arrives later bumps ``ingest_seq`` again. The run's first job (§3.5.1 as
    amended by Q-107; ADR-060) is the newest surviving ``embed`` job listing the document that is ``cancelled``, else
    the oldest surviving one: a replacement, by this sweep or by a recapture's batch, continues the run, so an outage
-   that ends each job before its 6 hours no longer keeps the document from search; only the operator's cancel
+   that ends each job before its 6 hours does not keep the document from search; only the operator's cancel
    starts a run again.
 2. **Orphans** (ADR-031). A ``pending`` document that needs a vector and sits in no ``embed`` job's payload, in any
    state, gets an ordinary ``embed`` job through ``enqueue_embed`` (batches of 128), so its 6-hour age starts at that
