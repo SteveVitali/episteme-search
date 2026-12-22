@@ -10,8 +10,8 @@
 - **Harness:** claude-code/claude-opus-5-5/headless
 - **Skills:** ca89962
 - **Started:** 2026-12-22T05:54:19Z
-- **Closed:** (open)
-- **ci:** (at close)
+- **Closed:** 2026-12-22T07:05:59Z
+- **ci:** pass #51@961c6c5 (test 50994521770; images 50994521654)
 
 ## Boundary read before the start
 
@@ -232,4 +232,21 @@ was checked against the spec and the code before it was acted on:
 
 ## Evidence report
 
-(Phase 6.)
+- **PR:** https://github.com/SteveVitali/episteme-search/pull/51 (body: `docs/build/pr/M4a.1.md`), base `main` @ 867383a.
+- **Acceptance criteria:** AC1 to AC13 are met at the layers the contract names or above (the gap table): AC1 to AC8
+  fixture-verified; AC9 engineered; AC10 to AC12 fixture-verified where engineered was required; AC13 with this
+  closeout.
+- **Gap analysis:** the first implementation met every row on its tests; the independent review then found four bugs,
+  three spec deviations and two hazards for later tickets that those tests did not cover. Nine were fixed and one was
+  hardened, each with a test; two nits were left unchanged, with the reason (the table above).
+- **Verification:** locally-green after the fixes (`make pytest` 4,371 + 22, contract 385, canary 9, lint clean,
+  `shapes check --base origin/main` ok); 8 of 8 mutants caught; the dry-run plan matches its baseline; CI `test` and
+  `images` pass on 961c6c5.
+- **Deviations:** size: 2,641 changed lines of product and test code against 1,600 (ADR-061 decision 11), recorded
+  rather than cutting a deliverable. Otherwise none from the contract.
+- **For the operator:** nothing owed by this ticket. D-M4a.1-1 to D-M4a.1-3 close with M4a.2; D-M4a.1-4 with the
+  space-migration ticket (M4c.6). Re-activating a `webhook_failing` monitor answers 503 until M4a.4 fills the ping
+  port; no monitor can be `webhook_failing` before then.
+- **ci:** pass #51@961c6c5 (test 50994521770; images 50994521654)
+- **Records:** `check-build-memory.sh .`: its one violation is `docs/build/LEDGER.md.drive-lock`, the running drive
+  loop's untracked lock directory, as in earlier runs; `--staged` clean before the main commits and before this one.
