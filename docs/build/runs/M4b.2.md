@@ -175,3 +175,16 @@ Stamped: REQ-A3-23, REQ-B2-29, REQ-C6-06, REQ-C6-07, REQ-C6-08, REQ-C6-11, REQ-C
   9. The sign-out forms' refusal pages were not crawled. Not changed: every response goes through the same middleware,
      and the CSRF test asserts their 403 HTML pages.
   10. ADR-068 and the D-rows were missing at review time. Written.
+
+## Evidence report
+
+AC1 to AC7 and AC9 are met (fixture-verified), AC8 and AC10 are met (engineered) and AC11 is met (agentic).
+- Deferrals: opened D-M4b.2-1 (H, M4c.1: backups within 14 days), D-M4b.2-2 (H, M4c.3a: logs within 30 days),
+  D-M4b.2-3 (D, REC.2: §8.11's wording of three columns), D-M4b.2-4 (H, M4c.5a: the deletion record in
+  `ops_journal`); none closed.
+- Decisions: ADR-068 (13 decisions).
+- The size budget was exceeded (3,351 lines against 1,700) and the ticket was not split.
+- CI at c49fd1b: `test` and `eval-replay` pass (`test` 8 min 35 s); `images` and `extraction-gate` did not run (no
+  path of theirs changed).
+- **Closed:** 2026-12-22T17:30:15Z
+- **ci:** pass #58@c49fd1b (test 51119995376; eval-replay 51119995223)
