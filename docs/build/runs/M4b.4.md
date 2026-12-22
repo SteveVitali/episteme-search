@@ -169,3 +169,15 @@ PR: see `docs/build/pr/M4b.4.md`. Every AC is met at its required layer (gap tab
 D-M4b.4-1 (P, H13 values), D-M4b.4-2 (P, H14 publish), D-M4b.4-3 (H, M4c.3a), D-M4b.4-4 (H, M4c.5a), D-M4b.4-5 (H,
 M4c.3b); none closed. Deviations: size over budget; closing without a suppression id (ADR-070); the image not built
 locally. The M4b exit report is PENDING the operator; the launch check fails while H13 and H14 are open, as intended.
+
+## CI
+
+`ci: pass #60@05566dd (eval-replay 51159193325; test 51159193320; extraction-gate 51159193372; images 51159193523)`
+(`ci-boundary.sh --pr 60`). The `test` job ran 12m48s (M4b.3's #59: 12m54s); `images` 14m52s built the app image
+with `legal/`, the build this run did not make locally.
+
+Correction to the gap table's BM-DIGEST-01 row: the last row under the M4b banner is HUMAN-H14 (manifest row 56), not
+M4b.4. The digest is written at this session's end (trigger `session-end`), which BM-DIGEST-01 also requires.
+
+Validation at close: `check-build-memory.sh . --staged` no violations; `check-build-memory.sh .` one violation, the
+untracked `docs/build/LEDGER.md.drive-lock` directory the driving loop holds as its lock (not a record of this run).
