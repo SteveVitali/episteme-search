@@ -14,6 +14,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import timedelta
 from typing import Any
 from uuid import UUID
@@ -50,11 +51,14 @@ from es.worker.worker import Worker
 from tests.db.jobs import connect, wait_for
 from tests.db.search_rows import publish
 from tests.db.test_embed_stage import BODY, NOW, one, pending, place, run_job, stage, sweep, vectors
+from tests.fakes.extract import CRAWLED_AT, observation
 from tests.fakes.queue_kinds import FAST
 from tests.fakes.voyage import FakeVoyage
 from tests.support.database import Database
-from tests.support.pipeline import as_worker, job, record_opt_out, run
+from tests.support.pipeline import as_worker, job, load_fixture_registry, record_opt_out, run
+from tests.support.pipeline_docs import feed
 from tests.support.search import as_api
+from tests.support.warcgen import page
 
 type Conn = psycopg.Connection[Any]
 
@@ -779,3 +783,196 @@ def test_one_sweep_over_every_state_enqueues_exactly_what_the_rule_admits(db: Da
     wanted = {str(d) for d, (_, replaced) in zip(docs, cases, strict=False) if replaced} | {str(docs[-2])}
     with db.connect() as conn:
         assert len(queued(conn)) == live + 1 and set(queued(conn)[-1]) == wanted
+
+
+# ---- M3.4d: the age runs from the first job of the document's run (ADR-060; §3.5.1 as amended by Q-107) -----------
+
+
+def ages(conn: Conn, job_id: int, *, created_min: float, finished_min: float | None = None) -> None:
+    """Move one job's ``created_at`` (and ``finished_at``) back on the database clock."""
+    conn.execute(
+        "UPDATE jobs SET created_at = now() - make_interval(secs => %s), "
+        "finished_at = coalesce(now() - make_interval(secs => %s), finished_at) WHERE job_id = %s",
+        [created_min * 60, None if finished_min is None else finished_min * 60, job_id],
+    )
+
+
+def newest_job(conn: Conn) -> tuple[int, str]:
+    row = one(conn, "SELECT job_id, state::text FROM jobs WHERE kind = 'embed' ORDER BY job_id DESC LIMIT 1")
+    return int(row[0]), str(row[1])
+
+
+def test_replacements_spanning_6_hours_publish_the_document_6_hours_after_its_first_job(db: Database) -> None:
+    """AC-1 (D-M3.4a-1's first test). The first job dies and the real sweep replaces it; the new one fails through the
+    real ``Worker`` on FakeVoyage's ``refused`` key and is replaced after its hour. Each job ended or was replaced
+    within 6 hours of its own ``created_at`` and the newest is minutes old: by the newest job (ADR-048 decision 9) the
+    document would never be published; by the run's first it is published past 6 hours, and the vector lands later."""
+    fake = FakeVoyage()
+    st = stage(fake)
+    with db.connect() as conn:
+        (doc,) = pending(conn, ["Harbor ferry schedule"])
+        first = finished(conn, [doc], "dead", created_h=0.5, finished_min=1)  # dead after its retries (an UPDATE)
+    run(record_opt_out(db.dsn))
+    sweep(db, st)  # the dead job is replaced at the next sweep
+    with db.connect() as conn:
+        second, state = newest_job(conn)
+        assert state == "queued" and second != first and status(conn, doc) == "pending"
+    fake.fail_next("refused")
+    work(db, st)  # the key is refused: the job fails at once
+    with db.connect() as conn:
+        assert newest_job(conn) == (second, "failed")
+        ages(conn, first, created_min=5 * 60, finished_min=4 * 60)
+        ages(conn, second, created_min=3 * 60, finished_min=61)  # past its hour
+    sweep(db, st)
+    with db.connect() as conn:
+        third, state = newest_job(conn)
+        assert state == "queued" and third not in (first, second) and status(conn, doc) == "pending"
+        ages(conn, first, created_min=5 * 60 + 59)
+        assert one(conn, "SELECT now() - created_at < interval '6 hours' FROM jobs WHERE job_id = %s", [third])
+    sweep(db, st)
+    with db.connect() as conn:
+        assert status(conn, doc) == "pending"  # 5 h 59 min after the first job
+        ages(conn, first, created_min=6 * 60 + 1)
+        assert one(conn, "SELECT count(*) FROM jobs WHERE kind = 'embed' "
+                         "AND (coalesce(finished_at, now()) - created_at) >= interval '6 hours'") == 0  # fmt: skip
+    sweep(db, st)
+    with db.connect() as conn:
+        assert status(conn, doc) == "live" and vectors(conn, [doc]) == 0
+        assert one(conn, "SELECT listable AND space_id IS NULL FROM search_docs WHERE document_id = %s", [doc])
+        seq = one(conn, "SELECT ingest_seq FROM documents WHERE document_id = %s", [doc])
+        assert seq is not None and queued(conn) == [[str(doc)]]  # the third job still holds it: nothing new
+    work(db, st)  # the client answers
+    with db.connect() as conn:
+        assert vectors(conn, [doc]) == 1 and newest_job(conn) == (third, "succeeded")
+        assert one(conn, "SELECT ingest_seq FROM documents WHERE document_id = %s", [doc]) > seq
+        assert one(conn, "SELECT space_id FROM search_docs WHERE document_id = %s", [doc]) == 1
+
+
+def test_a_document_whose_dead_job_is_past_6_hours_is_published_and_gets_its_new_job_in_one_sweep(
+    db: Database, caplog: pytest.LogCaptureFixture
+) -> None:
+    """AC-2 (D-M3.4a-1's second test): the first clause publishes it lexical-only and the backlog clause, in the same
+    sweep, gives it exactly one new job; the job's vector then lands."""
+    caplog.set_level(logging.WARNING)
+    st = stage(FakeVoyage())
+    with db.connect() as conn:
+        (doc,) = pending(conn, ["Harbor ferry schedule"])
+        finished(conn, [doc], "dead", created_h=7, finished_min=5 * 60)
+    run(record_opt_out(db.dsn))
+    before = count(BACKLOG_METRIC)
+    sweep(db, st)
+    assert count(BACKLOG_METRIC) == before + 1
+    assert caplog.text.count("embed_stall: 1 document(s) without a vector got a new embed job") == 1
+    with db.connect() as conn:
+        assert status(conn, doc) == "live"
+        assert one(conn, "SELECT listable AND space_id IS NULL FROM search_docs WHERE document_id = %s", [doc])
+        seq = one(conn, "SELECT ingest_seq FROM documents WHERE document_id = %s", [doc])
+        assert queued(conn) == [[str(doc)]]
+        assert one(conn, "SELECT count(*) FROM jobs WHERE kind = 'embed'") == 2
+    assert drain(db, st) == 1
+    with db.connect() as conn:
+        assert vectors(conn, [doc]) == 1
+        assert one(conn, "SELECT ingest_seq FROM documents WHERE document_id = %s", [doc]) > seq
+
+
+@pytest.mark.parametrize(
+    ("jobs", "published"),
+    [  # the document's jobs, oldest first: (state, created hours ago); whether one sweep publishes it
+        pytest.param([("dead", 9), ("cancelled", 5)], False, id="newest-cancelled-5h-after-a-9h-dead"),
+        pytest.param([("dead", 9), ("cancelled", 7)], True, id="newest-cancelled-7h-after-a-9h-dead"),
+        pytest.param([("dead", 9), ("cancelled", 7), ("dead", 2)], True, id="older-cancelled-7h-then-a-newer-job"),
+        pytest.param([("dead", 9), ("cancelled", 5), ("dead", 2)], False, id="older-cancelled-5h-then-a-newer-job"),
+        pytest.param([("dead", 7), ("queued", 1)], True, id="newest-queued"),
+        pytest.param([("failed", 7), ("running", 1)], True, id="newest-running"),
+        pytest.param([("succeeded", 7), ("dead", 1)], True, id="succeeded-in-the-run"),
+        pytest.param([("queued", 7), ("dead", 2)], True, id="older-queued-in-the-run"),
+        pytest.param([("dead", 5)], False, id="only-job-under-6h"),
+        pytest.param([("queued", 5)], False, id="only-job-queued-under-6h"),
+    ],
+)
+def test_the_run_of_a_documents_jobs_starts_at_its_newest_cancel_else_its_oldest_job(
+    db: Database, jobs: list[tuple[str, float]], published: bool
+) -> None:
+    """AC-3: inserted job rows (no product path makes these quickly); the opt-out is unset, so the sweep enqueues
+    nothing and only its first clause acts."""
+    with db.connect() as conn:
+        (doc,) = pending(conn, ["Harbor ferry schedule"])
+        for state, created_h in jobs:
+            finished(conn, [doc], state, created_h=created_h, finished_min=30)
+    sweep(db)
+    with db.connect() as conn:
+        assert status(conn, doc) == ("live" if published else "pending")
+
+
+def test_embed_failed_at_still_publishes_at_once(db: Database) -> None:
+    """AC-3: a document the stage marked ``embed_failed_at`` is published at the next sweep, whatever its jobs' age;
+    a sibling under the same 1-hour job stays ``pending``."""
+    with db.connect() as conn:
+        failed, waiting = pending(conn, ["Harbor ferry schedule", "Storm warning issued"])
+        finished(conn, [failed, waiting], "succeeded", created_h=1)
+        conn.execute("UPDATE documents SET embed_failed_at = now() WHERE document_id = %s", [failed])
+    sweep(db)
+    with db.connect() as conn:
+        assert status(conn, failed) == "live" and status(conn, waiting) == "pending"
+
+
+def test_a_purged_first_job_leaves_the_run_to_its_oldest_surviving_job(db: Database) -> None:
+    """AC-3: the real ``retention`` deletes the 9-hour first job (only its ``finished_at`` is moved back past the
+    window); the run then starts at the 5-hour ``dead`` job and the document stays ``pending``."""
+    with db.connect() as conn:
+        (doc,) = pending(conn, ["Harbor ferry schedule"])
+        first = finished(conn, [doc], "dead", created_h=9, finished_min=8 * 24 * 60)
+        kept = finished(conn, [doc], "dead", created_h=5, finished_min=4 * 60)
+
+    async def purge() -> None:
+        async with job(as_worker(db.dsn), "retention", f"retention:{next(_N)}") as ctx:
+            await retention(ctx)
+
+    run(purge())
+    with db.connect() as conn:
+        assert [r[0] for r in conn.execute("SELECT job_id FROM jobs WHERE kind = 'embed'").fetchall()] == [kept]
+        assert first != kept
+    sweep(db)
+    with db.connect() as conn:
+        assert status(conn, doc) == "pending"
+        ages(conn, kept, created_min=6 * 60 + 1)
+    sweep(db)
+    with db.connect() as conn:
+        assert status(conn, doc) == "live"
+
+
+def test_a_recaptures_job_continues_the_run(db: Database) -> None:
+    """AC-3, through the real ingest write path (``_replaced``, ``write_texts``, ``_enqueue_embeds``; the fixtures of
+    ``tests/db/test_merge_and_embed.py``): a ``pending`` document whose job ended ``dead`` is recaptured with a material
+    change, so ingest gives it a new job; the document still ages from the dead job, the run's first."""
+    story = page("recap-story", "https://gazette.example/news/recap-story")
+    rewrite = page("recap-rewrite", story.url).body_text
+    base = observation(story, offset=1)
+    material = replace(observation(story, offset=4, body_text=rewrite), crawled_at=CRAWLED_AT + timedelta(hours=6))
+    fake = FakeVoyage()
+
+    async def ingest() -> None:
+        async with await connect(db.dsn) as conn:
+            await load_fixture_registry(conn)
+        await feed(db.dsn, [base], fake, embed=False)
+
+    run(ingest())
+    with db.connect() as conn:
+        doc = one(conn, "SELECT document_id FROM documents")
+        first, state = newest_job(conn)
+        assert state == "queued" and status(conn, doc) == "pending"
+        conn.execute("UPDATE jobs SET state = 'dead', finished_at = now(), lease_expires_at = NULL WHERE job_id = %s",
+                     [first])  # fmt: skip
+        ages(conn, first, created_min=5 * 60, finished_min=4 * 60)
+    run(feed(db.dsn, [material], fake, embed=False))
+    with db.connect() as conn:
+        second, state = newest_job(conn)
+        assert state == "queued" and second != first and status(conn, doc) == "pending"
+        assert one(conn, "SELECT body FROM document_texts WHERE document_id = %s", [doc]) == rewrite
+    sweep(db)
+    with db.connect() as conn:
+        assert status(conn, doc) == "pending"  # 5 hours after the first job
+        ages(conn, first, created_min=6 * 60 + 1)
+    sweep(db)
+    with db.connect() as conn:
+        assert status(conn, doc) == "live" and queued(conn) == [[str(doc)]] and fake.calls == []
