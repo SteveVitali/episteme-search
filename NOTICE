@@ -11,3 +11,9 @@ data/tokenizers/voyage-4-lite/tokenizer.json.gz
   Apache License, Version 2.0. Its source, revision and hashes are recorded in
   data/tokenizers/voyage-4-lite/NOTICE.md, and its license text is
   data/tokenizers/voyage-4-lite/LICENSE-2.0.txt.
+
+data/tokenizers/o200k_base/o200k_base.tiktoken.gz
+  The o200k_base byte-pair encoding of the tiktoken project, distributed unchanged
+  (gzip-compressed) under the MIT License, for the MCP footprint test only. Its source and
+  hashes are recorded in data/tokenizers/o200k_base/NOTICE.md, and its license text is
+  data/tokenizers/o200k_base/LICENSE-MIT.txt.

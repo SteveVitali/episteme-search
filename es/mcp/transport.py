@@ -19,8 +19,12 @@ ASGI application, then runs, before JSON-RPC:
    ``initialize`` and notifications count nothing.
 
 After the SDK answers, ``initialize``, ``server/discover``, ``tools/list`` and the resource lists settle as endpoint 18,
-``unmetered`` (0 units, no daily quota, ``surface = mcp``; §7.13). A ``tools/call`` is settled by its twin
-(``es.mcp.facade``); any other method writes nothing.
+``unmetered`` (0 units, no daily quota, ``surface = mcp``; §7.13). A ``tools/call`` is settled by its twin, and a
+``resources/read`` by EP-02 (``es.mcp.facade``); any other method writes nothing.
+
+The resources (§7.10, M4a.6): ``resources/list`` is empty; ``resources/templates/list`` names the one template,
+``episteme://v1/documents/{document_id}``, to a key whose scopes reach ``get_document``; ``resources/read`` runs
+EP-02 through the façade.
 
 ``McpTransport.running`` is the application's lifespan part: it makes a session manager (``run`` is once per manager)
 and runs it; a request outside it is 503 ``service-unavailable``.
@@ -46,7 +50,7 @@ from es.api.problems import ProblemError, invalid_request
 from es.api.registry import MCP_TOOLS
 from es.api.versioning import current_version
 from es.mcp.catalog import Catalog
-from es.mcp.facade import Facade
+from es.mcp.facade import DOCUMENT_TEMPLATE, Facade, ProgressSend
 from es.shell.admission import DB_UNAVAILABLE_RETRY_AFTER_S, SETTLED, AdmissionContext, Step
 from es.shell.auth import outcome
 from es.shell.metering import Outcome, meter_state
@@ -55,6 +59,7 @@ if TYPE_CHECKING:
     from es.api.app import ApiState
 
 __all__ = [
+    "DOCUMENT_RESOURCE",
     "INSTRUCTIONS",
     "MAX_BODY",
     "RATED_HERE",
@@ -74,6 +79,12 @@ TOOLS_LIST_TTL_MS = 300_000
 MAX_BODY = 16_384  # §7.13: the middleware's limit, and the SDK's behind it
 
 # §7.9 "Rate": the methods the transport counts against rate_minute from the parsed body.
+# §7.10 "Resources": one template, `application/json`, read through EP-02 (Part 01 §1.14; REQ-B1-41, REQ-C5-31).
+DOCUMENT_RESOURCE = types.ResourceTemplate(
+    name="document", uri_template=DOCUMENT_TEMPLATE, mime_type="application/json",
+    description="One document's metadata, links and any cached AI summary, as get_document returns it. Uses one "
+    "read_daily unit.",
+)  # fmt: skip
 RATED_HERE = frozenset({"tools/list", "server/discover", "resources/list", "resources/templates/list"})
 # §7.13: the methods settled as endpoint 18, unmetered.
 UNMETERED_HERE = frozenset({"initialize", *RATED_HERE})
@@ -131,12 +142,28 @@ class McpTransport:
             return types.ListToolsResult(tools=self.catalog.listed(frozenset(key.scopes)))
 
         async def call_tool(ctx: Any, params: types.CallToolRequestParams) -> types.CallToolResult:
-            return await facade.call(_outer(ctx.request), params.name, params.arguments)
+            return await facade.call(_outer(ctx.request), params.name, params.arguments, _progress(ctx))
+
+        async def list_resources(_ctx: Any, _params: Any) -> types.ListResourcesResult:
+            return types.ListResourcesResult(resources=[])  # §7.10: the one template, and no fixed resources
+
+        async def list_templates(ctx: Any, _params: Any) -> types.ListResourceTemplatesResult:
+            key = outcome(_outer(ctx.request)).key
+            if key is None:
+                raise RuntimeError("resources/templates/list ran without an authenticated key")
+            shown = self.catalog.get("get_document")  # the template reads EP-02, as get_document does
+            listed = [DOCUMENT_RESOURCE] if shown is not None and shown.scope in key.scopes else []
+            return types.ListResourceTemplatesResult(resource_templates=listed)
+
+        async def read_resource(ctx: Any, params: types.ReadResourceRequestParams) -> types.ReadResourceResult:
+            return await facade.read_resource(_outer(ctx.request), str(params.uri))
 
         server: Server[Any] = Server(
             SERVER_NAME, version=current_version(self.state.versions).version, instructions=INSTRUCTIONS,
             cache_hints={"tools/list": CacheHint(ttl_ms=TOOLS_LIST_TTL_MS, scope="private")},
             on_list_tools=list_tools, on_call_tool=call_tool, get_tool_input_schema=self.catalog.input_schema,
+            on_list_resources=list_resources, on_list_resource_templates=list_templates,
+            on_read_resource=read_resource,
         )  # fmt: skip
         server.middleware = []  # no tracing span: its attributes would carry a call's arguments (I-8)
         return server
@@ -204,6 +231,19 @@ class McpTransport:
         if method in UNMETERED_HERE and metered is not None:
             metered.select(Outcome.UNMETERED)
             await chain.settle(ctx, status.get("code", 500))
+
+
+def _progress(ctx: Any) -> ProgressSend | None:
+    """The sender of ``notifications/progress`` for a call whose client sent a ``progressToken`` (§7.12), else None."""
+    meta = getattr(ctx, "meta", None) or {}
+    if meta.get("progress_token") is None:
+        return None
+    session = ctx.session
+
+    async def send(progress: float, message: str) -> None:
+        await session.report_progress(progress, message=message)
+
+    return send
 
 
 def _raw(headers: dict[str, str]) -> list[tuple[bytes, bytes]]:

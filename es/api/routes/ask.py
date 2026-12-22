@@ -62,9 +62,11 @@ if TYPE_CHECKING:
     from es.llm.ask import AskTurn
     from es.llm.gate import Unit
 
-__all__ = ["ENTRY", "JSON", "AskBody", "AskData", "AskRequestModel", "negotiated"]
+__all__ = ["ASK_PROGRESS", "ENTRY", "JSON", "AskBody", "AskData", "AskRequestModel", "negotiated"]
 
 JSON: Final = "application/json"
+# A caller's progress hook on the request's context (``es.llm.ask.Progress``): MCP's ask_news sets it (Part 07 §7.12).
+ASK_PROGRESS: Final = "ask_progress"
 
 CALLED = Metering("called", Quota.ASK_DAILY, EndpointClass.SYNTHESIS)
 NO_CALL = Metering("no_call", Quota.SEARCH_DAILY, EndpointClass.SYNTHESIS)
@@ -319,7 +321,7 @@ async def ask(ctx: AdmissionContext) -> SingleEnvelope[AskData] | EventStream:
                 emit("turn", AskTurnEvent(turn_id=format_id(IdPrefix.TURN, turn_id), question=body.question))
             turn = await answer(
                 svc, body.question, search, body.max_documents, unit, turn_id=turn_id, received_at=received_at,
-                events=_Events(emit) if emit is not None else None,
+                events=_Events(emit) if emit is not None else None, progress=ctx.extras.get(ASK_PROGRESS),
             )  # fmt: skip
         finally:  # also for a turn that was cut: what it took decides how it is metered
             if unit.taken is not None:

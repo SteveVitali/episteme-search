@@ -9,6 +9,11 @@ connection is held while a vendor is called.
 **Deadline.** A turn ends ``margin_s`` before ``ask_deadline_s`` after its receipt, with a 503 when it has no outcome
 then. Its call ends a margin earlier, so a slow stream is cut while what it served can still be answered.
 
+**Progress.** A caller may pass ``progress``, called with a fixed stage name as the turn reaches it: ``retrieving``
+at its start, ``generating`` as Claude's call opens, ``checking citations`` when the reply has ended (the last checks
+of its units against the cards). MCP's ``ask_news`` sends them as ``notifications/progress`` (Part 07 §7.12); the
+names are server strings, never content, and the call never waits.
+
 **Events.** A streamed turn passes a ``TurnEvents``: the pack's cards before the call, and each sentence the moment it
 passes. What ``answer`` returns is the last word on both. A sentence that cites a document the cards did not hold is
 dropped, because its reader could not resolve it.
@@ -25,7 +30,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Final, Protocol
@@ -69,7 +74,18 @@ from es.search.pipeline import SearchRequest
 from es.search.query_embedding import RetrievalUnavailableError
 from es.shell.closing import result_of
 
-__all__ = ["FIRST_SENTENCE_MS", "FIRST_SENTENCE_TURNS", "TEXT_TO_SENTENCE_MS", "AskTurn", "TurnEvents", "answer"]
+__all__ = [
+    "CHECKING",
+    "FIRST_SENTENCE_MS",
+    "FIRST_SENTENCE_TURNS",
+    "GENERATING",
+    "RETRIEVING",
+    "TEXT_TO_SENTENCE_MS",
+    "AskTurn",
+    "Progress",
+    "TurnEvents",
+    "answer",
+]
 
 log = logging.getLogger("es.llm.ask")
 
@@ -79,6 +95,19 @@ TEXT_TO_SENTENCE_MS: Final = "ask_first_text_to_first_sentence_ms_total"
 METRICS.declare(FIRST_SENTENCE_TURNS, "Ask turns that served a sentence (Part 06 §6.13)")
 METRICS.declare(FIRST_SENTENCE_MS, "milliseconds from receipt to the first served sentence, over those turns")
 METRICS.declare(TEXT_TO_SENTENCE_MS, "milliseconds from the first text to the first served sentence, over those turns")
+
+
+# The stages a turn reports (Part 07 §7.12): fixed strings, never content.
+RETRIEVING: Final = "retrieving"
+GENERATING: Final = "generating"
+CHECKING: Final = "checking citations"
+
+Progress = Callable[[str], None]
+
+
+def _report(progress: Progress | None, stage: str) -> None:
+    if progress is not None:
+        progress(stage)
 
 
 class TurnEvents(Protocol):
@@ -159,7 +188,7 @@ class _Clock:
 
 async def _call(
     svc: ApiServices, claude: Claude, pack: Pack, ctx: BudgetContext, *, question: str, settings: LlmSettings, k: int,
-    clock: _Clock, ends_at: float, events: TurnEvents | None,
+    clock: _Clock, ends_at: float, events: TurnEvents | None, progress: Progress | None = None,
 ) -> tuple[Pack, AskGate, _Reply]:  # fmt: skip
     """Steps 6 to 9: what the input cap left of the pack, the gate after the whole reply, and how the reply ended."""
 
@@ -196,6 +225,7 @@ async def _call(
     until = min(time.monotonic() + svc.limits.ask.whole_s, ends_at - svc.limits.margin_s)
     broken: ClaudeCallError | None = None
     async with await svc.leases.slot(clock.turn_id):
+        _report(progress, GENERATING)
         try:
             call = await open_call(claude, fitted, ctx, svc.limits.ask, until)
         except ClaudeCallError as exc:
@@ -210,6 +240,7 @@ async def _call(
             except ClaudeCallError as exc:
                 broken = exc
     stream = call.stream
+    _report(progress, CHECKING)
     if stream.stop_reason != "refusal":  # it takes back the whole reply, so its cut last line is no sentence
         await serve(gate.finish(truncated=broken is not None or stream.stop_reason in TRUNCATED))
     return pack, gate, _Reply(stream.stop_reason, stream.model, broken)
@@ -230,7 +261,7 @@ def _ids(cards: Iterable[DocumentCard]) -> set[UUID]:
 
 async def answer(
     svc: ApiServices, question: str, search: SearchRequest, max_documents: int, unit: AccountUnit, *, turn_id: UUID,
-    received_at: float, events: TurnEvents | None = None,
+    received_at: float, events: TurnEvents | None = None, progress: Progress | None = None,
 ) -> AskTurn:  # fmt: skip
     """One admitted turn, received at ``received_at`` (``time.monotonic``). Raises ``ProblemError``: 503 when
     retrieval, the database or Claude gives nothing to answer with, when every Claude slot is held, when the deadline
@@ -240,8 +271,9 @@ async def answer(
     the problem goes out in time, and the turn frees what it holds when it can."""
     ends_at = received_at + svc.limits.ask_deadline_s - svc.limits.margin_s
     work = _turn(
-        svc, question, search, max_documents, unit, clock=_Clock(turn_id, received_at), ends_at=ends_at, events=events
-    )
+        svc, question, search, max_documents, unit, clock=_Clock(turn_id, received_at), ends_at=ends_at, events=events,
+        progress=progress,
+    )  # fmt: skip
     turn = svc.closing.start(work, shared=True)  # the response's check asks which display policy the turn read
     try:
         async with asyncio.timeout(max(0.0, ends_at - time.monotonic())):
@@ -259,9 +291,10 @@ async def answer(
 
 async def _turn(
     svc: ApiServices, question: str, search: SearchRequest, max_documents: int, unit: AccountUnit, *, clock: _Clock,
-    ends_at: float, events: TurnEvents | None,
+    ends_at: float, events: TurnEvents | None, progress: Progress | None = None,
 ) -> AskTurn:  # fmt: skip
     settings, turn_id = load_llm(), clock.turn_id
+    _report(progress, RETRIEVING)
     # It ends by its own limits, which are short: a turn cut meanwhile leaves no Voyage call unrecorded.
     candidates = await svc.closing.run(_retrieve(svc, search, max_documents))
     try:
@@ -286,7 +319,7 @@ async def _turn(
     try:
         pack, gate, reply = await _call(
             svc, svc.claude, trim_tail(pack, settings.floors), ctx, question=question, settings=settings, k=k,
-            clock=clock, ends_at=ends_at, events=events,
+            clock=clock, ends_at=ends_at, events=events, progress=progress,
         )  # fmt: skip
         cards = await _cards(svc, pack.ids)
     except psycopg.Error as exc:

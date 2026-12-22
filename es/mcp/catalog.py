@@ -10,8 +10,12 @@ request model. Everything else is derived from the entries in the application's 
   ``limit`` narrowed to 1 to 25, default 10 (stricter than REST is allowed, looser never is). ``get_document`` takes
   exactly one of ``document_id`` (EP-02) and ``url`` (EP-03): ``oneOf`` with a ``required`` per branch. ``get_usage``
   takes nothing: ``{"type": "object", "additionalProperties": false}``.
-- ``outputSchema``: the twin's OpenAPI response schema, self-contained (its components under ``$defs``), without
-  ``x-episteme-*`` members and descriptions; ``get_document``'s is ``oneOf`` EP-02's and EP-03's (ADR-065).
+- ``outputSchema``: the *shallow* form of the twin's OpenAPI response schema (§7.10's switch; ADR-066): the response
+  object's members, each typed by its JSON type alone, with the root's ``required`` and ``additionalProperties``;
+  ``get_document``'s is ``oneOf`` EP-02's and EP-03's. The full form (``output_schema``: self-contained, its
+  components under ``$defs``, without ``x-episteme-*`` members and descriptions; ADR-065) costs about 17,000 o200k
+  tokens over the nine tools against REQ-C5-26's 6,500 for the whole ``tools/list``, so it is kept on each tool
+  (``CatalogTool.full_output_schema``) for the suite's validation of every result, and listed nowhere.
 
 A tool whose endpoints are not all in the application's registry is not in its catalog. ``Catalog.call_for`` maps a
 call's arguments to the REST request the façade validates and runs (``es.mcp.facade``): path parameters, query pairs
@@ -42,6 +46,7 @@ __all__ = [
     "ToolSpec",
     "catalog_violations",
     "output_schema",
+    "shallow_output_schema",
 ]
 
 LIMIT_MAX = 25  # §7.10 and §7.13: `limit` is 1 to 25, default 10, on every list tool
@@ -252,6 +257,59 @@ def output_schema(document: Mapping[str, Any], entries: Sequence[EndpointEntry])
     return schema
 
 
+def _json_types(schema: Mapping[str, Any], components: Mapping[str, Any]) -> list[str]:
+    """The JSON types a member's schema admits: through a ``$ref``, the branches of ``anyOf``/``oneOf``, a ``type``,
+    or the values of a ``const``/``enum``."""
+    ref = schema.get("$ref")
+    if isinstance(ref, str):
+        return _json_types(components[ref.rsplit("/", 1)[-1]], components)
+    found: list[str] = []
+    for key in ("anyOf", "oneOf"):
+        for branch in schema.get(key, ()):
+            found += [t for t in _json_types(branch, components) if t not in found]
+    declared = schema.get("type")
+    if isinstance(declared, str):
+        found += [declared] if declared not in found else []
+    elif isinstance(declared, list):
+        found += [t for t in declared if t not in found]
+    values = [schema["const"]] if "const" in schema else list(schema.get("enum", ()))
+    for value in values:
+        kind = _VALUE_TYPES.get(type(value), "object")
+        found += [kind] if kind not in found else []
+    if not found:
+        raise RuntimeError(f"a response member's schema names no JSON type: {sorted(schema)}")
+    return found
+
+
+_VALUE_TYPES = {str: "string", bool: "boolean", int: "integer", float: "number", type(None): "null", list: "array"}
+
+
+def _shallow(root: Mapping[str, Any], components: Mapping[str, Any]) -> dict[str, Any]:
+    ref = root.get("$ref")
+    if isinstance(ref, str):
+        root = components[ref.rsplit("/", 1)[-1]]
+    if root.get("type") != "object" or not isinstance(root.get("properties"), dict):
+        raise RuntimeError("a shallow output schema needs an object response")
+    properties: dict[str, Any] = {}
+    for name, member in root["properties"].items():
+        types_ = _json_types(member, components)
+        properties[name] = {"type": types_[0] if len(types_) == 1 else types_}
+    shallow: dict[str, Any] = {"type": "object", "properties": properties}
+    if root.get("required"):
+        shallow["required"] = list(root["required"])
+    if root.get("additionalProperties") is False:
+        shallow["additionalProperties"] = False
+    return shallow
+
+
+def shallow_output_schema(document: Mapping[str, Any], entries: Sequence[EndpointEntry]) -> dict[str, Any]:
+    """The tool's listed ``outputSchema``: each endpoint's response object one level deep (members and their JSON
+    types), ``oneOf`` when there are several. Every body the full schema admits, this one admits."""
+    components = document.get("components", {}).get("schemas", {})
+    roots = [_shallow(_response_schema(document, entry), components) for entry in entries]
+    return roots[0] if len(roots) == 1 else {"type": "object", "oneOf": roots}
+
+
 # ---- the catalog ------------------------------------------------------------------------------------------------
 
 
@@ -287,6 +345,7 @@ class CatalogTool:
     spec: ToolSpec
     entries: tuple[EndpointEntry, ...]  # the twin first
     tool: types.Tool
+    full_output_schema: dict[str, Any] = field(default_factory=dict, compare=False)  # ADR-065's form; listed nowhere
 
     @property
     def twin(self) -> EndpointEntry:
@@ -348,13 +407,13 @@ class Catalog:
             tool = types.Tool(
                 name=name, description=spec.description,
                 input_schema=_input_schema(spec, by_id, endpoint_ids[0]),
-                output_schema=output_schema(document, entries),
+                output_schema=shallow_output_schema(document, entries),
                 annotations=types.ToolAnnotations(
                     read_only_hint=read_only, destructive_hint=destructive, idempotent_hint=idempotent,
                     open_world_hint=open_world,
                 ),
             )  # fmt: skip
-            tools[name] = CatalogTool(name, spec, entries, tool)
+            tools[name] = CatalogTool(name, spec, entries, tool, output_schema(document, entries))
         return cls(tools)
 
     def get(self, name: str) -> CatalogTool | None:
