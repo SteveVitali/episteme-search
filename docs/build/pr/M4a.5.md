@@ -84,12 +84,13 @@ REQ-C5-23, REQ-C5-24, REQ-C5-27, REQ-C5-29.
 
 - Local runs on the test server (PostgreSQL 18.7):
   - `make lint` clean (with `public` and `host-binding`);
-  - `make contract` 411 passed, `shapes: ok`. The conformance suite runs inside it, in about 2 s, which is well
-    within §11.6's 8-minute `test` budget;
+  - `make contract` 411 passed, `shapes: ok`. The conformance suite runs inside it, in about 2 s locally;
   - `make canary` 12 passed;
   - `make pytest` 4,705 passed, 1 skipped, then 22 passed, with one local failure. In
     `tests/db/test_limits_db.py`, statement statistics were evicted on the long-lived local server. That file passed
     three times alone. Details are in `docs/build/runs/M4a.5.md`.
+- CI at 6505e0e: all four jobs pass. `test` took 9 min 29 s against 9 min 22 s at the base. Its contract step took
+  1 min 55 s against 1 min 51 s. The job's 8-minute median was already exceeded before this ticket (D-M3.4c-1).
 - `tools/list` measures 18,948 o200k tokens; see D-M4a.5-1.
 - Mutation pass: the six mutants run before the review were all caught. After the review's fixes, four more were
   tried and two were caught. The two survivors are equivalent for today's catalog, and a unit test now catches one of

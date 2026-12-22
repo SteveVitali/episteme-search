@@ -11,8 +11,8 @@
 - **Harness:** claude-code/claude-opus-5-5/headless
 - **Skills:** ca89962
 - **Started:** 2026-12-22T11:32:03Z
-- **Closed:** CLOSED_AT
-- **ci:** CI_LINE
+- **Closed:** 2026-12-22T13:05:08Z
+- **ci:** pass #55@6505e0e (eval-replay 51061631176; test 51061631235; extraction-gate 51061631409; images 51061631408)
 
 ## Boundary read before the start
 
@@ -193,6 +193,9 @@ REQ-C5-24, REQ-C5-27, REQ-C5-29. Discharged here (late clauses of §11.1): REQ-B
 - Added after the review: a per-address 429 on `/v1/mcp` before JSON-RPC (§7.10's first error row); a direct pin of
   `mcp-types==2.3.0` (§7.9's pin row; it was locked at 2.3.0 only as a dependency of `mcp`).
 - PR #54 was merged to `main` 33 s after this branch was created; this PR targets `main` (3707832).
+- CI at 6505e0e: all four jobs pass. `test` took 9 min 29 s (at the base 00dda55, 9 min 22 s); its contract step took
+  1 min 55 s (1 min 51 s at the base), and the MCP conformance suite runs inside it in about 2 s. The job was over
+  §11.6's 8 minutes before this ticket; that median is D-M3.4c-1's.
 
 ## Evidence report
 
@@ -200,4 +203,4 @@ All twelve ACs met at their stated layers. Two MET-DIFFERENTLY (the streamed `Ep
 refusal as a 403 problem, ADR-065); one DEFERRED (the `tools/list` footprint, D-M4a.5-1, M4a.6). Late clauses
 discharged: REQ-B1-03, REQ-B1-44, REQ-B2-19, REQ-C6-22. The size budget was exceeded (about 2,300 against 1,600) and
 not split.
-- **ci:** CI_LINE
+- **ci:** pass #55@6505e0e (eval-replay 51061631176; test 51061631235; extraction-gate 51061631409; images 51061631408)
