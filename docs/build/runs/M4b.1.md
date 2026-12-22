@@ -196,3 +196,6 @@ AC1 to AC8 are met (fixture-verified), AC9 is met (engineered) and AC10 is met (
   REQ-D1-09 (the GitHub row) is discharged and named in the PR; M3.3 opened no D-row for it.
 - Decisions: ADR-067 (14 decisions).
 - The size budget was exceeded (2,782 lines against 1,500) and the ticket was not split.
+- CI at a330269: all four jobs pass. `test` took 11 min 19 s and `images` 14 min 6 s.
+- **Closed:** 2026-12-22T16:14:53Z
+- **ci:** pass #57@a330269 (eval-replay 51102574910; test 51102574596; extraction-gate 51102575247; images 51102574462)

@@ -92,6 +92,7 @@ tip 5e13c14, whose two docs commits after the merge (the HUMAN-H13 pause and the
   re-checks and the job's ban purge tested; HEAD off the GitHub routes; return times rounded up in UTC; the sign-in
   page's wording; a cancel logged as `no code`; two hollow assertions removed.
 - No external service was called. No production mutation.
+- CI at a330269: all four jobs pass (`pass #57@a330269 (eval-replay 51102574910; test 51102574596; extraction-gate 51102575247; images 51102574462)`). `test` took 11 min 19 s.
 
 ## Acceptance criteria → evidence
 
