@@ -69,8 +69,9 @@ from es.config.brand import BRAND, Brand
 from es.config.edge import EdgeSettings, load_edge
 from es.config.secrets import SecretFiles, database_conninfo
 from es.config.settings import Settings
+from es.console.headers import page_headers
 from es.console.pages import error_page
-from es.console.routes import CONSOLE_PATHS, console_routes
+from es.console.routes import console_routes, is_console_path
 from es.console.signin import Console
 from es.db.window import require_window
 from es.monitors.cursor import CURSOR_KEY_FILE, load_cursor_key
@@ -439,7 +440,7 @@ def _problem_for_http_exception(request: Request, exc: Exception) -> Response:
     """A routing refusal outside ``/v1`` (404, 405) as a problem: §1.7 covers every application response; on a console
     path, the console's HTML error page (M4b.1)."""
     assert isinstance(exc, HTTPException)  # noqa: S101 -- registered for HTTPException only
-    if request.url.path in CONSOLE_PATHS:  # a console path answers HTML, errors included (Part 08 §8.9)
+    if is_console_path(request.url.path):  # a console path answers HTML, errors included (Part 08 §8.9)
         titles = {404: "Page not found", 405: "Method not allowed"}
         title = titles.get(exc.status_code, "Request refused")
         return error_page(exc.status_code, title, "This request cannot be served.", headers=dict(exc.headers or {}))
@@ -585,7 +586,7 @@ class ApiMiddleware:
                 raw.append((b"episteme-request-id", ctx.request_id.encode()))
                 if not any(k.lower() == b"cache-control" for k, _ in raw):
                     raw.append((b"cache-control", b"no-store"))
-                message["headers"] = raw
+                message["headers"] = page_headers(ctx.path, raw)  # §8.2's page headers (M4b.2)
             await send(message)
 
         try:

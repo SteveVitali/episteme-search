@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Usage</h1>
+{% include "_account_nav.html" %}
+<h2>Today's quotas</h2>
+{% include "_quotas.html" %}
+<h2>Last use of each key</h2>
+{% if keys %}
+<table>
+<tr><th>Prefix</th><th>Name</th><th>Status</th><th>Last used</th></tr>
+{% for key in keys %}<tr><td><code>{{ key.prefix }}</code></td><td>{{ key.name }}</td><td>{{ key.status }}</td><td>{{ key.last_used }}</td></tr>
+{% endfor %}
+</table>
+{% else %}
+<p>No keys yet.</p>
+{% endif %}
+<h2>The last {{ days }} days</h2>
+{% if rows %}
+<table>
+<tr><th>Day (UTC)</th><th>Key</th><th>Class</th><th>Calls</th><th>Units</th></tr>
+{% for row in rows %}<tr><td>{{ row.day }}</td><td><code>{{ row.key }}</code></td><td>{{ row.class }}</td><td>{{ row.calls }}</td><td>{{ row.units }}</td></tr>
+{% endfor %}
+</table>
+{% else %}
+<p>No calls in the last {{ days }} days.</p>
+{% endif %}
+<p class="note">Usage holds no query text and no address.</p>
+{% endblock %}

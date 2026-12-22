@@ -206,6 +206,8 @@ def set_selecting_keys(config: Path) -> list[str]:
     found: list[str] = []
 
     def walk(file: str, table: str, node: dict[str, object]) -> None:
+        if file == "store_table.toml" and table.startswith("store.tables."):
+            return  # the store table's column maps (M4b.2): their keys are the schema's column names, not settings
         for key, value in node.items():
             name = f"{table}.{key}" if table else key
             second_set = "budget" in key and name != "budgets" and isinstance(value, dict | list)
@@ -227,6 +229,7 @@ def test_no_key_of_config_selects_between_budget_sets(tmp_path: Path) -> None:
         "a.toml": '[service]\nphase = "b"\n', "b.toml": 'active_budgets = "low"\n', "c.toml": "[budgets]\ncap = 1\n",
         "d.toml": '[llm]\nbudget_profile = "x"\n', "e.toml": "[llm]\nllm_month = 5\n",
         "quotas.toml": "[budgets]\nllm_month = 20\n[budgets.phase_b]\nllm_month = 5\n",
+        "store_table.toml": "[store.budgets]\nphase = 1\n",  # only the column maps under store.tables are skipped
     }  # fmt: skip
     for name, text in planted.items():
         (tmp_path / name).write_text(text, encoding="utf-8")

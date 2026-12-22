@@ -1,0 +1,7 @@
+<table>
+<tr><th>Quota</th><th>Used</th><th>Limit</th><th>Remaining</th></tr>
+{% for q in quotas %}
+<tr><td>{{ q.quota }}</td><td>{{ q.used }}</td><td>{{ q.limit }}</td><td>{{ q.remaining }}</td></tr>
+{% endfor %}
+</table>
+<p class="note">Daily quotas reset at {{ resets_at }}.</p>

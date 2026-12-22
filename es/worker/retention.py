@@ -180,11 +180,12 @@ _FINISHED_JOBS = (
 # M3.1 (Part 08 §8.6, Part 03 §3.6.1): every closed UTC day whose events are all still kept (the day after the one
 # the 35-day cut falls in, to yesterday) is folded into usage_daily; the upsert replaces each (day, account, key,
 # class) row, so a repeat, or a day folded again on a later run, changes nothing. It runs before the events' cut, and a
-# missed run is caught up by the next one. The parameter is the events' retention in hours.
+# missed run is caught up by the next one. The parameter is the events' retention in hours. It joins accounts, so a
+# deleted account's remaining events are never folded again (Part 08 §8.11: "the roll-up … skip it"; M4b.2).
 _FOLD_USAGE = """
 INSERT INTO usage_daily (day, account_id, key_id, calls, units, endpoint_class)
 SELECT (called_at AT TIME ZONE 'UTC')::date, account_id, key_id, count(*), sum(units), endpoint_class
-FROM usage_events
+FROM usage_events JOIN accounts USING (account_id)
 WHERE called_at >= date_trunc('day', now() - make_interval(hours => %s), 'UTC') + interval '1 day'
   AND called_at < date_trunc('day', now(), 'UTC')
 GROUP BY 1, account_id, key_id, endpoint_class

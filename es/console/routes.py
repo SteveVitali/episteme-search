@@ -1,21 +1,25 @@
 """The console's routes (spec Part 08 §8.9): outside the endpoint registry and the OpenAPI document, so each is a
 Starlette ``Route``, not an operation. ``create_app`` mounts them on every application; one without a ``Console``
-answers them with the 503 error page (``es.console.signin``). M4b.2 to M4b.4 add their pages here.
+answers them with the 503 error page (``es.console.signin``). M4b.1 built sign-in and sign-up, M4b.2 the signed-in
+console (``es.console.account``); M4b.3 and M4b.4 add their pages here.
 
-A console path answers HTML, errors included: ``CONSOLE_PATHS`` is what ``es.api.app`` reads to render a routing
-refusal (404, 405) on one of these paths as the HTML error page rather than a problem document.
+A console path answers HTML, errors included: ``is_console_path`` is what ``es.api.app`` reads to render a routing
+refusal (404, 405) on one of these paths as the HTML error page rather than a problem document. ``CONSOLE_PATHS`` are
+the routes' templates.
 """
 
 from __future__ import annotations
 
+import re
 from typing import Final
 
 from starlette.routing import Route
 
+from es.console import account
 from es.console.pages import CSS_PATH, css
 from es.console.signin import accept, callback, signin, start
 
-__all__ = ["CONSOLE_PATHS", "console_routes"]
+__all__ = ["CONSOLE_PATHS", "console_routes", "is_console_path"]
 
 
 def console_routes() -> list[Route]:
@@ -30,7 +34,25 @@ def console_routes() -> list[Route]:
         callback_route,
         Route("/signup/accept", accept, methods=["POST"]),
         Route(CSS_PATH, css, methods=["GET"]),
+        # The signed-in console (M4b.2): GET pages read; every change is a POST behind §8.2's CSRF check.
+        Route("/account", account.account, methods=["GET"]),
+        Route("/account/keys", account.keys, methods=["GET"]),
+        Route("/account/keys", account.create_key, methods=["POST"]),
+        Route("/account/keys/{key_id}/rotate", account.rotate, methods=["POST"]),
+        Route("/account/keys/{key_id}/revoke", account.revoke, methods=["POST"]),
+        Route("/account/usage", account.usage, methods=["GET"]),
+        Route("/account/export", account.export, methods=["GET"]),
+        Route("/account/delete", account.delete_form, methods=["GET"]),
+        Route("/account/delete", account.delete_confirm, methods=["POST"]),
+        Route("/signout", account.signout, methods=["POST"]),
+        Route("/account/sessions/revoke-all", account.revoke_all, methods=["POST"]),
     ]
 
 
 CONSOLE_PATHS: Final = frozenset(route.path for route in console_routes())
+_PATTERNS: Final = tuple(re.compile(route.path_regex.pattern) for route in console_routes())
+
+
+def is_console_path(path: str) -> bool:
+    """``path`` is one of the console's routes (a template with its parameter filled included)."""
+    return path in CONSOLE_PATHS or any(p.match(path) for p in _PATTERNS)

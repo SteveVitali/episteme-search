@@ -17,6 +17,13 @@ or 365 days, refused at the account's ``keys_active`` keys in ``active`` (read t
 loader, by ``accounts.plan``) under ``SELECT … FOR UPDATE`` on the account row, so two concurrent creations cannot
 pass the cap together. A creation that passes the cap is charged to the account's ``key_mint`` GCRA class (§8.3, §8.5
 class 2; M1.2b) inside the same transaction, so a creation refused or rolled back later gives its charge back.
+
+**Rotate** (M4b.2, §8.3 "Operations"): ``rotate_key`` takes an ``active``, unexpired key of a non-suspended account
+and, in one transaction, charges ``key_mint``, inserts the successor (same name, scopes and ``expires_at``) first,
+then ``UPDATE … SET status = 'rotating', grace_until = now() + 7 days, replaced_by = <successor> … WHERE status =
+'active'``; 0 rows rolls back. Both keys work through the grace (authentication refuses ``rotating`` at or past
+``grace_until``, and the daily ``key_expiry`` job ends it); the successor counts toward ``keys_active``, the rotating
+key does not, so a rotation needs no cap check. The successor's secret is returned once, as a creation's is.
 """
 
 from __future__ import annotations
@@ -53,6 +60,7 @@ __all__ = [
     "display_prefix",
     "generate_key",
     "mint_key",
+    "rotate_key",
     "secret_sha256",
     "well_formed",
 ]
@@ -176,7 +184,12 @@ class PgKeyStore:
 
 
 class MintError(ValueError):
-    """The creation is refused (nothing was written): a bad name, scopes or expiry, no such account, or the cap."""
+    """The creation or rotation is refused (nothing was written): a bad name, scopes or expiry, no such account or key,
+    the cap, or ``key_mint`` (then ``retry_after`` is the seconds until one more is allowed)."""
+
+    def __init__(self, message: str, *, retry_after: int | None = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
 
 
 @dataclass(frozen=True)
@@ -244,7 +257,7 @@ async def mint_key(
         try:
             await charge_key_mint(conn, ip_key, account_id, quotas, plan)
         except KeyMintRefused as exc:
-            raise MintError(str(exc)) from None
+            raise MintError(str(exc), retry_after=exc.retry_after) from None
         key = generate_key()
         inserted = await (
             await conn.execute(
@@ -262,3 +275,69 @@ async def mint_key(
     if inserted is None:  # pragma: no cover - RETURNING of a successful INSERT always has a row
         raise RuntimeError("api_keys insert returned no row")
     return MintedKey(key, inserted[0], display_prefix(key), account_id, chosen, inserted[1])
+
+
+_SUCCESSOR = """INSERT INTO api_keys (key_id, account_id, secret_sha256, display_prefix, name, scopes, expires_at)
+SELECT uuidv7(), account_id, %(hash)s, %(prefix)s, name, scopes, expires_at FROM api_keys WHERE key_id = %(old)s
+RETURNING key_id, expires_at, scopes"""
+_ROTATING = """UPDATE api_keys SET status = 'rotating', grace_until = now() + interval '7 days', replaced_by = %(new)s
+WHERE key_id = %(old)s AND status = 'active'"""
+
+
+class _RolledBack(Exception):
+    """The guarded update found no ``active`` row: the transaction rolls back (§8.3)."""
+
+
+async def rotate_key(
+    conn: psycopg.AsyncConnection[Any],
+    *,
+    account_id: UUID,
+    key_id: UUID,
+    quotas: Quotas | None = None,
+    ip_key: bytes,
+) -> MintedKey:
+    """Rotate the account's ``active``, unexpired key ``key_id`` in one transaction (a savepoint inside the caller's):
+    ``key_mint`` charged, the successor inserted first, then the old key ``rotating`` for 7 days. Returns the
+    successor with its secret, once."""
+    from es.shell.limits import KeyMintRefused, charge_key_mint  # noqa: PLC0415 -- es.shell.limits imports this module
+
+    quotas = quotas or load_quotas()
+    try:
+        async with conn.transaction():
+            account = await (
+                await conn.execute(
+                    "SELECT plan, status::text FROM accounts WHERE account_id = %s FOR UPDATE", [account_id]
+                )
+            ).fetchone()
+            if account is None:
+                raise MintError("no such account")
+            if account[1] != "active":
+                raise MintError("a suspended account's keys cannot be rotated")
+            old = await (
+                await conn.execute(
+                    "SELECT 1 FROM api_keys WHERE key_id = %s AND account_id = %s AND status = 'active' "
+                    "AND (expires_at IS NULL OR expires_at > now()) FOR UPDATE",
+                    [key_id, account_id],
+                )
+            ).fetchone()
+            if old is None:
+                raise MintError("only an active, unexpired key can be rotated")
+            try:
+                await charge_key_mint(conn, ip_key, account_id, quotas, str(account[0]))
+            except KeyMintRefused as exc:
+                raise MintError(str(exc), retry_after=exc.retry_after) from None
+            key = generate_key()
+            inserted = await (
+                await conn.execute(
+                    _SUCCESSOR, {"hash": secret_sha256(key), "prefix": display_prefix(key), "old": key_id}
+                )
+            ).fetchone()
+            if inserted is None:  # pragma: no cover - the old row is locked above
+                raise RuntimeError("api_keys successor insert returned no row")
+            updated = await conn.execute(_ROTATING, {"new": inserted[0], "old": key_id})
+            if updated.rowcount != 1:  # pragma: no cover - the old row is locked and checked above
+                raise _RolledBack
+    except _RolledBack:  # pragma: no cover
+        raise MintError("the key is no longer active") from None
+    scopes = tuple(s for s in ALL_SCOPES if s in set(inserted[2]))
+    return MintedKey(key, inserted[0], display_prefix(key), account_id, scopes, inserted[1])

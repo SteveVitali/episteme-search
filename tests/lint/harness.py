@@ -547,6 +547,7 @@ CONFIG_READERS = {
     "llm.toml": "es/config/llm.py",
     "brand.toml": "es/config/brand.py",
     "metering.toml": "es/config/metering.py",
+    "store_table.toml": "es/config/store_table.py",
 }
 
 
@@ -715,6 +716,12 @@ def check_cloud_credentials(root: Path) -> list[Violation]:
 # Rule: the public-safety lint (OSS.1; tests/lint/public.py, standalone so CI also runs it before uv)
 
 
+def check_merge_keys(root: Path) -> list[Violation]:
+    from tests.lint.merge import scan
+
+    return [Violation(f.path, f.line, "merge-keys", f.message) for f in scan(root)]
+
+
 def check_public(root: Path) -> list[Violation]:
     from tests.lint.public import scan
 
@@ -752,6 +759,7 @@ RULES: tuple[Rule, ...] = (
     Rule("prompt-builder", "es/llm/builder.py alone reads text for a prompt, builds a request", check_prompt_builder),
     Rule("system-prompt", "the system prompt holds nothing volatile and is sent as read", check_system_prompt),
     Rule("cloud-credentials", "no workflow uses a cloud credential before M4c", check_cloud_credentials),
+    Rule("merge-keys", "user state keyed by account_id; E-6 and E-7 in the graduation map (§8.13)", check_merge_keys),
     Rule("public", "no secret, personal path or address, private name or legal posture in the tree", check_public),
 )  # fmt: skip
 
