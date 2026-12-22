@@ -18,7 +18,7 @@ import anyio
 import pytest
 
 from es.mcp.facade import refusal_error
-from es.mcp.render import RENDERERS
+from es.mcp.render import RENDERERS, render
 from tests.db.test_metering import World, events, metered_app, world
 from tests.support.api import client
 from tests.support.ask import QUESTION, ask_world, reply
@@ -59,6 +59,8 @@ def _parity(w: World, tool: str, arguments: dict[str, Any], method: str, path: s
     if rest.status_code == 200:
         assert not result.is_error, result.content
         assert _normalised(result.structured_content) == _normalised(rest.json()), tool
+        # §7.11 (REQ-C5-25's parity, M4a.6): the text is the grammar's rendering of that same body
+        assert result.content[0].text == render(tool, result.structured_content), tool
     else:
         assert result.is_error and result.structured_content is not None, result
         problem = {k: v for k, v in rest.json().items() if k not in ("instance", "request_id")}
@@ -106,6 +108,7 @@ def test_ask_news_and_summarize_document_are_their_twins(db: Database) -> None:
     result = call_tool(a.app, a.key, "ask_news", {"question": QUESTION, "max_documents": 2})
     assert not result.is_error, result.content
     assert _normalised(result.structured_content) == _normalised(rest.json())
+    assert result.content[0].text == render("ask_news", result.structured_content)
     assert a.summarize("d1").status_code == 200  # generated
     summary = a.summarize("d1")  # then cached, as the tool's call will be
     assert summary.status_code == 200, summary.text
@@ -123,9 +126,10 @@ def test_an_ask_refusal_is_a_tool_error_unless_it_is_a_partial_answer(db: Databa
     result = call_tool(a.app, a.key, "ask_news", {"question": "zebra quantum lighthouse sonnet"})  # nothing retrieved
     assert result.is_error and result.structured_content is not None
     refusal = result.structured_content["data"]["refusal"]
-    assert result.content[0].text == f"Refused ({refusal['reason']})." + (
-        f" {refusal['redirect']}" if refusal["redirect"] else ""
-    )
+    first, label, *notices = result.content[0].text.split("\n")
+    assert first == f"Refused ({refusal['reason']})." + (f" {refusal['redirect']}" if refusal["redirect"] else "")
+    assert label == "No AI model was called; nothing here is AI-generated."  # REQ-C4-32: a turn without a call
+    assert notices == [f"Notice [{n['code']}]: {n['message']}" for n in result.structured_content["notices"]]
     partial = {"data": {"refusal": {"reason": "low_confidence_partial", "branch": "epistemic", "redirect": None}}}
     assert refusal_error(partial) is None
     assert refusal_error({"data": {"refusal": None}}) is None

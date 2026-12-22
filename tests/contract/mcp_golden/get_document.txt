@@ -1,0 +1,8 @@
+Harbor ferry schedule changes for summer, report 1
+   Synthetic Alpha Gazette (alpha.example) | 2026-06-01T08:15Z | Ana Ruiz, Bo Chen et al. | Local \| Transit | 3 copies | modified 2026-06-01T11:02Z | 812 words
+   https://alpha.example/2026/06/01/harbor-ferry-1
+   id doc_0190a000-0000-7000-8000-000000000001
+   AI-generated summary (claude-opus-5-5): Officials added 14 weekly sailings, the outlet reports.
+   Beta \*Daily\* \<News\> | https://beta.example/ferry-copy | id doc_0190a000-0000-7000-8000-000000000011
+   Gamma Courier | https://gamma.example/ferry-copy | id doc_0190a000-0000-7000-8000-000000000012
+Metadata and links only; article text is never returned. Cite by URL.

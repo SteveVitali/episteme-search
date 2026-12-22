@@ -1,0 +1,12 @@
+matched 2026-06-01T09:31Z | score n/a
+   Harbor ferry schedule changes for summer, report 7
+      Synthetic Alpha Gazette (alpha.example) | 2026-06-01T08:15Z
+      https://alpha.example/2026/06/01/harbor-ferry-7
+      id doc_0190a000-0000-7000-8000-000000000007
+matched 2026-06-01T09:32Z | score 0.735
+   Harbor ferry schedule changes for summer, report 8
+      Beta \*Daily\* \<News\> (beta.example) | 2026-06-01T08:15Z
+      https://beta.example/2026/06/01/harbor-ferry-8
+      id doc_0190a000-0000-7000-8000-000000000008 | publisher opted out of AI use: no summary or Ask
+Continue: call list_monitor_matches with cursor="bWF0Y2g6NDIwMQ".
+Notice [monitor-match-cap-reached]: This monitor reached its daily cap; later matches were dropped.

@@ -1,0 +1,303 @@
+{
+  "search_news": {
+    "type": "object",
+    "properties": {
+      "edges": {
+        "type": "array"
+      },
+      "page_info": {
+        "type": "object"
+      },
+      "read_model_watermark": {
+        "type": "integer"
+      },
+      "freshness": {
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "notices": {
+        "type": "array"
+      },
+      "search": {
+        "type": "object"
+      }
+    },
+    "required": [
+      "edges",
+      "page_info",
+      "read_model_watermark",
+      "notices",
+      "search"
+    ],
+    "additionalProperties": false
+  },
+  "get_document": {
+    "type": "object",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object"
+          },
+          "read_model_watermark": {
+            "type": "integer"
+          },
+          "freshness": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "notices": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "data",
+          "read_model_watermark",
+          "notices"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "edges": {
+            "type": "array"
+          },
+          "page_info": {
+            "type": "object"
+          },
+          "read_model_watermark": {
+            "type": "integer"
+          },
+          "freshness": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "notices": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "edges",
+          "page_info",
+          "read_model_watermark",
+          "notices"
+        ],
+        "additionalProperties": false
+      }
+    ]
+  },
+  "find_similar_documents": {
+    "type": "object",
+    "properties": {
+      "edges": {
+        "type": "array"
+      },
+      "page_info": {
+        "type": "object"
+      },
+      "read_model_watermark": {
+        "type": "integer"
+      },
+      "freshness": {
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "notices": {
+        "type": "array"
+      },
+      "similar": {
+        "type": "object"
+      }
+    },
+    "required": [
+      "edges",
+      "page_info",
+      "read_model_watermark",
+      "notices",
+      "similar"
+    ],
+    "additionalProperties": false
+  },
+  "summarize_document": {
+    "type": "object",
+    "properties": {
+      "data": {
+        "type": "object"
+      },
+      "read_model_watermark": {
+        "type": "integer"
+      },
+      "freshness": {
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "notices": {
+        "type": "array"
+      }
+    },
+    "required": [
+      "data",
+      "read_model_watermark",
+      "notices"
+    ],
+    "additionalProperties": false
+  },
+  "ask_news": {
+    "type": "object",
+    "properties": {
+      "data": {
+        "type": "object"
+      },
+      "read_model_watermark": {
+        "type": "integer"
+      },
+      "freshness": {
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "notices": {
+        "type": "array"
+      }
+    },
+    "required": [
+      "data",
+      "read_model_watermark",
+      "notices"
+    ],
+    "additionalProperties": false
+  },
+  "list_sources": {
+    "type": "object",
+    "properties": {
+      "edges": {
+        "type": "array"
+      },
+      "page_info": {
+        "type": "object"
+      },
+      "read_model_watermark": {
+        "type": "integer"
+      },
+      "freshness": {
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "notices": {
+        "type": "array"
+      }
+    },
+    "required": [
+      "edges",
+      "page_info",
+      "read_model_watermark",
+      "notices"
+    ],
+    "additionalProperties": false
+  },
+  "get_usage": {
+    "type": "object",
+    "properties": {
+      "data": {
+        "type": "object"
+      },
+      "read_model_watermark": {
+        "type": "integer"
+      },
+      "freshness": {
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "notices": {
+        "type": "array"
+      }
+    },
+    "required": [
+      "data",
+      "read_model_watermark",
+      "notices"
+    ],
+    "additionalProperties": false
+  },
+  "list_monitors": {
+    "type": "object",
+    "properties": {
+      "edges": {
+        "type": "array"
+      },
+      "page_info": {
+        "type": "object"
+      },
+      "read_model_watermark": {
+        "type": "integer"
+      },
+      "freshness": {
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "notices": {
+        "type": "array"
+      }
+    },
+    "required": [
+      "edges",
+      "page_info",
+      "read_model_watermark",
+      "notices"
+    ],
+    "additionalProperties": false
+  },
+  "list_monitor_matches": {
+    "type": "object",
+    "properties": {
+      "edges": {
+        "type": "array"
+      },
+      "page_info": {
+        "type": "object"
+      },
+      "read_model_watermark": {
+        "type": "integer"
+      },
+      "freshness": {
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "notices": {
+        "type": "array"
+      },
+      "resume_after": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "edges",
+      "page_info",
+      "read_model_watermark",
+      "notices",
+      "resume_after"
+    ],
+    "additionalProperties": false
+  }
+}

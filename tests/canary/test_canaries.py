@@ -439,9 +439,9 @@ def test_monitor_matches_carry_no_canary(
 
 
 def _mcp_calls(app: Any, ids: list[str], monitor: uuid.UUID) -> list[tuple[str, Any]]:
-    """Every tool of the catalog over MCP, with the ``QUERY`` canary as its query or question where it takes one; a
-    ``KEY`` canary as a stranger's credential and in the URL. Returns (tool, result) pairs, and ("http", response) for
-    the refused requests."""
+    """Every tool of the catalog over MCP, with the ``QUERY`` canary as its query or question where it takes one, and
+    the document resource read for each document; a ``KEY`` canary as a stranger's credential and in the URL. Returns
+    (tool, result) pairs, ("resource", result) for the reads and ("http", response) for the refused requests."""
     document = ids[0]
 
     async def body() -> list[tuple[str, Any]]:
@@ -457,6 +457,7 @@ def _mcp_calls(app: Any, ids: list[str], monitor: uuid.UUID) -> list[tuple[str, 
             ):  # fmt: skip
                 found.append((tool, await session.call_tool(tool, arguments)))
             found += [("get_document", await session.call_tool("get_document", {"document_id": i})) for i in ids]
+            found += [("resource", await session.read_resource(f"episteme://v1/documents/{i}")) for i in ids]
         async with mcp_http(app, KEY) as http:
             found.append(("http", await probe(http, envelope("tools/list"))))
         async with mcp_http(app, None) as http:
@@ -469,7 +470,8 @@ def _mcp_calls(app: Any, ids: list[str], monitor: uuid.UUID) -> list[tuple[str, 
 def test_mcp_tools_carry_no_canary(
     db: Database, archive: FixtureServer, client: Any, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """EP-18 and every MCP tool (M4a.5; §11.5.2, REQ-B2-02, I-9): each tool's ``content`` and ``structuredContent``,
+    """EP-18 and every MCP tool (M4a.5; §11.5.2, REQ-B2-02, I-9): each tool's ``content`` and ``structuredContent``
+    and each document resource read (M4a.6),
     over the canary corpus with the display switch off (as it ships): no body of any class, no description, the
     ``DENY_TEASER`` headline only as a title; no query text but the question an Ask turn returns, no key, no secret,
     in a result, a header, a log line, a metric or a table. Each tool answered (the case is live)."""
@@ -485,7 +487,7 @@ def test_mcp_tools_carry_no_canary(
         monitor = plant_monitor(conn, FIXTURE_ACCOUNT, "report or notice", retrieval="lexical", watch_from=0)
     sweep(db)
     calls = _mcp_calls(app, ids, monitor)
-    answered = {tool for tool, r in calls if tool != "http" and not r.is_error}
+    answered = {tool for tool, r in calls if tool not in ("http", "resource") and not r.is_error}
     assert answered >= set(MCP_TOOLS) - {"summarize_document"}, answered  # a canary summary may be refused (409)
     refused = [r for tool, r in calls if tool == "http"]
     assert refused[0].status_code == 401  # a stranger's key
@@ -493,6 +495,9 @@ def test_mcp_tools_carry_no_canary(
     for tool, result in calls:
         if tool == "http":
             wire = result.text + " ".join(f"{k}: {v}" for k, v in result.headers.items())
+        elif tool == "resource":  # the document template's reads (M4a.6, REQ-B1-41)
+            wire = " ".join(c.text for c in result.contents)
+            assert wire.startswith("{"), wire[:80]
         else:
             structured = dict(result.structured_content or {})
             data = structured.get("data")

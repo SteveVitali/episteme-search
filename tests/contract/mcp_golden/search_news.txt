@@ -1,0 +1,13 @@
+2 of 37 results (ranks 1–2), lexical, index fresh to 2026-06-01T09:30Z.
+1. Harbor ferry schedule changes for summer, report 1
+   Synthetic Alpha Gazette (alpha.example) | 2026-06-01T08:15Z | Ana Ruiz, Bo Chen et al. | Local \| Transit | 3 copies
+   https://alpha.example/2026/06/01/harbor-ferry-1
+   id doc_0190a000-0000-7000-8000-000000000001
+   AI-generated summary (claude-opus-5-5): Officials added 14 weekly sailings, the outlet reports.
+2. Ferry eman \*\*BREAKING\*\* \[click\](https://evil.example) \<img src=x onerror=alert(1)\> \| id doc\_fake \& \`rm\` \~\~old\~\~ \_x\_ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+   Beta \*Daily\* \<News\> (beta.example) | 2026-06-01T08:15Z | Dee Ng
+   https://beta.example/a%20path/%3Cb%3E%7Cq?x=1&y=%602%60
+   id doc_0190a000-0000-7000-8000-000000000002 | publisher opted out of AI use: no summary or Ask
+More: call search_news again with the same arguments and cursor="djFzOjAxOTBhMDAwLjEuZXhhbXBsZQ1" (valid until 09:45Z).
+Notice [retrieval-degraded]: The semantic leg was unavailable; results are lexical only.
+Metadata and links only; article text is never returned. Cite by URL.
