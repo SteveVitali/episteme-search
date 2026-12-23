@@ -1,0 +1,10 @@
+#!/usr/bin/python3 -P
+"""es-edge: the host entry of es_host.edge (Part 09 §9.4, §9.6, §9.7). PYTHONPATH=/opt/es/host/lib on the VM; run as
+root (`sudo es-edge status`, `sudo es-edge block 198.51.100.0/24 --for 24h --reason "..."`)."""
+
+import sys
+
+sys.path.insert(0, "/opt/es/host/lib")  # an operator's `sudo es-edge …` has no unit environment (sudo drops PYTHONPATH)
+from es_host.edge import main
+
+sys.exit(main())

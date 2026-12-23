@@ -325,3 +325,14 @@ def test_dsn_without_host_falls_back_to_pghost(monkeypatch: pytest.MonkeyPatch) 
 def test_malformed_dsn_is_refused() -> None:
     with pytest.raises(ValueError, match="unparseable"):
         require_loopback_dsn("host='unterminated")
+
+
+@pytest.mark.parametrize("host", ["acme-v02.api.letsencrypt.org", "acme-staging-v02.api.letsencrypt.org"])
+def test_a_test_that_reaches_a_ca_fails(host: str) -> None:
+    """REQ-F1-04: tests use ``tls internal``; a test (and so the CI job running it) that tried to reach Let's Encrypt
+    fails at the name lookup, before any packet leaves (the proxy's own Compose test runs Caddy with ``tls internal``,
+    whose adapt output holds no ACME issuer: tests/unit/test_client_inventory.py)."""
+    with pytest.raises(SocketBlockedError):
+        socket.getaddrinfo(host, 443)
+    with pytest.raises(SocketBlockedError):
+        socket.create_connection((host, 443), timeout=1)

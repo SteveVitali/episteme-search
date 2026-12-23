@@ -1,4 +1,5 @@
-"""The host bootstrap and its units (Part 09 §9.1 host units, §9.13 RB-10; REQ-D1-15, REQ-D1-28; M4c.3a).
+"""The host bootstrap and its units (Part 09 §9.1 host units, §9.13 RB-10; REQ-D1-15, REQ-D1-28; M4c.3a; the edge's
+files, sysctls and boot order of §9.4, REQ-F1-06, M4c.4a).
 
 ``ops/vm/install.sh --files-only`` into a scratch root: every host file where the units expect it, the release's
 ``es/__init__.py`` and ``es/clock.py`` beside ``es_host`` (D-M4c.1-1, ADR-071), and each tool importing with its unit's
@@ -94,7 +95,7 @@ def test_each_python_unit_imports_its_tool_with_the_units_own_environment(instal
 
 def test_the_stack_starts_after_docker_and_the_secrets_and_a_token_failure_does_not_hold_it() -> None:
     stack, secrets, token = unit("es-stack.service"), unit("es-secrets.service"), unit("es-gcp-token.service")
-    assert set(stack["Requires"][0].split()) == {"docker.service", "es-secrets.service"}
+    assert set(stack["Requires"][0].split()) == {"docker.service", "es-secrets.service", "es-edge.service"}  # M4c.4a
     assert "es-gcp-token.service" in stack["Wants"][0].split()  # soft: an upload fails and alerts instead (§9.1)
     assert {"docker.service", "es-secrets.service", "es-gcp-token.service"} <= set(stack["After"][0].split())
     assert stack["ExecStart"] == ["/opt/es/host/bin/es-stack start"] and stack["ExecStop"] == [
@@ -113,7 +114,7 @@ def test_the_install_enables_each_unit_that_starts_on_its_own() -> None:
     services = {p.name for p in UNITS.glob("*.service")}
     timers = {p.name for p in UNITS.glob("*.timer")}
     assert timers <= enabled  # every timer
-    timed = {t.replace(".timer", ".service") for t in timers}
+    timed = {unit(t).get("Unit", [t.replace(".timer", ".service")])[0] for t in timers}  # Unit=, else its own name
     assert enabled - timers == services - timed  # every service a timer does not start
 
 
@@ -136,3 +137,80 @@ def test_the_stack_needs_es_data_mounted_and_the_timers_run_from_the_install() -
     assert timers == {p.name for p in UNITS.glob("*.timer")} and 'systemctl start "${TIMERS[@]}"' in script
     assert 'install -d -m 0700 -o "$POSTGRES_UID" -g "$POSTGRES_UID" /srv/pgdata' in script
     assert re.search(r"^POSTGRES_UID=999 ", script, re.M)  # the db image's postgres (es_host.secrets.CONSUMER_UID)
+
+
+# ---- the edge (Part 09 §9.4 "Boot order", sysctls; REQ-F1-06; M4c.4a) ----------------------------------------------
+
+
+def test_the_stack_requires_and_follows_the_edge_so_a_failed_edge_keeps_it_down() -> None:
+    """systemd semantics: ``Requires=`` + ``After=`` means es-stack starts only once es-edge's start succeeded, and a
+    failed es-edge fails es-stack's start job (``es-edge reload`` raises on a missing or invalid firewall file)."""
+    stack, edge = unit("es-stack.service"), unit("es-edge.service")
+    assert "es-edge.service" in stack["Requires"][0].split() and "es-edge.service" in stack["After"][0].split()
+    assert edge["Before"] == ["es-stack.service"]
+    assert edge["Type"] == ["oneshot"] and edge["RemainAfterExit"] == ["yes"]  # "completes before"
+    assert edge["ExecStart"] == ["/usr/bin/python3 -P /opt/es/host/bin/es-edge reload"]
+    assert edge["ExecReload"] == edge["ExecStart"]  # a reload of the files without restarting the stack
+    assert {"docker.service", "systemd-sysctl.service", "systemd-modules-load.service"} <= set(edge["After"][0].split())
+    tick, timer = unit("es-edge-tick.service"), unit("es-edge.timer")  # §9.1's unit table names the timer
+    assert timer["Unit"] == ["es-edge-tick.service"]  # not es-edge.service, the boot-time load
+    # the operator runs it by hand (`sudo es-edge block …`, §9.6), where no unit sets PYTHONPATH
+    assert 'sys.path.insert(0, "/opt/es/host/lib")' in (VM / "bin" / "es-edge").read_text()
+    assert tick["Requisite"] == ["es-edge.service"] and tick["ExecStart"] == [
+        "/usr/bin/python3 -P /opt/es/host/bin/es-edge tick"
+    ]
+    assert timer["OnUnitActiveSec"] == ["15s"] and timer["AccuracySec"] == ["1s"]  # §9.7: every 15 s
+
+
+def test_the_edge_s_files_install_where_es_edge_and_the_kernel_read_them(installed: Path) -> None:
+    from es_host import edge
+
+    for name in ("es-edge.nft", "es-docker-user.nft"):
+        assert (installed / "etc/nftables.d" / name).read_bytes() == (VM / "nftables" / name).read_bytes()
+    link = installed / "usr/local/sbin/es-edge"  # on sudo's secure_path, for `sudo es-edge …`
+    assert link.is_symlink() and os.readlink(link) == "/opt/es/host/bin/es-edge"
+    assert {p.relative_to(installed).as_posix() for p in (installed / "etc/nftables.d").iterdir()} == {
+        edge.NFT_FILE.as_posix().lstrip("/"),
+        edge.DOCKER_USER_FILE.as_posix().lstrip("/"),
+    }
+    lib_config = installed / "opt/es/host/lib/config/edge.toml"  # where the installed es/config/edge.py looks
+    assert lib_config.read_bytes() == (REPO_ROOT / "config/edge.toml").read_bytes()
+    assert (installed / "etc/sysctl.d/60-es-edge.conf").is_file()
+    assert (installed / "etc/modules-load.d/es-edge.conf").read_text().split("\n")[-2] == "nf_conntrack"
+    for state in ("var/lib/es/edge", "var/lib/es/caddy"):  # es-edge's state; the proxy's ACME store (§9.3)
+        assert (installed / state).stat().st_mode & 0o777 == 0o700
+    made = {line.split()[1]: line.split()[2] for line in (VM / "tmpfiles" / "es.conf").read_text().splitlines()
+            if line.startswith("d ")}  # fmt: skip
+    assert made["/var/lib/es/edge"] == made["/var/lib/es/caddy"] == "0700"
+
+
+def test_the_sysctls_are_section_9_4s() -> None:
+    values = {}
+    for line in (VM / "sysctl" / "60-es-edge.conf").read_text().splitlines():
+        if line and not line.startswith("#"):
+            key, value = (part.strip() for part in line.split("=", 1))
+            values[key] = value
+    assert values == {
+        "net.ipv4.tcp_syncookies": "1",
+        "net.netfilter.nf_conntrack_max": "131072",
+        "net.netfilter.nf_conntrack_tcp_timeout_established": "7440",
+        "net.core.somaxconn": "4096",
+        "net.netfilter.nf_conntrack_acct": "1",
+    }
+
+
+def test_the_host_firewall_is_section_9_4s_table_verbatim() -> None:
+    """The file's body is the spec's block byte for byte (comments above it aside); ``nft -c`` runs in images."""
+    spec = (REPO_ROOT / "docs/episteme-search-spec.md").read_text(encoding="utf-8")
+    section = spec.split("## 9.4 Firewalls, container network, port 80", 1)[1].split("## 9.5 ", 1)[0]
+    block = section.split("```nft\n", 1)[1].split("```", 1)[0]
+    text = (VM / "nftables" / "es-edge.nft").read_text(encoding="utf-8")
+    assert text.endswith(block) and all(line.startswith("#") for line in text[: -len(block)].splitlines())
+    rule = (VM / "nftables" / "es-docker-user.nft").read_text(encoding="utf-8")
+    assert "flush chain ip filter DOCKER-USER" in rule
+    body = rule.rsplit("chain DOCKER-USER {", 1)[1]
+    assert [line.strip() for line in body.splitlines() if line.strip().startswith("ip ")] == [
+        "ip daddr 169.254.169.254 udp dport 53 return",
+        "ip daddr 169.254.169.254 tcp dport 53 return",
+        "ip daddr 169.254.169.254 counter drop",
+    ]  # the metadata server dropped for containers, its resolver port kept (§9.4)

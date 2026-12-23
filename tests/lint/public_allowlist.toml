@@ -572,3 +572,27 @@ path = "eval/golden/gs-t.jsonl"
 rule = "legal-posture"
 line = '"item_id": "gs-t-33b9d4a25f"'
 reason = "URL slugs of news headlines (a lawyer's job title at the White House) among the grown GS-T item's graded url_keys, not a legal posture (M1.9 pass 6)"
+
+[[allow]]
+path = "ops/Caddyfile"
+rule = "domain"
+line = '^\S+ \{$'
+reason = "the proxy's site address: config/brand.toml's public host (OSS.1 rule; tests/unit/test_caddy_lint.py holds them equal)"
+
+[[allow]]
+path = "ops/Caddyfile"
+rule = "domain"
+line = '^\s+respond `\{"type":"https://'
+reason = "the proxy's static 503: config/brand.toml's problem-type base + service-unavailable (the lint holds them equal)"
+
+[[allow]]
+path = "tests/fixtures/caddy/adapt-acme.json"
+rule = "domain"
+line = '^\{"admin":'
+reason = "generated caddy adapt output of ops/Caddyfile (one line); its host and problem type are config/brand.toml's"
+
+[[allow]]
+path = "tests/fixtures/caddy/adapt-internal.json"
+rule = "domain"
+line = '^\{"admin":'
+reason = "generated caddy adapt output of ops/Caddyfile (one line); its host and problem type are config/brand.toml's"

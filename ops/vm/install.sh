@@ -4,13 +4,14 @@
 # ops/vm/ (a checkout of the release commit, or /opt/es/releases/<git_sha>/ once es-deploy copies one, M4c.4b).
 #
 #   packages   Docker Engine and the Compose plugin from Docker's Debian repository, held (they move only by RB-10);
-#              the Ops Agent; nftables; unattended-upgrades.
+#              the Ops Agent; nftables and iproute2 (the edge's firewall and shaper); unattended-upgrades.
 #   /srv       es-data, ext4 noatime; formatted only when it holds no filesystem (the first boot), never otherwise.
 #   files      the host tools under /opt/es/host (with the release's es/__init__.py and es/clock.py, ADR-071), the
-#              units, the Ops Agent, apt, journald and tmpfiles configuration; the host state directories.
-#   units      enabled: es-secrets, es-gcp-token.timer, es-stack, es-snapshot-sweep.timer, es-reboot-window.timer,
-#              es-ops-check.timer;
-#              the timers started now (the stack starts once es-deploy has applied a release).
+#              units, the Ops Agent, apt, journald and tmpfiles configuration; the edge's nftables, sysctl and
+#              module files (Part 09 §9.4); the host state directories (the proxy's ACME store among them, §9.3).
+#   units      enabled: es-secrets, es-gcp-token.timer, es-edge, es-edge.timer, es-stack, es-snapshot-sweep.timer,
+#              es-reboot-window.timer, es-ops-check.timer;
+#              the edge and the timers started now (the stack starts once es-deploy has applied a release).
 #
 # --files-only installs the files under --root (default /) and touches no package, disk or unit: what RB-10 repeats
 # after a release changes the host files, and what the install test runs into a scratch root.
@@ -29,9 +30,9 @@ done
   echo "usage: install.sh [--root DIR] [--files-only] <release dir with es/ and ops/vm/>" >&2; exit 2; }
 src=$1
 DOCKER_PACKAGES=(docker-ce docker-ce-cli containerd.io docker-compose-plugin docker-buildx-plugin)
-UNITS=(es-secrets.service es-gcp-token.timer es-stack.service es-snapshot-sweep.timer es-reboot-window.timer
-  es-ops-check.timer)
-TIMERS=(es-gcp-token.timer es-snapshot-sweep.timer es-reboot-window.timer es-ops-check.timer)
+UNITS=(es-secrets.service es-gcp-token.timer es-edge.service es-edge.timer es-stack.service es-snapshot-sweep.timer
+  es-reboot-window.timer es-ops-check.timer)
+TIMERS=(es-gcp-token.timer es-edge.timer es-snapshot-sweep.timer es-reboot-window.timer es-ops-check.timer)
 DATA_DEVICE=/dev/disk/by-id/google-es-data
 DOCKER_KEY_FPR=9DC858229FC7DD38854AE2D88D81803C0EBFCD88  # Docker's Debian repository signing key
 POSTGRES_UID=999  # the db image's postgres user: it owns the data directory's mount point
@@ -43,7 +44,7 @@ put() {  # put <mode> <source> <target under root>
 
 install_packages() {
   apt-get update
-  apt-get install --yes --no-install-recommends ca-certificates curl gnupg nftables unattended-upgrades python3
+  apt-get install --yes --no-install-recommends ca-certificates curl gnupg nftables iproute2 unattended-upgrades python3
   install -d -m 0755 /etc/apt/keyrings
   curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
   gpg --show-keys --with-colons /etc/apt/keyrings/docker.asc | grep -q "^fpr:*$DOCKER_KEY_FPR:" || {
@@ -78,6 +79,9 @@ mount_data() {
 install_files() {
   local f
   for f in "$src"/ops/vm/bin/*; do put 0755 "$f" "opt/es/host/bin/$(basename "$f")"; done
+  # The operator's command (§9.6: `sudo es-edge block …`): sudo's secure_path holds /usr/local/sbin, not our bin.
+  mkdir -p "$root/usr/local/sbin"
+  ln -sfn /opt/es/host/bin/es-edge "$root/usr/local/sbin/es-edge"
   for f in "$src"/ops/vm/lib/es_host/*.py; do put 0644 "$f" "opt/es/host/lib/es_host/$(basename "$f")"; done
   put 0644 "$src/es/__init__.py" opt/es/host/lib/es/__init__.py
   put 0644 "$src/es/clock.py" opt/es/host/lib/es/clock.py
@@ -89,6 +93,11 @@ install_files() {
   put 0644 "$src/es/config/__init__.py" opt/es/host/lib/es/config/__init__.py
   put 0644 "$src/es/config/brand.py" opt/es/host/lib/es/config/brand.py
   put 0644 "$src/config/brand.toml" opt/es/host/lib/config/brand.toml  # es/config/brand.py: parents[2]/config
+  put 0644 "$src/es/config/edge.py" opt/es/host/lib/es/config/edge.py  # es-edge reads its shared ranges through it
+  put 0644 "$src/config/edge.toml" opt/es/host/lib/config/edge.toml  # es/config/edge.py: parents[2]/config
+  for f in "$src"/ops/vm/nftables/*.nft; do put 0644 "$f" "etc/nftables.d/$(basename "$f")"; done
+  put 0644 "$src/ops/vm/sysctl/60-es-edge.conf" etc/sysctl.d/60-es-edge.conf
+  put 0644 "$src/ops/vm/modules-load/es-edge.conf" etc/modules-load.d/es-edge.conf
   for f in "$src"/ops/vm/systemd/*.service "$src"/ops/vm/systemd/*.timer; do
     put 0644 "$f" "etc/systemd/system/$(basename "$f")"
   done
@@ -99,6 +108,8 @@ install_files() {
   put 0644 "$src/ops/vm/tmpfiles/es.conf" etc/tmpfiles.d/es.conf
   install -d -m 0700 "$root/var/lib/es"
   install -d -m 0700 "$root/var/lib/es/ops-check"
+  install -d -m 0700 "$root/var/lib/es/edge"
+  install -d -m 0700 "$root/var/lib/es/caddy"  # the proxy's /data: its ACME account, keys and certificates (§9.3)
   install -d -m 0755 "$root/opt/es/releases"
 }
 
@@ -111,8 +122,9 @@ install_files
 if [[ $files_only -eq 0 ]]; then
   systemd-tmpfiles --create /etc/tmpfiles.d/es.conf
   systemctl daemon-reload
-  systemctl restart systemd-journald google-cloud-ops-agent
+  systemctl restart systemd-journald google-cloud-ops-agent systemd-modules-load systemd-sysctl
   systemctl enable "${UNITS[@]}"
+  systemctl start es-edge.service
   systemctl start "${TIMERS[@]}"
   echo "install.sh: installed; start the stack with: systemctl start es-stack (after es-deploy has applied a release)"
 fi

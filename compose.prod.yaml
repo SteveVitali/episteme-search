@@ -120,12 +120,28 @@ services:
     volumes:
       - extract-socket:/run/extract
 
+  # The edge (Part 09 §9.5; REQ-F1-02): the official image by digest, no plugins, ops/Caddyfile (relative to the
+  # release directory, where es-stack runs Compose). Read-only, every capability dropped but the one that binds 443,
+  # 192 MiB. Its ACME state is the boot disk's /var/lib/es/caddy (0700; §9.3): not on es-data, so no private key
+  # enters a snapshot or a restore. A new host starts on Let's Encrypt staging; the operator sets ES_ACME_DIR to the
+  # production directory in /etc/es/host.env once the probe passes there (§9.3 "Staging CA").
   proxy:
     image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    environment:
+      ES_TLS_ISSUER: acme
+      ES_ACME_DIR: ${ES_ACME_DIR:-https://acme-staging-v02.api.letsencrypt.org/directory}
+      GOMEMLIMIT: 160MiB
     ports:
       - "443:443"
     volumes:
-      - caddy-data:/data
+      - /var/lib/es/caddy:/data
+      - ./ops/Caddyfile:/etc/caddy/Caddyfile:ro
+    tmpfs:
+      - /config
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
     networks:
       edge:
         ipv4_address: 172.30.0.2
@@ -149,7 +165,6 @@ volumes:
       type: tmpfs
       device: tmpfs
       o: "size=1m,mode=1777"
-  caddy-data: {}
 
 secrets:
   db.es-db:

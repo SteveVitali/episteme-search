@@ -238,6 +238,7 @@ def test_images_wires_caddy_validate_and_nft_check() -> None:
     assert "caddy validate" in by_name["caddy validate"]["run"]
     assert "hashFiles('ops/Caddyfile')" in by_name["caddy validate"]["if"]
     assert "nft --check" in by_name["nft -c"]["run"]
+    assert "check_script()" in by_name["nft -c"]["run"] and "nft --check --file -" in by_name["nft -c"]["run"]
     assert "hashFiles(" in by_name["nft -c"]["if"]
 
 
@@ -294,6 +295,18 @@ def test_nightly_is_scheduled_and_carries_the_minutes_report() -> None:
     assert work["needs"] == "minutes"
     assert work["if"] == "needs.minutes.outputs.run == 'true'"
     assert work.get("name", "nightly") == "nightly"  # the job minutes.py looks for
+
+
+def test_nightly_runs_the_edge_compose_test_weekly_under_the_minutes_throttle() -> None:
+    """REQ-F1-15 (§11.6: "once a week the `tls internal` Compose test"): Monday's run or a dispatch, journald."""
+    job = load("nightly.yml")["jobs"]["edge"]
+    assert job["needs"] == "minutes" and job["if"] == "needs.minutes.outputs.run == 'true'"
+    first, *rest = job["steps"]
+    assert first["id"] == "weekly" and "date -u +%u" in first["run"] and "workflow_dispatch" in first["run"]
+    assert all(step["if"] == "steps.weekly.outputs.run == 'true'" for step in rest)
+    test = next(step for step in rest if step.get("name") == "Edge Compose test")
+    assert test["run"] == "uv run --no-sync pytest -m compose tests/images/test_edge_compose.py"
+    assert "ES_COMPOSE_LOG_DRIVER" not in str(job)  # the journald driver, as on the VM
 
 
 def test_nightly_runs_its_locator_tests_against_the_test_database_with_a_configured_contact() -> None:

@@ -1,0 +1,17 @@
+# /etc/nftables.d/es-docker-user.nft: the metadata rule of spec Part 09 §9.4, in Docker's DOCKER-USER chain (iptables'
+# nft backend, table ip filter). Containers never reach the metadata server (169.254.169.254), the token of es-vm@
+# included, except its port 53: it is the VM's resolver, and Docker forwards container lookups there (O1, assumed;
+# M4c.10 checks). On the host only root keeps access (chain `out` of es-edge.nft). DOCKER-USER is the user's chain:
+# Docker creates it when missing and jumps to it first from FORWARD; es-edge reload rewrites its whole content.
+table ip filter {
+  chain DOCKER-USER {
+  }
+}
+flush chain ip filter DOCKER-USER
+table ip filter {
+  chain DOCKER-USER {
+    ip daddr 169.254.169.254 udp dport 53 return
+    ip daddr 169.254.169.254 tcp dport 53 return
+    ip daddr 169.254.169.254 counter drop
+  }
+}

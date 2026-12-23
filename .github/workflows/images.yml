@@ -23,6 +23,11 @@ on:
       # the migrated-database check on the pinned image (Appendix G "M1.2, M4c.5": a migration runs as code there)
       - "es/db/migrations/**"
       - tests/images/test_migrated_db.py
+      # the proxy's adapt output and its lint (M4c.4a): the Caddyfile reads the brand, its `write` edge.toml's
+      - tests/images/test_caddy_adapt.py
+      - "tests/fixtures/caddy/**"
+      - config/edge.toml
+      - config/brand.toml
       - .github/workflows/images.yml
   workflow_dispatch:
 
@@ -104,14 +109,21 @@ jobs:
         if: always()
         run: docker logs es-db 2>&1 | tail -n 50 || true
 
-      # Wired now; they run once M4c.4a's files exist. The proxy image is the digest compose.prod.yaml pins.
+      # The proxy image is the digest compose.prod.yaml pins; the Caddyfile validates with each issuer (Part 09 §9.3:
+      # Let's Encrypt in production, `tls internal` in tests). The adapt-output lint runs in the image tests above
+      # (tests/images/test_caddy_adapt.py).
       - name: caddy validate
         if: hashFiles('ops/Caddyfile') != ''
         run: |
           image=$(grep -oE 'caddy:[^[:space:]]+@sha256:[0-9a-f]{64}' compose.prod.yaml | head -n 1)
-          docker run --rm --network none --volume "$PWD/ops/Caddyfile:/etc/caddy/Caddyfile:ro" "$image" \
-            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          for issuer in acme internal; do
+            docker run --rm --network none --env "ES_TLS_ISSUER=$issuer" \
+              --env ES_ACME_DIR=https://acme-staging-v02.api.letsencrypt.org/directory \
+              --volume "$PWD/ops/Caddyfile:/etc/caddy/Caddyfile:ro" "$image" \
+              caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          done
 
+      # The host firewall (Part 09 §9.4; REQ-F1-06): every nftables file of ops/vm/ against the runner's kernel.
       - name: nft -c
         if: hashFiles('ops/vm/**/*.nft') != ''
         run: |
@@ -119,3 +131,6 @@ jobs:
           sudo apt-get install --yes --no-install-recommends nftables
           shopt -s globstar nullglob
           for file in ops/vm/**/*.nft; do sudo nft --check --file "$file"; done
+          # es-edge's own commands (the sets' elements, the gate's rules) against the table it loads.
+          PYTHONPATH=ops/vm/lib python3 -c 'from es_host.edge import check_script; print(check_script())' \
+            | sudo nft --check --file -

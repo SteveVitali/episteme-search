@@ -1,0 +1,38 @@
+# /etc/nftables.d/es-edge.nft: the host firewall of spec Part 09 §9.4 (REQ-F1-06, REQ-F1-17's mark), separate from
+# Docker's rules. Loaded by `es-edge reload` (es-edge.service, before es-stack.service); a reload empties the sets and
+# counters, and es-edge re-adds its blocks, the shared ranges and the mode from its state (§9.4). Verbatim from §9.4;
+# the images job checks it with `nft -c` (with es-edge's own commands: es_host.edge.check_script).
+define wan = "ens4"
+table inet es_edge
+delete table inet es_edge
+table inet es_edge {
+  set block4  { type ipv4_addr; flags interval, timeout; }
+  set shared4 { type ipv4_addr; flags interval; }          # shared_egress_cidrs
+  set syn4    { type ipv4_addr; size 65535; flags dynamic, timeout; timeout 1m; }
+  set conn4   { type ipv4_addr; size 65535; flags dynamic; }
+  counter web_tx {}
+  counter d_block {}
+  counter d_syn {}
+  counter d_conn {}
+  counter d_total {}
+  chain gate {}                    # rewritten by es-edge: empty or shut
+  chain pre {                      # before Docker's DNAT: the original port is visible
+    type filter hook prerouting priority mangle; policy accept;
+    iifname != $wan accept
+    meta l4proto != tcp accept
+    tcp dport != { 80, 443 } accept                         # SSH over IAP is never limited
+    jump gate
+    ip saddr @block4 counter name d_block drop              # cuts open connections too
+    ip saddr != @shared4 tcp flags & (syn|ack) == syn update @syn4 { ip saddr limit rate over 20/second burst 100 packets } counter name d_syn drop
+    ip saddr != @shared4 tcp dport 443 ct state new add @conn4 { ip saddr ct count over 64 } counter name d_conn drop
+    tcp dport 443 ct state new ct count over 2000 counter name d_total drop
+  }
+  chain post {                     # replies on 443 and 80 only
+    type filter hook postrouting priority mangle; policy accept;
+    oifname $wan ct direction reply ct original proto-dst { 80, 443 } meta mark set 1 counter name web_tx
+  }
+  chain out {                      # on the host only root reads the metadata server
+    type filter hook output priority filter; policy accept;
+    ip daddr 169.254.169.254 tcp dport 80 meta skuid != 0 drop
+  }
+}

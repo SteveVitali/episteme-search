@@ -9,9 +9,9 @@ RUN := $(UV) run --no-sync
 ES_DB_PORT ?= 55432
 export ES_DB_PORT
 COMPOSE := docker compose -f compose.yaml
-# Services `make up` starts (worker waits for `migrate` to exit 0). The rest of compose.yaml joins as its modules land
-# (api and the proxy's Caddyfile at M4c.4a, with the edge network; extract joined at M0.6). `docker compose up api`
-# runs the api now: its ip_key comes from `make local-secrets`.
+# Services `make up` starts (worker waits for `migrate` to exit 0; extract joined at M0.6). `docker compose up api`
+# runs the api: its ip_key comes from `make local-secrets`; `docker compose up proxy` adds the edge before it, with
+# ops/Caddyfile and `tls internal` on 127.0.0.1:8443 (M4c.4a).
 UP_SERVICES ?= db worker extract
 # The Postgres layer's server (spec §11.4.2): the db base image that docker/db/Dockerfile pins, read from that file,
 # with durability off and the superuser named es_owner (Part 03 §3.2.3), on loopback. `make testdb-down` stops it.

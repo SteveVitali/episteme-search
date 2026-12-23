@@ -249,6 +249,51 @@ def test_local_builds_from_this_tree_and_proxy_matches_prod() -> None:
     assert DIGEST.search(local["proxy"]["image"])
 
 
+# ---- the proxy (Part 09 §9.3, §9.5; REQ-F1-02, REQ-F1-03, REQ-F1-04; M4c.4a) ---------------------------------------
+
+STAGING_CA = "https://acme-staging-v02.api.letsencrypt.org/directory"
+
+
+@BOTH
+def test_the_proxy_runs_section_9_5s_container(name: str) -> None:
+    """The official image's own command over ``ops/Caddyfile``, read-only, every capability dropped but the bind of
+    443, ``/config`` a tmpfs, 160 MiB for Go's heap inside the 192 MiB limit."""
+    proxy = compose_config(name)["services"]["proxy"]
+    assert proxy.get("command") is None and proxy.get("entrypoint") is None
+    assert proxy["read_only"] is True
+    assert proxy["cap_drop"] == ["ALL"] and proxy["cap_add"] == ["NET_BIND_SERVICE"]
+    assert "no-new-privileges:true" in proxy["security_opt"]
+    assert proxy["tmpfs"] == ["/config"]
+    assert proxy["environment"]["GOMEMLIMIT"] == "160MiB"
+    mounts = {v["target"]: v for v in proxy["volumes"]}
+    assert set(mounts) == {"/data", "/etc/caddy/Caddyfile"}
+    caddyfile = mounts["/etc/caddy/Caddyfile"]
+    assert caddyfile["read_only"] is True and Path(caddyfile["source"]) == REPO_ROOT / "ops" / "Caddyfile"
+    assert "depends_on" not in proxy  # it holds requests while api is down (§9.5), so it never waits for it
+
+
+def test_prod_proxy_keeps_its_certificates_on_the_boot_disk_and_starts_on_staging() -> None:
+    """REQ-F1-03: the ACME store is ``/var/lib/es/caddy`` on the boot disk, never under ``/srv`` (es-data, the one
+    snapshot target). REQ-F1-04: a new host starts on Let's Encrypt staging; the host's env file switches it."""
+    proxy = compose_config("compose.prod.yaml")["services"]["proxy"]
+    data = next(v for v in proxy["volumes"] if v["target"] == "/data")
+    assert (data["type"], data["source"]) == ("bind", "/var/lib/es/caddy")
+    assert proxy["environment"]["ES_TLS_ISSUER"] == "acme"
+    assert proxy["environment"]["ES_ACME_DIR"] == STAGING_CA
+    production = "https://acme-v02.api.letsencrypt.org/directory"
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("ES_", "COMPOSE_"))}
+    env.update(RELEASE_ENV, ES_ACME_DIR=production)
+    proc = subprocess.run(["docker", "compose", "-f", "compose.prod.yaml", "config", "--format", "json"],
+                          cwd=REPO_ROOT, env=env, capture_output=True, text=True, check=True)  # fmt: skip
+    assert json.loads(proc.stdout)["services"]["proxy"]["environment"]["ES_ACME_DIR"] == production
+
+
+def test_local_proxy_uses_tls_internal_and_reaches_no_ca() -> None:
+    proxy = compose_config("compose.yaml")["services"]["proxy"]
+    assert proxy["environment"]["ES_TLS_ISSUER"] == "internal"
+    assert "ES_ACME_DIR" not in proxy["environment"]
+
+
 # ---- Dockerfiles and the one db pin ------------------------------------------------------------------------------
 
 

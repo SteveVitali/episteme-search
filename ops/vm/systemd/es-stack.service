@@ -1,11 +1,12 @@
 # Starts the applied release at boot (Part 09 §9.1 host units; REQ-D1-28: the stack recovers unattended after a
 # reboot), after the secrets and the storage token are written. Without the secrets it does not start; a failed token
-# does not hold it (an upload then fails and alerts, §9.1). M4c.4a adds its order after es-edge.service.
+# does not hold it (an upload then fails and alerts, §9.1). It requires and follows es-edge.service (§9.4 "Boot
+# order"): the firewall, the shaper and the incident state are in place first, and if es-edge fails it does not start.
 [Unit]
 Description=The applied release of episteme-search (docker compose)
-Requires=docker.service es-secrets.service
+Requires=docker.service es-secrets.service es-edge.service
 Wants=network-online.target es-gcp-token.service
-After=docker.service es-secrets.service es-gcp-token.service network-online.target
+After=docker.service es-secrets.service es-gcp-token.service es-edge.service network-online.target
 # The database lives on es-data: without it mounted at /srv, Docker would make an empty /srv/pgdata on the boot disk.
 RequiresMountsFor=/srv
 

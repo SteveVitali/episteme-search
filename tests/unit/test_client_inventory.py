@@ -1,7 +1,8 @@
 """The client inventory (M3.3 AC10, AC11; REQ-B2-27, REQ-D1-09, REQ-E1-06; spec Part 09 §9.7, Part 02 §2.10; I-16):
 every outbound client the application has and the host it is pinned to.
 
-A ticket that adds a client adds its row to ``CLIENTS`` (GitHub at M4b.1, Google M4c; the proxy's ACME egress M4c.4a).
+A ticket that adds a client adds its row to ``CLIENTS`` (GitHub at M4b.1, Google M4c); the proxy's ACME egress (M4c.4a)
+is Caddy's, ``test_the_proxy_s_only_egress_is_the_acme_directory``.
 That GitHub gets no ``BODY`` or ``QUERY`` canary is the canary suite's console case (M4b.1). The
 test fails on a pin or a client built anywhere the table does not name. The webhook client (M4a.3) is the one client
 with no host pin: it reaches any host Part 07 §7.6's guard passes (§9.7), and is ``WEBHOOK``'s row. That the text
@@ -168,3 +169,36 @@ def test_no_real_claude_client_exists_in_a_test(monkeypatch: pytest.MonkeyPatch,
     assert str(sdk.base_url) == "https://api.anthropic.com" and sdk.api_key == "synthetic-not-a-key"
     assert sdk.max_retries == 0 and sdk.auth_token is None
     asyncio.run(sdk.close())
+
+
+# The proxy's one outbound client (Part 09 §9.7's last row, "the ACME directory host"; REQ-B2-27 and REQ-D1-09's proxy
+# row, found later and discharged by M4c.4a). It is Caddy's, configured in ops/Caddyfile, not an application client.
+PROXY_ACME_HOSTS = {"acme-v02.api.letsencrypt.org", "acme-staging-v02.api.letsencrypt.org"}
+
+
+def test_the_proxy_s_only_egress_is_the_acme_directory() -> None:
+    """Under ``tls internal`` (tests) it reaches no CA; in production its one issuer is a Let's Encrypt directory,
+    staging until the operator switches ``ES_ACME_DIR``; its only upstream is ``api`` on the private network; and the
+    configuration holds no other module that dials out (no DNS provider, storage, forward-auth or second issuer)."""
+    import json
+    import urllib.parse
+
+    from tests.support.loader import load_script
+
+    assert load_script("ops/ci/caddy_lint.py").ACME_HOSTS == PROXY_ACME_HOSTS
+    for issuer in ("acme", "internal"):
+        config = json.loads((REPO_ROOT / f"tests/fixtures/caddy/adapt-{issuer}.json").read_text(encoding="utf-8"))
+        issuers = config["apps"]["tls"]["automation"]["policies"][0]["issuers"]
+        if issuer == "internal":
+            assert issuers == [{"module": "internal"}]
+        else:
+            assert [urllib.parse.urlsplit(i["ca"]).hostname for i in issuers] == [
+                "acme-staging-v02.api.letsencrypt.org"
+            ]
+        text = json.dumps(config)
+        assert '"dial": "api:8000"' in text and text.count('"dial"') == 1
+        for module in ("dns", "storage", "forward_auth", "ech", "permission", "ask"):
+            assert f'"{module}"' not in text, module
+    compose = (REPO_ROOT / "compose.prod.yaml").read_text(encoding="utf-8")
+    default = compose.split("ES_ACME_DIR: ${ES_ACME_DIR:-", 1)[1].split("}", 1)[0]
+    assert urllib.parse.urlsplit(default).hostname in PROXY_ACME_HOSTS
