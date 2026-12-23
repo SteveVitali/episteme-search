@@ -17,8 +17,8 @@
 
 ```
 projectStatus:   IN_PROGRESS              # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M4c.2              # docs/tickets/59_M4c.2__budget-capper.md (its done closeout); then M4c.2a (59a), not M4c.3a; HUMAN-H8 boxes stay the operator's; HUMAN-H13 and H14 (dates, publish) owed before GATE-G3
-lastCompleted:   M4c.1               # done 2026-12-22 (PR #61, pass #61@3ea5805); ADR-071; D-M4c.1-1 opened, D-M4b.2-1 closed
+nextTicket:      M4c.2a              # docs/tickets/59a_M4c.2a__test-and-images-jobs-within-budget.md (restores `images`' 15-min limit); HUMAN-H8 boxes stay the operator's; HUMAN-H13 and H14 (dates, publish) owed before GATE-G3
+lastCompleted:   M4c.2               # done 2026-12-23 (PR #62, pass #62@6518242); ADR-072; no D-row opened or closed
 blockedOn:         # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
 returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H6, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13, HUMAN-H14, HUMAN-H8  # comma-separated ticket ids only
@@ -29,13 +29,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m4c.1-infrastructure-as-code-eval-bucket
+chainTip:        build/m4c.2-budget-capper
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-23T05:20:21Z
+updatedAt:       2026-12-23T05:35:40Z
 ```
 
 ## OPEN FINDINGS
@@ -57,6 +57,10 @@ updatedAt:       2026-12-23T05:20:21Z
 - 2026-12-16 — M3.9 pass 1 (for pass 2 and GATE-G2; nothing changed): (a) GA's deep-detail questions ask about facts past a document's first 400 words, while a pack holds about 545 words of each document, so some of those facts cannot be in the pack: read that slice with this in mind (no rate computed). (b) Two Asks run again at the same watermark got another pack, so retrieval is not fully repeatable and a replay of R1 may pay again for a few items. (c) §10.10 runs all six GA-X items in R2 and R3 while §10.7's 20% reserve holds two of them: the operator says which rule gives way before pass 2's R2. (d) Labeler disagreement was 2.3% (4 of 177) against the 12% assumed.
 - 2026-12-21 — D-M1.4-1 / M3.4b (observed on `main` @ the scheduled `nightly`; test or product code of the CC-NEWS read path, not yet located): after five green scheduled `nightly` runs (2026-12-16 to 2026-12-20, first 49718448956), run 50728372916 (2026-12-21T04:28Z) failed `tests/network/nightly/test_known_item.py::test_headline_known_item_mrr_at_10_meets_the_threshold` with `PytestUnraisableExceptionWarning` from a `ResourceWarning: unclosed <ssl.SSLSocket …>` raised at `test_known_item.py:38`: a connection to the archive was left open (a candidate is a response not closed on a resumed or retried read). Not a metric failure. D-M1.4-1's closing read (the first green nightly after M3.4b, MRR@10 ≥ 0.80 over ≥ 250 articles) is not yet recorded; the recorder checks run 49718448956's known-item report before closing it.
 - 2026-12-23 — security / dependencies (Dependabot on `main`, read 2026-12-23T02:20Z): 5 open alerts with no fixed release, all through `voyageai==0.6.0` (§11.3): orjson ×4 (1 critical, 2 high, 1 medium; unfixed upstream as of 3.13.0; pulled via langchain-text-splitters → langchain-core → langsmith; loaded by `fastapi.responses` at import, never called by our code) and Pillow ×1 (medium; 13.1.0 due 2027-01-02; never loaded). Operator: wait for upstream (GATE DECISIONS 2026-12-23T03:36:14Z). Owed before HUMAN-H18: bump Pillow once fixed; re-read orjson's advisories; if still unfixed at first deploy, the operator decides again.
+- 2026-12-23 — M4c.2 (ADR-072 Consequences; the spec's own rules, nothing changed): RB-7's "start the VM" holds only until the next budget notification. Once a month's spend reaches §9.2's 1.2 stop it stays there (costs only accrue), so each later notification, several a day, stops `es-vm` again until the month turns. Owner: M4c.6 (RB-7's text) and the operator's ruling on whether a restart within a stopped month needs the capper paused.
+- 2026-12-23 — M4c.2 (ADR-072 Consequences): a failed stop alerts no one. `capper.failed` is not one of A2's matches (§9.11: `ops.alert`, `deploy.failed`, `capper.stopped`). A stop refused by a grant, or aimed at `es-drill` after RB-5 deleted it, leaves the control file fresh and the VM running; only the event's retry and the next notification try again. Owner: M4c.3b or the operator (adding the match changes §9.11). Separately, M4c.10 sets `capperInstance` back to `es-vm` after its live capper test (`pulumi up` warns while it names `es-drill`).
+- 2026-12-23 — M4c.2 (ADR-072 Consequences; conditional, no cloud call made): the first `pulumi up` (HUMAN-H18) builds `es-capper` under the project's default build account. That works only while the account holds a build's rights (Google's list: `logging.logWriter`, `artifactregistry.writer`, reads of the source); otherwise the fix is a builder identity, which needs §9.1 amended. Owner: HUMAN-H18, then M4c.10's live test, the first proof that the trigger, the invoker grant and the archive work together.
+- 2026-12-23 — M4c.2 / REQ-E1-09 (observed on PR #62; CI configuration, no product code): `images`' serial `pytest tests/db` step ran 13m52s to 14m02s on 2026-12-23's runners, inside the job's 15-minute `timeout-minutes` with about 1m20s of build steps before it. 3 of 5 complete runs on #62 were cancelled at the limit with every test reached passing and no code change between them; before M4c.2 the step sat 2 to 3 minutes inside the limit. #62 carries a temporary `timeout-minutes: 20` (GATE DECISIONS 2026-12-23T03:37:08Z), green at c9f292c and at 6518242 (the step 11m33s). Fix: M4c.2a (next), which runs the step on workers and restores 15.
 
 ## GATE DECISIONS
 
@@ -509,3 +513,4 @@ updatedAt:       2026-12-23T05:20:21Z
 - **#62 not merged:** it is the chain's newest PR, which merge-in-order leaves alone until M4c.2a stacks on it.
 - **pauseRequested → false:** the pause was set to insert the dependency ticket; that insert was withdrawn on the operator's "Wait for upstream fixes" (2026-12-23T03:36:14Z), so nothing is left to insert.
 - Next: M4c.2 done closeout, then M4c.2a. orchestrator: claude-code/claude-opus-5-5/headless.
+- 2026-12-23T05:35:40Z — M4c.2 done — build/m4c.2-budget-capper · PR #62 · base chain tip 52f640f (PR #61 merged to `main` as 647ee35) · Part 09 §9.1, §9.2, Part 10 §10.5: `es-capper` (`ops/capper/`), `es-capper@` and its grants, the function, trigger, source bucket and archive, `capperInstance`; `es.ops.control_file` and `es.ops.budget_cut`. Closed after two CI blocks on `images`' 15-minute limit, cleared at c9f292c by the operator's temporary 20-minute limit (GATE DECISIONS 2026-12-23T03:37:08Z); no product code or test changed after deef7ad · **Verify:** 7 AC met (engineered); `make lint`, `make pytest` 5,416 passed + 2 skipped, serial leg 22, `make contract` 455, `make canary` 16; two fresh-context reviews, fixed with tests (ADR-072); ci-boundary #62 --stack at 05:33Z (`images` DB step 11m33s); external state expected (chain-merged M4b.4, M4c.1); DEFERRALS read, no row unblocked · **Deferrals:** none opened or closed · **Deviations:** size 1,740 changed lines vs 700 (not split); the M4a.2 theta test's midnight fix; `images` `timeout-minutes: 20`, temporary, the operator's (M4c.2a restores 15); 4 OPEN FINDINGS lines (RB-7, A2's `capper.failed`, the build account, the `images` margin) · chainTip → build/m4c.2-budget-capper · next → M4c.2a · ci: pass #62@6518242 (test 51255285337; images 51255285379) · layer: engineered · harness: claude-code/claude-opus-5-5/headless

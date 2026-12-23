@@ -100,4 +100,15 @@ build account, are recorded in ADR-072 and in OPEN FINDINGS. A second pass on th
 points (a narrower log-text claim, the entry's read order under test, the `http_status` key, the findings written at
 close) are applied. The run ledger lists every finding.
 
+## CI at the closeout (added 2026-12-23T05:34:57Z)
+
+- `images` was cancelled at its 15-minute `timeout-minutes` in 3 of 5 complete runs on this PR (deef7ad twice,
+  3ea46fc). Each time it stopped in the serial `pytest tests/db` step. Every test it reached passed, and no code
+  changed between the runs. On the operator's decision (GATE DECISIONS 2026-12-23T03:37:08Z), this PR raises that
+  job's limit to 20 minutes in `.github/workflows/images.yml`, marked as temporary. The next ticket, M4c.2a, runs the
+  step on workers and puts the limit back to 15. Its contract, `docs/tickets/59a_M4c.2a__test-and-images-jobs-within-budget.md`,
+  lands with this PR. No product code or test changed after deef7ad.
+- `ci: pass #62@6518242 (test 51255285337; images 51255285379)`: `test` 9m28s, `images` 12m43s (the DB step
+  11m33s). The next boundary reads the run that the closeout commit starts.
+
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

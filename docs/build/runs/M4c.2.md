@@ -236,3 +236,36 @@ untracked `docs/build/LEDGER.md.drive-lock` directory the driving loop holds as 
 - Validation: `check-build-memory.sh . --staged` no violations; `check-build-memory.sh .` one violation, the
   untracked `docs/build/LEDGER.md.drive-lock` directory the driving loop holds as its lock (not a record of this run),
   plus 58 warnings.
+
+## Closeout attempt 3 — 2026-12-23T05:35:53Z (done)
+
+- Unit: M4c.2's done closeout, the work § CI lists as owed, with `nextTicket: M4c.2a` where § CI says `M4c.3a`
+  (M4c.2a was inserted after M4c.2 at 2026-12-23T02:02:43Z). The ledger's `nextTicket` read M4c.2, `blockedOn` was
+  cleared at 2026-12-23T05:20:21Z (#62 green at c9f292c) and `pauseRequested` read false. Harness:
+  claude-code/claude-opus-5-5/headless (the ledger's `harness:` names it; no switch). Started 2026-12-23T05:21:21Z.
+- Since attempt 2: the operator's temporary limit for `images`, `timeout-minutes: 20` (GATE DECISIONS
+  2026-12-23T03:37:08Z), was committed at c9f292c, and M4c.2a's contract was amended there to restore 15. The M4c.2b
+  insert was withdrawn ("Wait for upstream fixes", 2026-12-23T03:36:14Z). The block-clear commit 6518242 is
+  docs-only. `git diff --stat deef7ad..6518242` touches only `.github/workflows/images.yml` (the one line) and
+  build memory (the ledger, the digest, this file, its trace, the manifest, M4c.2a's contract). No product code or
+  test changed.
+- DEFERRALS read (the rules and every `OPEN` and `PARTIAL` row): no row names M4c.2 or is unblocked by its close.
+  D-M3.4c-1 is M4c.2a's. D-M4c.1-1 stays OPEN for M4c.3a and M4c.4b.
+- CI read on the PR's head (`ci-boundary.sh --pr 62 --stack`, 2026-12-23T05:33Z):
+  `ci: pass #62@6518242 (test 51255285337; images 51255285379)`. `test` took 9m28s. `images` took 12m43s, with
+  11m33s in "Migrate and schema tests on the built db" (05:21:47Z to 05:33:20Z, `gh api` job 158324100789). No other
+  PR is open, so the stack is #62 alone.
+- External state (`external-state.sh`): expected. It names `chain-merged(M4b.4,M4c.1)` under the pre-authorized
+  `ext:merge-in-order`. `origin/main` is at 647ee35 (PR #61 merged 2026-12-22T23:32:23Z, gh). The only open PR is #62.
+- Written: the BUILD_INDEX row (seq 59). CURRENT STATE: `lastCompleted: M4c.2`, `nextTicket: M4c.2a`,
+  `chainTip: build/m4c.2-budget-capper`, `updatedAt`. The PHASE LOG `done` entry. Four OPEN FINDINGS lines:
+  RB-7's restart within a stopped month (M4c.6, the operator); a failed stop alerts no one, `capper.failed` not in A2
+  (M4c.3b, the operator), with M4c.10 setting `capperInstance` back to `es-vm`; the default build account (HUMAN-H18,
+  M4c.10); and the `images` margin (M4c.2a). `pr/M4c.2.md` gained a "CI at the closeout" section before its
+  attribution line, about the temporary limit and this read. The PR's body on GitHub was updated from the file.
+- Not done here: no re-run, no relaxed check, no product change. The closeout commit starts a new CI run on #62, and
+  the next boundary reads it (orchestrate-build §2.1).
+- Closed: 2026-12-23T05:35:53Z (done).
+- Validation at close: `check-build-memory.sh . --staged` no violations (5 record dates, 56 protected lines judged);
+  `check-build-memory.sh .` one violation, the untracked `docs/build/LEDGER.md.drive-lock` directory the driving loop
+  holds as its lock (not a record of this run), and 58 warnings, the same count as before this closeout.
