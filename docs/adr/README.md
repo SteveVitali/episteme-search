@@ -78,3 +78,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-070](ADR-070-m4b-4-legal-pages-intake-leaked-keys-and-operator-commands.md) | M4b.4: the legal pages and their placeholders, intake, the leaked-key endpoints and the operator commands | M4b.4 | Accepted |
 | [ADR-071](ADR-071-m4c-1-infrastructure-program-host-layout-and-digest-rule.md) | M4c.1: the infrastructure program, its mock harness, the `ops/vm/` host layout and the digest rule | M4c.1 | Accepted |
 | [ADR-072](ADR-072-m4c-2-budget-capper-control-file-and-cut.md) | M4c.2: the budget capper, its identity and source, the control-file reader and the `variable_month` cut | M4c.2 | Accepted |
+| [ADR-073](ADR-073-m4c-2a-images-db-step-on-workers-start-order-and-mypy-cache.md) | M4c.2a: the `images` db step runs on four workers with the statement-store readers first, both jobs start their longest files first, and `test` caches mypy's data | M4c.2a | Accepted |
