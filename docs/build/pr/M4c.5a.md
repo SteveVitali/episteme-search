@@ -2,8 +2,8 @@
 
 Implements `docs/tickets/64_M4c.5a__safety-records.md`. Spec: Part 03 §3.11.1 (with §3.5.2, §3.6.3, §3.14
 REQ-C1-17); Part 02 §2.3, §2.8, §2.9; Part 08 §8.3, §8.4, §8.11, §8.12; Part 09 §9.1 "Storage from containers",
-§9.7, §9.10; Part 11 §11.4.5. Decision record: ADR-078. Base: the chain tip
-`build/m4c.4b-release-path-deploy-and-probe` @ 397b0e9 (PR #76).
+§9.7, §9.10; Part 11 §11.4.5. Decision record: ADR-078. Base: `main`, which holds the chain tip
+`build/m4c.4b-release-path-deploy-and-probe` @ 397b0e9 (PR #76, merged to `main` as e204c7b).
 
 **Requirement ids:** REQ-C1-17.
 
@@ -54,6 +54,9 @@ pin. The real-client rule refuses the Google client when `ES_MODE` is `test` or 
 - **The retry:** a resident worker loop every 60 s (`mirror_pending`). It locks waiting rows with `SKIP LOCKED` and
   uploads them oldest first; the first failure ends the pass.
 - **Retention:** uploaded rows are deleted 13 days after their upload.
+- **Evaluation** (`es_eval.cli.main`) saves its records to a scratch directory for the command's life, so the
+  replay's injected suppressions are recorded and committed and never reach the bucket. CI's first `eval-replay` run
+  on this PR caught the missing store.
 - **§8.4's leak paths:** a URL or plain-HTTP key whose revocation's record fails still gets its 400 or 403, and
   claims no revocation.
 
@@ -87,7 +90,7 @@ sufficed.
 
 - `make lint`: clean (ruff, format, mypy over 740 files, `tests.lint` with every rule).
 - `make pytest`: 5,926 passed, 4 skipped, 0 failed; the serial leg 22 passed.
-- `make contract`: 455 passed; `make canary`: 17 passed.
+- `make contract`: 455 passed; `make canary`: 17 passed; `make eval-replay-measure`: PASS.
 - On images rebuilt from the final tree:
   - `-m image tests/images/test_app_image.py`: 7 passed;
   - `-m compose` with the `local` driver: `test_prod_compose` 4 passed, `test_edge_compose` 28 passed.

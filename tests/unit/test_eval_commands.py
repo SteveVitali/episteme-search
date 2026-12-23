@@ -68,3 +68,23 @@ def test_label_and_import_on_the_command_line(
     }  # fmt: skip
     line = json.loads(record.read_text(encoding="utf-8"))
     assert (line["model"], line["effort"], line["labelled_at"]) == ("claude-opus-5-5", "xhigh", "2026-09-25T00:00:00Z")
+
+
+def test_an_eval_command_saves_its_safety_records_in_a_scratch_directory(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Part 03 §3.11.1 (M4c.5a): an evaluation database is throwaway, so a restriction an eval command writes (the
+    replay's injected suppressions) saves its record to a scratch directory, never the bucket and never a refusal."""
+    from es.shell import safety
+
+    monkeypatch.delenv("ES_SAFETY_DIR", raising=False)
+    monkeypatch.setenv("ES_BACKUP_BUCKET", "p-es-backup")
+    seen: list[safety.SafetyStore] = []
+
+    def command(argv: object, clock: object) -> int:
+        seen.append(safety.process_store())
+        return 0
+
+    monkeypatch.setattr(cli, "_main", command)
+    assert cli.main(["spend"]) == 0
+    [store] = seen
+    assert isinstance(store, safety.DirectoryStore)
+    assert not store.root.exists()  # removed with the command

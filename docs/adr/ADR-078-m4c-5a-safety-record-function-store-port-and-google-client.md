@@ -62,6 +62,10 @@ is operator configuration, never in the repository), what the object's bytes are
     --ai-off` writes its suppression, whose citation check can refuse, before its `purge_output` record). A writer
     with several records (self-deletion and `terminate`, a registry load tightening several outlets) uploads them in
     turn, so a later upload's failure can leave earlier objects behind a rolled-back change.
+11. **Evaluation's records go to a scratch directory.** `es_eval.cli.main` installs a `DirectoryStore` in a temporary
+    directory for the command's life, so the replay's injected suppressions, an S1 registry load and ingest's
+    automatic suppressions save their records there. An evaluation database is throwaway and never restored, and an
+    eval command must never write to the production bucket.
 
 ## Consequences
 

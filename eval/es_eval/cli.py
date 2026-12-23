@@ -18,10 +18,13 @@ from __future__ import annotations
 
 import argparse
 import sys
-from collections.abc import Callable, Mapping, Sequence
+import tempfile
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 
 from es.clock import SYSTEM_CLOCK, Clock
+from es.shell.safety import DirectoryStore, install_store
 from es_eval import (
     answerpass,
     early_vm,
@@ -127,7 +130,25 @@ def _cache(action: str, directory: Path | None, clock: Clock) -> int:
     return 0
 
 
-def main(argv: Sequence[str] | None = None, clock: Clock = SYSTEM_CLOCK) -> int:  # noqa: PLR0911 -- one return a step
+@contextmanager
+def scratch_safety_records() -> Iterator[Path]:
+    """An evaluation database is throwaway and never restored, so the safety records its restrictions write (the
+    replay's injected suppressions, a registry load's opt-outs, ingest's automatic ones; Part 03 §3.11.1) go to a
+    scratch directory for the command's life, never to the bucket."""
+    with tempfile.TemporaryDirectory(prefix="es-eval-safety-") as root:
+        install_store(DirectoryStore(root))
+        try:
+            yield Path(root)
+        finally:
+            install_store(None)
+
+
+def main(argv: Sequence[str] | None = None, clock: Clock = SYSTEM_CLOCK) -> int:
+    with scratch_safety_records():
+        return _main(argv, clock)
+
+
+def _main(argv: Sequence[str] | None, clock: Clock) -> int:  # noqa: PLR0911 -- one return a step
     args = _parser().parse_args(argv)
     if args.command == "validate":
         return _validate(args.paths)

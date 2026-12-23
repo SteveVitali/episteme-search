@@ -3,7 +3,8 @@
 - **Spec:** `docs/tickets/64_M4c.5a__safety-records.md` (+ Part 03 §3.11.1, §3.6.3, §3.5.2, §3.14 REQ-C1-17; Part 09
   §9.1 "Storage from containers", §9.7 Google row, §9.10 bucket paragraph; Part 02 §2.3, §2.8, §2.9; Part 08 §8.3,
   §8.4, §8.11, §8.12; Part 11 §11.4.5)
-- **Base:** chain tip `build/m4c.4b-release-path-deploy-and-probe` @ 397b0e9 (PR #76, open)
+- **Base:** chain tip `build/m4c.4b-release-path-deploy-and-probe` @ 397b0e9 (PR #76; open at the boundary read, merged to
+  `main` at 2026-12-23T16:43:44Z as e204c7b, so PR #77 targets `main`)
 - **Branch:** `build/m4c.5a-safety-records`, created 2026-12-23T16:43:49Z
 - **Config:** implement-spec full; autonomous
 - **Harness:** claude-code/claude-opus-5-5/headless
@@ -102,6 +103,17 @@
   brought up to them (decisions 2, 5, 7, 8, 10).
 - 17:24Z: final full runs started (§ Evidence log). DEFERRALS rows written: D-M4b.2-4, D-M4b.4-4 and D-M4c.3b-4 are
   DONE; D-M4c.5a-1 and D-M4c.5a-2 are opened.
+- 17:48Z: commit 573e7a6 pushed and PR #77 opened. PR #76 had merged to `main` at 16:43:44Z, five seconds before
+  this run started, so PR #77 was retargeted to `main`.
+- 17:55Z: `ci-boundary.sh` read `eval-replay` failing (run 51398835237), a defect this ticket caused. The replay's
+  suppression invariant calls `apply_suppression`, and the `es_eval` process had no store ("neither ES_SAFETY_DIR nor
+  ES_BACKUP_BUCKET is set"), so the record failed and rolled the suppression back. `make pytest` does not run the
+  replay.
+  - **Fixed:** `es_eval.cli.main` saves its records to a scratch directory for the command's life (ADR-078
+    decision 11), and `tests/unit/test_eval_commands.py::test_an_eval_command_saves_its_safety_records_in_a_scratch_directory`
+    covers it.
+  - `make eval-replay-measure` then passed locally.
+  - `test` and `images` passed on 573e7a6.
 
 ## Gap table
 
@@ -214,6 +226,11 @@ fresh from the pin. Other sessions kept the machine's load average between about
   6. the restore path saving a record;
   7. `banned_at` dropped from the ban image;
   8. the leak path no longer catching `SafetyRecordError`.
+- **After CI's `eval-replay` failure** (§ Progress, 17:55Z):
+  - `make eval-replay-measure ES_TEST_DB_PORT=55447`: `eval-replay: PASS`, the step taking 339.4 s against its
+    360 s limit under this machine's load; GS-T mean nDCG@10 0.666416, GS-K MRR@10 0.995.
+  - `tests/unit/test_eval_commands.py` and `test_eval_isolation.py`: 36 passed.
+  - `make lint`: clean.
 - **Not run:** a live bucket or token (D-M4c.5a-1). `nightly`'s weekly `edge` job runs on `main` only
   (D-M4c.4a-1).
 
@@ -228,6 +245,6 @@ fresh from the pin. Other sessions kept the machine's load average between about
 - **Deferrals:**
   - closed: D-M4b.2-4, D-M4b.4-4 and D-M4c.3b-4;
   - opened: D-M4c.5a-1 (V, the live bucket, M4c.10) and D-M4c.5a-2 (H, the gate's use of the records, M4c.5b).
-- **Decision record:** ADR-078 (10 decisions).
+- **Decision record:** ADR-078 (11 decisions).
 - **Deviations:** § Deviations; the size budget was exceeded and the ticket was not split.
 - **Layer:** engineered. Live: fixture-only (directory and mock-transport stores; no cloud call).
