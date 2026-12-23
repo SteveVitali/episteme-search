@@ -164,10 +164,15 @@ def test_the_mypy_cache_is_keyed_by_every_input_and_skipped_with_the_work() -> N
     key_step, cache, mypy = by_name["mypy cache key"], by_name["mypy cache"], by_name["mypy"]
     assert job.index(key_step) < job.index(cache) < job.index(mypy)
     assert cache["uses"].startswith("actions/cache@") and cache["with"]["path"] == ".mypy_cache"
-    assert set(cache["with"]) == {"path", "key"}
-    key = cache["with"]["key"]
-    assert "${{ steps.mypy-key.outputs.versions }}" in key and "hashFiles('uv.lock', 'pyproject.toml')" in key
+    assert set(cache["with"]) == {"path", "key", "restore-keys"}
+    key, restore = cache["with"]["key"], cache["with"]["restore-keys"].strip()
+    inputs = (
+        "mypy-${{ runner.os }}-${{ steps.mypy-key.outputs.versions }}-${{ hashFiles('uv.lock', 'pyproject.toml') }}-"
+    )
+    # The week refreshes the cache as the tree moves; a new week restores the last one of the same inputs only.
+    assert key == inputs + "${{ steps.mypy-key.outputs.week }}" and restore == inputs
     assert "platform.python_version()" in key_step["run"] and "mypy.version.__version__" in key_step["run"]
+    assert "date -u +%G-W%V" in key_step["run"]
     for step in (key_step, cache):
         assert step["if"] == "steps.scope.outputs.docs_only != 'true'"
 
@@ -221,9 +226,10 @@ def test_the_images_job_s_frame() -> None:
     migrate = next(n for n, s in enumerate(job) if "migrate_and_gate" in s.get("run", ""))
     db = names.index("Migrate and schema tests on the built db")
     assert names.index("Image tests") < db and migrate < db
-    start = job[names.index("Start db")]["run"].split("\n", 1)[0]
-    words = " ".join(line.rstrip("\\") for line in job[names.index("Start db")]["run"].splitlines()[:2]).split()
-    assert start.lstrip().startswith("docker run") and words[-1] == "es-db:ci"  # the image's own CMD: no `postgres`
+    # The whole `docker run` command, its continuations joined: the image's own CMD, so no `postgres` and no `-c`.
+    command = job[names.index("Start db")]["run"].replace("\\\n", " ").splitlines()[0]
+    words = command.split()
+    assert words[:2] == ["docker", "run"] and words[-1] == "es-db:ci", words
     assert "-c" not in words and "postgres" not in words
 
 
