@@ -36,7 +36,7 @@ jobs:
   images:
     name: images
     runs-on: ubuntu-24.04
-    timeout-minutes: 20  # temporary (operator, GATE DECISIONS 2026-12-23T03:37:08Z): M4c.2a restores 15
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,7 +87,16 @@ jobs:
       - name: Migrate and schema tests on the built db
         env:
           ES_TEST_DSN: postgresql://es_owner@127.0.0.1:5432/es
-        run: uv run --no-sync pytest tests/db
+        run: |
+          # The files that read the statement store run first and on no worker, while it is nearly empty: the built db's
+          # store holds 5,000 entries, and a full one evicts the counts they read (ADR-073). Then the others, on 4
+          # workers with a template each (§11.4.2), the longest files first.
+          uv run --no-sync pytest tests/db/test_key_store.py tests/db/test_leaks.py tests/db/test_limits_db.py \
+            tests/db/test_query_text_stores.py
+          uv run --no-sync pytest tests/db -n 4 --max-worker-restart=0 --dist loadfile --no-loadscope-reorder \
+            --start-first=tests/db/test_synthetic_load.py,tests/db/test_ask_stream.py,tests/db/test_summary_endpoint.py \
+            --ignore=tests/db/test_key_store.py --ignore=tests/db/test_leaks.py --ignore=tests/db/test_limits_db.py \
+            --ignore=tests/db/test_query_text_stores.py
 
       - name: db logs
         if: always()

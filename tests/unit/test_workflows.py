@@ -192,6 +192,24 @@ def test_images_migrates_and_runs_the_schema_tests_on_the_built_db() -> None:
     assert names.index("Start db") < job.index(migrate) < job.index(schema)
 
 
+def test_the_images_job_s_frame() -> None:
+    """One job named `images`, stopped at 15 minutes; the db step after the image tests and the migrate step; the server
+    `Start db` starts is the built image on its own configuration (§11.4.2, O1; §11.6; M4c.2a AC-9). The rest of the
+    file is held by the ticket's diff, so that M4c.4b's push steps need no change here."""
+    jobs = load("images.yml")["jobs"]
+    assert list(jobs) == ["images"] and jobs["images"]["name"] == "images"
+    assert jobs["images"]["timeout-minutes"] == 15
+    job = jobs["images"]["steps"]
+    names = [s.get("name", "") for s in job]
+    migrate = next(n for n, s in enumerate(job) if "migrate_and_gate" in s.get("run", ""))
+    db = names.index("Migrate and schema tests on the built db")
+    assert names.index("Image tests") < db and migrate < db
+    start = job[names.index("Start db")]["run"].split("\n", 1)[0]
+    words = " ".join(line.rstrip("\\") for line in job[names.index("Start db")]["run"].splitlines()[:2]).split()
+    assert start.lstrip().startswith("docker run") and words[-1] == "es-db:ci"  # the image's own CMD: no `postgres`
+    assert "-c" not in words and "postgres" not in words
+
+
 def test_images_wires_caddy_validate_and_nft_check() -> None:
     by_name = {s.get("name"): s for s in steps(load("images.yml"), "images")}
     assert "caddy validate" in by_name["caddy validate"]["run"]
