@@ -1,5 +1,6 @@
 """Shared test configuration. The socket guard and the marker audit load from tests/support/netguard.py; the database
-harness of §11.4.2 (a template migrated once, a clone per test) from tests/support/database.py."""
+harness of §11.4.2 (a template migrated once, a clone per test) from tests/support/database.py; the workers' start order
+(``--start-first``) from tests/support/order.py."""
 
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ import pytest
 from es.clock import FakeClock
 from tests.support.mirror_guard import install_mirror_guard
 
-pytest_plugins = ["tests.support.netguard", "tests.support.database", "pytester"]
+pytest_plugins = ["tests.support.netguard", "tests.support.database", "tests.support.order", "pytester"]
 
 # The real-client rule (spec §11.4.5; REQ-E1-06): the whole session runs in ES_MODE=test, which
 # ``es.vendors.factory.require_real_client`` reads from the environment as well as from any Settings a test builds, so
