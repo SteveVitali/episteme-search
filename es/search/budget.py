@@ -480,7 +480,7 @@ class SpendLedger:
             except (psycopg.Error, OSError) as exc:
                 METRICS.add(LOST_WRITE_METRIC)
                 log.error(
-                    "ALERT voyage spend row %s (%s) not written: %s; the Voyage line is closed in this process",
+                    "ALERT voyage-spend-unwritten: row %s (%s): %s; the Voyage line is closed in this process",
                     call.call_id,
                     call.feature.value,
                     type(exc).__name__,

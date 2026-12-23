@@ -84,6 +84,7 @@ from es.monitors.guarded import GuardedClient
 from es.monitors.ping import SignedPing
 from es.monitors.ports import MonitorPorts
 from es.monitors.secrets import MASTER_FILE, load_master, rederiver
+from es.obs.metrics import log_metrics_every
 from es.ops.health import HEALTH_PATH, HealthCheck
 from es.shell.admission import (
     DB_UNAVAILABLE_RETRY_AFTER_S,
@@ -899,7 +900,13 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
         try:
             await check_window_at_open(pool)  # REQ-F2-17: no start while window_days is missing
             health.ready = True
-            yield
+            metrics = asyncio.create_task(
+                log_metrics_every("api"), name="metrics-line"
+            )  # §9.11: counters as a log line
+            try:
+                yield
+            finally:
+                metrics.cancel()
         finally:
             await services.aclose()
             await console.aclose()

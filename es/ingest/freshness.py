@@ -17,8 +17,8 @@ age, against ``es.clock``, of ``instance_state.ccnews_last_new_path_at``, which 
 transaction that records a new live path (so the job purge after 7 days cannot hide a long stall); before that key
 exists, the newest CC-NEWS file listed with a live job. ``check_stall`` runs after every ``ccnews_list``, a failed one
 included (an unreachable listing is the likeliest stall), and logs the event (``ALERT ccnews_stalled``) while the
-condition holds; the alert policy that pages on it is M4c.3b's (Part 09 §9.11). Before the first live path is listed
-there is no age, and nothing fires.
+condition holds; the worker half of the ops check reads it every minute (``read_stall``), and A2 pages on it
+(M4c.3b). Before the first live path is listed there is no age, and nothing fires.
 """
 
 from __future__ import annotations
@@ -44,6 +44,7 @@ __all__ = [
     "check_stall",
     "newest_complete",
     "note_new_path",
+    "read_stall",
     "stalled",
     "update_ingested_through",
 ]
@@ -154,12 +155,17 @@ async def note_new_path(conn: AsyncConn) -> None:
 
 async def check_stall(conn: AsyncConn, clock: Clock) -> Stall:
     """The age of the newest live CC-NEWS path at ``clock.now()``; logs ``ccnews_stalled`` while it is over 6 hours."""
+    stall = await read_stall(conn, clock)
+    if stall.stalled and stall.age is not None:
+        log.warning("ALERT %s: no new CC-NEWS path for %.1f h", STALL_EVENT, stall.age.total_seconds() / 3600)
+    return stall
+
+
+async def read_stall(conn: AsyncConn, clock: Clock) -> Stall:
+    """``check_stall`` without the log line: the worker half of the ops check reads it every minute (M4c.3b)."""
     row = await (await conn.execute(_LAST_NEW_PATH, [LAST_NEW_PATH_KEY])).fetchone()
     last = stored_instant(row[0]) if row is not None else None
     if last is None:  # before the first stamp: the newest file listed with a live job
         found = await (await conn.execute(_LAST_LISTED, {"live": LIVE_PRIORITY, "adapter": CCNEWS_ADAPTER})).fetchone()
         last = found[0] if found is not None else None
-    stall = Stall(last, None if last is None else max(timedelta(0), clock.now() - last))
-    if stall.stalled and stall.age is not None:
-        log.warning("ALERT %s: no new CC-NEWS path for %.1f h", STALL_EVENT, stall.age.total_seconds() / 3600)
-    return stall
+    return Stall(last, None if last is None else max(timedelta(0), clock.now() - last))

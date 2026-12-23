@@ -1,0 +1,8 @@
+#!/usr/bin/python3 -P
+"""es-ops-check: the host entry of es_host.ops_check (Part 09 §9.11). PYTHONPATH=/opt/es/host/lib on the VM."""
+
+import sys
+
+from es_host.ops_check import main
+
+sys.exit(main())

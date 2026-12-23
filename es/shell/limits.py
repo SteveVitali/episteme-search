@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 import math
 from collections import OrderedDict
 from collections.abc import Callable, Iterator
@@ -53,6 +54,7 @@ from es.api.problems import ProblemError
 from es.clock import Clock
 from es.config.edge import L1bSettings, L2Settings, ThrottleSettings
 from es.config.quotas import DEFAULT_PLAN, Quotas, Values, load_quotas
+from es.obs.ops_alert import WindowCount
 from es.shell.admission import AdmissionContext
 from es.shell.auth import AUTH, AuthOutcome, bearer_token, outcome
 from es.shell.client_ip import SUBJECT_BYTES, ClientAddress
@@ -90,6 +92,9 @@ __all__ = [
 ]
 
 PER_IP = "per_ip"  # the ctx.extras key of the request's per-IP state
+log = logging.getLogger("es.shell.limits")
+FAILED_AUTH_ALERT = 1_000  # §8.12 (assumed): more than 1,000 L2 failed-auth refusals in an hour, counted per process
+_FAILED_AUTH_HOUR = WindowCount(timedelta(hours=1))
 
 
 # ---- token buckets and the bounded map --------------------------------------------------------------------------
@@ -286,6 +291,8 @@ class PerIpLayer:
         refusal = self._check(ctx, address, state, token is not None, now)
         if refusal is not None:
             state.refused = True
+            if refusal.limit == "failed_auth" and (count := _FAILED_AUTH_HOUR.add()) > FAILED_AUTH_ALERT:
+                log.error("ALERT failed-auth-refusals: %d in an hour", count, extra={"alert": {"count": count}})
             return refusal
         self._inflight[group] = self.inflight(group) + 1
         state.inflight = True

@@ -17,6 +17,7 @@ def __getattr__(name: str) -> Any:
     if name != "app":
         raise AttributeError(name)
     from es.api.app import production_app  # noqa: PLC0415 -- built on first access, not on import
+    from es.obs.ops_alert import install_alert_bridge  # noqa: PLC0415
     from es.shell.redaction import configure_logging  # noqa: PLC0415
     from es.shell.request_log import install_request_handler  # noqa: PLC0415
 
@@ -25,6 +26,7 @@ def __getattr__(name: str) -> Any:
     # built elsewhere without it prints "-". The request line goes out alone, as JSON (Part 09 §9.11).
     configure_logging(API_LOG_FORMAT)
     install_request_handler()
+    install_alert_bridge("api")  # every ALERT line also writes the ops.alert line A2 matches (Part 09 §9.11)
     application = production_app()
     globals()["app"] = application
     return application

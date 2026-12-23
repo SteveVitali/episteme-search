@@ -24,6 +24,8 @@ from es.monitors.cursor import load_cursor_key
 from es.monitors.deliveries import DeliveryRunner
 from es.monitors.guarded import GuardedClient
 from es.monitors.secrets import load_master
+from es.obs.ops_alert import install_alert_bridge
+from es.ops.ops_check import OpsCheck
 from es.shell.redaction import configure_logging
 from es.worker.worker import DeliveriesFactory, Worker
 
@@ -49,6 +51,7 @@ async def _serve(worker: Worker) -> None:
 
 def main() -> int:
     configure_logging("%(asctime)s %(levelname)s %(name)s %(message)s", level=logging.INFO)  # §8.4 redaction
+    install_alert_bridge("worker")  # every ALERT line also writes the ops.alert line A2 matches (Part 09 §9.11)
     try:
         settings = Settings.from_env()
         check_sources(load_sources())  # §11.12: adapter 2 is refused until E-2 and E-5 exist
@@ -58,7 +61,8 @@ def main() -> int:
         print(f"worker: {exc}", file=sys.stderr)
         return 2
     # es_worker's password from its es-db file in production (Part 09 §9.8); none locally (the db trusts its network).
-    asyncio.run(_serve(Worker(database_conninfo(settings, files), deliveries=slots)))
+    worker = Worker(database_conninfo(settings, files), deliveries=slots, ops_check=OpsCheck().run)
+    asyncio.run(_serve(worker))
     return 0
 
 

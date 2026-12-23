@@ -1,0 +1,12 @@
+# Every 60 s (Part 09 §9.1 host units). Not started in drill mode (§9.10: neither the dump nor the ops-check timers).
+[Unit]
+Description=Run the host half of the ops check every 60 s
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=es-ops-check.service
+
+[Install]
+WantedBy=timers.target

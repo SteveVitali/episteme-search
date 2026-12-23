@@ -401,7 +401,8 @@ def make_embed_handler(
                 backfill_open=backfill,
             ):
                 log.error(
-                    "ALERT embed job %d: the Voyage budget refused the next batch; embedding stops", ctx.job.job_id
+                    "ALERT voyage_budget: embed job %d: the Voyage budget refused the next batch; embedding stops",
+                    ctx.job.job_id,
                 )
                 raise VoyageBudgetRefusedError()
             embedded, failed, used = await _bisect(st, ctx, space, request, backfill)

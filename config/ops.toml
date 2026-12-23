@@ -1,0 +1,11 @@
+# config/ops.toml: the worker half of the ops check (spec Part 09 §9.11), read only through es/config/ops.py.
+
+[hot_tier]                     # Part 10 §10.2: the metric is the sum of pg_relation_size (main fork) over the hot tier
+tables = ["search_docs", "search_text"]   # each heap and all of its indexes
+indexes_of = ["documents"]     # all indexes of these tables, not their heaps (lever 1 empties this list)
+ticket_bytes = 3_500_000_000   # 3.5 GB: a capacity ticket (§10.2)
+alert_bytes = 4_000_000_000    # 4.0 GB: the alert (REQ-C1-29); RB-8's ladder starts
+
+[renewals]                     # §9.11 (Q-45; O1): the operator updates these at each renewal; "" until the first one
+dmca_registered = ""           # YYYY-MM-DD: the designation's registration date; it lasts three years (Part 02 §2.9)
+domain_expires = ""            # YYYY-MM-DD: the registrable domain's registration end date

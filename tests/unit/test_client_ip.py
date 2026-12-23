@@ -89,7 +89,7 @@ def test_a_non_global_caller_fires_client_ip_lost_in_production_only(caplog: pyt
         assert resolve_client(_scope(V4), mode="production", quiet_paths=quiet) == ClientAddress(
             ipaddress.ip_address(V4)
         )
-    events = [r for r in caplog.records if r.getMessage() == CLIENT_IP_LOST]
+    events = [r for r in caplog.records if r.getMessage() == f"ALERT {CLIENT_IP_LOST}"]
     assert len(events) == 1  # not for the health check, not in test mode, not for a global client
     assert "10.0.0.5" not in caplog.text  # the event names no address
 
@@ -157,7 +157,7 @@ def test_a_wrong_trust_setting_shows_as_client_ip_lost(caplog: pytest.LogCapture
     with caplog.at_level(logging.WARNING, logger="es.shell.client_ip"):
         found, _ = _seen("172.30.0.9", {"X-Forwarded-For": V4})
     assert found is None
-    assert any(r.getMessage() == CLIENT_IP_LOST for r in caplog.records)
+    assert any(r.getMessage() == f"ALERT {CLIENT_IP_LOST}" for r in caplog.records)
 
 
 def test_client_sent_forwarding_headers_change_nothing_without_a_proxy() -> None:

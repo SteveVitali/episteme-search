@@ -70,6 +70,7 @@ from es.ids import IdPrefix, InvalidIdError, format_id, parse_id
 from es.ingest.admission import window_bounds
 from es.monitors import lifecycle
 from es.monitors.secrets import load_master
+from es.obs.ops_alert import install_alert_bridge
 from es.ops import accounts, content
 from es.ops.accounts import AccountCommandError
 from es.ops.content import OPERATOR_BASES, ContentCommandError
@@ -746,6 +747,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         log.addHandler(handler)
         log.setLevel(logging.INFO)
         log.propagate = False
+        # An ALERT line of a command also writes ops.alert (Part 09 §9.11): this logger does not propagate, so the
+        # bridge is on it as well as on the root, where the other modules' records arrive.
+        log.addHandler(install_alert_bridge("admin"))
     args = _parser().parse_args(argv)
     try:
         settings = Settings.from_env()

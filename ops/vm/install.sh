@@ -8,7 +8,8 @@
 #   /srv       es-data, ext4 noatime; formatted only when it holds no filesystem (the first boot), never otherwise.
 #   files      the host tools under /opt/es/host (with the release's es/__init__.py and es/clock.py, ADR-071), the
 #              units, the Ops Agent, apt, journald and tmpfiles configuration; the host state directories.
-#   units      enabled: es-secrets, es-gcp-token.timer, es-stack, es-snapshot-sweep.timer, es-reboot-window.timer;
+#   units      enabled: es-secrets, es-gcp-token.timer, es-stack, es-snapshot-sweep.timer, es-reboot-window.timer,
+#              es-ops-check.timer;
 #              the timers started now (the stack starts once es-deploy has applied a release).
 #
 # --files-only installs the files under --root (default /) and touches no package, disk or unit: what RB-10 repeats
@@ -28,8 +29,9 @@ done
   echo "usage: install.sh [--root DIR] [--files-only] <release dir with es/ and ops/vm/>" >&2; exit 2; }
 src=$1
 DOCKER_PACKAGES=(docker-ce docker-ce-cli containerd.io docker-compose-plugin docker-buildx-plugin)
-UNITS=(es-secrets.service es-gcp-token.timer es-stack.service es-snapshot-sweep.timer es-reboot-window.timer)
-TIMERS=(es-gcp-token.timer es-snapshot-sweep.timer es-reboot-window.timer)
+UNITS=(es-secrets.service es-gcp-token.timer es-stack.service es-snapshot-sweep.timer es-reboot-window.timer
+  es-ops-check.timer)
+TIMERS=(es-gcp-token.timer es-snapshot-sweep.timer es-reboot-window.timer es-ops-check.timer)
 DATA_DEVICE=/dev/disk/by-id/google-es-data
 DOCKER_KEY_FPR=9DC858229FC7DD38854AE2D88D81803C0EBFCD88  # Docker's Debian repository signing key
 POSTGRES_UID=999  # the db image's postgres user: it owns the data directory's mount point
@@ -79,6 +81,14 @@ install_files() {
   for f in "$src"/ops/vm/lib/es_host/*.py; do put 0644 "$f" "opt/es/host/lib/es_host/$(basename "$f")"; done
   put 0644 "$src/es/__init__.py" opt/es/host/lib/es/__init__.py
   put 0644 "$src/es/clock.py" opt/es/host/lib/es/clock.py
+  # The ops check's shared line and the control file's reader (ADR-075), and the public name it probes.
+  put 0644 "$src/es/obs/__init__.py" opt/es/host/lib/es/obs/__init__.py
+  put 0644 "$src/es/obs/ops_alert.py" opt/es/host/lib/es/obs/ops_alert.py
+  put 0644 "$src/es/ops/__init__.py" opt/es/host/lib/es/ops/__init__.py
+  put 0644 "$src/es/ops/control_file.py" opt/es/host/lib/es/ops/control_file.py
+  put 0644 "$src/es/config/__init__.py" opt/es/host/lib/es/config/__init__.py
+  put 0644 "$src/es/config/brand.py" opt/es/host/lib/es/config/brand.py
+  put 0644 "$src/config/brand.toml" opt/es/host/lib/config/brand.toml  # es/config/brand.py: parents[2]/config
   for f in "$src"/ops/vm/systemd/*.service "$src"/ops/vm/systemd/*.timer; do
     put 0644 "$f" "etc/systemd/system/$(basename "$f")"
   done
@@ -88,6 +98,7 @@ install_files() {
   put 0644 "$src/ops/vm/journald/es.conf" etc/systemd/journald.conf.d/es.conf
   put 0644 "$src/ops/vm/tmpfiles/es.conf" etc/tmpfiles.d/es.conf
   install -d -m 0700 "$root/var/lib/es"
+  install -d -m 0700 "$root/var/lib/es/ops-check"
   install -d -m 0755 "$root/opt/es/releases"
 }
 
