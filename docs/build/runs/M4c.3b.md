@@ -174,3 +174,33 @@ from the pin.
 - Diff scan: no local path, personal address, key or token. The only address is `alerts@example.invalid` in
   `tests/support/infra.py`.
 - CI on the PR: § Evidence report.
+
+## Evidence report
+
+See `docs/build/pr/M4c.3b.md`, the PR body. It holds the deliverables, the verdicts, the deviations, the review and
+the verification summary.
+
+- **Verdicts:**
+  - AC-1, AC-2, AC-3, AC-5, AC-6 and AC-7 are met.
+  - AC-4 is met-differently (D-M4c.3b-1): the GCP half of `block-old` needs a firewall read that `es-vm@` does not
+    hold, and granting it is the operator's call.
+  - Every AC is at the engineered layer. The live layer is D-M4c.3b-2 (M4c.10).
+- **Size budget:** exceeded, not split (§ Gap table).
+- **Deferrals:**
+  - Closed: D-M4b.4-5.
+  - Opened: D-M4c.3b-1 (P, operator, GATE-G3), D-M4c.3b-2 (V, M4c.10), D-M4c.3b-3 (H, M4c.4a), D-M4c.3b-4 (H,
+    M4c.5a) and D-M4c.3b-5 (H, M4c.5b).
+- **PR:** #74. Its base is `build/m4c.3a-vm-bootstrap-secrets-health-logs` @ 22ac791 (PR #64, open).
+- **ci:** pass #74@09b0642 (test 51324130603; images 51324130543; eval-replay 51324130508).
+  - Read by `ci-boundary.sh --pr 74 --stack` at 2026-12-23T11:56Z.
+  - `test` took 8m25s, `images` 5m43s and `eval-replay` 3m3s.
+- **Outside the ticket:** a peer session reported nine held Dependabot PRs (#65 to #73). The PRs come from M4c.3a's
+  `.github/dependabot.yml`. Several of them conflict with the spec's pins and with
+  `tests/unit/test_project.py::test_lock_holds_the_spec_baseline`. This is recorded in OPEN FINDINGS for the
+  operator. Nothing was changed here.
+- **Outcome:** done. next → M4c.4a.
+- **Closed:** 2026-12-23T11:56:49Z
+- **Correction (2026-12-23T11:59:20Z):** the Base line and the Evidence report call PR #64 open. It was merged to `main` at
+  2026-12-23T10:37:59Z (read from GitHub by the digest), before this run started. The external-state read at the
+  start had already reported `retargeted(#64 → main)`. PR #74 still targets `build/m4c.3a-vm-bootstrap-secrets-health-logs`;
+  retargeting it is the merge loop's job.
