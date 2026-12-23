@@ -179,8 +179,14 @@ def test_images_migrates_and_runs_the_schema_tests_on_the_built_db() -> None:
     migrate = next(s for s in job if "migrate_and_gate" in s.get("run", ""))
     assert "es-app:ci python -m es.ops.migrate_and_gate" in " ".join(migrate["run"].split())
     assert "ES_DATABASE_URL=postgresql://es_owner@127.0.0.1:5432/es" in migrate["run"]
-    schema = next(s for s in job if s.get("run", "").strip() == "uv run --no-sync pytest tests/db")
-    assert schema["env"]["ES_TEST_DSN"].startswith("postgresql://es_owner@127.0.0.1:")
+    # Found by its name (M4c.2a): what its pytest commands collect is the selection check's (check_images).
+    schema = next(s for s in job if s.get("name") == "Migrate and schema tests on the built db")
+    commands = [line.split() for line in schema["run"].replace("\\\n", " ").splitlines() if "pytest" in line.split()]
+    assert any(c[c.index("pytest") + 1] == "tests/db" for c in commands), commands
+    paths = [word for c in commands for word in c[c.index("pytest") + 1 :] if "/" in word and word[0] != "-"]
+    assert paths and all(path.startswith("tests/db") for path in paths), paths
+    assert schema["env"]["ES_TEST_DSN"] == "postgresql://es_owner@127.0.0.1:5432/es"  # the server Start db started
+    assert "--publish 127.0.0.1:5432:5432" in next(s for s in job if s.get("name") == "Start db")["run"]
     start = next(s for s in job if s.get("name") == "Start db")
     assert "POSTGRES_USER=es_owner" in start["run"] and "es-db:ci" in start["run"]
     assert names.index("Start db") < job.index(migrate) < job.index(schema)
