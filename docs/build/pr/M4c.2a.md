@@ -6,9 +6,10 @@ Decision record: ADR-073, plus a note on ADR-050. Base: `build/m4c.2-budget-capp
 **Requirement ids:** none owned. Cited: REQ-E1-09 (the `test` median; `images` given a measured budget), REQ-E1-04,
 REQ-E1-03.
 
-**Status: waiting on the operator.** AC-7 and AC-8 are over their medians' bound, which is the contract's
-stop-and-ask. The question is in `docs/build/runs/M4c.2a.md` § "The question" and on the ledger's RETURN PASS. Do not
-merge before it is answered.
+**Status: closed on the operator's answer.** AC-7 and AC-8 were over their medians' bound, which is the contract's
+stop-and-ask (`docs/build/runs/M4c.2a.md` § "The question"). The operator chose (a) for both (GATE DECISIONS
+2026-12-23T08:12:01Z): close with what is met, and let the first 10 runs after landing decide (D-M4c.2a-1 for `test`
+against 8 min, D-M4c.2a-2 for `images` against 7.5). AC-7 stays missed and AC-8 partial; no bound is relaxed.
 
 ## Summary
 

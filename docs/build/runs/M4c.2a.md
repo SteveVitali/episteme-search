@@ -319,3 +319,23 @@ One message can answer both, for example "images: a; test: a" or "images: a; tes
   (dealloc 226 to 234), harmless now that its readers run first; a sixth worker makes `test_ask_stream.py`'s wall-clock
   test fail.
 - **ci:** pass #63@c73e247 (test 51281017069; images 51281017068)
+
+## The return pass: the operator's answer and the close
+
+- **Harness:** claude-code/claude-opus-5-5/headless
+- **Started:** 2026-12-23T08:12:28Z (the loop's dispatch of this pass)
+- **Answer:** GATE DECISIONS 2026-12-23T08:12:01Z, two rows, kind decision, chat. For AC-8 (`images`) and for AC-7
+  (`test`), each "(a) Close; first 10 runs decide (Recommended)". Copied into the contract's Gate status block.
+- **Reading:** M4c.2a closes with what is met. AC-7 stays **missed** and AC-8 **partial**, as measured above; neither
+  bound is relaxed and neither is claimed met. D-M4c.2a-1 (`test`, median ≤ 8 over the first 10 runs after landing)
+  and D-M4c.2a-2 (`images`, median ≤ 7.5) decide, before GATE-G3. A median over its bound leaves its row OPEN and
+  takes the question back to the operator (AC-11). No durability change, and no further means for `test`.
+- **Changes in this pass:** records only, no code or test. The head before the close, fdc0516, differs from the final
+  code head e052a25 only in records. On it, `images` took 5m38s and `test` 10m21s.
+- **Deferrals:** read; none opened or closed in this pass (D-M4c.2a-1 and -2 were opened, and D-M3.4c-1 closed, at
+  c73e247).
+- **Acceptance (final):** AC-1 to AC-6, AC-9 and AC-10 met; AC-11 met-engineered(D-M4c.2a-1, D-M4c.2a-2); AC-8
+  partial and AC-7 missed, closed on the operator's (a).
+- **Outcome:** done. The row leaves RETURN PASS; next → M4c.3a.
+- **ci:** pass #63@fdc0516 (test 51283866040; images 51283865945), read by `ci-boundary.sh --pr 63` at 2026-12-23T08:23Z
+- **Closed:** 2026-12-23T08:25:36Z

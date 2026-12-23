@@ -17,11 +17,11 @@
 
 ```
 projectStatus:   IN_PROGRESS              # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M4c.2a              # 59a_M4c.2a; PR #63 awaits the operator's answer on AC-7 and AC-8 (RETURN PASS); HUMAN-H8 boxes stay the operator's; HUMAN-H13 and H14 owed before GATE-G3
-lastCompleted:   M4c.2               # done 2026-12-23 (PR #62, pass #62@6518242); ADR-072; no D-row opened or closed
+nextTicket:      M4c.3a              # 60_M4c.3a; forks from build/m4c.2a-test-and-images-jobs-within-budget (PR #63 open); HUMAN-H8 boxes stay the operator's; HUMAN-H13 and H14 owed before GATE-G3
+lastCompleted:   M4c.2a              # done 2026-12-23 (PR #63, pass #63@fdc0516); ADR-073; D-M4c.2a-1, -2 opened, D-M3.4c-1 closed
 blockedOn:         # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
-returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H6, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13, HUMAN-H14, HUMAN-H8, M4c.2a  # comma-separated ticket ids only
+returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H6, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13, HUMAN-H14, HUMAN-H8  # comma-separated ticket ids only
 manifest:        docs/tickets/00_MANIFEST.md
 canonicalSpec:   docs/episteme-search-spec.md
 memoryRoot:      docs/build
@@ -29,13 +29,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m4c.2-budget-capper
+chainTip:        build/m4c.2a-test-and-images-jobs-within-budget
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-23T08:12:14Z
+updatedAt:       2026-12-23T08:25:02Z
 ```
 
 ## OPEN FINDINGS
@@ -348,6 +348,8 @@ updatedAt:       2026-12-23T08:12:14Z
 |---|---|---|---|
 | M4c.2a | AC-7 and AC-8's stop-and-ask (operator words; before M4c.2a closes) | read `docs/build/runs/M4c.2a.md` § "The question", then in your own words: for `images`, (a) close with what is met, D-M4c.2a-2's live read deciding (Recommended), (b) durability off on the db step's server (§11.4.2's Clones bullet), or (c) hold; for `test`, (a) close with what is met, D-M4c.2a-1's live read deciding, (b) named further means (the canary suite on workers with its report shown equal, or a named fixture's scope widened with its isolation shown), or (c) hold. PR #63 stays unmerged until then | answer in chat or GATE DECISIONS, then re-run `drive-build.sh --ledger docs/build/LEDGER.md --yolo` |
 
+- 2026-12-23T08:25:02Z — M4c.2a answered: the operator chose (a) for AC-7 and AC-8 (GATE DECISIONS 2026-12-23T08:12:01Z), and M4c.2a is done (PR #63, ci pass #63@fdc0516). The M4c.2a row above is closed, and M4c.2a leaves `returnPass`. D-M4c.2a-1 (`test` ≤ 8) and D-M4c.2a-2 (`images` ≤ 7.5) read the first 10 runs after landing, before GATE-G3; a miss comes back to the operator.
+
 ## PHASE LOG — Round 1
 
 <!-- The LAST region and the only append target: new entries go at EOF; a new round opens
@@ -529,3 +531,4 @@ updatedAt:       2026-12-23T08:12:14Z
 - 2026-12-23T08:06:20Z — M4c.2a pause (stop-and-ask: AC-7 and AC-8 over their medians' bound) — build/m4c.2a-test-and-images-jobs-within-budget · PR #63 · base build/m4c.2-budget-capper @ 19ff1bc (PR #62 open) · Part 11 §11.4.2, §11.6: `images`' db step on 4 workers with the four statement-store readers first and alone, its limit back to 15; `--start-first` (`tests/support/order.py`) with 12 files in `make pytest` and 3 in the db step; a weekly-renewed mypy cache in `ci.yml`; the selection check over `images` (`check-images`, `compare-images`); `ci_median.py --workflow/--job/--step/--event`; ADR-073, a note on ADR-050 · **Verify:** AC-1 to AC-6, AC-9, AC-10 met (engineered); AC-11 met-engineered(D-M4c.2a-1, D-M4c.2a-2); AC-8 partial: 5 first-attempt `images` runs at e052a25, median 6.65 min (> 6.0), longest 6.83 (≤ 7.5), from 13.3; AC-7 missed: 5 `ci` runs, median 9.92, longest 13.73; selection 0 missing (37 added unit tests), `images` 1,652 ids at both refs; local AC-3 no difference (serial vs 4 and 2 workers on the built image; `make pytest` serial vs chosen); one fresh-context review, fixed with tests · **Deferrals:** opened D-M4c.2a-1, D-M4c.2a-2 (GATE-G3); closed D-M3.4c-1 (6.19 min) · **Deviations:** the readers run first, not after (ADR-073 decision 2); 886 changed lines of code and tests against 900 · chainTip unchanged · next → M4c.2a (awaits the operator's answer) · returnPass: HUMAN-H5, M1.10, GATE-G1, HUMAN-H6, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13, HUMAN-H14, HUMAN-H8, M4c.2a · ci: pass #63@c73e247 (test 51281017069; images 51281017068) · layer: live-executed (AC-7, AC-8) · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-23T08:09:18Z — correction — af7da10, LEDGER.md line 527 (the M4c.2a pause entry): "(PR #62 open)" should read "(PR #62 merged to `main` at 2026-12-23T05:57:46Z as a670a78, under ext:merge-in-order; PR #63's base branch is unchanged)". Nothing else in the entry changes.
 - 2026-12-23T08:12:14Z — gate answers — M4c.2a AC-7 and AC-8: the operator chose (a) for both ("(a) Close; first 10 runs decide (Recommended)", 2026-12-23T08:12:01Z); rows in GATE DECISIONS. M4c.2a is re-dispatched for its done closeout; D-M4c.2a-1 and D-M4c.2a-2 decide after landing. orchestrator: claude-code/claude-opus-5-5/headless.
+- 2026-12-23 — M4c.2a done — build/m4c.2a-test-and-images-jobs-within-budget · PR #63 · base build/m4c.2-budget-capper @ 19ff1bc (PR #62 merged to `main` as a670a78) · Part 11 §11.4.2, §11.6: `images`' db step on 4 workers, the statement-store readers first and alone, its limit back to 15; `--start-first` in `make pytest`; a weekly mypy cache; the selection check over `images`; `ci_median.py` reads any job; closed on the operator's (a) for AC-7 and AC-8 (GATE DECISIONS 2026-12-23T08:12:01Z) · **Verify:** AC-1 to AC-6, AC-9, AC-10 met; AC-11 met-engineered(D-M4c.2a-1, D-M4c.2a-2); AC-8 partial (median 6.65 > 6.0, longest 6.83 ≤ 7.5); AC-7 missed (median 9.92, longest 13.73); return pass records only, ci-boundary #63 at fdc0516; DEFERRALS read, no other row unblocked · **Deferrals:** opened D-M4c.2a-1, D-M4c.2a-2 (GATE-G3); closed D-M3.4c-1 · **Deviations:** the readers run first (ADR-073 decision 2); `images.yml`'s limit 20 → 15 (the amendment); 886 changed lines vs 900 · chainTip → build/m4c.2a-test-and-images-jobs-within-budget · next → M4c.3a · ci: pass #63@fdc0516 (test 51283866040; images 51283865945) · layer: engineered · harness: claude-code/claude-opus-5-5/headless
