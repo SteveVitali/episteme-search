@@ -2,17 +2,26 @@
 
 One process-wide registry of monotonic counters. A counter is declared once, with its help text, and only declared
 names can be added to, so a typo fails loudly instead of exporting a stray series. Values are integers; nothing that
-could carry text is a label or a value (I-1). ``render`` writes the Prometheus text exposition format, which §9.11's
-scrape reads when M4c wires it; ``snapshot`` is what tests and the per-file log read.
+could carry text is a label or a value (I-1). ``render`` writes the Prometheus text exposition format; ``snapshot`` is
+what tests and the per-file log read. §9.11 bills no custom series, so a process carries its counters as a log line
+instead: ``metrics_line`` (``{"event": "ops.metrics", "process": …, "counters": {…}}``), which the api and the worker
+write once an hour (``log_metrics_every``; M4c.3b). ``write_metrics_line`` writes it bare on standard error, never
+through a log formatter, so the Ops Agent's ``parse_json`` makes it a ``jsonPayload`` (as the ``ops.alert`` line).
 """
 
 from __future__ import annotations
 
+import asyncio
+import json
 import re
+import sys
 import threading
 from collections.abc import Iterable, Mapping
+from typing import IO
 
-__all__ = ["METRICS", "MetricsRegistry"]
+__all__ = ["METRICS", "METRICS_EVENT", "MetricsRegistry", "log_metrics_every", "metrics_line", "write_metrics_line"]
+
+METRICS_EVENT = "ops.metrics"
 
 _NAME = re.compile(r"[a-z_][a-z0-9_]*")
 
@@ -61,3 +70,27 @@ class MetricsRegistry:
 
 
 METRICS = MetricsRegistry()
+
+
+def metrics_line(process: str, registry: MetricsRegistry = METRICS, extra: Mapping[str, object] | None = None) -> str:
+    """The process's counters as one JSON line (numbers only), with ``extra``'s database readings when given."""
+    body = {"severity": "INFO", "event": METRICS_EVENT, "process": process, "counters": registry.snapshot(),
+            **(extra or {})}  # fmt: skip
+    return json.dumps(body, sort_keys=True, separators=(",", ":"))
+
+
+def write_metrics_line(
+    process: str, registry: MetricsRegistry = METRICS, extra: Mapping[str, object] | None = None,
+    stream: IO[str] | None = None,
+) -> None:  # fmt: skip
+    """``metrics_line`` as one bare line on ``stream`` (standard error by default)."""
+    out = stream or sys.stderr
+    out.write(metrics_line(process, registry, extra) + "\n")
+    out.flush()
+
+
+async def log_metrics_every(process: str, interval_s: float = 3600.0, registry: MetricsRegistry = METRICS) -> None:
+    """Write ``metrics_line`` every ``interval_s`` until cancelled (the api's lifespan task)."""
+    while True:
+        await asyncio.sleep(interval_s)
+        write_metrics_line(process, registry)

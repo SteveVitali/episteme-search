@@ -79,8 +79,13 @@ def test_each_python_unit_imports_its_tool_with_the_units_own_environment(instal
         tool = (installed / command[2].lstrip("/")).read_text()
         module = re.search(r"^from (es_host\.\w+) import main$", tool, re.M)
         assert module, command[2]
+        # every module of es the tool's module imports, its entry's deferred imports included (es.config.brand
+        # reads its file at import: a file installed at the wrong place fails here, not on the VM)
+        source = (lib / (module[1].replace(".", "/") + ".py")).read_text()
+        deferred = sorted(set(re.findall(r"^\s*from (es\.[\w.]+) import", source, re.M)))
         probe = (
-            f"import es.clock, {module[1]} as m; assert es.clock.__file__.startswith({str(lib)!r}); print(m.__file__)"
+            f"import es.clock, {module[1]} as m; assert es.clock.__file__.startswith({str(lib)!r}); "
+            f"import importlib; [importlib.import_module(n) for n in {deferred!r}]; print(m.__file__)"
         )
         out = subprocess.run([sys.executable, "-P", "-S", "-c", probe], env={"PYTHONPATH": str(lib)}, cwd=installed,
                              capture_output=True, text=True, check=True)  # fmt: skip
@@ -104,7 +109,7 @@ def test_the_stack_starts_after_docker_and_the_secrets_and_a_token_failure_does_
 
 def test_the_install_enables_each_unit_that_starts_on_its_own() -> None:
     script = (VM / "install.sh").read_text()
-    enabled = set(re.search(r"^UNITS=\((.*)\)$", script, re.M)[1].split())  # type: ignore[index]
+    enabled = set(re.search(r"^UNITS=\(([^)]*)\)$", script, re.M)[1].split())  # type: ignore[index]
     services = {p.name for p in UNITS.glob("*.service")}
     timers = {p.name for p in UNITS.glob("*.timer")}
     assert timers <= enabled  # every timer

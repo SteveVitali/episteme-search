@@ -1,0 +1,17 @@
+# The host half of the ops check (Part 09 §9.1 host units, §9.11, §9.2 the control file's fetch). Started only by its
+# timer. Root, because it reads the journal, the proxy's certificate store and the edge state, and writes the control
+# file for the containers; it calls only the metadata server, Compute, Cloud Storage and the public /healthz.
+[Unit]
+Description=Host half of the ops check: disks, copies, control file, 5xx, health, certificate, edge
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=PYTHONPATH=/opt/es/host/lib
+ExecStart=/usr/bin/python3 -P /opt/es/host/bin/es-ops-check
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/run/es /var/lib/es/ops-check

@@ -1,6 +1,7 @@
 """The one worker process of spec Part 03 §3.8 and §3.8.1: one asyncio process, the slots as concurrency limits,
 ``LISTEN jobs`` with a poll fallback, and the resident loops (the scheduler, the claim loop, the reaper and, from
-M4a.4, the delivery slots with their reaper, ``es.monitors.deliveries``). Resident loops are not jobs, so a busy slot
+M4a.4, the delivery slots with their reaper, ``es.monitors.deliveries``; from M4c.3b, the worker half of the ops check,
+``es.ops.ops_check``). Resident loops are not jobs, so a busy slot
 never delays them (O1).
 
 A second worker process running over the same queue stays correct (a deploy can overlap two): claims use SKIP LOCKED,
@@ -45,10 +46,13 @@ from es.worker.queue import (
 if TYPE_CHECKING:
     from es.monitors.deliveries import DeliveryRunner
 
-__all__ = ["DeliveriesFactory", "JobContext", "Worker", "default_worker_id"]
+__all__ = ["OPS_CHECK_INTERVAL", "DeliveriesFactory", "JobContext", "OpsCheckPass", "Worker", "default_worker_id"]
 
 # The deliveries slots (Part 07 §7.5, M4a.4): a resident loop built over the worker's pool once it is open.
 type DeliveriesFactory = Callable[[AsyncConnectionPool[Any]], "DeliveryRunner"]
+# The worker half of the ops check (Part 09 §9.11; M4c.3b): a resident loop every 60 s, so a busy slot never delays it.
+type OpsCheckPass = Callable[[AsyncConnectionPool[Any]], Coroutine[Any, Any, None]]
+OPS_CHECK_INTERVAL = timedelta(seconds=60)
 
 log = logging.getLogger("es.worker")
 
@@ -88,9 +92,11 @@ class Worker:
         worker_id: str | None = None,
         rng: random.Random | None = None,
         deliveries: DeliveriesFactory | None = None,
+        ops_check: OpsCheckPass | None = None,
     ) -> None:
         self.dsn = dsn
         self._deliveries = deliveries
+        self._ops_check = ops_check
         self.registry = registry
         self.config = config
         self.worker_id = worker_id or default_worker_id()
@@ -115,6 +121,8 @@ class Worker:
         size = 3 + 2 * sum(slot.size for slot, _ in self._slots)  # claim, reaper, scheduler; a step + a beat per job
         if self._deliveries is not None:
             size += SLOTS["deliveries"].size + 1  # one connection per place at a time, and the deliveries reaper
+        if self._ops_check is not None:
+            size += 1
         pool: AsyncConnectionPool[Any] = AsyncConnectionPool(
             self.dsn, min_size=1, max_size=size, open=False, kwargs=self._connection_options(), name="es.worker"
         )
@@ -131,6 +139,10 @@ class Worker:
             ]
             if self._deliveries is not None:
                 loops.append(asyncio.create_task(self._deliveries(pool).run(), name="deliveries"))
+            if self._ops_check is not None:
+                loops.append(
+                    asyncio.create_task(self._every(OPS_CHECK_INTERVAL, self._ops_check, pool), name="ops-check")
+                )
             stopper = asyncio.create_task(self._stop.wait(), name="stop")
             done, _ = await asyncio.wait([stopper, *loops], return_when=asyncio.FIRST_COMPLETED)
             for task in [stopper, *loops, *self._running]:

@@ -343,7 +343,7 @@ class Claude:
             async with self._connect() as conn:
                 at = await spend.set_vendor_block(conn, code)
         except Exception as exc:
-            log.error("ALERT llm-vendor-block not written (%s): %s", code, type(exc).__name__)
+            log.error("ALERT llm-vendor-block-unwritten: (%s) %s", code, type(exc).__name__)
         return spend.budget_exhausted([spend.VENDOR_BLOCK_KEY], at)
 
     async def finish(self, call_id: UUID, settlement: spend.Settlement) -> None:

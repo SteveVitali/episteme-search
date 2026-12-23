@@ -37,6 +37,7 @@ STACK_CONFIG = {
     "githubRepositoryId": "1000001",
     "githubOwnerId": "1000002",
     "operatorGithubId": "1000003",
+    "alertEmail": "alerts@example.invalid",
 }
 
 
@@ -88,6 +89,8 @@ class _Mocks(pulumi.runtime.Mocks):
             state["name"] = f"projects/{PROJECT_NUMBER}/locations/global/workloadIdentityPools/{pool}"
         elif args.typ == "gcp:projects/iAMCustomRole:IAMCustomRole":
             state["name"] = f"projects/{args.inputs['project']}/roles/{args.inputs['roleId']}"
+        elif args.typ == "gcp:monitoring/uptimeCheckConfig:UptimeCheckConfig":
+            state["uptimeCheckId"] = f"{args.name}-check"
         elif args.typ == "gcp:compute/address:Address":
             state["address"] = "192.0.2.10"  # TEST-NET-1
         state.setdefault("selfLink", f"mock://{args.typ}/{args.name}")

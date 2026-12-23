@@ -704,7 +704,7 @@ def test_an_unwritable_block_does_not_change_the_answer(
         assert answered.value.spec.slug == "llm-budget-exhausted"
 
     run(body())
-    assert [r for r in caplog.records if "ALERT llm-vendor-block not written" in r.getMessage()]
+    assert [r for r in caplog.records if "ALERT llm-vendor-block-unwritten:" in r.getMessage()]
 
 
 # ---- canaries (AC8, AC10; I-1, I-9) -------------------------------------------------------------------------------

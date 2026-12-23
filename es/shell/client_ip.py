@@ -29,7 +29,7 @@ __all__ = ["CLIENT_IP_LOST", "IPV6_GROUP_PREFIX", "SUBJECT_BYTES", "ClientAddres
 
 log = logging.getLogger("es.shell.client_ip")
 
-CLIENT_IP_LOST = "client-ip-lost"  # the log event M4c.3b's alert policy matches
+CLIENT_IP_LOST = "client-ip-lost"  # logged as an ALERT line: the bridge writes its ops.alert line (es.obs.ops_alert)
 IPV6_GROUP_PREFIX = 64
 SUBJECT_BYTES = 16
 
@@ -72,5 +72,5 @@ def resolve_client(scope: Mapping[str, Any], *, mode: str, quiet_paths: Collecti
     """``client_ip``, logging ``client-ip-lost`` for a non-global caller in production outside the quiet paths."""
     found = client_ip(scope)
     if found is None and mode == "production" and scope.get("path") not in quiet_paths:
-        log.warning(CLIENT_IP_LOST)
+        log.error("ALERT %s", CLIENT_IP_LOST)  # the ops.alert line A2 pages on (Part 09 §9.11; M4c.3b)
     return found

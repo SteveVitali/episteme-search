@@ -78,6 +78,7 @@ services:
     volumes:
       - ${ES_RUN_DIR:-/run/es}/gcp:/run/es/gcp:ro
       - ${ES_RUN_DIR:-/run/es}/control:/run/es/control:ro  # the GCP control file (Part 09 §9.2; M4c.3b fetches it)
+      - ${ES_RUN_DIR:-/run/es}/ops:/run/es/ops:ro  # the host half's readings, for the trigger-values report (M4c.3b)
     depends_on:
       migrate:
         condition: service_completed_successfully

@@ -8,8 +8,8 @@ Modules: ``settings`` (the stack configuration keys), ``base`` (the provider, th
 ``network`` (VPC, subnet, address, the GCP firewall), ``compute`` (VM, disks, snapshot schedule, recycle bin),
 ``storage`` (buckets, the ``es`` repository, the secrets), ``iam`` (identities, grants, federation) and
 ``budget`` (budget and topic), ``capper`` (``es-capper`` on that topic, its identity and grants; M4c.2) and
-``observability`` (the ``_Default`` retention and the uptime check; M4c.3a). Later tickets add their resources as
-modules of their own: the alert channel and policies (M4c.3b).
+``observability`` (the ``_Default`` retention and the uptime check; M4c.3a) and ``alerts`` (the alert channel and
+policies A1 to A6; M4c.3b).
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 import pulumi
 
+from es_infra.alerts import alerts
 from es_infra.base import Ctx, new_ctx
 from es_infra.budget import budget
 from es_infra.capper import capper
@@ -48,7 +49,7 @@ def build(settings: Settings) -> Footprint:
     store = storage(ctx)
     grants(ctx, who, machine, store)
     capper(ctx, budget(ctx), store)
-    observability(ctx)
+    alerts(ctx, observability(ctx))
     pulumi.export("address", net.address.address)
     pulumi.export("registry", settings.registry)
     return Footprint(ctx, net, who, machine, store)

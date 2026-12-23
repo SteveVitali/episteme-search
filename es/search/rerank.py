@@ -36,6 +36,7 @@ from es.clock import SYSTEM_CLOCK, Clock
 from es.config.search import RerankSettings, load_search_settings
 from es.ingest.texts import DocumentText, rerank_text
 from es.ingest.tokenizer import VoyageTokenizer, voyage_tokenizer
+from es.obs.metrics import METRICS
 from es.search.budget import Stage, VoyageCall, new_call_id
 from es.search.query_embedding import Caller, Mode, Preparation
 from es.vendors.voyage import (
@@ -60,6 +61,10 @@ __all__ = [
 
 type AsyncConn = psycopg.AsyncConnection[Any]
 type SkipReason = Literal["unavailable", "budget", "quota"]
+RERANK_ELIGIBLE = "rerank_eligible_pages_total"
+RERANK_BUDGET_REFUSED = "rerank_budget_refused_pages_total"
+METRICS.declare(RERANK_ELIGIBLE, "pages a rerank could serve: enabled, not lexical, a non-empty window (§11.11.1)")
+METRICS.declare(RERANK_BUDGET_REFUSED, "of those, pages whose rerank the Voyage budget refused (§11.11.1 rerank money)")
 
 DEADLINE_S = 1.0  # §5.1.4: the rerank deadline, no retry
 
@@ -156,10 +161,12 @@ class Reranker:
         """§5.6.3's checks before the call, in order. None: read the texts and call; an outcome: the stage ends."""
         if not self.settings.rerank_enabled or served == "lexical" or window == 0:
             return NOT_RUN
+        METRICS.add(RERANK_ELIGIBLE)  # §11.11.1 "Rerank money": refused on > 10% of eligible pages for a month
         self.gate.observe(prep.opt_out_at)
         if prep.opt_out_at is None:
             return RerankOutcome(skipped=RerankSkipped("unavailable"))
         if not prep.budget.allows(Stage.RERANK):  # the first stage to yield (§5.11.1)
+            METRICS.add(RERANK_BUDGET_REFUSED)
             return RerankOutcome(skipped=RerankSkipped("budget"))
         return None  # then the rerank_daily unit, taken just before the call (SearchPipeline._rerank, M3.1)
 

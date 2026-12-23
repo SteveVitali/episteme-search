@@ -43,6 +43,7 @@ from starlette.routing import Route
 
 from es.clock import Clock
 from es.obs.metrics import METRICS
+from es.obs.ops_alert import WindowCount
 from es.shell.keys import secret_sha256, well_formed
 from es.shell.revoke import revoke_key
 from es.shell.safety import SafetyRecordError
@@ -72,6 +73,8 @@ ID_HEADER: Final = "github-public-key-identifier"
 SIGNATURE_HEADER: Final = "github-public-key-signature"
 SIGNATURE_FAILURES: Final = "secret_scanning_signature_failures_total"
 METRICS.declare(SIGNATURE_FAILURES, "Secret-scanning deliveries refused 401 (Part 08 §8.4, §8.12)")
+SIGNATURE_FAILURES_ALERT: Final = 10  # §8.12 (assumed): more than 10 in an hour, counted per process (ADR-075)
+_FAILURES_HOUR = WindowCount(timedelta(hours=1))
 
 
 class KeysUnavailableError(RuntimeError):
@@ -143,6 +146,8 @@ def _json(status: int, value: Any) -> Response:
 def _refused(reason: str) -> Response:
     METRICS.add(SIGNATURE_FAILURES)
     log.warning("secret-scanning-signature-failure: %s", reason)
+    if (count := _FAILURES_HOUR.add()) > SIGNATURE_FAILURES_ALERT:
+        log.error("ALERT secret-scanning-signature-failures: %d in an hour", count, extra={"alert": {"count": count}})
     return _json(401, {"message": "signature verification failed"})
 
 
