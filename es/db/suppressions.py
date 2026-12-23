@@ -81,6 +81,7 @@ __all__ = [
     "active_suppressions",
     "apply_effect",
     "apply_suppression",
+    "erase_pointers",
     "fresh_records",
     "lift_suppressions",
     "putback_location",
@@ -423,6 +424,18 @@ async def apply_effect(conn: AsyncConn, effect: SuppressionEffect, document_ids:
     return max(cur.rowcount, 0)
 
 
+async def erase_pointers(conn: AsyncConn, scope_hash: bytes, suppression_id: UUID, *, actor: str) -> list[UUID]:
+    """Q-73 (§3.6.3 step 1): a ``privacy_request`` or ``legal_order`` row sets the pointer of every other row with its
+    ``scope_hash`` to NULL, with one audit row each; the restore gate applies it too. Returns the rows erased."""
+    erased: list[UUID] = [r[0] for r in await (await conn.execute(_ERASE, [scope_hash, suppression_id])).fetchall()]
+    for other in erased:
+        await write_audit(
+            conn, actor=actor, action="suppression.erase_pointer", object_kind="suppression", object_id=str(other),
+            old={"pointer": True}, new={"pointer": False, "erased_by": str(suppression_id)},
+        )  # fmt: skip
+    return erased
+
+
 async def write_suppression(
     conn: AsyncConn, request: Suppression, *, mirror_later: bool = False, safety: SafetyRecords = JOURNAL
 ) -> Applied:
@@ -461,12 +474,7 @@ async def write_suppression(
         await record_citation(conn, cited, suppression_id)
     erased: list[UUID] = []
     if request.basis in NO_POINTER_BASES and scope_hash is not None:
-        erased = [r[0] for r in await (await conn.execute(_ERASE, [scope_hash, suppression_id])).fetchall()]
-        for other in erased:
-            await write_audit(
-                conn, actor=request.actor, action="suppression.erase_pointer", object_kind="suppression",
-                object_id=str(other), old={"pointer": True}, new={"pointer": False, "erased_by": str(suppression_id)},
-            )  # fmt: skip
+        erased = await erase_pointers(conn, scope_hash, suppression_id, actor=request.actor)
     documents = await scope_documents(conn, row)
     summaries = await apply_effect(conn, request.effect, documents)
     await write_audit(

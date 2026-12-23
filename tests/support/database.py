@@ -9,7 +9,8 @@ The template is named after a digest of every migration file (number and SHA-256
 modules that prepare it (``BUILD_CODE``), so it is rebuilt when a migration checksum changes or the steps change (a
 long-lived ``make testdb`` server would otherwise serve a template the current code no longer builds); it is prepared
 by the entry's own step sequence
-(``es.ops.migrate_and_gate.prepare``: migrate, then seed). Each test gets ``CREATE DATABASE … TEMPLATE … STRATEGY
+(``es.ops.migrate_and_gate.prepare``: migrate, the restore gate over an empty store, seed, the gate
+opened). Each test gets ``CREATE DATABASE … TEMPLATE … STRATEGY
 FILE_COPY`` and a ``DROP … WITH (FORCE)`` after it. Tests make real commits: rollback isolation is not used, because
 the queue, the snapshot clock and the triggers need them (§11.4.2).
 
@@ -44,6 +45,7 @@ import hashlib
 import os
 import secrets
 import statistics
+import tempfile
 import time
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
@@ -59,9 +61,11 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 import es.config.policy
 import es.db.migrate
 import es.ops.migrate_and_gate
+import es.ops.restore_gate
 from es.config.policy import POLICY_DEFAULTS
 from es.db.migrate import MIGRATIONS_DIR, discover
 from es.ops.migrate_and_gate import Inputs, prepare
+from es.shell.safety import DirectoryStore
 from tests.support.netguard import require_loopback_dsn
 from tests.support.pins import db_base_image
 
@@ -91,7 +95,8 @@ DIGEST_DIGITS = 16
 WORKER_ENV = "PYTEST_XDIST_WORKER"
 # The modules whose code prepares a template: the runner, the seed and the entry's step table.
 BUILD_CODE: tuple[Path, ...] = tuple(
-    Path(module.__file__ or "") for module in (es.db.migrate, es.config.policy, es.ops.migrate_and_gate)
+    Path(module.__file__ or "")
+    for module in (es.db.migrate, es.config.policy, es.ops.migrate_and_gate, es.ops.restore_gate)
 )
 # Serializes template builds, and every test that applies migration files, on one server (pg_advisory_lock in the admin
 # database): "es.tmpl" as an integer.
@@ -214,8 +219,8 @@ def ensure_template(
                 sql.SQL("CREATE DATABASE {} TEMPLATE template0 STRATEGY FILE_COPY").format(sql.Identifier(scratch))
             )
             try:
-                with server.connect(scratch) as conn:
-                    list(prepare(conn, Inputs(migrations_dir, policy_defaults)))
+                with server.connect(scratch) as conn, tempfile.TemporaryDirectory() as empty:
+                    list(prepare(conn, Inputs(migrations_dir, policy_defaults, DirectoryStore(empty))))
             except BaseException:
                 _drop(admin, scratch)  # leave nothing half-built behind; the next session starts clean
                 raise

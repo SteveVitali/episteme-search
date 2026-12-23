@@ -41,7 +41,14 @@ from es.shell.accounts import BanReason, identity_hash, upsert_ban
 from es.shell.revoke import revoke_key
 from es.shell.safety import JOURNAL, SafetyRecords, save_record
 
-__all__ = ["DELETION_ACTOR", "DeletedAccount", "delete_account", "export_account", "save_ban_record"]
+__all__ = [
+    "DELETION_ACTOR",
+    "DeletedAccount",
+    "delete_account",
+    "delete_account_rows",
+    "export_account",
+    "save_ban_record",
+]
 
 DELETION_ACTOR: Final = "user:console"  # the audit actor of a revocation the account holder makes in the console
 
@@ -80,28 +87,37 @@ async def delete_account(
         if row is None:
             return None
         github_id, status = int(row[0]), str(row[1])
-        live = await (
-            await conn.execute(
-                "SELECT key_id FROM api_keys WHERE account_id = %s AND status IN ('active', 'rotating') "
-                "ORDER BY key_id",
-                [account_id],
-            )
-        ).fetchall()
-        revoked = 0
-        for (key_id,) in live:  # step 1
-            done = await revoke_key(conn, reason="account_deleted", actor=actor, key_id=key_id,
-                                    account_id=account_id, safety=safety)  # fmt: skip
-            revoked += done is not None
-        account_ref = format_id(IdPrefix.ACCOUNT, account_id)
-        await save_record(safety, conn, op="delete_account", table_name="accounts", pk=account_ref,
-                          image={"account_id": account_ref})  # fmt: skip
-        for statement in _STEP_2:  # step 2
-            await conn.execute(statement, {"a": account_id})
-        await conn.execute("DELETE FROM accounts WHERE account_id = %s", [account_id])  # step 3, with its cascades
+        revoked = await delete_account_rows(conn, account_id, actor=actor, safety=safety)  # steps 1 to 3
         github_hash = identity_hash(identity_key, github_id)
         ban = await upsert_ban(conn, github_hash, BanReason.DELETION_COOLDOWN)  # step 4
         await save_ban_record(safety, conn, github_hash)
     return DeletedAccount(account_id, revoked, status == "suspended", ban.expires_at)
+
+
+async def delete_account_rows(
+    conn: psycopg.AsyncConnection[Any], account_id: UUID, *, actor: str, safety: SafetyRecords
+) -> int:
+    """§8.11 steps 1 to 3 in the caller's transaction (the account row locked): the live keys revoked, the
+    ``delete_account`` record, the rows of step 2, the account with its cascades. The restore gate applies a
+    ``delete_account`` record through it with a recorder that saves nothing. Returns the keys revoked."""
+    live = await (
+        await conn.execute(
+            "SELECT key_id FROM api_keys WHERE account_id = %s AND status IN ('active', 'rotating') ORDER BY key_id",
+            [account_id],
+        )
+    ).fetchall()
+    revoked = 0
+    for (key_id,) in live:  # step 1
+        done = await revoke_key(conn, reason="account_deleted", actor=actor, key_id=key_id, account_id=account_id,
+                                safety=safety)  # fmt: skip
+        revoked += done is not None
+    account_ref = format_id(IdPrefix.ACCOUNT, account_id)
+    await save_record(safety, conn, op="delete_account", table_name="accounts", pk=account_ref,
+                      image={"account_id": account_ref})  # fmt: skip
+    for statement in _STEP_2:  # step 2
+        await conn.execute(statement, {"a": account_id})
+    await conn.execute("DELETE FROM accounts WHERE account_id = %s", [account_id])  # step 3, with its cascades
+    return revoked
 
 
 _BAN_ROW: Final = "SELECT to_jsonb(b) FROM banned_identities b WHERE github_id_hash = %s"

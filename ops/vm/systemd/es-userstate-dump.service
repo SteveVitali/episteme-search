@@ -1,0 +1,17 @@
+# The hourly user-state copy (Part 03 §3.11.3; Part 09 §9.1 host units, §9.10, O1). Started only by its timer, and by
+# es-deploy's step-4 hook through the same command. Root, because it runs pg_dump through the db container; it calls
+# only the metadata server and Cloud Storage. Never on the drill VM (§9.10).
+[Unit]
+Description=User-state copy to userstate/ in the backup bucket
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=!/etc/es/drill
+
+[Service]
+Type=oneshot
+Environment=PYTHONPATH=/opt/es/host/lib
+ExecStart=/usr/bin/python3 -P /opt/es/host/bin/es-userstate-dump
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes

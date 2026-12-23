@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import secrets
 import shutil
 import threading
@@ -18,6 +19,7 @@ from psycopg import sql
 from es.config.policy import load_policy_defaults
 from es.db.migrate import LOCK_KEY, MIGRATIONS_DIR, OWNER, MigrationError, MigrationResult, discover, migrate, pending
 from es.ops import migrate_and_gate
+from es.shell.safety import DirectoryStore
 from tests.db.catalog import catalog_snapshot
 from tests.support.database import Database, PgServer
 
@@ -253,19 +255,59 @@ def test_the_entry_migrates_then_seeds_and_a_rerun_is_a_no_op(
     empty_db: Database, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("ES_DATABASE_URL", empty_db.dsn)
-    assert [name for name, _ in migrate_and_gate.STEPS] == ["migrate", "seed", "window"]  # window: M1.7a, REQ-F2-17
+    # window: M1.7a, REQ-F2-17; gate and open: §3.11.2 steps 2 to 5 and 7 (M4c.5b), the gate before the seed (§3.2.4)
+    assert [name for name, _ in migrate_and_gate.STEPS] == ["migrate", "gate", "seed", "window", "open"]
     assert migrate_and_gate.main() == 0
     assert capsys.readouterr().out.splitlines() == [
         f"migrate_and_gate: migrate: applied {', '.join(f'{v:04d}' for v in SHIPPED)}; schema at {NEWEST:04d}",
+        "migrate_and_gate: gate: 0 safety record(s) applied",
         f"migrate_and_gate: seed: seeded {', '.join(sorted(load_policy_defaults()))}; space 1 active",
         "migrate_and_gate: window: search_window() is 90 days",
+        "migrate_and_gate: open: serving_gate open",
     ]
+    with empty_db.connect() as conn:
+        gate = conn.execute("SELECT value->>'state' FROM instance_state WHERE key = 'serving_gate'").fetchone()
+    assert gate == ("open",)
     assert migrate_and_gate.main() == 0
     assert capsys.readouterr().out.splitlines() == [
         f"migrate_and_gate: migrate: applied none pending; schema at {NEWEST:04d}",
+        "migrate_and_gate: gate: 0 safety record(s) applied",
         "migrate_and_gate: seed: every key already present; space 1 active",
         "migrate_and_gate: window: search_window() is 90 days",
+        "migrate_and_gate: open: serving_gate open",
     ]
+
+
+def test_the_steps_run_for_a_caller_inside_an_event_loop(empty_db: Database, tmp_path: Path) -> None:
+    """Evaluation's S1 builder calls ``prepare`` from inside a running loop (``es_eval.replay``): the gate's async steps
+    then run on a loop of their own on a thread."""
+
+    async def inside() -> list[str]:
+        with empty_db.connect() as conn:
+            return [
+                name
+                for name, _ in migrate_and_gate.prepare(conn, migrate_and_gate.Inputs(store=DirectoryStore(tmp_path)))
+            ]
+
+    assert asyncio.run(inside()) == ["migrate", "gate", "seed", "window", "open"]
+    with empty_db.connect() as conn:
+        assert conn.execute("SELECT value->>'state' FROM instance_state WHERE key = 'serving_gate'").fetchone() == (
+            "open",
+        )
+
+
+def test_the_entry_s_migrate_only_option_stops_after_the_migrations(
+    empty_db: Database, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """§3.11.2: ``--migrate-only`` stops after step 1, so the cold path's first step seeds nothing and opens nothing."""
+    monkeypatch.setenv("ES_DATABASE_URL", empty_db.dsn)
+    assert migrate_and_gate.main(["--migrate-only"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        f"migrate_and_gate: migrate: applied {', '.join(f'{v:04d}' for v in SHIPPED)}; schema at {NEWEST:04d}",
+    ]
+    with empty_db.connect() as conn:
+        assert conn.execute("SELECT count(*) FROM policy_config").fetchone() == (0,)
+        assert conn.execute("SELECT count(*) FROM instance_state WHERE key = 'serving_gate'").fetchone() == (0,)
 
 
 def test_the_entry_s_pending_option_prints_the_versions_and_applies_nothing(

@@ -544,6 +544,7 @@ class ApiMiddleware:
         self, ctx: AdmissionContext, scope: Scope, receive: Receive, send: Send, sent: dict[str, Any]
     ) -> None:
         try:
+            await self._require_gate()
             await self._steps_2_and_3(ctx)
             body, replayed = ctx.body, False
 
@@ -583,6 +584,12 @@ class ApiMiddleware:
         ctx.extras["scheme"] = scope.get("scheme", "http")  # https behind the proxy (X-Forwarded-Proto, trusted)
         ctx.extras[UNITS_KEY] = Units()  # the request line's units; an MCP twin context shares it
         return ctx
+
+    async def _require_gate(self) -> None:
+        """Part 03 §3.11.2 "Serving": 503 ``service-unavailable`` on every route until ``serving_gate`` is open
+        (``/healthz`` reports it); an application without a health check (the tests') has no gate."""
+        if self.state.health is not None and not await self.state.health.gate_open():
+            raise ProblemError("service-unavailable", "gate closed", retry_after=DB_UNAVAILABLE_RETRY_AFTER_S)
 
     async def _steps_2_and_3(self, ctx: AdmissionContext) -> None:
         """Step 2, then step 3 whether step 2 admitted the request or not: a step-2 refusal is held until step 3 has
@@ -632,6 +639,12 @@ class ApiMiddleware:
                     held = problem
                 await self._problem(ctx, held, sent, send_with_id)
                 return
+            if ctx.path != HEALTH_PATH:
+                try:
+                    await self._require_gate()
+                except ProblemError as closed:
+                    await self._problem(ctx, closed, sent, send_with_id)
+                    return
             if self.state.status is not None and ctx.path != HEALTH_PATH:  # §8.8: every console page's status line
                 STATUS_LINE.set(await self.state.status.text())
             await self.app(scope, receive, send_with_id)

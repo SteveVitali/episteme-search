@@ -29,6 +29,8 @@ def _read(db: Database) -> Reading:
 
 
 def test_the_check_reads_the_gate_the_heartbeat_and_the_lag_as_es_api(db: Database) -> None:
+    assert _read(db) == Reading("ok", None, None)  # the template's migrate opened the gate (§3.11.2 step 7; M4c.5b)
+    owner(db, "DELETE FROM instance_state WHERE key = 'serving_gate'")  # as before the gate ever ran
     assert _read(db) == Reading("starting", None, None)  # nothing written yet: no gate, no schedule run, no ingest
     owner(db, "INSERT INTO instance_state (key, value) VALUES ('serving_gate', %s)",
           [json.dumps({"state": "closed", "reason": "restored", "at": "2026-12-23T00:00:00Z"})])  # fmt: skip

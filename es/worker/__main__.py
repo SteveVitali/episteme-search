@@ -62,6 +62,9 @@ def main() -> int:
     install_alert_bridge("worker")  # every ALERT line also writes the ops.alert line A2 matches (Part 09 §9.11)
     try:
         settings = Settings.from_env()
+        if settings.mode == "drill":  # Part 09 §9.10: a drill starts no worker (no ingest, no webhook, no upload)
+            print("worker: not started in ES_MODE=drill (Part 09 §9.10)", file=sys.stderr)
+            return 2
         check_sources(load_sources())  # §11.12: adapter 2 is refused until E-2 and E-5 exist
         files = SecretFiles.from_settings(settings)
         slots = deliveries(files)

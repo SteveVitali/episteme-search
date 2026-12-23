@@ -5,6 +5,7 @@
 Description=Host half of the ops check: disks, copies, control file, 5xx, health, certificate, edge
 Wants=network-online.target
 After=network-online.target
+ConditionPathExists=!/etc/es/drill
 
 [Service]
 Type=oneshot

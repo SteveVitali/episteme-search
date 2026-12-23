@@ -1,0 +1,12 @@
+# Hourly at :10 (assumed; Part 09 §9.10). Not started in drill mode (§9.10: neither the dump nor the ops-check timers).
+[Unit]
+Description=Hourly user-state copy
+ConditionPathExists=!/etc/es/drill
+
+[Timer]
+OnCalendar=*-*-* *:10:00 UTC
+AccuracySec=30s
+Unit=es-userstate-dump.service
+
+[Install]
+WantedBy=timers.target

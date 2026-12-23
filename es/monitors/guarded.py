@@ -14,6 +14,8 @@ pinned list. It is also the URL guard of EP-08 and EP-11 (``check``).
 - ``LoopbackSeam`` is the test seam: the policy admits loopback addresses only and the trust store is the test CA, so a
   test reaches the loopback receiver. No production call site passes one (``tests/unit/test_guarded_client.py``), and
   the client refuses one outside ``ES_MODE=test``.
+- ``ES_MODE=drill`` (Part 09 §9.10): ``check`` and ``send`` refuse (``RealClientRefusedError``), so a drill sends no
+  webhook and resolves no receiver.
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ from typing import Final
 import httpx
 
 from es.monitors.ssrf import SSRF_REFUSED, Address, Policy, Resolver, SystemResolver, Target, allowed, parse_target, pin
+from es.vendors.factory import RealClientRefusedError
 
 __all__ = ["DELIVERY_HEADERS", "MAX_RESPONSE_BYTES", "GuardedClient", "LoopbackSeam", "SendResult", "Timeouts"]
 
@@ -114,14 +117,20 @@ class GuardedClient:
         self._resolver = resolver or SystemResolver()
         self._timeouts = timeouts or Timeouts()
         self._seam = seam
+        self._drill = os.environ.get("ES_MODE", "").strip() == "drill"  # Part 09 §9.10: no webhook in a drill
         self._policy: Policy = allowed if seam is None else _loopback_only
 
     @cached_property
     def _tls(self) -> ssl.SSLContext:
         return self._seam.trust if self._seam is not None else ssl.create_default_context()
 
+    def _refuse_in_drill(self) -> None:
+        if self._drill:
+            raise RealClientRefusedError("webhook: no outbound call in ES_MODE=drill (Part 09 §9.10)")
+
     async def check(self, url: str) -> str | None:
         """EP-08 and EP-11 (§7.4's guard): None when ``url`` may be stored, else its reason code."""
+        self._refuse_in_drill()
         target = parse_target(url)
         if isinstance(target, str):
             return target
@@ -131,6 +140,7 @@ class GuardedClient:
     async def send(self, url: str, body: bytes, headers: Mapping[str, str]) -> SendResult:
         """One ``POST`` of ``body`` to ``url`` with exactly ``headers`` (names from §1.12.5's set; anything else is a
         ``ValueError`` before anything is sent)."""
+        self._refuse_in_drill()
         extra = sorted({name.lower() for name in headers} - DELIVERY_HEADERS)
         if extra:
             raise ValueError(f"not a delivery header: {', '.join(extra)}")

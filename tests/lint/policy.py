@@ -2,9 +2,10 @@
 
 - ``policy-writer`` (spec §11.5.3, Part 02 §2.3; REQ-E1-17; I-15): no statement writes ``policy_config`` (INSERT,
   UPDATE, DELETE, TRUNCATE, COPY, MERGE, or a composed statement naming the table as an identifier) outside the audited
-  command path (``es/ops/policy.py``), the seed (``es/config/policy.py``) and ``es-restore`` (``es/ops/restore.py``,
-  M4c.5b). Product code, its SQL and its scripts are scanned: ``es/``, ``eval/``, ``ops/``, ``docker/`` and
-  ``config/``; tests set up their fixtures directly and are not scanned.
+  command path (``es/ops/policy.py``), the seed (``es/config/policy.py``) and ``es-restore``
+  (``ops/vm/lib/es_host/userstate.py``, M4c.5b: the host script's load, ADR-079). Product code, its SQL and its scripts
+  are scanned: ``es/``, ``eval/``, ``ops/``, ``docker/`` and ``config/``; tests set up their fixtures directly and are
+  not scanned.
 - ``blurb-default`` (REQ-B1-16, REQ-B2-06; Q-22): the shipped ``config/policy_defaults.toml`` seeds
   ``display_publisher_description = false``.
 """
@@ -23,7 +24,7 @@ __all__ = ["POLICY_WRITERS", "check_blurb_default", "check_policy_writer"]
 POLICY_WRITERS = {
     "es/ops/policy.py": "the audited command path",
     "es/config/policy.py": "the seed",
-    "es/ops/restore.py": "es-restore (M4c.5b)",
+    "ops/vm/lib/es_host/userstate.py": "es-restore (M4c.5b)",
 }
 _SCANNED = ("es/", "eval/", "ops/", "docker/", "config/")
 _SUFFIXES = frozenset({".py", ".sql", ".sh", ".toml", ".yaml", ".yml"})
