@@ -10,6 +10,7 @@
 - **Harness:** claude-code/claude-opus-5-5/headless
 - **Skills:** ca89962
 - **Started:** 2026-12-22T23:40:36Z
+- **Closed:** 2026-12-23T01:11:28Z (blocked: CI)
 
 ## Boundary read before the start
 
@@ -187,3 +188,26 @@ the OPEN FINDINGS lines written at close.
 ## Evidence report
 
 See `docs/build/pr/M4c.2.md` (the PR body): summary, the AC → evidence table, the review and the deviations.
+
+## CI
+
+`ci: fail #62@deef7ad (images 51209441728 cancelled at its 15-minute job timeout, twice; test 51209441815 pass)`
+
+- `test` passed in 12m14s. `images` was cancelled twice in "Migrate and schema tests on the built db" (`pytest
+  tests/db`, serial): 13m54s (attempt 1) and 13m52s (attempt 2, re-run at 2026-12-23T00:52:57Z), with about 1m20s of
+  build steps before it inside `timeout-minutes: 15`. All the tests it reached passed (99% at the cancel).
+- Not this ticket's code: per file, every `tests/db` file ran about 18% slower than in M4c.1's green run 51195965280
+  (691 s against 816 s over the same 97 files); `tests/db/test_budget_cut.py` took about 1 s. Not inherited: PR
+  #61's `images` passed (11m44s and 12m14s for the step). The step sat 2 to 3 minutes inside its job timeout before
+  this ticket.
+- Not fixed here: the job's timeout or parallelism is CI configuration outside the contract (§11.6; M0.1's
+  workflow), and a red check is never relaxed in a ticket. Options for the operator: re-run when runners are faster;
+  `timeout-minutes: 20` on `images`; or `pytest -n 4 --dist loadfile tests/db` in that step, as `make pytest` runs
+  the same files in `test` (ADR-050's per-worker templates).
+- Owed at the done closeout, once CI is green: the BUILD_INDEX row; `lastCompleted: M4c.2`, `nextTicket: M4c.3a`,
+  `chainTip: build/m4c.2-budget-capper`; the OPEN FINDINGS lines of ADR-072's Consequences (RB-7's restart within a
+  stopped month, M4c.6 and the operator; a failed stop alerts no one, `capper.failed` not in A2, M4c.3b and the
+  operator, with M4c.10 setting `capperInstance` back to `es-vm`) and the `images` margin above.
+
+Validation at close: `check-build-memory.sh . --staged` no violations; `check-build-memory.sh .` one violation, the
+untracked `docs/build/LEDGER.md.drive-lock` directory the driving loop holds as its lock (not a record of this run).
