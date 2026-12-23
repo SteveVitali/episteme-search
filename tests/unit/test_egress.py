@@ -3,9 +3,9 @@
 
 Read statically over ``es/``: the only code that builds an HTTP client or transport, or opens an outbound socket, is
 the host-pinned primitive ``es/vendors/pinned.py``; every pin in the product is declared at a known site; and the pins
-declared today reach Common Crawl's data host, Voyage, Anthropic and GitHub (M4b.1) only. A later client adds its pin
-site and hosts to the client inventory (``tests/unit/test_client_inventory.py``), from §9.7's table, and its host to
-the last test here.
+declared today reach Common Crawl's data host, Voyage, Anthropic, GitHub (M4b.1) and Cloud Storage (M4c.5a) only. A
+later client adds its pin site and hosts to the client inventory (``tests/unit/test_client_inventory.py``), from
+§9.7's table, and its host to the last test here.
 
 The one exception is the webhook client (M4a.3; Part 07 §7.6, I-16): its hosts are the caller's, so it has no pin.
 ``es/monitors/guarded.py`` builds an ``httpx.AsyncHTTPTransport``, and nothing else here, for the one address its SSRF
@@ -21,6 +21,7 @@ from es.llm.client import CLAUDE
 from es.llm.client import HOST as CLAUDE_HOST
 from es.sources.ccnews.client import CCNEWS_HOST, CcNewsClient
 from es.vendors.github import GITHUB
+from es.vendors.google import GOOGLE, STORAGE_HOST
 from es.vendors.pinned import Origin
 from es.vendors.voyage import HOST as VOYAGE_HOST
 from es.vendors.voyage import VOYAGE
@@ -166,4 +167,5 @@ def test_the_product_reaches_common_crawl_voyage_anthropic_and_github_only_today
     assert VOYAGE.pin.origins == frozenset({Origin("https", VOYAGE_HOST, 443)})
     assert CLAUDE.pin.origins == frozenset({Origin("https", CLAUDE_HOST, 443)})
     assert GITHUB.pin.origins == frozenset({Origin("https", host, 443) for host in GITHUB_HOSTS})  # M4b.1: sign-in
-    assert set().union(*PIN_SITES.values()) == {CCNEWS_HOST, VOYAGE_HOST, CLAUDE_HOST, *GITHUB_HOSTS}
+    assert GOOGLE.origins == frozenset({Origin("https", STORAGE_HOST, 443)})  # M4c.5a: the safety records
+    assert set().union(*PIN_SITES.values()) == {CCNEWS_HOST, VOYAGE_HOST, CLAUDE_HOST, *GITHUB_HOSTS, STORAGE_HOST}

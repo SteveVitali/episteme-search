@@ -8,8 +8,9 @@ transaction, so the two commit together. A key that is not live is left as it is
 leak or delivery is a no-op. Nothing caches keys, so the revocation holds from the next request.
 
 The safety record (Part 03 §3.11.1, ``op = 'revoke_key'``) is saved inside this function's transaction, after the update
-and before the audit row, through ``safety`` (``es.shell.safety``): until M4c.5a wires the function in, the default
-records nothing; a ``save`` that raises rolls the revocation back (§8.4 "Upload failure"). ``account_id``, when given,
+and before the audit row, through ``safety`` (``es.shell.safety.JOURNAL`` by default): a failed upload rolls the
+revocation back (§8.4 "Upload failure"), unless ``mirror_later`` (``es-admin key revoke --mirror-later``), which
+commits and leaves the upload to the worker. ``account_id``, when given,
 limits the match to that account's keys: the console revokes only the signed-in account's own (M4b.2).
 
 The audit row holds the key's ``key_`` id, its display prefix, the previous status, the reason and the caller's
@@ -27,7 +28,7 @@ import psycopg
 
 from es.db.audit import write_audit
 from es.ids import IdPrefix, format_id
-from es.shell.safety import UNWIRED, SafetyRecords, save_record
+from es.shell.safety import JOURNAL, SafetyRecords, Upload, save_record
 
 __all__ = ["LIVE_STATUSES", "REVOKED_REASONS", "RevokedKey", "revoke_key"]
 
@@ -66,7 +67,8 @@ async def revoke_key(
     key_id: UUID | None = None,
     details: Mapping[str, Any] | None = None,
     account_id: UUID | None = None,
-    safety: SafetyRecords = UNWIRED,
+    safety: SafetyRecords = JOURNAL,
+    mirror_later: bool = False,
 ) -> RevokedKey | None:
     """Revoke the live key named by ``secret_hash`` or ``key_id`` (exactly one), of ``account_id`` when given, with
     ``reason``; save its safety record and write its audit row as ``actor``. Returns the key, or ``None`` when no live
@@ -89,7 +91,8 @@ async def revoke_key(
         assert done is not None  # noqa: S101 -- the row is locked above
         key_ref = format_id(IdPrefix.KEY, revoked.key_id)
         await save_record(safety, conn, op="revoke_key", table_name="api_keys", pk=key_ref,
-                          image={"key_id": key_ref, "reason": reason, "at": done[0].isoformat()})  # fmt: skip
+                          image={"key_id": key_ref, "reason": reason, "at": done[0].isoformat()},
+                          upload=Upload.LATER if mirror_later else Upload.NOW)  # fmt: skip
         await write_audit(
             conn, actor=actor, action="key_revoke", object_kind="api_key",
             object_id=key_ref,

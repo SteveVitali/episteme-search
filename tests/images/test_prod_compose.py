@@ -88,7 +88,8 @@ class Stack:
         digest = _digest
         self.run_dir = run_dir
         self.env = {**os.environ, "ES_REGISTRY": "local.invalid/es", "ES_APP_DIGEST": digest(app),
-                    "ES_DB_DIGEST": digest(db), "ES_RUN_DIR": str(run_dir)}  # fmt: skip
+                    "ES_DB_DIGEST": digest(db), "ES_RUN_DIR": str(run_dir),
+                    "ES_BACKUP_BUCKET": "local-es-backup"}  # fmt: skip
         driver = {"driver": os.environ.get("ES_COMPOSE_LOG_DRIVER", "journald")}
         override = {"services": {
             "db": {"image": db, "ports": ["127.0.0.1::5432"], "logging": driver,

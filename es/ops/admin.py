@@ -17,8 +17,9 @@ row (actor ``es-admin``) in the transaction that makes it, with ``--reason`` whe
 - ``key create --account <acc_id or login> --name <name> [--scope <scope>]… [--expires-days 30|90|365]``: §8.3
   "Before the console exists": the console's own mint function (``es.shell.keys.mint_key``); the secret is printed
   once, alone, on standard output, and the log (standard error) holds only its display prefix.
-- ``policy set <key> <value> --reason <text> [--ruling <id>]``: Part 02 §2.3's audited write (``es.ops.policy``); a
-  ruled key (the blurb switch, ``verbatim_guard_k``) cites a recorded ruling. ``policy show`` prints every key on
+- ``policy set <key> <value> --reason <text> [--ruling <id>] [--mirror-later]``: Part 02 §2.3's audited write
+  (``es.ops.policy``); a ruled key (the blurb switch, ``verbatim_guard_k``) cites a recorded ruling; a restricting
+  change saves its safety record (M4c.5a). ``policy show`` prints every key on
   standard output, an unset one as ``unset``.
 - ``outlet flag <domain> <crawl_blocked|blurb_off|summary_disabled> <on|off> --reason <text>``: Part 02 §2.4; sets or
   clears one flag under the rights lock and re-resolves the outlet's documents (``es.registry.flags``).
@@ -510,6 +511,7 @@ def _parser() -> argparse.ArgumentParser:
     policy_set.add_argument("value")
     policy_set.add_argument("--reason", required=True)
     policy_set.add_argument("--ruling", help="the recorded operator ruling a ruled key's change cites")
+    policy_set.add_argument("--mirror-later", action="store_true")
     policy.add_parser("show")
     window = groups.add_parser("window").add_subparsers(dest="command", required=True).add_parser("set")
     window.add_argument("days", type=int, help="30 to 90")
@@ -541,9 +543,8 @@ async def _policy(conn: AsyncConn, args: argparse.Namespace) -> str:
     if POLICY_KEYS[args.key].command != "policy set":
         raise AdminError(f"{args.key} is set by the `{POLICY_KEYS[args.key].command}` command")
     try:
-        change = await set_policy(
-            conn, args.key, parse_value(args.key, args.value), actor=ACTOR, reason=args.reason, ruling=args.ruling
-        )
+        change = await set_policy(conn, args.key, parse_value(args.key, args.value), actor=ACTOR, reason=args.reason,
+                                  ruling=args.ruling, mirror_later=args.mirror_later)  # fmt: skip
     except PolicyError as exc:
         raise AdminError(str(exc)) from None
     return f"policy {change.key} set (version {change.version})"

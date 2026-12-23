@@ -10,7 +10,8 @@ into another registry or repository, a fourth argument or any other shape is ref
 | 1 | the arguments' pattern; M4c.1's digest rule (``es_host.digest.pinned``) on ``<registry>/app`` and ``/db``, the
        registry being ``us-central1-docker.pkg.dev/<project from the metadata server>/es`` |
 | 2 | ``docker login`` with the VM's own token (in a directory under ``/run``, gone at the end), pull both by digest;
-       copy the release files out of the ``app`` image into ``/opt/es/releases/<git_sha>/`` with ``release.env``;
+       copy the release files out of the ``app`` image into ``/opt/es/releases/<git_sha>/`` with ``release.env``
+       (which also names the backup bucket, ``<project>-es-backup``, for the safety records; M4c.5a);
        ``caddy validate`` (the release's pinned proxy image) and ``nft -c`` on every nftables file |
 | 3 | if ``db_digest`` differs from the last applied release's (or none is applied): ``api`` stopped, so the proxy
        holds requests (at most 30 s, §9.5), ``db`` recreated and waited healthy, the old ``api`` started again;
@@ -279,9 +280,10 @@ class Deploy:
         missing += [f"{name}/" for name in RELEASE_DIRS if not (partial / name).is_dir()]
         if missing:
             raise HostError(f"the app image carries no release files ({', '.join(missing)})")
+        project = registry.split("/")[1]  # <region>-docker.pkg.dev/<project>/es
         (partial / "release.env").write_text(
             f"ES_REGISTRY={registry}\nES_APP_DIGEST={release.app_digest}\nES_DB_DIGEST={release.db_digest}\n"
-            f"ES_GIT_SHA={release.git_sha}\n",
+            f"ES_GIT_SHA={release.git_sha}\nES_BACKUP_BUCKET={project}-es-backup\n",
             encoding="utf-8",
         )
         old = self.releases / f".{release.git_sha}.old"

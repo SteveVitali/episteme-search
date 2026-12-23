@@ -59,6 +59,7 @@ from es.registry.data import (
     check_no_loosening,
 )
 from es.registry.hosts import PSL_COMPONENT, psl_snapshot_version
+from es.shell.safety import JOURNAL, SafetyRecords, save_record
 
 __all__ = ["LoadResult", "load_registry", "outlet_rights_from_row", "reresolve_outlet", "summary"]
 
@@ -131,6 +132,16 @@ def _tightens(old: Mapping[str, Any], new: Mapping[str, Any]) -> bool:
         or any(new[f] and not old[f] for f in _FLAGS)
         or (old["in_scope"] and not new["in_scope"])
     )
+
+
+def _tightened_columns(old: Mapping[str, Any], new: Mapping[str, Any]) -> dict[str, Any]:
+    """The columns ``_tightens`` saw tighten, at their new values (the ``restrict_outlet`` image, §3.11.1)."""
+    columns: dict[str, Any] = {f: True for f in _FLAGS if new[f] and not old[f]}
+    if old["rights_class"] == RightsClass.LLM_INPUT_OK and new["rights_class"] == RightsClass.METADATA_ONLY:
+        columns["rights_class"] = str(RightsClass.METADATA_ONLY)
+    if old["in_scope"] and not new["in_scope"]:
+        columns["in_scope"] = False
+    return columns
 
 
 def _jsonable(value: Any) -> Any:
@@ -246,8 +257,12 @@ async def reresolve_outlet(conn: AsyncConn, outlet: OutletRights, outlet_id: UUI
     return len(ids_), cur2.rowcount
 
 
-async def load_registry(conn: AsyncConn, registry: RegistryFile, *, actor: str, note: str | None = None) -> LoadResult:
-    """Load one registry version in one transaction (the caller's connection must be idle: this opens it)."""
+async def load_registry(
+    conn: AsyncConn, registry: RegistryFile, *, actor: str, note: str | None = None, safety: SafetyRecords = JOURNAL
+) -> LoadResult:
+    """Load one registry version in one transaction (the caller's connection must be idle: this opens it). Each
+    tightened outlet saves its ``restrict_outlet`` safety record, and each opt-out its ``suppress`` record (Part 03
+    §3.5.2, §3.11.1); a failed upload rolls the whole load back."""
     result = LoadResult(registry.version)
     async with conn.transaction():
         await take_rights_lock(conn, exclusive=True)
@@ -285,7 +300,7 @@ async def load_registry(conn: AsyncConn, registry: RegistryFile, *, actor: str, 
         await ensure_version(conn, PSL_COMPONENT, psl_snapshot_version())
         rights_vid = await ensure_version(conn, RIGHTS_COMPONENT, RIGHTS_VERSION)
 
-        tightened: list[tuple[str, UUID]] = []
+        tightened: list[tuple[str, UUID, dict[str, Any]]] = []
         for row in registry.rows:
             old = current.get(row.domain)
             new = _row_values(row, old)
@@ -311,22 +326,25 @@ async def load_registry(conn: AsyncConn, registry: RegistryFile, *, actor: str, 
                 )
             if old is not None and _tightens(old, new):
                 result.tightened.append(row.domain)
-                tightened.append((row.domain, outlet_id))
+                tightened.append((row.domain, outlet_id, _tightened_columns(old, new)))
             if old is not None and _opts_out(new | {"domain": row.domain}) and not _opts_out(old):
                 result.opted_out.append(row.domain)
 
         if tightened:
             async with conn.cursor(row_factory=dict_row) as cur:
                 rows = await (
-                    await cur.execute(_SELECT_OUTLETS + " WHERE outlet_id = ANY (%s)", [[o for _, o in tightened]])
+                    await cur.execute(_SELECT_OUTLETS + " WHERE outlet_id = ANY (%s)", [[o for _, o, _ in tightened]])
                 ).fetchall()
             by_id = {r["outlet_id"]: r for r in rows}
-            for _, outlet_id in tightened:
+            for domain, outlet_id, columns in tightened:
                 outlet = outlet_rights_from_row(by_id[outlet_id], registry.version, loaded_at)
                 n_docs, n_summaries = await reresolve_outlet(conn, outlet, outlet_id, rights_vid)
+                image = {"outlet_id": str(outlet_id), "domain": domain, "columns": columns}
+                await save_record(safety, conn, op="restrict_outlet", table_name="outlets", pk=str(outlet_id),
+                                  image=image)  # fmt: skip
                 result.documents_reresolved += n_docs
                 result.summaries_deleted += n_summaries
-        result.documents_removed = await _remove_opted_out(conn, result.opted_out, registry.version, actor)
+        result.documents_removed = await _remove_opted_out(conn, result.opted_out, registry.version, actor, safety)
         await write_audit(
             conn, actor=actor, action="registry.load", object_kind="registry_version", object_id=str(registry.version),
             new={"rows": len(registry.rows), "inserted": len(result.inserted), "changed": len(result.changed),
@@ -340,7 +358,9 @@ def _opts_out(row: Mapping[str, Any]) -> bool:
     return index_optout(outlet_rights_from_row(row, 0, datetime.min.replace(tzinfo=UTC)), ()) is not None
 
 
-async def _remove_opted_out(conn: AsyncConn, domains: Sequence[str], version: int, actor: str) -> int:
+async def _remove_opted_out(
+    conn: AsyncConn, domains: Sequence[str], version: int, actor: str, safety: SafetyRecords
+) -> int:
     """Step 6: one host-scope ``signal_optout`` ``remove`` per outlet the version newly opts out; returns the stored
     documents it removed."""
     from es.db.suppressions import Scope, Suppression, write_suppression  # noqa: PLC0415 -- it imports this module
@@ -351,7 +371,7 @@ async def _remove_opted_out(conn: AsyncConn, domains: Sequence[str], version: in
             Scope.host(domain), SuppressionEffect.REMOVE, SuppressionBasis.SIGNAL_OPTOUT, actor,
             reason=f"registry version {version}: Content-Signal search=no or index=no",
         )  # fmt: skip
-        removed += len((await write_suppression(conn, request)).documents)
+        removed += len((await write_suppression(conn, request, safety=safety)).documents)
     return removed
 
 

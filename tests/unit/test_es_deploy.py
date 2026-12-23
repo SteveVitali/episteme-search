@@ -234,6 +234,7 @@ def test_a_first_release_runs_the_eight_steps_in_order_and_logs_deploy_applied(t
     release = tmp_path / "releases" / SHA
     assert (release / "release.env").read_text() == (
         f"ES_REGISTRY={REGISTRY}\nES_APP_DIGEST={APP}\nES_DB_DIGEST={DB}\nES_GIT_SHA={SHA}\n"
+        "ES_BACKUP_BUCKET=es-test-project-es-backup\n"  # the safety records' bucket (Part 09 §9.10; M4c.5a)
     )
     assert (tmp_path / "current").resolve() == release.resolve()
     assert (tmp_path / "proxy" / "Caddyfile").read_bytes() == CADDYFILE

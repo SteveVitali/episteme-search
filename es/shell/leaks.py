@@ -40,6 +40,7 @@ from es.shell.admission import AdmissionContext
 from es.shell.client_ip import ClientAddress
 from es.shell.keys import secret_sha256, well_formed
 from es.shell.revoke import RevokedKey, revoke_key
+from es.shell.safety import SafetyRecordError
 
 __all__ = [
     "CREDENTIAL_PARAMS",
@@ -206,8 +207,10 @@ class LeakGuard:
         for secret_hash, position in leak.found.items():
             try:
                 done = await self.revoker(secret_hash, reason, {"source": leak.kind, "position": position})
-            except psycopg.Error as exc:  # the refusal still goes out; it claims no revocation (§8.4)
+            except (psycopg.Error, SafetyRecordError) as exc:  # the refusal still goes out, claiming none (§8.4)
                 log.error("leak-revocation-failed", extra={"error_class": type(exc).__name__})
+                if isinstance(exc, SafetyRecordError):  # §8.4 "Upload failure": rolled back; the function alerted
+                    log.error("leak-revocation-rolled-back: the leaked key is still live")
                 continue
             if done is not None:
                 revoked = True

@@ -42,10 +42,13 @@ class _Recording:
         self.fail = fail
         self.calls: list[tuple[str, str]] = []
 
-    async def save(self, conn: psycopg.AsyncConnection[Any], *, op: str, table_name: str, pk: str, image: Any) -> None:
+    async def save(
+        self, conn: psycopg.AsyncConnection[Any], *, op: str, table_name: str, pk: str, image: Any, **_: Any
+    ) -> bool:
         self.calls.append((op, table_name))
         if self.fail:
             raise RuntimeError("upload failed")
+        return True
 
 
 @pytest.fixture

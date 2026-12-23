@@ -35,7 +35,7 @@ from es.ops import admin
 from es.ops.policy import set_policy
 from es.shell.keys import PgKeyStore
 from es.shell.notices import PolicyCache
-from es.shell.safety import UNWIRED, SafetyRecords
+from es.shell.safety import JOURNAL, SafetyRecords
 from es.shell.sessions import mint_session
 from es.vendors.github import GitHubClient
 from tests.fakes.github import CREDENTIALS, FakeGitHub
@@ -97,7 +97,7 @@ def console_app(
     *,
     quotas: Quotas | None = None,
     console: bool = True,
-    safety: SafetyRecords = UNWIRED,
+    safety: SafetyRecords = JOURNAL,
     site: Site | None = None,
     status: bool = False,
     policy: bool = False,

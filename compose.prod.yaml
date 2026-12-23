@@ -46,6 +46,7 @@ services:
     command: ["python", "-m", "es.ops.migrate_and_gate"]
     environment:
       ES_DATABASE_URL: postgresql://es_owner@db:5432/es
+      ES_BACKUP_BUCKET: ${ES_BACKUP_BUCKET:?the backup bucket, <project>-es-backup}  # safety records (Part 03 §3.11.1)
     secrets:
       - {source: migrate.es-db, target: es-db}
     volumes:
@@ -63,6 +64,7 @@ services:
     environment:
       ES_DATABASE_URL: postgresql://es_api@db:5432/es
       ES_RELEASE: ${ES_APP_DIGEST:?}  # what /healthz reports as `release` (Part 09 §9.9; es-deploy waits on it)
+      ES_BACKUP_BUCKET: ${ES_BACKUP_BUCKET:?}
     secrets:
       - {source: api.es-anthropic, target: es-anthropic}
       - {source: api.es-voyage, target: es-voyage}
@@ -91,6 +93,7 @@ services:
     environment:
       ES_DATABASE_URL: postgresql://es_worker@db:5432/es
       ES_CCNEWS_CONTACT_URL: ${ES_CCNEWS_CONTACT_URL:-}  # configuration, never in the repository (Part 04 §4.3)
+      ES_BACKUP_BUCKET: ${ES_BACKUP_BUCKET:?}
     secrets:
       - {source: worker.es-voyage, target: es-voyage}
       - {source: worker.es-db, target: es-db}

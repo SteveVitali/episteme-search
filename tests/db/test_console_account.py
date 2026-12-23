@@ -562,7 +562,7 @@ class _FailingRecords:
     def __init__(self) -> None:
         self.ops: list[str] = []
 
-    async def save(self, conn: Any, *, op: str, table_name: str, pk: str, image: Mapping[str, Any]) -> None:
+    async def save(self, conn: Any, *, op: str, table_name: str, pk: str, image: Mapping[str, Any], **_: Any) -> bool:
         self.ops.append(op)
         raise RuntimeError("upload failed")
 
@@ -571,8 +571,9 @@ class _Records:
     def __init__(self) -> None:
         self.saved: list[tuple[str, str, str, dict[str, Any]]] = []
 
-    async def save(self, conn: Any, *, op: str, table_name: str, pk: str, image: Mapping[str, Any]) -> None:
+    async def save(self, conn: Any, *, op: str, table_name: str, pk: str, image: Mapping[str, Any], **_: Any) -> bool:
         self.saved.append((op, table_name, pk, dict(image)))
+        return True
 
 
 def test_a_revocation_whose_safety_record_fails_changes_nothing(db: Database) -> None:
@@ -784,14 +785,19 @@ def test_a_deletion_whose_safety_record_fails_changes_nothing(db: Database) -> N
 
 
 def test_after_deletion_the_remaining_rows_age_out(db: Database) -> None:
-    """The TTL check of the in-database rows (REQ-B2-29): usage events at 35 days (``retention``), the cooldown ban at
-    the next 00:00 UTC (``purge_limits``) and the audit rows at 3 years (``retention_monthly``), each by its own job on
-    the database clock, the rows' times moved back to stand for the time passing."""
+    """The TTL check of the in-database rows (REQ-B2-29): usage events at 35 days (``retention``), the safety records'
+    rows 13 days after their upload (``retention``; D-M4b.2-4, M4c.5a: the console's default is the real function, and
+    the bucket's lifecycle deletes the objects at 13 days, inside §8.11's 14), the cooldown ban at the next 00:00 UTC
+    (``purge_limits``) and the audit rows at 3 years (``retention_monthly``), each by its own job on the database
+    clock, the rows' times moved back to stand for the time passing."""
     w = _World(db)
     _populate(db, w.account)
     with w.browser() as client:
         assert w.post(client, "/account/delete", {"login": w.login}).status_code == 200
-    assert _holding(db, w.account) == {"usage_events", "audit_log"}
+    assert _holding(db, w.account) == {"usage_events", "audit_log", "ops_journal"}
+    rows = owner(db, "SELECT op, mirrored_at IS NOT NULL, row_image IS NULL FROM ops_journal ORDER BY seq")
+    assert rows == [("revoke_key", True, True)] * 2 + [("delete_account", True, True), ("ban", True, True)]
+    owner(db, "UPDATE ops_journal SET mirrored_at = mirrored_at - interval '13 days'")
     worker = make_conninfo(db.dsn, user="es_worker")
     owner(db, "UPDATE usage_events SET called_at = called_at - interval '35 days'")
     owner(db, "UPDATE banned_identities SET expires_at = now(), banned_at = now() - interval '1 day'")

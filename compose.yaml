@@ -46,6 +46,9 @@ services:
     command: ["python", "-m", "es.ops.migrate_and_gate"]
     environment:
       ES_DATABASE_URL: postgresql://es_owner@db:5432/es
+      ES_SAFETY_DIR: /run/es-safety  # the safety records' store: a directory locally (Part 03 §3.11.1)
+    volumes:
+      - safety:/run/es-safety
     depends_on:
       db:
         condition: service_healthy
@@ -60,6 +63,9 @@ services:
     stop_grace_period: 12s  # uvicorn's 10 s of grace, then 2 s in which cut streams settle (spec §9.5)
     environment:
       ES_DATABASE_URL: postgresql://es_api@db:5432/es
+      ES_SAFETY_DIR: /run/es-safety
+    volumes:
+      - safety:/run/es-safety
     secrets:
       - es-app-keys.ip_key
       - es-app-keys.webhook_master  # Part 07 §7.5, M4a.1: the webhook secrets' master
@@ -78,6 +84,7 @@ services:
     command: ["python", "-m", "es.worker"]
     environment:
       ES_DATABASE_URL: postgresql://es_worker@db:5432/es
+      ES_SAFETY_DIR: /run/es-safety
     secrets:
       - es-app-keys.webhook_master  # Part 07 §7.5, M4a.4: signs the deliveries
       - es-app-keys.cursor_key  # Part 07 §7.5, M4a.4: seals a delivery's resume_after (ADR-064)
@@ -87,6 +94,7 @@ services:
     mem_limit: 1536m
     volumes:
       - extract-socket:/run/extract
+      - safety:/run/es-safety
     networks: [data]
 
   extract:
@@ -146,6 +154,12 @@ volumes:
       device: tmpfs
       o: "size=1m,mode=1777"
   caddy-data: {}
+  safety:  # the local stack's safety-record store (Part 03 §3.11.1), shared by migrate, api and worker, owned by es
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=16m,uid=10001,gid=10001,mode=0700"
 
 # Local stand-ins for the app keys of Part 09 §9.8, mounted at /run/secrets/<name> as in production; `make up`
 # creates them (make local-secrets). Never committed (.gitignore) and outside the image's build context.

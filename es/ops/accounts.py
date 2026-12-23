@@ -8,7 +8,7 @@ Each runs as ``es_api`` and writes its ``audit_log`` row (actor ``es-admin``) in
 - ``account suspend --reason``: ``status``, ``suspended_at`` and ``suspended_reason``; every session ended (M4b.2's
   hook); the account's monitors held (M4a.1's ``account_suspended``). The REST API and MCP then answer 403
   ``account-suspended`` (admission step 6). The ``ban`` safety record is saved at its call point, and a suspension
-  commits even when it cannot be (Q-93): the worker retries it once M4c.5a wires the function.
+  commits even when its upload fails (Q-93): the row waits with its image and the worker uploads it.
 - ``account unsuspend --reason``: back to ``active``, monitors released; no safety record (a lift restricts nothing).
 - ``account terminate --reason``: §8.11's deletion path (keys revoked, the account deleted, its safety records), then
   the ``abuse`` ban for 12 months through M4b.1's upsert, which replaces the deletion's cooldown.
@@ -31,11 +31,11 @@ from es.ids import IdPrefix, InvalidIdError, format_id, parse_id
 from es.monitors import lifecycle
 from es.ops.policy import PolicyError, set_policy
 from es.shell.accounts import BanReason, identity_hash, upsert_ban
-from es.shell.deletion import delete_account
+from es.shell.deletion import delete_account, save_ban_record
 from es.shell.keys import DISPLAY_PREFIX_LENGTH
 from es.shell.legal import escape
 from es.shell.revoke import RevokedKey, revoke_key
-from es.shell.safety import UNWIRED, SafetyRecords, save_record
+from es.shell.safety import JOURNAL, SafetyRecords, Upload, save_record
 from es.shell.sessions import end_account_sessions
 
 __all__ = [
@@ -128,7 +128,7 @@ class Suspension:
     record_saved: bool  # False: the safety record could not be saved; the suspension committed all the same (Q-93)
 
 
-async def account_suspend(conn: AsyncConn, account: str, *, reason: str, safety: SafetyRecords = UNWIRED) -> Suspension:
+async def account_suspend(conn: AsyncConn, account: str, *, reason: str, safety: SafetyRecords = JOURNAL) -> Suspension:
     """§8.12 ``account suspend``: one transaction; its safety record never blocks it (O2, Q-93)."""
     text = _reason(reason)
     async with conn.transaction():
@@ -145,11 +145,11 @@ async def account_suspend(conn: AsyncConn, account: str, *, reason: str, safety:
         ended = await end_account_sessions(conn, account_id)
         await lifecycle.account_suspended(conn, account_id)
         account_ref = format_id(IdPrefix.ACCOUNT, account_id)
-        saved = True
         try:
             async with conn.transaction():  # a savepoint: a failed save leaves the suspension standing
-                await save_record(safety, conn, op="ban", table_name="accounts", pk=account_ref,
-                                  image={"account_id": account_ref, "reason": text})  # fmt: skip
+                image = {"account_id": account_ref, "reason": text}
+                saved = await save_record(safety, conn, op="ban", table_name="accounts", pk=account_ref, image=image,
+                                          upload=Upload.TRY)  # fmt: skip
         except Exception:
             saved = False
             log.error("ALERT safety-record-unsaved: ban for %s; the suspension stands, the upload waits", account_ref)
@@ -185,7 +185,7 @@ async def account_unsuspend(conn: AsyncConn, account: str, *, reason: str) -> UU
 
 
 async def account_terminate(
-    conn: AsyncConn, account: str, *, reason: str, identity_key: bytes, safety: SafetyRecords = UNWIRED
+    conn: AsyncConn, account: str, *, reason: str, identity_key: bytes, safety: SafetyRecords = JOURNAL
 ) -> UUID:
     """§8.12 ``account terminate``: M4b.2's deletion path, then the ``abuse`` ban (12 months) with its safety record,
     in one transaction; a failed record rolls it all back (§8.11 step 1)."""
@@ -201,9 +201,7 @@ async def account_terminate(
         assert deleted is not None  # noqa: S101 -- the row is locked above
         github_hash = identity_hash(identity_key, int(row[0]))
         ban = await upsert_ban(conn, github_hash, BanReason.ABUSE)
-        await save_record(safety, conn, op="ban", table_name="banned_identities", pk=github_hash.hex(), image={
-            "github_id_hash": github_hash.hex(), "reason": str(ban.reason), "expires_at": ban.expires_at.isoformat(),
-        })  # fmt: skip
+        await save_ban_record(safety, conn, github_hash)
         await write_audit(
             conn, actor=ACTOR, action="account.terminate", object_kind="account",
             object_id=format_id(IdPrefix.ACCOUNT, account_id),
@@ -214,7 +212,7 @@ async def account_terminate(
 
 
 async def key_revoke(
-    conn: AsyncConn, key: str, *, mirror_later: bool = False, safety: SafetyRecords = UNWIRED
+    conn: AsyncConn, key: str, *, mirror_later: bool = False, safety: SafetyRecords = JOURNAL
 ) -> RevokedKey:
     """§8.12 ``key revoke <prefix or key_id>``: reason ``operator``. A display prefix (``esk_`` and 8 characters, or
     fewer characters as a prefix of it) must name exactly one key; more is refused, listing them."""
@@ -239,7 +237,7 @@ async def key_revoke(
                 raise AccountCommandError(f"{key} names {len(rows)} live keys: {listed}")
             key_id = rows[0][0]
         revoked = await revoke_key(conn, reason="operator", actor=ACTOR, key_id=key_id, safety=safety,
-                                   details={"mirror_later": mirror_later})  # fmt: skip
+                                   details={"mirror_later": mirror_later}, mirror_later=mirror_later)  # fmt: skip
         if revoked is None:
             raise AccountCommandError(f"{format_id(IdPrefix.KEY, key_id)} is not a live key")
     return revoked

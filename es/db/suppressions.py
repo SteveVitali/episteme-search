@@ -18,7 +18,10 @@ hold it themselves):
    ``suppression``; ``blurb_off`` → ``blurb_allowed = false`` (the declared description stays stored, Q-88); then
    ``sync_search_rows``, so ``listable`` changes in the same commit, and the summaries in scope are deleted
    (``remove``, ``ai_off``);
-4. write the ``audit_log`` row. The safety record of step 6 is M4c.5a's; the commands that wrap this are M4b.4's.
+4. write the ``audit_log`` row; 5. save the ``suppress`` safety record (§3.6.3 step 6; ``es.shell.safety``, M4c.5a):
+   the row's image, in this transaction, for every new row, the automatic ones (ingest, the registry) included. A
+   failed upload rolls the suppression back unless ``mirror_later``. A lift writes none. The commands that wrap this
+   are M4b.4's.
 
 **The lift** (``write_lift``) is a new row naming the rows it lifts (all active, one scope, one effect). It recomputes
 the scope from the remaining active rows, the outlet and the stored signals (``fresh_records``, the resolver run
@@ -60,6 +63,7 @@ from es.ingest.rights import (
     resolve,
 )
 from es.shell.legal import LegalError, LegalKind, check_citation, cited_request, record_citation
+from es.shell.safety import JOURNAL, SafetyRecords, Upload, save_record
 from es.worker.queue import LockOrderError, enqueue
 
 __all__ = [
@@ -419,8 +423,11 @@ async def apply_effect(conn: AsyncConn, effect: SuppressionEffect, document_ids:
     return max(cur.rowcount, 0)
 
 
-async def write_suppression(conn: AsyncConn, request: Suppression) -> Applied:
-    """§3.6.3 in the caller's transaction, which holds the rights lock exclusively."""
+async def write_suppression(
+    conn: AsyncConn, request: Suppression, *, mirror_later: bool = False, safety: SafetyRecords = JOURNAL
+) -> Applied:
+    """§3.6.3 in the caller's transaction, which holds the rights lock exclusively; step 6 saves the row's ``suppress``
+    safety record (``mirror_later``: committed now, uploaded by the worker)."""
     for name in ("actor", "reason", "request_ref"):
         _check_text(getattr(request, name), name)
     if not request.actor.strip():
@@ -466,6 +473,10 @@ async def write_suppression(conn: AsyncConn, request: Suppression) -> Applied:
         conn, actor=request.actor, action="suppression.apply", object_kind="suppression", object_id=str(suppression_id),
         new=_audit_value(row, documents, request.reason) | {"pointer": path is not None, "erased": len(erased)},
     )  # fmt: skip
+    image = await (await conn.execute(_ROW_IMAGE, [suppression_id])).fetchone()
+    assert image is not None  # noqa: S101 -- inserted above
+    await save_record(safety, conn, op="suppress", table_name="suppressions", pk=str(suppression_id), image=image[0],
+                      upload=Upload.LATER if mirror_later else Upload.NOW)  # fmt: skip
     return Applied(suppression_id, tuple(documents), summaries, path is not None, tuple(erased))
 
 
@@ -474,6 +485,9 @@ def _audit_value(row: Mapping[str, Any], documents: Sequence[UUID], reason: str 
     if row["scope_host"]:
         value["host"] = row["scope_host"]
     return value | {"documents": len(documents), "reason": reason}
+
+
+_ROW_IMAGE = "SELECT to_jsonb(s) FROM suppressions s WHERE suppression_id = %s"  # §3.11.1: the row
 
 
 async def apply_suppression(conn: AsyncConn, request: Suppression) -> Applied:

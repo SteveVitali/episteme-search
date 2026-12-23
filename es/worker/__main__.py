@@ -2,9 +2,10 @@
 
 It reads ``ES_DATABASE_URL`` (``es.config.Settings``), refuses an Episteme source enabled without its prerequisites
 (``es.config.sources``, §11.12) and refuses to start without its secret files (the webhook master and ``cursor_key``,
-Part 09 §9.8; M4a.4), runs the resident loops with the production kind registry and the delivery slots (§7.5, through
-§7.6's guarded client), and stops cleanly on SIGTERM or SIGINT: running jobs and attempts are cancelled, and their
-leases lapse to the reaper of whichever worker runs next.
+Part 09 §9.8; M4a.4), runs the resident loops with the production kind registry, the delivery slots (§7.5, through
+§7.6's guarded client), the ops check and the safety records' upload retry (Part 03 §3.11.1; M4c.5a), and stops
+cleanly on SIGTERM or SIGINT: running jobs and attempts are cancelled, and their leases lapse to the reaper of
+whichever worker runs next.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from es.monitors.secrets import load_master
 from es.obs.ops_alert import install_alert_bridge
 from es.ops.ops_check import OpsCheck
 from es.shell.redaction import configure_logging
+from es.shell.safety import mirror_pending
 from es.worker.worker import DeliveriesFactory, Worker
 
 
@@ -40,6 +42,12 @@ def deliveries(files: SecretFiles) -> DeliveriesFactory:
         return DeliveryRunner(pool.connection, master, cursor_key, client)
 
     return build
+
+
+async def mirror(pool: AsyncConnectionPool[Any]) -> None:
+    """One pass of the safety records' upload retry (Part 03 §3.11.1; ``es.shell.safety.mirror_pending``)."""
+    async with pool.connection() as conn:
+        await mirror_pending(conn)
 
 
 async def _serve(worker: Worker) -> None:
@@ -61,7 +69,7 @@ def main() -> int:
         print(f"worker: {exc}", file=sys.stderr)
         return 2
     # es_worker's password from its es-db file in production (Part 09 §9.8); none locally (the db trusts its network).
-    worker = Worker(database_conninfo(settings, files), deliveries=slots, ops_check=OpsCheck().run)
+    worker = Worker(database_conninfo(settings, files), deliveries=slots, ops_check=OpsCheck().run, mirror=mirror)
     asyncio.run(_serve(worker))
     return 0
 

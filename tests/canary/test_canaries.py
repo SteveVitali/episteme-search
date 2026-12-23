@@ -43,6 +43,7 @@ from es.ops.admin import main as admin_main
 from es.shell.csrf import csrf_token
 from es.shell.keys import BODY_LENGTH, checksum
 from es.shell.request_log import QUERY_FIELDS, REQUEST_LOGGER
+from es.shell.safety import DirectoryStore, mirror_pending
 from es.shell.sessions import SESSION_COOKIE, session_hash
 from tests.canary.coverage import CASES, coverage_violations, surfaces
 from tests.db.jobs import connect
@@ -94,7 +95,7 @@ from tests.support.mcp import envelope, mcp_http, mcp_session, probe
 from tests.support.monitors import FIXTURE_HOOK, PUBLIC_ADDRESS, TEST_CURSOR_KEY, monitor_world, public_guard
 from tests.support.pipeline import as_worker, record_opt_out, run
 from tests.support.search import DsnConnections, search_services
-from tests.support.shell import db_now, make_keys, owner
+from tests.support.shell import db_now, http_client, make_keys, owner, pg_app
 from tests.support.sse import parsed
 from tests.support.sweep import plant_monitor, sweep
 from tests.support.warcgen import canary
@@ -622,6 +623,40 @@ def test_es_admin_writes_no_canary(
     assert "blurb_cap_chars" in out and "documents re-resolved" in err  # the sink wrote
     for word in _words("BODY", "DENY_BODY", "TEASER_BODY", "DESC", "DENY_TEASER"):
         assert word not in out + err
+
+
+def test_safety_records_carry_no_canary(
+    db: Database, archive: FixtureServer, client: Any, monkeypatch: Any, safety_store: DirectoryStore
+) -> None:
+    """The Google client's inventory row (REQ-B2-27, REQ-D1-09, found later; M4c.5a): what the safety records carry to
+    the bucket, and what their rows hold until then (I-1, I-9). Over the canary corpus, ``es-admin`` restricts by
+    policy, flag and suppression (one of them ``--mirror-later``, then the worker's upload), and a live key sent in a
+    URL beside a ``QUERY`` canary is revoked. No body class, description, query or key reaches an object or a row."""
+    serve_canary_file(archive)
+    run(ingest_canary_file(db.dsn, client, FakeVoyage()))
+    monkeypatch.setenv("ES_DATABASE_URL", db.dsn_as("es_api"))
+    monkeypatch.setattr(admin_log, "handlers", [])
+    for argv in (["policy", "set", "blurb_cap_chars", "120", "--reason", "canary run"],
+                 ["outlet", "flag", "gazette.example", "blurb_off", "on", "--reason", "canary run"],
+                 ["suppression", "apply", "--host", "gazette.example", "--effect", "ai_off", "--basis", "policy",
+                  "--reason", "canary run", "--mirror-later"]):  # fmt: skip
+        assert admin_main(argv) == 0, argv
+    _, (live,) = make_keys(db, 9_400_001)
+    with http_client(pg_app(db)) as plain:
+        assert plain.get(f"/v1/search?q={QUERY}&key={live}").status_code == 400
+    run(_mirror(db.dsn))
+    objects = [run(safety_store.get(n)).decode() for n in run(safety_store.list("safety/"))]
+    ops = {json.loads(o)["op"] for o in objects}
+    assert ops == {"restrict_policy", "restrict_outlet", "suppress", "revoke_key"}  # the case is live
+    rows = " ".join(str(r) for r in owner(db, "SELECT * FROM ops_journal"))
+    for word in (*_words("BODY", "DENY_BODY", "TEASER_BODY", "DESC", "DENY_TEASER"), QUERY, live):
+        assert not any(word in o for o in objects), word
+        assert word not in rows, word
+
+
+async def _mirror(dsn: str) -> int:
+    async with await connect(dsn) as conn:
+        return await mirror_pending(conn)
 
 
 def test_the_extract_service_and_its_child_log_no_canary(
