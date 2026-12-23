@@ -2,7 +2,7 @@
 # month it runs weekly until the month ends (Q-59; ops/ci/minutes.py, the one throttle M1.10's scheduled
 # eval-replay reuses). Later owners add its steps: the locator tests (M1.4: the known-item MRR of REQ-C2-04), the
 # es-deploy Compose test (REQ-D1-19),
-# the weekly `tls internal` Compose test (REQ-F1-15) and the Compose canary scans.
+# the weekly `tls internal` Compose test (REQ-F1-15; the `edge` job, M4c.4a) and the Compose canary scans.
 name: nightly
 
 on:
@@ -100,3 +100,38 @@ jobs:
           ES_APP_IMAGE: es-app:ci
           ES_DB_IMAGE: es-db:ci
         run: uv run --no-sync pytest -m compose tests/images/test_prod_compose.py
+
+  # The weekly `tls internal` Compose test of the edge (M4c.4a; REQ-F1-15, REQ-F1-16, REQ-F1-14; §9.5): the proxy of
+  # compose.prod.yaml and ops/Caddyfile before a stub `api`, under the journald driver as on the VM. Monday's run
+  # (UTC) and a manual dispatch; on the other days the job stops after its first step. About 8 minutes.
+  edge:
+    name: edge
+    needs: minutes
+    if: needs.minutes.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Weekly
+        id: weekly
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || "$(date -u +%u)" == 1 ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Not Monday (UTC): the edge test runs weekly."
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.weekly.outputs.run == 'true'
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        if: steps.weekly.outputs.run == 'true'
+        with:
+          version: "0.12.6"
+          enable-cache: true
+          cache-python: true
+      - name: uv sync --locked
+        if: steps.weekly.outputs.run == 'true'
+        run: make sync
+      - name: Edge Compose test
+        if: steps.weekly.outputs.run == 'true'
+        run: uv run --no-sync pytest -m compose tests/images/test_edge_compose.py

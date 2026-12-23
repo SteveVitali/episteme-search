@@ -1,0 +1,90 @@
+# The proxy (spec Part 09 §9.5; §9.3 certificates, §9.6 client IP; REQ-C1-30, REQ-D1-14, REQ-F1-02 to -04, -14, -16).
+# Official Caddy image by digest, no plugins (compose.prod.yaml). `ops/ci/caddy_lint.py` checks the `caddy adapt`
+# output of this file against every setting of §9.3, §9.5 and §9.6, and `write` against config/edge.toml's
+# `proxy_write_s` (the images job runs it; tests/unit/test_caddy_lint.py holds the committed adapt output).
+#
+# The issuer is chosen by ES_TLS_ISSUER, which has no default, so a missing value fails the start:
+#   acme      Let's Encrypt over TLS-ALPN-01 only, at the directory ES_ACME_DIR names (compose.prod.yaml: staging
+#             until the operator's probe passes, then production; §9.3 "Staging CA");
+#   internal  Caddy's own CA (CI and local Compose; §9.3 "Tests"): no CA is reached.
+# The host name and the problem type are config/brand.toml's (a unit test holds them equal).
+{
+	persist_config off
+	auto_https disable_redirects
+	grace_period 10s
+	log {
+		output stderr
+		exclude http.handlers.reverse_proxy.health_checker.active
+		format filter {
+			wrap json
+			request>uri delete
+			request>headers delete
+		}
+	}
+	servers {
+		protocols h1 h2
+		strict_sni_host on
+		max_header_size 16KiB
+		timeouts {
+			read_header 10s
+			read_body 15s
+			read_body_idle 5s
+			write 130s
+			write_idle 20s
+			idle 60s
+		}
+	}
+}
+
+(tls_acme) {
+	tls {
+		issuer acme {
+			dir {$ES_ACME_DIR}
+			disable_http_challenge
+		}
+	}
+}
+
+(tls_internal) {
+	tls internal
+}
+
+search.episteme.live {
+	import tls_{$ES_TLS_ISSUER}
+	header Strict-Transport-Security "max-age=15552000"
+	@method not method GET HEAD POST PATCH DELETE OPTIONS
+	respond @method 405
+	request_body {
+		max_size 64KiB
+	}
+	request_header -Forwarded
+	request_header -X-Real-IP
+	request_header -True-Client-IP
+	request_header -X-Client-IP
+	request_header -CF-*
+	@public not path /account* /auth* /keys* /signin* /signup*
+	encode @public zstd gzip {
+		match {
+			header Content-Type application/json*
+			header Content-Type application/problem+json*
+			header Content-Type text/html*
+			header Content-Type text/css*
+		}
+	}
+	reverse_proxy api:8000 {
+		lb_try_duration 30s
+		health_uri /healthz
+		health_interval 2s
+		request_buffers 64KiB
+		transport http {
+			dial_timeout 3s
+			keepalive 30s
+			max_conns_per_host 100
+		}
+	}
+	handle_errors 502 503 504 {
+		header Content-Type application/problem+json
+		header Retry-After 30
+		respond `{"type":"https://episteme.live/problems/service-unavailable","title":"Service unavailable","status":503}` 503
+	}
+}

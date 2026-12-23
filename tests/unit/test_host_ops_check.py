@@ -30,8 +30,11 @@ def edge(at: datetime, **over: Any) -> dict[str, Any]:
     body: dict[str, Any] = {
         "written_at": at.isoformat(), "mode": "open", "mode_since": (at - timedelta(days=3)).isoformat(),
         "month": at.strftime("%Y-%m"), "month_bytes": 3 * GIB, "counters": {"d_syn": 10, "d_conn": 5, "d_total": 1},
-        "conntrack": {"count": 1000, "max": 262144}, "blocks": [], "top_sources": [],
+        "conntrack": {"count": 1000, "max": 262144}, "blocks": [], "top_sources": [], "shut_by": None,
+        "ceiling_bytes": 60 * GIB,
     }  # fmt: skip
+    if over.get("mode") == "shut":
+        body["shut_by"] = "manual"
     body.update(over)
     return body
 
@@ -228,12 +231,30 @@ def test_the_certificate_alerts_under_10_days(host: Host) -> None:
     assert host.run() == {"cert-days-left"}
 
 
-@pytest.mark.parametrize(
-    ("gib", "check"), [(29.9, None), (30, "egress-half"), (59.9, "egress-half"), (60, "egress-shut")]
-)
-def test_egress_half_and_shut(host: Host, gib: float, check: str | None) -> None:
+@pytest.mark.parametrize(("gib", "check"), [(29.9, None), (30, "egress-half"), (59.9, "egress-half")])
+def test_egress_half(host: Host, gib: float, check: str | None) -> None:
     host.fake.status = edge(NOW, month_bytes=int(gib * GIB))
     assert host.run() == ({check} if check else set())
+
+
+def test_egress_half_once_a_month_with_its_sources_and_shut_while_the_ceiling_holds(host: Host) -> None:
+    """§9.7 (ADR-076): the half alert comes once a month and names the sources; the shut alert reads the mode es-edge
+    set at its ceiling (60 GiB, or a raised one), not a fixed 60."""
+    top = [{"address": f"203.0.113.{i}", "reply_bytes": 10**9 - i} for i in range(1, 13)]
+    host.fake.status = edge(NOW, month_bytes=31 * GIB, top_sources=top)
+    assert host.run() == {"egress-half"}
+    line = json.loads(host.printed[-1])
+    assert [line[f"src{i}"] for i in range(1, 11)] == [f"203.0.113.{i}" for i in range(1, 11)] and "src11" not in line
+    host.clock.advance(timedelta(hours=2))
+    host.fake.status = edge(host.clock.now(), month_bytes=40 * GIB, top_sources=top)
+    assert host.run() == set()  # this month's half was raised
+    host.fake.status = edge(host.clock.now(), month_bytes=65 * GIB, ceiling_bytes=80 * GIB)
+    assert host.run() == set()  # open under a raised ceiling: no shut alert at 65 GiB
+    shut = {"mode": "shut", "mode_since": host.clock.now().isoformat()}
+    host.fake.status = edge(host.clock.now(), month_bytes=80 * GIB, ceiling_bytes=80 * GIB, shut_by="ceiling", **shut)
+    assert host.run() == {"egress-shut"} and json.loads(host.printed[-1])["ceiling_gib"] == 80
+    host.fake.status = edge(host.clock.now(), month_bytes=20 * GIB, **shut)  # a manual shut is edge-mode's
+    assert host.run() == set()
 
 
 def test_egress_reads_only_the_current_months_counter(host: Host) -> None:

@@ -1,0 +1,13 @@
+# Every 15 s (Part 09 §9.7: "Every 15 s es-edge runs" the ceiling; §9.1's unit table names this timer). It starts
+# es-edge-tick.service, not es-edge.service (the boot-time load of the firewall).
+[Unit]
+Description=Run es-edge's tick every 15 s
+
+[Timer]
+OnBootSec=15s
+OnUnitActiveSec=15s
+AccuracySec=1s
+Unit=es-edge-tick.service
+
+[Install]
+WantedBy=timers.target

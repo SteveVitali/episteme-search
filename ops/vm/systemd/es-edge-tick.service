@@ -1,0 +1,18 @@
+# One tick of es-edge (Part 09 §9.7 "Ceiling", every 15 s from es-edge.timer): the month's reply bytes on 443 and 80
+# from the `web_tx` counter, egress-half at 30 GiB, the shut at the ceiling, and /var/lib/es/edge/status.json for the
+# host half of the ops check (es_host.edge_status). Only while the edge is loaded: a failed es-edge.service leaves the
+# status file stale, which the ops check reads as `edge-unreadable`.
+[Unit]
+Description=es-edge tick: the egress ceiling and the edge status
+Requisite=es-edge.service
+After=es-edge.service
+
+[Service]
+Type=oneshot
+Environment=PYTHONPATH=/opt/es/host/lib
+ExecStart=/usr/bin/python3 -P /opt/es/host/bin/es-edge tick
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/es/edge

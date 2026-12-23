@@ -1,0 +1,24 @@
+# The edge (Part 09 §9.4, §9.6, §9.7; REQ-F1-06): `es-edge reload` loads /etc/nftables.d/es-edge.nft and the
+# DOCKER-USER metadata rule, the shaper on the WAN interface, and re-adds the shared ranges, the blocks and the mode
+# from /var/lib/es/edge. It completes before es-stack.service starts, and es-stack requires it: if it fails, the stack
+# does not start. To load the files again use `systemctl reload es-edge` (a restart would restart the stack too).
+[Unit]
+Description=The edge: host firewall, shaper and incident state
+Wants=network-online.target
+After=network-online.target docker.service systemd-modules-load.service systemd-sysctl.service
+Before=es-stack.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=PYTHONPATH=/opt/es/host/lib
+ExecStart=/usr/bin/python3 -P /opt/es/host/bin/es-edge reload
+ExecReload=/usr/bin/python3 -P /opt/es/host/bin/es-edge reload
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/es/edge
+
+[Install]
+WantedBy=multi-user.target

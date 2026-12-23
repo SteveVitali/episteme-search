@@ -16,7 +16,8 @@ id with ``"error": true``: a check that cannot look is never a silent pass. Rows
                                        least 20 requests (the api container's journal)
 ``gate-closed``; ``worker-heartbeat``  ``/healthz`` not ok for > 5 min; ``worker_heartbeat_age_s`` > 180
 ``cert-days-left``                     < 10 days, from the certificate in the proxy's store (§9.3)
-``egress-half``; ``egress-shut``       the month's bytes ≥ 30 GiB; ≥ 60 GiB (§9.7), from the edge status
+``egress-half``; ``egress-shut``       the month's bytes ≥ 30 GiB, once a month with the ten top sources; the port
+                                       shut by the month's ceiling (60 GiB unless raised) (§9.7; ADR-076)
 ``edge-flood``                         the drop counters up > 10,000 within 5 min, or conntrack above 80% of its max
 ``edge-mode``                          ``shut`` for more than 24 h; then daily
 ``block-old``                          a host block older than 30 days (the GCP rule's half: D-M4c.3b-1)
@@ -59,7 +60,7 @@ _INTERVALS = {"edge-mode": DAY}  # §9.11: "then daily"
 @dataclass(frozen=True)
 class Breach:
     check: str
-    fields: dict[str, int | float | bool] = field(default_factory=dict)
+    fields: dict[str, int | float | bool | str] = field(default_factory=dict)  # a string is an id (alert_line)
 
 
 class Sources(Protocol):
@@ -235,12 +236,18 @@ class HostCheck:
         return found
 
     def _egress(self, now: datetime, status: EdgeStatus) -> list[Breach]:
+        """§9.7: ``egress-shut`` while the month's ceiling holds the port shut (60 GiB, or the ceiling ``resume``
+        raised); ``egress-half`` once a month at 30 GiB, naming the ten sources with the most reply bytes (ADR-076)."""
         if status.month != now.strftime("%Y-%m"):
             return []  # a counter of the month before, not yet turned over by es-edge: nothing to read for this one
         self.readings["egress_month_bytes"] = status.month_bytes
-        for check, gib in (("egress-shut", 60), ("egress-half", 30)):
-            if status.month_bytes >= gib * GIB:
-                return [Breach(check, {"gib": round(status.month_bytes / GIB, 2)})]
+        gib = round(status.month_bytes / GIB, 2)
+        if status.mode == "shut" and status.shut_by == "ceiling":
+            return [Breach("egress-shut", {"gib": gib, "ceiling_gib": round(status.ceiling_bytes / GIB, 2)})]
+        if status.month_bytes >= 30 * GIB and self.state.get("egress_half_month") != status.month:
+            self.state["egress_half_month"] = status.month  # once a month (§9.7), not once an hour
+            sources = {f"src{i}": address for i, address in enumerate(status.top_sources[:10], 1)}
+            return [Breach("egress-half", {"gib": gib, **sources})]
         return []
 
     def _flood(self, now: datetime, status: EdgeStatus) -> list[Breach]:
@@ -276,7 +283,7 @@ _METADATA = "http://metadata.google.internal/computeMetadata/v1"
 _COMPUTE = "https://compute.googleapis.com/compute/v1"
 _STORAGE = "https://storage.googleapis.com/storage/v1"
 API_CONTAINER = "es-api-1"  # compose.prod.yaml's project `es`, service `api`
-CERT_STORE = Path("/var/lib/es/caddy/certificates")  # the proxy's store on the boot disk (§9.3; M4c.4a mounts it)
+CERT_STORE = Path("/var/lib/es/caddy/caddy/certificates")  # /data/caddy/certificates in the proxy (§9.3; ADR-076)
 
 
 class VmSources:  # pragma: no cover - the VM's transports; M4c.10 runs them there
