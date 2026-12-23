@@ -31,6 +31,13 @@ make test     # the full suite: lint, migrations, unit, database, pipeline, cont
 change that (`make test PYTEST_WORKERS=0` runs them one by one). No test touches the network. The public-safety lint also
 runs on its own, with no dependencies: `python3 tests/lint/public.py`.
 
+The `images` job runs the same database tests on the built `db` image. To run its step locally, build both images as
+`.github/workflows/images.yml` does, start the `db` image with that file's `Start db` command on a port of your own,
+migrate it with the `app` image (`python -m es.ops.migrate_and_gate`, `ES_DATABASE_URL` pointing at that port; on a
+Docker host without host networking, through `host.docker.internal`), then run the two `pytest` commands of the step
+"Migrate and schema tests on the built db" with `ES_TEST_DSN=postgresql://es_owner@127.0.0.1:<port>/es`. Remove the
+container afterwards.
+
 ## License
 
 By contributing (for example, by suggesting text in an issue) you agree that your contribution may be used under the

@@ -155,6 +155,28 @@ def test_the_test_job_s_frame() -> None:
     assert pytest_step["name"] == load_script("ops/ci/ci_median.py").WORK_STEP
 
 
+def test_the_mypy_cache_is_keyed_by_every_input_and_skipped_with_the_work() -> None:
+    """M4c.2a (ADR-073): the combined cache action, pinned; its key holds the lock, the configuration and the Python and
+    mypy versions; its condition is the docs-only one, so it saves on every branch, and it holds nothing but mypy's
+    data."""
+    job = steps(load("ci.yml"), "test")
+    by_name = {s.get("name"): s for s in job}
+    key_step, cache, mypy = by_name["mypy cache key"], by_name["mypy cache"], by_name["mypy"]
+    assert job.index(key_step) < job.index(cache) < job.index(mypy)
+    assert cache["uses"].startswith("actions/cache@") and cache["with"]["path"] == ".mypy_cache"
+    assert set(cache["with"]) == {"path", "key", "restore-keys"}
+    key, restore = cache["with"]["key"], cache["with"]["restore-keys"].strip()
+    inputs = (
+        "mypy-${{ runner.os }}-${{ steps.mypy-key.outputs.versions }}-${{ hashFiles('uv.lock', 'pyproject.toml') }}-"
+    )
+    # The week refreshes the cache as the tree moves; a new week restores the last one of the same inputs only.
+    assert key == inputs + "${{ steps.mypy-key.outputs.week }}" and restore == inputs
+    assert "platform.python_version()" in key_step["run"] and "mypy.version.__version__" in key_step["run"]
+    assert "date -u +%G-W%V" in key_step["run"]
+    for step in (key_step, cache):
+        assert step["if"] == "steps.scope.outputs.docs_only != 'true'"
+
+
 # ---- images.yml ----------------------------------------------------------------------------------------------------
 
 
@@ -179,11 +201,36 @@ def test_images_migrates_and_runs_the_schema_tests_on_the_built_db() -> None:
     migrate = next(s for s in job if "migrate_and_gate" in s.get("run", ""))
     assert "es-app:ci python -m es.ops.migrate_and_gate" in " ".join(migrate["run"].split())
     assert "ES_DATABASE_URL=postgresql://es_owner@127.0.0.1:5432/es" in migrate["run"]
-    schema = next(s for s in job if s.get("run", "").strip() == "uv run --no-sync pytest tests/db")
-    assert schema["env"]["ES_TEST_DSN"].startswith("postgresql://es_owner@127.0.0.1:")
+    # Found by its name (M4c.2a): what its pytest commands collect is the selection check's (check_images).
+    schema = next(s for s in job if s.get("name") == "Migrate and schema tests on the built db")
+    commands = [line.split() for line in schema["run"].replace("\\\n", " ").splitlines() if "pytest" in line.split()]
+    assert any(c[c.index("pytest") + 1] == "tests/db" for c in commands), commands
+    paths = [word for c in commands for word in c[c.index("pytest") + 1 :] if "/" in word and word[0] != "-"]
+    assert paths and all(path.startswith("tests/db") for path in paths), paths
+    assert schema["env"]["ES_TEST_DSN"] == "postgresql://es_owner@127.0.0.1:5432/es"  # the server Start db started
+    assert "--publish 127.0.0.1:5432:5432" in next(s for s in job if s.get("name") == "Start db")["run"]
     start = next(s for s in job if s.get("name") == "Start db")
     assert "POSTGRES_USER=es_owner" in start["run"] and "es-db:ci" in start["run"]
     assert names.index("Start db") < job.index(migrate) < job.index(schema)
+
+
+def test_the_images_job_s_frame() -> None:
+    """One job named `images`, stopped at 15 minutes; the db step after the image tests and the migrate step; the server
+    `Start db` starts is the built image on its own configuration (§11.4.2, O1; §11.6; M4c.2a AC-9). The rest of the
+    file is held by the ticket's diff, so that M4c.4b's push steps need no change here."""
+    jobs = load("images.yml")["jobs"]
+    assert list(jobs) == ["images"] and jobs["images"]["name"] == "images"
+    assert jobs["images"]["timeout-minutes"] == 15
+    job = jobs["images"]["steps"]
+    names = [s.get("name", "") for s in job]
+    migrate = next(n for n, s in enumerate(job) if "migrate_and_gate" in s.get("run", ""))
+    db = names.index("Migrate and schema tests on the built db")
+    assert names.index("Image tests") < db and migrate < db
+    # The whole `docker run` command, its continuations joined: the image's own CMD, so no `postgres` and no `-c`.
+    command = job[names.index("Start db")]["run"].replace("\\\n", " ").splitlines()[0]
+    words = command.split()
+    assert words[:2] == ["docker", "run"] and words[-1] == "es-db:ci", words
+    assert "-c" not in words and "postgres" not in words
 
 
 def test_images_wires_caddy_validate_and_nft_check() -> None:

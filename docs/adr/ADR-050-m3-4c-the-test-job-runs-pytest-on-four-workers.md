@@ -115,3 +115,11 @@ and its timeout are unchanged, and `ci.yml` has no diff.
 The median passes 8 minutes again; the runner's CPU count changes; a test fails only in parallel; the race in
 `test_poller.py` is fixed in the test (the file then goes back to the workers); or
 `pg_stat_statements_info.dealloc` is above 0 after a full run.
+
+## Notes
+
+- **2026-12-23, M4c.2a (ADR-073).** The revisit trigger "The median passes 8 minutes again" was met: 11.53 min over
+  the 10 newest `test` runs on 2026-12-23, after D-M3.4c-1 had read 6.19 over the first 10 after landing. Decision 1's
+  "every other selection stays serial" no longer covers `images`' db step, which now runs `tests/db` on 4 workers with
+  the statement-store readers first and on no worker (ADR-073 decisions 1 and 2). Decision 2's "files start in
+  collection order" is now "the files `--start-first` names, then collection order" (ADR-073 decision 4).

@@ -118,10 +118,21 @@ pytest contract: export HYPOTHESIS_STORAGE_DIRECTORY ?= $(or $(TMPDIR),/tmp)/es-
 # often as alone (ADR-050).
 PYTEST_ALONE := tests/pipeline/test_poller.py
 
+# Files that start first, the longest first (ADR-073's table): a worker takes files in this order, so none of them is
+# left to run alone at the end. The others keep their collection order (tests/support/order.py).
+PYTEST_FIRST := tests/db/test_ask_stream.py tests/db/test_synthetic_load.py tests/db/test_limits_db.py \
+	tests/unit/test_selection.py tests/db/test_summary_endpoint.py tests/pipeline/test_extract_service.py \
+	tests/db/test_search_replay.py tests/db/test_suppression_reads.py tests/unit/test_job_selection.py \
+	tests/unit/test_images_selection.py tests/unit/test_lint_harness.py tests/db/test_metering.py
+comma := ,
+empty :=
+space := $(empty) $(empty)
+
 # The default selection less the contract and canary suites, which run as their own steps (`contract`, `canary`).
 pytest:
 	$(PYTEST_ANNOUNCE)
-	$(RUN) pytest $(PYTEST_PARALLEL) --dist loadfile --no-loadscope-reorder $(PYTEST_ALONE:%=--ignore=%) \
+	$(RUN) pytest $(PYTEST_PARALLEL) --dist loadfile --no-loadscope-reorder \
+	  --start-first=$(subst $(space),$(comma),$(strip $(PYTEST_FIRST))) $(PYTEST_ALONE:%=--ignore=%) \
 	  --ignore=tests/contract --ignore=tests/canary
 	$(RUN) pytest $(PYTEST_ALONE)
 

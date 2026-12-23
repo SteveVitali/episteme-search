@@ -64,6 +64,26 @@ jobs:
         if: steps.scope.outputs.docs_only != 'true'
         run: make ruff
 
+      # mypy's incremental data (ADR-073). The key is every input of the check: the lock, the configuration, the Python
+      # and mypy versions; so a cache made at another commit re-checks only what changed there. The ISO week renews it
+      # as the tree moves, restoring the last week's of the same inputs. No credential in it.
+      - name: mypy cache key
+        id: mypy-key
+        if: steps.scope.outputs.docs_only != 'true'
+        run: |
+          versions=$(uv run --no-sync python -c \
+            'import platform, mypy.version; print(f"py{platform.python_version()}-mypy{mypy.version.__version__}")')
+          echo "versions=$versions" >> "$GITHUB_OUTPUT"
+          echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
+      - name: mypy cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.scope.outputs.docs_only != 'true'
+        with:
+          path: .mypy_cache
+          key: mypy-${{ runner.os }}-${{ steps.mypy-key.outputs.versions }}-${{ hashFiles('uv.lock', 'pyproject.toml') }}-${{ steps.mypy-key.outputs.week }}
+          restore-keys: mypy-${{ runner.os }}-${{ steps.mypy-key.outputs.versions }}-${{ hashFiles('uv.lock', 'pyproject.toml') }}-
+
       - name: mypy
         if: steps.scope.outputs.docs_only != 'true'
         run: make mypy
