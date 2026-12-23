@@ -259,3 +259,28 @@ fresh from the pin for this run. Other sessions kept the machine's load average 
   - a live bucket, token or VM (D-M4c.5b-1, D-M4c.5b-2);
   - the first drill on the drill VM (M4c.10);
   - `nightly`'s compose job, which now runs `test_prod_compose.py` and `test_drill_compose.py`, and runs on `main`.
+- **CI on 71b429d:** `ci: pass #78@71b429d (test 51447420206; images 51447420241; eval-replay 51447420218)`, read by
+  `ci-boundary.sh --pr 78 --stack` at 2026-12-23T22:12Z. `eval-replay` took 3m16s and `images` 6m31s.
+
+## Evidence report
+
+- **ACs:** AC-1, AC-2, AC-3 and AC-5 met (fixture-verified); AC-4 met (engineered); AC-6 met (agentic), once the
+  closeout below lands.
+- **Requirements stamped:** REQ-A3-27, REQ-B2-32, REQ-C1-18, REQ-D1-22, REQ-D1-23 (its M4c.5 part) and REQ-F2-12.
+  REQ-D1-23's first drill record closes at M4c.10.
+- **Deferrals:**
+  - closed: D-M4c.3b-5, D-M4c.4b-3 and D-M4c.5a-2;
+  - opened: D-M4c.5b-1 (H, the drill VM's marker: M4c.6's RB-5 text, M4c.10) and D-M4c.5b-2 (V, the live copy and
+    `es-restore`, M4c.10).
+- **Appendix G:** the full user-state drill passed on both paths locally (about 14 to 22 s each). The clock margin
+  stays at 1,000,000, as assumed.
+- **Decision record:** ADR-079 (12 decisions).
+- **Deviations:** § Deviations. The size budget was exceeded and the ticket was not split.
+- **Layer:** fixture-verified. Live: fixture-only (directory buckets, a fake host session; no cloud call).
+- **PR:** #78, base `main` (§ header).
+- **ci:** pass #78@71b429d (test 51447420206; images 51447420241; eval-replay 51447420218).
+- **External state at the close:** expected. `origin/main` @ 6045346 holds M4c.5a, and PR #78 is open. No bucket,
+  token, VM or cloud call; no merge; no workflow started.
+- **Outcome:** done. next → M4c.6.
+- **Closed:** 2026-12-23T22:13:38Z
+- **Validator:** `check-build-memory.sh . --staged` clean (35 changed protected lines judged). `check-build-memory.sh .` reports one violation, `docs/build/LEDGER.md.drive-lock`: the drive loop's own lock directory, untracked. Its 58 warnings are earlier records' (requirement-index notes, ledger budgets).
