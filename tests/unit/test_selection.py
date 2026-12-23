@@ -183,12 +183,18 @@ def _images_yml(image: str = IMAGE_STEP_RUN, db: str = DB_STEP_RUN) -> str:
     )
 
 
+IMAGE_TESTS = """
+import pytest
+
+@pytest.mark.image
+def test_built(): pass
+"""
 IMAGES_TREE = {
     ".github/workflows/images.yml": _images_yml(),
     "tests/db/test_rows.py": UNIT_TESTS,  # test_one, and test_two marked slow
     "tests/db/test_more.py": "def test_db_three(): pass\n",
     "tests/db/test_alone.py": "def test_db_alone(): pass\n",
-    "tests/images/test_img.py": "import pytest\n\n@pytest.mark.image\ndef test_built(): pass\n",
+    "tests/images/test_img.py": IMAGE_TESTS,
 }
 
 
