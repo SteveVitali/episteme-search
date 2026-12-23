@@ -42,9 +42,15 @@ def test_the_one_snapshot_target_is_es_data_at_srv_and_the_store_is_not_under_it
 def test_no_image_carries_host_state_and_the_proxy_image_is_the_official_one() -> None:
     for dockerfile in ("Dockerfile", "docker/db/Dockerfile"):
         text = (REPO_ROOT / dockerfile).read_text(encoding="utf-8")
-        assert "caddy" not in text.lower() and "/var/lib/es" not in text, dockerfile
+        # M4c.4b: the app image carries the release's Caddyfile and ops/vm/ as files under /app/release (Part 09 §9.9
+        # "Release contents"), never the store or any host state.
+        code = [line for line in text.splitlines() if not line.lstrip().startswith("#")]
+        caddy = [line for line in code if "caddy" in line.lower()]
+        assert caddy == (["COPY ops/Caddyfile /app/release/ops/Caddyfile"] if dockerfile == "Dockerfile" else [])
+        assert "/var/lib/es" not in text, dockerfile
     ignore = (REPO_ROOT / ".dockerignore").read_text(encoding="utf-8")
-    assert not [line for line in ignore.splitlines() if line.startswith("!") and ("ops" in line or "var" in line)]
+    opened = [line for line in ignore.splitlines() if line.startswith("!") and ("ops" in line or "var" in line)]
+    assert opened == ["!ops/Caddyfile", "!ops/vm/"]  # the release's files; nothing under var/, no other ops/
     proxy = re.search(r"(?ms)^  proxy:\n(.*?)\n\n", (REPO_ROOT / "compose.prod.yaml").read_text(encoding="utf-8"))
     assert proxy and "build:" not in proxy.group(1) and re.search(r"image: caddy:\S+@sha256:", proxy.group(1))
 

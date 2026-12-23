@@ -15,6 +15,10 @@ before a restore loses the operator's policy (§3.2.4). It connects with ``Setti
 owner ``es_owner`` (§3.2.3), with that role's password from its ``es-db`` file in production (Part 09 §9.8).
 ``prepare`` is the step sequence itself; the database test harness builds its template through it, so a template is
 prepared exactly as a deployed database is.
+
+``--pending`` applies nothing: it prints ``migrate_and_gate: pending: <NNNN …>`` (or ``none``) and exits 0.
+``es-deploy`` runs it with the new release's image before step 4, which makes a user-state copy only when migrations
+are pending (Part 09 §9.9).
 """
 
 from __future__ import annotations
@@ -29,7 +33,7 @@ import psycopg
 from es.config.policy import POLICY_DEFAULTS, load_policy_defaults, seed_policy
 from es.config.secrets import database_conninfo
 from es.config.settings import Settings, SettingsError
-from es.db.migrate import MIGRATIONS_DIR, MigrationError, migrate
+from es.db.migrate import MIGRATIONS_DIR, MigrationError, migrate, pending
 from es.db.window import require_window_sync
 from es.ingest.embed import seed_space_sync
 
@@ -83,12 +87,19 @@ def prepare(conn: Conn, inputs: Inputs = Inputs()) -> Iterator[tuple[str, str]]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    del argv  # no options yet
+    args = list(argv or ())  # the command line's arguments (the module entry passes them)
+    if args not in ([], ["--pending"]):
+        print("usage: python -m es.ops.migrate_and_gate [--pending]", file=sys.stderr, flush=True)
+        return 2
     try:
         settings = Settings.from_env()
         with psycopg.connect(
             database_conninfo(settings), autocommit=True, connect_timeout=10, application_name="es-migrate"
         ) as conn:
+            if args:
+                versions = " ".join(f"{v:04d}" for v in pending(conn)) or "none"
+                print(f"migrate_and_gate: pending: {versions}", flush=True)
+                return 0
             for name, summary in prepare(conn):
                 print(f"migrate_and_gate: {name}: {summary}", flush=True)
     except (SettingsError, MigrationError, psycopg.Error, OSError, ValueError, RuntimeError) as exc:
@@ -98,4 +109,4 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

@@ -9,6 +9,9 @@
    transaction control (the migration lint checks it). 0001 refuses to run twice; skipping it is the runner's job.
 5. The lock is released; ``es.ops.migrate_and_gate`` runs the gate (M4c.5b) and the policy seed after it.
 
+``pending`` reads which files a run would apply, under the same checks and without applying any: ``es-deploy`` asks it
+before step 4 whether a user-state copy is due (Part 09 §9.9; ``migrate_and_gate --pending``).
+
 A database *ahead* of this code (an applied version above the newest file) is accepted and reported: a rollback runs
 the previous release's ``migrate`` against a schema its successor expanded, and migrations are never reversed
 (Part 09 §9.9). The runner reads no clock; ``applied_at`` is the database's ``now()``.
@@ -34,6 +37,7 @@ __all__ = [
     "MigrationResult",
     "discover",
     "migrate",
+    "pending",
 ]
 
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
@@ -113,6 +117,13 @@ def _check(migrations: Sequence[Migration], applied: dict[int, bytes]) -> tuple[
             f"{pending[0].name} is not applied but version {max(applied):04d} is: migrations apply in order"
         )
     return pending, ahead
+
+
+def pending(conn: psycopg.Connection[tuple[object, ...]], directory: Path = MIGRATIONS_DIR) -> tuple[int, ...]:
+    """The versions a ``migrate`` run would apply now, in order, under its checks (an edited applied file or an
+    out-of-order gap raises ``MigrationError``); nothing is applied and no lock is taken."""
+    migrations, _ = _check(discover(directory), _applied(conn))
+    return tuple(m.version for m in migrations)
 
 
 def migrate(

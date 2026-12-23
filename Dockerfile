@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # The app image (spec Part 03 §3.1): one image per release serves migrate, api, worker and extract.
 # It holds the product dependency set, es/ and config/ (the files es/config reads; §9.9 lists config/ among a
-# release's contents); eval/, tests/ and ops/infra/ never enter it (spec §11.3, REQ-E1-02), and neither do the
+# release's contents) and, under /app/release/, the release's host files; eval/, tests/ and ops/infra/ never enter it (spec §11.3, REQ-E1-02), and neither do the
 # evaluation SDKs (no extras are installed). Base images are pinned by digest.
 
 FROM ghcr.io/astral-sh/uv:0.12.6@sha256:88bc6eb1ccd4b82efd0e1b530caffabddf50dc2bf612e66c14ea25b8ee8a4d3d AS uv
@@ -38,6 +38,11 @@ COPY config/ /app/config/
 COPY data/ /app/data/
 COPY legal/ /app/legal/
 COPY --from=site /site/ /app/build/site/
+# The release's files outside containers (Part 09 §9.9 "Release contents", O1): es-deploy copies /app/release/, with
+# es/ and config/ above, to /opt/es/releases/<git_sha>/ on the VM, which install.sh then reads (RB-10; ADR-077).
+COPY compose.prod.yaml /app/release/compose.prod.yaml
+COPY ops/Caddyfile /app/release/ops/Caddyfile
+COPY ops/vm/ /app/release/ops/vm/
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONPATH=/app \
     PYTHONDONTWRITEBYTECODE=1 \

@@ -120,8 +120,10 @@ services:
     volumes:
       - extract-socket:/run/extract
 
-  # The edge (Part 09 §9.5; REQ-F1-02): the official image by digest, no plugins, ops/Caddyfile (relative to the
-  # release directory, where es-stack runs Compose). Read-only, every capability dropped but the one that binds 443,
+  # The edge (Part 09 §9.5; REQ-F1-02): the official image by digest, no plugins. Its /etc/caddy is the boot disk's
+  # /var/lib/es/proxy, where es-deploy installs the release's ops/Caddyfile at step 6 (§9.9) and then reloads it: a
+  # directory that stays put across releases, so a reload reads the new file (a bind of the release directory's own
+  # file would keep the old one; ADR-077). Read-only, every capability dropped but the one that binds 443,
   # 192 MiB. Its ACME state is the boot disk's /var/lib/es/caddy (0700; §9.3): not on es-data, so no private key
   # enters a snapshot or a restore. A new host starts on Let's Encrypt staging; the operator sets ES_ACME_DIR to the
   # production directory in /etc/es/host.env once the probe passes there (§9.3 "Staging CA").
@@ -135,7 +137,7 @@ services:
       - "443:443"
     volumes:
       - /var/lib/es/caddy:/data
-      - ./ops/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /var/lib/es/proxy:/etc/caddy:ro
     tmpfs:
       - /config
     read_only: true
@@ -154,7 +156,10 @@ networks:
     driver: bridge
     ipam:
       config:
+        # Docker hands the other members their addresses from ip_range only, so whichever starts first (es-deploy
+        # starts api before the proxy, §9.9) never takes the proxy's fixed 172.30.0.2 (M4c.4b; ADR-077).
         - subnet: 172.30.0.0/24
+          ip_range: 172.30.0.128/25
   data:
     driver: bridge
 

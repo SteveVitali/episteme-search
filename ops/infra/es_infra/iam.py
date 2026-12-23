@@ -60,6 +60,15 @@ def accounts(ctx: Ctx) -> Accounts:
     )
 
 
+def os_login_name(unique_id: str) -> str:
+    """A service account's POSIX name under OS Login (``sa_<uniqueId>``): the stack exports es-deployer@'s as
+    ``deployerLogin``, which the operator writes to ``/etc/es/deployer`` for install.sh's one sudo rule (§9.9 step 3;
+    M4c.4b, ADR-077)."""
+    if not unique_id.isdigit() or len(unique_id) > 30:
+        raise ValueError(f"not a service account's unique id: {unique_id!r}")
+    return f"sa_{unique_id}"
+
+
 def claims(ctx: Ctx, account: str) -> dict[str, str]:
     """§9.9's claims table for ``es-ci@`` or ``es-deployer@``: every claim the condition compares, by value."""
     s = ctx.settings

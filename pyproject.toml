@@ -93,7 +93,7 @@ line-length = 120
 extend-exclude = ["docs", "ops/ci/extraction_gate/benchmark_gate.py"]
 # CI runs these with the runner's system Python (3.12) before uv is set up (spec §11.6; OSS.1, ADR-025).
 # The host tools run on the VM's Debian 13 Python (3.13; Part 09 §9.1, M4c.1).
-per-file-target-version = { "tests/lint/public.py" = "py312", "ops/ci/docs_only.py" = "py312", "ops/ci/eval_replay_cache.py" = "py312", "ops/vm/**" = "py313" }
+per-file-target-version = { "tests/lint/public.py" = "py312", "ops/ci/docs_only.py" = "py312", "ops/ci/eval_replay_cache.py" = "py312", "ops/ci/release.py" = "py312", "ops/ci/deploy.py" = "py312", "ops/vm/**" = "py313" }
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "PT", "SIM", "RUF", "DTZ", "PL"]

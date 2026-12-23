@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 from functools import cache
 from typing import Any
 
 import pytest
+
+from tests.support.pins import REPO_ROOT
 
 pytestmark = pytest.mark.image
 
@@ -101,3 +104,37 @@ def test_the_registry_versions_ship_and_parse_offline(app_image: str) -> None:
         timeout=120,
     )
     assert proc.stdout.split() == ["440", "426", "marketbeat.com", "True"]
+
+
+# The release's files outside containers (Part 09 §9.9 "Release contents"; M4c.4b; D-M4c.1-1's release half): what
+# es-deploy copies to /opt/es/releases/<git_sha>/ — /app/release/ (compose.prod.yaml, the Caddyfile, ops/vm/) with es/
+# and config/ — is this tree's, byte for byte, and holds no other part of ops/.
+RELEASE_PROBE = r"""
+import hashlib, json, os
+out = {}
+for top in ("/app/release", "/app/es", "/app/config"):
+    for root, dirs, files in os.walk(top):
+        dirs[:] = [d for d in dirs if d != "__pycache__"]
+        for name in files:
+            path = os.path.join(root, name)
+            out[path] = hashlib.sha256(open(path, "rb").read()).hexdigest()
+print(json.dumps(out))
+"""
+
+
+def test_the_image_carries_the_release_files_and_nothing_else_of_ops(app_image: str) -> None:
+    proc = subprocess.run(["docker", "run", "--rm", "--network", "none", "--entrypoint", "python", app_image, "-c",
+                           RELEASE_PROBE], capture_output=True, text=True, check=True, timeout=120)  # fmt: skip
+    found: dict[str, str] = json.loads(proc.stdout)
+    expected = {"/app/release/compose.prod.yaml": REPO_ROOT / "compose.prod.yaml",
+                "/app/release/ops/Caddyfile": REPO_ROOT / "ops/Caddyfile"}  # fmt: skip
+    for path in sorted((REPO_ROOT / "ops/vm").rglob("*")):
+        if path.is_file() and "__pycache__" not in path.parts:
+            expected[f"/app/release/{path.relative_to(REPO_ROOT).as_posix()}"] = path
+    for name in ("__init__.py", "clock.py"):  # D-M4c.1-1: the host tools' clock, from the release (ADR-071)
+        expected[f"/app/es/{name}"] = REPO_ROOT / "es" / name
+    expected["/app/config/edge.toml"] = REPO_ROOT / "config/edge.toml"
+    for image_path, source in expected.items():
+        assert found.get(image_path) == hashlib.sha256(source.read_bytes()).hexdigest(), image_path
+    release = {p for p in found if p.startswith("/app/release/")}
+    assert release == {p for p in expected if p.startswith("/app/release/")}  # no ops/infra, ops/ci or ops/capper

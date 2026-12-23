@@ -1,7 +1,7 @@
 # `nightly` (spec §11.6): runs when main changed, and carries the minutes report. Above 1,800 minutes in a
 # month it runs weekly until the month ends (Q-59; ops/ci/minutes.py, the one throttle M1.10's scheduled
 # eval-replay reuses). Later owners add its steps: the locator tests (M1.4: the known-item MRR of REQ-C2-04), the
-# es-deploy Compose test (REQ-D1-19),
+# es-deploy Compose test (REQ-D1-19; the `deploy` job, M4c.4b),
 # the weekly `tls internal` Compose test (REQ-F1-15; the `edge` job, M4c.4a) and the Compose canary scans.
 name: nightly
 
@@ -100,6 +100,36 @@ jobs:
           ES_APP_IMAGE: es-app:ci
           ES_DB_IMAGE: es-db:ci
         run: uv run --no-sync pytest -m compose tests/images/test_prod_compose.py
+
+  # The es-deploy Compose test (M4c.4b; REQ-D1-19; Part 09 §9.9): deploy.yml's steps 2 to 4 drive es-deploy's eight
+  # against compose.prod.yaml on images derived from the ones built here, under load, through the proxy on
+  # `tls internal`; a release failing at each step, a rollback, and es-probe's local checks. About twelve minutes.
+  deploy:
+    name: deploy
+    needs: minutes
+    if: needs.minutes.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: "0.12.6"
+          enable-cache: true
+          cache-python: true
+      - name: uv sync --locked
+        run: make sync
+      - name: Build app and db
+        run: |
+          docker build --pull --file Dockerfile --tag es-app:ci .
+          docker build --pull --file docker/db/Dockerfile --tag es-db:ci .
+      - name: es-deploy Compose test
+        env:
+          ES_APP_IMAGE: es-app:ci
+          ES_DB_IMAGE: es-db:ci
+        run: uv run --no-sync pytest -m compose tests/images/test_deploy_compose.py
 
   # The weekly `tls internal` Compose test of the edge (M4c.4a; REQ-F1-15, REQ-F1-16, REQ-F1-14; §9.5): the proxy of
   # compose.prod.yaml and ops/Caddyfile before a stub `api`, under the journald driver as on the VM. Monday's run

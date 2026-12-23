@@ -86,6 +86,7 @@ from es.monitors.ports import MonitorPorts
 from es.monitors.secrets import MASTER_FILE, load_master, rederiver
 from es.obs.metrics import log_metrics_every
 from es.ops.health import HEALTH_PATH, HealthCheck
+from es.ops.probe_stream import PROBE_KEY_FILE, probe_route
 from es.shell.admission import (
     DB_UNAVAILABLE_RETRY_AFTER_S,
     DEFER_SETTLEMENT,
@@ -718,6 +719,7 @@ def create_app(
     status: StatusLine | None = None,
     health: HealthCheck | None = None,
     request_log: RequestLog | None = None,
+    probe_key: bytes | None = None,
 ) -> FastAPI:
     """The application: one route per registry entry, the admission chain with steps 2 to 9 installed, and the
     registry check and the OpenAPI lint run once at start-up (an application that fails either does not start).
@@ -740,6 +742,7 @@ def create_app(
     answer the 503 page) and ``status`` the status line every console page shows (``es.console.status``). ``health`` is
     ``/healthz``'s check (``es.ops.health``; M4c.3a); without it ``/healthz`` answers 503 ``starting``.
     ``request_log`` writes §9.11's request line (``es.shell.request_log``; default: on ``clock`` and the control file).
+    ``probe_key`` guards the probe stream (``es.ops.probe_stream``; M4c.4b); without it every request there is 404.
     ``mcp_tools`` is the tool map checked (default: ``MCP_TOOLS``, or with no EP-18 the part of it ``registry`` names,
     ``tools_in``); with EP-18 in ``registry`` the MCP transport is mounted and its session manager runs inside
     ``lifespan``. ``mcp_hosts`` are ``Host`` values it accepts besides the public host (tests add theirs; §7.9)."""
@@ -789,6 +792,7 @@ def create_app(
     app.router.routes.extend(console_routes())  # outside the registry and the OpenAPI document (Part 08 §8.9)
     app.router.routes.append(secret_scanning_route())  # §8.4, behind secret_scanning_enabled (M4b.4)
     app.router.routes.append(_health_route(state))  # Part 09 §9.9, outside /v1 and the OpenAPI document (M4c.3a)
+    app.router.routes.append(probe_route(probe_key))  # §9.9's probe stream, outside /v1 and OpenAPI too (M4c.4b)
     _install_openapi(app, registry, current_version(versions).version, brand)
     state.openapi = app.openapi
     app.state.es = state
@@ -918,4 +922,5 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
         idempotency=IdempotencyStore(pool.connection, rederiver(master)), console=console,
         policy=PolicyCache(pool.connection, SYSTEM_CLOCK), site=Site.load(),
         status=StatusLine(pool.connection, SYSTEM_CLOCK, services.llm_suspension), health=health,
+        probe_key=files.optional(PROBE_KEY_FILE),  # absent (the local stack): the route answers 404 only
     )  # fmt: skip
