@@ -11,6 +11,8 @@ No value below is committed. The operator sets each key once in the stack file t
 ``es-infra:githubRepository`` ``<owner>/<name>`` of the repository, for the ``workflow_ref`` claims (§9.9)
 ``es-infra:githubRepositoryId``, ``es-infra:githubOwnerId``, ``es-infra:operatorGithubId``
                               the numeric ids the federation conditions compare (§9.9 "Credentials")
+``es-infra:capperInstance``   optional: the VM ``es-capper`` may stop, ``es-vm`` (the default) or ``es-drill``,
+                              the latter only for the live capper test of §9.13 (M4c.10; ADR-072)
 ============================  ==============================================================================
 
 The state backend is a versioned bucket the operator creates before the first ``pulumi up`` (§9.1 "IaC"); the
@@ -25,7 +27,7 @@ from dataclasses import dataclass
 
 from es.config.quotas import load_quotas
 
-__all__ = ["CONFIG_KEYS", "LABELS", "REGION", "Settings", "SettingsError", "settings_from"]
+__all__ = ["CAPPER_TARGETS", "CONFIG_KEYS", "LABELS", "REGION", "Settings", "SettingsError", "settings_from"]
 
 CONFIG_KEYS = (
     "project", "region", "zone", "billingAccount",
@@ -33,6 +35,7 @@ CONFIG_KEYS = (
 )  # fmt: skip
 LABELS = {"app": "episteme-search", "cost-line": "search"}  # §9.1 "Project"
 REGION = "us-central1"  # §9.1 "Location": one region, one zone in it; the stack names it, the program checks it
+CAPPER_TARGETS = ("es-vm", "es-drill")  # §9.2's VM; §9.10's drill VM, the live capper test's target (§9.13)
 
 _PROJECT = re.compile(r"[a-z][a-z0-9-]{4,28}[a-z0-9]")
 _BILLING = re.compile(r"[0-9A-F]{6}-[0-9A-F]{6}-[0-9A-F]{6}")
@@ -55,6 +58,8 @@ class Settings:
     github_owner_id: str
     operator_github_id: str
     gcp_budget_usd: int  # Part 10 §10.5, from config/quotas.toml [budgets] gcp_budget
+    capper_stop_ratio: str  # [budgets] capper_stop_ratio as written there, e.g. "1.2" (§9.2's stop at 120%)
+    capper_instance: str = CAPPER_TARGETS[0]
 
     @property
     def registry(self) -> str:
@@ -85,9 +90,16 @@ def settings_from(get: Callable[[str], str | None]) -> Settings:
         raise SettingsError(f'es-infra:region is not {REGION} (§9.1 "Location")')
     if not raw["zone"].startswith(raw["region"] + "-"):
         raise SettingsError("es-infra:zone is not a zone of es-infra:region (§9.1: one zone, everything in it)")
-    budget = load_quotas().budgets["gcp_budget"]
+    capper_instance = (get("capperInstance") or CAPPER_TARGETS[0]).strip()
+    if capper_instance not in CAPPER_TARGETS:
+        raise SettingsError(f"es-infra:capperInstance is not one of {', '.join(CAPPER_TARGETS)}")
+    budgets = load_quotas().budgets
+    budget = budgets["gcp_budget"]
     if budget != int(budget):
         raise SettingsError("the budget amount gcp_budget is not whole dollars")
+    stop_ratio = budgets["capper_stop_ratio"]
+    if not stop_ratio > 1:
+        raise SettingsError("the capper's stop ratio capper_stop_ratio is not above 1")
     return Settings(
         project=raw["project"],
         region=raw["region"],
@@ -98,4 +110,6 @@ def settings_from(get: Callable[[str], str | None]) -> Settings:
         github_owner_id=raw["githubOwnerId"],
         operator_github_id=raw["operatorGithubId"],
         gcp_budget_usd=int(budget),
+        capper_stop_ratio=str(stop_ratio),
+        capper_instance=capper_instance,
     )

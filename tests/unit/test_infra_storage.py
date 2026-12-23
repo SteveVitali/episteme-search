@@ -33,7 +33,7 @@ def _deleted_at(bucket: dict[str, Any], name: str, horizon: int = 400) -> int | 
     return None
 
 
-@pytest.mark.parametrize("role", ["backup", "control", "eval"])
+@pytest.mark.parametrize("role", ["backup", "control", "eval", "source"])
 def test_every_bucket_is_regional_uniform_private_and_keeps_no_deleted_copy(role: str) -> None:
     b = _bucket(role)
     assert (b["location"], b["storageClass"]) == ("US-CENTRAL1", "STANDARD")

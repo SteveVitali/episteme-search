@@ -165,7 +165,8 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 57 | `57_HUMAN-H8__gcp-project-and-budget-rights.md` | M4c | human | §11.8 H8: the GCP project on Episteme's billing account with budget rights | operator act · blocks M4c.1 |
 | 58 | `58_M4c.1__infrastructure-as-code-eval-bucket.md` | M4c | ticket | §11.2 M4c.1: Infrastructure as code (mock tests); evaluation bucket (d) | Gate status: HUMAN-H8 · landing barrier: the M4b chain on `main` first (§11.1) |
 | 59 | `59_M4c.2__budget-capper.md` | M4c | ticket | §11.2 M4c.2: Budget capper (d ⊕ M4c.1) | — |
-| 60 | `60_M4c.3a__vm-bootstrap-secrets-health-logs.md` | M4c | ticket | §11.2 M4c.3, first half (split at the ceiling): VM bootstrap, host secrets, `/healthz`, request logs, uptime check, upgrades (d) | — |
+| 59a | `59a_M4c.2a__test-and-images-jobs-within-budget.md` | M4c | ticket | run-time insert (operator decision 2026-12-23T01:28:07Z, M4c.2 / REQ-E1-09): both CI jobs back within budget with headroom, with the same tests and outcomes: `images`' `pytest tests/db` step on workers as `make pytest` runs it (§11.4.2, one template per worker), on the built db's own configuration; `test`'s median, over 8 min again, brought back under it by measured means of M3.4c's family; the selection check extended to `images`; `ci_median.py` reads either job; on both jobs `timeout-minutes: 15`, the check names, the docs-only skip and the public-safety lint's place unchanged (d) | live reads after landing: the median of the first 10 `test` runs ≤ 8 min (D-M4c.2a-1) and of the first 10 `images` runs ≤ 7.5 min (D-M4c.2a-2), opened by the run (GATE-G3); closes D-M3.4c-1 |
+| 60 | `60_M4c.3a__vm-bootstrap-secrets-health-logs.md` | M4c | ticket | §11.2 M4c.3, first half (split at the ceiling): VM bootstrap, host secrets, `/healthz`, request logs, uptime check, upgrades (d) | forks from M4c.2a's branch, `build/m4c.2a-test-and-images-jobs-within-budget` |
 | 61 | `61_M4c.3b__ops-check-alerts-graduation-metrics.md` | M4c | ticket | §11.2 M4c.3, second half (split at the ceiling): Ops check, alert channel and policies, hot-set metric, Ask and safety alerts, graduation metrics (d) | — |
 | 62 | `62_M4c.4a__edge-proxy-certificates-host-firewall.md` | M4c | ticket | §11.2 M4c.4, edge half (split): proxy and certificates, GCP and host firewall, sysctls and boot order, shaper and ceiling, `es-edge`, edge alerts, Compose networks (d) | landing barrier: chain on `main` first (§11.1, before M4c.4) |
 | 63 | `63_M4c.4b__release-path-deploy-and-probe.md` | M4c | ticket | §11.2 M4c.4, release-path half (split): `deploy.yml`, `es-deploy`, `images` push by digest on `main` with `release.json`, the probe script (d) | — |
@@ -1991,3 +1992,81 @@ Each is also recorded in the named contract, which stops and asks rather than gu
   - Load gains `write.py`'s recapture path, `enqueue_embed` and `test_merge_and_embed.py`; the states-table row reads
     "the first embed job of its run"; Appendix D's S-142 amended; ADR-060 states that the rule reads current states
     (an older live job is in the run); AC-3 parametrised to stay in the size budget.
+- 2026-12-23 · Round 1 · insert `59a_M4c.2a__test-and-images-jobs-within-budget.md` (M4c.2a, Sequence 59a of 86) after
+  M4c.2 and before M4c.3a, on the operator's decision (ledger GATE DECISIONS 2026-12-23T01:28:07Z, M4c.2 / REQ-E1-09
+  `images`: "Insert a fix ticket next (Recommended)"). The recorder's reading of the same row adds the `test` job.
+  Authored by `decompose-spec mode=extend` scoped to this insert (Phase 3 contract, Phase 4 fresh-context review).
+  The reason:
+  - PR #62's `images` job met its 15-minute timeout twice in its serial `pytest tests/db` step. Over the 22 green
+    runs since 2026-12-22T06:52Z the job's median is 13.3 min, and the step takes 478 to 822 s.
+  - The `test` median is 11.53 min over the 10 newest runs (`ops/ci/ci_median.py`, read 2026-12-23T01:33:54Z), against
+    §11.6's 8.
+
+  Scope:
+  - `images`' db step on workers. The options sit inline in `images.yml`, with a fixed count measured for the built
+    db, which allows 50 connections. The files that read counts from `pg_stat_statements` run after the others, on no
+    worker. The built db keeps its own configuration;
+  - `test`: what grew since M3.4c, measured on the runner by step and by file, and fixed by M3.4c's family of means.
+    At authoring, pytest went from 225 to 345 s at the median, contract from 37 to 108, canary from 10 to 24, and mypy
+    from 15 to 46–62 since M4c.1 brought in `pulumi_gcp`. The means are the count, the hand-out mode and order, files
+    run alone, work outside a test's own inputs made cheaper, and a mypy cache under stated conditions;
+  - the selection check extended to `images`, additively; `ci_median.py` reads either job; an `images` frame test;
+    three existing pins converted in their own commits if their decisions change;
+  - no test removed, skipped, deselected or loosened, and `images`' id set identical. `timeout-minutes: 15`, the check
+    names, the docs-only skip and the public-safety lint's place stay as they are.
+
+  The spec reading it rests on (the ticket's ADR records it; no spec row changes):
+  - §11.4.2 says `pytest-xdist` "joins with one template per worker" once the database layer passes 3 minutes in CI.
+    That covers `images`' step, at 8 to 14 min, as it covered `test`.
+  - §11.4.2 (O1) has `images` test the built db, so its configuration stays: no `-c` option and no second server.
+  - The "Clones" bullet of §11.4.2 (durability off) is the spec-backed option offered at AC-8's stop. The ticket does
+    not take it.
+
+  **Targets.** Live reads become D-M4c.2a-1 and D-M4c.2a-2 (GATE-G3).
+  - `test`: a median of at most 6.0 min over 5 runs before landing (M3.4c's bound), and at most 8 live (REQ-E1-09).
+  - `images`: at most 6.0 before landing and 7.5 live, half the timeout (the operator's "comfortably under 15"; the 22
+    runs spread 1.66 from fastest to slowest). It is reported against §11.6's "≤ 5 min" row, which no requirement's
+    acceptance reads.
+  - The run also closes D-M3.4c-1, whose own read passes: 6.19 min over the first 10 runs after PR #44.
+
+  **For the operator, not decided here.**
+  - §11.6's 5-minute `images` budget was not met on 2026-12-15 (462 and 533 s) or since.
+  - "Comfortably under 15" is read as 7.5.
+  - "Identical" is read per job, as M3.4c's AC-1 read it: `images`' id set is identical, and `test`'s gains only the
+    unit tests this ticket adds, each listed.
+
+  Forks from M4c.2's branch, `build/m4c.2-budget-capper`, the chain tip once M4c.2 is closed. It depends on M4c.2 for
+  chain order only. M4c.3a now forks from M4c.2a's branch, `build/m4c.2a-test-and-images-jobs-within-budget` (row 60).
+  Owns no requirement id (REQ-E1-09 stays indexed to M0.1, REQ-E1-04 to M0.2). Size: 900 changed lines, working set
+  ≈ 67k of 90k; not split.
+
+  No row moved and no file renamed. `nextTicket` stays M4c.2 for its done closeout. After it the next row in table
+  order is M4c.2a, not M4c.3a as M4c.2's run ledger § CI lists. `lastCompleted`, `chainTip`, `returnPass`,
+  `blockedOn` and `pauseRequested` are unchanged. Dispatch: headless, Opus 5.5, 1M, effort high.
+
+  Phase-4 review (fresh-context subagent): 1 blocker, 16 should-fix and 7 nits, all applied:
+  - **blocker:** AC-5 asked that no `es_tpl_*` database be left, but the harness keeps the current digest's templates
+    by design (ADR-050 decision 5);
+  - **pins and readers:**
+    - the selection check's existing API and its tests pin its shapes, so the images side is additive;
+    - `test_the_poller_s_file_runs_on_no_worker` and the `--dist` assertions are named conversions;
+    - `test_leaks.py` and `test_query_text_stores.py` read the statement store, and every counting reader runs alone,
+      as a rule;
+  - **the images step:**
+    - AC-1 contradicted itself on where new tests go, and "step" now means a CI step;
+    - the options are inline, since `images`' path filter does not include the `Makefile` and the built db may need
+      another count;
+    - §11.4.2's Clones bullet is addressed, and AC-3's local setup includes the migrate step;
+  - **numbers and the `test` half:**
+    - the `images` numbers are recomputed over all 22 green runs, and the 25% arithmetic and the "twice the median"
+      reason corrected;
+    - "eleven" targets corrected to twelve;
+    - fixture scope kept out of "work made cheaper", with a feasibility note and a pre-drafted AC-7 question;
+    - `images` comes first, and a stop on `test` never holds back a met AC-8;
+  - **the rest:**
+    - the mypy cache's exact condition, and the 10 GB cache quota (4.08 GB in use);
+    - an `images` frame test that pins only what M4c.4b will not change;
+    - D-M4c.2a-2's wording, events and owner;
+    - a Load list that greps the server-state files;
+    - the reason inner sessions load xdist, the I-1 gloss, `ops/capper`, the ADR index and the "started again" clause.
+- 2026-12-23 — amendment to M4c.2a (59a), operator decision GATE DECISIONS 2026-12-23T03:37:08Z ("Temporary 20-min limit in #62 (Recommended)"): M4c.2's PR #62 raises the `images` job's `timeout-minutes` from 15 to 20 as a temporary unblock, because the serial DB step timed out at 15 in 3 of 4 runs and M4c.2a can only land after M4c.2. M4c.2a's constraint "`timeout-minutes: 15` unchanged on both jobs" reads instead: `test` stays 15; `images` is restored from 20 to 15 by M4c.2a, and its acceptance checks `images.yml` at 15. No test changes.

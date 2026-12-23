@@ -23,6 +23,7 @@ class Storage:
     backup: gcp.storage.Bucket
     control: gcp.storage.Bucket
     evaluation: gcp.storage.Bucket
+    source: gcp.storage.Bucket
     repository: gcp.artifactregistry.Repository
     secrets: dict[str, gcp.secretmanager.Secret]
 
@@ -60,6 +61,7 @@ def storage(ctx: Ctx) -> Storage:
     backup = _bucket(ctx, "backup", [_delete_at(2, ["userstate/hourly/"]), _delete_at(13)])
     control = _bucket(ctx, "control", [])  # one object the capper replaces, `control/gcp-budget.json` (§9.2)
     evaluation = _bucket(ctx, "eval", [_delete_at(EVAL_TEXT_DAYS, ["text/"])])  # created at M4c.1 (§9.1)
+    source = _bucket(ctx, "source", [])  # es-capper's source archive, which its build reads (M4c.2; ADR-072)
     repository = gcp.artifactregistry.Repository(
         "es-repository",
         project=s.project,
@@ -107,4 +109,4 @@ def storage(ctx: Ctx) -> Storage:
         )
         for name in SECRETS
     }  # no SecretVersion: the program creates the secrets empty (§9.1 "IaC"; §9.8 "Delivery")
-    return Storage(backup, control, evaluation, repository, secrets)
+    return Storage(backup, control, evaluation, source, repository, secrets)

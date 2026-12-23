@@ -68,7 +68,7 @@ required-version = ">=0.12"
 [tool.pytest.ini_options]
 minversion = "9.0"
 testpaths = ["tests"]
-pythonpath = [".", "eval", "ops/infra", "ops/vm/lib"]
+pythonpath = [".", "eval", "ops/infra", "ops/vm/lib", "ops/capper"]
 # The default selection excludes `network` (spec §11.4.3) and `image` (tests that need the built images;
 # the `images` workflow selects them).
 # langsmith (pulled in by voyageai) registers a pytest plugin that warns on import under 3.14; tests do not use it.
@@ -108,9 +108,9 @@ ignore = [
 [tool.mypy]
 python_version = "3.14"
 strict = true
-files = ["es", "eval", "tests", "ops/infra", "ops/vm/lib"]
+files = ["es", "eval", "tests", "ops/infra", "ops/vm/lib", "ops/capper"]
 exclude = ["^docs/"]
-mypy_path = ["eval", "ops/infra", "ops/vm/lib"]
+mypy_path = ["eval", "ops/infra", "ops/vm/lib", "ops/capper"]
 explicit_package_bases = true
 
 # Product dependencies that ship no type information (warcio: S2's WARC reader; py3langid: P2's language rule;
