@@ -38,6 +38,8 @@ _CONSOLE = "tests/canary/test_canaries.py::test_console_sign_in_carries_no_canar
 _ACCOUNT = "tests/canary/test_canaries.py::test_the_signed_in_console_carries_no_canary"  # M4b.2
 _PUBLIC = "tests/canary/test_canaries.py::test_the_public_pages_and_the_terms_page_carry_no_canary"  # M4b.3
 _LEGAL = "tests/canary/test_canaries.py::test_the_legal_pages_and_the_leak_paths_carry_no_canary"  # M4b.4
+_HEALTH = "tests/unit/test_healthz.py::test_no_body_holds_a_secret_and_the_route_is_outside_v1_and_openapi"  # M4c.3a
+_REQUEST_LINE = "tests/unit/test_request_log.py::test_the_production_handler_redacts_a_key_sent_as_query_text"
 _ADMIN = "tests/canary/test_canaries.py::test_es_admin_writes_no_canary"
 _EXTRACT = "tests/canary/test_canaries.py::test_the_extract_service_and_its_child_log_no_canary"
 _API_PROCESS = (
@@ -142,6 +144,9 @@ CASES: Mapping[str, str] = {
     "log:es/extract/service.py": _EXTRACT,
     "log:es/extract/child.py": _EXTRACT,
     "log:es/ops/admin.py": _ADMIN,
+    # /healthz and the request line's own handler (M4c.3a): the body carries no secret; the line goes out redacted.
+    **{f"route:{m} /healthz": _HEALTH for m in ("GET", "HEAD")},
+    "log:es/shell/request_log.py": _REQUEST_LINE,
 }
 
 _SINK_CALLS = frozenset({"configure_logging", "basicConfig", "dictConfig", "StreamHandler", "FileHandler"})

@@ -1,5 +1,6 @@
 """The Ops Agent configuration (Part 09 §9.11 "Metrics"; REQ-D1-25; M4c.1 AC-6): of the agent's Linux host
-metrics, only memory, disk usage and swap leave the VM."""
+metrics, only memory, disk usage and swap leave the VM. Logs (§9.11 "Path"; REQ-D1-24; M4c.3a): journald alone, its
+JSON lines parsed, nothing else shipped."""
 
 from __future__ import annotations
 
@@ -42,4 +43,15 @@ def test_only_memory_disk_usage_and_swap_are_sent() -> None:
     assert {m for m in CATALOG if m.startswith(tuple(KEPT))} == set(sent)
     for excluded in ("processes/*", "interface/*", "network/*", "cpu/*"):
         assert P + excluded in patterns
-    assert set(config) == {"metrics"}  # the journald pipeline is M4c.3a's addition
+    assert set(config) == {"logging", "metrics"}
+
+
+def test_logs_are_journald_alone_with_json_lines_parsed() -> None:
+    logging = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))["logging"]
+    assert logging["receivers"] == {"journald": {"type": "systemd_journald"}}  # no syslog, no file tails
+    assert logging["processors"]["parse_message"] == {"type": "parse_json", "field": "MESSAGE"}
+    assert logging["processors"]["drop_debug"] == {"type": "exclude_logs", "match_any": ['jsonPayload.PRIORITY = "7"']}
+    assert logging["service"]["pipelines"] == {
+        "default_pipeline": {"receivers": []},  # the agent's built-in syslog pipeline, emptied
+        "journald_pipeline": {"receivers": ["journald"], "processors": ["drop_debug", "parse_message"]},
+    }

@@ -1,0 +1,25 @@
+# Weekly updates (Part 09 §9.12; REQ-D1-29). `app`: its base image digests and the Python pins (uv.lock). `db`: the
+# pgvector base digest (each build also upgrades the OS packages with PostgreSQL and pgvector held,
+# docker/db/Dockerfile). `proxy`: the Caddy digest pinned in the Compose files (minimum 2.11.9). A Dependabot pull
+# request is an ordinary change: CI runs on it, and only the operator merges it (Part 11 §11.1).
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /docker/db
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: caddy
+        versions: ["< 2.11.9"]

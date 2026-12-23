@@ -1,0 +1,36 @@
+#!/bin/bash
+# es-stack: start or stop the applied release (Part 09 §9.1 host units; es-stack.service; REQ-D1-28).
+#
+# The applied release is /opt/es/current: compose.prod.yaml and release.env (ES_REGISTRY, ES_APP_DIGEST, ES_DB_DIGEST),
+# which es-deploy installs (M4c.4b; ADR-074). `start` brings up db, sets es_owner's password from es-db, runs migrate
+# once (it creates the application roles), sets theirs (es-db-roles), then starts the rest; migrate runs again in that
+# start, which is harmless (it is idempotent). `stop` stops the containers, so Docker does not restart them at the next boot before
+# es-secrets has written /run/es/secrets (tmpfs: empty after a reboot). The operator's host configuration that is not
+# a secret and not part of a release (ES_CCNEWS_CONTACT_URL, Part 04 §4.3) is /etc/es/host.env, when it exists.
+set -euo pipefail
+
+release=${ES_RELEASE_DIR:-/opt/es/current}
+env_files=(--env-file "$release/release.env")
+[[ -f /etc/es/host.env ]] && env_files+=(--env-file /etc/es/host.env)
+compose() {
+  /usr/bin/docker compose --project-directory "$release" --file "$release/compose.prod.yaml" "${env_files[@]}" "$@"
+}
+
+roles() { PYTHONPATH=/opt/es/host/lib /usr/bin/python3 -P /opt/es/host/bin/es-db-roles "$@"; }
+
+case "${1:-}" in
+  start)
+    compose up --detach --wait db
+    roles es_owner
+    compose run --rm migrate
+    roles es_api es_worker
+    compose up --detach --remove-orphans
+    ;;
+  stop)
+    compose stop
+    ;;
+  *)
+    echo "usage: es-stack start|stop" >&2
+    exit 2
+    ;;
+esac

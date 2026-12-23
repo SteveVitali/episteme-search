@@ -7,9 +7,9 @@ configuration. CI never runs it against a cloud: the mock suite (``tests/unit/te
 Modules: ``settings`` (the stack configuration keys), ``base`` (the provider, the project, its APIs),
 ``network`` (VPC, subnet, address, the GCP firewall), ``compute`` (VM, disks, snapshot schedule, recycle bin),
 ``storage`` (buckets, the ``es`` repository, the secrets), ``iam`` (identities, grants, federation) and
-``budget`` (budget and topic) and ``capper`` (``es-capper`` on that topic, its identity and grants; M4c.2). Later
-tickets add their resources as modules of their own: the uptime check and log retention (M4c.3a), the alert channel
-and policies (M4c.3b).
+``budget`` (budget and topic), ``capper`` (``es-capper`` on that topic, its identity and grants; M4c.2) and
+``observability`` (the ``_Default`` retention and the uptime check; M4c.3a). Later tickets add their resources as
+modules of their own: the alert channel and policies (M4c.3b).
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ from es_infra.capper import capper
 from es_infra.compute import Vm, vm
 from es_infra.iam import Accounts, accounts, grants
 from es_infra.network import Network, network
+from es_infra.observability import observability
 from es_infra.settings import Settings
 from es_infra.storage import Storage, storage
 
@@ -47,6 +48,7 @@ def build(settings: Settings) -> Footprint:
     store = storage(ctx)
     grants(ctx, who, machine, store)
     capper(ctx, budget(ctx), store)
+    observability(ctx)
     pulumi.export("address", net.address.address)
     pulumi.export("registry", settings.registry)
     return Footprint(ctx, net, who, machine, store)

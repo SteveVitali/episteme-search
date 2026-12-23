@@ -1,0 +1,11 @@
+# Sunday 09:00 UTC (Part 09 §9.12 "Debian security updates"; REQ-D1-28). Not Persistent: a window missed while the VM
+# was stopped waits for the next Sunday.
+[Unit]
+Description=The Sunday reboot window for security upgrades
+
+[Timer]
+OnCalendar=Sun *-*-* 09:00:00 UTC
+Unit=es-reboot-window.service
+
+[Install]
+WantedBy=timers.target

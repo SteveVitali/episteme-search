@@ -7,6 +7,7 @@ M1.1b moved them there unchanged). These drive the framework's rules on fixture-
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 import subprocess
@@ -23,6 +24,7 @@ from es.api.envelope import Freshness
 from es.api.versioning import VERSIONS
 from es.api.wire import NEVER
 from es.clock import FakeClock
+from es.shell.request_log import REQUEST_LOGGER
 from tests.support.api import (
     FIXTURE_VERSIONS,
     HEX32,
@@ -47,14 +49,15 @@ def test_the_request_id_is_minted_never_derived_and_joins_header_problem_and_log
 ) -> None:
     trace = "4bf92f3577b34da6a3ce929d0e0e4736"
     headers = {"traceparent": f"00-{trace}-00f067aa0ba902b7-01", "Episteme-Request-Id": "f" * 32}
-    with caplog.at_level(logging.INFO, logger="es.api"):
+    with caplog.at_level(logging.INFO, logger=REQUEST_LOGGER):
         response = client().get("/v1/versions?bad=1", headers=headers)
     minted = response.headers["episteme-request-id"]
     assert HEX32.fullmatch(minted) and minted not in {trace, "f" * 32}
     assert assert_problem(response, "invalid-request")["request_id"] == minted
-    lines = [r for r in caplog.records if r.name == "es.api" and "/v1/versions" in r.getMessage()]
+    lines = [r for r in caplog.records if r.name == REQUEST_LOGGER and "/v1/versions" in r.getMessage()]
     assert [r.request_id for r in lines] == [minted]  # type: ignore[attr-defined]
-    assert "bad=1" not in lines[0].getMessage()  # the log line holds the path, never the query
+    assert json.loads(lines[0].getMessage())["request_id"] == minted
+    assert "bad=1" not in lines[0].getMessage()  # the log line holds the route template, never the query
 
 
 def test_every_response_gets_its_own_id_problems_included() -> None:
@@ -187,17 +190,17 @@ def test_an_unknown_v1_path_is_404(path: str) -> None:
     assert_problem(client(fixture_app()).get(path), "not-found")
 
 
-@pytest.mark.parametrize("path", ["/nope", "/v2/versions", "/healthz"])
+@pytest.mark.parametrize("path", ["/nope", "/v2/versions", "/later"])
 def test_paths_outside_v1_pass_to_their_routes_and_an_unknown_one_is_still_a_problem(path: str) -> None:
     app = fixture_app()
 
-    async def healthz() -> dict[str, str]:
+    async def later() -> dict[str, str]:
         return {"status": "ok"}
 
-    app.add_api_route("/healthz", healthz, methods=["GET"], include_in_schema=False)
+    app.add_api_route("/later", later, methods=["GET"], include_in_schema=False)
     response = client(app).get(path)
     assert HEX32.fullmatch(response.headers["episteme-request-id"])
-    if path == "/healthz":  # a later non-/v1 route (Parts 08 and 09) is reachable through the middleware
+    if path == "/later":  # a later non-/v1 route (Parts 08 and 09) is reachable through the middleware
         assert response.status_code == 200 and response.json() == {"status": "ok"}
         return
     assert response.status_code == 404
@@ -328,13 +331,15 @@ def test_a_model_that_would_trim_a_member_withholds_instead() -> None:
 
 def test_the_log_line_holds_the_route_template_never_the_clients_path(caplog: pytest.LogCaptureFixture) -> None:
     c = client(fixture_app())
-    with caplog.at_level(logging.INFO, logger="es.api"):
+    with caplog.at_level(logging.INFO, logger=REQUEST_LOGGER):
         c.get("/v1/x%0AERROR%20ops.alert%20forged")
         c.get("/v1/documents/doc_01900000-0000-7000-8000-000000000000?q=private")
-    lines = [r.getMessage() for r in caplog.records if r.name == "es.api"]
+    lines = [r.getMessage() for r in caplog.records if r.name == REQUEST_LOGGER]
     assert not any("forged" in line or "\n" in line or "private" in line for line in lines)
-    assert lines[0].startswith("GET - 404 -")
-    assert lines[1].startswith("GET /v1/documents/{document_id} 400 EP-02")  # `q` is unknown there: refused
+    first, second = (json.loads(line) for line in lines)
+    assert (first["route"], first["status"], first["endpoint_id"]) == ("-", 404, None)
+    assert (second["route"], second["status"], second["endpoint_id"]) == ("/v1/documents/{document_id}", 400, 2)
+    assert "q" not in second  # `q` is unknown on EP-02 (refused), and only EP-01 and EP-06 log query text
 
 
 def test_a_client_that_disconnects_mid_body_gets_no_answer_and_nothing_runs() -> None:

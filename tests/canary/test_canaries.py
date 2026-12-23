@@ -42,6 +42,7 @@ from es.ops.admin import log as admin_log
 from es.ops.admin import main as admin_main
 from es.shell.csrf import csrf_token
 from es.shell.keys import BODY_LENGTH, checksum
+from es.shell.request_log import QUERY_FIELDS, REQUEST_LOGGER
 from es.shell.sessions import SESSION_COOKIE, session_hash
 from tests.canary.coverage import CASES, coverage_violations, surfaces
 from tests.db.jobs import connect
@@ -250,6 +251,20 @@ POLICY_STATES = {
 }  # fmt: skip
 
 
+def _logs_hold_the_query_in_request_lines_only(records: list[logging.LogRecord], metrics: str) -> None:
+    product = [r for r in records if not r.name.startswith(TEST_CLIENT_LOGGER)]
+    requests = [json.loads(r.getMessage()) for r in product if r.name == REQUEST_LOGGER]
+    logged = " ".join(f"{r.getMessage()} {r.exc_text or ''}" for r in product if r.name != REQUEST_LOGGER)
+    assert {REQUEST_LOGGER, "es.ingest.run"} <= {r.name for r in product}  # the application and the pipeline logged
+    for word in (*_words("BODY", "DENY_BODY", "TEASER_BODY", "DESC", "DENY_TEASER"), QUERY, KEY_WORD, SECRET):
+        assert word not in logged, word
+        assert word not in metrics, word
+        assert word == QUERY or word not in json.dumps(requests), word
+    carrying = [line for line in requests if QUERY in json.dumps(line)]
+    assert {line["endpoint_id"] for line in carrying} == set(QUERY_FIELDS)  # EP-01 and EP-06, as `q` and only there
+    assert all(QUERY in line["q"] and QUERY not in json.dumps({**line, "q": ""}) for line in carrying)
+
+
 @pytest.mark.parametrize("state", POLICY_STATES)
 def test_document_canaries_reach_only_their_allowed_stores(
     db: Database, archive: FixtureServer, client: Any, caplog: pytest.LogCaptureFixture, state: str
@@ -302,15 +317,10 @@ def test_document_canaries_reach_only_their_allowed_stores(
                 shown_blurbs += as_blurb
     assert (shown_blurbs > 0) is shows  # descriptions show only with the switch on and a cap above 0
 
-    # Logs, metrics: no canary of any class.
+    # Logs, metrics: no canary of any class, but the query text in the request line of a search or an Ask, §2.12's one
+    # log store of it (es.shell.request_log; M4c.3a).
     # Every record but the test client's own (Starlette's TestClient logs each URL it sends through `httpx2`).
-    product = [r for r in caplog.records if not r.name.startswith(TEST_CLIENT_LOGGER)]
-    logged = " ".join(f"{r.getMessage()} {r.exc_text or ''}" for r in product)
-    assert {"es.api", "es.ingest.run"} <= {r.name for r in product}  # the application and the pipeline logged
-    metrics = repr(METRICS.snapshot()) + repr(before)
-    for word in (*_words("BODY", "DENY_BODY", "TEASER_BODY", "DESC", "DENY_TEASER"), QUERY, KEY_WORD, SECRET):
-        assert word not in logged, word
-        assert word not in metrics, word
+    _logs_hold_the_query_in_request_lines_only(caplog.records, repr(METRICS.snapshot()) + repr(before))
 
     # FakeVoyage and the tables: each class only where §11.5.2 allows it, and present there.
     for word, cls in _words(*ALLOWED_TABLES).items():

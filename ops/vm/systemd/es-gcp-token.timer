@@ -1,0 +1,12 @@
+# Before es-stack (OnBootSec, and es-stack requires the service), then every 20 minutes (Part 09 §9.1).
+[Unit]
+Description=Renew the es-app@ storage token every 20 minutes
+
+[Timer]
+OnBootSec=0
+OnUnitActiveSec=20min
+AccuracySec=1min
+Unit=es-gcp-token.service
+
+[Install]
+WantedBy=timers.target

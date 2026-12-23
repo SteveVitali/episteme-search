@@ -45,6 +45,7 @@ from es.mcp.render import ai_label, notice_lines, render
 from es.shell.admission import SETTLED, STARTED, AdmissionContext, Step
 from es.shell.auth import AUTH, AuthOutcome
 from es.shell.quota_header import QUOTA_AT_OPEN, episteme_quota
+from es.shell.request_log import UNITS_KEY
 
 if TYPE_CHECKING:
     from es.api.app import ApiState
@@ -123,7 +124,19 @@ class AskProgress:
 
 # What the twin context keeps of the HTTP request's (``es.api.app.ApiMiddleware._context`` sets them; steps 4 to 6 add
 # the key). Nothing a step resolves for one call (the meter, the rate reading, the outcome) crosses.
-CARRIED = ("versions", "clock", "openapi", "raw_path", "services", "metering", "client_ip", "scheme", STARTED)
+# The request line's units holder (UNITS_KEY) is shared, so a tool call's usage reaches the HTTP request's line.
+CARRIED = (
+    "versions",
+    "clock",
+    "openapi",
+    "raw_path",
+    "services",
+    "metering",
+    "client_ip",
+    "scheme",
+    STARTED,
+    UNITS_KEY,
+)
 
 
 def twin_context(outer: AdmissionContext, tool: CatalogTool | EndpointEntry) -> AdmissionContext:

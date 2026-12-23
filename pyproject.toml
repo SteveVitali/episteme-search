@@ -72,10 +72,11 @@ pythonpath = [".", "eval", "ops/infra", "ops/vm/lib", "ops/capper"]
 # The default selection excludes `network` (spec §11.4.3) and `image` (tests that need the built images;
 # the `images` workflow selects them).
 # langsmith (pulled in by voyageai) registers a pytest plugin that warns on import under 3.14; tests do not use it.
-addopts = ["-m", "not network and not image", "--strict-markers", "--strict-config", "-ra", "-p", "no:langsmith_plugin"]
+addopts = ["-m", "not network and not image and not compose", "--strict-markers", "--strict-config", "-ra", "-p", "no:langsmith_plugin"]
 markers = [
     "network: needs the network; only extraction-gate, eval-replay and nightly select it (spec §11.4.3)",
     "image: needs the built app or db image and Docker; the images workflow and `make up` select it",
+    "compose: compose.prod.yaml with its host side on the built images (tests/images/test_prod_compose.py); nightly selects it",
     "mirror_unguarded: the test database is cloned without the one-writer guard (tests/support/mirror_guard.py); say why",
 ]
 xfail_strict = true

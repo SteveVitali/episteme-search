@@ -12,6 +12,7 @@ fixture-only entries shaped as those endpoints (AC10).
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import re
 import time
@@ -56,6 +57,7 @@ from es.shell.metering import (
     rebuild,
     rebuild_today,
 )
+from es.shell.request_log import REQUEST_LOGGER
 from es.worker.kinds import REGISTRY as KINDS
 from es.worker.retention import RetentionReport, make_retention_handler
 from tests.db.search_rows import Doc, outlet
@@ -1025,3 +1027,14 @@ def test_one_clock_reading_chooses_the_day_and_stamps_the_event(world: World, se
     assert counters(world.db, yesterday) == {(a, "search_daily"): 1}  # no second clock reading moved it
     [event] = events(world.db)
     assert event["called_at"] == readings[0] and event["quota"] == "ask_daily"
+
+
+def test_the_request_line_logs_the_units_the_usage_event_recorded(
+    world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    """§9.11's request line (M4c.3a): a metered search's ``units`` are its ``usage_events`` row's."""
+    with caplog.at_level(logging.INFO, logger=REQUEST_LOGGER):
+        assert world.search(first=5).status_code == 200
+    (line,) = [json.loads(r.getMessage()) for r in caplog.records if r.name == REQUEST_LOGGER]
+    ((units,),) = owner(world.db, "SELECT units FROM usage_events")
+    assert line["units"] == units and units > 0

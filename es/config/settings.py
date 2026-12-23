@@ -10,11 +10,14 @@ passwords arrive through the secret-file reader that M1.2a adds to this package.
 - ``ES_CCNEWS_CONTACT_URL`` → ``ccnews_contact_url``: the contact URL in the CC-NEWS reader's user agent (Part 04
   §4.3: "the contact address is configuration and never in the repository"). An ``https`` URL; optional, but the
   real CC-NEWS client refuses to start without it.
+- ``ES_RELEASE`` → ``release``: the release's app image digest, ``sha256:<64 hex>``, which ``/healthz`` reports (Part 09
+  §9.9; ``compose.prod.yaml`` passes ``ES_APP_DIGEST``); optional (the local stack has no digest).
 """
 
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from urllib.parse import urlsplit
@@ -62,13 +65,27 @@ def _contact_url(environ: Mapping[str, str]) -> str | None:
     return value
 
 
+_DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+
+
+def _release(environ: Mapping[str, str]) -> str | None:
+    value = environ.get("ES_RELEASE", "").strip()
+    if value and not _DIGEST.fullmatch(value):
+        raise SettingsError("ES_RELEASE must be an image digest, sha256:<64 hex>")
+    return value or None
+
+
 @dataclass(frozen=True)
 class Settings:
     database_url: str
     mode: str = "production"
     ccnews_contact_url: str | None = None
+    release: str | None = None
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> Settings:
         env = os.environ if environ is None else environ
-        return cls(database_url=_database_url(env), mode=_mode(env), ccnews_contact_url=_contact_url(env))
+        return cls(
+            database_url=_database_url(env), mode=_mode(env), ccnews_contact_url=_contact_url(env),
+            release=_release(env),
+        )  # fmt: skip

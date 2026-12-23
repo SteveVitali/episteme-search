@@ -1,0 +1,8 @@
+#!/usr/bin/python3 -P
+"""es-db-roles: the host entry of es_host.db_roles (Part 09 §9.8). PYTHONPATH=/opt/es/host/lib on the VM."""
+
+import sys
+
+from es_host.db_roles import main
+
+sys.exit(main())

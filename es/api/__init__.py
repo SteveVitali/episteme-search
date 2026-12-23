@@ -18,11 +18,13 @@ def __getattr__(name: str) -> Any:
         raise AttributeError(name)
     from es.api.app import production_app  # noqa: PLC0415 -- built on first access, not on import
     from es.shell.redaction import configure_logging  # noqa: PLC0415
+    from es.shell.request_log import install_request_handler  # noqa: PLC0415
 
     # The api process's logging: warnings from every library, INFO from this service's own loggers (a library's INFO
     # can name request URLs), through the redaction filter (Part 08 §8.4). Every record carries `request_id`; one
-    # built elsewhere without it prints "-".
+    # built elsewhere without it prints "-". The request line goes out alone, as JSON (Part 09 §9.11).
     configure_logging(API_LOG_FORMAT)
+    install_request_handler()
     application = production_app()
     globals()["app"] = application
     return application

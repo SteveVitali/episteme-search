@@ -17,7 +17,7 @@ from typing import Any
 
 from psycopg_pool import AsyncConnectionPool
 
-from es.config.secrets import SecretFiles, SecretMissingError
+from es.config.secrets import SecretFiles, SecretMissingError, database_conninfo
 from es.config.settings import Settings, SettingsError
 from es.config.sources import SourcesConfigError, check_sources, load_sources
 from es.monitors.cursor import load_cursor_key
@@ -52,11 +52,13 @@ def main() -> int:
     try:
         settings = Settings.from_env()
         check_sources(load_sources())  # §11.12: adapter 2 is refused until E-2 and E-5 exist
-        slots = deliveries(SecretFiles.from_settings(settings))
+        files = SecretFiles.from_settings(settings)
+        slots = deliveries(files)
     except (SettingsError, SourcesConfigError, SecretMissingError) as exc:
         print(f"worker: {exc}", file=sys.stderr)
         return 2
-    asyncio.run(_serve(Worker(settings.database_url, deliveries=slots)))
+    # es_worker's password from its es-db file in production (Part 09 §9.8); none locally (the db trusts its network).
+    asyncio.run(_serve(Worker(database_conninfo(settings, files), deliveries=slots)))
     return 0
 
 

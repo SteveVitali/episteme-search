@@ -71,3 +71,32 @@ jobs:
           else
             echo "No nightly network tests yet; their owners add them."
           fi
+
+  # The production Compose test (M4c.3a; REQ-D1-15, REQ-D1-24; §11.5.2's journald and `docker inspect` rows):
+  # compose.prod.yaml on the images built here, its host secret files, the journald driver as on the VM.
+  compose:
+    name: compose
+    needs: minutes
+    if: needs.minutes.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: "0.12.6"
+          enable-cache: true
+          cache-python: true
+      - name: uv sync --locked
+        run: make sync
+      - name: Build app and db
+        run: |
+          docker build --pull --file Dockerfile --tag es-app:ci .
+          docker build --pull --file docker/db/Dockerfile --tag es-db:ci .
+      - name: Production Compose test
+        env:
+          ES_APP_IMAGE: es-app:ci
+          ES_DB_IMAGE: es-db:ci
+        run: uv run --no-sync pytest -m compose tests/images/test_prod_compose.py
