@@ -1,7 +1,8 @@
 """The identities of Part 09 §9.1 and their grants, and Workload Identity Federation for CI (§9.9 "Credentials").
 
 No service-account key exists anywhere (§9.1 "Identities"; REQ-D1-17): the VM's accounts act through the metadata
-server and impersonation, and CI's through federation. `es-capper@` and its role are M4c.2's.
+server and impersonation, and CI's through federation. `es-capper@`, its roles and its one-object grant are in
+`es_infra.capper` (M4c.2).
 """
 
 from __future__ import annotations

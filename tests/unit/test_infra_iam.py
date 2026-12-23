@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from es_infra.capper import CUSTOM_ROLES as CAPPER_ROLES
 from es_infra.iam import CUSTOM_ROLES
 
 from tests.support.infra import Recorded, recorded
@@ -25,9 +26,9 @@ def _bindings(run: Recorded) -> list[tuple[str, str, str, str]]:
     return out
 
 
-def test_the_four_accounts_and_no_capper_yet() -> None:
+def test_the_five_accounts_of_the_identities_table() -> None:
     accounts = {r.inputs["accountId"] for r in recorded().of("gcp:serviceaccount/account:Account")}
-    assert accounts == {"es-vm", "es-app", "es-ci", "es-deployer"}  # es-capper@ is M4c.2's
+    assert accounts == {"es-vm", "es-app", "es-ci", "es-deployer", "es-capper"}  # §9.1; es-capper@ since M4c.2
 
 
 def test_no_service_account_key_exists_anywhere() -> None:
@@ -54,7 +55,7 @@ def test_es_vm_holds_exactly_its_grants() -> None:
     roles = {
         r.inputs["roleId"]: r.inputs["permissions"] for r in recorded().of("gcp:projects/iAMCustomRole:IAMCustomRole")
     }
-    assert roles == CUSTOM_ROLES
+    assert roles == CUSTOM_ROLES | CAPPER_ROLES  # es-capper@'s two: tests/unit/test_infra_capper.py
     assert roles["esVmSnapshotSweep"] == ["compute.snapshots.delete"]
     assert set(roles["esVmSnapshotRead"]) == {"compute.snapshots.list", "compute.snapshots.get",
                                               "compute.disks.list", "compute.disks.get"}  # fmt: skip

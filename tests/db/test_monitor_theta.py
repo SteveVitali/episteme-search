@@ -46,17 +46,17 @@ def test_candidates_are_the_days_semantic_only_documents_nearest_first(conn: Any
 
 
 def test_the_procedure_on_fake_vectors_writes_theta_with_its_audit_row(db: Database, conn: Any) -> None:
-    now = db_now_of(conn)
+    published = db_now_of(conn) - timedelta(hours=1)  # its day, not now's: in 00:00-01:00 UTC they differ
     o = source(conn)
     cosines = [round(0.9 - 0.01 * i, 2) for i in range(12)]
-    publish_now(conn, o, [Doc(f"Quay notes {i}", now - timedelta(hours=1), BODY) for i in range(12)],
+    publish_now(conn, o, [Doc(f"Quay notes {i}", published, BODY) for i in range(12)],
                 [unit(c) for c in cosines])  # fmt: skip
-    candidates = read_candidates(conn, {"q1": ("lantern", unit(1.0)), "q2": ("bell", unit(1.0))}, now.date())
+    candidates = read_candidates(conn, {"q1": ("lantern", unit(1.0)), "q2": ("bell", unit(1.0))}, published.date())
 
     def grade(todo: Mapping[str, Sequence[str]]) -> Mapping[str, Mapping[str, int]]:
         return {q: dict.fromkeys(keys, 2) for q, keys in todo.items()}
 
-    report = procedure(candidates, grade, seed=3, day=now.date(), space_id=1)
+    report = procedure(candidates, grade, seed=3, day=published.date(), space_id=1)
     assert report.theta == pytest.approx(0.86, abs=0.001) and report.label == LABEL
     assert report.theta is not None
     space = write_theta(conn, report.theta, "a" * 64, "operator")
