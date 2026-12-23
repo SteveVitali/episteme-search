@@ -36,7 +36,7 @@ jobs:
   images:
     name: images
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20  # temporary (operator, GATE DECISIONS 2026-12-23T03:37:08Z): M4c.2a restores 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

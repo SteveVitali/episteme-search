@@ -2069,3 +2069,4 @@ Each is also recorded in the named contract, which stops and asks rather than gu
     - D-M4c.2a-2's wording, events and owner;
     - a Load list that greps the server-state files;
     - the reason inner sessions load xdist, the I-1 gloss, `ops/capper`, the ADR index and the "started again" clause.
+- 2026-12-23 — amendment to M4c.2a (59a), operator decision GATE DECISIONS 2026-12-23T03:37:08Z ("Temporary 20-min limit in #62 (Recommended)"): M4c.2's PR #62 raises the `images` job's `timeout-minutes` from 15 to 20 as a temporary unblock, because the serial DB step timed out at 15 in 3 of 4 runs and M4c.2a can only land after M4c.2. M4c.2a's constraint "`timeout-minutes: 15` unchanged on both jobs" reads instead: `test` stays 15; `images` is restored from 20 to 15 by M4c.2a, and its acceptance checks `images.yml` at 15. No test changes.
