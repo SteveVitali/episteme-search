@@ -73,7 +73,8 @@ jobs:
           fi
 
   # The production Compose test (M4c.3a; REQ-D1-15, REQ-D1-24; §11.5.2's journald and `docker inspect` rows):
-  # compose.prod.yaml on the images built here, its host secret files, the journald driver as on the VM.
+  # compose.prod.yaml on the images built here, its host secret files, the journald driver as on the VM. Then the
+  # restore drill of both paths, timed, as RB-5 runs es-drill (M4c.5b; REQ-D1-22, REQ-D1-23).
   compose:
     name: compose
     needs: minutes
@@ -95,11 +96,11 @@ jobs:
         run: |
           docker build --pull --file Dockerfile --tag es-app:ci .
           docker build --pull --file docker/db/Dockerfile --tag es-db:ci .
-      - name: Production Compose test
+      - name: Production Compose test and the restore drill
         env:
           ES_APP_IMAGE: es-app:ci
           ES_DB_IMAGE: es-db:ci
-        run: uv run --no-sync pytest -m compose tests/images/test_prod_compose.py
+        run: uv run --no-sync pytest -m compose tests/images/test_prod_compose.py tests/images/test_drill_compose.py
 
   # The es-deploy Compose test (M4c.4b; REQ-D1-19; Part 09 §9.9): deploy.yml's steps 2 to 4 drive es-deploy's eight
   # against compose.prod.yaml on images derived from the ones built here, under load, through the proxy on

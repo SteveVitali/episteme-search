@@ -1,0 +1,10 @@
+#!/usr/bin/python3 -P
+"""es-userstate-dump: the hourly user-state copy of es_host.userstate (Part 03 §3.11.3; Part 09 §9.10), run as root by
+es-userstate-dump.timer and by es-deploy's step-4 hook before pending migrations. Exit 0 only when the copy exists."""
+
+import sys
+
+sys.path.insert(0, "/opt/es/host/lib")  # es-deploy runs it as root; the host library is fixed, never the caller's
+from es_host.userstate import main
+
+sys.exit(main())

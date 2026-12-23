@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
@@ -35,6 +36,8 @@ log = logging.getLogger("es.ops.health")
 
 HEALTH_PATH = "/healthz"
 DB_TIMEOUT_S = 2.0  # the whole read, pool wait included: an answer well within the uptime check's 10 s
+GATE_CACHE_S = 1.0  # §3.11.2 "Serving": every route reads the gate through this, at most once a second
+GATE_STALE_S = 10.0  # a database that does not answer keeps the last answer this long, then counts as closed
 
 _READ = """
 SELECT (SELECT value FROM instance_state WHERE key = 'serving_gate'),
@@ -66,6 +69,30 @@ class HealthCheck:
         self._connect = connect
         self.release = release
         self.ready = False
+        self._gate: tuple[float, bool] = (float("-inf"), False)  # the last answer the database gave, and when
+        self._gate_read = asyncio.Lock()
+
+    async def gate_open(self) -> bool:
+        """§3.11.2 "Serving": the api answers 503 on every route unless ``serving_gate`` is open.
+
+        Every answer the database gives, ``/healthz``'s included, is kept for ``GATE_CACHE_S``; past that, one read
+        refreshes it while the requests behind it wait for its answer (a slow database is read once, not once per
+        request). A read the database does not answer keeps the last answer for up to ``GATE_STALE_S``, then counts as
+        closed; a process that has had no answer is closed. (A restore stops the stack and ``es-restore`` writes the
+        gate closed, so no restored database is served on a kept answer.)"""
+        if (cached := self._kept(GATE_CACHE_S)) is not None:
+            return cached
+        async with self._gate_read:
+            if (cached := self._kept(GATE_CACHE_S)) is not None:
+                return cached
+            state = (await self.read()).state
+            if state == "database unreachable":
+                return bool(self._kept(GATE_STALE_S))
+            return state == "ok"
+
+    def _kept(self, seconds: float) -> bool | None:
+        at, value = self._gate
+        return value if time.monotonic() - at < seconds else None
 
     async def read(self) -> Reading:
         if self._connect is None or not self.ready:
@@ -77,11 +104,11 @@ class HealthCheck:
             log.warning("healthz: database unreachable (%s)", type(exc).__name__)
             return Reading("database unreachable")
         gate, heartbeat, lag = row
+        is_open = isinstance(gate, dict) and gate.get("state") == "open"
+        self._gate = (time.monotonic(), is_open)  # the database answered: the gate's reading for every route
         if gate is None:
             return Reading("starting", heartbeat, lag)
-        if not isinstance(gate, dict) or gate.get("state") != "open":
-            return Reading("gate closed", heartbeat, lag)
-        return Reading("ok", heartbeat, lag)
+        return Reading("ok" if is_open else "gate closed", heartbeat, lag)
 
     def body(self, reading: Reading, client_ip: str | None) -> dict[str, Any]:
         """The 200 body of §9.9's table, in its order."""

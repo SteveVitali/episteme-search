@@ -88,7 +88,7 @@ jobs:
       - name: Migrate the built db (app image, python -m es.ops.migrate_and_gate)
         run: |
           docker run --rm --network host --env ES_DATABASE_URL=postgresql://es_owner@127.0.0.1:5432/es \
-            es-app:ci python -m es.ops.migrate_and_gate
+            --env ES_SAFETY_DIR=/tmp/es-bucket es-app:ci python -m es.ops.migrate_and_gate  # an empty bucket (§3.11.2)
 
       # The app image content test (REQ-E1-02), the db startup test (REQ-C1-02), the image check (REQ-C2-01),
       # the migrated-database check and the extract container's Compose test (REQ-C3-09).

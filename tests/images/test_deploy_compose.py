@@ -9,9 +9,13 @@ the images built from this tree, the proxy on ``tls internal`` at a loopback por
   to its local tag (an override file per release) and "pulls" only an id it built;
 - ``gcloud`` (SSH through IAP, snapshots, tags) and ``git ls-tree``: a recording fake, so the pre-deploy snapshot is
   *requested* only when a release adds migrations, and the ``applied-*`` tags are the fake registry's;
-- the gate: ``migrate`` does not write ``serving_gate`` until M4c.5b, so the test opens it after the first migration;
-- the step-4 user-state copy: a recording stub until M4c.5b supplies the copy (its ticket adds the test that the real
-  copy precedes ``migrate``);
+- the backup bucket: a directory (the store port's, §3.11.1), which ``migrate``'s gate reads and ``api`` writes; the
+  step-4 user-state copy is ``es-userstate-dump``'s own function (``es_host.userstate.main``), its ``pg_dump`` run
+  in the release's ``db`` container and its objects written to that directory, so a release that adds a migration
+  holds a copy there before its ``migrate`` runs (M4c.5b; D-M4c.4b-3). ``migrate``'s gate opens ``serving_gate``,
+  which step 5 waits on;
+- the worker: production mode on a network with ``db`` and no way out, so it reaches no vendor (a drill starts no
+  worker, so drill mode no longer stands in for that);
 - ``nft -c`` needs root and the VM's kernel: recorded here (the ``images`` job checks every ``.nft`` file);
 - ``install.sh --files-only`` into a scratch root is "the installed host files" that step 8 compares.
 
@@ -49,7 +53,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from es_host import db_roles, gcp_token
+from es_host import db_roles, gcp_token, userstate
 from es_host import deploy as es_deploy
 from es_host.deploy import HostError, SystemHost
 from es_host.probe import Probe, SystemNet
@@ -73,7 +77,6 @@ SITE = REPO_ROOT / "tests/images/deploy_site"
 MIGRATIONS = sorted(p.name for p in (REPO_ROOT / "es/db/migrations").glob("*.sql"))
 FAILING_MIGRATION = f"{len(MIGRATIONS) + 1:04d}_deploy_test_fails.sql"
 HEALTH_WAIT_S = 60  # es-deploy's 180 s is for the VM; a release that never answers fails sooner here
-GATE = json.dumps({"state": "open", "reason": "the es-deploy Compose test", "at": "2026-12-23T00:00:00Z"})
 REFUSING_ENTRYPOINT = 'ENTRYPOINT ["/bin/sh", "-c", "case \\"$*\\" in *es.api*) exit 3;; esac; exec \\"$@\\"", "sh"]'
 
 
@@ -129,7 +132,6 @@ class World:
     registry_tags: dict[str, dict[str, str]] = field(default_factory=dict)  # repository -> tag -> digest
     nft: list[str] = field(default_factory=list)
     at_api_restart: Callable[[], None] | None = None
-    gate_open: bool = False
     commit: str = ""
     context: ssl.SSLContext | None = None
 
@@ -138,6 +140,13 @@ class World:
         return {"releases": self.root / "opt/es/releases", "current": self.root / "opt/es/current",
                 "state_dir": self.root / "var/lib/es/deploy", "proxy_dir": self.root / "var/lib/es/proxy",
                 "health_wait_s": HEALTH_WAIT_S}  # fmt: skip
+
+    @property
+    def bucket(self) -> Path:
+        return self.run_dir / "bucket"
+
+    def manifests(self) -> list[str]:
+        return userstate.DirectoryStore(self.bucket).list(userstate.MANIFESTS)
 
     def applied(self) -> list[str]:
         path = self.paths["state_dir"] / "applied.json"
@@ -159,6 +168,12 @@ class ComposeHost(SystemHost):
         super().__init__()
         self.world = world
         self.root = world.root
+
+    def _run(self, argv: Any, *, timeout: float = 600, stdin: bytes | None = None,
+             env: dict[str, str] | None = None) -> subprocess.CompletedProcess[bytes]:  # fmt: skip
+        if env is None and list(argv[1:2]) == ["compose"]:  # the VM's mode (es-stack); the test process's is test
+            env = {**os.environ, "ES_MODE": "production"}
+        return super()._run(argv, timeout=timeout, stdin=stdin, env=env)
 
     def registry(self) -> str:
         return REGISTRY
@@ -194,14 +209,24 @@ services:
   db:
     image: {db}
     volumes: !override ["pgdata:/var/lib/postgresql"]
+    networks: [data, quiet]
     logging: {json.dumps(driver)}
-  migrate: {{image: {app}, logging: {json.dumps(driver)}}}
+  migrate:
+    image: {app}
+    environment: {{ES_SAFETY_DIR: /run/es-backup}}
+    volumes: ["{self.world.bucket}:/run/es-backup"]
+    logging: {json.dumps(driver)}
   api:
     image: {app}
-    environment: {{ES_TEST_SLEEP_ROUTE: "1", PYTHONPATH: "/test:/app"}}
-    volumes: ["{SITE}:/test:ro"]
+    environment: {{ES_TEST_SLEEP_ROUTE: "1", PYTHONPATH: "/test:/app", ES_SAFETY_DIR: /run/es-backup}}
+    volumes: ["{SITE}:/test:ro", "{self.world.bucket}:/run/es-backup"]
     logging: {json.dumps(driver)}
-  worker: {{image: {app}, environment: {{ES_MODE: drill}}, logging: {json.dumps(driver)}}}
+  worker:
+    image: {app}
+    environment: {{ES_SAFETY_DIR: /run/es-backup}}
+    volumes: ["{self.world.bucket}:/run/es-backup"]
+    networks: !override [quiet]
+    logging: {json.dumps(driver)}
   extract: {{image: {app}, logging: {json.dumps(driver)}}}
   proxy:
     environment: {{ES_TLS_ISSUER: internal}}
@@ -211,6 +236,8 @@ services:
 volumes:
   pgdata: {{}}
   caddydata: {{}}
+networks:
+  quiet: {{internal: true}}
 """
         path = self.world.run_dir / f"override-{release_dir.name}.yaml"
         path.write_text(override, encoding="utf-8")
@@ -223,20 +250,17 @@ volumes:
         if args[:4] == ("up", "--detach", "--no-deps", "api") and self.world.at_api_restart is not None:
             self.world.at_api_restart()
         self.world.calls.append(args)
-        out = super().compose(release_dir, *args, timeout=timeout)
-        if args == ("run", "--rm", "--no-deps", "migrate") and not self.world.gate_open:
-            self.world.psql(  # M4c.5b's restore gate writes this; until then the test opens it once
-                f"INSERT INTO instance_state (key, value) VALUES ('serving_gate', '{GATE}') "  # noqa: S608 -- a constant
-                "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;"
-            )
-            self.world.gate_open = True
-        return out
+        return super().compose(release_dir, *args, timeout=timeout)
 
     def roles(self, *roles: str) -> None:
         self.world.psql(db_roles.alter_statements(roles, self.world.run_dir))
 
     def userstate_copy(self) -> None:
-        self.world.calls.append(("userstate-copy",))  # M4c.5b's copy; a stub until then
+        """``es-userstate-dump``: the release's db container, the bucket's directory (see the module docstring)."""
+        self.world.calls.append(("userstate-copy",))
+        pg = userstate.Postgres(("docker", "exec", "-i", f"{PROJECT}-db-1"), "es")
+        if userstate.main(pg, userstate.DirectoryStore(self.world.bucket)):
+            raise HostError("es-userstate-dump: exit 1")
 
     def log(self, event: dict[str, Any]) -> None:
         self.world.events.append(event)
@@ -385,6 +409,8 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
     subprocess.run(["/bin/bash", str(REPO_ROOT / "ops/vm/install.sh"), "--root", str(root), "--files-only",
                     str(REPO_ROOT)], check=True, capture_output=True)  # fmt: skip
     world = World(run_dir, root, _free_port())
+    world.bucket.mkdir()
+    world.bucket.chmod(0o777)  # the app's uid writes it
     caddyfile = (REPO_ROOT / "ops/Caddyfile").read_bytes()
     db_1, db_2 = _derive(db, "es-deploy-test-db:1"), _derive(db, "es-deploy-test-db:2")
     db_3 = _derive(db, "es-deploy-test-db:3")  # F5's: a release that fails after recreating the db
@@ -554,6 +580,11 @@ def test_a_release_failing_at_a_step_stops_there_and_the_old_release_still_serve
         assert world.snapshots[-1] == f"predeploy-{rel.sha}"
         copy = len(world.calls) - 1 - world.calls[::-1].index(("userstate-copy",))
         assert world.calls[copy + 1] == ("run", "--rm", "--no-deps", "migrate")
+        (newest,) = world.manifests()[-1:]  # in the bucket, made by the copy before migrate ran
+        manifest = json.loads((world.bucket / newest).read_bytes())
+        assert manifest["migration"] == len(MIGRATIONS) and set(manifest["objects"]) <= {
+            n.relative_to(world.bucket).as_posix() for n in world.bucket.rglob("*.dump")
+        }
     else:
         assert world.snapshots[-1] != f"predeploy-{rel.sha}"
 

@@ -46,6 +46,7 @@ services:
     command: ["python", "-m", "es.ops.migrate_and_gate"]
     environment:
       ES_DATABASE_URL: postgresql://es_owner@db:5432/es
+      ES_MODE: ${ES_MODE:-production}  # drill on the drill VM (es-stack; Part 09 §9.10)
       ES_BACKUP_BUCKET: ${ES_BACKUP_BUCKET:?the backup bucket, <project>-es-backup}  # safety records (Part 03 §3.11.1)
     secrets:
       - {source: migrate.es-db, target: es-db}
@@ -63,6 +64,7 @@ services:
     stop_grace_period: 12s  # uvicorn's 10 s of grace, then 2 s in which cut streams settle (spec §9.5)
     environment:
       ES_DATABASE_URL: postgresql://es_api@db:5432/es
+      ES_MODE: ${ES_MODE:-production}
       ES_RELEASE: ${ES_APP_DIGEST:?}  # what /healthz reports as `release` (Part 09 §9.9; es-deploy waits on it)
       ES_BACKUP_BUCKET: ${ES_BACKUP_BUCKET:?}
     secrets:
@@ -92,6 +94,7 @@ services:
     command: ["python", "-m", "es.worker"]
     environment:
       ES_DATABASE_URL: postgresql://es_worker@db:5432/es
+      ES_MODE: ${ES_MODE:-production}
       ES_CCNEWS_CONTACT_URL: ${ES_CCNEWS_CONTACT_URL:-}  # configuration, never in the repository (Part 04 §4.3)
       ES_BACKUP_BUCKET: ${ES_BACKUP_BUCKET:?}
     secrets:

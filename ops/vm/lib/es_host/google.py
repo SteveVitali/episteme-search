@@ -1,8 +1,9 @@
 """Google APIs from the VM as es-vm@, standard library only: the metadata server's token, Secret Manager's ``latest``
-versions (Part 09 §9.8 "Delivery") and IAM Credentials' ``generateAccessToken`` for es-app@ (§9.1 "Storage from
-containers").
+versions (Part 09 §9.8 "Delivery"), IAM Credentials' ``generateAccessToken`` for es-app@ (§9.1 "Storage from
+containers") and Cloud Storage's objects for the user-state copies (§9.10; es-vm@ creates, lists and reads, never
+deletes or overwrites: §9.1).
 
-Three hosts besides the metadata server (I-16), each pinned below. No key is read or written; a token lives in memory
+Four hosts besides the metadata server (I-16), each pinned below. No key is read or written; a token lives in memory
 for one run. Errors name the API and the HTTP status, never a payload.
 """
 
@@ -15,12 +16,13 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable, Sequence
 
-__all__ = ["IAMCREDENTIALS", "METADATA", "SECRETMANAGER", "GoogleError", "Session"]
+__all__ = ["IAMCREDENTIALS", "METADATA", "SECRETMANAGER", "STORAGE", "GoogleError", "Session"]
 
 METADATA = "http://metadata.google.internal/computeMetadata/v1"
 SECRETMANAGER = "https://secretmanager.googleapis.com/v1"
 IAMCREDENTIALS = "https://iamcredentials.googleapis.com/v1"
-_HOSTS = (METADATA + "/", SECRETMANAGER + "/", IAMCREDENTIALS + "/")
+STORAGE = "https://storage.googleapis.com"
+_HOSTS = (METADATA + "/", SECRETMANAGER + "/", IAMCREDENTIALS + "/", STORAGE + "/")
 
 # (method, url, headers, body) -> (status, body)
 type Fetch = Callable[[str, str, dict[str, str], bytes | None], tuple[int, bytes]]
@@ -88,3 +90,35 @@ class Session:
         if status != 200:
             raise GoogleError(f"iamcredentials generateAccessToken: HTTP {status}")
         return str(json.loads(reply)["accessToken"])
+
+    def list_objects(self, bucket: str, prefix: str) -> list[str]:
+        """Object names under ``prefix``, every page, sorted."""
+        names: list[str] = []
+        page = ""
+        while True:
+            query = {"prefix": prefix, "fields": "items(name),nextPageToken"} | ({"pageToken": page} if page else {})
+            url = f"{STORAGE}/storage/v1/b/{urllib.parse.quote(bucket, safe='')}/o?{urllib.parse.urlencode(query)}"
+            status, body = self._fetch("GET", url, self._auth, None)
+            if status != 200:
+                raise GoogleError(f"storage list: HTTP {status}")
+            answer = json.loads(body)
+            names += [str(item["name"]) for item in answer.get("items", [])]
+            page = str(answer.get("nextPageToken", ""))
+            if not page:
+                return sorted(names)
+
+    def get_object(self, bucket: str, name: str) -> bytes:
+        url = f"{STORAGE}/storage/v1/b/{urllib.parse.quote(bucket, safe='')}/o/{urllib.parse.quote(name, safe='')}"
+        status, body = self._fetch("GET", url + "?alt=media", self._auth, None)
+        if status != 200:
+            raise GoogleError(f"storage get: HTTP {status}")
+        return body
+
+    def put_object(self, bucket: str, name: str, body: bytes) -> None:
+        """Create ``name``; never overwrite one (``ifGenerationMatch=0``: 412 when it exists)."""
+        query = urllib.parse.urlencode({"uploadType": "media", "name": name, "ifGenerationMatch": "0"})
+        url = f"{STORAGE}/upload/storage/v1/b/{urllib.parse.quote(bucket, safe='')}/o?{query}"
+        headers = {**self._auth, "Content-Type": "application/octet-stream"}
+        status, _ = self._fetch("POST", url, headers, body)
+        if status != 200:
+            raise GoogleError(f"storage put: HTTP {status}")

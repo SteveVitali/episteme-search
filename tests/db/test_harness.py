@@ -132,7 +132,7 @@ def test_the_template_name_follows_every_migration_checksum(tmp_path: Path) -> N
 
 
 def test_the_template_name_follows_the_code_that_prepares_it(tmp_path: Path) -> None:
-    assert {p.name for p in BUILD_CODE} == {"migrate.py", "policy.py", "migrate_and_gate.py"}
+    assert {p.name for p in BUILD_CODE} == {"migrate.py", "policy.py", "migrate_and_gate.py", "restore_gate.py"}
     edited = tmp_path / BUILD_CODE[-1].name
     edited.write_bytes(BUILD_CODE[-1].read_bytes() + b"\n# a changed step table\n")
     assert template_name(build_code=(*BUILD_CODE[:-1], edited)) != template_name()

@@ -58,6 +58,15 @@ SERVICES = ("db", "migrate", "api", "worker", "extract")
 APP_KEYS = ("cookie_key", "ip_key", "identity_key", "webhook_master", "cursor_key", "probe_key", "probe_api_key")
 READY = "import socket; socket.create_connection(('127.0.0.1', 8000), timeout=2).close()"
 ROLE_PASSWORDS = {role: f"{role}-{CANARY}" for role in ("es_owner", "es_api", "es_worker")}
+# The worker in production mode, on a network with db and no way out: it reaches no vendor (a drill starts no worker,
+# Part 09 §9.10, so drill mode cannot stand in for that any more).
+WORKER_NETWORK = """\
+services:
+  db: {networks: [data, quiet]}
+  worker: {networks: !override [quiet]}
+networks:
+  quiet: {internal: true}
+"""
 
 
 def _required(name: str) -> str:
@@ -87,18 +96,30 @@ class Stack:
     def __init__(self, run_dir: Path, app: str, db: str) -> None:
         digest = _digest
         self.run_dir = run_dir
-        self.env = {**os.environ, "ES_REGISTRY": "local.invalid/es", "ES_APP_DIGEST": digest(app),
-                    "ES_DB_DIGEST": digest(db), "ES_RUN_DIR": str(run_dir),
-                    "ES_BACKUP_BUCKET": "local-es-backup"}  # fmt: skip
+        self.env = {
+            **os.environ,
+            "ES_REGISTRY": "local.invalid/es",
+            "ES_APP_DIGEST": digest(app),
+            "ES_DB_DIGEST": digest(db),
+            "ES_RUN_DIR": str(run_dir),
+            "ES_BACKUP_BUCKET": "local-es-backup",
+            "ES_MODE": "production",
+        }  # fmt: skip -- the VM's (es-stack); the test process's own is test
         driver = {"driver": os.environ.get("ES_COMPOSE_LOG_DRIVER", "journald")}
+        bucket = run_dir / "bucket"  # the backup bucket's stand-in (the store port's directory, §3.11.1)
+        bucket.mkdir(mode=0o777)
+        bucket.chmod(0o777)  # the app's uid writes it
+        store = {"environment": {"ES_SAFETY_DIR": "/run/es-backup"}, "volumes": [f"{bucket}:/run/es-backup"]}
         override = {"services": {
             "db": {"image": db, "ports": ["127.0.0.1::5432"], "logging": driver,
                    "volumes": ["pgdata:/var/lib/postgresql"]},  # not the VM's /srv/pgdata
-            **{s: {"image": app, "logging": driver} for s in ("migrate", "api", "extract")},
-            "worker": {"image": app, "logging": driver, "environment": {"ES_MODE": "drill"}},  # no outbound client
+            **{s: {"image": app, "logging": driver, **store} for s in ("migrate", "api")},
+            "extract": {"image": app, "logging": driver},
+            "worker": {"image": app, "logging": driver, **store},
             "proxy": {"profiles": ["edge"]},
         }, "volumes": {"pgdata": {}}}  # fmt: skip
         (run_dir / "override.yaml").write_text(yaml.safe_dump(override))
+        (run_dir / "override-worker.yaml").write_text(WORKER_NETWORK)
 
     def compose(self, *args: str, check: bool = True, stdin: bytes | None = None) -> subprocess.CompletedProcess[bytes]:
         command = [
@@ -112,6 +133,8 @@ class Stack:
             str(REPO_ROOT / "compose.prod.yaml"),
             "--file",
             str(self.run_dir / "override.yaml"),
+            "--file",
+            str(self.run_dir / "override-worker.yaml"),
             *args,
         ]
         done = subprocess.run(command, env=self.env, capture_output=True, input=stdin, check=False, timeout=600)
@@ -218,12 +241,7 @@ def test_each_role_logs_in_with_its_own_password_only(stack: Stack) -> None:
 
 def test_the_api_serves_health_sign_in_and_one_request_line_per_search(stack: Stack) -> None:
     """REQ-D1-24, REQ-D1-26; D-M4b.1-1 (``/auth/github/start`` answers 303); REQ-C6-15's journald case."""
-    status, _, body = stack.http("/healthz")
-    assert status == 503 and json.loads(body)["detail"] == "starting"  # the gate is M4c.5b's to write
-    with psycopg.connect(stack.dsn("es_owner", ROLE_PASSWORDS["es_owner"]), autocommit=True) as conn:
-        gate = json.dumps({"state": "open", "reason": "", "at": "2026-12-23T00:00:00Z"})
-        conn.execute("INSERT INTO instance_state (key, value) VALUES ('serving_gate', %s)", [gate])
-    status, _, body = stack.http("/healthz")  # the real statement as es_api, the production `ready`, the digest
+    status, _, body = stack.http("/healthz")  # migrate's gate opened it; the real statement as es_api, the digest
     assert status == 200 and json.loads(body)["release"] == stack.env["ES_APP_DIGEST"], body
     status, headers, _ = stack.http("/auth/github/start")
     assert status == 303 and headers["location"].startswith("https://github.com/login/oauth/authorize?")

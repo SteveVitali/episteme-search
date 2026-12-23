@@ -25,6 +25,7 @@ from urllib.parse import urlsplit
 
 import anyio
 import pytest
+from es_host import userstate
 
 from es.api.app import create_app
 from es.api.openapi import document_violations
@@ -94,6 +95,7 @@ from tests.support.idempotency import MONITORS, Scripted, idem_app, make_effects
 from tests.support.mcp import envelope, mcp_http, mcp_session, probe
 from tests.support.monitors import FIXTURE_HOOK, PUBLIC_ADDRESS, TEST_CURSOR_KEY, monitor_world, public_guard
 from tests.support.pipeline import as_worker, record_opt_out, run
+from tests.support.restore import bucket, postgres
 from tests.support.search import DsnConnections, search_services
 from tests.support.shell import db_now, http_client, make_keys, owner, pg_app
 from tests.support.sse import parsed
@@ -657,6 +659,26 @@ def test_safety_records_carry_no_canary(
 async def _mirror(dsn: str) -> int:
     async with await connect(dsn) as conn:
         return await mirror_pending(conn)
+
+
+def test_the_user_state_copy_carries_no_body_canary_and_no_key(
+    db: Database, archive: FixtureServer, client: Any, safety_store: DirectoryStore
+) -> None:
+    """``userstate/`` (Part 03 §3.11.3; I-1; M4c.5b): over the canary corpus, a monitor on a ``QUERY`` canary (which
+    may reach ``userstate/``) and a live key, the copy holds no body class and no key, read as ``pg_restore``'s
+    script of the dump (the dump itself is compressed)."""
+    serve_canary_file(archive)
+    run(ingest_canary_file(db.dsn, client, FakeVoyage()))
+    account, (live,) = make_keys(db, 9_400_002)
+    with db.connect() as c:
+        plant_monitor(c, account, QUERY)
+    manifest = userstate.dump(postgres(db), bucket(safety_store))
+    assert manifest is not None
+    data = bucket(safety_store).get(manifest["objects"][0])
+    text = postgres(db).run("pg_restore", "-f", "-", "--data-only", stdin=data).decode()
+    assert QUERY in text  # the case is live: monitors.q is in the copy
+    for word in (*_words("BODY", "DENY_BODY", "TEASER_BODY"), live):
+        assert word not in text, word
 
 
 def test_the_extract_service_and_its_child_log_no_canary(

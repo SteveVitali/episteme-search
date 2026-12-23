@@ -7,6 +7,8 @@
 # start, which is harmless (it is idempotent). `stop` stops the containers, so Docker does not restart them at the next boot before
 # es-secrets has written /run/es/secrets (tmpfs: empty after a reboot). The operator's host configuration that is not
 # a secret and not part of a release (ES_CCNEWS_CONTACT_URL, Part 04 §4.3) is /etc/es/host.env, when it exists.
+# On the drill VM (/etc/es/drill; Part 09 §9.10) the stack runs with ES_MODE=drill and `start` brings up db only:
+# es-drill (es_host.drill; RB-5) runs migrate, es-restore and api itself, and worker and proxy never start.
 set -euo pipefail
 
 release=${ES_RELEASE_DIR:-/opt/es/current}
@@ -17,11 +19,17 @@ compose() {
 }
 
 roles() { PYTHONPATH=/opt/es/host/lib /usr/bin/python3 -P /opt/es/host/bin/es-db-roles "$@"; }
+drill=0
+if [[ -e ${ES_DRILL_MARKER:-/etc/es/drill} ]]; then drill=1; export ES_MODE=drill; fi
 
 case "${1:-}" in
   start)
     compose up --detach --wait db
     roles es_owner
+    if [[ $drill -eq 1 ]]; then
+      echo "es-stack: drill VM: db only; es-drill runs the rest (Part 09 §9.10)"
+      exit 0
+    fi
     compose run --rm migrate
     roles es_api es_worker
     compose up --detach --remove-orphans

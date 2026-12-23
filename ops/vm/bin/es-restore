@@ -1,0 +1,10 @@
+#!/usr/bin/python3 -P
+"""es-restore: load a user-state copy (es_host.userstate; Part 03 §3.11.3; RB-4, RB-5). Run as root with only `db`
+started, after `migrate --migrate-only`; then `migrate`, whose gate finishes the restore."""
+
+import sys
+
+sys.path.insert(0, "/opt/es/host/lib")
+from es_host.userstate import main_restore
+
+sys.exit(main_restore())

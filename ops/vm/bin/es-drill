@@ -1,0 +1,9 @@
+#!/usr/bin/python3 -P
+"""es-drill: the restore drill's timed steps (es_host.drill; Part 09 §9.10, RB-5). Root, on the drill VM only."""
+
+import sys
+
+sys.path.insert(0, "/opt/es/host/lib")
+from es_host.drill import main
+
+sys.exit(main())

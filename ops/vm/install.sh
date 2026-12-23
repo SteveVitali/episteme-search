@@ -13,7 +13,8 @@
 #              `deployerLogin` output, which the operator writes to /etc/es/deployer) may run /opt/es/host/bin/es-deploy
 #              as root and nothing else (Part 09 §9.9 step 3; es-deploy matches its three arguments itself).
 #   units      enabled: es-secrets, es-gcp-token.timer, es-edge, es-edge.timer, es-stack, es-snapshot-sweep.timer,
-#              es-reboot-window.timer, es-ops-check.timer;
+#              es-reboot-window.timer, es-ops-check.timer, es-userstate-dump.timer (the last two, and the
+#              proxy and worker, never on the drill VM: /etc/es/drill, Part 09 §9.10);
 #              the edge and the timers started now (the stack starts once es-deploy has applied a release).
 #
 # --files-only installs the files under --root (default /) and touches no package, disk or unit: what RB-10 repeats
@@ -40,8 +41,8 @@ done
 src=$1
 DOCKER_PACKAGES=(docker-ce docker-ce-cli containerd.io docker-compose-plugin docker-buildx-plugin)
 UNITS=(es-secrets.service es-gcp-token.timer es-edge.service es-edge.timer es-stack.service es-snapshot-sweep.timer
-  es-reboot-window.timer es-ops-check.timer)
-TIMERS=(es-gcp-token.timer es-edge.timer es-snapshot-sweep.timer es-reboot-window.timer es-ops-check.timer)
+  es-reboot-window.timer es-ops-check.timer es-userstate-dump.timer)
+TIMERS=(es-gcp-token.timer es-edge.timer es-snapshot-sweep.timer es-reboot-window.timer es-ops-check.timer es-userstate-dump.timer)
 DATA_DEVICE=/dev/disk/by-id/google-es-data
 DOCKER_KEY_FPR=9DC858229FC7DD38854AE2D88D81803C0EBFCD88  # Docker's Debian repository signing key
 POSTGRES_UID=999  # the db image's postgres user: it owns the data directory's mount point

@@ -14,7 +14,14 @@ from typing import Any
 import httpx
 import pytest
 
-from es.shell.safety import DirectoryStore, SafetyStoreError, object_name, record_body, store_from_env
+from es.shell.safety import (
+    DirectoryStore,
+    ReadOnlyStore,
+    SafetyStoreError,
+    object_name,
+    record_body,
+    store_from_env,
+)
 from es.vendors.google import GOOGLE, STORAGE_HOST, TOKEN_PATH, GoogleStore
 from es.vendors.pinned import HostNotPinnedError
 
@@ -59,11 +66,16 @@ def test_the_directory_store_creates_never_overwrites_and_lists_and_reads(tmp_pa
 
 def test_the_process_store_comes_from_the_environment(tmp_path: Path) -> None:
     assert isinstance(store_from_env({"ES_SAFETY_DIR": str(tmp_path)}), DirectoryStore)
-    for env in ({}, {"ES_MODE": "test", "ES_BACKUP_BUCKET": "p-es-backup"},
-                {"ES_MODE": "drill", "ES_BACKUP_BUCKET": "p-es-backup"}):  # fmt: skip
+    for env in ({}, {"ES_MODE": "test", "ES_BACKUP_BUCKET": "p-es-backup"}):
         store = store_from_env(env)
         with pytest.raises(SafetyStoreError, match="no safety store"):  # a restriction fails; none goes unrecorded
             run(store.put(object_name(1, BODY), BODY))
+    drill = store_from_env(
+        {"ES_MODE": "drill", "ES_BACKUP_BUCKET": "p-es-backup"}
+    )  # M4c.5b: the gate reads, never writes
+    assert isinstance(drill, ReadOnlyStore)
+    with pytest.raises(SafetyStoreError, match="no Cloud Storage write in ES_MODE=drill"):
+        run(drill.put(object_name(1, BODY), BODY))
     assert isinstance(store_from_env({"ES_MODE": "production", "ES_BACKUP_BUCKET": "p-es-backup"}), GoogleStore)
 
 

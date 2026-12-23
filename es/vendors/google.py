@@ -2,11 +2,12 @@
 containers"; Part 03 §3.11.1; REQ-C1-17, REQ-B2-27, REQ-D1-09; I-8, I-16; M4c.5a, ADR-078).
 
 ``GoogleStore`` is ``es.shell.safety.SafetyStore`` over the Cloud Storage JSON API, on the vendor-client pattern
-(``es.vendors.client``): the real-client rule first (no client in ``test`` or ``drill``, nor without its file), and an
-HTTP client pinned to ``storage.googleapis.com`` (§9.7: ``*.googleapis.com``; M0.5's primitive), so any other host is
-refused before a byte is sent, redirects included (none is followed). Its credential is not a secret file: it is the
-one-hour ``es-app@`` token that ``es-gcp-token`` writes to ``/run/es/gcp/token`` every 20 minutes (§9.1, O1), read on
-every call, so a replaced file is used at once and a stale one makes the call fail (and the restriction with it).
+(``es.vendors.client``): the real-client rule first (no client in ``test``, nor without its file; read only in
+``drill``), and an HTTP client pinned to ``storage.googleapis.com`` (§9.7: ``*.googleapis.com``; M0.5's primitive),
+so any other host is refused before a byte is sent, redirects included (none is followed). Its credential is not a
+secret file: it is the one-hour ``es-app@`` token that ``es-gcp-token`` writes to ``/run/es/gcp/token`` every 20
+minutes (§9.1, O1), read on every call, so a replaced file is used at once and a stale one makes the call fail (and
+the restriction with it).
 
 - ``put``: a media upload with ``ifGenerationMatch=0``, so an existing name is never overwritten (es-app@ has no
   overwrite right either). 412 means the name exists: the name carries the content's hash, so a retry has written it
@@ -104,8 +105,11 @@ class GoogleStore:
 
 def google_store(bucket: str, *, environ: Mapping[str, str] | None = None) -> GoogleStore:
     """The production store, or the real-client rule's refusal (``RealClientRefusedError``). The rule's mode half
-    applies here; its file half on every call, because the token comes and goes with ``es-gcp-token``."""
+    applies here; its file half on every call, because the token comes and goes with ``es-gcp-token``. ``drill`` builds
+    it too, because the drill's gate reads production's bucket (Part 09 §9.10); ``es.shell.safety.store_from_env``
+    makes it read only there."""
     env = os.environ if environ is None else environ
     mode = env.get("ES_MODE", "").strip() or "production"
-    require_real_client(Settings(database_url="", mode=mode), service="google", secret_file=None, environ=env)
+    if mode != "drill":
+        require_real_client(Settings(database_url="", mode=mode), service="google", secret_file=None, environ=env)
     return GoogleStore(bucket, pinned_async_client(GOOGLE, timeout=TIMEOUT_S, follow_redirects=False))

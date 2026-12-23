@@ -58,6 +58,7 @@ __all__ = [
     "PREFIX",
     "UNWIRED",
     "DirectoryStore",
+    "ReadOnlyStore",
     "SafetyJournal",
     "SafetyRecordError",
     "SafetyRecords",
@@ -174,6 +175,23 @@ class DirectoryStore:
             raise SafetyStoreError(f"get {name}: {type(exc).__name__}") from None
 
 
+class ReadOnlyStore:
+    """``ES_MODE=drill`` (Part 09 §9.10, O1): the drill reads production's records and copies and writes none, so a
+    restriction made on the drill database fails rather than reach the bucket."""
+
+    def __init__(self, inner: SafetyStore) -> None:
+        self.inner = inner
+
+    async def put(self, name: str, body: bytes) -> None:
+        raise SafetyStoreError(f"put {name}: no Cloud Storage write in ES_MODE=drill (Part 09 §9.10)")
+
+    async def list(self, prefix: str) -> list[str]:
+        return await self.inner.list(prefix)
+
+    async def get(self, name: str) -> bytes:
+        return await self.inner.get(name)
+
+
 class _NoStore:
     """A process with no store configured: every call fails, so no restriction commits unrecorded."""
 
@@ -191,21 +209,24 @@ class _NoStore:
 
 
 def store_from_env(environ: Mapping[str, str] | None = None) -> SafetyStore:
-    """``ES_SAFETY_DIR`` → a directory; else, outside ``test`` and ``drill``, ``ES_BACKUP_BUCKET`` → Cloud Storage
-    (the real-client rule, with the storage token as its file); else a store that refuses."""
+    """``ES_SAFETY_DIR`` → a directory; else, outside ``test``, ``ES_BACKUP_BUCKET`` → Cloud Storage (the real-client
+    rule, with the storage token as its file); else a store that refuses. Under ``ES_MODE=drill`` either one is read
+    only (``ReadOnlyStore``)."""
     env = os.environ if environ is None else environ
+    drill = env.get("ES_MODE", "").strip() == "drill"
     directory = env.get("ES_SAFETY_DIR", "").strip()
     if directory:
-        return DirectoryStore(directory)
+        return ReadOnlyStore(DirectoryStore(directory)) if drill else DirectoryStore(directory)
     bucket = env.get("ES_BACKUP_BUCKET", "").strip()
     if not bucket:
         return _NoStore("neither ES_SAFETY_DIR nor ES_BACKUP_BUCKET is set")
     from es.vendors.google import google_store  # noqa: PLC0415 -- httpx loads only where the bucket is used
 
     try:
-        return google_store(bucket, environ=env)
+        store: SafetyStore = google_store(bucket, environ=env)
     except Exception as exc:  # the real-client rule's refusal, or a bad bucket name
         return _NoStore(str(exc))
+    return ReadOnlyStore(store) if drill else store
 
 
 _installed: SafetyStore | None = None
