@@ -211,3 +211,28 @@ See `docs/build/pr/M4c.2.md` (the PR body): summary, the AC → evidence table, 
 
 Validation at close: `check-build-memory.sh . --staged` no violations; `check-build-memory.sh .` one violation, the
 untracked `docs/build/LEDGER.md.drive-lock` directory the driving loop holds as its lock (not a record of this run).
+
+## Closeout attempt 2 — 2026-12-23T02:20:31Z (blocked: CI)
+
+- Unit: M4c.2's done closeout, the work this ledger's § CI lists as owed. The ledger's `nextTicket` read M4c.2,
+  with the block cleared at 2026-12-23T01:28:43Z on the third `images` run (#62@4e5948e) and M4c.2a inserted at
+  02:02:43Z. Harness: claude-code/claude-opus-5-5/headless (the ledger's `harness:` names it; no switch).
+- DEFERRALS read (the rules and every `OPEN` row). No row names M4c.2 or is unblocked by its close. D-M3.4c-1 is
+  M4c.2a's.
+- CI read on the PR's head at the closeout (`ci-boundary.sh --pr 62`, 2026-12-23T02:18:59Z): `ci: fail #62@3ea46fc
+  (images 51224292723 cancel; test 51224292740 pass)`. 3ea46fc is the docs-only M4c.2a insert commit, with no code
+  change since deef7ad. `images` was cancelled at its 15-minute `timeout-minutes` in "Migrate and schema tests on
+  the built db" (serial `pytest tests/db`): the step ran 14m02s (02:04:42Z to 02:18:44Z) and stopped at 99%
+  (`tests/db/test_window_concurrency.py`), and every test it reached passed. `test` passed in 13m21s.
+- `images` on this PR, every full run: deef7ad cancelled twice (13m54s and 13m52s in the step), 4e5948e passed, c3dcab3
+  passed, 3ea46fc cancelled. The 20effa1 run was superseded at 2 minutes by the next push. So 3 of 5 complete runs
+  timed out, with no change to code or tests between them. This is the margin M4c.2a is inserted to fix (GATE
+  DECISIONS 2026-12-23T01:28:07Z), and M4c.2a forks from this branch only once M4c.2 closes.
+- Not done: the done closeout (the BUILD_INDEX row, `lastCompleted`, `chainTip`, the OPEN FINDINGS lines of
+  ADR-072's Consequences). A red check is not closed past, not re-run by this unit (the operator's decision chose a
+  fix ticket over "rerun on failure"), and not relaxed. `blockedOn` is set, and `nextTicket` stays M4c.2.
+- Pushing this blocked commit starts a new `images` run on #62. Its result is the next boundary's to read, not this
+  unit's.
+- Validation: `check-build-memory.sh . --staged` no violations; `check-build-memory.sh .` one violation, the
+  untracked `docs/build/LEDGER.md.drive-lock` directory the driving loop holds as its lock (not a record of this run),
+  plus 58 warnings.
