@@ -19,8 +19,8 @@
 projectStatus:   IN_PROGRESS              # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
 nextTicket:      M4c.2              # docs/tickets/59_M4c.2__budget-capper.md (its done closeout); then M4c.2a (59a), not M4c.3a; HUMAN-H8 boxes stay the operator's; HUMAN-H13 and H14 (dates, publish) owed before GATE-G3
 lastCompleted:   M4c.1               # done 2026-12-22 (PR #61, pass #61@3ea5805); ADR-071; D-M4c.1-1 opened, D-M4b.2-1 closed
-blockedOn:       CI fail on #62 (images): cancel (run 51224292723)   # REAL blocks only; a pending gate is a RETURN PASS row
-pauseRequested:  true 
+blockedOn:         # REAL blocks only; a pending gate is a RETURN PASS row
+pauseRequested:  false
 returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H6, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13, HUMAN-H14, HUMAN-H8  # comma-separated ticket ids only
 manifest:        docs/tickets/00_MANIFEST.md
 canonicalSpec:   docs/episteme-search-spec.md
@@ -35,7 +35,7 @@ autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-23T03:37:39Z
+updatedAt:       2026-12-23T05:20:21Z
 ```
 
 ## OPEN FINDINGS
@@ -503,3 +503,9 @@ updatedAt:       2026-12-23T03:37:39Z
 - 2026-12-23T02:20:40Z — M4c.2 blocked — build/m4c.2-budget-capper · PR #62 · base chain tip 52f640f (PR #61 merged to `main` as 647ee35) · the done closeout (the run ledger's § CI list) was not made: CI on the PR's head, the docs-only M4c.2a insert commit 3ea46fc, is red · **Verify:** ci-boundary #62 at 2026-12-23T02:18:59Z; DEFERRALS read (no row unblocked) · **Block:** `images` cancelled at its 15-minute timeout in the serial `pytest tests/db` step (14m02s, at 99%; every test it reached passed); `test` passed in 13m21s; `images` on #62 timed out in 3 of 5 complete runs (deef7ad twice, 3ea46fc; passes at 4e5948e and c3dcab3) with no code change between them, which is the margin M4c.2a fixes, and M4c.2a forks from this branch only after M4c.2 closes, so the operator decides (re-run `images`, a `waiver` row naming #62 and `images` until M4c.2a lands, or reorder) · **Deferrals:** none opened or closed · **Deviations:** none · nextTicket stays M4c.2; chainTip, lastCompleted and returnPass unchanged · ci: fail #62@3ea46fc (images 51224292723 cancel; test 51224292740 pass) · layer: engineered · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-23T02:24:13Z — pause for an insert: `pauseRequested: true` (the recorder, to keep one ledger writer while M4c.2b is planned, on the operator's decision GATE DECISIONS 2026-12-23T02:04:38Z). M4c.2's second CI block: `images` cancelled at 15 min at 3ea46fc and 7db0342 (superseded heads); the runs at 1305c47 are in progress; `blockedOn` stays until a green read · harness: claude-code/claude-opus-5-5/orchestrator
 - 2026-12-23T03:37:39Z — M4c.2 CI unblock on the operator's decision (GATE DECISIONS 2026-12-23T03:37:08Z): `images` timeout 15 → 20 (temporary) on build/m4c.2-budget-capper; M4c.2a amended to restore 15. The attempt-2 `images` rerun at 1305c47 was cancelled at 15 min (02:44:36Z); an earlier attempt was cancelled at 43 s by the recorder's stale rerun of run 51224292723 (same concurrency group), a recorder error · harness: claude-code/claude-opus-5-5/orchestrator
+
+### 2026-12-23T05:20:21Z — repair — M4c.2 CI block cleared; pause lifted
+- **blockedOn cleared:** PR #62 head c9f292c (temporary 20-minute images timeout, operator decision 2026-12-23T03:37:08Z): `images` SUCCESS 03:48:58Z, `test` SUCCESS 03:51:50Z (gh pr checks). ci-boundary cannot yet resolve the PR (M4c.2 has no BUILD_INDEX row until its done closeout); the closeout records the `ci:` line.
+- **#62 not merged:** it is the chain's newest PR, which merge-in-order leaves alone until M4c.2a stacks on it.
+- **pauseRequested → false:** the pause was set to insert the dependency ticket; that insert was withdrawn on the operator's "Wait for upstream fixes" (2026-12-23T03:36:14Z), so nothing is left to insert.
+- Next: M4c.2 done closeout, then M4c.2a. orchestrator: claude-code/claude-opus-5-5/headless.
