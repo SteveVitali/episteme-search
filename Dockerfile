@@ -6,7 +6,7 @@
 
 FROM ghcr.io/astral-sh/uv:0.12.6@sha256:88bc6eb1ccd4b82efd0e1b530caffabddf50dc2bf612e66c14ea25b8ee8a4d3d AS uv
 
-FROM python:3.14-slim-trixie@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604 AS deps
+FROM python:3.15-slim-trixie@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f AS deps
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
@@ -19,7 +19,7 @@ RUN uv sync --locked --no-build --no-dev --no-install-project
 
 # The docs build (Part 08 §8.9; M4b.3): docs/site/, the OpenAPI document and CHANGELOG.md rendered at build time into
 # one file the api serves; only that file enters the image, never docs/.
-FROM python:3.14-slim-trixie@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604 AS site
+FROM python:3.15-slim-trixie@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f AS site
 COPY --from=deps /opt/venv /opt/venv
 WORKDIR /src
 COPY es/ /src/es/
@@ -29,7 +29,7 @@ COPY docs/site/ /src/docs/site/
 COPY CHANGELOG.md /src/
 RUN /opt/venv/bin/python -m es.console.site build --out /site/site.json
 
-FROM python:3.14-slim-trixie@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
+FROM python:3.15-slim-trixie@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f
 RUN groupadd --system --gid 10001 es && useradd --system --uid 10001 --gid es --no-create-home es
 COPY --from=deps /opt/venv /opt/venv
 WORKDIR /app
