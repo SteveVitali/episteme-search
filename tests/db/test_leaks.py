@@ -207,7 +207,9 @@ def test_plain_http_without_a_key_is_403_and_outside_v1_too(db: Database) -> Non
 def test_health_checks_from_private_addresses_pass_over_plain_http(db: Database) -> None:
     app = _with_pages(pg_app(db))
     with http_client(app, PRIVATE, scheme="http") as health:
-        assert health.get("/healthz").status_code == 200
+        # The route itself answers (es.ops.health): this app has no health check, so 503 "starting", not the 403.
+        reached = health.get("/healthz")
+        assert reached.status_code == 503 and reached.json()["detail"] == "starting"
         assert health.get("/v1/versions").status_code == 200
 
 
@@ -215,7 +217,6 @@ def _with_pages(app: FastAPI) -> FastAPI:
     async def page(request: Request) -> PlainTextResponse:
         return PlainTextResponse("ok")
 
-    app.add_route("/healthz", page, methods=["GET"])  # test-only: the health route arrives with M4c.3a
     app.add_route("/about", page, methods=["GET", "POST"])
     return app
 

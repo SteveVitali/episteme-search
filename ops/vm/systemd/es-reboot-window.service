@@ -1,0 +1,8 @@
+# The Sunday reboot of Part 09 §9.12: only when an unattended upgrade asked for one (/run/reboot-required).
+[Unit]
+Description=Reboot if an upgrade requires it
+ConditionPathExists=/run/reboot-required
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl reboot

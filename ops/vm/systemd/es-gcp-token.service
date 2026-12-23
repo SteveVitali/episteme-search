@@ -1,0 +1,17 @@
+# Mints the containers' one-hour storage token for es-app@ (Part 09 §9.1 "Storage from containers", O1). Started by its
+# timer: before es-stack, then every 20 minutes.
+[Unit]
+Description=Write the es-app@ storage token to /run/es/gcp/token
+Wants=network-online.target
+After=network-online.target
+Before=es-stack.service
+
+[Service]
+Type=oneshot
+Environment=PYTHONPATH=/opt/es/host/lib
+ExecStart=/usr/bin/python3 -P /opt/es/host/bin/es-gcp-token
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/run/es

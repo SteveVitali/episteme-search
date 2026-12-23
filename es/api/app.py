@@ -84,6 +84,7 @@ from es.monitors.guarded import GuardedClient
 from es.monitors.ping import SignedPing
 from es.monitors.ports import MonitorPorts
 from es.monitors.secrets import MASTER_FILE, load_master, rederiver
+from es.ops.health import HEALTH_PATH, HealthCheck
 from es.shell.admission import (
     DB_UNAVAILABLE_RETRY_AFTER_S,
     DEFER_SETTLEMENT,
@@ -105,6 +106,7 @@ from es.shell.metering import METERING, Outcome, QuotaMeter, defer_to_stream_clo
 from es.shell.notices import AccountNotices, PolicyCache
 from es.shell.quota_header import HEADER as QUOTA_HEADER
 from es.shell.quota_header import episteme_quota, snapshot_at_stream_open
+from es.shell.request_log import UNITS_KEY, RequestLog, Units
 from es.shell.secret_scanning import secret_scanning_route
 from es.vendors.github import github_client
 
@@ -199,6 +201,8 @@ class ApiState:
     console: Console | None = None  # the console's process inputs (M4b.1; es.console.signin)
     site: Site | None = None  # the built docs, `/` and the changelog (M4b.3; es.console.site)
     status: StatusLine | None = None  # the console pages' status line (M4b.3; es.console.status)
+    health: HealthCheck | None = None  # /healthz's reads (M4c.3a; es.ops.health); without it: 503 "starting"
+    request_log: RequestLog = field(default_factory=RequestLog)  # §9.11's one line per request (M4c.3a)
 
 
 def _matcher(path: str) -> re.Pattern[str]:
@@ -445,6 +449,23 @@ async def _replay(state: ApiState, ctx: AdmissionContext, stored: StoredResponse
     return Response(body, stored.status, headers, media_type=stored.content_type)
 
 
+def _health_route(state: ApiState) -> Route:
+    """``GET /healthz`` (Part 09 §9.9; ``es.ops.health``): 200 with §9.9's body, or the 503 problem naming the state."""
+
+    async def healthz(request: Request) -> Response:
+        ctx: AdmissionContext = request.scope["state"]["es_ctx"]
+        check = state.health or HealthCheck(None, None)
+        reading = await check.read()
+        if reading.ok:
+            address = ctx.extras.get("client_ip")
+            body = check.body(reading, str(address.address) if address is not None else None)
+            return Response(_json(body), 200, media_type="application/json")
+        problem = ProblemError("service-unavailable", reading.state, retry_after=DB_UNAVAILABLE_RETRY_AFTER_S)
+        return Response(_problem_document(state, ctx, problem), 503, problem.headers, PROBLEM_MEDIA_TYPE)
+
+    return Route(HEALTH_PATH, healthz, methods=["GET"])
+
+
 def _problem_for_http_exception(request: Request, exc: Exception) -> Response:
     """A routing refusal outside ``/v1`` (404, 405) as a problem: §1.7 covers every application response; on a console
     path, the console's HTML error page (M4b.1)."""
@@ -514,7 +535,7 @@ class ApiMiddleware:
                 await self._v1(ctx, scope, receive, send_with_headers, sent)
         finally:
             self._finish_per_ip(ctx, sent["status"])
-            self._log(ctx, ctx.entry.path if ctx.entry else "-", sent["status"], started)
+            self.state.request_log.write(ctx, sent["status"], started, ctx.entry.path if ctx.entry else "-")
             request_id_var.reset(token)
 
     async def _v1(
@@ -558,6 +579,7 @@ class ApiMiddleware:
         quiet = self.state.edge.client_ip.quiet_paths if self.state.edge else frozenset()
         ctx.extras["client_ip"] = resolve_client(scope, mode=self.state.mode, quiet_paths=quiet)
         ctx.extras["scheme"] = scope.get("scheme", "http")  # https behind the proxy (X-Forwarded-Proto, trusted)
+        ctx.extras[UNITS_KEY] = Units()  # the request line's units; an MCP twin context shares it
         return ctx
 
     async def _steps_2_and_3(self, ctx: AdmissionContext) -> None:
@@ -575,13 +597,6 @@ class ApiMiddleware:
     def _finish_per_ip(self, ctx: AdmissionContext, status: int | None) -> None:
         if self.state.per_ip is not None:
             self.state.per_ip.finish(ctx, status)
-
-    @staticmethod
-    def _log(ctx: AdmissionContext, path: str, status: int | None, started: float) -> None:
-        """The request's log line. ``path`` is the route template, never the client's path or query: a decoded path
-        could forge a line (a newline) or carry query text or a key (I-8, I-9)."""
-        endpoint = ctx.entry.ep_id if ctx.entry else "-"
-        log.info("%s %s %s %s %.1fms", ctx.method, path, status, endpoint, (time.monotonic() - started) * 1000)
 
     async def _outside_v1(
         self, ctx: AdmissionContext, scope: Scope, receive: Receive, send: Send, timing: tuple[dict[str, Any], float]
@@ -615,13 +630,15 @@ class ApiMiddleware:
                     held = problem
                 await self._problem(ctx, held, sent, send_with_id)
                 return
-            if self.state.status is not None:  # §8.8: the status line of every console page
+            if self.state.status is not None and ctx.path != HEALTH_PATH:  # §8.8: every console page's status line
                 STATUS_LINE.set(await self.state.status.text())
             await self.app(scope, receive, send_with_id)
         finally:
             self._finish_per_ip(ctx, sent["status"])
             route = scope.get("route")
-            self._log(ctx, getattr(route, "path", "-"), sent["status"], started)
+            # The route template, never the client's path or query: a decoded path could forge a line or carry query
+            # text or a key (I-8, I-9).
+            self.state.request_log.write(ctx, sent["status"], started, getattr(route, "path", "-"))
 
     async def _cut(self, ctx: AdmissionContext) -> None:
         """The server stopped with the request open (§9.5); a client that leaves does not cancel one. It settles as the
@@ -698,6 +715,8 @@ def create_app(
     policy: PolicyCache | None = None,
     site: Site | None = None,
     status: StatusLine | None = None,
+    health: HealthCheck | None = None,
+    request_log: RequestLog | None = None,
 ) -> FastAPI:
     """The application: one route per registry entry, the admission chain with steps 2 to 9 installed, and the
     registry check and the OpenAPI lint run once at start-up (an application that fails either does not start).
@@ -717,7 +736,9 @@ def create_app(
     error page. ``policy`` is the cached read of ``terms_version`` and ``console_banner`` that step 7's notice hook
     uses for ``terms-update`` and ``service-notice`` (``es.shell.notices``; M4b.3); without it only the key codes
     are sent. ``site`` is the built docs (``es.console.site.Site``; without it ``/``, ``/docs*`` and the changelog
-    answer the 503 page) and ``status`` the status line every console page shows (``es.console.status``).
+    answer the 503 page) and ``status`` the status line every console page shows (``es.console.status``). ``health`` is
+    ``/healthz``'s check (``es.ops.health``; M4c.3a); without it ``/healthz`` answers 503 ``starting``.
+    ``request_log`` writes §9.11's request line (``es.shell.request_log``; default: on ``clock`` and the control file).
     ``mcp_tools`` is the tool map checked (default: ``MCP_TOOLS``, or with no EP-18 the part of it ``registry`` names,
     ``tools_in``); with EP-18 in ``registry`` the MCP transport is mounted and its session manager runs inside
     ``lifespan``. ``mcp_hosts`` are ``Host`` values it accepts besides the public host (tests add theirs; §7.9)."""
@@ -735,7 +756,7 @@ def create_app(
         mode=mode, edge=edge, ip_key=ip_key, keys=keys,
         per_ip=per_ip or PerIpLayer(edge.l1b, edge.l2, clock), leaks=LeakGuard(revoker),
         response_checks=[display_check], services=services, brand=brand, metering=metering, idempotency=idempotency,
-        console=console, site=site, status=status,
+        console=console, site=site, status=status, health=health, request_log=request_log or RequestLog(clock),
     )  # fmt: skip
     chain.install(Step.TRANSPORT, transport_checks(state))
     chain.install(Step.TRANSPORT, state.leaks.detect, first=True)
@@ -766,6 +787,7 @@ def create_app(
         _mount(app, state, entry, transport)
     app.router.routes.extend(console_routes())  # outside the registry and the OpenAPI document (Part 08 §8.9)
     app.router.routes.append(secret_scanning_route())  # §8.4, behind secret_scanning_enabled (M4b.4)
+    app.router.routes.append(_health_route(state))  # Part 09 §9.9, outside /v1 and the OpenAPI document (M4c.3a)
     _install_openapi(app, registry, current_version(versions).version, brand)
     state.openapi = app.openapi
     app.state.es = state
@@ -869,12 +891,14 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
     guarded = GuardedClient()  # §7.6's one client: the URL guard of EP-08 and EP-11, and the ping (M4a.4)
     ping = SignedPing(master, cursor_key, guarded)
     services = production_services(pool, settings, MonitorPorts(master, guarded, ping, cursor_key))
+    health = HealthCheck(pool.connection, settings.release)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         await pool.open()
         try:
             await check_window_at_open(pool)  # REQ-F2-17: no start while window_days is missing
+            health.ready = True
             yield
         finally:
             await services.aclose()
@@ -886,5 +910,5 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
         api_rate=ApiRate(pool, ip_key), lifespan=lifespan, services=services, metering=QuotaMeter(pool.connection),
         idempotency=IdempotencyStore(pool.connection, rederiver(master)), console=console,
         policy=PolicyCache(pool.connection, SYSTEM_CLOCK), site=Site.load(),
-        status=StatusLine(pool.connection, SYSTEM_CLOCK, services.llm_suspension),
+        status=StatusLine(pool.connection, SYSTEM_CLOCK, services.llm_suspension), health=health,
     )  # fmt: skip

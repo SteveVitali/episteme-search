@@ -6,12 +6,16 @@ it after. M0.2's catalog snapshot pins the installed set once 0001 runs.
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
 from collections.abc import Iterator
 
 import psycopg
 import pytest
 from psycopg import sql
+
+from tests.support.pins import db_base_image
 
 pytestmark = pytest.mark.image
 
@@ -98,3 +102,21 @@ def test_pgcrypto_is_not_installed_by_default(image_db: Conn) -> None:
     assert _one(image_db, "SELECT count(*) FROM pg_extension WHERE extname = 'pgcrypto'") == 0
     assert _one(image_db, "SELECT length(uuidv7()::text)") == 36
     assert _one(image_db, "SELECT length(sha256('x'::bytea))") == 32
+
+
+def _in(image: str, script: str) -> str:
+    return subprocess.run(["docker", "run", "--rm", "--entrypoint", "sh", image, "-c", script], capture_output=True,
+                          text=True, check=True).stdout  # fmt: skip
+
+
+def test_the_build_upgrades_the_os_packages_and_holds_postgresql() -> None:
+    """Part 09 §9.12's `db` row (REQ-D1-29; M4c.3a): each build takes the base's OS updates, PostgreSQL held, so the
+    server moves only by a digest bump. ``postgresql-18`` is the base image's own version, and against the archive
+    now nothing but held packages is left to upgrade (a week with no update leaves apt's history empty, so it is not
+    what is read)."""
+    built = os.environ.get("ES_DB_IMAGE") or pytest.fail("ES_DB_IMAGE is not set: the images workflow builds es-db:ci")
+    version = "dpkg-query --showformat '${Version}' --show postgresql-18"
+    assert _in(built, version) == _in(db_base_image(), version)
+    assert _in(built, "apt-mark showhold").split() == ["postgresql-18"]
+    pending = _in(built, "apt-get update -qq >/dev/null && apt-get --simulate upgrade")
+    assert re.search(r"^0 upgraded, 0 newly installed", pending, re.M), pending[-2000:]

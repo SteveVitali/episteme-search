@@ -1,0 +1,3 @@
+// /etc/apt/apt.conf.d/20auto-upgrades (Part 09 §9.12; REQ-D1-28): refresh the lists and run unattended-upgrades daily.
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";

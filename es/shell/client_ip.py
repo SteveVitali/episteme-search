@@ -11,7 +11,8 @@ other read of the ASGI client).
   per-account limits still apply. In production the request logs the event ``client-ip-lost`` unless its path is a
   quiet path (health checks; §9.6 item 3), because a wrong trust setting would make every caller one address.
 - In Postgres an address exists only inside a ``rate_limits`` subject, as ``HMAC-SHA-256(ip_key, "ip:" ‖ group)``
-  truncated to 16 bytes (``ClientAddress.subject``); the address itself is never logged or stored.
+  truncated to 16 bytes (``ClientAddress.subject``); the address itself is never stored. It is logged only as the
+  request line's ``client_ip`` (Part 09 §9.11, kept 30 days) and echoed to its own caller by ``/healthz`` (§9.9).
 """
 
 from __future__ import annotations

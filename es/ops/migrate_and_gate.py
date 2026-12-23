@@ -12,8 +12,9 @@ The entry runs its steps in order and stops at the first failure with a non-zero
 
 M4c.5b inserts the restore gate of §3.11 between them: the seed runs after any user-state restore, because seeding
 before a restore loses the operator's policy (§3.2.4). It connects with ``Settings.database_url`` as the superuser
-owner ``es_owner`` (§3.2.3). ``prepare`` is the step sequence itself; the database test harness builds its template
-through it, so a template is prepared exactly as a deployed database is.
+owner ``es_owner`` (§3.2.3), with that role's password from its ``es-db`` file in production (Part 09 §9.8).
+``prepare`` is the step sequence itself; the database test harness builds its template through it, so a template is
+prepared exactly as a deployed database is.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from pathlib import Path
 import psycopg
 
 from es.config.policy import POLICY_DEFAULTS, load_policy_defaults, seed_policy
+from es.config.secrets import database_conninfo
 from es.config.settings import Settings, SettingsError
 from es.db.migrate import MIGRATIONS_DIR, MigrationError, migrate
 from es.db.window import require_window_sync
@@ -85,7 +87,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         settings = Settings.from_env()
         with psycopg.connect(
-            settings.database_url, autocommit=True, connect_timeout=10, application_name="es-migrate"
+            database_conninfo(settings), autocommit=True, connect_timeout=10, application_name="es-migrate"
         ) as conn:
             for name, summary in prepare(conn):
                 print(f"migrate_and_gate: {name}: {summary}", flush=True)

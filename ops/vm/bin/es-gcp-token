@@ -1,0 +1,8 @@
+#!/usr/bin/python3 -P
+"""es-gcp-token: the host entry of es_host.gcp_token (Part 09 §9.1). PYTHONPATH=/opt/es/host/lib on the VM."""
+
+import sys
+
+from es_host.gcp_token import main
+
+sys.exit(main())

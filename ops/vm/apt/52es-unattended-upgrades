@@ -1,0 +1,15 @@
+// /etc/apt/apt.conf.d/52es-unattended-upgrades (Part 09 §9.12; REQ-D1-28). Security updates only. Docker and
+// containerd are held (apt-mark hold, by the install script) and listed here too: they move only by RB-10. The reboot
+// an upgrade needs waits for es-reboot-window.timer (Sunday 09:00 UTC), never unattended-upgrades' own reboot.
+#clear Unattended-Upgrade::Origins-Pattern;
+Unattended-Upgrade::Origins-Pattern {
+        "origin=Debian,codename=${distro_codename}-security,label=Debian-Security";
+};
+Unattended-Upgrade::Package-Blacklist {
+        "docker-ce$";
+        "docker-ce-cli$";
+        "docker-compose-plugin$";
+        "docker-buildx-plugin$";
+        "containerd.io$";
+};
+Unattended-Upgrade::Automatic-Reboot "false";

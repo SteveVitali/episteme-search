@@ -56,6 +56,7 @@ from es.config.metering import MeteringSettings, load_metering
 from es.config.quotas import Quotas, Values, load_quotas
 from es.shell.admission import DEFER_SETTLEMENT, SETTLED, STARTED, AdmissionContext, usage_write_failed
 from es.shell.auth import outcome as auth_outcome
+from es.shell.request_log import units_of
 
 if TYPE_CHECKING:
     from es.search.rerank import SkipReason
@@ -366,6 +367,7 @@ class QuotaMeter:
         }  # fmt: skip
         async with self.connect() as conn:
             await conn.execute(SETTLE_SQL, params)
+        units_of(ctx).value += units  # the request line's `units` (Part 09 §9.11; es.shell.request_log)
 
     def allowance(self, ctx: AdmissionContext) -> RerankAllowance | None:
         state = meter_state(ctx)

@@ -4,8 +4,8 @@
 ``make pytest``, ``make contract`` and ``make canary`` split §11.4.3's default selection between them. ``check``
 collects the arguments of each target's pytest commands (``make -n`` prints them) and compares their union with a
 **reference** that does not trust the configuration under check: every test pytest finds under ``tests`` with
-``addopts`` emptied and its naming rules at their defaults, before any hook or option removes one, that carries neither
-of §11.4.3's two marks; and
+``addopts`` emptied and its naming rules at their defaults, before any hook or option removes one, that carries none
+of ``MARKS`` (§11.4.3's two, and `compose`); and
 every test file on disk outside ``OUTSIDE`` must contribute an id. ``tests/unit/test_selection.py`` runs it in the
 `test` job.
 
@@ -65,8 +65,8 @@ __all__ = [
 ]
 
 TARGETS = ("pytest", "contract", "canary")
-MARKS = ("network", "image")  # what §11.4.3's default selection leaves out, on purpose not read from pyproject.toml
-OUTSIDE = ("tests/network/", "tests/images/")  # the homes of those two marks
+MARKS = ("network", "image", "compose")  # what §11.4.3's default selection leaves out, not read from pyproject.toml
+OUTSIDE = ("tests/network/", "tests/images/")  # the homes of those marks (`compose`: nightly's, M4c.3a)
 _REFERENCE_ARGS = [
     *("-o", "addopts=", "-o", "python_files=test_*.py *_test.py", "-o", "python_classes=Test"),
     *("-o", "python_functions=test", "-p", "no:langsmith_plugin", "tests"),
@@ -148,7 +148,7 @@ def worker_options(args: Sequence[str]) -> list[str]:
 
 class _Recorder:
     """The node ids, in order: those left once every option and hook has removed its own, or, for the reference, all
-    that were found, less the two marks; for the image reference, all that were found that carry the ``image`` mark."""
+    that were found, less the marks; for the image reference, all that were found that carry the ``image`` mark."""
 
     def __init__(self, reference: bool, image: bool = False) -> None:
         self.reference = reference

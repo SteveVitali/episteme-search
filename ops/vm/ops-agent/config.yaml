@@ -1,7 +1,29 @@
 # The Ops Agent's configuration, /etc/google-cloud-ops-agent/config.yaml on the VM (Part 09 §9.11 "Metrics";
 # REQ-D1-25). Hypervisor metrics are free; the agent sends memory, disk usage and swap only, about 15 series and
 # 5 MiB a month. Everything else is dropped here: processes, interfaces, network, CPU, disk I/O and the agent's own
-# metrics. The logging pipeline (journald, parse_json, to _Default) is M4c.3a's addition to this file.
+# metrics. Logs (§9.11 "Path"; REQ-D1-24): journald only, each line's MESSAGE parsed as JSON where it is JSON (the
+# request line), debug lines dropped (the host units' own: Docker gives a container's stdout priority 6 and its stderr
+# 3, so the request line, on stdout, is not an error), sent to the project's _Default bucket (30 days, ops/infra); the
+# agent's default syslog pipeline is replaced by an empty one, so nothing else is shipped.
+logging:
+  receivers:
+    journald:
+      type: systemd_journald
+  processors:
+    parse_message:
+      type: parse_json
+      field: MESSAGE
+    drop_debug:
+      type: exclude_logs
+      match_any:
+        - jsonPayload.PRIORITY = "7"
+  service:
+    pipelines:
+      default_pipeline:
+        receivers: []
+      journald_pipeline:
+        receivers: [journald]
+        processors: [drop_debug, parse_message]
 metrics:
   receivers:
     hostmetrics:

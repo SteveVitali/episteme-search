@@ -2,9 +2,13 @@
 #
 # Images are pinned by digest. A release supplies the registry path and the two digests it built and tested
 # (spec Part 09 §9.9: `es-deploy <app digest> <db digest> <git_sha>`) as ES_REGISTRY, ES_APP_DIGEST and
-# ES_DB_DIGEST; M4c.4b's release path binds them. The proxy's public digest is part of the release itself.
-# Secrets are Compose file secrets written by the host to /run/es/secrets/ (Part 09 §9.8); M4c.3a owns the
-# host side and the per-consumer files, M1.2a the in-process reader. `extract` gets none.
+# ES_DB_DIGEST in release.env, which es-stack passes (ops/vm/bin/es-stack; M4c.4b writes it). The proxy's public
+# digest is part of the release itself.
+# Secrets (Part 09 §9.8; REQ-D1-15): es-secrets.service writes one file per secret, member and consumer under
+# /run/es/secrets/<service>/ (ops/vm/lib/es_host/secrets.py, the host side of the shared path table), and each
+# service mounts exactly its own as Compose file secrets named as the in-process reader opens them
+# (es.config.secrets.SECRET_FILES). `extract` gets none; the worker no Anthropic key. Each service connects as its
+# own role with its own es-db password. ES_RUN_DIR exists for the Compose test only (default /run/es).
 
 name: es
 
@@ -20,13 +24,15 @@ services:
     command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
     shm_size: 1gb
     environment:
-      POSTGRES_PASSWORD_FILE: /run/secrets/es-db
+      POSTGRES_USER: es_owner  # the superuser owner that runs the migrations (Part 03 §3.2.3)
+      POSTGRES_DB: es
+      POSTGRES_PASSWORD_FILE: /run/secrets/es-db  # es_owner's; a TCP login needs a password (scram-sha-256)
     secrets:
-      - es-db
+      - {source: db.es-db, target: es-db}
     volumes:
       - /srv/pgdata:/var/lib/postgresql
     healthcheck: &db_health
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "es_owner", "-d", "es"]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -38,6 +44,12 @@ services:
   migrate:
     <<: *app
     command: ["python", "-m", "es.ops.migrate_and_gate"]
+    environment:
+      ES_DATABASE_URL: postgresql://es_owner@db:5432/es
+    secrets:
+      - {source: migrate.es-db, target: es-db}
+    volumes:
+      - ${ES_RUN_DIR:-/run/es}/gcp:/run/es/gcp:ro  # the storage token (Part 09 §9.1 "Storage from containers")
     depends_on:
       db:
         condition: service_healthy
@@ -48,6 +60,24 @@ services:
     <<: *app
     command: ["python", "-m", "es.api"]
     stop_grace_period: 12s  # uvicorn's 10 s of grace, then 2 s in which cut streams settle (spec §9.5)
+    environment:
+      ES_DATABASE_URL: postgresql://es_api@db:5432/es
+      ES_RELEASE: ${ES_APP_DIGEST:?}  # what /healthz reports as `release` (Part 09 §9.9; es-deploy waits on it)
+    secrets:
+      - {source: api.es-anthropic, target: es-anthropic}
+      - {source: api.es-voyage, target: es-voyage}
+      - {source: api.es-github-oauth, target: es-github-oauth}
+      - {source: api.es-db, target: es-db}
+      - {source: api.es-app-keys.cookie_key, target: es-app-keys.cookie_key}
+      - {source: api.es-app-keys.ip_key, target: es-app-keys.ip_key}
+      - {source: api.es-app-keys.identity_key, target: es-app-keys.identity_key}
+      - {source: api.es-app-keys.webhook_master, target: es-app-keys.webhook_master}
+      - {source: api.es-app-keys.cursor_key, target: es-app-keys.cursor_key}
+      - {source: api.es-app-keys.probe_key, target: es-app-keys.probe_key}
+      - {source: api.es-legal, target: es-legal}
+    volumes:
+      - ${ES_RUN_DIR:-/run/es}/gcp:/run/es/gcp:ro
+      - ${ES_RUN_DIR:-/run/es}/control:/run/es/control:ro  # the GCP control file (Part 09 §9.2; M4c.3b fetches it)
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -57,12 +87,22 @@ services:
   worker:
     <<: *app
     command: ["python", "-m", "es.worker"]
+    environment:
+      ES_DATABASE_URL: postgresql://es_worker@db:5432/es
+      ES_CCNEWS_CONTACT_URL: ${ES_CCNEWS_CONTACT_URL:-}  # configuration, never in the repository (Part 04 §4.3)
+    secrets:
+      - {source: worker.es-voyage, target: es-voyage}
+      - {source: worker.es-db, target: es-db}
+      - {source: worker.es-app-keys.webhook_master, target: es-app-keys.webhook_master}
+      - {source: worker.es-app-keys.cursor_key, target: es-app-keys.cursor_key}
     depends_on:
       migrate:
         condition: service_completed_successfully
     mem_limit: 1536m
     volumes:
       - extract-socket:/run/extract
+      - ${ES_RUN_DIR:-/run/es}/gcp:/run/es/gcp:ro
+      - ${ES_RUN_DIR:-/run/es}/control:/run/es/control:ro
     networks: [data]
 
   extract:
@@ -111,5 +151,37 @@ volumes:
   caddy-data: {}
 
 secrets:
-  es-db:
-    file: /run/es/secrets/db/es-db
+  db.es-db:
+    file: ${ES_RUN_DIR:-/run/es}/secrets/db/es-db
+  migrate.es-db:
+    file: ${ES_RUN_DIR:-/run/es}/secrets/migrate/es-db
+  api.es-anthropic:
+    file: ${ES_RUN_DIR:-/run/es}/secrets/api/es-anthropic
+  api.es-voyage:
+    file: ${ES_RUN_DIR:-/run/es}/secrets/api/es-voyage
+  api.es-github-oauth:
+    file: ${ES_RUN_DIR:-/run/es}/secrets/api/es-github-oauth
+  api.es-db:
+    file: ${ES_RUN_DIR:-/run/es}/secrets/api/es-db
+  api.es-app-keys.cookie_key:
+    file: ${ES_RUN_DIR:-/run/es}/secrets/api/es-app-keys.cookie_key
+  api.es-app-keys.ip_key:
+    file: ${ES_RUN_DIR:-/run/es}/secrets/api/es-app-keys.ip_key
+  api.es-app-keys.identity_key:
+    file: ${ES_RUN_DIR:-/run/es}/secrets/api/es-app-keys.identity_key
+  api.es-app-keys.webhook_master:
+    file: ${ES_RUN_DIR:-/run/es}/secrets/api/es-app-keys.webhook_master
+  api.es-app-keys.cursor_key:
+    file: ${ES_RUN_DIR:-/run/es}/secrets/api/es-app-keys.cursor_key
+  api.es-app-keys.probe_key:
+    file: ${ES_RUN_DIR:-/run/es}/secrets/api/es-app-keys.probe_key
+  api.es-legal:
+    file: ${ES_RUN_DIR:-/run/es}/secrets/api/es-legal
+  worker.es-voyage:
+    file: ${ES_RUN_DIR:-/run/es}/secrets/worker/es-voyage
+  worker.es-db:
+    file: ${ES_RUN_DIR:-/run/es}/secrets/worker/es-db
+  worker.es-app-keys.webhook_master:
+    file: ${ES_RUN_DIR:-/run/es}/secrets/worker/es-app-keys.webhook_master
+  worker.es-app-keys.cursor_key:
+    file: ${ES_RUN_DIR:-/run/es}/secrets/worker/es-app-keys.cursor_key

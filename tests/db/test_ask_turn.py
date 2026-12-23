@@ -6,6 +6,7 @@ the production admission chain; Claude and Voyage are fakes; synthetic text only
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import threading
 from datetime import timedelta
@@ -19,6 +20,7 @@ from es.llm import ask as ask_module
 from es.obs.metrics import METRICS
 from es.search.pipeline import SearchPipeline
 from es.search.query_embedding import RetrievalUnavailableError
+from es.shell.request_log import REQUEST_LOGGER
 from tests.db.search_rows import remove
 from tests.db.test_idempotency import _holding
 from tests.db.test_metering import age_counter, counters, events, rebuilt
@@ -423,10 +425,14 @@ def test_text_of_a_turn_reaches_claude_and_no_store_log_or_metric(
     assert text not in responses[2].text and all(body not in r.text for r in responses)
     assert world.claude.saw(body) and world.claude.saw(question)
     product = [r for r in caplog.records if not r.name.startswith("httpx2")]
-    logged = " ".join(f"{r.getMessage()} {r.exc_text or ''}" for r in product)
+    # The question is query text: §2.12 keeps it in the request line of EP-06 alone (es.shell.request_log; M4c.3a).
+    requests = [json.loads(r.getMessage()) for r in product if r.name == REQUEST_LOGGER]
+    logged = " ".join(f"{r.getMessage()} {r.exc_text or ''}" for r in product if r.name != REQUEST_LOGGER)
     assert "ask turn" in logged  # the sink is live
+    assert [line["endpoint_id"] for line in requests if question in line.get("q", "")] == [6, 6, 6]
     for word in (body, question, text):
         assert word not in logged and word not in METRICS.render(), word
+        assert word == question or word not in json.dumps(requests), word
         assert _holding(db, word) == ({"document_texts", "search_text"} if word == body else set()), word
 
 
