@@ -112,7 +112,7 @@ services:
   # The production proxy's file and settings with Caddy's own CA (Part 09 §9.3 "Tests": tls internal), so no CA is
   # reached: the public host on port 8443, its name resolved to 127.0.0.1.
   proxy:
-    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
     environment:
       ES_TLS_ISSUER: internal
       GOMEMLIMIT: 160MiB

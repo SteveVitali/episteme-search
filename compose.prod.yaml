@@ -131,7 +131,7 @@ services:
   # enters a snapshot or a restore. A new host starts on Let's Encrypt staging; the operator sets ES_ACME_DIR to the
   # production directory in /etc/es/host.env once the probe passes there (§9.3 "Staging CA").
   proxy:
-    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
     environment:
       ES_TLS_ISSUER: acme
       ES_ACME_DIR: ${ES_ACME_DIR:-https://acme-staging-v02.api.letsencrypt.org/directory}
