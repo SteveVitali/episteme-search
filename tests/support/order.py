@@ -30,7 +30,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 
 def _named(config: pytest.Config) -> list[str]:
-    return [path for path in str(config.getoption("start_first")).split(",") if path]
+    return [path.strip() for path in str(config.getoption("start_first")).split(",") if path.strip()]
 
 
 @pytest.hookimpl(trylast=True)  # after every hook that removes or adds a test

@@ -21,11 +21,11 @@ hash seed.
     python -m tests.support.selection compare-images --base REF [--head REF]   the same, for the `images` job's ids
     python -m tests.support.selection outcomes A.xml B.xml              two JUnit reports; exit 1 on a difference
 
-A collection runs in a child process (this file, as a script) without the worker options, ``--canary-report`` and
-``--start-first`` (which only reorders; ``tests/unit/test_start_order.py``), so it starts no worker and writes no
-report. Standard library, pytest and PyYAML (pinned in the
-``dev`` extra; the workflow file is read in the parent process only): ``compare`` runs this file against a tree that may
-not hold it.
+A collection runs in a child process (this file, as a script) without the worker options and without
+``--canary-report``, so it starts no worker and writes no report; ``--start-first`` (the start order) is kept where the
+tree holds its plugin. The images check also refuses a step whose command or ``env`` sets a variable pytest reads.
+Standard library, pytest and PyYAML (pinned in the ``dev`` extra; the workflow file is read in the parent process
+only): ``compare`` runs this file against a tree that may not hold it.
 """
 
 from __future__ import annotations
@@ -75,9 +75,14 @@ _RUNS_NOTHING = {"--co", "--collect-only", "--setup-only", "--setup-plan"}
 # The options of the two parallel targets (Makefile, PYTEST_PARALLEL), by whether a value follows as its own word.
 _WORKER_VALUED = ("-n", "--numprocesses", "--dist", "--max-worker-restart")
 _WORKER_FLAGS = ("--no-loadscope-reorder",)
-# The workers' start order (tests/support/order.py, M4c.2a): it only reorders, so a collection leaves it out, as it does
-# the canary report; a tree without the plugin (a small tree in a test of this check) then reads the same.
+# The workers' start order (tests/support/order.py, M4c.2a). A tree that holds the plugin is collected with it, so the
+# check sees the order the job runs in; a tree without it (a small tree in a test of this check) is collected without
+# the option, which only reorders.
 _ORDER_VALUED = ("--start-first",)
+_ORDER_PLUGIN = "tests/support/order.py"
+# The variables through which pytest reads options or plugins from the environment: a step that sets one can narrow
+# what it runs without a word in its command, so the images check refuses them.
+_PYTEST_ENV = ("PYTEST_ADDOPTS", "PYTEST_PLUGINS", "PYTEST_DISABLE_PLUGIN_AUTOLOAD")
 _REFERENCE = "reference"
 # The `images` job (M4c.2a): its workflow file, and its two pytest steps by name.
 IMAGES_WORKFLOW = ".github/workflows/images.yml"
@@ -112,8 +117,9 @@ def target_commands(root: Path, target: str) -> list[list[str]]:
     return [words[words.index("pytest") + 1 :] for words in commands]
 
 
-def _split(args: Sequence[str]) -> tuple[list[str], list[str]]:
-    """(the worker options, the rest without ``--canary-report`` and ``--start-first``)."""
+def _split(args: Sequence[str], *, keep_order: bool = False) -> tuple[list[str], list[str]]:
+    """(the worker options, the rest without ``--canary-report``, and without ``--start-first`` unless
+    ``keep_order``)."""
     workers: list[str] = []
     rest: list[str] = []
     words = iter(args)
@@ -123,6 +129,8 @@ def _split(args: Sequence[str]) -> tuple[list[str], list[str]]:
             workers.append(word)
         elif name in _WORKER_VALUED:
             workers += [word] if "=" in word else [word, next(words)]
+        elif name in _ORDER_VALUED and keep_order:
+            rest += [word] if "=" in word else [word, next(words)]
         elif name == "--canary-report" or name in _ORDER_VALUED:
             if "=" not in word:
                 next(words)
@@ -172,7 +180,7 @@ def _collect_here(selections: dict[str, list[str]]) -> dict[str, list[str]]:
     found = {}
     ambient = os.environ.pop("PYTEST_ADDOPTS", None)
     for name, args in selections.items():
-        if ambient is not None and name != _REFERENCE:
+        if ambient is not None and name not in _REFERENCES:
             os.environ["PYTEST_ADDOPTS"] = ambient  # what the target itself would read
         _forget_tests()
         recorder = _Recorder(name in _REFERENCES, image=name == _REFERENCE_IMAGE)
@@ -205,10 +213,14 @@ def collect(root: Path, selections: Mapping[str, Sequence[str]], *, hash_seed: i
     return ids
 
 
+def _keeps_order(root: Path) -> bool:
+    return (root / _ORDER_PLUGIN).is_file()
+
+
 def job_selections(root: Path) -> dict[str, list[str]]:
     """The arguments of every pytest command of the three targets, named ``make pytest``, ``make pytest (2)``, …"""
     return {
-        f"make {target}" + (f" ({n})" if n > 1 else ""): _split(args)[1]
+        f"make {target}" + (f" ({n})" if n > 1 else ""): _split(args, keep_order=_keeps_order(root))[1]
         for target in TARGETS
         for n, args in enumerate(target_commands(root, target), 1)
     }
@@ -280,11 +292,19 @@ def _step_commands(run: str, step: str) -> list[list[str]]:
     with a shell expansion cannot be read without running it, so it is an error, not a guess."""
     commands = []
     for line in run.replace("\\\n", " ").splitlines():
-        words = shlex.split(line, comments=True)
+        if "pytest" not in line:
+            continue
+        try:
+            words = shlex.split(line, comments=True)
+        except ValueError as exc:
+            raise SelectionError(f"{step}: a line the check cannot read ({exc}): {line.strip()}") from exc
         if "pytest" not in words:
             continue
         if any(c in line for c in "$`"):
             raise SelectionError(f"{step}: a pytest command with a shell expansion: {line.strip()}")
+        before = words[: words.index("pytest")]
+        if any(w == "env" or (w.partition("=")[1] and w.partition("=")[0].isidentifier()) for w in before):
+            raise SelectionError(f"{step}: a pytest command that sets a variable: {line.strip()}")
         commands.append(words[words.index("pytest") + 1 :])
     if not commands:
         raise SelectionError(f"{step}: no pytest command")
@@ -294,11 +314,15 @@ def _step_commands(run: str, step: str) -> list[list[str]]:
 def images_commands(root: Path) -> dict[str, list[list[str]]]:
     """The arguments of each pytest command of the `images` job's two steps, by step name, as in ``images.yml``."""
     workflow: dict[str, Any] = yaml.safe_load((root / IMAGES_WORKFLOW).read_text(encoding="utf-8"))
-    by_name = {step.get("name"): step for step in workflow["jobs"][IMAGES_JOB]["steps"]}
+    job = workflow["jobs"][IMAGES_JOB]
+    by_name = {step.get("name"): step for step in job["steps"]}
     found = {}
     for step in (IMAGE_STEP, DB_STEP):
         if step not in by_name or "run" not in by_name[step]:
             raise SelectionError(f"{IMAGES_WORKFLOW}: no step named {step!r} with a run")
+        for level, env in (("workflow", workflow), ("job", job), (step, by_name[step])):
+            if set(env.get("env") or {}) & set(_PYTEST_ENV):
+                raise SelectionError(f"{IMAGES_WORKFLOW}: the {level} env sets one of {', '.join(_PYTEST_ENV)}")
         found[step] = _step_commands(str(by_name[step]["run"]), step)
     return found
 
@@ -306,7 +330,7 @@ def images_commands(root: Path) -> dict[str, list[list[str]]]:
 def _images_selections(root: Path) -> dict[str, list[str]]:
     """Every pytest command of the two steps, named ``<step>``, ``<step> (2)``, …, without the worker options."""
     return {
-        step + (f" ({n})" if n > 1 else ""): _split(args)[1]
+        step + (f" ({n})" if n > 1 else ""): _split(args, keep_order=_keeps_order(root))[1]
         for step, commands in images_commands(root).items()
         for n, args in enumerate(commands, 1)
     }
@@ -348,7 +372,7 @@ def check_images(root: Path) -> list[str]:
 
 
 def _pytest_commands(root: Path) -> list[list[str]]:
-    return [_split(args)[1] for args in target_commands(root, "pytest")]
+    return [_split(args, keep_order=_keeps_order(root))[1] for args in target_commands(root, "pytest")]
 
 
 def _images_ids(root: Path) -> list[str]:

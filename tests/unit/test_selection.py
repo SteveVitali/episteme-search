@@ -331,3 +331,32 @@ def test_compare_images_names_each_id_missing_or_added_with_counts(
     assert len(before) == 5
     assert (missing, added) == (["tests/db/test_more.py::test_db_three"], ["tests/db/test_more.py::test_db_renamed"])
     assert selection.compare_images(root, "HEAD")[1:] == ([], [])
+
+
+@pytest.mark.parametrize(
+    ("images_yml", "refused"),
+    [
+        (_images_yml(db="PYTEST_ADDOPTS='-k one' uv run --no-sync pytest tests/db\n"), "sets a variable"),
+        (_images_yml(db="env PYTEST_ADDOPTS=-x uv run --no-sync pytest tests/db\n"), "sets a variable"),
+        ("env:\n  PYTEST_ADDOPTS: -k one\n" + _images_yml(), "the workflow env sets"),
+        (
+            _images_yml().replace("    steps:\n", "    env:\n      PYTEST_PLUGINS: some.plugin\n    steps:\n"),
+            "the job env sets",
+        ),
+        (
+            _images_yml().replace(
+                f"      - name: {selection.DB_STEP}\n",
+                f"      - name: {selection.DB_STEP}\n        env:\n          PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'\n",
+            ),
+            "env sets one of",
+        ),
+        (_images_yml(db="uv run --no-sync pytest tests/db -k 'unbalanced\n"), "cannot read"),
+    ],
+    ids=["an assignment", "env", "the workflow's env", "the job's env", "the step's env", "an unbalanced quote"],
+)
+def test_the_images_check_refuses_a_step_narrowed_through_the_environment(
+    tmp_path: Path, images_yml: str, refused: str
+) -> None:
+    """M4c.2a AC-2: pytest reads options and plugins from the environment, which the run text does not show."""
+    with pytest.raises(selection.SelectionError, match=refused):
+        selection.check_images(_plant_images(tmp_path, {".github/workflows/images.yml": images_yml}))
