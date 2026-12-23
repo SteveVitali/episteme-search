@@ -255,3 +255,29 @@ the pin.
   them (§ Review).
 - Diff scan: no local path, personal address, key or token. The addresses are documentation ranges (192.0.2.0/24,
   198.51.100.0/24, 203.0.113.0/24), private ones, and one invented external address in a test.
+
+## Evidence report
+
+See `docs/build/pr/M4c.4a.md`, the PR body. It holds the deliverables, the decisions, the review and the
+verification summary.
+
+- **Verdicts:**
+  - AC-1 to AC-14 are met.
+  - AC-3, AC-4 and AC-5 are fixture-verified (the Compose test, locally); the rest are engineered.
+  - CI's journald run of the weekly test is D-M4c.4a-1. The VM's clauses are M4c.10's (§11.1).
+- **Size budget:** exceeded, not split (§ Gap table).
+- **Deferrals:**
+  - Closed: D-M4c.3b-3 and D-M4b.2-2 (its Caddy half).
+  - Opened: D-M4c.4a-1 (V, the first weekly `edge` run on `main`; GATE-G3).
+- **PR:** #75, base `main`. The chain tip it forks from, `build/m4c.3b-ops-check-alerts-graduation-metrics` @
+  deed3f6, was merged to `main` (PR #74) before this run started.
+- **ci:** pass #75@bb78c2b (test 51348676996; images 51348676950).
+  - Read by `ci-boundary.sh --pr 75 --stack` at 2026-12-23T14:05Z.
+  - `test` took 13m3s and `images` 6m11s. `images` ran `caddy validate` for both issuers, `nft --check` on
+    the files and on `check_script()`, and the adapt-fixture equality test, all on ubuntu-24.04.
+  - `eval-replay` did not run: its paths were not touched.
+- **External state at the close:** expected, `chain-merged(M4b.4,M4c.1,M4c.2,M4c.2a,M4c.3a,M4c.3b)` under
+  `ext:merge-in-order`.
+- **Outcome:** done. next → M4c.4b.
+- **Closed:** 2026-12-23T14:07:09Z
+- **Validator:** `check-build-memory.sh . --staged` clean. `check-build-memory.sh .` reports one violation, `docs/build/LEDGER.md.drive-lock`: the drive loop's own lock directory, untracked. Its 59 warnings are earlier tickets' requirement-index notes.
