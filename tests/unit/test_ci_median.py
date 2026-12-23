@@ -115,3 +115,89 @@ def test_since_takes_the_first_runs_after_a_time_oldest_first(
 def test_exclude_also_applies_to_the_newest_runs() -> None:
     median, sample = ci_median.median_minutes(_api({n: [_job(60 * n)] for n in (1, 2, 3)}), "o/r", 2, exclude=[1])
     assert [run.run_id for run in sample] == [2, 3] and median == 2.5
+
+
+IMAGES_STEP = "Migrate and schema tests on the built db"
+IMAGES = ["--workflow", "images.yml", "--job", "images", "--step", IMAGES_STEP]
+
+
+def _images_api(runs: dict[int, tuple[str, list[dict[str, Any]]]]) -> Any:
+    """The `images` workflow's runs (event, jobs); any other workflow's list is a failure of the reader."""
+    listed = [{"id": run_id, "head_sha": f"{run_id:07d}abc", "event": event} for run_id, (event, _) in runs.items()]
+
+    def get_json(url: str) -> Any:
+        path = urlparse(url).path
+        if "/workflows/" in path:
+            assert path.endswith("/workflows/images.yml/runs"), url
+            return {"workflow_runs": listed if "page=1" in url else []}
+        return {"jobs": runs[int(path.split("/runs/")[1].split("/")[0])][1]}
+
+    return get_json
+
+
+def _images_job(seconds: int, *, work: str = "success", name: str = "images") -> dict[str, Any]:
+    job = _job(seconds, work=work, name=name)
+    job["steps"] = [{"name": "Image tests", "conclusion": "success"}, {"name": IMAGES_STEP, "conclusion": work}]
+    return job
+
+
+def test_another_job_is_read_by_its_workflow_job_step_and_events(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """M4c.2a: the `images` read keeps its job, the runs whose db step ran to its end, and the events it names."""
+    runs = {
+        1: ("pull_request", [_images_job(300)]),
+        2: ("push", [_images_job(900)]),  # an event the read leaves out
+        3: ("workflow_dispatch", [_images_job(400), _job(999)]),  # a job of another name is not read
+        4: ("pull_request", [_images_job(60, work="skipped")]),  # the db step did not run
+        5: ("pull_request", [_images_job(500, work="failure")]),  # red, but the step ran to its end
+    }
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    monkeypatch.setattr(ci_median, "github_get_json", lambda token: _images_api(runs))
+    events = ["--event", "pull_request", "--event", "workflow_dispatch"]
+    command = ["--repo", "o/r", "--runs", "3", "--limit-minutes", "7.5", *IMAGES, *events]
+    assert ci_median.main(command) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert [line.split()[1] for line in lines[:-1]] == ["1", "3", "5"]
+    assert lines[-1] == "median of 3 `images` runs: 6.67 min (within the 7.5-minute bound)"
+    assert ci_median.main([*command[:-4], "--event", "push", "--runs", "1"]) == 1  # 15 min, over 7.5
+    assert "median of 1 `images` runs: 15.00 min (OVER the 7.5-minute bound)" in capsys.readouterr().out
+    with pytest.raises(LookupError, match=r"only 3 `images` runs ran 'Migrate and schema tests on the built db'"):
+        ci_median.median_minutes(
+            _images_api(runs), "o/r", 4, workflow="images.yml", job_name="images", work_step=IMAGES_STEP,
+            events=("pull_request", "workflow_dispatch"),
+        )  # fmt: skip
+
+
+def test_without_the_new_options_the_reader_reads_the_test_job_over_every_event() -> None:
+    """The defaults are today's: ``ci.yml``, the job `test`, pytest's step, every event."""
+    jobs = {1: [_job(120)], 2: [_job(240)]}
+    events = {1: "push", 2: "workflow_dispatch"}
+    inner = _api(jobs)
+
+    def get_json(url: str) -> Any:
+        listed = inner(url)
+        for run in listed.get("workflow_runs", []):
+            run["event"] = events[run["id"]]
+        return listed
+
+    median, sample = ci_median.median_minutes(get_json, "o/r", runs=2)
+    assert [run.event for run in sample] == ["push", "workflow_dispatch"] and median == 3.0
+    parser_defaults = {"workflow": "ci.yml", "job": "test", "step": WORK, "event": []}
+    seen: dict[str, Any] = {}
+
+    def fake_median(*args: Any, **kwargs: Any) -> Any:
+        seen.update(kwargs)
+        raise SystemExit(0)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("GITHUB_TOKEN", "t")
+        patch.setattr(ci_median, "median_minutes", fake_median)
+        with pytest.raises(SystemExit):
+            ci_median.main(["--repo", "o/r"])
+    assert {
+        "workflow": seen["workflow"],
+        "job": seen["job_name"],
+        "step": seen["work_step"],
+        "event": seen["events"],
+    } == (parser_defaults)
