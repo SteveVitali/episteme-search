@@ -5,7 +5,8 @@ the others keep their collection order, and so does each file's own tests. Under
 --no-loadscope-reorder`` a worker takes files in this order, so the longest files start first and no worker is left
 with one of them at the end. Only the order changes: ``tests/support/selection.py`` checks that the ids are the
 default selection, each once, in an order that does not depend on the hash seed. A named file that holds no collected
-test is an error, so a renamed or deleted file cannot leave a stale name behind.
+test moves nothing: a selection may leave it out (a `-k`, a small tree in a test of the check), and
+``tests/unit/test_start_order.py`` checks that every name of the Makefile and of ``images.yml`` is a test file.
 
 Loaded as a pytest plugin by ``tests/conftest.py``. Without the option nothing moves.
 """
@@ -38,7 +39,4 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     if not named:
         return
     rank = {path: n for n, path in enumerate(named)}
-    found = {item.nodeid.split("::", 1)[0] for item in items}
-    if absent := [path for path in named if path not in found]:
-        raise pytest.UsageError(f"{OPTION}: no collected test in {', '.join(absent)}")
     items[:] = sorted(items, key=lambda item: rank.get(item.nodeid.split("::", 1)[0], len(named)))

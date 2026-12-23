@@ -21,8 +21,9 @@ hash seed.
     python -m tests.support.selection compare-images --base REF [--head REF]   the same, for the `images` job's ids
     python -m tests.support.selection outcomes A.xml B.xml              two JUnit reports; exit 1 on a difference
 
-A collection runs in a child process (this file, as a script) without the worker options and without
-``--canary-report``, so it starts no worker and writes no report. Standard library, pytest and PyYAML (pinned in the
+A collection runs in a child process (this file, as a script) without the worker options, ``--canary-report`` and
+``--start-first`` (which only reorders; ``tests/unit/test_start_order.py``), so it starts no worker and writes no
+report. Standard library, pytest and PyYAML (pinned in the
 ``dev`` extra; the workflow file is read in the parent process only): ``compare`` runs this file against a tree that may
 not hold it.
 """
@@ -74,6 +75,9 @@ _RUNS_NOTHING = {"--co", "--collect-only", "--setup-only", "--setup-plan"}
 # The options of the two parallel targets (Makefile, PYTEST_PARALLEL), by whether a value follows as its own word.
 _WORKER_VALUED = ("-n", "--numprocesses", "--dist", "--max-worker-restart")
 _WORKER_FLAGS = ("--no-loadscope-reorder",)
+# The workers' start order (tests/support/order.py, M4c.2a): it only reorders, so a collection leaves it out, as it does
+# the canary report; a tree without the plugin (a small tree in a test of this check) then reads the same.
+_ORDER_VALUED = ("--start-first",)
 _REFERENCE = "reference"
 # The `images` job (M4c.2a): its workflow file, and its two pytest steps by name.
 IMAGES_WORKFLOW = ".github/workflows/images.yml"
@@ -109,7 +113,7 @@ def target_commands(root: Path, target: str) -> list[list[str]]:
 
 
 def _split(args: Sequence[str]) -> tuple[list[str], list[str]]:
-    """(the worker options, the rest without ``--canary-report``)."""
+    """(the worker options, the rest without ``--canary-report`` and ``--start-first``)."""
     workers: list[str] = []
     rest: list[str] = []
     words = iter(args)
@@ -119,7 +123,7 @@ def _split(args: Sequence[str]) -> tuple[list[str], list[str]]:
             workers.append(word)
         elif name in _WORKER_VALUED:
             workers += [word] if "=" in word else [word, next(words)]
-        elif name == "--canary-report":
+        elif name == "--canary-report" or name in _ORDER_VALUED:
             if "=" not in word:
                 next(words)
         else:
