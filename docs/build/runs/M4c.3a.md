@@ -134,13 +134,13 @@ upgrades with the Sunday window, Docker held; Dependabot for `app`, `db`, `proxy
 | D4 logs: journald, Ops Agent, `_Default` 30 d, the request line, sampling, query text only there, retention lint (REQ-D1-24, REQ-B1-45) | fixture-verified | fixture-verified | met | `es/shell/request_log.py`; `ops/vm/ops-agent/config.yaml`; `ops/vm/journald/es.conf`; `tests/unit/test_request_log.py`, `test_ops_agent.py`, `test_log_retention.py`; `tests/db/test_query_text_stores.py`; `tests/canary/test_canaries.py` | agent's acceptance live: D-M4c.3a-2 |
 | D5 uptime check and `_Default` retention in the program (REQ-D1-24, -26) | engineered | engineered | met | `ops/infra/es_infra/observability.py`; `tests/unit/test_infra_observability.py` | |
 | D6 upgrades and Dependabot (REQ-D1-28 offline, REQ-D1-29) | engineered | engineered | met-differently (ADR-074) | `ops/vm/apt/*`, `es-reboot-window.*`, `docker/db/Dockerfile`, `.github/dependabot.yml`; `tests/unit/test_upgrades.py`; `tests/images/test_db_image.py::test_the_build_upgrades_the_os_packages_and_holds_postgresql` | only `postgresql-18` held: pgvector is built from source in the base, no package to hold. The rebuild is Dependabot's weekly digest bump, as REQ-D1-29 reads |
-| AC-1 `docker inspect`, secret lists, shared table, image scan, canary-secret log test | fixture-verified | fixture-verified | met | `tests/images/test_prod_compose.py` (4 passed locally at 2026-12-23T09:39:32Z); `tests/unit/test_host_secrets.py` | on `main`: D-M4c.3a-1 |
+| AC-1 `docker inspect`, secret lists, shared table, image scan, canary-secret log test | fixture-verified | fixture-verified | met-engineered(D-M4c.3a-1) | `tests/images/test_prod_compose.py` (4 passed locally at 2026-12-23T09:39:32Z); `tests/unit/test_host_secrets.py` | on `main`: D-M4c.3a-1 |
 | AC-2 `/healthz` per state; no secret; a stale worker | engineered | engineered | met | `tests/unit/test_healthz.py` (11 tests, a hung database included) | |
 | AC-3 mocks: uptime check; `_Default` 30 days, no sink | engineered | engineered | met | `tests/unit/test_infra_observability.py` | |
-| AC-4 one request line per search; journald scan; sampling at 1.0 | fixture-verified | fixture-verified | met | `tests/unit/test_request_log.py` (sampling, fields, `q`, units, redaction); the Compose test (one line, the scan for QUERY, BODY, KEY, TOKEN, SECRET and the OAuth code) | journald driver: D-M4c.3a-1 |
+| AC-4 one request line per search; journald scan; sampling at 1.0 | fixture-verified | fixture-verified | met-engineered(D-M4c.3a-1) | `tests/unit/test_request_log.py` (sampling, fields, `q`, units, redaction); the Compose test (one line, the scan for QUERY, BODY, KEY, TOKEN, SECRET and the OAuth code) | journald driver: D-M4c.3a-1 |
 | AC-5 sentinel query absent from usage, `spend_calls`, metrics, analytics; retention lint | engineered | engineered | met | `tests/db/test_query_text_stores.py`; `tests/canary/test_canaries.py`; `tests/unit/test_log_retention.py` | |
 | AC-6 apt check; `db` test build; Dependabot | engineered | engineered | met | `tests/unit/test_upgrades.py`; `tests/images/test_db_image.py` (run on `es-db:m4c3a`; fails on an image built without the upgrade) | |
-| AC-7 REQ-C6-15 journald case, REQ-B2-31, REQ-B2-29 by tests naming the ids | fixture-verified | fixture-verified | met | `tests/images/test_prod_compose.py` (REQ-C6-15); `tests/unit/test_log_retention.py`, `tests/unit/test_infra_observability.py` (REQ-B2-31, REQ-B2-29); D-M1.7a-3 DONE, D-M4b.2-2 annotated (Caddy half is M4c.4a's) | live read: GATE-G3 row 14 |
+| AC-7 REQ-C6-15 journald case, REQ-B2-31, REQ-B2-29 by tests naming the ids | fixture-verified | fixture-verified | met-engineered(D-M4c.3a-1) | `tests/images/test_prod_compose.py` (REQ-C6-15); `tests/unit/test_log_retention.py`, `tests/unit/test_infra_observability.py` (REQ-B2-31, REQ-B2-29); D-M1.7a-3 DONE, D-M4b.2-2 annotated (Caddy half is M4c.4a's) | live read: GATE-G3 row 14 |
 | AC-8 the universal phase-gate AC | agentic | agentic | met | this ledger; `docs/adr/ADR-074-…`; DEFERRALS; BUILD_INDEX and LEDGER at closeout | |
 | Out of scope: `es-ops-check.timer`, alerts, hot-set metric (M4c.3b); Caddyfile, `es-edge`, proxy logs (M4c.4a); `es-deploy`, release contents (M4c.4b) | — | — | met | none built; the proxy is only left out of the Compose test; `/opt/es/current` is the interface `es-deploy` will write (ADR-074 decision 4) | |
 | I-1, I-8, I-9, I-10, I-12 | engineered | fixture-verified | met | no body text in a log (canary, Compose scan); secrets only as tmpfs files (Compose `Env` check, image scan); query text only in the request line; `/healthz` outside the registry and OpenAPI; host tools read `es.clock` | |
@@ -213,4 +213,17 @@ All local, on this branch's working tree; the fresh test server is `make testdb 
 
 ## Evidence report
 
-(Phase 6)
+See `docs/build/pr/M4c.3a.md` (the PR body): the deliverables, the verdicts, the deviations, the review and the
+verification summary.
+
+- **Verdicts:** AC-2, AC-3, AC-5, AC-6 and AC-8 met. AC-1, AC-4 and AC-7 met-engineered(D-M4c.3a-1): the journald
+  leg is the first `nightly` `compose` run on `main`. The host side live on `es-vm` is D-M4c.3a-2 (M4c.10).
+- **Size budget:** exceeded, not split (§ Gap table).
+- **Deferrals:** closed D-M1.2a-1, D-M1.7a-3, D-M4a.4-1, D-M4b.1-1, D-M4b.4-3. Opened D-M4c.3a-1, D-M4c.3a-2. Noted,
+  still OPEN: D-M4b.2-2 (its Caddy half is M4c.4a's), D-M4c.1-1 (its release half is M4c.4b's).
+- **PR:** #64, base `main` (PR #63 merged to `main` as 2eac0ee; `main` holds this branch's base 776ae97).
+- **ci:** pass #64@4e4d1d5 (images 51307100261; test 51307100063; eval-replay 51307100049), read by
+  `ci-boundary.sh --pr 64 --stack` at 2026-12-23T10:25Z. `images` took 8m48s and `test` 8m13s. Both are single
+  runs that D-M4c.2a-1 and D-M4c.2a-2 do not read: those rows read the first 10 runs after PR #63 landed.
+- **Outcome:** done. next → M4c.3b.
+- **Closed:** 2026-12-23T10:26:06Z

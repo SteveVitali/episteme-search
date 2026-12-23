@@ -105,13 +105,20 @@ It also found these should-fixes, all applied with tests:
 
 The run ledger lists every finding and its fix.
 
+## Verdicts
+
+- AC-2, AC-3, AC-5, AC-6 and AC-8 are met.
+- AC-1, AC-4 and AC-7 are met-engineered(D-M4c.3a-1): their journald leg is the first `nightly` `compose` run on
+  `main`.
+- The size budget is exceeded and the ticket was not split: 2,534 changed lines without `docs/`, against 1,300.
+
 ## Verification
 
 See `docs/build/runs/M4c.3a.md` § Evidence log. Local summary:
 - `make lint` and mypy are clean.
-- `make pytest` passed with 2 workers. With 4, the runs lost 600 to 700 tests to connection drops, the known
-  host-load flake; the server did not restart.
-- `make contract` and `make canary` are green.
+- `make pytest` with 2 workers, after every fix: 5,507 passed and 4 skipped; the serial leg passed (22). With 4
+  workers, the runs lost 600 to 700 tests to connection drops, the known host-load flake; the server did not restart.
+- `make contract` and `make canary` are green (canary: 16 passed).
 - The image tests and the Compose test (4 passed) ran on images built from the branch.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
