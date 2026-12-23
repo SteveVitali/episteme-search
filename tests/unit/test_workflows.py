@@ -155,6 +155,23 @@ def test_the_test_job_s_frame() -> None:
     assert pytest_step["name"] == load_script("ops/ci/ci_median.py").WORK_STEP
 
 
+def test_the_mypy_cache_is_keyed_by_every_input_and_skipped_with_the_work() -> None:
+    """M4c.2a (ADR-073): the combined cache action, pinned; its key holds the lock, the configuration and the Python and
+    mypy versions; its condition is the docs-only one, so it saves on every branch, and it holds nothing but mypy's
+    data."""
+    job = steps(load("ci.yml"), "test")
+    by_name = {s.get("name"): s for s in job}
+    key_step, cache, mypy = by_name["mypy cache key"], by_name["mypy cache"], by_name["mypy"]
+    assert job.index(key_step) < job.index(cache) < job.index(mypy)
+    assert cache["uses"].startswith("actions/cache@") and cache["with"]["path"] == ".mypy_cache"
+    assert set(cache["with"]) == {"path", "key"}
+    key = cache["with"]["key"]
+    assert "${{ steps.mypy-key.outputs.versions }}" in key and "hashFiles('uv.lock', 'pyproject.toml')" in key
+    assert "platform.python_version()" in key_step["run"] and "mypy.version.__version__" in key_step["run"]
+    for step in (key_step, cache):
+        assert step["if"] == "steps.scope.outputs.docs_only != 'true'"
+
+
 # ---- images.yml ----------------------------------------------------------------------------------------------------
 
 
