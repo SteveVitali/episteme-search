@@ -231,6 +231,16 @@ fresh from the pin. Other sessions kept the machine's load average between about
     360 s limit under this machine's load; GS-T mean nDCG@10 0.666416, GS-K MRR@10 0.995.
   - `tests/unit/test_eval_commands.py` and `test_eval_isolation.py`: 36 passed.
   - `make lint`: clean.
+- **`-m compose tests/images/test_deploy_compose.py`** (`es-deploy`, whose `release.env` now names the bucket), on the
+  same images:
+  - The first run failed 1 of 10: `test_a_release_under_load_holds_or_fails_requests_only_during_the_restart`. Its
+    "slow" requests had ended about 0.3 s before the db restart opened, while the machine's load average was about
+    60 to 100.
+  - The second run passed 10 of 10 (339.6 s, load average about 40).
+  - That flow writes no safety record. This is the test's load sensitivity, not a defect.
+- **CI on 66d4a7e:** `ci: pass #77@66d4a7e (images 51403038713; eval-replay 51403038566; test 51403038600)`, read by
+  `ci-boundary.sh --pr 77 --stack` at about 18:20Z. On 573e7a6, `test` and `images` had passed and `eval-replay`
+  failed (§ Progress).
 - **Not run:** a live bucket or token (D-M4c.5a-1). `nightly`'s weekly `edge` job runs on `main` only
   (D-M4c.4a-1).
 
@@ -248,3 +258,10 @@ fresh from the pin. Other sessions kept the machine's load average between about
 - **Decision record:** ADR-078 (11 decisions).
 - **Deviations:** § Deviations; the size budget was exceeded and the ticket was not split.
 - **Layer:** engineered. Live: fixture-only (directory and mock-transport stores; no cloud call).
+- **PR:** #77, base `main` (§ header).
+- **ci:** pass #77@66d4a7e (images 51403038713; eval-replay 51403038566; test 51403038600).
+- **External state at the close:** expected, `chain-merged(M4b.4,M4c.1,M4c.2,M4c.2a,M4c.3a,M4c.3b,M4c.4a,M4c.4b)`
+  under `ext:merge-in-order`. No bucket, token or cloud call; no merge; no workflow started.
+- **Outcome:** done. next → M4c.5b.
+- **Closed:** 2026-12-23T18:27:17Z
+- **Validator:** `check-build-memory.sh . --staged` clean (27 changed protected lines judged). `check-build-memory.sh .` reports one violation, `docs/build/LEDGER.md.drive-lock`: the drive loop's own lock directory, untracked. Its 58 warnings are earlier records' (requirement-index notes, ledger budgets).
