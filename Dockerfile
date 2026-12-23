@@ -4,7 +4,7 @@
 # release's contents) and, under /app/release/, the release's host files; eval/, tests/ and ops/infra/ never enter it (spec §11.3, REQ-E1-02), and neither do the
 # evaluation SDKs (no extras are installed). Base images are pinned by digest.
 
-FROM ghcr.io/astral-sh/uv:0.12.6@sha256:88bc6eb1ccd4b82efd0e1b530caffabddf50dc2bf612e66c14ea25b8ee8a4d3d AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
 FROM python:3.14-slim-trixie@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604 AS deps
 COPY --from=uv /uv /usr/local/bin/uv
