@@ -70,7 +70,7 @@ from es.shell.oauth import (
     new_state,
     state_matches,
 )
-from es.shell.safety import UNWIRED, SafetyRecords
+from es.shell.safety import JOURNAL, SafetyRecords
 from es.shell.sessions import SESSION_COOKIE, mint_session, session_cookie
 from es.vendors.github import GitHubClient, GitHubError
 
@@ -106,7 +106,7 @@ class Console:
     quotas: Quotas = field(default_factory=load_quotas)
     clock: Clock = SYSTEM_CLOCK
     brand: Brand = BRAND
-    safety: SafetyRecords = UNWIRED  # the safety-record function (M4c.5a); revoke and delete call it (M4b.2)
+    safety: SafetyRecords = JOURNAL  # the safety-record function (M4c.5a); revoke and delete call it (M4b.2)
     legal_values: Mapping[str, str] | None = None  # §8.10's placeholders, from `es-legal` (M4b.4; None: left as tokens)
     _client: GitHubClient | None = field(default=None, init=False, repr=False)
 

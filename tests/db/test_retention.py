@@ -430,6 +430,21 @@ def test_matches_and_terminal_deliveries_go_at_30_days(db: Database, conn: Conn)
     assert states == ["dropped", "pending"]
 
 
+def test_an_uploaded_safety_record_goes_13_days_after_its_upload_and_a_waiting_one_stays(
+    db: Database, conn: Conn
+) -> None:
+    """Part 03 §3.11.1 "Kept" (M4c.5a): ``retention`` deletes a row uploaded over 13 days ago; a younger one, and one
+    never uploaded (``--mirror-later``, however old), stay."""
+    conn.execute(
+        "INSERT INTO ops_journal (op, table_name, pk, at, mirrored_at) VALUES "
+        "('suppress', 'suppressions', '\"a\"', now() - interval '20 days', now() - interval '13 days 1 hour'), "
+        "('suppress', 'suppressions', '\"b\"', now() - interval '20 days', now() - interval '12 days 23 hours'), "
+        "('suppress', 'suppressions', '\"c\"', now() - interval '20 days', NULL)"
+    )
+    assert _retention(db).deleted["ops_journal"] == 1
+    assert sorted(r[0] for r in conn.execute("SELECT pk #>> '{}' FROM ops_journal")) == ["b", "c"]
+
+
 def _monitor_of(conn: Conn) -> UUID:
     from tests.db.retention_rows import _monitor
 
@@ -450,6 +465,7 @@ def test_the_steps_run_in_section_3_6_1s_order(db: Database, conn: Conn) -> None
         "usage_daily",
         "monitor_matches",  # M4a.2: matches and terminal deliveries at 30 days (Part 07 §7.3)
         "webhook_deliveries",
+        "ops_journal",  # M4c.5a: uploaded safety records at 13 days (Part 03 §3.11.1)
     ]
     o = new_outlet(conn, "order.example")
     expired = aged(conn, o, 95)

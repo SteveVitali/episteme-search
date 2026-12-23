@@ -16,8 +16,10 @@ is absent until the operator records the time Voyage's training opt-out took eff
 later than now.
 
 A change of ``verbatim_guard_k`` also writes the ``guard`` version of the new k, which ends every cached summary (§2.2,
-``es.llm.summary_cache``). A restricting change's ``restrict_policy`` safety record and ``--mirror-later`` are M4c.5a's
-(Q-90); the rest of §8.12's keys arrive with M4b.4.
+``es.llm.summary_cache``). A restricting change (``restricts``: the blurb switch-off, a lower ``blurb_cap_chars`` or
+``verbatim_guard_k``; Q-90) saves its ``restrict_policy`` safety record (the key, its old and new values) in the
+transaction; a failed upload rolls it back unless ``mirror_later`` (``policy set --mirror-later``; M4c.5a). Any other
+change, a lower ``window_days`` included, and the restore gate's write save none (Part 03 §3.11.1).
 
 ``console_banner`` (``null`` or ``{"message": string}``) and the three version members (§8.8's object, validated by
 ``es.shell.terms.valid_versions``) are M4b.3's: ``es-admin banner set|clear`` and ``es-admin terms publish`` write them
@@ -43,6 +45,7 @@ from es.config.policy import Ruling, load_policy_rulings
 from es.db.audit import write_audit
 from es.db.versions import ensure_version
 from es.guard.verbatim import GUARD_COMPONENT, guard_version_string
+from es.shell.safety import JOURNAL, SafetyRecords, Upload, save_record
 
 __all__ = [
     "BANNER_MAX",
@@ -55,6 +58,7 @@ __all__ = [
     "PolicyKey",
     "banner_text_ok",
     "parse_value",
+    "restricts",
     "set_policy",
     "set_window",
     "show_policy",
@@ -203,6 +207,16 @@ def _validate_object(key: PolicyKey, value: Any) -> None:
         raise PolicyError(f"{key.name} is §8.8's object: current, required, next and next_effective_at")
 
 
+def restricts(name: str, old: Any, new: Any) -> bool:
+    """§3.11.1's restricting ``policy_config`` changes: ``display_publisher_description`` switched off, a lower
+    ``blurb_cap_chars`` or ``verbatim_guard_k`` (an unset old value counts as looser)."""
+    if name == "display_publisher_description":
+        return new is False and old is not False
+    if name in ("blurb_cap_chars", "verbatim_guard_k"):
+        return old is None or new < old
+    return False
+
+
 def _check_ruling(key: PolicyKey, value: Any, ruling: str | None, rulings: Mapping[str, Ruling]) -> None:
     if ruling is None:
         raise PolicyError(f"{key.name} changes only after a recorded operator ruling: pass --ruling <id>")
@@ -224,9 +238,11 @@ async def set_policy(
     restore: bool = False,
     rulings: Mapping[str, Ruling] | None = None,
     clock: Clock = SYSTEM_CLOCK,
+    mirror_later: bool = False,
+    safety: SafetyRecords = JOURNAL,
 ) -> PolicyChange:
     """The audited change of one key, in one transaction (the caller's connection must be idle: this opens it).
-    ``restore`` is the restore gate's call (§3.11.1): no ruling check."""
+    ``restore`` is the restore gate's call (§3.11.1): no ruling check and no safety record."""
     key = _key(name)
     validate_value(name, value, now=clock.now())
     if not reason or not reason.strip():
@@ -259,9 +275,16 @@ async def set_policy(
             raise RuntimeError(f"policy_config {name} was not written")
         old = None if row is None else {"value": row[0], "version": row[1]}
         new = {"value": value, "version": written[0], "reason": reason.strip(), "ruling": ruling, "restore": restore}
+        if mirror_later:
+            new["mirror_later"] = True
         await write_audit(
             conn, actor=actor, action="policy.set", object_kind="policy_config", object_id=name, old=old, new=new
         )
+        previous = None if row is None else row[0]
+        if not restore and restricts(name, previous, value):
+            await save_record(safety, conn, op="restrict_policy", table_name="policy_config", pk=name,
+                              image={"key": name, "old": previous, "new": value},
+                              upload=Upload.LATER if mirror_later else Upload.NOW)  # fmt: skip
         if name == "verbatim_guard_k":
             await ensure_version(conn, GUARD_COMPONENT, guard_version_string(value))
         if name == WINDOW_KEY:  # §3.5.3: the one stored count follows the window in the same transaction

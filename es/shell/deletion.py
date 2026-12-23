@@ -39,9 +39,9 @@ from es.config.store_table import load_store_table
 from es.ids import IdPrefix, format_id
 from es.shell.accounts import BanReason, identity_hash, upsert_ban
 from es.shell.revoke import revoke_key
-from es.shell.safety import UNWIRED, SafetyRecords, save_record
+from es.shell.safety import JOURNAL, SafetyRecords, save_record
 
-__all__ = ["DELETION_ACTOR", "DeletedAccount", "delete_account", "export_account"]
+__all__ = ["DELETION_ACTOR", "DeletedAccount", "delete_account", "export_account", "save_ban_record"]
 
 DELETION_ACTOR: Final = "user:console"  # the audit actor of a revocation the account holder makes in the console
 
@@ -68,7 +68,7 @@ async def delete_account(
     *,
     identity_key: bytes,
     actor: str = DELETION_ACTOR,
-    safety: SafetyRecords = UNWIRED,
+    safety: SafetyRecords = JOURNAL,
 ) -> DeletedAccount | None:
     """§8.11's self-deletion, steps 1 to 4, in one transaction; ``None`` when the account does not exist."""
     async with conn.transaction():
@@ -100,10 +100,18 @@ async def delete_account(
         await conn.execute("DELETE FROM accounts WHERE account_id = %s", [account_id])  # step 3, with its cascades
         github_hash = identity_hash(identity_key, github_id)
         ban = await upsert_ban(conn, github_hash, BanReason.DELETION_COOLDOWN)  # step 4
-        await save_record(safety, conn, op="ban", table_name="banned_identities", pk=github_hash.hex(), image={
-            "github_id_hash": github_hash.hex(), "reason": str(ban.reason), "expires_at": ban.expires_at.isoformat(),
-        })  # fmt: skip
+        await save_ban_record(safety, conn, github_hash)
     return DeletedAccount(account_id, revoked, status == "suspended", ban.expires_at)
+
+
+_BAN_ROW: Final = "SELECT to_jsonb(b) FROM banned_identities b WHERE github_id_hash = %s"
+
+
+async def save_ban_record(safety: SafetyRecords, conn: psycopg.AsyncConnection[Any], github_hash: bytes) -> None:
+    """The ``ban`` record of a new or extended ``banned_identities`` row: its image is the row (§3.11.1)."""
+    row = await (await conn.execute(_BAN_ROW, [github_hash])).fetchone()
+    assert row is not None  # noqa: S101 -- written just before, in this transaction
+    await save_record(safety, conn, op="ban", table_name="banned_identities", pk=github_hash.hex(), image=row[0])
 
 
 # ---- export --------------------------------------------------------------------------------------------------------

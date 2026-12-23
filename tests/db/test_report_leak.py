@@ -35,7 +35,7 @@ RECEIVED = "The report was received."
 class _FailingSafety:
     """A safety-record function that cannot save: the revocation rolls back (§8.4)."""
 
-    async def save(self, conn: Any, *, op: str, table_name: str, pk: str, image: Mapping[str, Any]) -> None:
+    async def save(self, conn: Any, *, op: str, table_name: str, pk: str, image: Mapping[str, Any], **_: Any) -> bool:
         raise RuntimeError("the safety store is unreachable")
 
 

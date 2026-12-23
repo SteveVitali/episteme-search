@@ -21,6 +21,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from fnmatch import fnmatchcase
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from uuid import UUID, uuid4
@@ -39,13 +40,14 @@ from es.registry import loader
 from es.shell.accounts import identity_hash
 from es.shell.keys import mint_key
 from es.shell.legal import LegalKind, add_request
-from es.shell.safety import SafetyRecordError
+from es.shell.safety import install_store
 from tests.db.jobs import connect
 from tests.db.retention_rows import stored_file
 from tests.db.rights_rows import store_document
 from tests.support.database import Database
 from tests.support.pipeline import run
 from tests.support.registry import fixture_registry
+from tests.support.safety import FlakyStore
 from tests.support.search import scalar
 from tests.support.shell import IP_KEY
 
@@ -732,16 +734,12 @@ def test_a_citation_for_an_effect_its_request_asks_for_is_accepted(
 
 
 def test_a_suppression_whose_safety_record_cannot_be_saved_exits_1_with_the_error_and_writes_nothing(
-    db: Database, conn: Conn, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+    db: Database, conn: Conn, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
     """§8.12: "A command that writes a safety record fails when the upload fails" (Part 03 §3.11): the suppression,
     its effect and its audit row roll back, and the command exits 1 with the error, not a traceback."""
     subs = _documents(Env(db, conn, monkeypatch))
-
-    async def failing(*_args: Any, op: str, **_kwargs: Any) -> None:
-        raise SafetyRecordError(op)
-
-    monkeypatch.setattr(content, "save_record", failing)
+    install_store(FlakyStore(tmp_path))  # the bucket unreachable
     summaries = scalar(conn, "SELECT count(*) FROM summaries")
     before = last_audit_id(conn)
     capfd.readouterr()
@@ -754,6 +752,7 @@ def test_a_suppression_whose_safety_record_cannot_be_saved_exits_1_with_the_erro
     assert scalar(conn, "SELECT count(*) FROM summaries") == summaries
     assert scalar(conn, "SELECT ai_input::text FROM documents WHERE url_key = %s", [DOCUMENTS["a"][1]]) == "allow"
     assert audits_since(conn, before) == []
+    assert scalar(conn, "SELECT count(*) FROM ops_journal") == 0
 
 
 # ---- legal add --received ---------------------------------------------------------------------------------------

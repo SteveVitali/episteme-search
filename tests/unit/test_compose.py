@@ -28,6 +28,7 @@ RELEASE_ENV = {
     "ES_REGISTRY": "registry.invalid/project/es",
     "ES_APP_DIGEST": "sha256:" + "a" * 64,
     "ES_DB_DIGEST": "sha256:" + "b" * 64,
+    "ES_BACKUP_BUCKET": "project-es-backup",  # es-deploy writes it from the project (M4c.5a)
 }
 MIB = 2**20
 
@@ -198,6 +199,18 @@ def test_prod_logs_through_journald_and_uses_file_secrets() -> None:
     for spec in config["services"].values():
         for value in (spec.get("environment") or {}).values():
             assert "PASSWORD=" not in str(value)
+
+
+def test_the_safety_store_is_the_bucket_in_prod_and_a_directory_locally() -> None:
+    """Part 03 §3.11.1's store port (M4c.5a): the services that write a safety record read ``ES_BACKUP_BUCKET`` in
+    production and never ``ES_SAFETY_DIR``, which ``es.shell.safety.store_from_env`` would prefer."""
+    prod, local = compose_config("compose.prod.yaml")["services"], compose_config("compose.yaml")["services"]
+    for name in ("migrate", "api", "worker"):
+        assert prod[name]["environment"]["ES_BACKUP_BUCKET"] == "project-es-backup", name
+        assert "ES_SAFETY_DIR" not in prod[name]["environment"], name
+        assert local[name]["environment"]["ES_SAFETY_DIR"] == "/run/es-safety", name
+        assert "ES_BACKUP_BUCKET" not in local[name]["environment"], name
+    assert all("ES_SAFETY_DIR" not in (spec.get("environment") or {}) for spec in prod.values())
 
 
 def test_local_stack_has_no_cloud_credential_and_only_generated_app_keys() -> None:

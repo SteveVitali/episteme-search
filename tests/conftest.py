@@ -5,11 +5,13 @@ harness of §11.4.2 (a template migrated once, a clone per test) from tests/supp
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 from datetime import UTC, datetime
 
 import pytest
 
 from es.clock import FakeClock
+from es.shell.safety import DirectoryStore, install_store
 from tests.support.mirror_guard import install_mirror_guard
 
 pytest_plugins = ["tests.support.netguard", "tests.support.database", "tests.support.order", "pytester"]
@@ -39,3 +41,15 @@ def _mirror_guard(request: pytest.FixtureRequest) -> None:
     database = request.getfixturevalue("db")
     with database.connect() as conn:
         install_mirror_guard(conn)
+
+
+@pytest.fixture(autouse=True)
+def safety_store(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Iterator[DirectoryStore]:
+    """Every test's process store of safety records (Part 03 §3.11.1: "a directory in tests"; M4c.5a): a fresh
+    directory, installed in this process and named by ``ES_SAFETY_DIR`` for the processes a test starts."""
+    root = tmp_path_factory.mktemp("safety")
+    monkeypatch.setenv("ES_SAFETY_DIR", str(root))
+    store = DirectoryStore(root)
+    install_store(store)
+    yield store
+    install_store(None)

@@ -105,7 +105,8 @@ volumes:
         (run_dir / "override.yaml").write_text(text)
         self.run_dir = run_dir
         self.env = {**os.environ, "ES_REGISTRY": "local.invalid/es", "ES_APP_DIGEST": "sha256:" + "0" * 64,
-                    "ES_DB_DIGEST": "sha256:" + "0" * 64, "ES_RUN_DIR": str(run_dir)}  # fmt: skip
+                    "ES_DB_DIGEST": "sha256:" + "0" * 64, "ES_RUN_DIR": str(run_dir),
+                    "ES_BACKUP_BUCKET": "local-es-backup"}  # fmt: skip
         self.port = 0
         self.context = ssl.create_default_context()
 

@@ -16,7 +16,8 @@ The documents stay listable either way: ``status`` is untouched (REQ-B2-13: meta
 flag on its next batch (it re-reads the outlets under the shared lock). ``--request`` (M4b.4) cites a
 ``legal_requests`` row, checked like a suppression's ``request_ref`` (§8.10; ``es.shell.legal.check_citation``): an
 accepted request, and for a publisher request a DMARC pass and the outlet inside its verified domain. The audit row is
-§2.9's ``outlet.rights``. The ``restrict_outlet`` safety record with ``--mirror-later`` is M4c.5a's.
+§2.9's ``outlet.rights``. Setting a flag saves the ``restrict_outlet`` safety record (Part 03 §3.11.1: the outlet id and
+the flag) in the transaction; a failed upload rolls it back unless ``mirror_later`` (M4c.5a). Clearing writes none.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ from es.db.versions import ensure_version
 from es.ingest.rights import RIGHTS_COMPONENT, RIGHTS_VERSION, OutletRights
 from es.registry.loader import outlet_rights_from_row, reresolve_outlet
 from es.shell.legal import LegalError, check_citation, cited_request
+from es.shell.safety import JOURNAL, SafetyRecords, Upload, save_record
 
 __all__ = ["OUTLET_FLAGS", "FlagError", "FlagResult", "set_outlet_flag"]
 
@@ -82,7 +84,7 @@ async def _resolve_afresh(conn: AsyncConn, outlet: OutletRights, outlet_id: UUID
 
 async def set_outlet_flag(
     conn: AsyncConn, domain: str, flag: str, on: bool, *, actor: str, reason: str, request_ref: str | None = None,
-    mirror_later: bool = False,
+    mirror_later: bool = False, safety: SafetyRecords = JOURNAL,
 ) -> FlagResult:  # fmt: skip
     """Set (``on``) or clear one flag of the outlet ``domain`` and re-resolve its documents, in one transaction (the
     caller's connection must be idle: this opens it)."""
@@ -117,6 +119,10 @@ async def set_outlet_flag(
         outlet = outlet_rights_from_row(row | {flag: on}, row["registry_version"], row["loaded_at"])
         if on:
             n_docs, n_summaries = await reresolve_outlet(conn, outlet, row["outlet_id"], rights_vid)
+            outlet_ref = str(row["outlet_id"])
+            await save_record(safety, conn, op="restrict_outlet", table_name="outlets", pk=outlet_ref,
+                              image={"outlet_id": outlet_ref, "domain": row["domain"], "columns": {flag: True}},
+                              upload=Upload.LATER if mirror_later else Upload.NOW)  # fmt: skip
         else:
             n_docs, n_summaries = await _resolve_afresh(conn, outlet, row["outlet_id"], rights_vid)
     return FlagResult(row["domain"], flag, on, n_docs, n_summaries)

@@ -13,8 +13,9 @@ M4b.4, ADR-070).
   ``summary_disabled`` is ``outlet flag <domain> summary_disabled on --request <id>``.
 - ``llm clear-vendor-block``: Part 06 §6.10's operator clear of ``instance_state.llm_vendor_block``.
 
-``--mirror-later`` is accepted and audited on the commands that save a safety record (§8.12); until M4c.5a wires the
-function no record is written, so the flag changes nothing else yet.
+``--mirror-later`` (§8.12; Part 03 §3.11.1): the command commits even when the bucket is unreachable; its records wait
+in ``ops_journal`` with their images, the worker uploads them and the ``safety-record-unsaved`` alert stands until it
+has (``es.shell.safety``; M4c.5a).
 """
 
 from __future__ import annotations
@@ -42,7 +43,7 @@ from es.ids import IdPrefix, InvalidIdError, format_id, parse_id
 from es.ingest.canon import CanonError, default_canonicalizer
 from es.llm.spend import VENDOR_BLOCK_KEY
 from es.shell.legal import LegalError, check_citation, cited_request
-from es.shell.safety import UNWIRED, SafetyRecords, save_record
+from es.shell.safety import JOURNAL, SafetyRecords, Upload, save_record
 
 __all__ = [
     "OPERATOR_BASES",
@@ -101,7 +102,7 @@ def parse_scope(
 
 async def suppression_apply(
     conn: AsyncConn, scope: Scope, effect: str, basis: str, *, reason: str, request_ref: str | None = None,
-    mirror_later: bool = False, safety: SafetyRecords = UNWIRED,
+    mirror_later: bool = False, safety: SafetyRecords = JOURNAL,
 ) -> Applied:  # fmt: skip
     """§2.8 "Apply" with its safety record (``op = 'suppress'``), in one transaction under the rights lock."""
     if basis not in OPERATOR_BASES:
@@ -111,10 +112,7 @@ async def suppression_apply(
                               request_ref)  # fmt: skip
         async with conn.transaction():
             await take_rights_lock(conn, exclusive=True)
-            applied = await write_suppression(conn, request)
-            pk = str(applied.suppression_id)
-            await save_record(safety, conn, op="suppress", table_name="suppressions", pk=pk,
-                              image={"suppression_id": pk, "mirror_later": mirror_later})  # fmt: skip
+            applied = await write_suppression(conn, request, mirror_later=mirror_later, safety=safety)
     except (SuppressionError, ValueError) as exc:
         raise ContentCommandError(str(exc)) from None
     return applied
@@ -140,7 +138,7 @@ class Purged:
 
 async def ai_output_purge(
     conn: AsyncConn, document: str, *, reason: str, request_ref: str | None = None, ai_off: bool = False,
-    mirror_later: bool = False, safety: SafetyRecords = UNWIRED,
+    mirror_later: bool = False, safety: SafetyRecords = JOURNAL,
 ) -> Purged:  # fmt: skip
     """§2.9 "AI-output reports": delete the document's summary, save ``purge_output``, write ``ai_output.purge``;
     ``ai_off`` adds the document-scope ``ai_off`` suppression with basis ``policy``. One transaction."""
@@ -161,13 +159,14 @@ async def ai_output_purge(
             if not deleted and not ai_off:
                 raise ContentCommandError("the document has no summary to purge; add --ai-off to switch it off")
             doc_ref = format_id(IdPrefix.DOCUMENT, document_id)
-            await save_record(safety, conn, op="purge_output", table_name="summaries", pk=doc_ref,
-                              image={"document_id": doc_ref, "mirror_later": mirror_later})  # fmt: skip
             applied = None
-            if ai_off:
+            if ai_off:  # first: its checks run before any upload, so a refused one leaves no object behind
                 request = Suppression(Scope.document(document_id), SuppressionEffect.AI_OFF, SuppressionBasis.POLICY,
                                       ACTOR, reason.strip(), request_ref)  # fmt: skip
-                applied = await write_suppression(conn, request)
+                applied = await write_suppression(conn, request, mirror_later=mirror_later, safety=safety)
+            await save_record(safety, conn, op="purge_output", table_name="summaries", pk=doc_ref,
+                              image={"document_id": doc_ref},
+                              upload=Upload.LATER if mirror_later else Upload.NOW)  # fmt: skip
             await write_audit(
                 conn, actor=ACTOR, action="ai_output.purge", object_kind="document", object_id=doc_ref,
                 new={"summary_deleted": deleted, "ai_off": applied is not None, "reason": reason.strip(),

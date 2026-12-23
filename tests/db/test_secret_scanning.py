@@ -46,7 +46,7 @@ JSON = {"Content-Type": "application/json"}
 class _FailingSafety:
     """A safety-record function that cannot save (§8.4 "Upload failure": the revocation rolls back)."""
 
-    async def save(self, conn: Any, *, op: str, table_name: str, pk: str, image: Mapping[str, Any]) -> None:
+    async def save(self, conn: Any, *, op: str, table_name: str, pk: str, image: Mapping[str, Any], **_: Any) -> bool:
         raise RuntimeError("the safety store is unreachable")
 
 

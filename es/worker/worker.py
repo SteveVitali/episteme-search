@@ -46,13 +46,19 @@ from es.worker.queue import (
 if TYPE_CHECKING:
     from es.monitors.deliveries import DeliveryRunner
 
-__all__ = ["OPS_CHECK_INTERVAL", "DeliveriesFactory", "JobContext", "OpsCheckPass", "Worker", "default_worker_id"]
+__all__ = [
+    "MIRROR_INTERVAL", "OPS_CHECK_INTERVAL", "DeliveriesFactory", "JobContext", "OpsCheckPass", "Worker",
+    "default_worker_id",
+]  # fmt: skip
 
 # The deliveries slots (Part 07 §7.5, M4a.4): a resident loop built over the worker's pool once it is open.
 type DeliveriesFactory = Callable[[AsyncConnectionPool[Any]], "DeliveryRunner"]
 # The worker half of the ops check (Part 09 §9.11; M4c.3b): a resident loop every 60 s, so a busy slot never delays it.
 type OpsCheckPass = Callable[[AsyncConnectionPool[Any]], Coroutine[Any, Any, None]]
 OPS_CHECK_INTERVAL = timedelta(seconds=60)
+# The safety records' upload retry (Part 03 §3.11.1, Q-93; M4c.5a): another resident loop of the same shape, so a
+# suspension's record is uploaded well inside the ops check's 5 minutes.
+MIRROR_INTERVAL = timedelta(seconds=60)
 
 log = logging.getLogger("es.worker")
 
@@ -93,10 +99,12 @@ class Worker:
         rng: random.Random | None = None,
         deliveries: DeliveriesFactory | None = None,
         ops_check: OpsCheckPass | None = None,
+        mirror: OpsCheckPass | None = None,
     ) -> None:
         self.dsn = dsn
         self._deliveries = deliveries
         self._ops_check = ops_check
+        self._mirror = mirror
         self.registry = registry
         self.config = config
         self.worker_id = worker_id or default_worker_id()
@@ -121,8 +129,7 @@ class Worker:
         size = 3 + 2 * sum(slot.size for slot, _ in self._slots)  # claim, reaper, scheduler; a step + a beat per job
         if self._deliveries is not None:
             size += SLOTS["deliveries"].size + 1  # one connection per place at a time, and the deliveries reaper
-        if self._ops_check is not None:
-            size += 1
+        size += (self._ops_check is not None) + (self._mirror is not None)
         pool: AsyncConnectionPool[Any] = AsyncConnectionPool(
             self.dsn, min_size=1, max_size=size, open=False, kwargs=self._connection_options(), name="es.worker"
         )
@@ -143,6 +150,8 @@ class Worker:
                 loops.append(
                     asyncio.create_task(self._every(OPS_CHECK_INTERVAL, self._ops_check, pool), name="ops-check")
                 )
+            if self._mirror is not None:
+                loops.append(asyncio.create_task(self._every(MIRROR_INTERVAL, self._mirror, pool), name="mirror"))
             stopper = asyncio.create_task(self._stop.wait(), name="stop")
             done, _ = await asyncio.wait([stopper, *loops], return_when=asyncio.FIRST_COMPLETED)
             for task in [stopper, *loops, *self._running]:
