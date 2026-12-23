@@ -228,3 +228,25 @@ the pin. The machine's load average was about 60 to 70 throughout (other session
 
 See `docs/build/pr/M4c.4b.md`, the PR body. It holds the deliverables, the decisions, the review and the
 verification summary.
+
+- **Verdicts:**
+  - AC-1 to AC-7 are met.
+  - AC-2, AC-4 and AC-6 are fixture-verified (the Compose test and the scratch-root install, locally); the rest are
+    engineered.
+  - CI's journald run of the Compose test is D-M4c.4b-1; the live release path is D-M4c.4b-2 (HUMAN-H18, M4c.10).
+- **Size budget:** exceeded, not split (§ Gap table).
+- **Deferrals:**
+  - Closed: D-M4c.1-1 (its release-contents half; the row is DONE).
+  - Opened: D-M4c.4b-1 (V, GATE-G3), D-M4c.4b-2 (V, HUMAN-H18 and M4c.10), D-M4c.4b-3 (H, M4c.5b), D-M4c.4b-4
+    (H, M4c.6).
+- **PR:** #76, base `main`. The chain tip it forks from, `build/m4c.4a-edge-proxy-certificates-host-firewall` @
+  04e05c9, was merged to `main` (PR #75, as ae0c517) before this run started.
+- **ci:** pass #76@489f2c7 (eval-replay 51378998900; images 51378998965; test 51378999011).
+  - Read by `ci-boundary.sh --pr 76 --stack --no-wait` at 2026-12-23T16:30Z.
+  - `test` took 10m43s, `images` 7m11s and `eval-replay` 3m32s. `images` ran on the pull request, so its new
+    push steps were skipped; they run only on `main` (D-M4c.4b-2).
+- **External state at the close:** expected, `chain-merged(M4b.4,M4c.1,M4c.2,M4c.2a,M4c.3a,M4c.3b,M4c.4a)` under
+  `ext:merge-in-order`. No image pushed, no workflow started, no VM touched.
+- **Outcome:** done. next → M4c.5a.
+- **Closed:** 2026-12-23T16:30:40Z
+- **Validator:** `check-build-memory.sh . --staged` clean. `check-build-memory.sh .` reports one violation, `docs/build/LEDGER.md.drive-lock`: the drive loop's own lock directory, untracked. Its 58 warnings are earlier records' (requirement-index notes, ledger budgets).
