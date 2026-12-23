@@ -130,7 +130,10 @@ networks:
     driver: bridge
     ipam:
       config:
+        # Docker hands the other members their addresses from ip_range only, so whichever starts first (es-deploy
+        # starts api before the proxy, §9.9) never takes the proxy's fixed 172.30.0.2 (M4c.4b; ADR-077).
         - subnet: 172.30.0.0/24
+          ip_range: 172.30.0.128/25
   data:
     driver: bridge
 

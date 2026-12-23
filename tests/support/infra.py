@@ -82,6 +82,7 @@ class _Mocks(pulumi.runtime.Mocks):
         if args.typ == "gcp:serviceaccount/account:Account":
             state["email"] = f"{args.inputs['accountId']}@{args.inputs['project']}.iam.gserviceaccount.com"
             state["name"] = f"projects/{args.inputs['project']}/serviceAccounts/{state['email']}"
+            state["uniqueId"] = str(100000000000000000000 + len(self.registered))  # 21 digits, as GCP gives
         elif args.typ == "gcp:organizations/project:Project":
             state["number"] = PROJECT_NUMBER
         elif args.typ == "gcp:iam/workloadIdentityPool:WorkloadIdentityPool":

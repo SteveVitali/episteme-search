@@ -6,6 +6,7 @@ It needs the Docker CLI only, not a running daemon.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import re
@@ -138,9 +139,13 @@ def test_networks(name: str) -> None:
             members.setdefault(network, set()).add(service)
     assert members == {"edge": {"proxy", "api"}, "data": {"db", "migrate", "api", "worker"}}
     assert not set(services["proxy"]["networks"]) & set(services["db"]["networks"])
-    subnet = config["networks"]["edge"]["ipam"]["config"][0]["subnet"]
-    proxy_address = services["proxy"]["networks"]["edge"]["ipv4_address"]
-    assert proxy_address.rsplit(".", 1)[0] == subnet.split("/")[0].rsplit(".", 1)[0]
+    (pool,) = config["networks"]["edge"]["ipam"]["config"]
+    proxy_address = ipaddress.IPv4Address(services["proxy"]["networks"]["edge"]["ipv4_address"])
+    assert proxy_address in ipaddress.IPv4Network(pool["subnet"])
+    # M4c.4b: the dynamic addresses come from ip_range, which leaves the proxy's out, so an api that joins the network
+    # first (es-deploy's step 5 before step 6) cannot take it.
+    assert ipaddress.IPv4Network(pool["ip_range"]).subnet_of(ipaddress.IPv4Network(pool["subnet"]))
+    assert proxy_address not in ipaddress.IPv4Network(pool["ip_range"])
 
 
 def test_prod_only_proxy_publishes_a_port() -> None:
@@ -266,9 +271,13 @@ def test_the_proxy_runs_section_9_5s_container(name: str) -> None:
     assert proxy["tmpfs"] == ["/config"]
     assert proxy["environment"]["GOMEMLIMIT"] == "160MiB"
     mounts = {v["target"]: v for v in proxy["volumes"]}
-    assert set(mounts) == {"/data", "/etc/caddy/Caddyfile"}
-    caddyfile = mounts["/etc/caddy/Caddyfile"]
-    assert caddyfile["read_only"] is True and Path(caddyfile["source"]) == REPO_ROOT / "ops" / "Caddyfile"
+    if name == "compose.prod.yaml":  # the directory es-deploy installs the release's Caddyfile into (§9.9 step 6)
+        assert set(mounts) == {"/data", "/etc/caddy"}
+        assert mounts["/etc/caddy"]["read_only"] is True and mounts["/etc/caddy"]["source"] == "/var/lib/es/proxy"
+    else:
+        assert set(mounts) == {"/data", "/etc/caddy/Caddyfile"}
+        caddyfile = mounts["/etc/caddy/Caddyfile"]
+        assert caddyfile["read_only"] is True and Path(caddyfile["source"]) == REPO_ROOT / "ops" / "Caddyfile"
     assert "depends_on" not in proxy  # it holds requests while api is down (§9.5), so it never waits for it
 
 
@@ -355,8 +364,13 @@ def test_app_image_copies_only_the_product() -> None:
     *builders, final = _stages(text)
     sources = [line.split()[1] for line in final if line.startswith("COPY") and "--from=" not in line]
     # config/: the files es/config reads (M0.2; §9.9); data/: the registry versions the loader reads (M0.4; §11.3)
-    # legal/: the texts /legal renders (Part 08 §8.10; M4b.4)
-    assert sources == ["es/", "config/", "data/", "legal/"]
+    # legal/: the texts /legal renders (Part 08 §8.10; M4b.4); /app/release/: the release's files outside containers,
+    # which es-deploy copies to the VM and no process in the image reads (Part 09 §9.9 "Release contents"; M4c.4b)
+    assert sources == ["es/", "config/", "data/", "legal/", "compose.prod.yaml", "ops/Caddyfile", "ops/vm/"]
+    release = [line.split() for line in final if line.startswith("COPY") and "/app/release/" in line]
+    assert [words[2] for words in release] == [
+        "/app/release/compose.prod.yaml", "/app/release/ops/Caddyfile", "/app/release/ops/vm/"
+    ]  # fmt: skip
     # The final stage takes the dependency set and the built docs (M4b.3, §8.9), never docs/ or CHANGELOG.md themselves.
     assert [line.split()[1:3] for line in final if "--from=" in line] == [
         ["--from=deps", "/opt/venv"], ["--from=site", "/site/"]

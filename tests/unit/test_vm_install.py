@@ -61,7 +61,12 @@ def test_the_install_places_every_host_file(installed: Path) -> None:
         "20auto-upgrades",
         "52es-unattended-upgrades",
     }
-    assert (installed / "var/lib/es").stat().st_mode & 0o777 == 0o700
+    # Entered but not listed (M4c.4b): es-deployer@'s login, without sudo, reads deploy/applied.json for deploy.yml's
+    # step 2; every other directory under it stays 0700, the proxy's ACME store among them.
+    assert (installed / "var/lib/es").stat().st_mode & 0o777 == 0o711
+    assert (installed / "var/lib/es/deploy").stat().st_mode & 0o777 == 0o755
+    for private in ("ops-check", "edge", "caddy", "proxy"):
+        assert (installed / "var/lib/es" / private).stat().st_mode & 0o777 == 0o700, private
 
 
 @pytest.mark.parametrize("name", sorted(p.name for p in UNITS.glob("*.service")))
@@ -214,3 +219,42 @@ def test_the_host_firewall_is_section_9_4s_table_verbatim() -> None:
         "ip daddr 169.254.169.254 tcp dport 53 return",
         "ip daddr 169.254.169.254 counter drop",
     ]  # the metadata server dropped for containers, its resolver port kept (§9.4)
+
+
+def _install(root: Path, *extra: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["bash", str(VM / "install.sh"), "--root", str(root), "--files-only", *extra, str(REPO_ROOT)],
+                          capture_output=True, text=True, check=False)  # fmt: skip
+
+
+def test_the_deployer_s_one_sudo_rule_is_es_deploy_for_its_os_login_name(tmp_path: Path) -> None:
+    """ADR-077 decision 8 (§9.9 deploy.yml step 3): `/etc/es/deployer` holds `deployerLogin`; the rule lets that name
+    run `/opt/es/host/bin/es-deploy` as root and nothing else. No file, no rule; a name that is not `sa_<id>` stops."""
+    bare = tmp_path / "bare"
+    proc = _install(bare)
+    assert proc.returncode == 0, proc.stderr
+    assert not (bare / "etc/sudoers.d/es-deploy").exists()
+    assert "no /etc/es/deployer" in proc.stderr
+
+    root = tmp_path / "root"
+    (root / "etc/es").mkdir(parents=True)
+    (root / "etc/es/deployer").write_text("sa_104857600000000000001\n")
+    proc = _install(root)
+    assert proc.returncode == 0, proc.stderr
+    rule = root / "etc/sudoers.d/es-deploy"
+    assert rule.stat().st_mode & 0o777 == 0o440
+    lines = [line for line in rule.read_text().splitlines() if line and not line.startswith("#")]
+    assert lines == ["sa_104857600000000000001 ALL=(root) NOPASSWD: /opt/es/host/bin/es-deploy"]
+    assert _install(root, "--check").stdout == ""  # the installed rule matches the release
+
+    rule.chmod(0o640)
+    rule.write_text("sa_104857600000000000001 ALL=(ALL) NOPASSWD: ALL\n")
+    rule.chmod(0o440)
+    assert "/etc/sudoers.d/es-deploy" in _install(root, "--check").stdout.split()
+
+    for bad in ("root", "sa_1 ALL=(ALL) ALL", "sa_", "ubuntu"):
+        wrong = tmp_path / f"wrong-{len(bad)}"
+        (wrong / "etc/es").mkdir(parents=True)
+        (wrong / "etc/es/deployer").write_text(bad)
+        proc = _install(wrong)
+        assert proc.returncode == 1, bad
+        assert not (wrong / "etc/sudoers.d/es-deploy").exists(), bad

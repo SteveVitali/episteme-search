@@ -1,0 +1,10 @@
+#!/usr/bin/python3 -P
+"""es-probe: the host entry of es_host.probe (Part 09 §9.9). The operator runs it as root on es-vm (`sudo es-probe`;
+`sudo es-probe --checks 5,6`): it reads the host's probe keys under /run/es/secrets/host."""
+
+import sys
+
+sys.path.insert(0, "/opt/es/host/lib")  # an operator's `sudo es-probe` has no unit environment (sudo drops PYTHONPATH)
+from es_host.probe import main
+
+sys.exit(main())

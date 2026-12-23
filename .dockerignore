@@ -12,5 +12,9 @@
 # the docs build's inputs, read only by the `site` stage (Part 08 §8.9; M4b.3)
 !docs/site/
 !CHANGELOG.md
+# the release's files outside containers (Part 09 §9.9 "Release contents"; M4c.4b): never ops/infra/, ops/ci/ or ops/capper/
+!compose.prod.yaml
+!ops/Caddyfile
+!ops/vm/
 **/__pycache__
 **/*.pyc

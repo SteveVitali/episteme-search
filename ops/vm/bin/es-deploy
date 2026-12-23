@@ -1,0 +1,10 @@
+#!/usr/bin/python3 -P
+"""es-deploy: the host entry of es_host.deploy (Part 09 §9.9). Run as root by deploy.yml over IAP SSH:
+`sudo /opt/es/host/bin/es-deploy <app digest> <db digest> <git_sha>` (es-deployer@'s one sudo rule)."""
+
+import sys
+
+sys.path.insert(0, "/opt/es/host/lib")  # sudo drops PYTHONPATH; the host library is fixed, never the caller's
+from es_host.deploy import main
+
+sys.exit(main())

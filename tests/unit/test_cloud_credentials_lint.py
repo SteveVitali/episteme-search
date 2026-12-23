@@ -1,5 +1,6 @@
 """The workflow lint of REQ-E1-20 (spec Part 11 §11.4.6, §11.6; M1.8a AC-5): no workflow uses a cloud credential
-before M4c, and the ``test`` job never. Clean on the repository, failing on each planted credential. Tier 1."""
+before M4c, and the ``test`` job never; from M4c.4b images.yml and deploy.yml federate and hold nothing long-lived.
+Clean on the repository, failing on each planted credential. Tier 1."""
 
 from __future__ import annotations
 
@@ -69,14 +70,38 @@ def test_a_planted_cloud_credential_fails_the_lint(tmp_path: Path, line: str) ->
 def test_only_workflows_m4c_names_may_hold_one_and_never_the_test_job(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _plant(tmp_path, "images.yml", CLEAN + "  id-token: write\n")
-    _plant(tmp_path, "ci.yml", CLEAN + "  id-token: write\n")
+    for name in ("images.yml", "deploy.yml", "ci.yml", "nightly.yml"):
+        _plant(tmp_path, name, CLEAN + "  id-token: write\n      - uses: google-github-actions/auth@v3\n")
     assert {v.path for v in workflows.check_cloud_credentials(tmp_path)} == {
-        ".github/workflows/images.yml", ".github/workflows/ci.yml",
+        ".github/workflows/ci.yml", ".github/workflows/nightly.yml",
     }  # fmt: skip
+    assert {"images.yml", "deploy.yml"} == workflows.CLOUD_CREDENTIAL_WORKFLOWS  # M4c.4b's two, by federation
     assert not workflows.CLOUD_CREDENTIAL_WORKFLOWS & workflows.NEVER_CREDENTIALED  # the `test` job: never
     monkeypatch.setattr(workflows, "CLOUD_CREDENTIAL_WORKFLOWS", frozenset({"images.yml", "ci.yml"}))
-    assert {v.path for v in workflows.check_cloud_credentials(tmp_path)} == {".github/workflows/ci.yml"}
+    assert {v.path for v in workflows.check_cloud_credentials(tmp_path)} == {
+        ".github/workflows/ci.yml", ".github/workflows/deploy.yml", ".github/workflows/nightly.yml",
+    }  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "          credentials_json: ${{ secrets.SOMETHING }}",
+        "      GOOGLE_APPLICATION_CREDENTIALS: /tmp/key.json",
+        "      - run: gcloud auth activate-service-account --key-file key.json",
+        "      - run: gcloud auth print-access-token",
+        "      KEY: ${{ secrets.GCP_SA_KEY }}",
+        "permissions: write-all",
+    ],
+)
+def test_a_long_lived_credential_fails_even_where_federation_is_allowed(tmp_path: Path, line: str) -> None:
+    """M4c.4b: images.yml and deploy.yml may federate, and nothing else (no workflow holds a long-lived one)."""
+    for name in sorted(workflows.CLOUD_CREDENTIAL_WORKFLOWS):
+        _plant(tmp_path, name, CLEAN + "  id-token: write\n" + line + "\n")
+    found = workflows.check_cloud_credentials(tmp_path)
+    assert [(v.path, v.line) for v in found] == [
+        (f".github/workflows/{name}", 11) for name in sorted(workflows.CLOUD_CREDENTIAL_WORKFLOWS)
+    ]
 
 
 def test_a_composite_action_is_read_too(tmp_path: Path) -> None:

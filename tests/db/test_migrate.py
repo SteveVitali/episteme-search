@@ -16,7 +16,7 @@ import pytest
 from psycopg import sql
 
 from es.config.policy import load_policy_defaults
-from es.db.migrate import LOCK_KEY, MIGRATIONS_DIR, OWNER, MigrationError, MigrationResult, discover, migrate
+from es.db.migrate import LOCK_KEY, MIGRATIONS_DIR, OWNER, MigrationError, MigrationResult, discover, migrate, pending
 from es.ops import migrate_and_gate
 from tests.db.catalog import catalog_snapshot
 from tests.support.database import Database, PgServer
@@ -137,6 +137,19 @@ def test_a_database_ahead_of_the_code_is_reported_not_refused(empty_db: Database
         assert result == MigrationResult(applied=(), current=NEWEST + 1, ahead=(NEWEST + 1,))
 
 
+def test_pending_names_what_a_run_would_apply_and_applies_nothing(empty_db: Database, tmp_path: Path) -> None:
+    """es-deploy's question before step 4 (Part 09 §9.9): which files are pending, under the runner's own checks."""
+    newer = copy_migrations(tmp_path, "CREATE TABLE probe (id integer);\n", "CREATE TABLE probe2 (id integer);\n")
+    with empty_db.connect() as conn:
+        assert pending(conn) == SHIPPED  # an empty database: every file
+        migrate(conn)
+        assert pending(conn) == () and pending(conn, newer) == (NEWEST + 1, NEWEST + 2)
+        assert "probe" not in public_tables(conn) and set(applied(conn)) == set(SHIPPED)
+        conn.execute("UPDATE schema_migrations SET checksum = '\\x00' WHERE version = 1")
+        with pytest.raises(MigrationError, match="edited after it was applied"):
+            pending(conn)
+
+
 def test_an_unapplied_file_below_an_applied_one_fails(empty_db: Database, tmp_path: Path) -> None:
     newer = copy_migrations(tmp_path, "SELECT 1;\n", "SELECT 2;\n")
     skipped, later = NEWEST + 1, NEWEST + 2
@@ -253,6 +266,22 @@ def test_the_entry_migrates_then_seeds_and_a_rerun_is_a_no_op(
         "migrate_and_gate: seed: every key already present; space 1 active",
         "migrate_and_gate: window: search_window() is 90 days",
     ]
+
+
+def test_the_entry_s_pending_option_prints_the_versions_and_applies_nothing(
+    empty_db: Database, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("ES_DATABASE_URL", empty_db.dsn)
+    assert migrate_and_gate.main(["--pending"]) == 0
+    assert capsys.readouterr().out == f"migrate_and_gate: pending: {' '.join(f'{v:04d}' for v in SHIPPED)}\n"
+    with empty_db.connect() as conn:
+        assert "schema_migrations" not in public_tables(conn)
+    assert migrate_and_gate.main([]) == 0
+    capsys.readouterr()
+    assert migrate_and_gate.main(["--pending"]) == 0
+    assert capsys.readouterr().out == "migrate_and_gate: pending: none\n"
+    assert migrate_and_gate.main(["--pending", "--more"]) == 2
+    assert "usage" in capsys.readouterr().err
 
 
 def test_the_entry_fails_without_a_database_url(

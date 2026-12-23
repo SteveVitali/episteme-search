@@ -23,7 +23,7 @@ from es_infra.base import Ctx, new_ctx
 from es_infra.budget import budget
 from es_infra.capper import capper
 from es_infra.compute import Vm, vm
-from es_infra.iam import Accounts, accounts, grants
+from es_infra.iam import Accounts, accounts, grants, os_login_name
 from es_infra.network import Network, network
 from es_infra.observability import observability
 from es_infra.settings import Settings
@@ -52,4 +52,5 @@ def build(settings: Settings) -> Footprint:
     alerts(ctx, observability(ctx))
     pulumi.export("address", net.address.address)
     pulumi.export("registry", settings.registry)
+    pulumi.export("deployerLogin", who.deployer.unique_id.apply(os_login_name))  # /etc/es/deployer (RB-10)
     return Footprint(ctx, net, who, machine, store)

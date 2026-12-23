@@ -1,5 +1,5 @@
 """The CI workflow set (spec §11.6; REQ-E1-09, REQ-E1-10, REQ-D2-01, REQ-D3-21, REQ-D3-22; I-8): ci, images, nightly,
-eval-replay."""
+eval-replay, and from M4c.4b deploy (Part 09 §9.9; REQ-D1-18, REQ-D1-19, REQ-E1-20)."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ def expand(targets: dict[str, list[str]], name: str) -> list[str]:
 
 
 def test_the_workflow_set() -> None:
-    assert {"ci.yml", "eval-replay.yml", "images.yml", "nightly.yml"} <= set(WORKFLOW_FILES)
+    assert {"ci.yml", "deploy.yml", "eval-replay.yml", "images.yml", "nightly.yml"} <= set(WORKFLOW_FILES)
 
 
 @pytest.mark.parametrize("name", WORKFLOW_FILES)
@@ -62,21 +62,48 @@ def test_every_workflow_runs_on_ubuntu_24_04_and_cancels_superseded_runs(name: s
         assert job.get("timeout-minutes"), (name, job_id)
     concurrency = workflow["concurrency"]
     assert "github.ref" in concurrency["group"]
-    if name == "eval-replay.yml":  # never cancelled on `main` (ADR-040); pull requests cancel, as everywhere
+    if name in ("eval-replay.yml", "images.yml"):  # never cancelled on `main` (ADR-040; ADR-077: every merge's
+        # images run completes, so deploy.yml finds one); pull requests cancel, as everywhere
         assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
+    elif name == "deploy.yml":  # one run at a time, and nothing cancels a running deploy (§9.9)
+        assert concurrency["cancel-in-progress"] is False
     else:
         assert concurrency["cancel-in-progress"] is True
 
 
+FEDERATED = {"images.yml": ("images", "ci"), "deploy.yml": ("deploy", "deployer")}  # workflow: (job, account)
+AUTH = "google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77"
+
+
 @pytest.mark.parametrize("name", WORKFLOW_FILES)
-def test_no_workflow_holds_a_credential(name: str) -> None:
+def test_no_workflow_holds_a_long_lived_credential_and_only_two_federate(name: str) -> None:
+    """REQ-E1-20 re-checked (I-8): no secret and no key anywhere; `test` (ci.yml) holds none; images.yml and deploy.yml
+    hold one federated login each, through the pinned action, by provider and service account only."""
     text = (WORKFLOWS / name).read_text(encoding="utf-8")
     assert "secrets." not in text
-    assert "id-token" not in text
-    assert not re.search(r"GOOGLE_APPLICATION_CREDENTIALS|google-github-actions/auth|aws-actions|azure/login", text)
+    assert not re.search(r"GOOGLE_APPLICATION_CREDENTIALS|credentials_json|aws-actions|azure/login|gcloud auth", text)
     assert not re.search(r"(?i)(api[_-]?key|password)\s*:", text)
     permissions = load(name)["permissions"]
     assert all(level == "read" for level in permissions.values()), permissions
+    logins = [
+        (job_id, step) for job_id, job in load(name)["jobs"].items() for step in job["steps"]
+        if "google-github-actions/auth" in step.get("uses", "")
+    ]  # fmt: skip
+    if name not in FEDERATED:
+        assert not logins and "id-token" not in text and "google-github-actions/auth" not in text, name
+        return
+    job, account = FEDERATED[name]
+    ((login_job, login),) = logins
+    assert login_job == job and login["uses"] == AUTH
+    assert set(login["with"]) <= {"workload_identity_provider", "service_account", "token_format",
+                                  "create_credentials_file", "export_environment_variables"}  # fmt: skip
+    assert login["with"]["workload_identity_provider"] == (
+        "projects/${{ vars.ES_GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/"
+        f"es-github-{account}/providers/github"
+    )  # the pool ops/infra/es_infra/iam.py federates for that account alone
+    assert login["with"]["service_account"] == f"es-{account}@${{{{ vars.ES_GCP_PROJECT }}}}.iam.gserviceaccount.com"
+    assert load(name)["jobs"][job]["permissions"]["id-token"] == "write"
+    assert "ci.yml" not in FEDERATED
 
 
 @pytest.mark.parametrize("name", WORKFLOW_FILES)
@@ -183,7 +210,7 @@ def test_the_mypy_cache_is_keyed_by_every_input_and_skipped_with_the_work() -> N
 def test_images_is_path_filtered_as_section_11_6_says() -> None:
     paths = set(triggers(load("images.yml"))["pull_request"]["paths"])
     assert {"Dockerfile", "docker/**", "uv.lock", "compose.yaml", "compose.prod.yaml", "ops/**"} <= paths
-    assert "push" not in triggers(load("images.yml"))  # every merge to main joins at M4c.4
+    assert triggers(load("images.yml"))["push"] == {"branches": ["main"]}  # every merge to main, unfiltered (M4c.4)
 
 
 def test_images_builds_both_and_runs_the_image_tests() -> None:
@@ -191,7 +218,7 @@ def test_images_builds_both_and_runs_the_image_tests() -> None:
     assert "docker build" in runs and "--tag es-app:ci ." in runs
     assert "--file docker/db/Dockerfile" in runs
     assert "pytest -m image tests/images" in runs
-    assert "docker push" not in runs
+    assert "docker push" not in runs  # pushes happen in ops/ci/release.py, on main only
 
 
 def test_images_migrates_and_runs_the_schema_tests_on_the_built_db() -> None:
@@ -307,6 +334,18 @@ def test_nightly_runs_the_edge_compose_test_weekly_under_the_minutes_throttle() 
     test = next(step for step in rest if step.get("name") == "Edge Compose test")
     assert test["run"] == "uv run --no-sync pytest -m compose tests/images/test_edge_compose.py"
     assert "ES_COMPOSE_LOG_DRIVER" not in str(job)  # the journald driver, as on the VM
+
+
+def test_nightly_runs_the_es_deploy_compose_test_under_the_minutes_throttle() -> None:
+    """REQ-D1-19 (M4c.4b): the `deploy` job builds both images from the tree and runs the es-deploy Compose test."""
+    job = load("nightly.yml")["jobs"]["deploy"]
+    assert job["needs"] == "minutes" and job["if"] == "needs.minutes.outputs.run == 'true'"
+    runs = [s.get("run", "") for s in job["steps"]]
+    assert any("--tag es-app:ci" in r and "--tag es-db:ci" in r for r in runs)
+    (test,) = [s for s in job["steps"] if "pytest" in s.get("run", "")]
+    assert test["run"] == "uv run --no-sync pytest -m compose tests/images/test_deploy_compose.py"
+    assert test["env"] == {"ES_APP_IMAGE": "es-app:ci", "ES_DB_IMAGE": "es-db:ci"}
+    assert (REPO_ROOT / "tests/images/test_deploy_compose.py").is_file()
 
 
 def test_nightly_runs_its_locator_tests_against_the_test_database_with_a_configured_contact() -> None:
@@ -572,12 +611,16 @@ def test_only_the_cache_cleanup_job_holds_a_write_permission(name: str) -> None:
         if (name, job_id) == ("eval-replay.yml", CLEANUP):
             assert permissions == {"actions": "write", "contents": "read"}
             continue
+        if FEDERATED.get(name, ("",))[0] == job_id:  # the OIDC token federation exchanges (M4c.4b), and the reads
+            assert permissions == {**top, "id-token": "write"}, (name, job_id, permissions)
+            continue
         assert isinstance(permissions, dict), (name, job_id, permissions)  # never `write-all` or `read-all`
         for scope, level in permissions.items():
             assert level in ("read", "none") and (level == "none" or top.get(scope) == "read"), (name, job_id, scope)
     writers = [
-        (name, j) for j, p in _job_permissions(workflow).items() if isinstance(p, dict) and "write" in p.values()
-    ]
+        (name, j) for j, p in _job_permissions(workflow).items()
+        if isinstance(p, dict) and any(level == "write" for scope, level in p.items() if scope != "id-token")
+    ]  # fmt: skip
     assert writers == ([("eval-replay.yml", CLEANUP)] if name == "eval-replay.yml" else [])
 
 
@@ -618,5 +661,67 @@ def test_worksheet_check_is_a_test_step() -> None:
 
 
 def test_workflow_paths_exist() -> None:
-    for script in ("ops/ci/docs_only.py", "ops/ci/minutes.py"):
+    for script in ("ops/ci/docs_only.py", "ops/ci/minutes.py", "ops/ci/release.py", "ops/ci/deploy.py"):
         assert Path(REPO_ROOT, script).is_file()
+
+
+# ---- images on main and deploy.yml (Part 09 §9.9; M4c.4b; REQ-D1-18, REQ-D1-19) -------------------------------------
+
+ON_MAIN = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
+
+
+def test_images_pushes_by_digest_on_main_only_after_every_test_and_keeps_release_json() -> None:
+    """REQ-D1-18 (the workflow clause): the push, its login and the artifact run only on a push to main, after the
+    image, schema, caddy and nft checks; the token reaches release.py through `env` only; `release` keeps 90 days."""
+    job = steps(load("images.yml"), "images")
+    names = [s.get("name", "") for s in job]
+    login, push, keep = (names.index(n) for n in (
+        "Federation as es-ci@ (main only)", "Push by digest and write release.json (main only)",
+        "Keep release.json (main only)",
+    ))  # fmt: skip
+    assert names[-3:] == [names[login], names[push], names[keep]]  # after every test step
+    assert all(job[i]["if"] == ON_MAIN for i in (login, push, keep))
+    assert [i for i, s in enumerate(job) if "main" in s.get("if", "")] == [login, push, keep]
+    assert job[login]["with"]["token_format"] == "access_token"  # noqa: S105 - the output's kind, not a value
+    assert job[login]["with"]["create_credentials_file"] is False  # nothing written to the workspace
+    run = job[push]["run"]
+    assert run == 'python3 ops/ci/release.py --registry "$ES_REGISTRY" --git-sha "$GITHUB_SHA" --out release.json'
+    assert "${{" not in run
+    assert job[push]["env"] == {"ES_ACCESS_TOKEN": "${{ steps.federation.outputs.access_token }}",
+                                "ES_REGISTRY": "us-central1-docker.pkg.dev/${{ vars.ES_GCP_PROJECT }}/es"}  # fmt: skip
+    assert job[keep]["uses"].startswith("actions/upload-artifact@")
+    assert job[keep]["with"] == {"name": "release", "path": "release.json", "if-no-files-found": "error",
+                                 "retention-days": 90}  # fmt: skip
+    raw = (WORKFLOWS / "images.yml").read_text(encoding="utf-8")
+    assert raw.count("steps.federation.outputs.access_token") == 1
+
+
+def test_deploy_is_dispatch_only_on_main_serialized_and_runs_no_test_or_probe() -> None:
+    """REQ-D1-19: workflow_dispatch only, with `action` (deploy or rollback) and `git_sha`; the job only on main; one
+    run at a time; the four steps are ops/ci/deploy.py's, its inputs through `env`; no test, no probe, no build."""
+    workflow = load("deploy.yml")
+    on = triggers(workflow)
+    assert list(on) == ["workflow_dispatch"]
+    inputs = on["workflow_dispatch"]["inputs"]
+    assert set(inputs) == {"action", "git_sha"}
+    assert inputs["action"]["type"] == "choice" and inputs["action"]["options"] == ["deploy", "rollback"]
+    assert inputs["git_sha"]["required"] is True and inputs["git_sha"]["type"] == "string"
+    assert workflow["concurrency"]["cancel-in-progress"] is False
+    assert workflow["permissions"] == {"contents": "read", "actions": "read"}
+    assert list(workflow["jobs"]) == ["deploy"]
+    job = workflow["jobs"]["deploy"]
+    assert job["if"] == "github.ref == 'refs/heads/main'"
+    uses = [s["uses"].split("@")[0] for s in job["steps"] if "uses" in s]
+    assert uses == ["actions/checkout", "google-github-actions/auth"]
+    assert job["steps"][0]["with"] == {"fetch-depth": 0, "persist-credentials": False}  # step 2's git history
+    (run,) = [s for s in job["steps"] if "run" in s]
+    assert (
+        run["run"]
+        == 'python3 ops/ci/deploy.py --action "$ES_ACTION" --git-sha "$ES_GIT_SHA" --repo "$GITHUB_REPOSITORY"'
+    )
+    assert run["env"]["ES_ACTION"] == "${{ inputs.action }}" and run["env"]["ES_GIT_SHA"] == "${{ inputs.git_sha }}"
+    assert set(run["env"]) == {"GITHUB_TOKEN", "ES_GCP_PROJECT", "ES_GCP_ZONE", "ES_ACTION", "ES_GIT_SHA"}
+    raw = (WORKFLOWS / "deploy.yml").read_text(encoding="utf-8")
+    code = "\n".join(line for line in raw.splitlines() if not line.lstrip().startswith("#"))
+    assert not re.search(r"pytest|es-probe|make |docker build|uv ", code)
+    assert code.count("inputs.") == 2  # only in that `env`, never interpolated into a script

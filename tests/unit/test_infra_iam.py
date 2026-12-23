@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import pytest
 from es_infra.capper import CUSTOM_ROLES as CAPPER_ROLES
-from es_infra.iam import CUSTOM_ROLES
+from es_infra.iam import CUSTOM_ROLES, os_login_name
 
 from tests.support.infra import Recorded, recorded
+from tests.support.pins import REPO_ROOT
 
 BACKUP = "es-mock-project-es-backup"
 CONTROL = "es-mock-project-es-control"
@@ -121,3 +123,16 @@ def test_the_deployer_snapshots_only_es_data_never_the_boot_disk() -> None:
     assert all(r.endswith(("esDeployerSnapshots", "esVmSnapshotRead", "esVmSnapshotSweep", "compute.osLogin"))
                for r in creators)  # fmt: skip
     assert "compute.disks.createSnapshot" not in CUSTOM_ROLES["esVmSnapshotRead"] + CUSTOM_ROLES["esVmSnapshotSweep"]
+
+
+def test_the_deployer_s_os_login_name_is_exported_for_its_sudo_rule() -> None:
+    """M4c.4b: install.sh's sudo rule names `sa_<uniqueId>` (OS Login's POSIX name for a service account), which the
+    stack exports as `deployerLogin` and the operator writes to /etc/es/deployer."""
+    assert os_login_name("112233445566778899001") == "sa_112233445566778899001"
+    for bad in ("", "sa_1", "12a", "1" * 31, "1; rm"):
+        with pytest.raises(ValueError, match="unique id"):
+            os_login_name(bad)
+    source = (REPO_ROOT / "ops/infra/es_infra/__init__.py").read_text(encoding="utf-8")
+    assert 'pulumi.export("deployerLogin", who.deployer.unique_id.apply(os_login_name))' in source
+    install = (REPO_ROOT / "ops/vm/install.sh").read_text(encoding="utf-8")
+    assert "^sa_[0-9]{1,30}$" in install  # the pattern install.sh accepts is the one this name meets

@@ -1,0 +1,68 @@
+# The release path (Part 09 §9.9 "The workflow deploy.yml"; REQ-D1-19, REQ-D1-18; Q-77; ADR-077): the operator starts
+# it on main with `action` (deploy or rollback) and a commit; one run at a time, never cancelled. Its four steps are
+# ops/ci/deploy.py's: step 1 refuses a commit whose `test` or `images` run on main did not succeed (rollback: the
+# `applied-*` tags of the last five releases), step 2 snapshots es-data when the release adds migrations, step 3 runs
+# `sudo es-deploy` on es-vm through IAP as es-deployer@, step 4 tags `applied-<git_sha>` and keeps five. It runs no
+# test and no probe. Repository variables (not secrets): ES_GCP_PROJECT, ES_GCP_PROJECT_NUMBER, ES_GCP_ZONE.
+name: deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: deploy a commit of main, or roll back to one of the last five applied releases
+        required: true
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
+      git_sha:
+        description: the commit (40 hex)
+        required: true
+        type: string
+
+# One run at a time: a second start waits for the first, and nothing cancels a running deploy.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  deploy:
+    name: deploy
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    # Above es-deploy's own bounds (about two hours: two pulls, the user-state copy, migrate, the health wait) and
+    # ops/ci/deploy.py's 140 minutes, so a hung step ends inside es-deploy, which logs deploy.failed (a cancelled
+    # job's SIGHUP does too).
+    timeout-minutes: 150
+    # id-token: the OIDC token federation exchanges; Google admits only this workflow, dispatched on main by the
+    # operator's account (§9.9's claims). actions: read lists the runs and reads `images`' release.json.
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      # Full history: step 2 reads each commit's migration files with git.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Federation as es-deployer@
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/${{ vars.ES_GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/es-github-deployer/providers/github
+          service_account: es-deployer@${{ vars.ES_GCP_PROJECT }}.iam.gserviceaccount.com
+
+      # The inputs reach the script through the environment only; it matches them before any call.
+      - name: Deploy (the four steps)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ES_GCP_PROJECT: ${{ vars.ES_GCP_PROJECT }}
+          ES_GCP_ZONE: ${{ vars.ES_GCP_ZONE }}
+          ES_ACTION: ${{ inputs.action }}
+          ES_GIT_SHA: ${{ inputs.git_sha }}
+        run: python3 ops/ci/deploy.py --action "$ES_ACTION" --git-sha "$ES_GIT_SHA" --repo "$GITHUB_REPOSITORY"
