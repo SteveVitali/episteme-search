@@ -10,6 +10,8 @@
 - **Harness:** claude-code/claude-opus-5-5/headless
 - **Skills:** ca89962
 - **Started:** 2026-12-23T22:30:01Z
+- **Closed:** 2026-12-23T23:59:05Z
+- **ci:** ci: pass #79@0ee08b9 (test 51466084540; images 51466084543; eval-replay 51466084550)
 
 ## Boundary read before the start
 
@@ -123,6 +125,9 @@ M4c.8.
   review started.
 - 2026-12-23T23:41:39Z — review findings fixed (two review passes); D-M4c.6-1 to -3 opened; `make pytest` (second run),
   `make contract`, `make canary`, `make lint` green, the load-timing failures re-run alone; PR body written.
+
+- At close: `check-build-memory.sh .` exit 1 on one violation only, `docs/build/LEDGER.md.drive-lock` (the drive loop's
+  own lock directory, untracked); `--staged` exit 0.
 
 ## Gap table
 
