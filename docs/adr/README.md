@@ -88,3 +88,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-080](ADR-080-m4c-6-runbook-and-checklist-formats-the-operations-log-and-the-budget-rules.md) | M4c.6: the runbook and checklist formats, the operations log, the budget rules and the drill VM's install | M4c.6 | Accepted |
 | [ADR-081](ADR-081-m4c-9-bench-report-backfill-state-replay-comparison-and-the-rerank-pass.md) | M4c.9: the benchmark job and its report, the backfill state report, the replay comparison, and the reranked pass | M4c.9 | Accepted |
 | [ADR-082](ADR-082-m4c-9a-account-ids-gcp-accepts-pulumi-toolchain-first-run.md) | M4c.9a: the account ids GCP accepts, the Pulumi toolchain and the first run | M4c.9a | Accepted |
+| [ADR-083](ADR-083-m4c-9b-the-release-push-reads-the-digest-of-the-tag-it-pushed.md) | M4c.9b: the release push reads the digest of the tag it pushed | M4c.9b | Accepted |
