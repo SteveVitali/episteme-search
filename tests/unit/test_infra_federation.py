@@ -63,10 +63,11 @@ def test_each_pool_admits_only_its_own_account() -> None:
         for r in run.of("gcp:serviceaccount/iAMMember:IAMMember")
         if r.inputs["role"] == "roles/iam.workloadIdentityUser"
     }
+    # account id: its pool. es-ci@'s id is es-ci-sa (§9.1, Q-108); the pools keep the role's name.
     assert federated == {
         account: f"principalSet://iam.googleapis.com/projects/{PROJECT_NUMBER}/locations/global/"
-        f"workloadIdentityPools/es-github-{account.removeprefix('es-')}/*"
-        for account in ("es-ci", "es-deployer")
+        f"workloadIdentityPools/es-github-{pool}/*"
+        for account, pool in (("es-ci-sa", "ci"), ("es-deployer", "deployer"))
     }
 
 
