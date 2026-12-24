@@ -349,19 +349,61 @@ def test_the_summary_line_names_the_snapshot(capsys: pytest.CaptureFixture[str])
 TOKEN = "ya29.short-lived"  # noqa: S105 - a fake
 
 
+def _resolved(reference: str) -> str:
+    """Docker's reading of an image reference: a name with no tag and no digest means ``:latest``."""
+    last = reference.rsplit("/", 1)[-1]
+    return reference if "@" in last or ":" in last else f"{reference}:latest"
+
+
+def _repository(reference: str) -> str:
+    """The reference with its tag stripped (``RepoDigests`` is keyed on the repository, never on a tag)."""
+    head, slash, last = reference.rpartition("/")
+    return head + slash + last.split("@", 1)[0].split(":", 1)[0]
+
+
 @dataclass
 class Docker:
+    """``docker`` as ``release.py`` meets it: ``tag`` creates a reference, and ``image inspect`` and ``push`` resolve
+    one the way Docker does, so an untagged name reads ``:latest``, which no ``tag`` call created, and fails."""
+
     fail: str = ""
+    repo_digests: dict[str, list[str]] | None = None  # repository -> RepoDigests; None: its own digest + a foreign one
+    push_lines: dict[str, list[str]] | None = None  # repository -> the digest lines its push prints
     calls: list[tuple[list[str], str | None]] = field(default_factory=list)
+    tags: set[str] = field(default_factory=set)
+
+    @staticmethod
+    def digest(repository: str) -> str:
+        return APP if repository.endswith("/app") else DB
+
+    def _known(self, argv: list[str]) -> str:
+        resolved = _resolved(argv[-1])
+        if resolved not in self.tags:  # system_run's RuntimeError on Docker's exit 1
+            if argv[1] == "push":
+                raise RuntimeError(f"docker push {argv[-1]}: exit 1: An image does not exist locally with the tag")
+            raise RuntimeError(f"docker image inspect: exit 1: Error response from daemon: No such image: {resolved}")
+        return resolved
 
     def run(self, argv: list[str], stdin: str | None) -> str:
         self.calls.append((argv, stdin))
         if self.fail and " ".join(argv).startswith(self.fail):
             raise RuntimeError(f"{self.fail}: exit 1")
+        if argv[:2] == ["docker", "info"]:
+            return "29.1.3 overlay2\n"
+        if argv[:2] == ["docker", "tag"]:
+            self.tags.add(_resolved(argv[3]))
         if argv[:3] == ["docker", "image", "inspect"]:
-            repository = argv[-1]
-            digest = APP if repository.endswith("/app") else DB
-            return json.dumps([f"{repository}@{digest}", f"other.example/x@{DB}"])
+            repository = _repository(self._known(argv))
+            if self.repo_digests is not None:
+                return json.dumps(self.repo_digests.get(repository, []))
+            return json.dumps([f"{repository}@{self.digest(repository)}", f"other.example/x@{DB}"])
+        if argv[:2] == ["docker", "push"]:
+            resolved = self._known(argv)
+            repository, tag = _repository(resolved), resolved.rsplit(":", 1)[1]
+            lines = [f"{tag}: digest: {self.digest(repository)} size: 2207"]
+            if self.push_lines is not None:
+                lines = self.push_lines.get(repository, [])
+            return f"The push refers to repository [{repository}]\n5f70bf18a086: Pushed\n" + "\n".join(lines) + "\n"
         return ""
 
 
@@ -371,6 +413,7 @@ def test_images_pushes_both_by_digest_with_the_token_on_stdin_and_logs_out() -> 
     assert out == {"app_digest": APP, "db_digest": DB, "git_sha": SHA, "migrations": MIGRATIONS}
     argvs = [" ".join(argv) for argv, _ in docker.calls]
     assert argvs == [
+        "docker info --format {{.ServerVersion}} {{.Driver}}",
         "docker login --username oauth2accesstoken --password-stdin https://us-central1-docker.pkg.dev",
         f"docker tag es-app:ci {REG}/app:main", f"docker push {REG}/app:main",
         f"docker image inspect --format {{{{json .RepoDigests}}}} {REG}/app:main",
@@ -378,7 +421,7 @@ def test_images_pushes_both_by_digest_with_the_token_on_stdin_and_logs_out() -> 
         f"docker image inspect --format {{{{json .RepoDigests}}}} {REG}/db:main",
         "docker logout https://us-central1-docker.pkg.dev",
     ]  # fmt: skip
-    assert [stdin for _, stdin in docker.calls] == [TOKEN] + [None] * 7  # never in an argument
+    assert [stdin for _, stdin in docker.calls] == [None, TOKEN] + [None] * 7  # never in an argument
     assert all(TOKEN not in a for a in argvs)
 
 
@@ -387,6 +430,77 @@ def test_a_failed_push_still_logs_out_and_writes_no_release() -> None:
     with pytest.raises(RuntimeError):
         release.push(docker.run, REG, TOKEN, SHA, MIGRATIONS)
     assert docker.calls[-1][0][:2] == ["docker", "logout"]
+
+
+def _no_release(docker: Docker, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, match: str) -> None:
+    """The step fails naming ``match``, writes no ``release.json`` and logs out, with the token never in an argv."""
+    monkeypatch.setenv("ES_ACCESS_TOKEN", TOKEN)
+    out = tmp_path / "release.json"
+    with pytest.raises(RuntimeError, match=match):
+        release.main(["--registry", REG, "--git-sha", SHA, "--out", str(out)], run=docker.run)
+    assert not out.exists()
+    assert docker.calls[-1][0] == ["docker", "logout", "https://us-central1-docker.pkg.dev"]
+    assert all(TOKEN not in " ".join(argv) for argv, _ in docker.calls)
+
+
+def test_an_untagged_inspect_reads_latest_which_the_script_never_tags() -> None:
+    """Run 51530027098's failure, on the fake: Docker resolves ``…/app`` to ``…/app:latest``, which does not exist."""
+    docker = Docker()
+    docker.run(["docker", "tag", "es-app:ci", f"{REG}/app:main"], None)
+    with pytest.raises(RuntimeError, match=r"No such image: .*/es/app:latest$"):
+        docker.run(["docker", "image", "inspect", "--format", "{{json .RepoDigests}}", f"{REG}/app"], None)
+    assert release.digest_of(docker.run, f"{REG}/app", "main") == APP
+    inspected = [argv[-1] for argv, _ in docker.calls if argv[:3] == ["docker", "image", "inspect"]]
+    assert inspected[-1] == f"{REG}/app:main"
+
+
+def test_every_image_the_script_names_carries_a_tag_or_a_digest() -> None:
+    docker = Docker()
+    release.push(docker.run, REG, TOKEN, SHA, MIGRATIONS)
+    named = [argv[-1] for argv, _ in docker.calls if argv[1] in ("push", "image")]
+    named += [ref for argv, _ in docker.calls if argv[1] == "tag" for ref in argv[2:4]]
+    assert len(named) == 8 and all(_resolved(ref) == ref for ref in named)  # nothing Docker would read as :latest
+
+
+@pytest.mark.parametrize(
+    ("entries", "reason"),
+    [([], "no entry"), ([f"{REG}/app@{APP}", f"{REG}/app@{DB}"], "two entries for the repository"),
+     ([f"{REG}/other@{APP}", f"other.example/es/app@{APP}"], "a foreign repository's entry only")],
+)  # fmt: skip
+def test_digest_of_refuses_anything_but_one_entry_for_the_repository(entries: list[str], reason: str) -> None:
+    docker = Docker(repo_digests={f"{REG}/app": entries})
+    docker.run(["docker", "tag", "es-app:ci", f"{REG}/app:main"], None)
+    with pytest.raises(RuntimeError, match=f"no single registry digest for {REG}/app:main"):
+        release.digest_of(docker.run, f"{REG}/app", "main")
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [[], [f"main: digest: {APP} size: 2207", f"main: digest: {APP} size: 2207"], [f"latest: digest: {APP} size: 2207"]],
+    ids=["absent", "doubled", "another-tag"],
+)
+def test_a_push_without_its_one_digest_line_fails_and_logs_out(
+    lines: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    docker = Docker(push_lines={f"{REG}/app": lines})
+    match = r"^app: docker push printed digest lines for \[.*\], not one for the tag main"
+    _no_release(docker, tmp_path, monkeypatch, match)
+    assert not any(argv[:3] == ["docker", "image", "inspect"] for argv, _ in docker.calls)
+
+
+def test_a_push_digest_that_disagrees_with_the_inspect_fails_and_logs_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    docker = Docker(push_lines={f"{REG}/app": [f"main: digest: {DB} size: 2207"]})
+    _no_release(docker, tmp_path, monkeypatch, f"the push printed {DB}, RepoDigests names {APP}")
+
+
+def test_the_engine_is_logged_before_the_login_without_a_host(capsys: pytest.CaptureFixture[str]) -> None:
+    docker = Docker()
+    release.push(docker.run, REG, TOKEN, SHA, MIGRATIONS)
+    assert [argv[1] for argv, _ in docker.calls[:2]] == ["info", "login"]
+    err = capsys.readouterr().err
+    assert err == "release: docker 29.1.3 overlay2\n" and "pkg.dev" not in err
 
 
 @pytest.mark.parametrize(
