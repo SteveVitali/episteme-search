@@ -86,7 +86,7 @@ def test_a2_matches_the_three_events_and_notifies_at_most_once_in_5_minutes() ->
     [
         ("A3", "compute.googleapis.com/instance/cpu/utilization", "COMPARISON_GT", 0.9, "1800s"),
         ("A4", "agent.googleapis.com/memory/percent_used", "COMPARISON_GT", 90, "600s"),
-        ("A5", "agent.googleapis.com/disk/percent_used", "COMPARISON_GE", 85, "0s"),
+        ("A5", "agent.googleapis.com/disk/percent_used", "COMPARISON_GT", 85, "0s"),  # Monitoring has no GE
         ("A6", "monitoring.googleapis.com/uptime_check/time_until_ssl_cert_expires", "COMPARISON_LT", 10, "0s"),
     ],
 )
