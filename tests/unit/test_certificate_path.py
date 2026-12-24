@@ -22,11 +22,12 @@ from tests.support.infra import recorded
 from tests.support.pins import REPO_ROOT
 
 STORE = PurePosixPath("/var/lib/es/caddy")
-# The files that may name the store: where it is mounted, made, read by the certificate row, and documented.
+# The files that may name the store: where it is mounted, made, read by the certificate row, and documented; RB-6's
+# TLS-key step empties it so the proxy issues again (M4c.6).
 OWNERS = {
     "compose.prod.yaml", "ops/vm/install.sh", "ops/vm/tmpfiles/es.conf", "ops/vm/lib/es_host/ops_check.py",
-    "tests/unit/test_certificate_path.py", "tests/unit/test_compose.py", "tests/unit/test_edge_alerts.py",
-    "tests/unit/test_vm_install.py",
+    "ops/runbook/RB-06.md", "tests/unit/test_certificate_path.py", "tests/unit/test_compose.py",
+    "tests/unit/test_edge_alerts.py", "tests/unit/test_vm_install.py",
 }  # fmt: skip
 
 

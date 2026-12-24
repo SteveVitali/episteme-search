@@ -11,7 +11,7 @@ import json
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -159,12 +159,32 @@ def test_renewal_dates(db: Database, tmp_path: Path) -> None:
     cases: list[tuple[dict[str, date | None], set[str]]] = [
         ({"dmca": dmca_at + timedelta(days=61), "domain": today + timedelta(days=15)}, set()),
         ({"dmca": dmca_at + timedelta(days=59), "domain": today + timedelta(days=15)}, {"dmca-designation"}),
+        ({"dmca": dmca_at + timedelta(days=61), "domain": today + timedelta(days=14)}, set()),  # §9.11: < 14 days
         ({"dmca": dmca_at + timedelta(days=61), "domain": today + timedelta(days=13)}, {"domain-registration"}),
         ({"dmca": None, "domain": None}, {"dmca-designation", "domain-registration"}),
     ]
     for dates, expected in cases:
         cfg = config(dmca=dates["dmca"], domain=dates["domain"])
         assert run(db, checker(db, tmp_path, cfg), lambda c: c.renewals) == expected, dates
+
+
+def test_req_b2_23_the_dmca_alert_fires_60_days_before_the_three_year_expiry_and_not_a_day_earlier(
+    db: Database, tmp_path: Path
+) -> None:
+    """REQ-B2-23 (M4c.6 AC-7; ADR-080 decision 8): the designation registered on 2027-03-15 lasts three years (Part 02
+    §2.9) and ends on 2030-03-15; the ops check on a fake clock is quiet on 2030-01-13 (61 days left) and alerts from
+    2030-01-14 (60 days left), the day RB-9's renewal starts. A 29 February registration ends on 28 February."""
+    registered = date(2027, 3, 15)
+    assert config(dmca=registered).dmca_expires == date(2030, 3, 15)
+    assert config(dmca=date(2028, 2, 29)).dmca_expires == date(2031, 2, 28)
+    for today, expected in [(date(2030, 1, 13), set()), (date(2030, 1, 14), {"dmca-designation"}),
+                            (date(2030, 3, 15), {"dmca-designation"})]:  # fmt: skip
+        clock = FakeClock(datetime.combine(today, time(12), UTC))
+        check = OpsCheck(clock, tmp_path / "none.json", config(dmca=registered))
+        assert run(db, check, lambda c: c.renewals) == expected, today
+    clock = FakeClock(datetime.combine(date(2030, 1, 14), time(0), UTC))
+    found = asyncio.run(OpsCheck(clock, tmp_path / "none.json", config(dmca=registered)).renewals(None))
+    assert [(b.check, b.detail, b.fields) for b in found] == [("dmca-designation", "60 days left", {"days_left": 60})]
 
 
 def account(db: Database, at: str = "now()") -> uuid.UUID:

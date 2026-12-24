@@ -17,6 +17,11 @@
 #              proxy and worker, never on the drill VM: /etc/es/drill, Part 09 §9.10);
 #              the edge and the timers started now (the stack starts once es-deploy has applied a release).
 #
+# The drill VM (/etc/es/drill written first; RB-5, Part 09 §9.10) installs while it has its temporary external address
+# and no data disk, so the full install skips mount_data there when es-data is absent; once the address is removed and
+# es-drill-data is attached as es-data, --mount-data mounts it (formatting an empty disk, the cold path) and does nothing
+# else (M4c.6, ADR-080).
+#
 # --files-only installs the files under --root (default /) and touches no package, disk or unit: what RB-10 repeats
 # after a release changes the host files, and what the install test runs into a scratch root.
 # --files-only --check installs nothing: it prints each host file under --root that differs from the release (content,
@@ -26,6 +31,7 @@ set -euo pipefail
 
 root=/
 files_only=0
+mount_only=0
 check=0
 differ=0
 while [[ $# -gt 1 ]]; do
@@ -33,17 +39,20 @@ while [[ $# -gt 1 ]]; do
     --root) root=$2; shift 2 ;;
     --files-only) files_only=1; shift ;;
     --check) check=1; shift ;;
+    --mount-data) mount_only=1; shift ;;
     *) echo "install.sh: unknown option $1" >&2; exit 2 ;;
   esac
 done
 [[ $# -eq 1 && -d "$1/ops/vm" && -f "$1/es/clock.py" ]] || {
-  echo "usage: install.sh [--root DIR] [--files-only] <release dir with es/ and ops/vm/>" >&2; exit 2; }
+  echo "usage: install.sh [--root DIR] [--files-only [--check] | --mount-data] <release dir with es/ and ops/vm/>" >&2
+  exit 2; }
 src=$1
 DOCKER_PACKAGES=(docker-ce docker-ce-cli containerd.io docker-compose-plugin docker-buildx-plugin)
 UNITS=(es-secrets.service es-gcp-token.timer es-edge.service es-edge.timer es-stack.service es-snapshot-sweep.timer
   es-reboot-window.timer es-ops-check.timer es-userstate-dump.timer)
 TIMERS=(es-gcp-token.timer es-edge.timer es-snapshot-sweep.timer es-reboot-window.timer es-ops-check.timer es-userstate-dump.timer)
 DATA_DEVICE=/dev/disk/by-id/google-es-data
+DRILL_MARKER=/etc/es/drill  # Part 09 §9.10: written by RB-5 before this script runs on the drill VM
 DOCKER_KEY_FPR=9DC858229FC7DD38854AE2D88D81803C0EBFCD88  # Docker's Debian repository signing key
 POSTGRES_UID=999  # the db image's postgres user: it owns the data directory's mount point
 
@@ -119,7 +128,11 @@ mount_data() {
   [[ $probe -eq 0 || $probe -eq 2 ]] || { echo "install.sh: blkid --probe exit $probe on es-data" >&2; exit 1; }
   local uuid
   uuid=$(blkid -s UUID -o value "$DATA_DEVICE")
-  grep -q "UUID=$uuid " /etc/fstab || echo "UUID=$uuid /srv ext4 defaults,noatime,discard,nofail 0 2" >> /etc/fstab
+  if ! grep -q "^UUID=$uuid /srv " /etc/fstab; then
+    sed -i '\|^UUID=[^ ]* /srv ext4 |d' /etc/fstab  # a replaced es-data (RB-4, a cold path): the old disk's line goes
+    echo "UUID=$uuid /srv ext4 defaults,noatime,discard,nofail 0 2" >> /etc/fstab
+    systemctl daemon-reload  # srv.mount, which es-stack requires, is generated from fstab
+  fi
   mkdir -p /srv
   mountpoint -q /srv || mount /srv
   install -d -m 0700 -o "$POSTGRES_UID" -g "$POSTGRES_UID" /srv/pgdata  # postgres must traverse it (uid 999)
@@ -169,10 +182,22 @@ install_files() {
 if [[ $check -eq 1 && $files_only -eq 0 ]]; then
   echo "install.sh: --check needs --files-only" >&2; exit 2
 fi
+if [[ $mount_only -eq 1 ]]; then
+  [[ $files_only -eq 0 && $check -eq 0 && $root == / ]] || {
+    echo "install.sh: --mount-data takes no other option" >&2; exit 2; }
+  mount_data
+  echo "install.sh: es-data mounted on /srv"
+  exit 0
+fi
 if [[ $files_only -eq 0 ]]; then
   [[ $root == / ]] || { echo "install.sh: --root needs --files-only" >&2; exit 2; }
   install_packages
-  mount_data
+  if [[ -e $DRILL_MARKER && ! -e $DATA_DEVICE ]]; then
+    echo "install.sh: drill VM without es-data: remove the external address, attach es-drill-data as es-data," \
+      "then run install.sh --mount-data (RB-5)"
+  else
+    mount_data
+  fi
 fi
 install_files
 if [[ $check -eq 1 ]]; then

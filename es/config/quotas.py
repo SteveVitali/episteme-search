@@ -11,13 +11,21 @@ from __future__ import annotations
 import tomllib
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 from types import MappingProxyType
 
-__all__ = ["DEFAULT_PLAN", "QUOTAS_FILE", "Quotas", "QuotasError", "Values", "load_quotas"]
+__all__ = [
+    "DEFAULT_PLAN", "QUOTAS_FILE", "RATIFIED_BUDGETS", "Quotas", "QuotasError", "Values", "budget_rule_problems",
+    "load_quotas",
+]  # fmt: skip
 
 QUOTAS_FILE = Path(__file__).resolve().parents[2] / "config" / "quotas.toml"
 DEFAULT_PLAN = "free"
+# Part 10 §10.5's ruled values (Q-54, K6): what ``budget_rule_problems`` measures a change against.
+RATIFIED_BUDGETS: Mapping[str, Decimal] = MappingProxyType(
+    {"cap": Decimal(100), "llm_month": Decimal(20), "voyage_month": Decimal(11), "variable_month": Decimal(31)}
+)
 _TABLES = frozenset({"budgets", "plan", "service"})
 
 type Number = int | float
@@ -109,3 +117,38 @@ def load_quotas(path: Path = QUOTAS_FILE) -> Quotas:
         service=Values("service", _numbers("service", data["service"])),
         plans=MappingProxyType(plans),
     )
+
+
+def budget_rule_problems(quotas: Quotas, workspace_limit: Decimal | None = None) -> list[str]:
+    """The budget rules the launch checklist relies on (M4c.6, ADR-080), each problem one line; none is a pass.
+
+    - REQ-D1-33: ``llm_month`` is at most the Anthropic workspace limit: ``workspace_limit``, the value the operator
+      recorded in ``ops/launch-checklist.md``, or ``[budgets] anthropic_workspace_limit`` when none is recorded.
+    - REQ-D2-12 (Part 10 §10.4): a ``voyage_month`` above §10.5's $11 is a cold-path or space-migration month, whose
+      re-embed cost moves from ``llm_month`` dollar for dollar, so the raise is at most the cut of ``llm_month`` below
+      its $20; ``variable_month`` ($31) and the cap ($100) never rise, and nor does ``llm_month`` ($20): any other
+      rebalancing is an operator ruling, which changes §10.5 and these values with it.
+
+    ``load_quotas`` does not apply them: a test does, over the committed file (``tests/unit/test_budget_rules.py``),
+    so a change that breaks one fails CI before it can be deployed (§10.1's change protocol).
+    """
+    budgets = quotas.budgets
+
+    def money(key: str) -> Decimal:
+        return Decimal(str(budgets[key]))
+
+    problems: list[str] = []
+    for key in ("cap", "variable_month", "llm_month"):
+        if money(key) > RATIFIED_BUDGETS[key]:
+            problems.append(f"{key} {money(key)} rises above its ruled {RATIFIED_BUDGETS[key]} (§10.4, §10.5)")
+    raised = money("voyage_month") - RATIFIED_BUDGETS["voyage_month"]
+    cut = RATIFIED_BUDGETS["llm_month"] - money("llm_month")
+    if raised > 0 and raised > cut:
+        problems.append(
+            f"voyage_month is raised by {raised} with llm_month cut by {max(cut, Decimal(0))}: a re-embed month moves "
+            "its cost dollar for dollar (REQ-D2-12)"
+        )
+    limit = money("anthropic_workspace_limit") if workspace_limit is None else workspace_limit
+    if money("llm_month") > limit:
+        problems.append(f"llm_month {money('llm_month')} is above the Anthropic workspace limit {limit} (REQ-D1-33)")
+    return problems

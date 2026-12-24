@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from es_host import userstate
 
 from tests.support.pins import REPO_ROOT
 
@@ -258,3 +259,30 @@ def test_the_deployer_s_one_sudo_rule_is_es_deploy_for_its_os_login_name(tmp_pat
         proc = _install(wrong)
         assert proc.returncode == 1, bad
         assert not (wrong / "etc/sudoers.d/es-deploy").exists(), bad
+
+
+# ---- the drill VM's data disk (RB-5, Part 09 §9.10; M4c.6, ADR-080 decision 9) ---------------------------------------
+
+
+@pytest.mark.parametrize("extra", [["--files-only"], ["--files-only", "--check"], ["--root", "elsewhere"]])
+def test_mount_data_takes_no_other_option(extra: list[str]) -> None:
+    proc = subprocess.run(["bash", str(VM / "install.sh"), *extra, "--mount-data", str(REPO_ROOT)],
+                          capture_output=True, text=True, check=False)  # fmt: skip
+    assert proc.returncode == 2 and "install.sh: --mount-data takes no other option" in proc.stderr, proc.stderr
+
+
+def test_the_drill_vm_installs_without_es_data_and_mounts_it_once_attached() -> None:
+    """§9.10 removes the drill VM's external address before es-drill-data is attached, and the install needs that
+    address: on the drill VM (its marker, the one the host units read) a full install without es-data skips the mount
+    and names the next step; ``--mount-data`` then mounts it and does nothing else. Other hosts mount as before."""
+    script = (VM / "install.sh").read_text(encoding="utf-8")
+    marker = re.search(r"^DRILL_MARKER=(\S+)", script, re.MULTILINE)
+    assert marker is not None and marker[1] == str(userstate.DRILL_MARKER)
+    calls = [line.strip() for line in script.splitlines() if re.fullmatch(r"\s*mount_data", line)]
+    assert len(calls) == 2  # the --mount-data branch and the guarded full install, nowhere else
+    drill = r"if \[\[ -e \$DRILL_MARKER && ! -e \$DATA_DEVICE \]\]; then\n(.*?)\n  else\n    mount_data\n  fi"
+    guarded = re.search(drill, script, re.DOTALL)
+    assert guarded is not None and "install.sh --mount-data (RB-5)" in guarded[1]
+    only = re.search(r"if \[\[ \$mount_only -eq 1 \]\]; then\n(.*?)\nfi\n", script, re.DOTALL)
+    assert only is not None and only[1].rstrip().endswith("exit 0") and "mount_data" in only[1]
+    assert "install_files" not in only[1] and "install_packages" not in only[1]
