@@ -373,9 +373,9 @@ def test_images_pushes_both_by_digest_with_the_token_on_stdin_and_logs_out() -> 
     assert argvs == [
         "docker login --username oauth2accesstoken --password-stdin https://us-central1-docker.pkg.dev",
         f"docker tag es-app:ci {REG}/app:main", f"docker push {REG}/app:main",
-        f"docker image inspect --format {{{{json .RepoDigests}}}} {REG}/app",
+        f"docker image inspect --format {{{{json .RepoDigests}}}} {REG}/app:main",
         f"docker tag es-db:ci {REG}/db:main", f"docker push {REG}/db:main",
-        f"docker image inspect --format {{{{json .RepoDigests}}}} {REG}/db",
+        f"docker image inspect --format {{{{json .RepoDigests}}}} {REG}/db:main",
         "docker logout https://us-central1-docker.pkg.dev",
     ]  # fmt: skip
     assert [stdin for _, stdin in docker.calls] == [TOKEN] + [None] * 7  # never in an argument
