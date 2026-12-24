@@ -86,7 +86,7 @@ def test_a2_matches_the_three_events_and_notifies_at_most_once_in_5_minutes() ->
     [
         ("A3", "compute.googleapis.com/instance/cpu/utilization", "COMPARISON_GT", 0.9, "1800s"),
         ("A4", "agent.googleapis.com/memory/percent_used", "COMPARISON_GT", 90, "600s"),
-        ("A5", "agent.googleapis.com/disk/percent_used", "COMPARISON_GE", 85, "0s"),
+        ("A5", "agent.googleapis.com/disk/percent_used", "COMPARISON_GT", 85, "0s"),  # Monitoring has no GE
         ("A6", "monitoring.googleapis.com/uptime_check/time_until_ssl_cert_expires", "COMPARISON_LT", 10, "0s"),
     ],
 )
@@ -94,6 +94,18 @@ def test_a3_to_a6_conditions(key: str, metric: str, comparison: str, value: floa
     t = threshold(policies()[key])
     assert f'metric.type="{metric}"' in str(t["filter"])
     assert (t["comparison"], t["thresholdValue"], t["duration"]) == (comparison, value, duration)
+
+
+def test_every_threshold_compares_by_gt_or_lt_the_only_two_monitoring_takes() -> None:
+    """Monitoring refuses COMPARISON_GE and COMPARISON_LE on a threshold condition (the first `pulumi up` was refused on
+    A5's GE, HUMAN-H18; M4c.9a, ADR-082); the mocks accept either, so this test is the guard."""
+    comparisons = [
+        (key, c["conditionThreshold"]["comparison"])
+        for key, policy in policies().items()
+        for c in policy.inputs["conditions"]
+        if "conditionThreshold" in c
+    ]
+    assert comparisons and {c for _, c in comparisons} <= {"COMPARISON_GT", "COMPARISON_LT"}, comparisons
 
 
 def test_req_d1_01_the_program_declares_the_s9_11_resources() -> None:

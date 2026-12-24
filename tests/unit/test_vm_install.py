@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -68,6 +69,31 @@ def test_the_install_places_every_host_file(installed: Path) -> None:
     assert (installed / "var/lib/es/deploy").stat().st_mode & 0o777 == 0o755
     for private in ("ops-check", "edge", "caddy", "proxy"):
         assert (installed / "var/lib/es" / private).stat().st_mode & 0o777 == 0o700, private
+
+
+def test_the_usage_and_header_name_every_top_level_directory_the_install_reads_from_the_release() -> None:
+    """M4c.9a: H18's first install stopped on `config/brand.toml` from a copy holding only es/ and ops/; the release
+    directory is the whole tree, and the script says which of its directories it reads."""
+    script = (VM / "install.sh").read_text(encoding="utf-8")
+    read = set(re.findall(r'\$src"?/([a-z_]+)/', script))
+    assert read == {"es", "config", "ops"}
+    (usage,) = re.findall(r"<release dir with ([^>]+)>", script)
+    header = " ".join(line.lstrip("# ") for line in script.splitlines()[1:5])
+    for top in read:
+        assert f"{top}/" in usage and f"{top}/" in header, top
+
+
+def test_a_release_copy_without_config_is_refused_before_any_change(tmp_path: Path) -> None:
+    """H18's first copy held es/ and ops/ only; the script stops at its usage line, not partway through the files."""
+    partial = tmp_path / "release"
+    (partial / "es").mkdir(parents=True)
+    shutil.copy(REPO_ROOT / "es" / "clock.py", partial / "es" / "clock.py")
+    shutil.copytree(VM, partial / "ops" / "vm")
+    root = tmp_path / "root"
+    proc = subprocess.run(["bash", str(VM / "install.sh"), "--root", str(root), "--files-only", str(partial)],
+                          capture_output=True, text=True, check=False)  # fmt: skip
+    assert proc.returncode == 2 and "config/" in proc.stderr
+    assert not root.exists()
 
 
 @pytest.mark.parametrize("name", sorted(p.name for p in UNITS.glob("*.service")))

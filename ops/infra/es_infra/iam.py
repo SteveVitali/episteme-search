@@ -53,9 +53,9 @@ def accounts(ctx: Ctx) -> Accounts:
         )
 
     return Accounts(
-        vm=account("es-vm", "es-vm: the VM's own identity"),
+        vm=account("es-vm-sa", "es-vm: the VM's own identity"),
         app=account("es-app", "es-app: Cloud Storage from containers, by impersonation"),
-        ci=account("es-ci", "es-ci: image push from images.yml, by federation"),
+        ci=account("es-ci-sa", "es-ci: image push from images.yml, by federation"),
         deployer=account("es-deployer", "es-deployer: deploy.yml's IAP login, by federation"),
     )
 

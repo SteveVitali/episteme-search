@@ -19,7 +19,9 @@ No value below is committed. The operator sets each key once in the stack file t
 ============================  ==============================================================================
 
 The state backend is a versioned bucket the operator creates before the first ``pulumi up`` (§9.1 "IaC"); the
-program never holds its credentials, and Pulumi runs under the operator's own login (§9.1 "Who runs it").
+program never holds its credentials, and Pulumi runs under the operator's own login (§9.1 "Who runs it"). RB-1 step 1
+gives the first run: the backend, the empty ``PULUMI_CONFIG_PASSPHRASE`` (the stack holds no secret), the APIs
+enabled by hand and the project's import.
 """
 
 from __future__ import annotations

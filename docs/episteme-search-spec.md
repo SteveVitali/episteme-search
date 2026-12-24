@@ -2,7 +2,7 @@
 
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.6 · 2026-12-22 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-107;
+- **Status:** canonical · v1.7 · 2026-12-24 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-108;
   every Q row is answered
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
@@ -44,8 +44,13 @@
   the first job of the document's run, and only the operator's cancel of a job starts a new run. So a `pending`
   document caught in an embedding outage or behind a refused key is published lexical-only 6 hours after its first
   job, as §4.12's "Voyage down or over budget" row already says. No requirement is added, withdrawn or changed.
+- **v1.6 → v1.7 delta (2026-12-24), one paragraph:** a wording-only amendment, Q-108, recorded under the manifest's
+  `## Spec amendments applied`. HUMAN-H18's first `pulumi preview` found that GCP refuses the account ids `es-vm` and
+  `es-ci`, which are shorter than its 6 to 30 characters. §9.1 now says that its identities table names each account
+  by its role, and that the accounts of `es-vm@` and `es-ci@` are `es-vm-sa@` and `es-ci-sa@`; §9.9's image push
+  names its account. No other name changes, and no grant, claim or requirement is added, withdrawn or changed.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-107 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-108 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -197,7 +202,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-107, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-108, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |
@@ -6767,7 +6772,9 @@ No staging environment exists; the local Compose stack and the drill VM take its
 | `es-userstate-dump.timer` | hourly | §9.10 (O1) |
 | `es-snapshot-sweep.timer` | daily | deletes `predeploy-*` snapshots older than 11 days, whether or not a release runs (§9.10, O2) |
 
-**Identities.** No service-account key exists anywhere.
+**Identities.** No service-account key exists anywhere. A row names an account by its role. GCP takes account ids of
+6 to 30 characters, so the accounts of `es-vm@` and `es-ci@` are `es-vm-sa@` and `es-ci-sa@`; the other three roles
+are their own ids (Q-108). No other name changes: the VM, its network tag and every other `es-vm` name stay as written.
 
 | Account | May do |
 |---|---|
@@ -7225,9 +7232,10 @@ month_bytes ≥ ceiling   → shut, egress-shut
 ## 9.9 Build, deploy, migration safety, probe
 
 **Build.** Every push runs lint and tests without cloud credentials and builds `app` and `db` (Part 11 §11.6). On
-`main`, CI pushes both by digest to `us-central1-docker.pkg.dev/<project>/es/` as `es-ci@`, and keeps the release file
-`release.json` = `{app_digest, db_digest, git_sha, migrations[]}` as an artifact of that run (O2). The repository keeps
-the 10 newest digests and every tagged image, and deletes untagged images at 30 days.
+`main`, CI pushes both by digest to `us-central1-docker.pkg.dev/<project>/es/` as `es-ci@` (the account `es-ci-sa@`,
+§9.1), and keeps the release file `release.json` = `{app_digest, db_digest, git_sha, migrations[]}` as an artifact of
+that run (O2). The repository keeps the 10 newest digests and every tagged image, and deletes untagged images at 30
+days.
 
 **Credentials (Q-77).** Required reviewers are not available on this private repository's plan, so no GitHub Environment
 is used: nothing deploys until the operator starts the workflow, and Google gives its token only to that workflow. Both
@@ -8428,7 +8436,7 @@ model-label banner and, for answer evaluation, the known limitation that the jud
 This part fixes the order of the build, how each step is proved, what only the operator can do, the three gates, and
 what happens after launch when a limit is reached. Base note: 15_E1, amended by 16_F1 (D1, D9 to D12), 17_F2 (F1) and
 18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70, Q-71, Q-76 to Q-83, Q-86
-to Q-88, Q-93 and, after ratification, Q-97 to Q-107. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
+to Q-88, Q-93 and, after ratification, Q-97 to Q-108. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
 
 **Owned here:** the stages, the seams, the repository layout with its import and clock rules, the test layers, fixture
 classes and fakes, the contract-test and canary rules, the CI jobs, migration ownership, the HUMAN rows, GATE-G1 to
@@ -9861,7 +9869,7 @@ Rule text and acceptance: §11.14.
 ## Appendix B — decision register
 
 The operator's rulings are binding; a later one beats an earlier one. Full wording, dates and channels are in
-`docs/research-ledger.md`, except for Q-97 to Q-107: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21, Q-107 on 2026-12-22), after
+`docs/research-ledger.md`, except for Q-97 to Q-108: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21, Q-107 on 2026-12-22, Q-108 on 2026-12-24), after
 ratification and the decomposition, by answers to multiple-choice questions, and the research ledger was frozen by then, so this register
 holds them, with the chosen option in quotes, and the manifest's `## Spec amendments applied` names their edits. The synthesis rulings resolve conflicts between notes, by the authority order: operator
 rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note
@@ -9980,6 +9988,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-105 | M1.9 pass 1 (D-M1.9-2, D-M1.9-4 (b)): §10.7's `labeler` vocabulary has no kind for GS-K's labels, which follow from how the set is built (the anchor and its syndication group); and S1 holds 186,078 documents, below §10.6's derived 0.20 to 0.35 M. Add a labeler kind, or record GS-K under another? Extend S1, or accept it? | **"Add a construction kind (Recommended)"** and **"Accept as built (Recommended)"** (2026-12-09T06:10:18Z). The recorder's reading of the first: a fifth labeler kind, `construction:<rule>`, for a label that follows deterministically from how a set was built, never a human's or a model's judgment, never recorded as `operator`, and no model label; its rules form a closed registry, and GS-K's labeler is exactly `construction:anchor-syndication-group` (§10.7). The recorder's reading of the second: the range was an estimate, and the rule (21 days, everything the pipeline admits) is what counts, so S1's size is accepted as built, with no extension and no change to §10.6. Q-56 stands: the kind adds a labeler and does not change who labels. Requirements change (REQ-D3-04 amended in place); none is added or withdrawn (ADR-032) |
 | Q-106 | M3.9 pass 2 (D-M3.9-3): neither prompt version meets §6.13's number drops ≤ 1% (version 1 3.41%; version 2 3.85% and 3.08%), and 14 of the 15 drops are digits of a broadcaster's name (such as "FOX 5 Atlanta") that Claude reads on a document's `outlet` attribute, which §6.5's number check does not read. Amend §6.5 so the check reads the outlet name, write a prompt version 3 and re-measure, or keep version 1? | **"Amend: check reads Outlet line (Recommended)"** (2026-12-21T19:50:20Z). The recorder's reading: a digit token of a unit may also occur in the outlet name of a cited document (for a summary, the document), the registry name of the request's `outlet` attribute; §10.10's check 2 reads the same; the gate rules version changes (§6.5 "Versioning"); version 2 ships only if it then meets every launch threshold on the recorded R2 and R3 answers, with no new spend (§6.5, §6.13, §10.10). Requirements change: REQ-C4-08 is amended in place |
 | Q-107 | GATE-G2 (D-M3.4a-1): while Voyage embeddings fail, the sweep gives a `pending` document whose `embed` job ended without a vector a new job, and §3.5.1's 6-hour age restarted at each new job (ADR-048), so in a long outage the document was never published lexical-only. Should the 6 hours run from its first `embed` job instead? | **"Run from the first job (Recommended)"** (2026-12-22T04:15:13Z). The recorder's reading: §3.5.1's 6-hour age runs from the `created_at` of the document's first `embed` job in an unbroken run of replacements; a re-enqueued document whose old job is past 6 hours still gets its new job. The planner's reading, written into §3.5.1: a new job from the sweep or from a recapture continues the run, and only the operator's cancel of a job starts a new one; a refusing budget or an unset opt-out enqueues nothing, so the old job's age runs on as before. Wording only: no requirement is added, withdrawn or changed |
+| Q-108 | HUMAN-H18's first `pulumi preview` (2026-12-24): GCP refuses the account ids `es-vm` and `es-ci`, because an account id has 6 to 30 characters, and M4c.1's mock tests could not see it. Which ids do the accounts of §9.1's `es-vm@` and `es-ci@` take? | **"just do this all for me"** (2026-12-24T04:17:36Z, the operator's delegation of HUMAN-H11, H12, H15 and H18 to the orchestrator). The recorder's reading: the orchestrator chose `es-vm-sa` and `es-ci-sa`, changing only the two account ids, and applied them to the live stack under that delegation; §9.1's table keeps naming the roles `es-vm@` and `es-ci@`, and the VM's name, its network tag, the alert filters and every other `es-vm` name stay as written (§9.1, §9.9). M4c.9a brings the repository into line. The operator may rule otherwise; a change of id replaces the live accounts. Wording only: no requirement is added, withdrawn or changed |
 
 ### B.2 Contract
 

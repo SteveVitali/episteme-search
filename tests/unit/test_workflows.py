@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.support.infra import recorded
 from tests.support.loader import load_script
 from tests.support.pins import REPO_ROOT
 
@@ -72,6 +73,19 @@ def test_every_workflow_runs_on_ubuntu_24_04_and_cancels_superseded_runs(name: s
 
 
 FEDERATED = {"images.yml": ("images", "ci"), "deploy.yml": ("deploy", "deployer")}  # workflow: (job, account)
+
+
+def federated_account_id(account: str) -> str:
+    """The id of the account ``ops/infra`` lets pool ``es-github-<account>`` impersonate, read from the program under
+    its mocks: a role's name is not its id (``es-ci@`` is ``es-ci-sa``, §9.1, Q-108; M4c.9a)."""
+    (member,) = [
+        r for r in recorded().of("gcp:serviceaccount/iAMMember:IAMMember")
+        if r.inputs["role"] == "roles/iam.workloadIdentityUser"
+        and f"/workloadIdentityPools/es-github-{account}/" in r.inputs["member"]
+    ]  # fmt: skip
+    return str(member.inputs["serviceAccountId"]).rsplit("/", 1)[-1].split("@")[0]
+
+
 AUTH = "google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77"
 
 
@@ -101,7 +115,8 @@ def test_no_workflow_holds_a_long_lived_credential_and_only_two_federate(name: s
         "projects/${{ vars.ES_GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/"
         f"es-github-{account}/providers/github"
     )  # the pool ops/infra/es_infra/iam.py federates for that account alone
-    assert login["with"]["service_account"] == f"es-{account}@${{{{ vars.ES_GCP_PROJECT }}}}.iam.gserviceaccount.com"
+    sa = f"{federated_account_id(account)}@${{{{ vars.ES_GCP_PROJECT }}}}.iam.gserviceaccount.com"
+    assert login["with"]["service_account"] == sa
     assert load(name)["jobs"][job]["permissions"]["id-token"] == "write"
     assert "ci.yml" not in FEDERATED
 

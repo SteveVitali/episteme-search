@@ -8,9 +8,11 @@ import ast
 import re
 import socket
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
+import yaml
 
 from tests.support.infra import recorded
 from tests.support.netguard import SocketBlockedError
@@ -46,12 +48,29 @@ def _files(root: Path) -> list[Path]:
     return sorted(p for p in root.rglob("*") if p.is_file() and "__pycache__" not in p.parts)
 
 
-def violations(root: Path) -> list[str]:
+def _ignored(paths: list[Path]) -> set[Path]:
+    """The paths git ignores, among those inside this checkout (a planted tree elsewhere is never ignored)."""
+    inside = [str(p) for p in paths if p.is_relative_to(REPO_ROOT)]
+    listed = subprocess.run(["git", "check-ignore", "-z", "--stdin"], cwd=REPO_ROOT, input="\0".join(inside),
+                            capture_output=True, text=True, check=False).stdout  # fmt: skip
+    return {Path(name) for name in listed.split("\0") if name}
+
+
+def violations(root: Path, ignored: set[Path] | None = None) -> list[str]:
     found = []
-    for path in _files(root):
+    files = _files(root)
+    if ignored is None:
+        ignored = _ignored(files)
+    for path in files:
         text = path.read_text(encoding="utf-8")
         rel = path.relative_to(root)
-        for pattern, what in ((CREDENTIAL, "credential"), (BILLING_ID, "billing id"), (EDGE, "edge network")):
+        # A git-ignored stack file is where the billing account id goes (es_infra.settings), so only the files git
+        # would publish are held to its absence; no file may hold a credential (M4c.9a: the operator's stack file
+        # exists on the machine that runs `pulumi` since HUMAN-H18).
+        checks = [(CREDENTIAL, "credential"), (EDGE, "edge network")]
+        if path not in ignored:
+            checks.append((BILLING_ID, "billing id"))
+        for pattern, what in checks:
             if pattern.search(text):
                 found.append(f"{rel}: {what}")
         if path.suffix == ".py":
@@ -90,11 +109,37 @@ def test_a_planted_credential_id_or_edge_resource_is_found(tmp_path: Path, name:
     assert violations(tmp_path)
 
 
+def test_an_ignored_stack_file_may_hold_the_billing_id_but_never_a_credential(tmp_path: Path) -> None:
+    stack = tmp_path / "Pulumi.prod.yaml"
+    stack.write_text("config:\n  es-infra:billingAccount: " + "0A1B2C-3D4E5F-6A7B8C\n", encoding="utf-8")
+    assert violations(tmp_path, ignored={stack}) == []
+    stack.write_text(stack.read_text(encoding="utf-8") + "  key: " + "sk-ant" + "-x\n", encoding="utf-8")
+    assert violations(tmp_path, ignored={stack}) == ["Pulumi.prod.yaml: credential"]
+
+
 def test_stack_files_are_ignored_and_only_the_project_file_is_tracked() -> None:
     ignored = subprocess.run(["git", "check-ignore", "-q", "ops/infra/Pulumi.prod.yaml"], cwd=REPO_ROOT, check=False)
     assert ignored.returncode == 0
     tracked = subprocess.run(["git", "check-ignore", "-q", "ops/infra/Pulumi.yaml"], cwd=REPO_ROOT, check=False)
     assert tracked.returncode == 1
+    # Only an ignored stack file is spared the billing-id check above; the program's files never are.
+    assert _ignored([INFRA / "Pulumi.prod.yaml", INFRA / "Pulumi.yaml", INFRA / "es_infra" / "base.py"]) == {
+        INFRA / "Pulumi.prod.yaml"
+    }
+
+
+def test_the_pulumi_runtime_runs_from_the_locked_venv_with_the_pip_its_toolchain_needs() -> None:
+    """M4c.9a (ADR-082): `toolchain: pip` lists the venv's packages with `python -m pip list`, and uv builds no venv
+    with pip in it, so `pip` is pinned in the `ops` extra and locked; `make sync` (exact) then keeps it."""
+    project = yaml.safe_load((INFRA / "Pulumi.yaml").read_text(encoding="utf-8"))
+    assert project["runtime"]["options"] == {"toolchain": "pip", "virtualenv": "../../.venv"}
+    pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    (pin,) = [d for d in pyproject["project"]["optional-dependencies"]["ops"] if d.startswith("pip==")]
+    lock = tomllib.loads((REPO_ROOT / "uv.lock").read_text(encoding="utf-8"))
+    (locked,) = [p for p in lock["package"] if p["name"] == "pip"]
+    assert pin == f"pip=={locked['version']}" and locked["wheels"]
+    sync = re.search(r"^sync:\n\t(.+)$", (REPO_ROOT / "Makefile").read_text(encoding="utf-8"), re.MULTILINE)
+    assert sync and "--locked" in sync[1] and "--extra ops" in sync[1]
 
 
 def test_the_mock_suite_runs_under_the_socket_guard_with_no_credential(monkeypatch: pytest.MonkeyPatch) -> None:

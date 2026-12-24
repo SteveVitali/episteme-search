@@ -20,7 +20,7 @@ def test_the_vm_is_section_9_1s() -> None:
     assert vm["scheduling"]["provisioningModel"] == "STANDARD"
     assert vm["scheduling"]["preemptible"] is False
     assert "reservationAffinity" not in vm
-    assert vm["serviceAccount"]["email"].startswith("es-vm@")
+    assert vm["serviceAccount"]["email"].startswith("es-vm-sa@")  # the role es-vm@'s id (§9.1, Q-108)
     assert vm["tags"] == ["es-vm"]
     assert vm["deletionProtection"] is True
     assert vm["bootDisk"]["autoDelete"] is True  # a rebuild from IaC finds no stale `es-vm` disk (§9.10)

@@ -78,7 +78,7 @@ operator's words (DEFERRALS rule 5). Not scheduled: H1, H9, H10 and H16 (§11.8 
 | HUMAN-H11 | secret versions (product Anthropic key with its $22 workspace limit, a second key of H3's Voyage project for production, apart from the evaluation key (Q-100, Q-102), GitHub OAuth apps, `es-app-keys`, `es-db`) | the operator | trigger: during M4c, after HUMAN-H8 and before HUMAN-H18 (§11.1 M4c entry: "H11, H12 and H15 before H18") | HUMAN-H18 |
 | HUMAN-H12 | the alert role address and the Cloud Monitoring app | the operator | trigger: during M4c, after HUMAN-H8 and before HUMAN-H18 (§11.1 M4c entry) | HUMAN-H18 |
 | HUMAN-H15 | find the zone's host, add Part 09 §9.3's three records, note them in Episteme's DNS plan, accept the CA subscriber agreement | the operator | trigger: before HUMAN-H18's first proxy start (§11.8: "before H18"; Part 09 §9.3: "before the first proxy start, because issuance needs them"); the A record may be added within H18, after `pulumi up` (Q-98) | HUMAN-H18's first proxy start; GATE-G3 |
-| HUMAN-H18 | first deploy: `pulumi up` with M4c.1's program, host files installed (RB-10), the operator's first start of `deploy.yml`, the probe on the staging then the production certificate; after M4c.9 | the operator | trigger: after M4c.9 lands and HUMAN-H11, H12 and H15 are ticked (§11.8: "after M4c.9"); the chain is on `main` first (§11.1 landing barriers) | M4c.10; GATE-G3 |
+| HUMAN-H18 | first deploy: `pulumi up` with M4c.1's program, host files installed (RB-10), the operator's first start of `deploy.yml`, the probe on the staging then the production certificate; after M4c.9 | the operator | trigger: after M4c.9 and M4c.9a land (M4c.9a: run-time insert, 2026-12-24) and HUMAN-H11, H12 and H15 are ticked (§11.8: "after M4c.9"); the chain is on `main` first (§11.1 landing barriers) | M4c.10; GATE-G3 |
 | HUMAN-H19 | production opt-out date written to `voyage_training_opt_out_at` of the production database, then `es-admin backfill seed`, about 20.5 h unattended; after M4c.10 | the operator | trigger: after M4c.10 lands (§11.8: "after M4c.10") | M4c.7; GATE-G3 |
 | HUMAN-H17 | GitHub secret-scanning enrolment; the feature stays behind its flag until then; after launch, optional | the operator | trigger: after GATE-G3 and opening; optional | nothing (§11.8: "after launch, optional") |
 
@@ -174,6 +174,7 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 65 | `65_M4c.5b__restore-gate-user-state-drills.md` | M4c | ticket | §11.2 M4c.5, second half (split at the ceiling): Restore gate, user-state copies, `es-restore`, drill mode; local drills (d) | — |
 | 66 | `66_M4c.6__runbooks-launch-checklist-reconciliations.md` | M4c | ticket | §11.2 M4c.6: Runbooks, launch checklist, reconciliations (d) | — |
 | 67 | `67_M4c.9__launch-readiness-code-on-fixtures.md` | M4c | ticket | §11.2 M4c.9: Launch-readiness code on fixtures: the benchmark job and report (REQ-C2-23, D3-25), the fixture benchmark of REQ-C3-19, the recorded three-file backfill (d) | — |
+| 67a | `67a_M4c.9a__first-pulumi-up-from-the-repository.md` | M4c | ticket | run-time insert (the orchestrator's findings at HUMAN-H18's first live `pulumi preview` and `up`, under GATE DECISIONS 2026-12-24T04:17:36Z): H18's first `pulumi up` works from the repository as committed: the accounts of `es-vm@` and `es-ci@` take the ids `es-vm-sa` and `es-ci-sa` (Q-108, spec v1.7) in `iam.py`, `images.yml`'s federated push, RB-5 and the tests, matching the live stack, and no other name changes; the Pulumi toolchain runs from the `make sync` venv; the first-run steps (cloudbilling, the import with `--provider`, the backend and the empty passphrase) in RB-1 step 1 and the H18 readout's addendum; a test of GCP's 6–30 character id rule (d) | live read: one read-only `pulumi preview --stack prod` plans no create, replace or delete of a service account · forks from M4c.9's branch, `build/m4c.9-launch-readiness-code-on-fixtures` |
 | 68 | `68_HUMAN-H11__secret-versions.md` | M4c | human | §11.8 H11: secret versions (product Anthropic key with its $22 workspace limit, a second key of H3's Voyage project for production, apart from the evaluation key (Q-100, Q-102), GitHub OAuth apps, `es-app-keys`, `es-db`) | operator act · blocks HUMAN-H18 |
 | 69 | `69_HUMAN-H12__alert-address-and-monitoring-app.md` | M4c | human | §11.8 H12: the alert role address and the Cloud Monitoring app | operator act · blocks HUMAN-H18 |
 | 70 | `70_HUMAN-H15__dns-records-and-ca-agreement.md` | M4c | human | §11.8 H15: find the zone's host, add Part 09 §9.3's three records, note them in Episteme's DNS plan, accept the CA subscriber agreement | operator act · blocks HUMAN-H18's first proxy start; GATE-G3 |
@@ -1153,6 +1154,22 @@ ledger is frozen and was not edited.
   ledger and design notes are frozen and unedited · approver: the operator, **"Run from the first job
   (Recommended)"** (GATE DECISIONS 2026-12-22T04:15:13Z, D-M3.4a-1) · Q-107 · ADR: ADR-060, written by M3.4d
   (`44a_M3.4d__embed-age-from-first-job.md`), superseding ADR-048 decision 9.
+- 2026-12-24 · Part 09 §9.1 (the **Identities** paragraph) and §9.9 (the **Build** paragraph); Appendix B (new row
+  Q-108; the register's preamble); the status block (v1.7 and its delta) and the Q ranges of Part 0, Part 11 and
+  Appendix B; `docs/spec_src/check_spec.py` (the Q pin 107 → 108) · before: §9.1's identities table named five
+  accounts, `es-vm@`, `es-app@`, `es-ci@`, `es-deployer@` and `es-capper@`, read by M4c.1 as their account ids; GCP
+  refuses `es-vm` and `es-ci`, because an account id has 6 to 30 characters (HUMAN-H18's first live `pulumi preview`,
+  2026-12-24) → after: "A row names an account by its role. GCP takes account ids of 6 to 30 characters, so the
+  accounts of `es-vm@` and `es-ci@` are `es-vm-sa@` and `es-ci-sa@`; the other three roles are their own ids (Q-108).
+  No other name changes: the VM, its network tag and every other `es-vm` name stay as written." §9.9's push "as
+  `es-ci@`" adds "(the account `es-ci-sa@`, §9.1)". The role names stay in prose throughout the spec.
+  **Wording only:** no requirement, grant, claim or other name is added, withdrawn or changed. Tickets updated by
+  appended `> Amended 2026-12-24` notes: M4c.1 (deliverable: the accounts; executed) and M4c.4b (the federated push;
+  executed). The research ledger and design notes are frozen and unedited · approver: the operator's delegation
+  **"just do this all for me"** (GATE DECISIONS 2026-12-24T04:17:36Z, pre-authorization of HUMAN-H11, H12, H15 and
+  H18 items). The orchestrator chose the two ids under it and applied them to the live stack. The operator has not
+  ruled on these words separately and may rule otherwise; a change of id replaces the live accounts · Q-108 · ADR:
+  written by M4c.9a (`67a_M4c.9a__first-pulumi-up-from-the-repository.md`).
 
 ## Decomposition decisions
 
@@ -2070,3 +2087,39 @@ Each is also recorded in the named contract, which stops and asks rather than gu
     - a Load list that greps the server-state files;
     - the reason inner sessions load xdist, the I-1 gloss, `ops/capper`, the ADR index and the "started again" clause.
 - 2026-12-23 — amendment to M4c.2a (59a), operator decision GATE DECISIONS 2026-12-23T03:37:08Z ("Temporary 20-min limit in #62 (Recommended)"): M4c.2's PR #62 raises the `images` job's `timeout-minutes` from 15 to 20 as a temporary unblock, because the serial DB step timed out at 15 in 3 of 4 runs and M4c.2a can only land after M4c.2. M4c.2a's constraint "`timeout-minutes: 15` unchanged on both jobs" reads instead: `test` stays 15; `images` is restored from 20 to 15 by M4c.2a, and its acceptance checks `images.yml` at 15. No test changes.
+- 2026-12-24 · Round 1 · insert `67a_M4c.9a__first-pulumi-up-from-the-repository.md` (M4c.9a, Sequence 67a of 86)
+  after M4c.9 and before HUMAN-H11, on the orchestrator's findings at HUMAN-H18's first live `pulumi preview` and
+  `pulumi up` (2026-12-24), performed under the operator's delegation (ledger GATE DECISIONS 2026-12-24T04:17:36Z,
+  "just do this all for me"). Authored by `decompose-spec mode=extend` scoped to this insert (Phase 3 contract,
+  Phase 4 fresh-context review). The reason, three facts:
+  - GCP refuses the account ids `es-vm` and `es-ci` (6 to 30 characters), which M4c.1's mocks could not see. The
+    live stack holds `es-vm-sa` and `es-ci-sa`, so the ticket uses exactly those (Q-108, spec v1.7; § Spec amendments
+    applied, 2026-12-24);
+  - `toolchain: pip` fails on the uv venv, which has no pip;
+  - the first `pulumi up` needed `cloudbilling.googleapis.com` enabled by hand, and the import line needs
+    `--provider`.
+
+  Forks from M4c.9's branch, `build/m4c.9-launch-readiness-code-on-fixtures` (the chain tip). Branch
+  `build/m4c.9a-first-pulumi-up-from-the-repository`. HUMAN-H18 now depends on M4c.9a (its marker and § Human
+  prerequisites). Owns no requirement id (REQ-D1-01 and REQ-D1-17 stay indexed to M4c.1). Size: 400 changed lines,
+  working set ≈ 42k of 90k; not split. Its one live act is a read-only, filtered `pulumi preview --stack prod`.
+
+  No row moved and no file renamed. `nextTicket` → M4c.9a, then HUMAN-H18; HUMAN-H11, H12 and H15 stay on RETURN
+  PASS. `lastCompleted`, `chainTip`, `returnPass`, `blockedOn` and `pauseRequested` are unchanged. Dispatch: headless,
+  Opus 5.5, 1M, effort high.
+
+  Phase-4 review (fresh-context subagent): 2 blockers, 4 should-fix and 5 nits, all applied:
+  - **blockers:**
+    - `pulumi import --provider` names a provider already in state, so the first-run sequence (how `es-gcp` entered
+      state) is a stop-and-ask input from the orchestrator, never reconstructed by a live write;
+    - the workflow test reads the expected account id from the program under the mocks, so an `iam.py`-only revert
+      fails it;
+  - **should-fix:**
+    - `test_infra_vm.py`'s `es-vm@` pin is named, and the IAP and OS Login keys that name the instance are kept
+      (the conversion trap);
+    - the preview is read only through a `jq` filter, because its JSON carries the project id, the billing account
+      and the alert address;
+    - the backend is accepted from the current login when `pulumi stack ls` lists `prod`, without printing the URL;
+    - the readout addendum ends with a `## Signature (continued)` heading;
+  - **nits:** "any op other than `same`"; a preview lock means stop-and-ask; AC-3's wording; nine required keys plus
+    two optional; `__main__.py`'s docstring; `uv lock` adds only pip; never `pulumi install`.

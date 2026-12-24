@@ -1,6 +1,7 @@
 """Pulumi's entry: ``pulumi up`` in ``ops/infra/`` with the operator's credentials (Part 09 §9.1; HUMAN-H18).
 
-Run from a checkout with ``uv sync --locked --extra ops``; ``Pulumi.yaml`` points the runtime at that environment.
+Run from a checkout after ``make sync`` (``uv sync --locked --extra dev --extra ops``, which installs ``pip`` for
+``toolchain: pip``); ``Pulumi.yaml`` points the runtime at that environment. RB-1 step 1 gives the first run.
 The repository root is put on the path for ``es.config.quotas`` (the budget amount), ``ops/infra`` for the program.
 """
 

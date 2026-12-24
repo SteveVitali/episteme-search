@@ -156,7 +156,9 @@ def alerts(ctx: Ctx, uptime: gcp.monitoring.UptimeCheckConfig) -> list[gcp.monit
                     f'{_VM} AND metric.type="agent.googleapis.com/disk/percent_used" AND metric.label.state="used"',
                     85,
                     "0s",
-                    comparison="COMPARISON_GE",
+                    # Not GE: Monitoring's threshold conditions take only COMPARISON_GT and COMPARISON_LT (the first
+                    # `pulumi up` was refused on GE, HUMAN-H18; M4c.9a, ADR-082, D-M4c.9a-1).
+                    comparison="COMPARISON_GT",
                 )
             ],
         ),

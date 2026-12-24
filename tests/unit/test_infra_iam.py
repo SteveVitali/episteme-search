@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from es_infra.capper import CUSTOM_ROLES as CAPPER_ROLES
 from es_infra.iam import CUSTOM_ROLES, os_login_name
@@ -30,7 +32,29 @@ def _bindings(run: Recorded) -> list[tuple[str, str, str, str]]:
 
 def test_the_five_accounts_of_the_identities_table() -> None:
     accounts = {r.inputs["accountId"] for r in recorded().of("gcp:serviceaccount/account:Account")}
-    assert accounts == {"es-vm", "es-app", "es-ci", "es-deployer", "es-capper"}  # §9.1; es-capper@ since M4c.2
+    # §9.1 as amended by Q-108: the roles es-vm@ and es-ci@ have the ids es-vm-sa and es-ci-sa; es-capper@ since M4c.2.
+    assert accounts == {"es-vm-sa", "es-app", "es-ci-sa", "es-deployer", "es-capper"}
+
+
+# GCP's rule for a service account's id: 6 to 30 characters, a lowercase letter first, then lowercase letters, digits
+# or hyphens, a letter or digit last. The mocks accept any id, so this is the only guard short of a live run (M4c.9a:
+# GCP refused `es-vm` and `es-ci` at the first `pulumi up`; Q-108, ADR-082).
+GCP_ACCOUNT_ID = re.compile(r"[a-z][a-z0-9-]{4,28}[a-z0-9]")
+
+
+def test_every_account_id_is_one_gcp_accepts() -> None:
+    ids = [r.inputs["accountId"] for r in recorded().of("gcp:serviceaccount/account:Account")]
+    assert len(ids) == 5
+    assert [i for i in ids if not GCP_ACCOUNT_ID.fullmatch(i)] == []
+
+
+@pytest.mark.parametrize(
+    ("account_id", "accepted"),
+    [("es-vm", False), ("es-ci", False), ("es-vm-sa", True), ("es-app", True), ("a" * 30, True), ("a" * 31, False),
+     ("1es-app", False), ("es-app-", False), ("es_app1", False), ("Es-app", False)],
+)  # fmt: skip
+def test_the_account_id_rule_is_gcps(account_id: str, accepted: bool) -> None:
+    assert bool(GCP_ACCOUNT_ID.fullmatch(account_id)) is accepted
 
 
 def test_no_service_account_key_exists_anywhere() -> None:
@@ -39,7 +63,7 @@ def test_no_service_account_key_exists_anywhere() -> None:
 
 
 def test_es_vm_holds_exactly_its_grants() -> None:
-    vm = sorted((w, role, c != "") for a, w, role, c in _bindings(recorded()) if a == "es-vm")
+    vm = sorted((w, role, c != "") for a, w, role, c in _bindings(recorded()) if a == "es-vm-sa")
     assert vm == sorted([
         ("project", "roles/logging.logWriter", False),
         ("project", "roles/monitoring.metricWriter", False),
@@ -72,7 +96,7 @@ def test_neither_vm_account_can_delete_or_overwrite_in_the_backup_bucket() -> No
     backup = [(a, role) for a, w, role, _ in _bindings(recorded()) if w == BACKUP]
     # objectCreator creates and never deletes; an overwrite needs delete. No admin, user or legacy role.
     assert {role for _, role in backup} <= {"roles/storage.objectCreator", "roles/storage.objectViewer"}
-    assert {a for a, _ in backup} == {"es-vm", "es-app"}
+    assert {a for a, _ in backup} == {"es-vm-sa", "es-app"}
     assert not [b for b in _bindings(recorded()) if b[1] == EVAL]  # the evaluation bucket is the operator's
 
 
@@ -86,12 +110,12 @@ def test_es_app_reaches_only_safety_and_userstate_manifests() -> None:
     assert '"userstate/hourly/' not in viewer and '"userstate/"' not in viewer
     # es-vm@ mints tokens for es-app@ and for no one else; nobody mints for es-vm@.
     minters = [(a, w) for a, w, role, _ in _bindings(recorded()) if "TokenCreator" in role or "MintToken" in role]
-    assert minters == [("es-vm", f"projects/es-mock-project/serviceAccounts/{EMAIL.format('es-app')}")]
+    assert minters == [("es-vm-sa", f"projects/es-mock-project/serviceAccounts/{EMAIL.format('es-app')}")]
     assert CUSTOM_ROLES["esVmMintToken"] == ["iam.serviceAccounts.getAccessToken"]  # no signBlob, signJwt or ID token
 
 
 def test_es_vm_reads_only_control_in_the_control_bucket() -> None:
-    (cond,) = [c for a, w, _, c in _bindings(recorded()) if a == "es-vm" and w == CONTROL]
+    (cond,) = [c for a, w, _, c in _bindings(recorded()) if a == "es-vm-sa" and w == CONTROL]
     assert cond == (
         f'resource.name.startsWith("projects/_/buckets/{CONTROL}/objects/control/") || '
         '(resource.type == "storage.googleapis.com/Bucket" && '
@@ -101,16 +125,16 @@ def test_es_vm_reads_only_control_in_the_control_bucket() -> None:
 
 def test_ci_and_deployer_grants() -> None:
     by = _bindings(recorded())
-    ci = sorted((w, role) for a, w, role, _ in by if a == "es-ci")
+    ci = sorted((w, role) for a, w, role, _ in by if a == "es-ci-sa")
     assert ci == [("es", "roles/artifactregistry.writer")]
     deployer = sorted((w, role) for a, w, role, _ in by if a == "es-deployer")
     assert deployer == sorted([
         ("project", "projects/es-mock-project/roles/esDeployerSnapshots"),  # its condition: below
         ("es", "roles/artifactregistry.reader"),
         ("es", "projects/es-mock-project/roles/esDeployerTags"),
-        ("es-vm", "roles/iap.tunnelResourceAccessor"),
+        ("es-vm", "roles/iap.tunnelResourceAccessor"),  # the instance es-vm, not its account
         ("es-vm", "roles/compute.osLogin"),  # not osAdminLogin: no administrator rights
-        (f"projects/es-mock-project/serviceAccounts/{EMAIL.format('es-vm')}", "roles/iam.serviceAccountUser"),
+        (f"projects/es-mock-project/serviceAccounts/{EMAIL.format('es-vm-sa')}", "roles/iam.serviceAccountUser"),
     ])  # fmt: skip
     assert not [b for b in by if "admin" in b[2].lower() or b[2] in {"roles/owner", "roles/editor"}]
 
