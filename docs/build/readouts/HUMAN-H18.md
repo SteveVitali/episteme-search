@@ -42,3 +42,19 @@ After the answer, the recorder copies your words to GATE DECISIONS, appends the 
 ## Signature   <!-- appended at signing; nothing above is edited or deleted -->
 
 - 2026-12-24T02:57:37Z: schedule answer only — "Hold here until I've done it (Recommended)" (operator, received 2026-12-24T02:57:25Z, chat). Not a signature: no item is reported or ticked; Status stays PENDING.
+
+## Addendum 2026-12-24T05:25:04Z — first-run facts and steps (M4c.9a)
+
+<!-- agent-drafted:begin sha256=4a132e5650441a82527dd577fb9d743410c563b5a62d2499212a6597fb933f51 -->
+First-run facts of HUMAN-H18 item 1, and the steps now in the tree (M4c.9a; spec §9.1 as amended by Q-108, v1.7). Source: the orchestrator's live `pulumi preview` and `pulumi up` of 2026-12-24, under the operator's delegation (GATE DECISIONS 2026-12-24T04:17:36Z, "just do this all for me"); ticket `docs/tickets/67a_M4c.9a__first-pulumi-up-from-the-repository.md` and its amendment of 2026-12-24T05:04:05Z.
+(1) GCP refuses the account ids `es-vm` and `es-ci` (an account id has 6 to 30 characters); M4c.1's mocks could not see it. The live stack holds `es-vm-sa` and `es-ci-sa`, applied from a copy that changed only those ids. The tree now registers `es-vm-sa`, `es-app`, `es-ci-sa`, `es-deployer` and `es-capper` (`ops/infra/es_infra/iam.py`); `images.yml` federates as `es-ci-sa@`, and RB-5's drill VM runs as `es-vm-sa@`. The roles keep their names (`es-vm@`, `es-ci@`), as §9.1 reads.
+(2) `toolchain: pip` needs pip in the venv, and uv builds none, so `pulumi preview` stopped at package discovery until pip was installed by hand. `pip==26.3.1` is now in the `ops` extra and `uv.lock`; `make sync` from a clean venv runs the preview with nothing installed by hand.
+(3) The first `pulumi up` needed `cloudbilling.googleapis.com` and `cloudresourcemanager.googleapis.com` enabled by hand. It created the stack and the provider `es-gcp`, then stopped on the existing project (409). The project was then imported with `--protect --provider es-gcp=<provider urn>::<provider id>`, the reference read from `pulumi stack export` with nothing printed, and the next `up` succeeded.
+(4) Monitoring refuses `COMPARISON_GE`, so A5 is `COMPARISON_GT` at 85, live and in the tree (`ops/infra/es_infra/alerts.py`). The wording gap against §9.11's "disk ≥ 85%" is D-M4c.9a-1 (OPEN, REC.2).
+(5) The first install stopped on `config/brand.toml` from a copy with only `es/` and `ops/`. The release directory is the whole tree (`git archive <git_sha>`), and `install.sh` now refuses a copy without `config/` at its usage line.
+Preview from the committed tree (branch `build/m4c.9a-first-pulumi-up-from-the-repository` @ 6492b72, `pulumi preview --stack prod`, read-only, output filtered to operations): 101 resources `same`; no create, update, replace or delete; no non-`same` step on any `gcp:serviceaccount/account:Account`. Read 2026-12-24T05:24:46Z. Layer: live-executed (read-only).
+The steps for a first run are in `ops/runbook/RB-01.md` step 1, sub-steps 1 to 7 (backend, empty passphrase, stack file, the two APIs, first `up`, import, preview and `up`); ADR-082 records the decisions.
+This addendum reports facts only. It ticks no box of the HUMAN-H18 marker, is not a signature, and leaves `Status:` as it was. Nobody had confirmed anything in this block when it was written.
+<!-- agent-drafted:end -->
+
+## Signature (continued)   <!-- appended at signing; nothing above is edited or deleted -->
