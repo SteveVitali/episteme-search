@@ -40,7 +40,7 @@ def test_no_service_account_key_exists_anywhere() -> None:
 
 
 def test_es_vm_holds_exactly_its_grants() -> None:
-    vm = sorted((w, role, c != "") for a, w, role, c in _bindings(recorded()) if a == "es-vm")
+    vm = sorted((w, role, c != "") for a, w, role, c in _bindings(recorded()) if a == "es-vm-sa")
     assert vm == sorted([
         ("project", "roles/logging.logWriter", False),
         ("project", "roles/monitoring.metricWriter", False),
@@ -73,7 +73,7 @@ def test_neither_vm_account_can_delete_or_overwrite_in_the_backup_bucket() -> No
     backup = [(a, role) for a, w, role, _ in _bindings(recorded()) if w == BACKUP]
     # objectCreator creates and never deletes; an overwrite needs delete. No admin, user or legacy role.
     assert {role for _, role in backup} <= {"roles/storage.objectCreator", "roles/storage.objectViewer"}
-    assert {a for a, _ in backup} == {"es-vm", "es-app"}
+    assert {a for a, _ in backup} == {"es-vm-sa", "es-app"}
     assert not [b for b in _bindings(recorded()) if b[1] == EVAL]  # the evaluation bucket is the operator's
 
 
@@ -87,12 +87,12 @@ def test_es_app_reaches_only_safety_and_userstate_manifests() -> None:
     assert '"userstate/hourly/' not in viewer and '"userstate/"' not in viewer
     # es-vm@ mints tokens for es-app@ and for no one else; nobody mints for es-vm@.
     minters = [(a, w) for a, w, role, _ in _bindings(recorded()) if "TokenCreator" in role or "MintToken" in role]
-    assert minters == [("es-vm", f"projects/es-mock-project/serviceAccounts/{EMAIL.format('es-app')}")]
+    assert minters == [("es-vm-sa", f"projects/es-mock-project/serviceAccounts/{EMAIL.format('es-app')}")]
     assert CUSTOM_ROLES["esVmMintToken"] == ["iam.serviceAccounts.getAccessToken"]  # no signBlob, signJwt or ID token
 
 
 def test_es_vm_reads_only_control_in_the_control_bucket() -> None:
-    (cond,) = [c for a, w, _, c in _bindings(recorded()) if a == "es-vm" and w == CONTROL]
+    (cond,) = [c for a, w, _, c in _bindings(recorded()) if a == "es-vm-sa" and w == CONTROL]
     assert cond == (
         f'resource.name.startsWith("projects/_/buckets/{CONTROL}/objects/control/") || '
         '(resource.type == "storage.googleapis.com/Bucket" && '
@@ -102,16 +102,16 @@ def test_es_vm_reads_only_control_in_the_control_bucket() -> None:
 
 def test_ci_and_deployer_grants() -> None:
     by = _bindings(recorded())
-    ci = sorted((w, role) for a, w, role, _ in by if a == "es-ci")
+    ci = sorted((w, role) for a, w, role, _ in by if a == "es-ci-sa")
     assert ci == [("es", "roles/artifactregistry.writer")]
     deployer = sorted((w, role) for a, w, role, _ in by if a == "es-deployer")
     assert deployer == sorted([
         ("project", "projects/es-mock-project/roles/esDeployerSnapshots"),  # its condition: below
         ("es", "roles/artifactregistry.reader"),
         ("es", "projects/es-mock-project/roles/esDeployerTags"),
-        ("es-vm", "roles/iap.tunnelResourceAccessor"),
+        ("es-vm", "roles/iap.tunnelResourceAccessor"),  # the instance es-vm, not its account
         ("es-vm", "roles/compute.osLogin"),  # not osAdminLogin: no administrator rights
-        (f"projects/es-mock-project/serviceAccounts/{EMAIL.format('es-vm')}", "roles/iam.serviceAccountUser"),
+        (f"projects/es-mock-project/serviceAccounts/{EMAIL.format('es-vm-sa')}", "roles/iam.serviceAccountUser"),
     ])  # fmt: skip
     assert not [b for b in by if "admin" in b[2].lower() or b[2] in {"roles/owner", "roles/editor"}]
 
