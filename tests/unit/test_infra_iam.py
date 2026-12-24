@@ -30,7 +30,8 @@ def _bindings(run: Recorded) -> list[tuple[str, str, str, str]]:
 
 def test_the_five_accounts_of_the_identities_table() -> None:
     accounts = {r.inputs["accountId"] for r in recorded().of("gcp:serviceaccount/account:Account")}
-    assert accounts == {"es-vm", "es-app", "es-ci", "es-deployer", "es-capper"}  # §9.1; es-capper@ since M4c.2
+    # §9.1 as amended by Q-108: the roles es-vm@ and es-ci@ have the ids es-vm-sa and es-ci-sa; es-capper@ since M4c.2.
+    assert accounts == {"es-vm-sa", "es-app", "es-ci-sa", "es-deployer", "es-capper"}
 
 
 def test_no_service_account_key_exists_anywhere() -> None:
