@@ -1,7 +1,8 @@
 #!/bin/bash
 # The host bootstrap of RB-10's first install (Part 09 §9.1 "Host software", §9.12; HUMAN-H18), run as root on es-vm
-# from a copy of the release: `sudo ops/vm/install.sh <release dir>`, where the directory holds this tree's es/ and
-# ops/vm/ (a checkout of the release commit, or /opt/es/releases/<git_sha>/ once es-deploy copies one, M4c.4b).
+# from a copy of the release: `sudo ops/vm/install.sh <release dir>`, where the directory holds this tree's es/,
+# config/ and ops/vm/ (the whole tree of the release commit, e.g. `git archive <git_sha>` unpacked, or
+# /opt/es/releases/<git_sha>/ once es-deploy copies one, M4c.4b).
 #
 #   packages   Docker Engine and the Compose plugin from Docker's Debian repository, held (they move only by RB-10);
 #              the Ops Agent; nftables and iproute2 (the edge's firewall and shaper); unattended-upgrades.
@@ -44,7 +45,7 @@ while [[ $# -gt 1 ]]; do
   esac
 done
 [[ $# -eq 1 && -d "$1/ops/vm" && -f "$1/es/clock.py" ]] || {
-  echo "usage: install.sh [--root DIR] [--files-only [--check] | --mount-data] <release dir with es/ and ops/vm/>" >&2
+  echo "usage: install.sh [--root DIR] [--files-only [--check] | --mount-data] <release dir with es/, config/ and ops/vm/>" >&2
   exit 2; }
 src=$1
 DOCKER_PACKAGES=(docker-ce docker-ce-cli containerd.io docker-compose-plugin docker-buildx-plugin)

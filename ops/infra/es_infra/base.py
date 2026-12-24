@@ -40,8 +40,11 @@ def new_ctx(settings: Settings) -> Ctx:
     """The provider (labels on every resource that takes them), the project and its APIs.
 
     The project exists before the first run (HUMAN-H20, H8): the operator adopts it once with
-    ``pulumi import gcp:organizations/project:Project es-project <project id>``. ``PREVENT`` and ``protect`` keep
-    the program from ever deleting it (a destroyed project takes the disks a restore needs, RB-7).
+    ``pulumi import gcp:organizations/project:Project es-project <project id> --protect --provider
+    es-gcp=<provider urn>::<provider id>``, after the first ``pulumi up`` has put the provider ``es-gcp`` in state
+    and stopped on the existing project (RB-1 step 1). The import names the explicit provider, which the program
+    uses. ``PREVENT`` and ``protect`` keep the program from ever deleting it (a destroyed project takes the disks a
+    restore needs, RB-7).
     """
     provider = gcp.Provider(
         "es-gcp",

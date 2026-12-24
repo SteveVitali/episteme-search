@@ -40,8 +40,11 @@ eval = [
     "bm25s==0.3.17",
     "tiktoken==0.14.0",
 ]
-# Operations: the Pulumi program and the budget capper (Part 09).
+# Operations: the Pulumi program and the budget capper (Part 09). `pip` is there for Pulumi's runtime alone:
+# `toolchain: pip` (ops/infra/Pulumi.yaml) lists the venv's packages with `python -m pip list` to find their plugins,
+# and uv builds no venv with pip in it (M4c.9a, ADR-082).
 ops = [
+    "pip==26.3.1",
     "pulumi==3.278.0",
     "pulumi-gcp==10.5.0",
     "functions-framework==3.10.2",
