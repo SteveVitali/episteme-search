@@ -145,14 +145,15 @@ jobs:
             | sudo nft --check --file -
 
       # On main only, after every test above: push by digest as es-ci@ (Part 09 §9.9 "Build"; Q-77). The access token
-      # lives for the job and reaches the script through the environment only.
+      # lives for the job and reaches the script through the environment only. The role es-ci@ has the account id
+      # es-ci-sa, which ops/infra/es_infra/iam.py registers (§9.1 "Identities", Q-108).
       - name: Federation as es-ci@ (main only)
         id: federation
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: projects/${{ vars.ES_GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/es-github-ci/providers/github
-          service_account: es-ci@${{ vars.ES_GCP_PROJECT }}.iam.gserviceaccount.com
+          service_account: es-ci-sa@${{ vars.ES_GCP_PROJECT }}.iam.gserviceaccount.com
           token_format: access_token
           create_credentials_file: false
           export_environment_variables: false
