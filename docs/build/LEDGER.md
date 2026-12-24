@@ -17,8 +17,8 @@
 
 ```
 projectStatus:   IN_PROGRESS                  # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M4c.9a             # 67a_M4c.9a (run-time insert after M4c.9, GATE DECISIONS 2026-12-24T04:17:36Z: H18's first `pulumi up` from the committed tree); forks from chainTip; then HUMAN-H18 (first deploy; depends on M4c.9a; H11, H12 and H15 stay on RETURN PASS); then M4c.10
-lastCompleted:   M4c.9              # done 2026-12-24 (PR #80, pass #80@8135f33); ADR-081; D-M0.8-5 closed, none opened
+nextTicket:      HUMAN-H18          # 71_HUMAN-H18 (first deploy; depends on M4c.9a, PR #81 open, CI pass; the chain is on `main` first); performed by the orchestrator under GATE DECISIONS 2026-12-24T04:17:36Z; H11, H12 and H15 stay on RETURN PASS; then M4c.10
+lastCompleted:   M4c.9a             # done 2026-12-24 (PR #81, pass #81@585d160); ADR-082; D-M4c.9a-1 opened, none closed
 blockedOn:                          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
 returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H6, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13, HUMAN-H14, HUMAN-H8, HUMAN-H11, HUMAN-H12, HUMAN-H15, HUMAN-H18  # comma-separated ticket ids only
@@ -29,13 +29,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m4c.9-launch-readiness-code-on-fixtures
+chainTip:        build/m4c.9a-first-pulumi-up-from-the-repository
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-24T05:54:27Z
+updatedAt:       2026-12-24T06:17:37Z
 ```
 
 ## OPEN FINDINGS
@@ -595,3 +595,4 @@ updatedAt:       2026-12-24T05:54:27Z
 
 - 2026-12-24T05:50:27Z — M4c.9a blocked — branch build/m4c.9a-first-pulumi-up-from-the-repository @ c266ab8 (local, not pushed) · no PR · base: chain tip build/m4c.9-launch-readiness-code-on-fixtures @ 6881e70 · all deliverables committed locally: ids `es-vm-sa`/`es-ci-sa` (iam.py, images.yml, RB-5), A5 `COMPARISON_GT` 85, `pip==26.3.1` in the `ops` extra for `toolchain: pip`, RB-1 step 1's first run (backend, empty passphrase, stack file, cloudbilling + cloudresourcemanager by hand, first `up`, import with `--protect --provider`, preview, `up`), install.sh's whole release tree and guard, the infra grep test sparing only the ignored stack file's billing id, ADR-082, the HUMAN-H18 readout addendum (Status PENDING) · **Verify:** read-only filtered `pulumi preview --stack prod` from the committed tree @ 6492b72: same 101, no other op, no account step (2026-12-24T05:24:46Z); clean `make sync` venv, no hand install; 9 mutations caught; `make lint` clean; `BUILD.sh --check` passed; `make pytest` 6167 passed / 1 load flake (test_ask_stream deadline; 58/58 on rerun), serial leg 22/22 · blocked on: GitHub unreachable — `gh` TLS verify fails (OSStatus -26276), `gh auth token` and `git push` fail (keychain unavailable to this process; Docker Desktop also dropped out and came back) · **Deferrals:** opened D-M4c.9a-1 · **Deviations:** the infra grep exemption (ADR-082 decision 7) · chainTip unchanged · next unchanged (M4c.9a: push, PR, CI, close) · ci: unknown (no PR) · layer: live-executed (read-only preview); engineered · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-24T05:54:27Z — repair — clear blockedOn (infrastructure: GitHub unreachable from the headless session) — cause: the machine ran out of disk (552 MiB free at 05:30Z) and memory; the terminals and the orchestrator session went down, and the orphaned M4c.9a worker lost the macOS keychain (gh TLS verify, credential helper). From a fresh login session `gh auth status` and `git push` work: the orchestrator pushed `build/m4c.9a-first-pulumi-up-from-the-repository` (c266ab8, then 77045f3). Recovery checked: `git fsck` clean; origin/main 89e4878 has the content of ef95564; every orchestrator commit through 6881e70 is on origin; the two older session transcripts parse whole; no Pulumi state lock; the stack file parses; no cloud change was in flight at the crash (the old session's last 25 minutes were read-only). nextTicket stays M4c.9a for its push/PR/CI/close in a fresh worker. Recorder: claude-code/claude-opus-5-5/headless. projectStatus BLOCKED → IN_PROGRESS with the clear.
+- 2026-12-24 — M4c.9a done — branch build/m4c.9a-first-pulumi-up-from-the-repository · PR #81 · base: main (= build/m4c.9-launch-readiness-code-on-fixtures @ 6881e70; PR #80 merged to main as 89e4878) · the accounts of `es-vm@`/`es-ci@` take the live ids `es-vm-sa`/`es-ci-sa` (iam.py, images.yml, RB-5; no other name), `pip==26.3.1` in the `ops` extra for `toolchain: pip`, RB-1 step 1's first-run order (backend, empty passphrase, stack file, two APIs by hand, first `up`, import with `--protect --provider`, preview, `up`), A5 `COMPARISON_GT` 85, install.sh's whole release tree, the HUMAN-H18 readout addendum (Status PENDING), ADR-082; attempt 2 resumed after the GitHub-loss block (05:50Z–05:54Z) with push, PR, full test run and CI read, no work redone · **Verify:** read-only filtered `pulumi preview --stack prod` from the committed tree @ 6492b72: `{same: 101}`, no account step (2026-12-24T05:24:46Z); 9 mutations caught; `make lint` clean; `BUILD.sh --check` passed; `make pytest` 6170 passed, 4 skipped, serial leg 22/22 (fresh es-testdb-55463) · **Deferrals:** opened D-M4c.9a-1; closed none · **Deviations:** the infra grep exemption for the ignored stack file (ADR-082 decision 7) · chainTip → build/m4c.9a-first-pulumi-up-from-the-repository · next → HUMAN-H18 · ci: pass #81@585d160 (test 51522094818; extraction-gate 51522094882; images 51522094816) · layer: live-executed (read-only preview); engineered · harness: claude-code/claude-opus-5-5/headless

@@ -153,3 +153,39 @@ the readout addendum). The run stops at Phase 6.2,
 the push. Resume: with GitHub reachable again, `git push -u origin build/m4c.9a-first-pulumi-up-from-the-repository`,
 then write `docs/build/pr/M4c.9a.md`, `gh pr create --base main`, read CI (`ci-boundary.sh --pr <n>`), re-run
 `make pytest` (and its serial leg) with Docker up, and close the ticket per implement-spec §6.5.
+
+## Attempt 2 — resume (2026-12-24T05:55:28Z, fresh headless session)
+
+Harness: claude-code/claude-opus-5-5/headless (the same label as attempt 1 and the ledger's `harness:`; no switch).
+Resumed from this ledger and `git log`, at Phase 6.2. The work itself was not redone, and no code changed.
+
+- Orient: `blockedOn` was cleared by the repair entry of 2026-12-24T05:54:27Z. `gh auth status` showed the user logged
+  in. The branch was already on origin at d5df87e, and no PR existed. Disk had 34 GiB free; Docker was up; host load
+  was about 22.
+- 6.0 green gate: deleted the worktree's `__pycache__`, then started a fresh `es-testdb-55463` (`make testdb`).
+  `make pytest ES_TEST_DB_PORT=55463`: `6170 passed, 4 skipped in 445.85s`; serial leg `22 passed in 3.80s`; exit 0.
+- 6.3: `docs/build/pr/M4c.9a.md` was written, including AC-2's Load-grep classification, and committed at 585d160.
+  PR #81 was opened against `main`.
+- 6.5 step 0: `ci-boundary.sh --pr 81` gave `ci: pass #81@585d160 (test 51522094818; extraction-gate 51522094882;
+  images 51522094816)`.
+
+## Corrections (2026-12-24T06:17:48Z, attempt 2; the lines above stay as attempt 1 wrote them)
+
+- Header line 13, `Closed:`, at c266ab8: attempt 2 closed **2026-12-24T06:17:48Z (done)**.
+- Header lines 14–15, `ci:`, at c266ab8: **`ci: pass #81@585d160 (test 51522094818; extraction-gate 51522094882;
+  images 51522094816)`**.
+- Gap table line 110, AC-7, at c266ab8: **met** in CI and locally; `make pytest` 6170 passed, 4 skipped; serial leg
+  22/22; PR #81 checks pass @ 585d160.
+- Gap table line 117, BM-CI-01, at c266ab8: **met**, with `ci: pass #81@585d160`.
+
+## Evidence report (attempt 2)
+
+- **PR:** https://github.com/SteveVitali/episteme-search/pull/81 (body: `docs/build/pr/M4c.9a.md`).
+- **ACs:** AC-1 to AC-7 and the amendment's items are met, at the layers in the gap table above. AC-6 is
+  live-executed (read-only); the rest are engineered. AC-7 is now met in CI as well.
+- **Gap analysis:** see Progress. The gaps found were the infra grep test's read of the ignored stack file (fixed, ADR-082
+  decision 7) and the review's should-fixes and nits (all applied).
+- **Verification:** `make lint`, `BUILD.sh --check`, the nine mutation checks and the read-only preview (attempt 1);
+  `make pytest` in full plus the serial leg (attempt 2); PR checks pass.
+- **Deviations:** the infra grep exemption (ADR-082 decision 7). **Deferrals:** opened D-M4c.9a-1.
+- **CI:** `ci: pass #81@585d160 (test 51522094818; extraction-gate 51522094882; images 51522094816)`.
