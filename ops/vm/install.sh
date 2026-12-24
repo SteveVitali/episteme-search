@@ -44,8 +44,10 @@ while [[ $# -gt 1 ]]; do
     *) echo "install.sh: unknown option $1" >&2; exit 2 ;;
   esac
 done
-[[ $# -eq 1 && -d "$1/ops/vm" && -f "$1/es/clock.py" ]] || {
-  echo "usage: install.sh [--root DIR] [--files-only [--check] | --mount-data] <release dir with es/, config/ and ops/vm/>" >&2
+# A partial copy is refused here, before any change (M4c.9a: H18's first copy lacked config/).
+[[ $# -eq 1 && -d "$1/ops/vm" && -f "$1/es/clock.py" && -f "$1/config/brand.toml" ]] || {
+  echo "usage: install.sh [--root DIR] [--files-only [--check] | --mount-data]" \
+    "<release dir with es/, config/ and ops/vm/>" >&2
   exit 2; }
 src=$1
 DOCKER_PACKAGES=(docker-ce docker-ce-cli containerd.io docker-compose-plugin docker-buildx-plugin)
