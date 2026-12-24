@@ -17,6 +17,7 @@ import re
 from pathlib import Path
 
 import pytest
+from es_infra.base import new_ctx
 
 from es.ops import admin
 from es.ops.window_ladder import ladder_step
@@ -161,6 +162,24 @@ def test_rb_1_and_rb_2_name_the_release_paths_variables_and_rb_10_answers_step_8
     assert "`host_files` `mismatch` or `unknown`" in trigger and "step 8" in trigger
 
 
+def test_rb_1_step_1_gives_the_first_pulumi_up_in_order_before_the_variables() -> None:
+    """M4c.9a (HUMAN-H18's first run, ADR-082): the backend, the empty passphrase, the stack file, the two APIs enabled
+    by hand, the first `up`, the project's import through the explicit provider, then preview and `up`; and only
+    then the repository variables. The release directory is the whole tree, since install.sh reads `config/`."""
+    step = flat(sections("RB-1")["Steps"].split("\n2. ")[0])
+    order = ["PULUMI_BACKEND_URL=gs://<state bucket>", "export PULUMI_CONFIG_PASSPHRASE=`", "Pulumi.<stack>.yaml",
+             "gcloud services enable cloudbilling.googleapis.com cloudresourcemanager.googleapis.com",
+             "pulumi up --stack <stack>`. The first run",
+             "pulumi import gcp:organizations/project:Project es-project <project id> --protect --provider "
+             "es-gcp=<provider urn>::<provider id>",
+             "pulumi preview --stack <stack>", "`ES_GCP_PROJECT`", "git archive <git_sha>"]  # fmt: skip
+    at = [step.find(s) for s in order]
+    assert -1 not in at and at == sorted(at), dict(zip(order, at, strict=True))
+    assert "`es/`, `config/` and `ops/vm/`" in step
+    # The program's own note on the import is the same line (deliverable 3).
+    assert "--protect --provider es-gcp=<provider urn>::<provider id>" in flat(new_ctx.__doc__ or "")
+
+
 def test_rb_7_holds_the_monthly_reconciliation_and_cost_review_with_their_records() -> None:
     """REQ-C4-29: the ledger's `claude` total against the Console, drift above 10% an incident. REQ-D2-11: each billed
     line against `output.md` §8 and §9 and egress against `web_tx`; more than 20% or $2 off gets a CSV update."""
@@ -290,7 +309,14 @@ def test_every_psql_a_runbook_runs_names_the_database_and_its_owner() -> None:
 
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 _IPV4 = re.compile(r"(?<![\d.])(\d{1,3}\.){3}\d{1,3}(?![\d.])")
-_SERVICE_ACCOUNT = re.compile(r"es-[a-z]+@<project>\.iam\.gserviceaccount\.com")
+_SERVICE_ACCOUNT = re.compile(r"es-[a-z]+(-[a-z]+)*@<project>\.iam\.gserviceaccount\.com")  # es-vm-sa@ (Q-108)
+
+
+def test_the_placeholder_account_pattern_takes_hyphenated_ids_and_leaves_a_real_address() -> None:
+    real = "someone" + "@" + "example.com"
+    for account in ("es-app", "es-vm-sa", "es-ci-sa"):
+        assert _SERVICE_ACCOUNT.sub("", f"`{account}@<project>.iam.gserviceaccount.com`") == "``"
+    assert _EMAIL.search(_SERVICE_ACCOUNT.sub("", f"es-vm-sa@<project>.iam.gserviceaccount.com and {real}"))
 
 
 @pytest.mark.parametrize("path", [*(path_of(rb) for rb in IDS), RUNBOOKS / "README.md",
