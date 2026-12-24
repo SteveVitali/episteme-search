@@ -92,3 +92,25 @@ missing, so a stopped step is started again. `--limit` sends the first items of 
 Each paid step is refused once the pass could cost more than the operator's go.
 
 Run the commands with `make es-eval ARGS="…"`.
+
+## On the VM, and the re-run triggers (M4c.9)
+
+Part 10 §10.14's **re-run triggers** table says what runs again after a change: a Claude model or `prompt_version`
+change re-runs GA and GSum; a Voyage model or `space_id` change re-embeds S1 and re-runs the search sets and θ; a judge
+or labeler model string change re-runs calibration; a k or `extraction_vid` change re-runs the replay and the affected
+sets; a Postgres major (RB-9) re-runs the search replay on the drill VM; the Episteme switch-on needs S2 and a new
+golden set. §10.13's benchmark runs before opening and again after RB-9, a VM shape change or a pgvector upgrade, and
+quarterly (REQ-D3-25). The commands M4c.9 adds for them (ADR-081):
+
+| command | where | what it writes |
+|---|---|---|
+| `es-eval bench queries` | the build machine (reads S1) | the query file, **outside git** (GS-K's queries come from S1's headlines) |
+| `es-eval bench run --rerank off` | es-vm, an API client with `ES_EVAL_BENCH_KEY` only | `eval/reports/bench-<date>.json` (`es-bench/1`): rows per mode, cache state and concurrency, the legs, Voyage, the 30 Asks, the graduation flags |
+| `es-eval cpu-bench` | a checkout on the build machine, then one on es-vm with the first output as `--reference` | worksheet rows (`fixture_cpu_per_file_s`, `fixture_cpu_per_allowlisted_ms`, and `vm_cpu_factor` on the VM) for `docs/design/capacity/assumptions.csv` |
+| `es-eval replay compare-major` | the drill VM (RB-9 step 2) | `eval/reports/pg-major-replay-<date>.json`: ≥ 99% identical ranked ids, nDCG@10 within 0.005 |
+
+`bench run` refuses an environment file that holds a vendor key under any name, and a deployment that reranks:
+EP-01 has no per-request rerank switch, so §10.13's reranked pass is not run while `rerank_enabled` is off (the shipped
+setting, REQ-C2-28) and its rows read `not_run`. The plan change for the benchmark account (`free` to `bench` and
+back) has no `es-admin` command (Part 08 §8.12); M4c.7 raises it with the operator. None of these runs in CI; their
+tests run on fixtures (`tests/unit/test_vmbench.py`, `tests/db/test_vmbench_stack.py`, `tests/pipeline/test_cpubench.py`).

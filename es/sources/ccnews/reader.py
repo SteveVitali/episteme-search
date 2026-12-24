@@ -334,7 +334,7 @@ class Segment:
                     reader.counters.responses += 1
                     yield _capture(reader.path, self.start + relative, length, record, payload)
                 self.resume_offset = self.start + consumed
-                if consumed >= limits.segment_bytes or self._admitted >= limits.segment_docs:
+                if self._bound(consumed):
                     break
         except _CORRUPT:
             self.resume_offset = self.start + consumed  # the member there does not decode
@@ -342,7 +342,14 @@ class Segment:
         if self.resume_offset >= reader.head.size_bytes:
             self._finish(None)
             return True
-        return consumed > 0 and (consumed >= limits.segment_bytes or self._admitted >= limits.segment_docs)
+        return consumed > 0 and self._bound(consumed)
+
+    def _bound(self, consumed: int) -> bool:
+        """The segment ends here: 64 MiB, 200 admitted documents, or the rerun's counted prefix (``cut_at``), so that no
+        batch of a rerun straddles what the failed run counted (D-M0.8-5)."""
+        limits, cut = self.reader.limits, self.reader.cut_at
+        return (consumed >= limits.segment_bytes or self._admitted >= limits.segment_docs
+                or self.start < cut <= self.start + consumed)  # fmt: skip
 
     def _skip_corrupt(self) -> None:
         """§4.4 "Corrupt member": resume at the next member boundary within 1 MiB, or end the file as a corrupt tail."""
@@ -371,6 +378,7 @@ class SegmentReader:
         *,
         resume_offset: int = 0,
         limits: ReaderLimits = ReaderLimits(),
+        cut_at: int = 0,
     ) -> None:
         if not 0 <= resume_offset <= head.size_bytes:
             raise ValueError(f"{path}: resume_offset {resume_offset} outside 0..{head.size_bytes}")
@@ -380,6 +388,7 @@ class SegmentReader:
         self.limits = limits
         self.counters = ReadCounters()
         self.resume_offset = resume_offset
+        self.cut_at = cut_at  # a segment also ends at the first record boundary at or past it (0: none)
         self.done = resume_offset == head.size_bytes
         self.state_reason: str | None = None
 

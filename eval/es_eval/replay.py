@@ -58,7 +58,7 @@ from es.ops.copy_cache import CopyCache, default_cache_dir
 from es.sources.ccnews.client import CcNewsClient, TokenBucket, UpstreamUnavailableError
 from es.sources.ccnews.locator import LocatorEntry, read, verify_member
 from es.sources.ccnews.reader import ReadInterruptedError, read_record
-from es_eval import golden, metrics, recordings, searchruns
+from es_eval import golden, majorreplay, metrics, recordings, searchruns
 from ops.ci import eval_replay_cache as cache_months
 
 __all__ = [
@@ -627,6 +627,7 @@ def add_commands(commands: Any) -> None:
     run.add_argument("--reason", default="", help="why; with --write-baseline it cites a report under eval/reports/")
     run.add_argument("--annotate", action="store_true", help="print failures and notes as Actions annotations")
     run.add_argument("--summary", type=Path, default=None, help="append the result here (the job's step summary)")
+    majorreplay.add_step(steps)
 
 
 def _cache_dir(path: Path | None) -> Path:
@@ -810,6 +811,7 @@ RUN_STEPS = {
     "save-decision": _save_decision,
     "materialize": _materialize,
     "run": _run,
+    "compare-major": majorreplay.run_compare,
 }
 
 

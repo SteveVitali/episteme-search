@@ -108,8 +108,12 @@ async def run_unit(
         run.done = True
         return run
     token = {k: v for k, v in (("next_seq", int(row[0])), ("etag", row[1]), ("size", row[2])) if v is not None}
+    counted = int(ctx.job.payload.get("counted_through", 0))  # set by ``backfill seed --file`` (es.ops.admin)
+    if counted:
+        token["cut_at"] = counted  # no segment of the rerun straddles the counted prefix
     items = iter(source.read(replace(unit, resume_token=token)))
-    target = Unit(file_id, unit.adapter_id, unit.scope, unit.cursor_after, priority)
+    target = Unit(file_id, unit.adapter_id, unit.scope, unit.cursor_after, priority, counted_through=counted,
+                  counted_etag=ctx.job.payload.get("counted_etag"))  # fmt: skip
     while (batch := await _read(ctx, file_id, items)) is not None:
         observations, checkpoint = batch
         async with ctx.step() as step:
