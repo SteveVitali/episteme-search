@@ -9,8 +9,8 @@
 - **Harness:** claude-code/claude-opus-5-5/headless
 - **Skills:** ca89962
 - **Started:** 2026-12-24T00:12:20Z
-- **Closed:** (open)
-- **ci:** (pending)
+- **Closed:** 2026-12-24T02:03:40Z
+- **ci:** `ci: pass #80@8135f33 (images 51484271975; eval-replay 51484271921; test 51484271976)`; `images` attempt 1 failed in `tests/db/test_lexical_plan.py::test_tsv_keeps_no_statistics_and_0003_clears_gathered_ones` (`tuple concurrently updated`: its ANALYZE against autovacuum on a just-loaded table; the file is not touched here), attempt 2 passed
 
 ## Boundary read before the start
 
@@ -160,3 +160,19 @@ Rebuilt from a fresh read of the contract (deliverables 1 to 5, ACs, out of scop
   - `cut_at` off fails `[shifted-segments]`;
   - the etag reset off fails `::…afresh`;
   - `max(applied, counted)` → `applied` fails `[same-segments]`.
+
+## Evidence report
+
+- **Verdict:** done. AC-1 to AC-6 met: AC-1 MET-DIFFERENTLY (ADR-081 decisions 4 and 11), the rest as stated in
+  the gap table. AC-7 met at this close. Layer: fixture-verified (AC-2 and AC-6 engineered). No latency is claimed;
+  M4c.7 measures on the VM.
+- **CI:** `ci: pass #80@8135f33 (images 51484271975; eval-replay 51484271921; test 51484271976)`
+  (`docs/build/logs/ci-M4c.9.json`). The first `images` attempt hit a race in a file this change doesn't touch,
+  recorded in OPEN FINDINGS; one re-run passed.
+- **Deferrals:** D-M0.8-5 DONE. None opened.
+- **For the operator before M4c.7**, also in OPEN FINDINGS and the digest:
+  - (a) no plan-change command for `free` ↔ `bench` (§8.12);
+  - (b) §10.13's reranked pass cannot run from a client against one deployment. It is not run while
+    `rerank_enabled` is off (as shipped), and refused when on.
+- **Deviations:** size about 2,330 changed lines against 1,100, not split.
+- Closed 2026-12-24T02:03:40Z.
