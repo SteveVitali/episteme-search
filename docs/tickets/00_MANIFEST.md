@@ -78,7 +78,7 @@ operator's words (DEFERRALS rule 5). Not scheduled: H1, H9, H10 and H16 (§11.8 
 | HUMAN-H11 | secret versions (product Anthropic key with its $22 workspace limit, a second key of H3's Voyage project for production, apart from the evaluation key (Q-100, Q-102), GitHub OAuth apps, `es-app-keys`, `es-db`) | the operator | trigger: during M4c, after HUMAN-H8 and before HUMAN-H18 (§11.1 M4c entry: "H11, H12 and H15 before H18") | HUMAN-H18 |
 | HUMAN-H12 | the alert role address and the Cloud Monitoring app | the operator | trigger: during M4c, after HUMAN-H8 and before HUMAN-H18 (§11.1 M4c entry) | HUMAN-H18 |
 | HUMAN-H15 | find the zone's host, add Part 09 §9.3's three records, note them in Episteme's DNS plan, accept the CA subscriber agreement | the operator | trigger: before HUMAN-H18's first proxy start (§11.8: "before H18"; Part 09 §9.3: "before the first proxy start, because issuance needs them"); the A record may be added within H18, after `pulumi up` (Q-98) | HUMAN-H18's first proxy start; GATE-G3 |
-| HUMAN-H18 | first deploy: `pulumi up` with M4c.1's program, host files installed (RB-10), the operator's first start of `deploy.yml`, the probe on the staging then the production certificate; after M4c.9 | the operator | trigger: after M4c.9 and M4c.9a land (M4c.9a: run-time insert, 2026-12-24) and HUMAN-H11, H12 and H15 are ticked (§11.8: "after M4c.9"); the chain is on `main` first (§11.1 landing barriers) | M4c.10; GATE-G3 |
+| HUMAN-H18 | first deploy: `pulumi up` with M4c.1's program, host files installed (RB-10), the operator's first start of `deploy.yml`, the probe on the staging then the production certificate; after M4c.9 | the operator | trigger: after M4c.9, M4c.9a and M4c.9b land (M4c.9a and M4c.9b: run-time inserts, 2026-12-24) and HUMAN-H11, H12 and H15 are ticked (§11.8: "after M4c.9"); the chain is on `main` first (§11.1 landing barriers) | M4c.10; GATE-G3 |
 | HUMAN-H19 | production opt-out date written to `voyage_training_opt_out_at` of the production database, then `es-admin backfill seed`, about 20.5 h unattended; after M4c.10 | the operator | trigger: after M4c.10 lands (§11.8: "after M4c.10") | M4c.7; GATE-G3 |
 | HUMAN-H17 | GitHub secret-scanning enrolment; the feature stays behind its flag until then; after launch, optional | the operator | trigger: after GATE-G3 and opening; optional | nothing (§11.8: "after launch, optional") |
 
@@ -175,6 +175,7 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 66 | `66_M4c.6__runbooks-launch-checklist-reconciliations.md` | M4c | ticket | §11.2 M4c.6: Runbooks, launch checklist, reconciliations (d) | — |
 | 67 | `67_M4c.9__launch-readiness-code-on-fixtures.md` | M4c | ticket | §11.2 M4c.9: Launch-readiness code on fixtures: the benchmark job and report (REQ-C2-23, D3-25), the fixture benchmark of REQ-C3-19, the recorded three-file backfill (d) | — |
 | 67a | `67a_M4c.9a__first-pulumi-up-from-the-repository.md` | M4c | ticket | run-time insert (the orchestrator's findings at HUMAN-H18's first live `pulumi preview` and `up`, under GATE DECISIONS 2026-12-24T04:17:36Z): H18's first `pulumi up` works from the repository as committed: the accounts of `es-vm@` and `es-ci@` take the ids `es-vm-sa` and `es-ci-sa` (Q-108, spec v1.7) in `iam.py`, `images.yml`'s federated push, RB-5 and the tests, matching the live stack, and no other name changes; the Pulumi toolchain runs from the `make sync` venv; the first-run steps (cloudbilling, the import with `--provider`, the backend and the empty passphrase) in RB-1 step 1 and the H18 readout's addendum; a test of GCP's 6–30 character id rule (d) | live read: one read-only `pulumi preview --stack prod` plans no create, replace or delete of a service account · forks from M4c.9's branch, `build/m4c.9-launch-readiness-code-on-fixtures` |
+| 67b | `67b_M4c.9b__release-push-finds-its-digest.md` | M4c | ticket | run-time insert (`images` run 51530027098 on `main` @ 5893fd5 failed in "Push by digest and write release.json (main only)", at HUMAN-H18, under GATE DECISIONS 2026-12-24T04:17:36Z): the release push finds its digest: `ops/ci/release.py` inspects the tag it pushed (`<registry>/<name>:main`, `RepoDigests` filtered to the pushed repository) and requires `docker push`'s own digest line to equal it, where it inspected the untagged name (Docker's `:latest`); the pinned argv test converted, the fake taught tag resolution, a mutation-checked test of the untagged inspect; an audit of every docker and registry reference on the release and deploy path; no change to what is pushed or where (d) | live read: the first `images` run on `main` after landing writes `release.json` with both digests (D-M4c.9b-1 if not observable at close) · forks from M4c.9a's branch, `build/m4c.9a-first-pulumi-up-from-the-repository` |
 | 68 | `68_HUMAN-H11__secret-versions.md` | M4c | human | §11.8 H11: secret versions (product Anthropic key with its $22 workspace limit, a second key of H3's Voyage project for production, apart from the evaluation key (Q-100, Q-102), GitHub OAuth apps, `es-app-keys`, `es-db`) | operator act · blocks HUMAN-H18 |
 | 69 | `69_HUMAN-H12__alert-address-and-monitoring-app.md` | M4c | human | §11.8 H12: the alert role address and the Cloud Monitoring app | operator act · blocks HUMAN-H18 |
 | 70 | `70_HUMAN-H15__dns-records-and-ca-agreement.md` | M4c | human | §11.8 H15: find the zone's host, add Part 09 §9.3's three records, note them in Episteme's DNS plan, accept the CA subscriber agreement | operator act · blocks HUMAN-H18's first proxy start; GATE-G3 |
@@ -2123,3 +2124,34 @@ Each is also recorded in the named contract, which stops and asks rather than gu
     - the readout addendum ends with a `## Signature (continued)` heading;
   - **nits:** "any op other than `same`"; a preview lock means stop-and-ask; AC-3's wording; nine required keys plus
     two optional; `__main__.py`'s docstring; `uv lock` adds only pip; never `pulumi install`.
+- 2026-12-24 · Round 1 · insert `67b_M4c.9b__release-push-finds-its-digest.md` (M4c.9b, Sequence 67b of 86) after
+  M4c.9a and before HUMAN-H11, on the failed `images` run 51530027098 on `main` @ 5893fd5 (PR #81's merge), found at
+  HUMAN-H18, which the orchestrator performs under the operator's delegation (ledger GATE DECISIONS
+  2026-12-24T04:17:36Z, "just do this all for me"). Authored by `decompose-spec mode=extend` scoped to this insert
+  (Phase 3 contract, Phase 4 fresh-context review). The reason: `ops/ci/release.py` pushed `<registry>/app:main`, then
+  inspected the untagged `<registry>/app`, which Docker reads as `:latest` ("No such image"). So `db` was never pushed,
+  no `release.json` exists, and H18 item 3 has no release to deploy. `tests/unit/test_ci_deploy.py` pins the untagged
+  argv, and its fake answers any inspect.
+
+  Forks from M4c.9a's branch, `build/m4c.9a-first-pulumi-up-from-the-repository` (the chain tip). Branch
+  `build/m4c.9b-release-push-finds-its-digest`. HUMAN-H18 now depends on M4c.9b (its marker and § Human
+  prerequisites). Commit 5893fd5 can never deploy, because a re-run runs the same code. H18's first `deploy.yml` takes
+  M4c.9b's merge or a later commit. No spec amendment: §9.9 **Build** and REQ-D1-18 are unchanged, and only how the
+  script learns the digest changes. The live read is D-M4c.9b-1 unless observable at close.
+
+  Phase-4 review (fresh context): 2 blockers, 5 should-fix, 3 nits.
+  - **blockers:**
+    - the "existing refusals" had no tests, so the contract now asks for a new parametrized refusal test;
+    - the Load anchors (this row, this line, the OPEN FINDINGS row) did not exist yet; they land in this same commit;
+  - **should-fix:**
+    - `digest_of(run, repository, tag)`, filtered on the untagged repository, and the fake keyed on the reference with
+      its tag stripped;
+    - the containerd image store: `RepoDigests` can name a tagged image before any push, so the push's own digest
+      line is required and must equal the inspect's (exactly one line; absent or several fails). The script logs
+      Docker's version and driver, and the PR's own `images` check is not evidence, because `release.py` never runs
+      on a pull request;
+    - the audit gains `es-stack`, an index's child manifests against the cleanup policy, and the Compose test's
+      `{{.Id}}` (one digest kind against another);
+    - no `gcloud` call of any kind against the project; read-only `gh run view` of the failed run only;
+  - **nits:** AC-5 calls `digest_of` directly (`push()` refuses `localhost`); the cleanup policy's `keep-tagged`
+    covers `applied-` only; the ADR amends ADR-077 decision 9 by addition, and a quoted error has its host elided.
