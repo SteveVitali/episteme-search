@@ -9,8 +9,8 @@
 - **Harness:** claude-code/claude-opus-5-5/headless
 - **Skills:** ca89962
 - **Started:** 2026-12-24T07:16:17Z
-- **Closed:** (at close)
-- **ci:** (at close)
+- **Closed:** 2026-12-24T07:46:15Z
+- **ci:** `ci: pass #82@4484f72 (images 51537275813; test 51537275923)`
 
 ## Boundary read before the start
 
@@ -155,7 +155,7 @@ The extraction had no drift. Layers follow BM-STATUS-01.
 | D4: ADR-083 and the index | engineered | engineered | met | `docs/adr/ADR-083-…md`; `adr-index.sh docs/adr` (91 lines, ADR-083 last) |
 | AC-1 | engineered | engineered | met | the converted push test; `test_every_image_the_script_names_carries_a_tag_or_a_digest` |
 | AC-5: the local reproduction | engineered, local-executed | local-executed | met | § Evidence log, AC-5 |
-| AC-6: `make pytest`, `make lint` and the PR's checks | engineered, CI | engineered (local); CI at close | met locally; CI in the `ci:` line | § Evidence log; PR #82's checks |
+| AC-6: `make pytest`, `make lint` and the PR's checks | engineered, CI | engineered, CI | met | § Evidence log; `ci: pass #82@4484f72 (images 51537275813; test 51537275923)` |
 | AC-7: the live read on `main` | live-executed (deferred) | engineered | met-engineered(D-M4c.9b-1) | tickets never merge; D-M4c.9b-1 OPEN |
 | Out of scope: no push, no `gcloud` or `pulumi`, no dispatch or re-run, no merge, no H18 tick, D-M4c.4b-2 left OPEN, `test_ask_stream` untouched | — | — | met | § Gate status; `git diff 1b6c56d --name-only` |
 | I-5 (no network in tests) | — | — | met | the fake only; AC-5's pull is a run step, recorded |
@@ -166,9 +166,9 @@ The extraction had no drift. Layers follow BM-STATUS-01.
 | BM-PROD-01 | — | — | met | no production mutation (header: none) |
 | BM-GATE-05…09 | — | — | met | the gate words were already copied into the contract; none added or widened |
 | BM-HARNESS-01 | — | — | met | header `Harness:` |
-| BM-HIST-01 | — | — | (at close) | `check-build-memory.sh . --staged` |
-| BM-CI-01 | — | — | (at close) | `ci-boundary.sh` |
-| BM-DIGEST-01 | — | — | (at close) | the orchestrator's digest at session end |
+| BM-HIST-01 | — | — | met | `check-build-memory.sh .` and `--staged` exit 0 before the close commit |
+| BM-CI-01 | — | — | met | `ci-boundary.sh --pr 82`: pass at 4484f72 |
+| BM-DIGEST-01 | — | — | met | `digest.sh --write` at session end |
 | BM-STATUS-01 | — | — | met | layers stated per AC |
 | Project rules: no merge, no `deploy.yml`, no paid call | — | — | met | none was run |
 
@@ -229,3 +229,25 @@ no blocker):
   re-run alone (57 passed) and the four mutations re-checked. No other file changed after the start.
 - No suite `make pytest` leaves out (`tests/contract`, `tests/canary`, `eval-replay`) touches `ops/ci/release.py`.
   The Compose deploy test does not load it (`grep -rn 'ci/release\|release\.py' tests/images` finds nothing). They were not run.
+
+## Evidence report
+
+- **PR:** https://github.com/SteveVitali/episteme-search/pull/82 (base `main`). Commits: 26c58ef (the pin, test-only),
+  37f24a7 (the fix, the tests, ADR-083), 4484f72 (this run ledger, the PR body, D-M4c.9b-1).
+- **AC table:** § Gap table. AC-1 to AC-6 are met. AC-7 is met-engineered(D-M4c.9b-1).
+- **Gap analysis:** a fresh-context review found 0 blockers, 1 should-fix and 3 nits. All were applied, and one
+  claimed blocker did not hold (§ Gap table).
+- **Verification:**
+  - unit: 57 tests, plus four mutations, each caught;
+  - `make pytest`: 6180 passed, 4 skipped, then the serial leg 22 passed;
+  - `make lint`: clean;
+  - AC-5: local-executed against a throwaway registry;
+  - not run: `contract`, `canary` and `eval-replay` (none touches `release.py`), and the live push (D-M4c.9b-1).
+- **Deviations:** none from the contract. One addition: `pushed_digest` takes the image's name, for the error message
+  (the review's should-fix).
+- **ci:** `ci: pass #82@4484f72 (images 51537275813; test 51537275923)`. On a pull request `images` skips the three
+  `main only` steps, so this check is not evidence for deliverable 1 (AC-7).
+- **Validators at close:** `check-build-memory.sh . --staged` exit 0. `check-build-memory.sh .` exit 1 on one
+  violation, `docs/build/LEDGER.md.drive-lock`: the empty, untracked lock directory of the `drive-build.sh` loop that
+  started this unit. It is not a build-memory record. There were 63 warnings, including the two `reqindex` notes for
+  REQ-D1-18 and REQ-D1-19, which are cited, not owned.
