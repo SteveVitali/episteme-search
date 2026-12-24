@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from es_infra.capper import CUSTOM_ROLES as CAPPER_ROLES
 from es_infra.iam import CUSTOM_ROLES, os_login_name
@@ -32,6 +34,27 @@ def test_the_five_accounts_of_the_identities_table() -> None:
     accounts = {r.inputs["accountId"] for r in recorded().of("gcp:serviceaccount/account:Account")}
     # §9.1 as amended by Q-108: the roles es-vm@ and es-ci@ have the ids es-vm-sa and es-ci-sa; es-capper@ since M4c.2.
     assert accounts == {"es-vm-sa", "es-app", "es-ci-sa", "es-deployer", "es-capper"}
+
+
+# GCP's rule for a service account's id: 6 to 30 characters, a lowercase letter first, then lowercase letters, digits
+# or hyphens, a letter or digit last. The mocks accept any id, so this is the only guard short of a live run (M4c.9a:
+# GCP refused `es-vm` and `es-ci` at the first `pulumi up`; Q-108, ADR-082).
+GCP_ACCOUNT_ID = re.compile(r"[a-z][a-z0-9-]{4,28}[a-z0-9]")
+
+
+def test_every_account_id_is_one_gcp_accepts() -> None:
+    ids = [r.inputs["accountId"] for r in recorded().of("gcp:serviceaccount/account:Account")]
+    assert len(ids) == 5
+    assert [i for i in ids if not GCP_ACCOUNT_ID.fullmatch(i)] == []
+
+
+@pytest.mark.parametrize(
+    ("account_id", "accepted"),
+    [("es-vm", False), ("es-ci", False), ("es-vm-sa", True), ("es-app", True), ("a" * 30, True), ("a" * 31, False),
+     ("1es-app", False), ("es-app-", False), ("es_app1", False), ("Es-app", False)],
+)  # fmt: skip
+def test_the_account_id_rule_is_gcps(account_id: str, accepted: bool) -> None:
+    assert bool(GCP_ACCOUNT_ID.fullmatch(account_id)) is accepted
 
 
 def test_no_service_account_key_exists_anywhere() -> None:

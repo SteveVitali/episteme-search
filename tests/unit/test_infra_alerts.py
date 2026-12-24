@@ -96,6 +96,18 @@ def test_a3_to_a6_conditions(key: str, metric: str, comparison: str, value: floa
     assert (t["comparison"], t["thresholdValue"], t["duration"]) == (comparison, value, duration)
 
 
+def test_every_threshold_compares_by_gt_or_lt_the_only_two_monitoring_takes() -> None:
+    """Monitoring refuses COMPARISON_GE and COMPARISON_LE on a threshold condition (the first `pulumi up` was refused on
+    A5's GE, HUMAN-H18; M4c.9a, ADR-082); the mocks accept either, so this test is the guard."""
+    comparisons = [
+        (key, c["conditionThreshold"]["comparison"])
+        for key, policy in policies().items()
+        for c in policy.inputs["conditions"]
+        if "conditionThreshold" in c
+    ]
+    assert comparisons and {c for _, c in comparisons} <= {"COMPARISON_GT", "COMPARISON_LT"}, comparisons
+
+
 def test_req_d1_01_the_program_declares_the_s9_11_resources() -> None:
     """REQ-D1-01 (found later; M4c.1's id): the mock program declares §9.11's uptime check, the `_Default` retention,
     the channel and A1 to A6, which M4c.3a and M4c.3b add."""
