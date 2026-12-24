@@ -2,9 +2,9 @@
 # HUMAN-H18 — First deploy
 
 - **Kind:** human · **Phase:** M4c · **Sequence:** 71 of 86
-- **Depends on:** M4c.9, HUMAN-H11, HUMAN-H12, HUMAN-H15
+- **Depends on:** M4c.9, M4c.9a, HUMAN-H11, HUMAN-H12, HUMAN-H15
 - **Blocks:** M4c.10; GATE-G3
-- **Owner:** the operator (spec §11.8: "the owner is the operator")   **Scheduled:** trigger: after M4c.9 lands and HUMAN-H11, H12 and H15 are ticked (§11.8: "after M4c.9"); the chain is on `main` first (§11.1 landing barriers)
+- **Owner:** the operator (spec §11.8: "the owner is the operator")   **Scheduled:** trigger: after M4c.9 and M4c.9a land (M4c.9a: run-time insert, 2026-12-24) and HUMAN-H11, H12 and H15 are ticked (§11.8: "after M4c.9"); the chain is on `main` first (§11.1 landing barriers)
 - **Withheld until done:** every "on the VM" clause of M4c.1 to M4c.6 (M4c.10); the probe through the public name (REQ-D1-16), both probes recorded (REQ-F1-04); any claim that the service is deployed or public; GATE-G3 rows 2 to 4, 8, 9 and 11
 - **Deferrals so far:** 0   <!-- a second deferral stops the chain for an explicit operator choice -->
 - **Readout:** `docs/build/readouts/HUMAN-H18.md` (from `templates/READOUT.md`)

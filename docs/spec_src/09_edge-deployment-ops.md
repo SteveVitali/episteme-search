@@ -42,7 +42,9 @@ No staging environment exists; the local Compose stack and the drill VM take its
 | `es-userstate-dump.timer` | hourly | §9.10 (O1) |
 | `es-snapshot-sweep.timer` | daily | deletes `predeploy-*` snapshots older than 11 days, whether or not a release runs (§9.10, O2) |
 
-**Identities.** No service-account key exists anywhere.
+**Identities.** No service-account key exists anywhere. A row names an account by its role. GCP takes account ids of
+6 to 30 characters, so the accounts of `es-vm@` and `es-ci@` are `es-vm-sa@` and `es-ci-sa@`; the other three roles
+are their own ids (Q-108). No other name changes: the VM, its network tag and every other `es-vm` name stay as written.
 
 | Account | May do |
 |---|---|
@@ -500,9 +502,10 @@ month_bytes ≥ ceiling   → shut, egress-shut
 ## 9.9 Build, deploy, migration safety, probe
 
 **Build.** Every push runs lint and tests without cloud credentials and builds `app` and `db` (Part 11 §11.6). On
-`main`, CI pushes both by digest to `us-central1-docker.pkg.dev/<project>/es/` as `es-ci@`, and keeps the release file
-`release.json` = `{app_digest, db_digest, git_sha, migrations[]}` as an artifact of that run (O2). The repository keeps
-the 10 newest digests and every tagged image, and deletes untagged images at 30 days.
+`main`, CI pushes both by digest to `us-central1-docker.pkg.dev/<project>/es/` as `es-ci@` (the account `es-ci-sa@`,
+§9.1), and keeps the release file `release.json` = `{app_digest, db_digest, git_sha, migrations[]}` as an artifact of
+that run (O2). The repository keeps the 10 newest digests and every tagged image, and deletes untagged images at 30
+days.
 
 **Credentials (Q-77).** Required reviewers are not available on this private repository's plan, so no GitHub Environment
 is used: nothing deploys until the operator starts the workflow, and Google gives its token only to that workflow. Both
