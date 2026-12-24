@@ -158,6 +158,8 @@ class Unit:
     priority: int = 100
     single_record: bool = False
     document_id: UUID | None = None
+    counted_through: int = 0  # a rerun's counted prefix: its batches up to here were counted before (D-M0.8-5)
+    counted_etag: str | None = None  # the object the failed run read; another object starts its counters afresh
 
 
 @dataclass(frozen=True)
@@ -757,8 +759,13 @@ async def write_batch(
         return result
 
     token = checkpoint.resume_token
-    if 0 < int(token.get("next_seq", 0)) <= applied:  # a batch delivered again whole: applied and counted before
-        counts.clear()
+    counted = unit.counted_through
+    if counted and unit.counted_etag is not None and token.get("etag") != unit.counted_etag:
+        counted = 0  # the rerun reads another object than the failed run: those counters are not this object's
+        if applied == 0:
+            stored_counts = Counts()
+    if 0 < int(token.get("next_seq", 0)) <= max(applied, counted):  # counted before: by this run, or by the failed
+        counts.clear()  # run a rerun reads again (``backfill seed --file``, D-M0.8-5)
     stored_counts.add(counts)
     await conn.execute(
         """

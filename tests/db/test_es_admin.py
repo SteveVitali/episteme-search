@@ -78,17 +78,43 @@ def test_backfill_seed_file_reruns_a_failed_file_only(db: Database) -> None:
             )
             await conn.execute("UPDATE jobs SET state = 'failed', finished_at = now() WHERE kind = 'ingest_file'")
             await admin.backfill_file(conn, path, reason="object replaced upstream")
+        # The counters are kept and the job carries how far they reach (D-M0.8-5): the batches the failed run
+        # committed are read again and not counted twice; the file ends with an uninterrupted run's counters.
         assert await _rows(db.dsn, "SELECT state::text, resume_offset, counters FROM ingest_files") == [
-            ("listed", 0, {})
+            ("listed", 0, {"captures": 3})
         ]
-        assert await _rows(db.dsn, "SELECT state::text, attempts FROM jobs WHERE kind = 'ingest_file'") == [
-            ("queued", 0)
-        ]
+        assert await _rows(
+            db.dsn, "SELECT state::text, attempts, payload->'counted_through' FROM jobs WHERE kind = 'ingest_file'"
+        ) == [("queued", 0, 9)]
         assert await _rows(
             db.dsn, "SELECT object_id, new_value->>'reason' FROM audit_log WHERE action = 'backfill_file'"
         ) == [(path, "object replaced upstream")]
 
     run(body())
+
+
+def test_a_second_rerun_of_the_same_object_keeps_the_larger_counted_prefix(db: Database) -> None:
+    """D-M0.8-5: the first rerun fails before the failed run's cursor (9), so it counted nothing up to it; the second
+    rerun still skips counting up to 9. Once the object differs (another etag), only the latest run's cursor counts."""
+
+    async def fail(conn: Any, path: str, offset: int, etag: str) -> None:
+        await conn.execute("UPDATE ingest_files SET state = 'failed', state_reason = 'object_changed', "
+                           "resume_offset = %s, etag = %s", [offset, etag])  # fmt: skip
+        await conn.execute("UPDATE jobs SET state = 'failed', finished_at = now() WHERE kind = 'ingest_file'")
+
+    async def body() -> list[Any]:
+        seen = []
+        async with await connect(db.dsn_as("es_api")) as conn:
+            path = _path(await _now(conn), 3)
+            await admin.backfill_seed(conn, [path])
+            for offset, etag in ((9, '"e1"'), (4, '"e1"'), (12, '"e1"'), (5, '"e2"')):
+                await fail(conn, path, offset, etag)
+                await admin.backfill_file(conn, path, reason="re-read")
+                (row,) = await _rows(db.dsn, "SELECT payload FROM jobs WHERE kind = 'ingest_file'")
+                seen.append((row[0]["counted_through"], row[0]["counted_etag"]))
+        return seen
+
+    assert run(body()) == [(9, '"e1"'), (9, '"e1"'), (12, '"e1"'), (5, '"e2"')]
 
 
 def test_ingest_file_skip_records_skipped_and_cancels_the_open_job(db: Database) -> None:

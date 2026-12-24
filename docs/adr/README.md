@@ -86,3 +86,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-078](ADR-078-m4c-5a-safety-record-function-store-port-and-google-client.md) | M4c.5a: the safety-record function, its store port and record shape, its upload modes, and the Google client | M4c.5a | Accepted |
 | [ADR-079](ADR-079-m4c-5b-restore-gate-user-state-copies-es-restore-and-drill-mode.md) | M4c.5b: the restore gate, the user-state copy, `es-restore`, drill mode and the drill harness | M4c.5b | Accepted |
 | [ADR-080](ADR-080-m4c-6-runbook-and-checklist-formats-the-operations-log-and-the-budget-rules.md) | M4c.6: the runbook and checklist formats, the operations log, the budget rules and the drill VM's install | M4c.6 | Accepted |
+| [ADR-081](ADR-081-m4c-9-bench-report-backfill-state-replay-comparison-and-the-rerank-pass.md) | M4c.9: the benchmark job and its report, the backfill state report, the replay comparison, and the reranked pass | M4c.9 | Accepted |

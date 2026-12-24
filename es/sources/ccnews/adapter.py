@@ -108,7 +108,8 @@ class CcNewsSource[R: RegistryRowLike]:
         head = self.client.head(unit.unit_key)
         if token.get("etag") not in (None, head.etag):
             raise ObjectChangedError(unit.unit_key)
-        reader = SegmentReader(self.client, unit.unit_key, head, resume_offset=next_seq(token), limits=self.limits)
+        reader = SegmentReader(self.client, unit.unit_key, head, resume_offset=next_seq(token), limits=self.limits,
+                               cut_at=int(token.get("cut_at", 0)))  # fmt: skip
         while (segment := reader.next_segment()) is not None:
             prefilter = Prefilter(self.matcher)
             counts: Counter[str] = Counter()

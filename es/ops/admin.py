@@ -8,8 +8,13 @@ row (actor ``es-admin``) in the transaction that makes it, with ``--reason`` whe
 - ``backfill seed``: §4.14. Every listed file whose name time lies within ``window_days`` of now gets its
   ``ingest_files`` row and an ``ingest_file`` job at priority 100, newest first; the two polled months' files outside
   the window are recorded ``skipped`` (``before_window``); then the ``ccnews_list`` schedule is enabled.
-- ``backfill seed --file <path>``: re-runs one ``failed`` file: its row back to ``listed`` from offset 0 with fresh
-  counters, its job queued again.
+- ``backfill seed --file <path>``: re-runs one ``failed`` file: its row back to ``listed`` from offset 0, its job
+  queued again. The counters are kept, and the job carries the failed run's cursor as ``counted_through`` and its
+  object's ``etag`` as ``counted_etag``. Reading the same object, the rerun ends a segment at that cursor, its batches
+  up to it add nothing and the later ones add theirs, so the file ends with an uninterrupted run's counters (§4.13,
+  D-M0.8-5); its stored records are redeliveries (§3.12). A rerun that reads another object (the etag differs)
+  starts the counters afresh, as a new read. A second rerun of the same object keeps the larger cursor; one whose job
+  row was purged (7 days after it finished) knows only the latest.
 - ``ingest-file skip <path>``: records the file ``skipped`` (``operator``) and cancels its open job.
 - ``job cancel <id>``: sets the job ``cancelled`` (Part 03 §3.8).
 - ``account create --github-id <n> --login <name> [--plan <plan>]``: §8.3 "The operator's account" (S-64): the
@@ -187,10 +192,16 @@ async def backfill_seed(conn: AsyncConn, paths: Sequence[str], *, reason: str | 
     return SeedResult(seeded, before)
 
 
+# A second rerun of the same object keeps the larger counted prefix: a rerun that failed before the first one's
+# cursor counted nothing up to it (D-M0.8-5).
 _REQUEUE = """
 UPDATE jobs SET state = 'queued', attempts = 0, run_after = now(), finished_at = NULL, last_error = NULL,
-       lease_owner = NULL, lease_expires_at = NULL, generation = generation + 1, updated_at = now()
-WHERE kind = %s AND natural_key = %s AND state IN ('succeeded', 'failed', 'dead', 'cancelled')
+       lease_owner = NULL, lease_expires_at = NULL, generation = generation + 1, updated_at = now(),
+       payload = payload || jsonb_build_object(
+         'counted_through', greatest(%(counted)s::bigint, CASE WHEN payload->>'counted_etag' = %(etag)s::text
+                                     THEN coalesce((payload->>'counted_through')::bigint, 0) ELSE 0 END),
+         'counted_etag', %(etag)s::text)
+WHERE kind = %(kind)s AND natural_key = %(path)s AND state IN ('succeeded', 'failed', 'dead', 'cancelled')
 """
 
 
@@ -198,18 +209,22 @@ async def backfill_file(conn: AsyncConn, path: str, *, reason: str | None = None
     """``backfill seed --file``: run one ``failed`` file again from its start."""
     async with conn.transaction():
         row = await (
-            await conn.execute("SELECT file_id, state::text FROM ingest_files WHERE path = %s FOR UPDATE", [path])
+            await conn.execute(
+                "SELECT file_id, state::text, resume_offset, etag FROM ingest_files WHERE path = %s FOR UPDATE",
+                [path],
+            )
         ).fetchone()
         if row is None or row[1] != "failed":
             raise AdminError(f"{path}: not a failed file")
+        counted, etag = int(row[2]), row[3]  # the failed run's cursor and object: what it counted (its counters stay)
         await conn.execute(
-            "UPDATE ingest_files SET state = 'listed', state_reason = NULL, resume_offset = 0, counters = '{}', "
+            "UPDATE ingest_files SET state = 'listed', state_reason = NULL, resume_offset = 0, "
             "etag = NULL, size_bytes = NULL, started_at = NULL, finished_at = NULL WHERE file_id = %s",
             [row[0]],
         )
-        cur = await conn.execute(_REQUEUE, [INGEST_FILE, path])
+        cur = await conn.execute(_REQUEUE, {"counted": counted, "etag": etag, "kind": INGEST_FILE, "path": path})
         if cur.rowcount == 0:
-            payload = {"file_id": int(row[0]), "path": path}
+            payload = {"file_id": int(row[0]), "path": path, "counted_through": counted, "counted_etag": etag}
             await enqueue(conn, INGEST_FILE, path, priority=BACKFILL_PRIORITY, payload=payload)
         await write_audit(
             conn,

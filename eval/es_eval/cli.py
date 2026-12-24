@@ -27,6 +27,7 @@ from es.clock import SYSTEM_CLOCK, Clock
 from es.shell.safety import DirectoryStore, install_store
 from es_eval import (
     answerpass,
+    cpubench,
     early_vm,
     floors,
     gaterun,
@@ -46,6 +47,7 @@ from es_eval import (
     spend,
     store,
     theta,
+    vmbench,
 )
 from es_eval import commands as tools
 
@@ -72,6 +74,8 @@ def _parser() -> argparse.ArgumentParser:
     cache.add_argument("action", choices=["purge", "list"])
     cache.add_argument("--dir", type=Path, default=None, help="the store's directory (default: the user cache)")
     early_vm.add_commands(commands)
+    vmbench.add_commands(commands)
+    cpubench.add_commands(commands)
     tools.add_commands(commands)
     gaterun.add_commands(commands)
     recordings.add_commands(commands)
@@ -156,6 +160,10 @@ def _main(argv: Sequence[str] | None, clock: Clock) -> int:  # noqa: PLR0911 -- 
         return _spend()
     if args.command == "early-vm":
         return early_vm.command(args, clock)
+    if args.command == "bench":
+        return vmbench.command(args, clock)
+    if args.command == "cpu-bench":
+        return cpubench.command(args, clock)
     if args.command in tools.RUN_STEPS:
         return tools.RUN_STEPS[args.command](args, clock)
     if args.command in STEPPED:

@@ -203,14 +203,16 @@ async def until(holds: Callable[[], bool], *, within: float = 20.0) -> None:
 # ---------------------------------------------------------------------------------------------------- whole runs
 
 
-def ccnews_source(client: Any, *, delta: timedelta, fail_after: int | None = None) -> Aged:
-    """The CC-NEWS adapter over the fixture server, in batches of at most two admitted documents (so a file spans
-    several batches), extracting in process, aged."""
+def ccnews_source(client: Any, *, delta: timedelta, fail_after: int | None = None, segment_docs: int = 2) -> Aged:
+    """The CC-NEWS adapter over the fixture server, in batches of at most ``segment_docs`` admitted documents (two by
+    default, so a file spans several batches), extracting in process, aged."""
     from es.sources.ccnews.adapter import CcNewsSource
     from es.sources.ccnews.reader import ReaderLimits
     from tests.support.registry import fixture_matcher
 
-    source = CcNewsSource(client, fixture_matcher(), in_process_extract, limits=ReaderLimits(segment_docs=2), chunk=1)
+    source = CcNewsSource(
+        client, fixture_matcher(), in_process_extract, limits=ReaderLimits(segment_docs=segment_docs), chunk=1
+    )
     return Aged(source, delta, fail_after)
 
 
