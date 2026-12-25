@@ -3,9 +3,12 @@ REQ-D1-18's workflow tag clause; ADR-077), on a fake GitHub API and fake ``gclou
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
+import tempfile
 import zipfile
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -13,6 +16,7 @@ from typing import Any
 import pytest
 
 from tests.support.loader import load_script
+from tests.support.oslogin import OsLogin
 
 deploy = load_script("ops/ci/deploy.py")
 release = load_script("ops/ci/release.py")
@@ -21,6 +25,7 @@ REPO = "owner/episteme-search"
 PROJECT = "es-project-1"
 ZONE = "us-central1-a"
 REG = f"us-central1-docker.pkg.dev/{PROJECT}/es"
+SDK = "Google Cloud SDK 594.0.1"
 SHA = "a" * 40
 OLD = "b" * 40
 APP = "sha256:" + "1" * 64
@@ -58,9 +63,11 @@ class Fake:
     snapshots: set[str] = field(default_factory=set)
     events: list[str] = field(default_factory=list)  # es-deploy's stdout
     es_deploy_exit: int = 0
-    fail: str = ""  # a command prefix that exits 1
+    fail: str = ""  # an argv prefix, word by word (`ssh` is not `ssh-keygen`), that exits 1
     calls: list[list[str]] = field(default_factory=list)
     urls: list[str] = field(default_factory=list)
+    oslogin: OsLogin = field(default_factory=lambda: OsLogin(PROJECT, ZONE, deploy.CommandFailed))
+    directories: list[Path] = field(default_factory=list)  # every run directory the script asked for
 
     def get_json(self, url: str) -> Any:
         self.urls.append(url)
@@ -78,24 +85,27 @@ class Fake:
         self.urls.append(url)
         return _zip(self.release)
 
+    def remote(self, command: str) -> str:
+        """``es-vm``'s side of a login: the ``applied.json`` read (no ``sudo``) or ``sudo es-deploy``."""
+        if "applied.json" in command and "sudo" not in command:
+            if self.applied is None:
+                return "{}\n"
+            return json.dumps({"releases": [{"git_sha": s} for s in self.applied]})
+        assert command.startswith("sudo /opt/es/host/bin/es-deploy ")
+        out = "\n".join(self.events) + "\n"
+        if self.es_deploy_exit:
+            raise deploy.CommandFailed("ssh -n -F none: exit 1: ", out)
+        return out
+
     def run(self, argv: list[str]) -> str:  # noqa: PLR0911, PLR0912 - one fake for every command the script runs
         self.calls.append(argv)
         line = " ".join(argv)
-        if self.fail and line.startswith(self.fail):
+        if self.fail and argv[: len(self.fail.split())] == self.fail.split():
             raise deploy.CommandFailed(f"{self.fail}: exit 1: denied")
-        if argv[:3] == ["gcloud", "compute", "ssh"]:
-            assert argv[3] == "es-vm" and "--tunnel-through-iap" in argv
-            assert argv[argv.index("--zone") + 1] == ZONE and argv[argv.index("--project") + 1] == PROJECT
-            command = argv[argv.index("--command") + 1]
-            if "applied.json" in command and "sudo" not in command:
-                if self.applied is None:
-                    return "{}\n"
-                return json.dumps({"releases": [{"git_sha": s} for s in self.applied]})
-            assert command.startswith("sudo /opt/es/host/bin/es-deploy ")
-            out = "\n".join(self.events) + "\n"
-            if self.es_deploy_exit:
-                raise deploy.CommandFailed("gcloud compute ssh es-vm: exit 1: ", out)
-            return out
+        if argv == ["gcloud", "version"]:
+            return f"{SDK}\nbq 2.1.25\ncore 2026.11.21\n"
+        if self.oslogin.handles(argv):  # the run key, its profile and the logins; `gcloud compute ssh` is refused
+            return self.oslogin.run(argv, self.remote)
         if argv[:2] == ["git", "ls-tree"]:
             sha = argv[3].split(":")[0]
             if sha not in self.trees:
@@ -129,8 +139,16 @@ class Fake:
             return ""
         raise AssertionError(line)
 
-    def deployer(self) -> Any:
-        return deploy.Deployer(REPO, PROJECT, ZONE, self.get_json, self.get_bytes, self.run, log=lambda _: None)
+    @contextlib.contextmanager
+    def directory(self) -> Iterator[str]:
+        with tempfile.TemporaryDirectory(prefix="es-deploy-test-") as path:
+            self.directories.append(Path(path))
+            yield path
+
+    def deployer(self, **kwargs: Any) -> Any:
+        kwargs.setdefault("log", lambda _: None)
+        return deploy.Deployer(REPO, PROJECT, ZONE, self.get_json, self.get_bytes, self.run,
+                               run_directory=self.directory, **kwargs)  # fmt: skip
 
     def commands(self, *prefix: str) -> list[list[str]]:
         return [c for c in self.calls if c[: len(prefix)] == list(prefix)]
@@ -156,7 +174,7 @@ def _env(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_a_deploy_reads_release_json_of_the_successful_images_run_and_runs_es_deploy_with_it() -> None:
     fake = Fake(events=['{"event": "deploy.progress"}', _applied(SHA, OLD)])
     assert _main(fake) == 0
-    (ssh,) = [c for c in fake.commands("gcloud", "compute", "ssh") if "sudo" in c[-1]]
+    (ssh,) = [c for c in fake.commands("ssh") if "sudo" in c[-1]]
     assert ssh[-1] == f"sudo /opt/es/host/bin/es-deploy {APP} {DB} {SHA}"  # the login's one sudo rule, three words
     assert any(u.endswith("/actions/runs/1009/artifacts") for u in fake.urls)  # images' run, not ci's
 
@@ -181,7 +199,7 @@ def test_a_deploy_refuses_a_commit_whose_test_or_images_run_on_main_did_not_succ
     assert _main(fake) == 1
     err = capsys.readouterr().err
     assert "failed at step 1" in err and why in err
-    assert fake.calls == []  # no snapshot, no SSH, no tag
+    assert fake.calls == [["gcloud", "version"]]  # no key, no snapshot, no SSH, no tag
 
 
 @pytest.mark.parametrize(
@@ -199,7 +217,7 @@ def test_a_deploy_refuses_a_missing_or_mismatched_release_json(
 ) -> None:
     fake = Fake(**change)
     assert _main(fake) == 1
-    assert why in capsys.readouterr().err and fake.calls == []
+    assert why in capsys.readouterr().err and fake.calls == [["gcloud", "version"]]
 
 
 def test_a_rollback_reads_only_the_applied_tags_of_the_last_five_releases() -> None:
@@ -216,7 +234,8 @@ def test_a_rollback_to_a_release_without_an_applied_tag_is_refused(capsys: pytes
     fake = Fake(tags={f"{REG}/app": [f"applied-{OLD}"], f"{REG}/db": [f"applied-{OLD}"]})
     assert _main(fake, "rollback") == 1
     assert "not one of the last five applied releases" in capsys.readouterr().err
-    assert [c[:5] for c in fake.calls] == [["gcloud", "artifacts", "docker", "images", "describe"]]
+    described = ["gcloud", "artifacts", "docker", "images", "describe"]
+    assert [c[:5] for c in fake.calls] == [["gcloud", "version"], described]
 
 
 @pytest.mark.parametrize(
@@ -266,7 +285,7 @@ def test_the_predeploy_snapshot_is_requested_only_when_the_release_adds_migratio
     order = [" ".join(c[:4]) for c in fake.calls]
     if snapshot:  # before es-deploy runs
         assert order.index("gcloud compute disks snapshot") < max(
-            i for i, c in enumerate(fake.calls) if "sudo" in c[-1]
+            i for i, c in enumerate(fake.calls) if c[0] == "ssh" and "sudo" in c[-1]
         )
 
 
@@ -280,7 +299,7 @@ def test_a_failed_snapshot_stops_the_run_at_step_2(capsys: pytest.CaptureFixture
     fake = Fake(fail="gcloud compute disks snapshot", events=[_applied(SHA, OLD)])
     assert _main(fake) == 1
     assert "failed at step 2" in capsys.readouterr().err
-    assert not [c for c in fake.calls if "sudo" in c[-1]]
+    assert not [c for c in fake.commands("ssh") if "sudo" in c[-1]]
 
 
 # ---- steps 3 and 4 -----------------------------------------------------------------------------------------------
@@ -289,7 +308,7 @@ def test_a_failed_snapshot_stops_the_run_at_step_2(capsys: pytest.CaptureFixture
 def test_a_failed_es_deploy_fails_the_job_at_step_3_and_tags_nothing(capsys: pytest.CaptureFixture[str]) -> None:
     lines: list[str] = []
     fake = Fake(events=['{"event": "deploy.failed", "step": 4, "reason": "gate"}'], es_deploy_exit=1)
-    deployer = deploy.Deployer(REPO, PROJECT, ZONE, fake.get_json, fake.get_bytes, fake.run, log=lines.append)
+    deployer = fake.deployer(log=lines.append)
     assert deploy.main(["--action", "deploy", "--git-sha", SHA, "--repo", REPO], deployer=deployer) == 1
     assert "failed at step 3" in capsys.readouterr().err
     assert '{"event": "deploy.failed", "step": 4, "reason": "gate"}' in lines  # es-deploy's own line, in the log
@@ -541,4 +560,5 @@ def test_a_release_artifact_that_does_not_read_fails_step_1(capsys: pytest.Captu
 
     fake = Garbled()
     assert _main(fake) == 1
-    assert "failed at step 1: reading the release: BadZipFile" in capsys.readouterr().err and fake.calls == []
+    err = capsys.readouterr().err
+    assert "failed at step 1: reading the release: BadZipFile" in err and fake.calls == [["gcloud", "version"]]
