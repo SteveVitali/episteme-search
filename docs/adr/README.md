@@ -89,3 +89,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-081](ADR-081-m4c-9-bench-report-backfill-state-replay-comparison-and-the-rerank-pass.md) | M4c.9: the benchmark job and its report, the backfill state report, the replay comparison, and the reranked pass | M4c.9 | Accepted |
 | [ADR-082](ADR-082-m4c-9a-account-ids-gcp-accepts-pulumi-toolchain-first-run.md) | M4c.9a: the account ids GCP accepts, the Pulumi toolchain and the first run | M4c.9a | Accepted |
 | [ADR-083](ADR-083-m4c-9b-the-release-push-reads-the-digest-of-the-tag-it-pushed.md) | M4c.9b: the release push reads the digest of the tag it pushed | M4c.9b | Accepted |
+| [ADR-084](ADR-084-m4c-9c-the-deployer-reaches-es-vm-with-its-own-short-lived-os-login-key.md) | M4c.9c: the deployer reaches es-vm with its own short-lived OS Login key over an IAP tunnel | M4c.9c | Accepted |

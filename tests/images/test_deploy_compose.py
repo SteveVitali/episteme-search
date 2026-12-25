@@ -7,8 +7,10 @@ the images built from this tree, the proxy on ``tls internal`` at a loopback por
 - *the registry*: each release's ``app`` and ``db`` are images derived here from the built ones (a label, or one
   changed file), so each has its own ``sha256:`` id, which stands for the registry digest; ``ComposeHost`` maps an id
   to its local tag (an override file per release) and "pulls" only an id it built;
-- ``gcloud`` (SSH through IAP, snapshots, tags) and ``git ls-tree``: a recording fake, so the pre-deploy snapshot is
-  *requested* only when a release adds migrations, and the ``applied-*`` tags are the fake registry's;
+- ``gcloud`` (snapshots, tags, the run key's OS Login profile), ``ssh`` through IAP and ``git ls-tree``: a recording
+  fake (``tests.support.oslogin`` for the key and the logins, M4c.9c), so the pre-deploy snapshot is *requested* only
+  when a release adds migrations, a login needs the run's imported key, and the ``applied-*`` tags are the fake
+  registry's;
 - the backup bucket: a directory (the store port's, §3.11.1), which ``migrate``'s gate reads and ``api`` writes; the
   step-4 user-state copy is ``es-userstate-dump``'s own function (``es_host.userstate.main``), its ``pg_dump`` run
   in the release's ``db`` container and its objects written to that directory, so a release that adds a migration
@@ -62,6 +64,7 @@ from es_host.secrets import write
 from es.clock import SYSTEM_CLOCK
 from tests.images.test_prod_compose import TOKEN, _payloads
 from tests.support.loader import load_script
+from tests.support.oslogin import OsLogin
 from tests.support.pins import REPO_ROOT
 
 pytestmark = pytest.mark.compose
@@ -277,20 +280,28 @@ class LocalDeployer(ci_deploy.Deployer):  # type: ignore[misc,name-defined]
         super().__init__("owner/episteme-search", GCP_PROJECT, "us-central1-a", _never, _never, self.fake,
                          log=print)  # fmt: skip
         self.world, self.host = world, host
+        self.oslogin = OsLogin(GCP_PROJECT, "us-central1-a", ci_deploy.CommandFailed)
+        self.calls: list[list[str]] = []
 
     def release_for_deploy(self, git_sha: str) -> Any:
         rel = next(r for r in self.world.releases.values() if r.sha == git_sha)
         return ci_deploy.Release(rel.app, rel.db, rel.sha, frozenset(rel.migrations))
 
-    def fake(self, argv: list[str]) -> str:  # noqa: PLR0911 -- gcloud's and git's commands, recorded
-        if argv[:3] == ["gcloud", "compute", "ssh"]:
-            command = argv[argv.index("--command") + 1]
-            if not command.startswith("sudo "):
-                path = self.world.paths["state_dir"] / "applied.json"
-                return path.read_text() if path.is_file() else "{}"
-            words = command.split()
-            assert words[:2] == ["sudo", "/opt/es/host/bin/es-deploy"] and len(words) == 5
-            return self.es_deploy_on_the_vm(words[2:])
+    def remote(self, command: str) -> str:
+        """``es-vm``'s side of a login: the ``applied.json`` read, or ``sudo es-deploy`` on the Compose host."""
+        if not command.startswith("sudo "):
+            path = self.world.paths["state_dir"] / "applied.json"
+            return path.read_text() if path.is_file() else "{}"
+        words = command.split()
+        assert words[:2] == ["sudo", "/opt/es/host/bin/es-deploy"] and len(words) == 5
+        return self.es_deploy_on_the_vm(words[2:])
+
+    def fake(self, argv: list[str]) -> str:  # noqa: PLR0911 -- gcloud's, git's and ssh's commands, recorded
+        self.calls.append(argv)
+        if argv == ["gcloud", "version"]:
+            return "Google Cloud SDK 594.0.1\n"
+        if self.oslogin.handles(argv):  # the run key, its profile and the logins; `gcloud compute ssh` is refused
+            return self.oslogin.run(argv, self.remote)
         if argv[:2] == ["git", "ls-tree"]:
             sha = argv[3].split(":")[0]
             rel = next((r for r in self.world.releases.values() if r.sha == sha), None)
@@ -328,7 +339,7 @@ class LocalDeployer(ci_deploy.Deployer):  # type: ignore[misc,name-defined]
         code = es_deploy.main(args, host=self.host, clock=SYSTEM_CLOCK, **self.world.paths)
         out = "\n".join(json.dumps(e) for e in self.world.events[before:]) + "\n"
         if code:
-            raise ci_deploy.CommandFailed(f"gcloud compute ssh es-vm: exit {code}", out)
+            raise ci_deploy.CommandFailed(f"ssh -n -F none: exit {code}", out)
         return out
 
 
@@ -474,6 +485,10 @@ def test_a_first_release_is_applied_with_its_snapshot_and_host_files_matching(st
     assert (world.paths["proxy_dir"] / "Caddyfile").read_bytes() == (REPO_ROOT / "ops/Caddyfile").read_bytes()
     assert world.registry_tags[f"{REGISTRY}/app"] == {f"applied-{rel.sha}": rel.app}
     assert world.nft and all(p.endswith(".nft") for p in world.nft)  # step 2 checked the release's nft files
+    # M4c.9c: both logins were plain ssh with the run's imported key, which is out of the profile again afterwards
+    oslogin = stack.deployer.oslogin
+    assert len(oslogin.logins) == 2 and oslogin.refused == [] and oslogin.profile == {} and len(oslogin.removed) == 1
+    assert not [c for c in stack.deployer.calls if c[:3] == ["gcloud", "compute", "ssh"]]
     stack.trust_the_local_ca()
 
 
@@ -601,6 +616,9 @@ def test_a_rollback_to_the_release_before_succeeds(stack: Stack) -> None:
     assert kept == {rel.sha, world.releases["A"].sha}  # the failed releases' copies are pruned
     status, body = stack.request("GET", "/healthz")
     assert status == 200 and json.loads(body)["release"] == rel.app
+    # M4c.9c: every run so far, the failed ones among them, removed its run key; no login was refused
+    oslogin = stack.deployer.oslogin
+    assert oslogin.profile == {} and oslogin.refused == [] and len(oslogin.removed) == len(oslogin.generated)
 
 
 def test_the_probe_s_local_checks_pass_through_the_proxy(stack: Stack) -> None:
