@@ -9,6 +9,8 @@
 - **Harness:** claude-code/claude-opus-5-5/headless
 - **Skills:** ca89962
 - **Started:** 2026-12-25T20:13:27Z
+- **Closed:** 2026-12-25T21:14:15Z
+- **ci:** `ci: pass #83@d29e427 (test 51847046911; images 51847046868)`
 
 ## Boundary read before the start
 
@@ -232,3 +234,28 @@ Re-read of the contract in full after the review's fixes; the requirement list a
 - **Validator:** `check-build-memory.sh .` → one violation, `docs/build/LEDGER.md.drive-lock` (the external loop's own
   lock directory, untracked; not a record of this run), 64 warnings (`reqindex` cited-id notes and older items).
 
+## Evidence report
+
+- **PR:** https://github.com/SteveVitali/episteme-search/pull/83 (base `main`). Commits: 89b13a6 (the conversion,
+  test-only), 4a53eb1 (the transport, the tests, the permission model, ADR-084), d29e427 (this run ledger, the PR body,
+  D-M4c.9c-1).
+- **AC table:** § Gap table. AC-1 to AC-7 are met at their layer (engineered; AC-7's CI half by the PR's checks
+  below). AC-8 is met-engineered(D-M4c.9c-1).
+- **Gap analysis:** a fresh-context review found 0 blockers, 4 should-fix and 8 nits; all should-fix and 7 nits were
+  applied (§ Evidence log). The one that mattered: OpenSSH's refusal names the login, and the runner would have copied
+  it to the public job log (audit row 22, now elided).
+- **Verification:**
+  - unit: 104 tests in the two files (180 with `test_workflows.py` and `test_infra_iam.py`); ten mutations caught
+    besides the converted pins, the Compose half of mutation 1 too;
+  - Compose module: 10 passed at the final code (358.73 s);
+  - `make pytest`: 6227 passed, 4 skipped; serial leg 22/22 on rerun (one known load flake in `test_poller.py`);
+  - `make lint`: clean;
+  - not run: `contract`, `canary` and `eval-replay` (none touches `ops/ci/deploy.py`), and `deploy.yml` itself
+    (D-M4c.9c-1).
+- **Deviations:** none from the contract's design. Over the size budget (≈960 changed lines of code and tests against
+  550; tests dominate), recorded, not split. Additions from the review: `SystemRun`'s elision and
+  `Deployer.__post_init__`'s pattern check (ADR-084 decision 1).
+- **ci:** `ci: pass #83@d29e427 (test 51847046911; images 51847046868)`. No PR check runs `deploy.yml`, so this is not
+  evidence for AC-8.
+- **Validators at close:** `check-build-memory.sh . --staged` and `check-build-memory.sh .` below; the latter's only
+  violation is the external loop's untracked `docs/build/LEDGER.md.drive-lock`.
