@@ -18,9 +18,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-__all__ = ["USERNAME", "OsLogin"]
+__all__ = ["PRIVATE", "USERNAME", "OsLogin"]
 
 USERNAME = "sa_100000000000000000042"  # synthetic: OS Login's POSIX name for a service account, sa_<uniqueId>
+PRIVATE = "es-fake-private-key"  # what the fake ssh-keygen writes as a private key
 PROJECTS_GET = "Required 'compute.projects.get' permission for 'projects/…'"
 TTL = re.compile(r"(\d+)([smh]?)")  # gcloud's Duration, as far as the script could write it; no unit: seconds
 MINUTES = {"s": 1 / 60, "": 1 / 60, "m": 1, "h": 60}
@@ -42,7 +43,9 @@ class OsLogin:
     zone: str
     fail: Callable[[str, str], BaseException]  # (message, stdout) -> the script's CommandFailed
     username: str = USERNAME
-    posix_accounts: list[dict[str, Any]] | None = None  # the import's answer; None: one primary `username`
+    posix_accounts: Any = None  # the import's `loginProfile.posixAccounts`; None: one primary `username`
+    answer: str | None = None  # the import's whole answer, when a test needs one that is not JSON
+    guest_refuses: bool = False  # the guest's OS Login check refuses every login (a live failure AC-8 triages)
     profile: dict[str, float | None] = field(default_factory=dict)  # public key -> its TTL in minutes (None: never)
     generated: list[Path] = field(default_factory=list)  # every private key ssh-keygen wrote
     removed: list[str] = field(default_factory=list)
@@ -58,7 +61,7 @@ class OsLogin:
         keys = ["gcloud", "compute", "os-login", "ssh-keys"]
         return (
             argv[:1] in (["ssh-keygen"], ["ssh"])
-            or argv[:3] == keys[:2] + ["ssh"]
+            or argv[:3] == [*keys[:2], "ssh"]
             or argv[:5] in ([*keys, "add"], [*keys, "remove"])
         )
 
@@ -78,7 +81,7 @@ class OsLogin:
         assert argv[:-2] == ["ssh-keygen", "-t", "ed25519", "-N", "", "-q", "-C", "es-deploy"] and argv[-2] == "-f"
         key = Path(argv[-1])
         n = len(self.generated)
-        key.write_text(f"-----BEGIN OPENSSH PRIVATE KEY-----\nfake {n}\n", encoding="utf-8")
+        key.write_text(f"{PRIVATE} {n}\n", encoding="utf-8")  # not a PEM block: the public lint refuses those
         Path(f"{key}.pub").write_text(f"ssh-ed25519 AAAAfake{n} es-deploy\n", encoding="utf-8")
         self.generated.append(key)
         return ""
@@ -88,7 +91,7 @@ class OsLogin:
         if path is None:
             raise self.fail(f"gcloud compute os-login ssh-keys {verb}: exit 2: one of --key or --key-file", "")
         text = Path(path).read_text(encoding="utf-8")
-        assert "PRIVATE KEY" not in text, f"ssh-keys {verb} was given the private key {path} (an I-8 breach)"
+        assert not text.startswith(PRIVATE), f"ssh-keys {verb} was given the private key {path} (an I-8 breach)"
         if _value(argv, "--account") != self.account or _value(argv, "--project") != self.project:
             # No account: gcloud takes the OS Login user from core/account, which the federation step leaves unset.
             raise self.fail(f"gcloud compute os-login ssh-keys {verb}: exit 1: You do not currently have an active "
@@ -104,12 +107,16 @@ class OsLogin:
             raise self.fail("gcloud compute os-login ssh-keys add: exit 2: invalid --ttl", "")
         minutes = int(match.group(1)) * MINUTES[match.group(2)] if match else None
         self.profile[public] = minutes or None  # --ttl 0, or no --ttl: the key never expires
+        if self.answer is not None:
+            return self.answer
         accounts = self.posix_accounts
         if accounts is None:
             accounts = [{"primary": True, "username": self.username, "uid": "1001", "gid": "1001",
                          "homeDirectory": f"/home/{self.username}", "operatingSystemType": "LINUX"}]  # fmt: skip
-        return json.dumps({"loginProfile": {"name": self.account, "posixAccounts": accounts,
-                                            "sshPublicKeys": {"fp": {"key": public}}}})  # fmt: skip
+        profile = {"name": self.account, "posixAccounts": accounts, "sshPublicKeys": {"fp": {"key": public}}}
+        if accounts == []:
+            del profile["posixAccounts"]  # gcloud's JSON leaves out an empty repeated field
+        return json.dumps({"loginProfile": profile})
 
     def _remove(self, argv: list[str]) -> str:
         public = self._public(argv, "remove")
@@ -119,9 +126,10 @@ class OsLogin:
         self.removed.append(public)
         return ""
 
-    def _refuse(self, why: str) -> BaseException:
+    def _refuse(self, why: str, user: str = "") -> BaseException:
+        """OpenSSH's refusal; it names the user (``<user>@es-vm: Permission denied …``), as the real one does."""
         self.refused.append(why)
-        return self.fail(f"ssh -n -F none: exit 255: {why}", "")
+        return self.fail(f"ssh -n -F none: exit 255: {user + '@es-vm: ' if user else ''}{why}", "")
 
     def _ssh(self, argv: list[str], remote: Callable[[str], str]) -> str:
         options = _options(argv)
@@ -131,11 +139,12 @@ class OsLogin:
         assert f"--zone={self.zone}" in proxy.split() and f"--project={self.project}" in proxy.split()
         key = _value(argv, "-i")
         public = Path(f"{key}.pub").read_text(encoding="utf-8").strip() if key and Path(f"{key}.pub").is_file() else ""
-        if key is None or Path(key) not in self.generated or public not in self.profile:
-            raise self._refuse("Permission denied (publickey).")  # the guest's OS Login lookup finds no such key
         dash = argv.index("--")
-        if argv[dash - 1] != f"{self.username}@es-vm":
-            raise self._refuse("Permission denied (publickey).")  # the key belongs to another POSIX user
+        user = argv[dash - 1].split("@", 1)[0]
+        if key is None or Path(key) not in self.generated or public not in self.profile or self.guest_refuses:
+            raise self._refuse("Permission denied (publickey).", user)  # the guest's OS Login lookup finds no such key
+        if user != self.username:
+            raise self._refuse("Permission denied (publickey).", user)  # the key belongs to another POSIX user
         known = options.get("UserKnownHostsFile")
         if known and options.get("StrictHostKeyChecking") == "accept-new" and not Path(known).exists():
             Path(known).write_text("es-vm ssh-ed25519 AAAAhost\n", encoding="utf-8")  # trust on first use

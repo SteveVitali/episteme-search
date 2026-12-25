@@ -6,6 +6,8 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import re
+import shlex
 import tempfile
 import zipfile
 from collections.abc import Iterator
@@ -14,9 +16,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 from tests.support.loader import load_script
-from tests.support.oslogin import OsLogin
+from tests.support.oslogin import PRIVATE, USERNAME, OsLogin
+from tests.support.pins import REPO_ROOT
 
 deploy = load_script("ops/ci/deploy.py")
 release = load_script("ops/ci/release.py")
@@ -58,6 +62,7 @@ class Fake:
     )
     artifacts: list[dict[str, Any]] | None = None
     applied: list[str] | None = field(default_factory=lambda: [OLD])  # applied.json's commits, newest first
+    applied_text: str | None = None  # step 2's read, verbatim, when a test needs one that is not JSON
     trees: dict[str, list[str]] = field(default_factory=lambda: {SHA: ADDED, OLD: MIGRATIONS})
     tags: dict[str, list[str]] = field(default_factory=dict)  # repository -> its applied-* tags
     snapshots: set[str] = field(default_factory=set)
@@ -88,6 +93,8 @@ class Fake:
     def remote(self, command: str) -> str:
         """``es-vm``'s side of a login: the ``applied.json`` read (no ``sudo``) or ``sudo es-deploy``."""
         if "applied.json" in command and "sudo" not in command:
+            if self.applied_text is not None:
+                return self.applied_text
             if self.applied is None:
                 return "{}\n"
             return json.dumps({"releases": [{"git_sha": s} for s in self.applied]})
@@ -361,6 +368,279 @@ def test_the_summary_line_names_the_snapshot(capsys: pytest.CaptureFixture[str])
     summary = json.loads(capsys.readouterr().out.splitlines()[-1])
     assert summary == {"event": "deploy.done", "action": "deploy", "git_sha": SHA,
                        "snapshot": [f"predeploy-{SHA}"], "dropped": []}  # fmt: skip
+
+
+# ---- the login to es-vm: the run key, IAP and plain ssh (M4c.9c; ADR-084) -------------------------------------------
+
+ACCOUNT = "es-deployer" + "@" + f"{PROJECT}.iam.gserviceaccount.com"  # built, never a literal address (public lint)
+OS_LOGIN_KEYS = ["gcloud", "compute", "os-login", "ssh-keys"]
+TUNNEL = (f"gcloud compute start-iap-tunnel es-vm 22 --listen-on-stdin --zone={ZONE} --project={PROJECT} "
+          "--verbosity=warning")  # fmt: skip
+SIX = [c * 40 for c in "abcdef"]  # newest first; SHA is "a" * 40
+
+
+def path_fake(path: str) -> tuple[Fake, str]:
+    """The deploy and rollback paths the permission model reads (tests/unit/test_infra_deployer_access.py)."""
+    if path == "first deploy":  # no applied.json yet: the snapshot is made
+        return Fake(applied=None, events=[_applied(SHA)]), "deploy"
+    if path == "no migration":
+        release = {"app_digest": APP, "db_digest": DB, "git_sha": SHA, "migrations": MIGRATIONS}
+        return Fake(release=release, events=[_applied(SHA, OLD)]), "deploy"
+    if path == "prune at five":
+        old = {f"{REG}/{n}": [f"applied-{s}" for s in reversed(SIX[1:])] for n in ("app", "db")}
+        return Fake(tags=old, events=[_applied(*SIX[:5])]), "deploy"
+    assert path == "rollback"
+    tags = {f"{REG}/app": [f"applied-{SHA}"], f"{REG}/db": [f"applied-{SHA}"]}
+    return Fake(tags=tags, trees={SHA: MIGRATIONS, OLD: ADDED}, events=[_applied(SHA, OLD)]), "rollback"
+
+
+PATHS = ("first deploy", "no migration", "prune at five", "rollback")
+
+
+def _logins(fake: Fake) -> list[list[str]]:
+    return fake.commands("ssh")
+
+
+def _expected_ssh(directory: Path, command: str) -> list[str]:
+    return [
+        "ssh", "-n", "-F", "none", "-i", str(directory / "key"),
+        "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", "-o", "CheckHostIP=no", "-o", "ConnectTimeout=60",
+        "-o", "LogLevel=ERROR",
+        "-o", f"UserKnownHostsFile={directory / 'known_hosts'}", "-o", "StrictHostKeyChecking=accept-new",
+        "-o", "HostKeyAlias=es-vm", "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=10",
+        "-o", f"ProxyCommand={TUNNEL}", f"{USERNAME}@es-vm", "--", command,
+    ]  # fmt: skip
+
+
+@pytest.mark.parametrize("path", PATHS)
+def test_no_argv_the_script_runs_starts_with_gcloud_compute_ssh(path: str) -> None:
+    """AC-1: es-vm is reached only by the import, ssh and its ProxyCommand; the old call is the live refusal."""
+    fake, action = path_fake(path)
+    assert _main(fake, action) == 0
+    assert fake.commands("gcloud", "compute", "ssh") == []
+    assert len(_logins(fake)) == 2 and fake.oslogin.refused == []  # step 2's read and step 3's es-deploy
+
+
+def test_the_fakes_answer_the_old_login_as_run_51837972478_was_answered() -> None:
+    """tests/support/oslogin.py, shared by this file and the Compose test: a revert to the old call fails end to end."""
+    with pytest.raises(deploy.CommandFailed, match=r"Required 'compute\.projects\.get' permission for 'projects/…'"):
+        Fake().run(["gcloud", "compute", "ssh", "es-vm", "--zone", ZONE, "--project", PROJECT, "--tunnel-through-iap"])
+
+
+def test_the_login_name_is_the_one_the_import_answered() -> None:
+    fake = Fake(events=[_applied(SHA, OLD)])
+    fake.oslogin.username = "sa_7"
+    assert _main(fake) == 0
+    assert {c[c.index("--") - 1] for c in _logins(fake)} == {"sa_7@es-vm"}
+
+
+def test_a_login_the_guest_refuses_fails_step_2_without_naming_the_login(capsys: pytest.CaptureFixture[str]) -> None:
+    """OpenSSH names the user in its refusal; the script's message names `<login>` instead (AC-8's third triage)."""
+    fake = Fake(events=[_applied(SHA, OLD)])
+    fake.oslogin.guest_refuses = True
+    assert _main(fake) == 1
+    err = capsys.readouterr().err
+    assert "failed at step 2: ssh -n -F none: exit 255: <login>@es-vm: Permission denied (publickey)." in err
+    assert USERNAME not in err and fake.oslogin.profile == {}
+
+
+def test_the_runner_elides_the_login_from_what_it_echoes_and_raises(capsys: pytest.CaptureFixture[str]) -> None:
+    """main's SystemRun: OpenSSH's own stderr reaches the job log with the POSIX name elided (a local `sh`, no ssh)."""
+    runner = deploy.SystemRun()
+    runner.hide(USERNAME)
+    script = f"echo '{USERNAME}@es-vm: Permission denied (publickey).' >&2; echo out-{USERNAME}; exit 255"
+    with pytest.raises(deploy.CommandFailed) as raised:
+        runner(["sh", "-c", script])
+    err = capsys.readouterr().err
+    assert err == "<login>@es-vm: Permission denied (publickey).\n"
+    assert USERNAME not in str(raised.value) and "<login>@es-vm" in str(raised.value)
+    assert raised.value.stdout == "out-<login>\n"
+    assert runner(["sh", "-c", "echo ok"]) == "ok\n"
+
+
+@pytest.mark.parametrize(("project", "zone"), [("es-project-1;id", ZONE), ("$(id)-project", ZONE), (PROJECT, "a b")])
+def test_a_deployer_refuses_a_project_or_zone_that_could_reach_the_proxy_command_s_shell(
+    project: str, zone: str
+) -> None:
+    fake = Fake()
+    with pytest.raises(ValueError, match="outside the pattern"):
+        deploy.Deployer(REPO, project, zone, fake.get_json, fake.get_bytes, fake.run)
+
+
+def test_the_run_key_is_made_imported_with_the_job_s_ttl_and_removed_in_that_order() -> None:
+    fake = Fake(events=[_applied(SHA, OLD)])
+    assert _main(fake) == 0
+    (directory,) = fake.directories
+    key = directory / "key"
+    assert fake.commands("ssh-keygen") == [["ssh-keygen", "-t", "ed25519", "-N", "", "-q", "-C", "es-deploy", "-f",
+                                            str(key)]]  # fmt: skip
+    assert fake.commands(*OS_LOGIN_KEYS, "add") == [[*OS_LOGIN_KEYS, "add", "--key-file", f"{key}.pub", "--ttl",
+                                                     "150m", "--account", ACCOUNT, "--project", PROJECT, "--format",
+                                                     "json"]]  # fmt: skip
+    assert fake.commands(*OS_LOGIN_KEYS, "remove") == [[*OS_LOGIN_KEYS, "remove", "--key-file", f"{key}.pub",
+                                                        "--account", ACCOUNT, "--project", PROJECT]]  # fmt: skip
+    order = [c[0] if c[0] != "gcloud" else " ".join(c[:5]) for c in fake.calls]
+    first_ssh, last_ssh = order.index("ssh"), len(order) - 1 - order[::-1].index("ssh")
+    assert order.index("ssh-keygen") < order.index(" ".join([*OS_LOGIN_KEYS, "add"])) < first_ssh
+    assert last_ssh < order.index(" ".join([*OS_LOGIN_KEYS, "remove"])) == len(order) - 1  # after step 4's tags
+    private = [(c[0], c[k - 1]) for c in fake.calls for k, a in enumerate(c) if a == str(key)]
+    assert sorted(set(private)) == [("ssh", "-i"), ("ssh-keygen", "-f")]  # the private key's path, nowhere else
+    assert not any(PRIVATE in a for c in fake.calls for a in c)  # the key's content is never an argument
+
+
+def test_every_login_is_plain_ssh_through_iap_with_the_run_key_and_the_imported_name() -> None:
+    fake = Fake(events=[_applied(SHA, OLD)])
+    assert _main(fake) == 0
+    (directory,) = fake.directories
+    read, es_deploy = _logins(fake)
+    assert read == _expected_ssh(directory, f"if test -e {deploy.APPLIED_JSON}; then cat {deploy.APPLIED_JSON}; "
+                                            "else echo '{}'; fi")  # fmt: skip
+    assert es_deploy == _expected_ssh(directory, f"sudo /opt/es/host/bin/es-deploy {APP} {DB} {SHA}")
+    known = {a for c in (read, es_deploy) for a in c if a.startswith("UserKnownHostsFile=")}
+    assert known == {f"UserKnownHostsFile={directory / 'known_hosts'}"}  # one per run, in the run directory
+    assert "-t" not in read and "-tt" not in es_deploy  # no terminal, as `gcloud compute ssh --command` had none
+
+
+def test_the_proxy_command_holds_no_shell_metacharacter() -> None:
+    fake = Fake(events=[_applied(SHA, OLD)])
+    assert _main(fake) == 0
+    proxies = {a.removeprefix("ProxyCommand=") for c in _logins(fake) for a in c if a.startswith("ProxyCommand=")}
+    assert proxies == {TUNNEL}
+    assert re.fullmatch(r"[A-Za-z0-9 =._-]+", TUNNEL) and shlex.split(TUNNEL) == TUNNEL.split(" ")
+    # main matches both values first; a project or zone that would add a metacharacter never reaches the tunnel
+    for bad in ("es-project-1;id", "es-project-1 x", "$(id)-project"):
+        assert not deploy.PROJECT.fullmatch(bad)
+    assert not deploy.ZONE.fullmatch("us-central1-a;id")
+
+
+def test_the_key_ttl_is_the_job_s_timeout() -> None:
+    job = yaml.safe_load((REPO_ROOT / ".github/workflows/deploy.yml").read_text(encoding="utf-8"))["jobs"]["deploy"]
+    assert deploy.KEY_TTL_MINUTES == job["timeout-minutes"] == 150
+
+
+def test_a_key_the_run_could_not_remove_still_expires_with_the_job(capsys: pytest.CaptureFixture[str]) -> None:
+    """A failed removal warns once and keeps the exit code; the key left behind carries the job's timeout."""
+    fake = Fake(fail=" ".join([*OS_LOGIN_KEYS, "remove"]), events=[_applied(SHA, OLD)])
+    assert _main(fake) == 0
+    warnings = [line for line in capsys.readouterr().err.splitlines() if "warning" in line]
+    assert len(warnings) == 1 and "the run key could not be removed" in warnings[0]
+    timeout = yaml.safe_load((REPO_ROOT / ".github/workflows/deploy.yml").read_text(encoding="utf-8"))
+    assert list(fake.oslogin.profile.values()) == [timeout["jobs"]["deploy"]["timeout-minutes"]]
+    assert not fake.directories[0].exists()
+
+
+def test_a_failed_removal_keeps_a_failed_run_s_exit_code(capsys: pytest.CaptureFixture[str]) -> None:
+    fake = Fake(fail=" ".join([*OS_LOGIN_KEYS, "remove"]), events=['{"event": "deploy.failed"}'], es_deploy_exit=1)
+    assert _main(fake) == 1
+    err = capsys.readouterr().err
+    assert "failed at step 3" in err and err.count("the run key could not be removed") == 1
+
+
+def test_the_import_and_the_sdk_version_are_logged_without_an_account_project_or_login(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    lines: list[str] = []
+    fake = Fake(events=[_applied(SHA, OLD)])
+    assert (
+        deploy.main(["--action", "deploy", "--git-sha", SHA, "--repo", REPO], deployer=fake.deployer(log=lines.append))
+        == 0
+    )
+    assert lines.count("deploy: step 2: imported a run key (expires in 150 min)") == 1
+    assert capsys.readouterr().err == f"deploy: {SDK}\n"  # once, before step 1, on standard error
+    assert lines[0].startswith("deploy: step 1: ")
+    assert not [line for line in lines if any(s in line for s in (USERNAME, PROJECT, "es-deployer", "@"))]
+
+
+@pytest.mark.parametrize(
+    ("change", "why"),
+    [
+        pytest.param({"fail": "ssh-keygen"}, "making the run key", id="keygen fails"),
+        pytest.param({"fail": " ".join([*OS_LOGIN_KEYS, "add"])}, "importing the run key", id="import fails"),
+        pytest.param({"answer": "Updated profile."}, "answered no login profile", id="import answer not JSON"),
+        pytest.param({"posix_accounts": []}, "0 POSIX accounts, 0 primary", id="no POSIX account (key left out)"),
+        pytest.param({"posix_accounts": "sa_1"}, "no list of POSIX accounts", id="not a list"),
+        pytest.param({"posix_accounts": [{"username": "sa_1"}, {"username": "sa_2"}]}, "2 POSIX accounts, 0 primary",
+                     id="several, none primary"),
+        pytest.param({"posix_accounts": [{"primary": True, "username": "sa_1"}, {"primary": True, "username": "sa_2"}]},
+                     "2 POSIX accounts, 2 primary", id="two primary"),
+        pytest.param({"username": "root"}, "not an OS Login name", id="not sa_"),
+        pytest.param({"username": "sa_1 ALL"}, "not an OS Login name", id="sa_ with more"),
+        pytest.param({"username": "sa_" + "1" * 31}, "not an OS Login name", id="too long"),
+    ],
+)  # fmt: skip
+def test_a_bad_or_failed_import_fails_step_2_before_any_login_and_leaves_no_key(
+    change: dict[str, Any], why: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake = Fake(events=[_applied(SHA, OLD)])
+    for name, value in change.items():
+        setattr(fake if name == "fail" else fake.oslogin, name, value)
+    assert _main(fake) == 1
+    err = capsys.readouterr().err
+    assert "failed at step 2: " in err and why in err
+    assert _logins(fake) == [] and fake.commands("gcloud", "compute", "disks") == []
+    assert fake.oslogin.profile == {} and not fake.directories[0].exists()
+    removals = fake.commands(*OS_LOGIN_KEYS, "remove")
+    if why == "making the run key":  # no key, so nothing to import or remove
+        assert fake.commands(*OS_LOGIN_KEYS) == []
+    else:  # the removal is asked whatever the import did; after an import that answered badly it removes the key
+        assert len(removals) == 1
+        assert len(fake.oslogin.removed) == (0 if why == "importing the run key" else 1)
+    assert USERNAME not in err and "sa_2" not in err and "root" not in err  # the login name is never logged
+
+
+@pytest.mark.parametrize("text", ["Creating directory '/home/x'.\n{}", "<html>", "[1, 2]", '{"releases": [7]}'])
+def test_a_step_2_read_that_is_not_applied_json_fails_step_2_and_removes_the_key(
+    text: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake = Fake(applied_text=text, events=[_applied(SHA, OLD)])
+    assert _main(fake) == 1
+    err = capsys.readouterr().err
+    assert "failed at step 2: applied.json did not read as JSON" in err and "Traceback" not in err
+    assert "/home/x" not in err  # the read's text is not logged
+    assert [c[-1] for c in _logins(fake) if "sudo" in c[-1]] == []
+    assert fake.oslogin.profile == {} and len(fake.oslogin.removed) == 1
+
+
+@pytest.mark.parametrize(
+    ("change", "step"),
+    [
+        pytest.param({}, 0, id="success"),
+        pytest.param({"fail": "gcloud compute disks snapshot"}, 2, id="step 2"),
+        pytest.param({"es_deploy_exit": 1}, 3, id="step 3"),
+        pytest.param({"fail": "gcloud artifacts docker tags add"}, 4, id="step 4"),
+    ],
+)
+def test_the_run_key_is_removed_after_success_and_after_a_failure_at_step_2_3_or_4(
+    change: dict[str, Any], step: int, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake = Fake(events=[_applied(SHA, OLD)], **change)
+    assert _main(fake) == (1 if step else 0)
+    assert (f"failed at step {step}" in capsys.readouterr().err) is bool(step)
+    assert fake.calls[-1][:5] == [*OS_LOGIN_KEYS, "remove"]  # the last thing the run does
+    assert fake.oslogin.profile == {} and len(fake.oslogin.removed) == 1
+    (directory,) = fake.directories
+    assert not directory.exists()  # the key pair and known_hosts went with it
+
+
+def test_a_step_1_failure_makes_no_key_no_import_and_no_removal() -> None:
+    fake = Fake(runs={"ci.yml": [_run(7, "failure")], "images.yml": [_run(9)]})
+    assert _main(fake) == 1
+    assert fake.directories == [] and fake.oslogin.generated == [] and fake.oslogin.profile == {}
+    assert fake.commands(*OS_LOGIN_KEYS) == [] and fake.commands("ssh-keygen") == []
+
+
+def test_the_run_directory_is_private_by_default() -> None:
+    """The real factory: a fresh directory, mode 0700, gone afterwards."""
+    with deploy._run_directory() as path:
+        assert (Path(path).stat().st_mode & 0o777) == 0o700
+    assert not Path(path).exists()
+
+
+def test_the_existing_positional_construction_still_works() -> None:
+    fake = Fake(events=[_applied(SHA, OLD)])
+    deployer = deploy.Deployer(REPO, PROJECT, ZONE, fake.get_json, fake.get_bytes, fake.run, lambda _: None)
+    assert deployer.deploy("deploy", SHA)["git_sha"] == SHA
+    assert fake.oslogin.profile == {} and len(_logins(fake)) == 2
 
 
 # ---- images on main: ops/ci/release.py ---------------------------------------------------------------------------

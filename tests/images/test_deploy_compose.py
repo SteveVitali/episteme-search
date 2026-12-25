@@ -485,6 +485,10 @@ def test_a_first_release_is_applied_with_its_snapshot_and_host_files_matching(st
     assert (world.paths["proxy_dir"] / "Caddyfile").read_bytes() == (REPO_ROOT / "ops/Caddyfile").read_bytes()
     assert world.registry_tags[f"{REGISTRY}/app"] == {f"applied-{rel.sha}": rel.app}
     assert world.nft and all(p.endswith(".nft") for p in world.nft)  # step 2 checked the release's nft files
+    # M4c.9c: both logins were plain ssh with the run's imported key, which is out of the profile again afterwards
+    oslogin = stack.deployer.oslogin
+    assert len(oslogin.logins) == 2 and oslogin.refused == [] and oslogin.profile == {} and len(oslogin.removed) == 1
+    assert not [c for c in stack.deployer.calls if c[:3] == ["gcloud", "compute", "ssh"]]
     stack.trust_the_local_ca()
 
 
@@ -612,6 +616,9 @@ def test_a_rollback_to_the_release_before_succeeds(stack: Stack) -> None:
     assert kept == {rel.sha, world.releases["A"].sha}  # the failed releases' copies are pruned
     status, body = stack.request("GET", "/healthz")
     assert status == 200 and json.loads(body)["release"] == rel.app
+    # M4c.9c: every run so far, the failed ones among them, removed its run key; no login was refused
+    oslogin = stack.deployer.oslogin
+    assert oslogin.profile == {} and oslogin.refused == [] and len(oslogin.removed) == len(oslogin.generated)
 
 
 def test_the_probe_s_local_checks_pass_through_the_proxy(stack: Stack) -> None:

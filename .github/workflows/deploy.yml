@@ -2,7 +2,9 @@
 # it on main with `action` (deploy or rollback) and a commit; one run at a time, never cancelled. Its four steps are
 # ops/ci/deploy.py's: step 1 refuses a commit whose `test` or `images` run on main did not succeed (rollback: the
 # `applied-*` tags of the last five releases), step 2 snapshots es-data when the release adds migrations, step 3 runs
-# `sudo es-deploy` on es-vm through IAP as es-deployer@, step 4 tags `applied-<git_sha>` and keeps five. It runs no
+# `sudo es-deploy` on es-vm through IAP as es-deployer@, step 4 tags `applied-<git_sha>` and keeps five. Each login
+# is plain ssh through a `start-iap-tunnel` ProxyCommand with the run's own OS Login key, imported for timeout-minutes
+# and removed at the end (ADR-084; `gcloud compute ssh` reads the project, which es-deployer@ may not). It runs no
 # test and no probe. Repository variables (not secrets): ES_GCP_PROJECT, ES_GCP_PROJECT_NUMBER, ES_GCP_ZONE.
 name: deploy
 
