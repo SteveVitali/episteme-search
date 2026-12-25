@@ -78,7 +78,7 @@ operator's words (DEFERRALS rule 5). Not scheduled: H1, H9, H10 and H16 (§11.8 
 | HUMAN-H11 | secret versions (product Anthropic key with its $22 workspace limit, a second key of H3's Voyage project for production, apart from the evaluation key (Q-100, Q-102), GitHub OAuth apps, `es-app-keys`, `es-db`) | the operator | trigger: during M4c, after HUMAN-H8 and before HUMAN-H18 (§11.1 M4c entry: "H11, H12 and H15 before H18") | HUMAN-H18 |
 | HUMAN-H12 | the alert role address and the Cloud Monitoring app | the operator | trigger: during M4c, after HUMAN-H8 and before HUMAN-H18 (§11.1 M4c entry) | HUMAN-H18 |
 | HUMAN-H15 | find the zone's host, add Part 09 §9.3's three records, note them in Episteme's DNS plan, accept the CA subscriber agreement | the operator | trigger: before HUMAN-H18's first proxy start (§11.8: "before H18"; Part 09 §9.3: "before the first proxy start, because issuance needs them"); the A record may be added within H18, after `pulumi up` (Q-98) | HUMAN-H18's first proxy start; GATE-G3 |
-| HUMAN-H18 | first deploy: `pulumi up` with M4c.1's program, host files installed (RB-10), the operator's first start of `deploy.yml`, the probe on the staging then the production certificate; after M4c.9 | the operator | trigger: after M4c.9, M4c.9a and M4c.9b land (M4c.9a and M4c.9b: run-time inserts, 2026-12-24) and HUMAN-H11, H12 and H15 are ticked (§11.8: "after M4c.9"); the chain is on `main` first (§11.1 landing barriers) | M4c.10; GATE-G3 |
+| HUMAN-H18 | first deploy: `pulumi up` with M4c.1's program, host files installed (RB-10), the operator's first start of `deploy.yml`, the probe on the staging then the production certificate; after M4c.9 | the operator | trigger: after M4c.9, M4c.9a, M4c.9b and M4c.9c land (M4c.9a and M4c.9b: run-time inserts, 2026-12-24; M4c.9c: 2026-12-25) and HUMAN-H11, H12 and H15 are ticked (§11.8: "after M4c.9"); the chain is on `main` first (§11.1 landing barriers) | M4c.10; GATE-G3 |
 | HUMAN-H19 | production opt-out date written to `voyage_training_opt_out_at` of the production database, then `es-admin backfill seed`, about 20.5 h unattended; after M4c.10 | the operator | trigger: after M4c.10 lands (§11.8: "after M4c.10") | M4c.7; GATE-G3 |
 | HUMAN-H17 | GitHub secret-scanning enrolment; the feature stays behind its flag until then; after launch, optional | the operator | trigger: after GATE-G3 and opening; optional | nothing (§11.8: "after launch, optional") |
 
@@ -176,6 +176,7 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 67 | `67_M4c.9__launch-readiness-code-on-fixtures.md` | M4c | ticket | §11.2 M4c.9: Launch-readiness code on fixtures: the benchmark job and report (REQ-C2-23, D3-25), the fixture benchmark of REQ-C3-19, the recorded three-file backfill (d) | — |
 | 67a | `67a_M4c.9a__first-pulumi-up-from-the-repository.md` | M4c | ticket | run-time insert (the orchestrator's findings at HUMAN-H18's first live `pulumi preview` and `up`, under GATE DECISIONS 2026-12-24T04:17:36Z): H18's first `pulumi up` works from the repository as committed: the accounts of `es-vm@` and `es-ci@` take the ids `es-vm-sa` and `es-ci-sa` (Q-108, spec v1.7) in `iam.py`, `images.yml`'s federated push, RB-5 and the tests, matching the live stack, and no other name changes; the Pulumi toolchain runs from the `make sync` venv; the first-run steps (cloudbilling, the import with `--provider`, the backend and the empty passphrase) in RB-1 step 1 and the H18 readout's addendum; a test of GCP's 6–30 character id rule (d) | live read: one read-only `pulumi preview --stack prod` plans no create, replace or delete of a service account · forks from M4c.9's branch, `build/m4c.9-launch-readiness-code-on-fixtures` |
 | 67b | `67b_M4c.9b__release-push-finds-its-digest.md` | M4c | ticket | run-time insert (`images` run 51530027098 on `main` @ 5893fd5 failed in "Push by digest and write release.json (main only)", at HUMAN-H18, under GATE DECISIONS 2026-12-24T04:17:36Z): the release push finds its digest: `ops/ci/release.py` inspects the tag it pushed (`<registry>/<name>:main`, `RepoDigests` filtered to the pushed repository) and requires `docker push`'s own digest line to equal it, where it inspected the untagged name (Docker's `:latest`); the pinned argv test converted, the fake taught tag resolution, a mutation-checked test of the untagged inspect; an audit of every docker and registry reference on the release and deploy path; no change to what is pushed or where (d) | live read: the first `images` run on `main` after landing writes `release.json` with both digests (D-M4c.9b-1 if not observable at close) · forks from M4c.9a's branch, `build/m4c.9a-first-pulumi-up-from-the-repository` |
+| 67c | `67c_M4c.9c__the-deployer-can-reach-the-vm.md` | M4c | ticket | run-time insert (`deploy.yml` run 51837972478 on `main` @ f6e165b failed at step 2, `gcloud compute ssh` as `es-deployer@`: "Required 'compute.projects.get' permission", at HUMAN-H18 item 3, under GATE DECISIONS 2026-12-24T04:17:36Z): the deployer can reach the VM: `ops/ci/deploy.py` imports a run-scoped OS Login key with a 150-minute TTL (`gcloud compute os-login ssh-keys add --account`), logs in with plain `ssh` through a `start-iap-tunnel` ProxyCommand and removes the key at the end, where it called `gcloud compute ssh` (which reads the project, then crashes on the federated credential's unset account); no IAM, spec or live change; an audit of every cloud call on the deploy and rollback paths against `es-deployer@`'s grants; a permission-model test over the program under mocks that fails on the old call (d) | live read: the first `deploy.yml` of action deploy on `main` after landing gets past step 2 (D-M4c.9c-1 if not observable at close) · forks from M4c.9b's branch, `build/m4c.9b-release-push-finds-its-digest` |
 | 68 | `68_HUMAN-H11__secret-versions.md` | M4c | human | §11.8 H11: secret versions (product Anthropic key with its $22 workspace limit, a second key of H3's Voyage project for production, apart from the evaluation key (Q-100, Q-102), GitHub OAuth apps, `es-app-keys`, `es-db`) | operator act · blocks HUMAN-H18 |
 | 69 | `69_HUMAN-H12__alert-address-and-monitoring-app.md` | M4c | human | §11.8 H12: the alert role address and the Cloud Monitoring app | operator act · blocks HUMAN-H18 |
 | 70 | `70_HUMAN-H15__dns-records-and-ca-agreement.md` | M4c | human | §11.8 H15: find the zone's host, add Part 09 §9.3's three records, note them in Episteme's DNS plan, accept the CA subscriber agreement | operator act · blocks HUMAN-H18's first proxy start; GATE-G3 |
@@ -2155,3 +2156,67 @@ Each is also recorded in the named contract, which stops and asks rather than gu
     - no `gcloud` call of any kind against the project; read-only `gh run view` of the failed run only;
   - **nits:** AC-5 calls `digest_of` directly (`push()` refuses `localhost`); the cleanup policy's `keep-tagged`
     covers `applied-` only; the ADR amends ADR-077 decision 9 by addition, and a quoted error has its host elided.
+- 2026-12-25 · Round 1 · insert `67c_M4c.9c__the-deployer-can-reach-the-vm.md` (M4c.9c, Sequence 67c of 86) after
+  M4c.9b and before HUMAN-H11. The trigger: `deploy.yml` run 51837972478 on `main` @ f6e165b (PR #82's merge), action
+  `deploy`, started 2026-12-25T19:40:45Z by the orchestrator under the operator's delegation (ledger GATE DECISIONS
+  2026-12-24T04:17:36Z, "just do this all for me"), failed at step 2. `gcloud compute ssh es-vm --tunnel-through-iap`
+  as `es-deployer@` reads the project, and gcloud answered "Required 'compute.projects.get' permission for
+  'projects/…'". Step 1 had read the release. Authored by `decompose-spec mode=extend` scoped to this insert (Phase 3
+  contract, Phase 4 fresh-context review).
+
+  The choice is option (b), with (a) refused, both weighed in the contract's § Notes and owed to ADR-084:
+  - **(b):** `ops/ci/deploy.py` imports a run-scoped OS Login key with a 150-minute TTL (`gcloud compute os-login
+    ssh-keys add --account`), logs in with plain `ssh` through a `start-iap-tunnel` ProxyCommand, and removes the key
+    in `finally`. No IAM, metadata, spec or live change.
+  - **(a) refused:** `compute.projects.get` at project scope. Read against Cloud SDK 594.0.1's source, it stops one
+    call later. The federated `external_account` credential makes gcloud treat the account as a third-party user, and
+    with `core/account` unset it crashes on `quote(None)`. Setting the account leads to an OS Login certificate path
+    never used here.
+
+  The contract also audits every cloud call on the deploy and rollback paths against `es-deployer@`'s grants. It adds
+  a permission-model test over the program under mocks that fails on the old call, and stateful fakes in the unit and
+  Compose tests.
+
+  Forks from M4c.9b's branch, `build/m4c.9b-release-push-finds-its-digest` (the chain tip). Branch
+  `build/m4c.9c-the-deployer-can-reach-the-vm`. HUMAN-H18 now depends on M4c.9c (its marker and § Human
+  prerequisites). Owns no requirement id; it cites REQ-D1-19 and REQ-D1-17. No spec amendment: Part 09's
+  `es-deployer@` row and §9.9 step 3 hold verbatim. Size: 550 changed lines, working set ≈ 48k of 90k; not split. The
+  live read is D-M4c.9c-1 unless observable at close. No row moved and no file renamed. `nextTicket` → M4c.9c, then
+  HUMAN-H18. `lastCompleted`, `chainTip` and `returnPass` are unchanged. Dispatch: headless, Opus 5.5, 1M, effort
+  high.
+
+  Phase-4 review (fresh-context subagent, which re-read the SDK source): 2 blockers, 10 should-fix and 11 nits, all
+  applied.
+  - **blockers:**
+    - the contract's own text carried a service-account email the public lint refuses; it now writes `<project>` and
+      warns the worker;
+    - the Load anchors (this line, the OPEN FINDINGS row) did not exist yet; they land in this same commit;
+  - **should-fix:**
+    - the permission model's scope rule: a binding covers its resource and descendants, never a parent;
+    - conditions modelled per resource and symbolic resource names;
+    - the `ssh` row carries the tunnel's and the guest's needs, and no-IAM rows are explicit;
+    - four facts corrected:
+      - `iap.tunnelResourceAccessor` has no `compute.instances.get`;
+      - GA `start-iap-tunnel` with `--zone` reads nothing before connecting;
+      - `gcloud compute ssh` under this credential signs a certificate and imports no key;
+      - setting the account does not change the branch;
+    - the import's acceptance with `projectId` listed as live-unverified, with a triage line, and a row for the
+      removal;
+    - the key's life inside `Deployer.deploy`, behind a keyword seam;
+    - a pinned import log line;
+    - AC-8's sudo-rule precondition (H18 item 2) and triage;
+    - stateful fakes plus four more mutations: `--ttl 0`, `--key-file` on the private key, the removal moved before
+      step 3, and a hard-coded login;
+    - the `UserKnownHostsFile` mutation's real reason;
+    - the guest's metadata `nft` rule listed;
+  - **nits:**
+    - TTL wording, and removal as best effort;
+    - the options `-n`, `-F none`, `ConnectTimeout` and `LogLevel`;
+    - eliding the login name from the home-directory line;
+    - step 2's non-JSON answer failing the step, not raising;
+    - the private-key wording;
+    - exact `Fake.fail` prefixes;
+    - pinned role subsets as a dated assumption;
+    - the POSIX-account choice rules;
+    - the env-block wording and `ssh-keygen -C es-deploy`;
+    - the version line moved before step 1.
