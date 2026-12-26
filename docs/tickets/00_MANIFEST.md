@@ -78,7 +78,7 @@ operator's words (DEFERRALS rule 5). Not scheduled: H1, H9, H10 and H16 (§11.8 
 | HUMAN-H11 | secret versions (product Anthropic key with its $22 workspace limit, a second key of H3's Voyage project for production, apart from the evaluation key (Q-100, Q-102), GitHub OAuth apps, `es-app-keys`, `es-db`) | the operator | trigger: during M4c, after HUMAN-H8 and before HUMAN-H18 (§11.1 M4c entry: "H11, H12 and H15 before H18") | HUMAN-H18 |
 | HUMAN-H12 | the alert role address and the Cloud Monitoring app | the operator | trigger: during M4c, after HUMAN-H8 and before HUMAN-H18 (§11.1 M4c entry) | HUMAN-H18 |
 | HUMAN-H15 | find the zone's host, add Part 09 §9.3's three records, note them in Episteme's DNS plan, accept the CA subscriber agreement | the operator | trigger: before HUMAN-H18's first proxy start (§11.8: "before H18"; Part 09 §9.3: "before the first proxy start, because issuance needs them"); the A record may be added within H18, after `pulumi up` (Q-98) | HUMAN-H18's first proxy start; GATE-G3 |
-| HUMAN-H18 | first deploy: `pulumi up` with M4c.1's program, host files installed (RB-10), the operator's first start of `deploy.yml`, the probe on the staging then the production certificate; after M4c.9 | the operator | trigger: after M4c.9, M4c.9a, M4c.9b and M4c.9c land (M4c.9a and M4c.9b: run-time inserts, 2026-12-24; M4c.9c: 2026-12-25) and HUMAN-H11, H12 and H15 are ticked (§11.8: "after M4c.9"); the chain is on `main` first (§11.1 landing barriers) | M4c.10; GATE-G3 |
+| HUMAN-H18 | first deploy: `pulumi up` with M4c.1's program, host files installed (RB-10), the operator's first start of `deploy.yml`, the probe on the staging then the production certificate; after M4c.9 | the operator | trigger: after M4c.9, M4c.9a, M4c.9b, M4c.9c and M4c.9d land (M4c.9a and M4c.9b: run-time inserts, 2026-12-24; M4c.9c: 2026-12-25; M4c.9d: 2026-12-26, before item 4's next probe) and HUMAN-H11, H12 and H15 are ticked (§11.8: "after M4c.9"); the chain is on `main` first (§11.1 landing barriers) | M4c.10; GATE-G3 |
 | HUMAN-H19 | production opt-out date written to `voyage_training_opt_out_at` of the production database, then `es-admin backfill seed`, about 20.5 h unattended; after M4c.10 | the operator | trigger: after M4c.10 lands (§11.8: "after M4c.10") | M4c.7; GATE-G3 |
 | HUMAN-H17 | GitHub secret-scanning enrolment; the feature stays behind its flag until then; after launch, optional | the operator | trigger: after GATE-G3 and opening; optional | nothing (§11.8: "after launch, optional") |
 
@@ -177,6 +177,7 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 67a | `67a_M4c.9a__first-pulumi-up-from-the-repository.md` | M4c | ticket | run-time insert (the orchestrator's findings at HUMAN-H18's first live `pulumi preview` and `up`, under GATE DECISIONS 2026-12-24T04:17:36Z): H18's first `pulumi up` works from the repository as committed: the accounts of `es-vm@` and `es-ci@` take the ids `es-vm-sa` and `es-ci-sa` (Q-108, spec v1.7) in `iam.py`, `images.yml`'s federated push, RB-5 and the tests, matching the live stack, and no other name changes; the Pulumi toolchain runs from the `make sync` venv; the first-run steps (cloudbilling, the import with `--provider`, the backend and the empty passphrase) in RB-1 step 1 and the H18 readout's addendum; a test of GCP's 6–30 character id rule (d) | live read: one read-only `pulumi preview --stack prod` plans no create, replace or delete of a service account · forks from M4c.9's branch, `build/m4c.9-launch-readiness-code-on-fixtures` |
 | 67b | `67b_M4c.9b__release-push-finds-its-digest.md` | M4c | ticket | run-time insert (`images` run 51530027098 on `main` @ 5893fd5 failed in "Push by digest and write release.json (main only)", at HUMAN-H18, under GATE DECISIONS 2026-12-24T04:17:36Z): the release push finds its digest: `ops/ci/release.py` inspects the tag it pushed (`<registry>/<name>:main`, `RepoDigests` filtered to the pushed repository) and requires `docker push`'s own digest line to equal it, where it inspected the untagged name (Docker's `:latest`); the pinned argv test converted, the fake taught tag resolution, a mutation-checked test of the untagged inspect; an audit of every docker and registry reference on the release and deploy path; no change to what is pushed or where (d) | live read: the first `images` run on `main` after landing writes `release.json` with both digests (D-M4c.9b-1 if not observable at close) · forks from M4c.9a's branch, `build/m4c.9a-first-pulumi-up-from-the-repository` |
 | 67c | `67c_M4c.9c__the-deployer-can-reach-the-vm.md` | M4c | ticket | run-time insert (`deploy.yml` run 51837972478 on `main` @ f6e165b failed at step 2, `gcloud compute ssh` as `es-deployer@`: "Required 'compute.projects.get' permission", at HUMAN-H18 item 3, under GATE DECISIONS 2026-12-24T04:17:36Z): the deployer can reach the VM: `ops/ci/deploy.py` imports a run-scoped OS Login key with a 150-minute TTL (`gcloud compute os-login ssh-keys add --account`), logs in with plain `ssh` through a `start-iap-tunnel` ProxyCommand and removes the key at the end, where it called `gcloud compute ssh` (which reads the project, then crashes on the federated credential's unset account); no IAM, spec or live change; an audit of every cloud call on the deploy and rollback paths against `es-deployer@`'s grants; a permission-model test over the program under mocks that fails on the old call (d) | live read: the first `deploy.yml` of action deploy on `main` after landing gets past step 2 (D-M4c.9c-1 if not observable at close) · forks from M4c.9b's branch, `build/m4c.9b-release-push-finds-its-digest` |
+| 67d | `67d_M4c.9d__the-probe-reads-the-whole-issuer.md` | M4c | ticket | run-time insert (`sudo es-probe` on `es-vm` at HUMAN-H18 item 4, 2026-12-26T17:10Z, after `deploy.yml` run 51980005350 applied the first release: check 2 failed a correct staging certificate, `issuer "Let's Encrypt", not "(STAGING) Let's Encrypt"`, under GATE DECISIONS 2026-12-24T04:17:36Z): the probe tells staging from production by the certificate's whole issuer: `parse_x509` reads every issuer attribute; a `(STAGING)` marker in any attribute means staging, production needs organisation `Let's Encrypt` and no marker anywhere, its root proved by the verified handshake; the expectation stays driven by `ES_ACME_DIR`, read as Compose reads `/etc/es/host.env`; check 2's detail names the issuer's organisation and common name; the pinned tests converted, recorded `openssl` output for the current staging, an older staging and a production chain, a mutation check that fails if a staging certificate passes the production expectation; an audit of every place that tells staging from production; no spec erratum (Part 09 names no issuer string) (d) | live read: after landing, a `deploy.yml` deploy, RB-10 step 2 and `sudo es-probe` pass check 2 on the staging certificate (D-M4c.9d-1 if not observable at close) · forks from M4c.9c's branch, `build/m4c.9c-the-deployer-can-reach-the-vm` |
 | 68 | `68_HUMAN-H11__secret-versions.md` | M4c | human | §11.8 H11: secret versions (product Anthropic key with its $22 workspace limit, a second key of H3's Voyage project for production, apart from the evaluation key (Q-100, Q-102), GitHub OAuth apps, `es-app-keys`, `es-db`) | operator act · blocks HUMAN-H18 |
 | 69 | `69_HUMAN-H12__alert-address-and-monitoring-app.md` | M4c | human | §11.8 H12: the alert role address and the Cloud Monitoring app | operator act · blocks HUMAN-H18 |
 | 70 | `70_HUMAN-H15__dns-records-and-ca-agreement.md` | M4c | human | §11.8 H15: find the zone's host, add Part 09 §9.3's three records, note them in Episteme's DNS plan, accept the CA subscriber agreement | operator act · blocks HUMAN-H18's first proxy start; GATE-G3 |
@@ -2220,3 +2221,70 @@ Each is also recorded in the named contract, which stops and asks rather than gu
     - the POSIX-account choice rules;
     - the env-block wording and `ssh-keygen -C es-deploy`;
     - the version line moved before step 1.
+- 2026-12-26 · Round 1 · insert `67d_M4c.9d__the-probe-reads-the-whole-issuer.md` (M4c.9d, Sequence 67d of 86) after
+  M4c.9c and before HUMAN-H11. The trigger: at HUMAN-H18 item 4 (2026-12-26T17:10Z), after `deploy.yml` run
+  51980005350 on `main` @ 597ee3b applied the first release, `sudo es-probe` on `es-vm` printed checks 1 and 3–9 `pass`
+  and check 2 `tls` fail: `issuer "Let's Encrypt", not "(STAGING) Let's Encrypt"`. The proxy runs with the staging
+  `ES_ACME_DIR`, Caddy obtained the certificate from `acme-staging-v02.api.letsencrypt.org-directory`, and the served
+  issuer is `C=US, O=Let's Encrypt, CN=(STAGING) Artificial Amaranth YE1`. Let's Encrypt's current staging hierarchy
+  puts the marker in the common name; `probe.py` compares the organisation alone (`ISSUER`, `check_2`, `parse_x509`).
+  H18 is performed by the orchestrator under the operator's delegation (ledger GATE DECISIONS 2026-12-24T04:17:36Z).
+  Authored by `decompose-spec mode=extend` scoped to this insert (Phase 3 contract, Phase 4 fresh-context review).
+
+  The decision the contract owns: the issuer read whole. `parse_x509` keeps every issuer attribute; a `(STAGING)`
+  marker in any attribute means staging, with organisation `Let's Encrypt` once a leading marker is removed;
+  production needs organisation `Let's Encrypt` and no marker anywhere, its root proved by the verified handshake (no
+  served-chain parsing). The expectation stays driven by `ES_ACME_DIR`, read as Compose reads `/etc/es/host.env`.
+  Check 2's detail names the issuer's organisation and common name, on a pass as on a fail. Swapping the organisation
+  string alone was refused: it would make both expectations accept the same issuer.
+
+  The contract also asks for: the pinned tests converted in their own commit (green on the old rule), recorded
+  `openssl` output for the current staging, an older staging and a production chain, the rule by table, six mutation
+  checks (among them the old organisation-only rule, which lets a staging certificate pass the production
+  expectation), an audit of every place that tells staging from production, and ADR-085, amending ADR-077 decision 13
+  by addition. The planner's audit pre-read lists one gap outside the probe: `es_host.ops_check`'s certificate reading
+  takes the soonest end over every issuer directory of the store, so after the production switch the stale staging
+  certificate would raise `cert-days-left` about ten days before it expires; routed by the worker (OPEN FINDINGS,
+  owner M4c.10 or a later insert), not changed here.
+
+  Forks from M4c.9c's branch, `build/m4c.9c-the-deployer-can-reach-the-vm` (the chain tip). Branch
+  `build/m4c.9d-the-probe-reads-the-whole-issuer`. HUMAN-H18 now depends on M4c.9d (its marker and § Human
+  prerequisites). Owns no requirement id; it cites REQ-D1-16 and REQ-F1-04. No spec amendment: Part 09 §9.3 and §9.9
+  name no issuer organisation or common name string. Size: 350 changed lines, working set ≈ 35k of 90k; not split.
+  The live read (a `deploy.yml` deploy at the merge or later, RB-10 step 2, then `sudo es-probe` passing check 2 on
+  the staging certificate; es-deploy's step 8 only compares host files) is D-M4c.9d-1 unless observable at close. No
+  row moved and no file renamed. `nextTicket` → M4c.9d, then HUMAN-H18. `lastCompleted`, `chainTip` and `returnPass`
+  are unchanged. Dispatch: headless, Opus 5.5, 1M, effort high.
+
+  Phase-4 review (fresh-context subagent, which re-read Let's Encrypt's pages and ran the public lint): 2 blockers,
+  9 should-fix and 9 nits, all applied.
+  - **blockers:**
+    - the conversion commit could not be green if it also moved the good reading to the current staging chain; it now
+      changes only `CertInfo`'s shape on the old rule, and the next commit brings the rule and the new fixture;
+    - the Load anchors (this line, the OPEN FINDINGS row, the PHASE LOG entry) did not exist yet; they land in this
+      same commit;
+  - **should-fix:**
+    - a mutation check named the wrong failing test (the marker read from the common name only); it now names the
+      `organizationalUnitName` row and a staging row with an unmarked common name;
+    - a permanent lower-case marker row, and the organisation's leading marker matched case-insensitively;
+    - five `ES_ACME_DIR` cases, the empty value among them;
+    - `/etc/es/host.env` read as Compose's `--env-file` reads it (duplicates, both quotes, a trailing comment), or
+      the point listed;
+    - the test certificates' SAN is the test host, never the live name, and no live PEM is pasted;
+    - a test that an indented attribute outside the issuer block is not read as the issuer's, and the block's end;
+    - separate inputs for the two `ValueError`s;
+    - the spec stop-and-ask narrowed to an issuer attribute string or `(STAGING)`, since "Let's Encrypt" as the CA's
+      name is in §9.3 and §9.9;
+    - the audit grep gains `let's encrypt`, and the pre-read gains `adapt-acme.json`, `es-stack` and the runbook
+      README;
+  - **nits:**
+    - the privacy rule cited from § Operating rules, not K13;
+    - "pure function" corrected (it reads a file);
+    - AC-7's `ES_ACME_DIR` states and its JSON-escaped detail;
+    - the served-chain check left out for scope only (the VM's `debian-13` has Python 3.13), and the production
+      default chain's cross-signs recorded;
+    - the OpenSSL fixtures preferably on `debian:trixie-slim`;
+    - multi-valued RDNs kept as one attribute;
+    - D-M4c.9d-1's form (`withholds:`, the proxy now);
+    - "an ACME endpoint" in the gate words;
+    - the working set re-estimated (≈ 35k).
