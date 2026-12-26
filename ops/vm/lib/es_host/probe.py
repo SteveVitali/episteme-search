@@ -8,8 +8,9 @@ the exit is 0 only when every check run passed.
 | # | Check | Pass |
 |---|---|---|
 | 1 | DNS | A is the static address only; no AAAA; CAA exactly §9.3's two records |
-| 2 | TLS | Let's Encrypt's chain (the staging CA's while ``ES_ACME_DIR`` names it), SAN exactly the host, 10 days
-        left or more, TLS 1.2 or later, HSTS present |
+| 2 | TLS | Let's Encrypt's chain: the staging CA's (a ``(STAGING)`` issuer name) while ``ES_ACME_DIR`` names it, is
+        empty or unset, else the production CA's, verified against the system's trust store; SAN exactly the host,
+        10 days left or more, TLS 1.2 or later, HSTS present |
 | 3 | Port 80 | connection refused, zero bytes |
 | 4 | Wrong SNI; wrong Host | handshake failure; 421 |
 | 5 | ``/healthz`` | 200, the applied release's digest, the gate open |
@@ -31,6 +32,7 @@ import contextlib
 import http.client
 import ipaddress
 import json
+import re
 import socket
 import ssl
 import subprocess
@@ -41,12 +43,15 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Protocol
 
-__all__ = ["CHECKS", "CertInfo", "Probe", "Reply", "StreamReading", "SystemNet", "main"]
+__all__ = ["CHECKS", "CertInfo", "Probe", "Reply", "StreamReading", "SystemNet", "acme_staging", "issuer_ca", "main",
+           "read_env_file"]  # fmt: skip
 
 CHECKS = {1: "dns", 2: "tls", 3: "port-80", 4: "sni-and-host", 5: "healthz", 6: "probe-stream", 7: "forwarding",
           8: "limits", 9: "mcp"}  # fmt: skip
 STAGING = "https://acme-staging-v02.api.letsencrypt.org/directory"
-ISSUER = {False: "Let's Encrypt", True: "(STAGING) Let's Encrypt"}  # the issuer's organisation, by CA
+LETS_ENCRYPT = "Let's Encrypt"  # the organisation of every issuing CA, staging and production (ADR-085)
+MARKER = "(staging)"  # in some name of every staging CA, matched case-insensitively (ADR-085)
+CA_NAMES = {"staging": "the staging CA's", "production": "the production CA's", None: "another CA's"}
 CAA = {'0 issue "letsencrypt.org"', '0 issuewild ";"'}  # §9.3
 MIN_LEFT = timedelta(days=10)
 STREAM_PATH = "/internal/probe/stream"  # es.ops.probe_stream.PROBE_PATH (a unit test holds them equal)
@@ -78,9 +83,17 @@ class Reply:
 
 @dataclass(frozen=True)
 class CertInfo:
-    issuer_org: str
+    issuer: tuple[tuple[str, str], ...]  # the issuer's attributes as openssl prints them, in order: (name, value)
     san: tuple[str, ...]
     not_after: datetime
+
+    @property
+    def organization(self) -> str:  # the first organizationName, empty when absent
+        return next((value for name, value in self.issuer if name == "organizationName"), "")
+
+    @property
+    def common_name(self) -> str:  # the first commonName, empty when absent
+        return next((value for name, value in self.issuer if name == "commonName"), "")
 
 
 @dataclass(frozen=True)
@@ -112,6 +125,7 @@ class Probe:
     staging: bool = True  # ES_ACME_DIR names the staging CA
     local: bool = False  # off the VM: the caller has no global address (check 7)
     results: list[dict[str, Any]] = field(default_factory=list)
+    passed: dict[int, str] = field(default_factory=dict, init=False, repr=False)  # a check's own passing detail
 
     def run(self, checks: Sequence[int] = tuple(CHECKS), emit: Callable[[str], None] = print) -> bool:
         ok = True
@@ -120,7 +134,8 @@ class Probe:
                 failure = getattr(self, f"check_{number}")()
             except (OSError, ssl.SSLError, http.client.HTTPException, ValueError, subprocess.SubprocessError) as exc:
                 failure = f"{type(exc).__name__}: {exc}"[:300]
-            result = {"check": number, "name": CHECKS[number], "pass": failure is None, "detail": failure or "ok"}
+            detail = failure or self.passed.get(number, "ok")
+            result = {"check": number, "name": CHECKS[number], "pass": failure is None, "detail": detail}
             self.results.append(result)
             emit(json.dumps(result, sort_keys=True))
             ok = ok and failure is None
@@ -144,8 +159,10 @@ class Probe:
         if version not in ("TLSv1.2", "TLSv1.3"):
             return f"TLS version {version}"
         cert = self.net.x509(der)
-        if cert.issuer_org != ISSUER[self.staging]:
-            return f"issuer {cert.issuer_org!r}, not {ISSUER[self.staging]!r}"
+        expected, found = ("staging" if self.staging else "production"), issuer_ca(cert)
+        issuer = f"issuer O={json.dumps(cert.organization)}, CN={json.dumps(cert.common_name)}"
+        if found != expected:
+            return f"{issuer} is {CA_NAMES[found]}, not the {expected} CA's"
         if cert.san != (self.host,):
             return f"SAN {list(cert.san)}, not exactly {self.host}"
         left = cert.not_after - self.net.now()
@@ -153,6 +170,7 @@ class Probe:
             return f"{left.days} days left, under {MIN_LEFT.days}"
         if "strict-transport-security" not in self._get("/healthz").headers:
             return "no Strict-Transport-Security header"
+        self.passed[2] = f"ok: {issuer} ({found})"
         return None
 
     def check_3(self) -> str | None:
@@ -359,31 +377,101 @@ class SystemNet:
 
 
 def parse_x509(text: str) -> CertInfo:
-    """``openssl x509 -noout -issuer -enddate -ext subjectAltName -nameopt multiline``'s output."""
-    org, not_after = "", None
+    """``openssl x509 -noout -issuer -enddate -ext subjectAltName -nameopt multiline``'s output.
+
+    Each unindented line is a header; the issuer is the indented ``name = value`` lines under ``issuer=``, up to the
+    next header or the end. A multi-valued RDN is one line joined by `` + ``, kept whole under its first name.
+    """
+    issuer: list[tuple[str, str]] = []
+    not_after, header, has_issuer = None, "", False
     san: tuple[str, ...] = ()
     lines = text.splitlines()
     for i, line in enumerate(lines):
         stripped = line.strip()
-        if stripped.startswith("organizationName") and not org:
-            org = stripped.split("=", 1)[1].strip()
-        elif stripped.startswith("notAfter="):
-            stamp = stripped.removeprefix("notAfter=")
-            not_after = datetime.strptime(stamp, "%b %d %H:%M:%S %Y %Z").replace(tzinfo=UTC)
-        elif stripped.startswith("X509v3 Subject Alternative Name") and i + 1 < len(lines):
-            san = tuple(part.strip().removeprefix("DNS:") for part in lines[i + 1].split(","))
+        if not line[:1].isspace():
+            header = stripped
+            has_issuer = has_issuer or header.startswith("issuer=")
+            if header.startswith("notAfter="):
+                stamp = header.removeprefix("notAfter=")
+                not_after = datetime.strptime(stamp, "%b %d %H:%M:%S %Y %Z").replace(tzinfo=UTC)
+            elif header.startswith("X509v3 Subject Alternative Name") and i + 1 < len(lines):
+                san = tuple(part.strip().removeprefix("DNS:") for part in lines[i + 1].split(","))
+        elif header == "issuer=" and "=" in stripped:
+            name, _, value = stripped.partition("=")
+            issuer.append((name.strip(), value.strip()))
+    if not has_issuer:
+        raise ValueError("openssl printed no issuer")
+    if not issuer:  # an empty block, or the one-line form (no -nameopt multiline)
+        raise ValueError("openssl printed an issuer with no attribute")
     if not_after is None:
         raise ValueError("openssl printed no notAfter")
-    return CertInfo(org, san, not_after)
+    return CertInfo(tuple(issuer), san, not_after)
 
 
-def _env_value(path: Path, name: str) -> str | None:
+def issuer_ca(cert: CertInfo) -> str | None:
+    """Which Let's Encrypt CA issued ``cert``, by its issuer's names: ``"staging"``, ``"production"`` or None.
+
+    Staging: ``(STAGING)`` in any attribute, and the organisation, less a leading marker and its space, is Let's
+    Encrypt (``O=Let's Encrypt, CN=(STAGING) …`` now; ``O=(STAGING) Let's Encrypt`` in the older hierarchy).
+    Production: the organisation is Let's Encrypt and no attribute carries the marker. Anything else is None.
+    """
+    organization = cert.organization
+    if not any(MARKER in value.lower() for _, value in cert.issuer):
+        return "production" if organization == LETS_ENCRYPT else None
+    if organization[: len(MARKER)].lower() == MARKER:
+        organization = organization[len(MARKER) :].removeprefix(" ")
+    return "staging" if organization == LETS_ENCRYPT else None
+
+
+def _env_value(path: Path, name: str) -> str | None:  # es-deploy's own release.env: one line per key, no quotes
     with contextlib.suppress(FileNotFoundError):
         for line in path.read_text(encoding="utf-8").splitlines():
             key, _, value = line.partition("=")
             if key.strip() == name:
                 return value.strip().strip('"')
     return None
+
+
+_ENV_LINE = re.compile(r"(?:export\s+)?([A-Za-z_][A-Za-z0-9_.]*)\s*[=:]\s*(.*)")
+_ESCAPES = {"n": "\n", "r": "\r", "t": "\t", "\\": "\\", '"': '"'}
+
+
+def _env_line_value(raw: str) -> str:
+    """One value as Compose reads it: a quoted one up to its closing quote (``\\`` escapes the quote; in double quotes
+    also ``\\n``, ``\\r``, ``\\t`` and ``\\\\``), an unquoted one up to an inline comment (`` #``), spaces stripped."""
+    quote = raw[:1]
+    if quote not in ("'", '"'):
+        return raw.split(" #", 1)[0].strip()
+    out, i = [], 1
+    while i < len(raw) and raw[i] != quote:
+        char = raw[i]
+        if char == "\\" and i + 1 < len(raw) and (raw[i + 1] == quote or quote == '"'):
+            i += 1
+            char = _ESCAPES.get(raw[i], "\\" + raw[i]) if quote == '"' else quote
+        out.append(char)
+        i += 1
+    return "".join(out)
+
+
+def read_env_file(path: Path) -> dict[str, str]:
+    """``path``'s variables as ``docker compose --env-file`` reads them (Docker's ".env file syntax"; ADR-085): ``#``
+    lines and blank lines skipped, ``=`` or ``:`` between key and value, an optional ``export``, single quotes literal,
+    double quotes with escapes, an unquoted value ending at `` #`` (a space, not a tab), a leading byte-order mark
+    skipped, and the last line of a key winning. Not followed, as ``/etc/es/host.env`` holds none of them: interpolation
+    (``$``), multi-line values, and the refusal of an unterminated quote. A missing file is empty."""
+    found: dict[str, str] = {}
+    with contextlib.suppress(FileNotFoundError):
+        for line in path.read_text(encoding="utf-8-sig").splitlines():
+            match = _ENV_LINE.fullmatch(line.strip())
+            if match:
+                found[match.group(1)] = _env_line_value(match.group(2))
+    return found
+
+
+def acme_staging(path: Path = HOST_ENV) -> bool:
+    """Check 2's expectation: the staging CA while ``ES_ACME_DIR`` is unset, empty or the staging directory, as
+    ``compose.prod.yaml``'s ``${ES_ACME_DIR:-<staging>}`` reads ``path``."""
+    return (read_env_file(path).get("ES_ACME_DIR") or STAGING) == STAGING
 
 
 def main(argv: Sequence[str] | None = None) -> int:  # pragma: no cover - the VM's entry
@@ -408,7 +496,7 @@ def main(argv: Sequence[str] | None = None) -> int:  # pragma: no cover - the VM
     request = urllib.request.Request(meta, headers={"Metadata-Flavor": "Google"})
     with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310 - the metadata server only
         address = response.read().decode().strip()
-    staging = (_env_value(HOST_ENV, "ES_ACME_DIR") or STAGING) == STAGING
+    staging = acme_staging(HOST_ENV)
     api_key = SECRETS / "es-app-keys.probe_api_key"
     probe = Probe(
         SystemNet(BRAND.public_host, address, verify=not staging), BRAND.public_host, address,
