@@ -2,7 +2,7 @@
 # The db image (spec Part 03 §3.1). This FROM line is the one pin of the base digest: every test, workflow or
 # fixture that needs the db base image reads it from here (spec §11.4.2; tests/support/pins.py).
 # Build from the repository root: docker build -f docker/db/Dockerfile .
-FROM pgvector/pgvector:0.8.7-pg18-trixie@sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa
+FROM pgvector/pgvector:1.0.0-pg18-trixie@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
 
 # Part 09 §9.12 `db` row (REQ-D1-29): each build takes the OS packages' updates with PostgreSQL held, so the server
 # moves only by a digest bump (Postgres minor). pgvector is built from source in the base image (no Debian package to
