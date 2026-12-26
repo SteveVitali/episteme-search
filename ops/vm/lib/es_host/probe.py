@@ -78,9 +78,17 @@ class Reply:
 
 @dataclass(frozen=True)
 class CertInfo:
-    issuer_org: str
+    issuer: tuple[tuple[str, str], ...]  # the issuer's attributes as openssl prints them, in order: (name, value)
     san: tuple[str, ...]
     not_after: datetime
+
+    @property
+    def organization(self) -> str:  # the first organizationName, empty when absent
+        return next((value for name, value in self.issuer if name == "organizationName"), "")
+
+    @property
+    def common_name(self) -> str:  # the first commonName, empty when absent
+        return next((value for name, value in self.issuer if name == "commonName"), "")
 
 
 @dataclass(frozen=True)
@@ -144,8 +152,8 @@ class Probe:
         if version not in ("TLSv1.2", "TLSv1.3"):
             return f"TLS version {version}"
         cert = self.net.x509(der)
-        if cert.issuer_org != ISSUER[self.staging]:
-            return f"issuer {cert.issuer_org!r}, not {ISSUER[self.staging]!r}"
+        if cert.organization != ISSUER[self.staging]:
+            return f"issuer {cert.organization!r}, not {ISSUER[self.staging]!r}"
         if cert.san != (self.host,):
             return f"SAN {list(cert.san)}, not exactly {self.host}"
         left = cert.not_after - self.net.now()
@@ -359,22 +367,30 @@ class SystemNet:
 
 
 def parse_x509(text: str) -> CertInfo:
-    """``openssl x509 -noout -issuer -enddate -ext subjectAltName -nameopt multiline``'s output."""
-    org, not_after = "", None
+    """``openssl x509 -noout -issuer -enddate -ext subjectAltName -nameopt multiline``'s output.
+
+    Each unindented line is a header; the issuer is the indented ``name = value`` lines under ``issuer=``, up to the
+    next header or the end. A multi-valued RDN is one line joined by `` + ``, kept whole under its first name.
+    """
+    issuer: list[tuple[str, str]] = []
+    not_after, header = None, ""
     san: tuple[str, ...] = ()
     lines = text.splitlines()
     for i, line in enumerate(lines):
         stripped = line.strip()
-        if stripped.startswith("organizationName") and not org:
-            org = stripped.split("=", 1)[1].strip()
-        elif stripped.startswith("notAfter="):
-            stamp = stripped.removeprefix("notAfter=")
-            not_after = datetime.strptime(stamp, "%b %d %H:%M:%S %Y %Z").replace(tzinfo=UTC)
-        elif stripped.startswith("X509v3 Subject Alternative Name") and i + 1 < len(lines):
-            san = tuple(part.strip().removeprefix("DNS:") for part in lines[i + 1].split(","))
+        if not line[:1].isspace():
+            header = stripped
+            if header.startswith("notAfter="):
+                stamp = header.removeprefix("notAfter=")
+                not_after = datetime.strptime(stamp, "%b %d %H:%M:%S %Y %Z").replace(tzinfo=UTC)
+            elif header.startswith("X509v3 Subject Alternative Name") and i + 1 < len(lines):
+                san = tuple(part.strip().removeprefix("DNS:") for part in lines[i + 1].split(","))
+        elif header == "issuer=" and "=" in stripped:
+            name, _, value = stripped.partition("=")
+            issuer.append((name.strip(), value.strip()))
     if not_after is None:
         raise ValueError("openssl printed no notAfter")
-    return CertInfo(org, san, not_after)
+    return CertInfo(tuple(issuer), san, not_after)
 
 
 def _env_value(path: Path, name: str) -> str | None:

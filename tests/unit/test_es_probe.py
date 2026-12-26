@@ -27,6 +27,16 @@ KEY = b"probe-key"
 API_KEY = b"esk_probe"
 PROBLEM = "application/problem+json"
 TYPES = "https://search.example.test/problems/"
+# Issuers as openssl prints them (name, value). The older staging hierarchy carries the marker in O and CN.
+OLDER_STAGING = (("countryName", "US"), ("organizationName", "(STAGING) Let's Encrypt"),
+                 ("commonName", "(STAGING) Ersatz Edamame E1"))  # fmt: skip
+PRODUCTION = (("countryName", "US"), ("organizationName", "Let's Encrypt"), ("commonName", "YE1"))
+
+
+def _cert(
+    issuer: tuple[tuple[str, str], ...] = OLDER_STAGING, san: tuple[str, ...] = (HOST,), left: timedelta = timedelta(60)
+) -> CertInfo:
+    return CertInfo(issuer, san, NOW + left)
 
 
 @dataclass
@@ -37,7 +47,7 @@ class FakeNet:
     aaaa: list[str] = field(default_factory=list)
     caa: list[str] = field(default_factory=lambda: ['0 issue "letsencrypt.org"', '0 issuewild ";"'])
     version: str = "TLSv1.3"
-    cert: CertInfo = field(default_factory=lambda: CertInfo("(STAGING) Let's Encrypt", (HOST,), NOW + timedelta(60)))
+    cert: CertInfo = field(default_factory=_cert)
     wrong_sni_handshakes: bool = False
     verified: list[bool] = field(default_factory=list)
     port80: str = "refused"
@@ -135,9 +145,9 @@ SEEDS: dict[int, list[tuple[str, dict[str, Any]]]] = {
         ("a missing CAA", {"caa": ['0 issue "letsencrypt.org"']}),
         ("another CA", {"caa": ['0 issue "pki.goog"', '0 issuewild ";"']})],
     2: [("TLS 1.1", {"version": "TLSv1.1"}),
-        ("another issuer", {"cert": CertInfo("Caddy", (HOST,), NOW + timedelta(60))}),
-        ("a second SAN", {"cert": CertInfo("(STAGING) Let's Encrypt", (HOST, "x.test"), NOW + timedelta(60))}),
-        ("9 days left", {"cert": CertInfo("(STAGING) Let's Encrypt", (HOST,), NOW + timedelta(days=9))}),
+        ("another issuer", {"cert": _cert((("organizationName", "Caddy"),))}),
+        ("a second SAN", {"cert": _cert(san=(HOST, "x.test"))}),
+        ("9 days left", {"cert": _cert(left=timedelta(days=9))}),
         ("no HSTS", {"hsts": False})],
     3: [("port 80 open", {"port80": "open:0 bytes"}), ("port 80 silent", {"port80": "timeout"})],
     4: [("a wrong SNI accepted", {"wrong_sni_handshakes": True}), ("a wrong Host served", {"wrong_host_status": 200})],
@@ -195,7 +205,7 @@ def test_check_9_passes_on_the_app_s_401_problem_while_probe_api_key_is_absent()
 def test_check_2_expects_the_staging_chain_while_es_acme_dir_names_it_and_verifies_production() -> None:
     staging = _Net()
     assert _run(staging, (2,), staging=True)[0] and staging.verified == [False]
-    production = _Net(cert=CertInfo("Let's Encrypt", (HOST,), NOW + timedelta(60)))
+    production = _Net(cert=_cert(PRODUCTION))
     assert _run(production, (2,), staging=False)[0] and production.verified == [True]  # the system's trust store
     assert not _run(_Net(), (2,), staging=False)[0]  # the staging chain on the production CA fails
     assert not _run(replace(production), (2,), staging=True)[0]
@@ -226,10 +236,10 @@ X509v3 Subject Alternative Name: \n    DNS:search.example.test
 """
 
 
-def test_parse_x509_reads_the_issuer_s_organisation_the_sans_and_the_end() -> None:
-    assert parse_x509(OPENSSL_OUTPUT) == CertInfo(
-        "(STAGING) Let's Encrypt", (HOST,), datetime(2027, 1, 22, 14, 44, 55, tzinfo=UTC)
-    )
+def test_parse_x509_reads_the_issuer_s_attributes_the_sans_and_the_end() -> None:
+    cert = parse_x509(OPENSSL_OUTPUT)
+    assert cert == CertInfo(OLDER_STAGING, (HOST,), datetime(2027, 1, 22, 14, 44, 55, tzinfo=UTC))
+    assert (cert.organization, cert.common_name) == ("(STAGING) Let's Encrypt", "(STAGING) Ersatz Edamame E1")
     two = OPENSSL_OUTPUT.replace(f"DNS:{HOST}", f"DNS:{HOST}, DNS:other.test")
     assert parse_x509(two).san == (HOST, "other.test")
     with pytest.raises(ValueError, match="notAfter"):
