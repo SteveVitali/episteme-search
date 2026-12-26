@@ -54,7 +54,7 @@ dev = [
     "tiktoken==0.14.0",
     "pytest==9.2.0",
     "pytest-xdist==3.9.0",
-    "hypothesis==6.170.27",
+    "hypothesis==6.177.1",
     "ruff==0.17.6",
     "mypy==2.4.1",
     "trustme==1.2.1",
