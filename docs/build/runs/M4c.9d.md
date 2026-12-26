@@ -9,6 +9,8 @@
 - **Harness:** claude-code/claude-opus-5-5/headless
 - **Skills:** ca89962
 - **Started:** 2026-12-26T17:35:00Z
+- **Closed:** 2026-12-26T18:32:29Z
+- **ci:** `ci: pass #84@5ee9482 (images 51986645880; test 51986645983)`
 
 ## Boundary read before the start
 
@@ -236,4 +238,16 @@ Rebuilt from the contract's deliverables 1–7, AC-1 to AC-7, the out-of-scope l
 
 ## Evidence report
 
-(filled at close)
+1. **PR:** https://github.com/SteveVitali/episteme-search/pull/84 (base `main`; head 5ee9482; the conversion f3669e6).
+2. **Acceptance criteria:** AC-1 to AC-6 and the phase-gate AC `met` at `engineered` (AC-6 also CI); AC-7
+   `met-engineered(D-M4c.9d-1)`, owed at HUMAN-H18 item 4 after the merge (§ Gap table).
+3. **Gap analysis:** the gap walk found no unmet row after the first implementation. The independent review found
+   one should-fix (no test pinned the issuer block's end when another header follows) and three Compose divergences
+   (a tab before `#`, a byte-order mark, the unfollowed points); all closed with a test or listed (E7, § Progress).
+4. **Verification:** unit file 89 passed; ten mutations caught (E6); `make lint` clean; `make pytest` 6279 passed,
+   4 skipped + serial 22; `pytest -n 4 tests/unit` after the fixes 4409 passed, 2 skipped. Not run here:
+   `tests/images/test_deploy_compose.py` (nightly; its `Probe` call is unchanged) and AC-7 (live).
+5. **Deviations:** the recorded outputs were made on `es-app:local` (Debian 13.8, OpenSSL 3.5.9) rather than
+   `debian:trixie-slim`, which was absent and would have needed a pull; size 393 changed lines against 350 (tests
+   263). ADR-085 records the decisions the contract owns.
+6. **CI:** `ci: pass #84@5ee9482 (images 51986645880; test 51986645983)`.
