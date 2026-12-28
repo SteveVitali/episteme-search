@@ -9,13 +9,17 @@
 # a secret and not part of a release (ES_CCNEWS_CONTACT_URL, Part 04 §4.3) is /etc/es/host.env, when it exists.
 # On the drill VM (/etc/es/drill; Part 09 §9.10) the stack runs with ES_MODE=drill and `start` brings up db only:
 # es-drill (es_host.drill; RB-5) runs migrate, es-restore and api itself, and worker and proxy never start.
+# `start` first has the release's images present or pulled as the VM's own account (es-images, es_host.images; ADR-087):
+# with both in the store it reads no token and makes no registry call, so a boot keeps no registry dependency; on an
+# empty store (the drill VM, a VM rebuilt from IaC) it logs in once and pulls them by digest. Its failure stops `start`
+# with its exit status. ES_DOCKER and ES_IMAGES point the tests at fakes; the unit sets neither.
 set -euo pipefail
 
 release=${ES_RELEASE_DIR:-/opt/es/current}
 env_files=(--env-file "$release/release.env")
 [[ -f /etc/es/host.env ]] && env_files+=(--env-file /etc/es/host.env)
 compose() {
-  /usr/bin/docker compose --project-directory "$release" --file "$release/compose.prod.yaml" "${env_files[@]}" "$@"
+  "${ES_DOCKER:-/usr/bin/docker}" compose --project-directory "$release" --file "$release/compose.prod.yaml" "${env_files[@]}" "$@"
 }
 
 roles() { PYTHONPATH=/opt/es/host/lib /usr/bin/python3 -P /opt/es/host/bin/es-db-roles "$@"; }
@@ -24,6 +28,7 @@ if [[ -e ${ES_DRILL_MARKER:-/etc/es/drill} ]]; then drill=1; export ES_MODE=dril
 
 case "${1:-}" in
   start)
+    "${ES_IMAGES:-/opt/es/host/bin/es-images}" "$release"
     compose up --detach --wait db
     roles es_owner
     if [[ $drill -eq 1 ]]; then

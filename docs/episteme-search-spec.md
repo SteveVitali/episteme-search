@@ -2,7 +2,7 @@
 
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.7 · 2026-12-24 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-108;
+- **Status:** canonical · v1.8 · 2026-12-28 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-109;
   every Q row is answered
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
@@ -49,8 +49,14 @@
   `es-ci`, which are shorter than its 6 to 30 characters. §9.1 now says that its identities table names each account
   by its role, and that the accounts of `es-vm@` and `es-ci@` are `es-vm-sa@` and `es-ci-sa@`; §9.9's image push
   names its account. No other name changes, and no grant, claim or requirement is added, withdrawn or changed.
+- **v1.7 → v1.8 delta (2026-12-28), one paragraph:** an amendment, Q-109, recorded under the manifest's
+  `## Spec amendments applied`. §9.13's RB-5 row held a quarterly "one-day CC-NEWS re-ingest" in the cold-path drill,
+  which drill mode cannot run: it starts no worker and builds no vendor client (§9.10, REQ-D1-23). The quarterly
+  cold-path drill now loads the newest `userstate/` copy into an empty, migrated database and counts it, with no
+  re-ingest; drill mode is unchanged, and a real cold path keeps its re-ingest (Part 03 §3.11.3). No requirement id is
+  added, withdrawn or changed.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-108 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-109 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -202,7 +208,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-108, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-109, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |
@@ -7465,7 +7471,7 @@ intake checklists of Part 02 §2.9 and its one reply template.
 | **RB-2 Roll back**: a bad release | start `deploy.yml` with `rollback` and one of the last five applied commits. If a migration damaged data: maintenance, stop the stack, swap `es-data` for a disk from `predeploy-<sha>` (RB-4, with the previous release's images, so that `migrate --migrate-only` leaves the old schema and `es-restore` takes the copy made before the migration), then `rollback`. The gate refuses a record that the old schema cannot hold (Part 03 §3.11): then fix forward | `deploy.applied`; the gate's log |
 | **RB-3 Incident**: A1–A6 or a report | acknowledge; `/healthz` by public name and on the VM over IAP SSH; errors of the last 30 min; classify: edge (DNS, certificate, host firewall, Caddy, flood), VM, database, vendor. Abuse: `es-edge status` (top sources by connections and bytes), `block`, `es-deny-incident`, ban the account; if distributed, `signup pause`, then `shut`; record bytes and cost; write an incident note (time, cause, fix, follow-up) | `/healthz` 200; counters back to normal |
 | **RB-4 Restore on the same VM**: data disk lost or corrupt | stop `es-userstate-dump.timer` and the stack; make a disk from the newest good snapshot, never one older than 11 days (safety records are read for 12; older means the cold path); attach it as `es-data`; delete the old disk within 13 days; start `db`; `migrate --migrate-only`; `es-restore` (Part 03 §3.11.3); start the rest (the gate applies the safety records), and the timer last. If the gate stops on a bad object, delete that object with the operator's own credentials and start again. Repeat what the last hour lost and the operator knows of: lifts and other loosening (Q-90), policy values, legal requests | a known suppression gives 404; a revoked test key gives 401; the watermark has not dropped; the month's Claude and Voyage spend compared with the vendors' reports and `committed` raised to them (Part 06 §6.13) |
-| **RB-5 Restore drill**: monthly | newest snapshot to `es-drill-data`; `es-drill` as §9.10, `ES_MODE=drill`; time the gate; delete VM and disk; record duration and result; delete intake mail past Part 02 §2.12's period. Quarterly also the cold path: newest `userstate/` plus a one-day CC-NEWS re-ingest. A real cold path first moves the budget (Part 10 §10.4) | RB-4's checks; the recorded times against §9.10; the monitor count and a non-default `window_days` after the cold path |
+| **RB-5 Restore drill**: monthly | newest snapshot to `es-drill-data`; `es-drill` as §9.10, `ES_MODE=drill`; time the gate; delete VM and disk; record duration and result; delete intake mail past Part 02 §2.12's period. Quarterly also the cold path: newest `userstate/` loaded into an empty, migrated database and counted; no re-ingest, because drill mode starts no worker and calls no vendor (§9.10; Q-109). A real cold path first moves the budget (Part 10 §10.4) | RB-4's checks; the recorded times against §9.10; the monitor count and a non-default `window_days` after the cold path |
 | **RB-6 Key leak**: a secret exposed | *Anthropic, Voyage:* revoke at the vendor first; new version; `systemctl reload es-secrets`; restart api and worker; disable the old version; read vendor usage. *GitHub:* regenerate, same path. *`es-app-keys`:* by member (§9.8); a session leak is `DELETE FROM console_sessions`. *`es-db`:* `ALTER ROLE … PASSWORD`, new version, restart. *TLS key:* stop `proxy`, remove the host's files under `/var/lib/es/caddy`, start (one issuance), revoke the old certificate. *User key:* console or `es-admin key revoke`; while the bucket is unreachable, `account suspend` at once (it commits without its upload), then `key revoke --mirror-later`. *GCP identity:* disable the account, read the audit logs, rotate what it could read | the old credential fails; the probe passes |
 | **RB-7 Budget**: `llm_month` 100%, a vendor limit, `capper.stopped`, `egress-shut` | *LLM:* 503s are already served; find top accounts; tighten or ban; raising a cap is an operator ruling against K6. *GCP stop:* find the line in billing, remove the cause, start the VM. *Egress:* find the source, block it, `resume --ceiling`. Record each. Never automate a restart | `/healthz` 200; the cause is named in the note |
 | **RB-8 Capacity**: disk ≥ 70%, hot set, CPU | *Disk:* `gcloud compute disks resize`, `resize2fs`. *Hot set:* the ladder of Part 10 §10.2 (confirm, levers, `window_days` in 5-day steps to at most 3.5 GB, ask below 30), irreversible after the next retention run. *CPU:* a move to t2d-standard-2 costs $12.76 more and needs an operator ruling first | the metric under its threshold; tabletop reading 4.1 GB |
@@ -8436,7 +8442,7 @@ model-label banner and, for answer evaluation, the known limitation that the jud
 This part fixes the order of the build, how each step is proved, what only the operator can do, the three gates, and
 what happens after launch when a limit is reached. Base note: 15_E1, amended by 16_F1 (D1, D9 to D12), 17_F2 (F1) and
 18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70, Q-71, Q-76 to Q-83, Q-86
-to Q-88, Q-93 and, after ratification, Q-97 to Q-108. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
+to Q-88, Q-93 and, after ratification, Q-97 to Q-109. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
 
 **Owned here:** the stages, the seams, the repository layout with its import and clock rules, the test layers, fixture
 classes and fakes, the contract-test and canary rules, the CI jobs, migration ownership, the HUMAN rows, GATE-G1 to
@@ -9869,7 +9875,7 @@ Rule text and acceptance: §11.14.
 ## Appendix B — decision register
 
 The operator's rulings are binding; a later one beats an earlier one. Full wording, dates and channels are in
-`docs/research-ledger.md`, except for Q-97 to Q-108: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21, Q-107 on 2026-12-22, Q-108 on 2026-12-24), after
+`docs/research-ledger.md`, except for Q-97 to Q-109: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21, Q-107 on 2026-12-22, Q-108 on 2026-12-24, Q-109 on 2026-12-28), after
 ratification and the decomposition, by answers to multiple-choice questions, and the research ledger was frozen by then, so this register
 holds them, with the chosen option in quotes, and the manifest's `## Spec amendments applied` names their edits. The synthesis rulings resolve conflicts between notes, by the authority order: operator
 rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note
@@ -9989,6 +9995,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-106 | M3.9 pass 2 (D-M3.9-3): neither prompt version meets §6.13's number drops ≤ 1% (version 1 3.41%; version 2 3.85% and 3.08%), and 14 of the 15 drops are digits of a broadcaster's name (such as "FOX 5 Atlanta") that Claude reads on a document's `outlet` attribute, which §6.5's number check does not read. Amend §6.5 so the check reads the outlet name, write a prompt version 3 and re-measure, or keep version 1? | **"Amend: check reads Outlet line (Recommended)"** (2026-12-21T19:50:20Z). The recorder's reading: a digit token of a unit may also occur in the outlet name of a cited document (for a summary, the document), the registry name of the request's `outlet` attribute; §10.10's check 2 reads the same; the gate rules version changes (§6.5 "Versioning"); version 2 ships only if it then meets every launch threshold on the recorded R2 and R3 answers, with no new spend (§6.5, §6.13, §10.10). Requirements change: REQ-C4-08 is amended in place |
 | Q-107 | GATE-G2 (D-M3.4a-1): while Voyage embeddings fail, the sweep gives a `pending` document whose `embed` job ended without a vector a new job, and §3.5.1's 6-hour age restarted at each new job (ADR-048), so in a long outage the document was never published lexical-only. Should the 6 hours run from its first `embed` job instead? | **"Run from the first job (Recommended)"** (2026-12-22T04:15:13Z). The recorder's reading: §3.5.1's 6-hour age runs from the `created_at` of the document's first `embed` job in an unbroken run of replacements; a re-enqueued document whose old job is past 6 hours still gets its new job. The planner's reading, written into §3.5.1: a new job from the sweep or from a recapture continues the run, and only the operator's cancel of a job starts a new one; a refusing budget or an unset opt-out enqueues nothing, so the old job's age runs on as before. Wording only: no requirement is added, withdrawn or changed |
 | Q-108 | HUMAN-H18's first `pulumi preview` (2026-12-24): GCP refuses the account ids `es-vm` and `es-ci`, because an account id has 6 to 30 characters, and M4c.1's mock tests could not see it. Which ids do the accounts of §9.1's `es-vm@` and `es-ci@` take? | **"just do this all for me"** (2026-12-24T04:17:36Z, the operator's delegation of HUMAN-H11, H12, H15 and H18 to the orchestrator). The recorder's reading: the orchestrator chose `es-vm-sa` and `es-ci-sa`, changing only the two account ids, and applied them to the live stack under that delegation; §9.1's table keeps naming the roles `es-vm@` and `es-ci@`, and the VM's name, its network tag, the alert filters and every other `es-vm` name stay as written (§9.1, §9.9). M4c.9a brings the repository into line. The operator may rule otherwise; a change of id replaces the live accounts. Wording only: no requirement is added, withdrawn or changed |
+| Q-109 | M4c.10's first RB-5 drill (D-M4c.6-3): §9.13's RB-5 row holds a quarterly "one-day CC-NEWS re-ingest" in the cold-path drill, but drill mode starts no worker and builds no vendor client (§9.10, REQ-D1-23), so a drill cannot ingest or embed a day. Keep the re-ingest with a new trigger, amend the spec, or waive it by ADR? | **"Drop the re-ingest from the drill (Recommended)"** (2026-12-28T17:53:24Z). The recorder's reading: §9.13's quarterly cold-path drill drops the one-day CC-NEWS re-ingest; the drill loads the newest `userstate/` copy into an empty, migrated database and checks the restored data and the copy's counts only; drill mode stays free of worker and vendor calls (§9.10). A real cold path keeps Part 03 §3.11.3's re-ingest and Part 10 §10.4's budget move. M4c.10a brings RB-5 into line. No requirement id is added, withdrawn or changed |
 
 ### B.2 Contract
 

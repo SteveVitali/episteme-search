@@ -1,0 +1,8 @@
+#!/usr/bin/python3 -P
+"""es-images: the release's images present or pulled as the VM's own account (es_host.images; Part 09 §9.1, §9.9;
+ADR-087). Root: `es-stack start` runs it first; RB-4 and RB-5 run `sudo /opt/es/host/bin/es-images /opt/es/current`
+before a raw `compose` on a VM whose image store may be empty."""
+import sys
+sys.path.insert(0, "/opt/es/host/lib")  # sudo drops PYTHONPATH; the host library is fixed, never the caller's
+from es_host.images import main
+sys.exit(main())

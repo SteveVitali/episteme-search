@@ -1,8 +1,9 @@
 #!/usr/bin/python3 -P
-"""es-gcp-token: the host entry of es_host.gcp_token (Part 09 §9.1). PYTHONPATH=/opt/es/host/lib on the VM."""
+"""es-gcp-token: the host entry of es_host.gcp_token (Part 09 §9.1)."""
 
 import sys
 
+sys.path.insert(0, "/opt/es/host/lib")  # the host library is fixed, never the caller's (sudo drops PYTHONPATH)
 from es_host.gcp_token import main
 
 sys.exit(main())

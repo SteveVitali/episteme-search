@@ -79,7 +79,7 @@ operator's words (DEFERRALS rule 5). Not scheduled: H1, H9, H10 and H16 (§11.8 
 | HUMAN-H12 | the alert role address and the Cloud Monitoring app | the operator | trigger: during M4c, after HUMAN-H8 and before HUMAN-H18 (§11.1 M4c entry) | HUMAN-H18 |
 | HUMAN-H15 | find the zone's host, add Part 09 §9.3's three records, note them in Episteme's DNS plan, accept the CA subscriber agreement | the operator | trigger: before HUMAN-H18's first proxy start (§11.8: "before H18"; Part 09 §9.3: "before the first proxy start, because issuance needs them"); the A record may be added within H18, after `pulumi up` (Q-98) | HUMAN-H18's first proxy start; GATE-G3 |
 | HUMAN-H18 | first deploy: `pulumi up` with M4c.1's program, host files installed (RB-10), the operator's first start of `deploy.yml`, the probe on the staging then the production certificate; after M4c.9 | the operator | trigger: after M4c.9, M4c.9a, M4c.9b, M4c.9c and M4c.9d land (M4c.9a and M4c.9b: run-time inserts, 2026-12-24; M4c.9c: 2026-12-25; M4c.9d: 2026-12-26, before item 4's next probe) and HUMAN-H11, H12 and H15 are ticked (§11.8: "after M4c.9"); the chain is on `main` first (§11.1 landing barriers) | M4c.10; GATE-G3 |
-| HUMAN-H19 | production opt-out date written to `voyage_training_opt_out_at` of the production database, then `es-admin backfill seed`, about 20.5 h unattended; after M4c.10 | the operator | trigger: after M4c.10 lands (§11.8: "after M4c.10") | M4c.7; GATE-G3 |
+| HUMAN-H19 | production opt-out date written to `voyage_training_opt_out_at` of the production database, then `es-admin backfill seed`, about 20.5 h unattended; after M4c.10 | the operator | trigger: after M4c.10 and M4c.10a land (§11.8: "after M4c.10"; M4c.10a: run-time insert, 2026-12-28, the drill's registry login) | M4c.7; GATE-G3 |
 | HUMAN-H17 | GitHub secret-scanning enrolment; the feature stays behind its flag until then; after launch, optional | the operator | trigger: after GATE-G3 and opening; optional | nothing (§11.8: "after launch, optional") |
 
 ## The chain
@@ -183,6 +183,7 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 70 | `70_HUMAN-H15__dns-records-and-ca-agreement.md` | M4c | human | §11.8 H15: find the zone's host, add Part 09 §9.3's three records, note them in Episteme's DNS plan, accept the CA subscriber agreement | operator act · blocks HUMAN-H18's first proxy start; GATE-G3 |
 | 71 | `71_HUMAN-H18__first-deploy.md` | M4c | human | §11.8 H18: first deploy: `pulumi up` with M4c.1's program, host files installed (RB-10), the operator's first start of `deploy.yml`, the probe on the staging then the production certificate; after M4c.9 | operator act · blocks M4c.10; GATE-G3 |
 | 72 | `72_M4c.10__live-acceptance-after-first-deploy.md` | M4c | ticket | §11.2 M4c.10: Live acceptance after the first deploy: every "on the VM" clause of M4c.1 to M4c.6, the first restore drill, the live capper test (ag (H8, H11, H12, H15, H18)) | Gate status: HUMAN-H8, H11, H12, H15, H18 · `autonomous=false` |
+| 72a | `72a_M4c.10a__the-drill-and-rebuild-paths-pull-their-images.md` | M4c | ticket | run-time insert (M4c.10's first RB-5 drill failed at `db`: the registry refused an unauthenticated pull on `es-drill`, D-M4c.10-1; operator rulings GATE DECISIONS 2026-12-28T17:53:24Z): every path that starts the stack on a VM pulls the release's images as that VM's own account: one shared `es_host` login helper (es-deploy step 2's), present-or-pulled from `release.env` so es-vm's boot keeps no registry dependency, called by `es-stack start`, by `es-drill` as a timed `images` step and before RB-4/RB-5's raw `compose` steps; no new IAM; `predeploy-*` with `--storage-location us-central1` (D-M4c.10-9, and RB-9); every Python host entry inserts its library path (D-M4c.10-8); `cert-days-left` reads only the `ES_ACME_DIR` issuer's certificate (D-M4c.10-5); RB-10's proxy reload step with the `--force` rule; `jobs-failed` leaves out jobs refused a client disabled by configuration, `domain_expires` from RDAP, the pre-H13 DMCA alert accepted (D-M4c.10-10); RB-5 step 8 by Q-109 (D-M4c.6-3); `test_drill_compose.py` green first (the nightly finding); ADR-087; then ONE RB-5 drill, snapshot path, after the merge and its deploy (d; live stage) | Gate status: the drill's pre-authorization (GATE DECISIONS 2026-12-28T17:53:24Z; expires at close, so the post-merge drill needs renewed words); the deploy and RB-10 step 2 need the operator's words · `autonomous=false` · live drill D-M4c.10a-1 if not observable at close · forks from M4c.10's branch, `build/m4c.10-live-acceptance-after-first-deploy` |
 | 73 | `73_HUMAN-H19__production-voyage-and-backfill.md` | M4c | human | §11.8 H19: production opt-out date written to `voyage_training_opt_out_at` of the production database, then `es-admin backfill seed`, about 20.5 h unattended; after M4c.10 | operator act · blocks M4c.7; GATE-G3 |
 | 74 | `74_M4c.7__launch-readiness-run.md` | M4c | ticket | §11.2 M4c.7: Launch readiness run on the VM: readout of the backfill, benchmarks, R6, θ if ready (REQ-C5-06), hosted-client check (ag (H6, H18, H19)) | Gate status: HUMAN-H6, H18, H19 · `autonomous=false` · M4c exit report |
 | 75 | `75_GATE-G3__launch-after-m4c.md` | M4c | gate | §11.9 GATE-G3, after M4c: rows 1 to 15 quoted verbatim (R6, VM latency, deployed Asks, ρ on production, θ, backfill, restore drill, probe and capper, budgets, HUMAN rows ticked, rendered pages, graduation triggers, canary, launch checklist) | STOP: operator disposition · `readouts/GATE-G3.md` |
@@ -1173,6 +1174,18 @@ ledger is frozen and was not edited.
   H18 items). The orchestrator chose the two ids under it and applied them to the live stack. The operator has not
   ruled on these words separately and may rule otherwise; a change of id replaces the live accounts · Q-108 · ADR:
   written by M4c.9a (`67a_M4c.9a__first-pulumi-up-from-the-repository.md`).
+- 2026-12-28 · Part 09 §9.13 (the RB-5 row's quarterly cold path); Appendix B (new row Q-109; the register's
+  preamble); the status block (v1.8 and its delta) and the Q ranges of Part 0, Part 11 and Appendix B;
+  `docs/spec_src/check_spec.py` (the Q pin 108 → 109) · before: "Quarterly also the cold path: newest `userstate/`
+  plus a one-day CC-NEWS re-ingest." (D-M4c.6-3: drill mode starts no worker and builds no vendor client, §9.10,
+  REQ-D1-23, so a drill cannot ingest or embed) → after: "Quarterly also the cold path: newest `userstate/` loaded
+  into an empty, migrated database and counted; no re-ingest, because drill mode starts no worker and calls no vendor
+  (§9.10; Q-109)." The real cold path keeps Part 03 §3.11.3's re-ingest and Part 10 §10.4's budget move. No
+  requirement id is added, withdrawn or changed; the drill's design changes, so an ADR is owed. Tickets updated:
+  M4c.10a carries RB-5 step 8, the ADR (ADR-087) and D-M4c.6-3's closure (`72a_M4c.10a__the-drill-and-rebuild-paths-pull-their-images.md`);
+  no executed contract cites the removed words (M4c.6's RB-5 text is a runbook, changed by M4c.10a). The research
+  ledger and design notes are frozen and unedited · approver: the operator, **"Drop the re-ingest from the drill
+  (Recommended)"** (GATE DECISIONS 2026-12-28T17:53:24Z, D-M4c.6-3) · Q-109 · ADR: ADR-087, written by M4c.10a.
 
 ## Decomposition decisions
 
@@ -2288,3 +2301,90 @@ Each is also recorded in the named contract, which stops and asks rather than gu
     - D-M4c.9d-1's form (`withholds:`, the proxy now);
     - "an ACME endpoint" in the gate words;
     - the working set re-estimated (≈ 35k).
+- 2026-12-28 · Round 1 · insert `72a_M4c.10a__the-drill-and-rebuild-paths-pull-their-images.md` (M4c.10a, Sequence 72a of 86)
+  after M4c.10 and before HUMAN-H19. The trigger: M4c.10's first RB-5 drill printed `drill.result` `fail`, failed `db`,
+  in 0.381 s (2026-12-28T17:16:56Z). On `es-drill`, `es-stack start` asked the registry for the release's `db` image by
+  digest with no credentials and was refused ("Unauthenticated request"; D-M4c.10-1). es-vm holds its images only
+  because `es-deploy` step 2 logs in. The operator chose the insert and one drill (GATE DECISIONS 2026-12-28T17:53:24Z,
+  three rows; RETURN PASS 2026-12-28T17:46:34Z). Authored by `decompose-spec mode=extend` scoped to this insert (Phase 3
+  contract, Phase 4 fresh-context review).
+
+  The decision the contract owns: one shared `es_host` image helper, es-deploy step 2's login (the VM's metadata
+  token, a docker configuration under `/run`, removed at the end).
+  - It is present-or-pulled from `release.env`: no token and no connection while both images are present, so es-vm's
+    boot keeps no registry dependency.
+  - `es-stack start` calls it first, `es-drill` calls it as a timed `images` step, and RB-4 step 5 and RB-5's real
+    cold path step 3 call it before their raw `compose`. RB-2's `compose@<sha>` and RB-9's rehearsal are audited.
+  - No new IAM: es-vm@ reads the `es` repository, the drill VM runs as es-vm@, and the subnet has Private Google
+    Access.
+
+  The contract also carries M4c.10's fixable findings:
+  - `predeploy-*` with `--storage-location us-central1`, and RB-9 step 4 (D-M4c.10-9);
+  - every Python host entry inserts `/opt/es/host/lib` (D-M4c.10-8);
+  - `cert-days-left` reads only the `ES_ACME_DIR` issuer's certificate, by code, not a runbook step (D-M4c.10-5);
+  - RB-10's reload step, es-deploy step 6's command, with `--force` only for REQ-F1-03's unchanged-config serial
+    check;
+  - `jobs-failed` leaves out the closed code set `{ccnews_client_disabled}`; `domain_expires` set from RDAP (Q-45:
+    auto-renew; never raised with the operator); the pre-H13 `dmca-designation` alert accepted, not quieted
+    (D-M4c.10-10);
+  - RB-5 step 8 and the ops-log `drill` keys by Q-109 (D-M4c.6-3);
+  - ADR-087.
+
+  The spec amendment Q-109 (§9.13's RB-5 row, v1.8) lands with this line (§ Spec amendments applied).
+
+  The live part:
+  - `test_drill_compose.py` green first, since the 2026-12-28 nightly failed it at the gate;
+  - then, after the merge and its `deploy.yml` deploy, ONE RB-5 drill on the snapshot path, recorded against §9.10;
+  - then the post-merge reads after RB-10 step 2.
+
+  The drill's words expire at the ticket's close, so the post-merge drill needs them renewed. The deploy and RB-10
+  step 2 need the operator's words too, all in one question. The live part is D-M4c.10a-1 unless observable at close.
+  D-M4c.5a-1's write side and D-M4c.5b-2's rewrite 412 cannot be seen in a drill (drill mode refuses storage writes),
+  so rule 5 stops the chain for the operator's choice on them.
+
+  Forks from M4c.10's branch, `build/m4c.10-live-acceptance-after-first-deploy` (the chain tip). Branch
+  `build/m4c.10a-the-drill-and-rebuild-paths-pull-their-images`. HUMAN-H19 now depends on M4c.10a (its marker and
+  § Human prerequisites). Owns no requirement id; it discharges REQ-D1-23 and REQ-C1-19 live and cites REQ-D1-05 and
+  REQ-D1-21.
+  - Size: ≤ 900 changed lines, working set ≈ 29k of 90k by the manifest's formula (≈ 110k full read, for the 1M
+    worker); not split.
+  - Pre-declared cut: M4c.10a-a (the drill path) → M4c.10a-b (the two ops-check fixes).
+  - Out of scope: D-M4c.10-2, -3, -4, -6 (the deploy hold times, owner REC.2) and -7.
+  - No row moved and no file renamed. `nextTicket` → M4c.10a, then HUMAN-H19. `lastCompleted`, `chainTip`,
+    `returnPass` and `blockedOn` are unchanged.
+  - Dispatch: headless, Opus 5.5, 1M, effort high.
+
+  Phase-4 review (fresh-context subagent; read the code, the captures and the records): 1 blocker, 13 should-fix and
+  11 nits, all applied.
+  - **blocker:**
+    - the nightly failure of `test_drill_compose.py` at the gate made "stays green" unmeetable; it is now
+      deliverable 11: run on the base first, fixed here or the run blocks, and no live drill unless it is green on
+      the merge;
+  - **should-fix:**
+    - the Compose test's own `images` callable (its `local.invalid` registry and id-based digests), the `s > 0` step
+      assertion, and `Drill`'s new keyword field;
+    - the registry check reads the metadata project only when a pull is needed ("no token, no connection" made true);
+    - the words' expiry stated plainly, renewed for the post-merge drill;
+    - RB-10 step 2 not a drill prerequisite;
+    - the `ops.toml` comment without the literal domain (public lint);
+    - the `--force` rule's false "retry after a failed reload" dropped;
+    - no manifest row count (`es-restore`'s line instead);
+    - D-M4c.5a-1 can show only a listing (`safety/` is empty), and the rule-5 chain stop for both rows' undrillable
+      halves;
+    - D-M4c.5b-2's 412 half named;
+    - the ops-log `drill` keys owned;
+    - the audit grep widened (`compose@<sha>`, RB-9 step 2, the missing rebuild runbook listed);
+    - the code set narrowed to `{ccnews_client_disabled}`, with `real_client_refused` counted;
+    - the Load anchors landing in this commit;
+  - **nits:**
+    - the cut's D-rows and ADR split by half;
+    - the working-set lines corrected;
+    - `es-stack`'s text pins or an override;
+    - the re-ingest test wording;
+    - ADR-075 amended too;
+    - capture sanitising made explicit;
+    - the snapshot path only, even in January;
+    - a failed drill recorded, not retried;
+    - D-M4c.10-5's unit-test verify allowed;
+    - the live "Unauthenticated" evidence for no new IAM;
+    - RB-10's realistic trigger.

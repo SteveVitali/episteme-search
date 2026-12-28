@@ -236,6 +236,24 @@ def test_failed_jobs_orphans_and_the_vendor_block(db: Database, tmp_path: Path) 
     assert run(db, check, lambda c: c.counts) == {"jobs-failed", "llm-orphaned", "llm-vendor-block"}
 
 
+def test_a_job_refused_a_client_disabled_by_configuration_is_not_counted_failed(db: Database, tmp_path: Path) -> None:
+    """D-M4c.10-10 (ADR-087): ``jobs-failed`` leaves out a ``failed`` job whose ``last_error`` code is in
+    ``CONFIGURATION_REFUSALS`` (the hourly ``ccnews_list`` while the CC-NEWS client is disabled); a missing secret's
+    ``real_client_refused``, any other code and a ``dead`` job with the excluded code still count."""
+    check = checker(db, tmp_path)
+    disabled = "es.sources.ccnews.client.ClientDisabledError:ccnews_client_disabled"
+    insert = "INSERT INTO jobs (kind, natural_key, state, updated_at, last_error) VALUES (%s, %s, %s, now(), %s)"
+    owner(db, insert, ["ccnews_list", "l1", "failed", disabled])
+    owner(db, insert, ["ccnews_list", "l2", "failed", disabled])
+    assert run(db, check, lambda c: c.counts) == set()
+    for key, state, error in (("m", "failed", "es.vendors.factory.RealClientRefusedError:real_client_refused"),
+                              ("o", "failed", "es.worker.queue.SomeError:other_code"), ("n", "failed", None),
+                              ("d", "dead", disabled)):  # fmt: skip
+        owner(db, "DELETE FROM jobs WHERE kind = 'k'")
+        owner(db, insert, ["k", key, state, error])
+        assert run(db, check, lambda c: c.counts) == {"jobs-failed"}, (state, error)
+
+
 def test_stop_reason_rates_over_a_week(db: Database, tmp_path: Path) -> None:
     """§6.13: ``max_tokens`` above 1% per route; ``model_declined`` above 0.5% of Ask turns in a week."""
     check = checker(db, tmp_path)

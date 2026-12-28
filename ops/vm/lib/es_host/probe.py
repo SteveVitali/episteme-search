@@ -43,8 +43,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Protocol
 
-__all__ = ["CHECKS", "CertInfo", "Probe", "Reply", "StreamReading", "SystemNet", "acme_staging", "issuer_ca", "main",
-           "read_env_file"]  # fmt: skip
+__all__ = ["CHECKS", "CertInfo", "Probe", "Reply", "StreamReading", "SystemNet", "acme_directory", "acme_staging",
+           "issuer_ca", "main", "read_env_file"]  # fmt: skip
 
 CHECKS = {1: "dns", 2: "tls", 3: "port-80", 4: "sni-and-host", 5: "healthz", 6: "probe-stream", 7: "forwarding",
           8: "limits", 9: "mcp"}  # fmt: skip
@@ -468,10 +468,15 @@ def read_env_file(path: Path) -> dict[str, str]:
     return found
 
 
+def acme_directory(path: Path = HOST_ENV) -> str:
+    """The ACME directory the proxy uses: ``ES_ACME_DIR`` from ``path``, the staging directory when it is unset or
+    empty, as ``compose.prod.yaml``'s ``${ES_ACME_DIR:-<staging>}`` reads it (the ops check's certificate read too)."""
+    return read_env_file(path).get("ES_ACME_DIR") or STAGING
+
+
 def acme_staging(path: Path = HOST_ENV) -> bool:
-    """Check 2's expectation: the staging CA while ``ES_ACME_DIR`` is unset, empty or the staging directory, as
-    ``compose.prod.yaml``'s ``${ES_ACME_DIR:-<staging>}`` reads ``path``."""
-    return (read_env_file(path).get("ES_ACME_DIR") or STAGING) == STAGING
+    """Check 2's expectation: the staging CA while ``ES_ACME_DIR`` is unset, empty or the staging directory."""
+    return acme_directory(path) == STAGING
 
 
 def main(argv: Sequence[str] | None = None) -> int:  # pragma: no cover - the VM's entry
