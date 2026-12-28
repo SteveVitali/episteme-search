@@ -1,0 +1,9 @@
+2026-12-28T20:35:45Z
+secrets 0
+stack 0
+2026-12-28T20:35:46+00:00 es-drill systemd[1]: Starting es-stack.service - The applied release of episteme-search (docker compose)...
+2026-12-28T20:36:20+00:00 es-drill systemd[1]: Finished es-stack.service - The applied release of episteme-search (docker compose).
+es-db-1 Up 6 seconds (healthy)
+{"at": "2026-12-28T20:36:21.089767+00:00", "event": "drill.result", "failed": null, "path": "snapshot", "reason": null, "result": "pass", "seconds": 28.458, "steps": {"api": 1.208, "db": 0.702, "es-restore": 1.724, "gate": 3.788, "healthz": 17.043, "images": 0.165, "migrate-only": 3.579, "roles": 0.249}}
+drill exit 0
+2026-12-28T20:36:49Z

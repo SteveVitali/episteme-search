@@ -1,0 +1,7 @@
+setup start 2026-12-28T20:32:40Z
+NAME           ZONE           SIZE_GB  TYPE         STATUS
+es-drill-data  us-central1-a  50       pd-standard  READY
+
+NAME      ZONE           MACHINE_TYPE   PREEMPTIBLE  INTERNAL_IP  EXTERNAL_IP    STATUS
+es-drill  us-central1-a  e2-standard-2               <drill-internal-address>    <drill-temp-address>  RUNNING
+created 2026-12-28T20:33:10Z

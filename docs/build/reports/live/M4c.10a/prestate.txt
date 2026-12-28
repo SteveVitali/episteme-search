@@ -1,0 +1,14 @@
+2026-12-28T20:29:58Z
+es-vm	RUNNING	us-central1-a
+es-data	50	READY
+es-vm	20	READY
+es-data-us-central1-a-20261228200859-7ibtink4	2026-12-28T12:09:00.087-08:00	us-central1
+es-data-us-central1-a-20261228160859-fygol2dx	2026-12-28T08:08:59.890-08:00	us-central1
+es-data-us-central1-a-20261228120859-nacpx8yl	2026-12-28T04:09:00.030-08:00	us-central1
+healthz 200
+/opt/es/releases/6702bb81d33dd3230959e62b120db0cbb1010e43
+es-proxy-1 Up 3 hours
+es-worker-1 Up 3 hours
+es-extract-1 Up 3 hours
+es-api-1 Up 3 hours
+es-db-1 Up 3 hours (healthy)

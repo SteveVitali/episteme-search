@@ -1,0 +1,8 @@
+Updated [https://www.googleapis.com/compute/v1/projects/<project>/zones/us-central1-a/instances/es-drill].
+Updated [https://www.googleapis.com/compute/v1/projects/<project>/zones/us-central1-a/instances/es-drill].
+install.sh: es-data mounted on /srv
+mount exit 0
+/srv /dev/sdb ext4
+2026-12-28T20:35:36Z
+
+(blank above = no external address)
