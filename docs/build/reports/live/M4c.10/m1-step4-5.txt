@@ -1,0 +1,28 @@
+# m1-step4-5 · es-drill · operator login over IAP (OS Login)
+$ SHA=6702bb81d33dd3230959e62b120db0cbb1010e43
+$ sha256sum /tmp/release.tgz | cut -c1-64
+$ sudo install -d /opt/es/releases && sudo tar -C /opt/es/releases -xzf /tmp/release.tgz && sudo ln -sfn /opt/es/releases/$SHA /opt/es/current && readlink /opt/es/current
+$ date -u +%FT%TZ; sudo /opt/es/releases/$SHA/ops/vm/install.sh /opt/es/releases/$SHA > /tmp/install.log 2>&1; echo "install rc=$?"; date -u +%FT%TZ; tail -12 /tmp/install.log
+$ systemctl is-enabled es-userstate-dump.timer es-ops-check.timer 2>&1; systemctl is-active es-userstate-dump.timer es-ops-check.timer 2>&1
+efd5b0ebdebf55a64e596a9a374f7b8471edc86b74749ffd561e686531aa5fcb
+/opt/es/releases/6702bb81d33dd3230959e62b120db0cbb1010e43
+2026-12-28T17:15:35Z
+install rc=0
+2026-12-28T17:16:21Z
+install.sh: drill VM without es-data: remove the external address, attach es-drill-data as es-data, then run install.sh --mount-data (RB-5)
+install.sh: no /etc/es/deployer, so no sudo rule for es-deployer@ yet (RB-10)
+Created symlink '/etc/systemd/system/multi-user.target.wants/es-secrets.service' → '/etc/systemd/system/es-secrets.service'.
+Created symlink '/etc/systemd/system/timers.target.wants/es-gcp-token.timer' → '/etc/systemd/system/es-gcp-token.timer'.
+Created symlink '/etc/systemd/system/multi-user.target.wants/es-edge.service' → '/etc/systemd/system/es-edge.service'.
+Created symlink '/etc/systemd/system/timers.target.wants/es-edge.timer' → '/etc/systemd/system/es-edge.timer'.
+Created symlink '/etc/systemd/system/multi-user.target.wants/es-stack.service' → '/etc/systemd/system/es-stack.service'.
+Created symlink '/etc/systemd/system/timers.target.wants/es-snapshot-sweep.timer' → '/etc/systemd/system/es-snapshot-sweep.timer'.
+Created symlink '/etc/systemd/system/timers.target.wants/es-reboot-window.timer' → '/etc/systemd/system/es-reboot-window.timer'.
+Created symlink '/etc/systemd/system/timers.target.wants/es-ops-check.timer' → '/etc/systemd/system/es-ops-check.timer'.
+Created symlink '/etc/systemd/system/timers.target.wants/es-userstate-dump.timer' → '/etc/systemd/system/es-userstate-dump.timer'.
+install.sh: installed; start the stack with: systemctl start es-stack (after es-deploy has applied a release)
+enabled
+enabled
+inactive
+inactive
+# exit 3 · 2026-12-28T17:16:21Z

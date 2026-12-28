@@ -1,0 +1,15 @@
+# mutation 2 step 2 · synthetic budget message · 2026-12-28T17:19:41Z
+pre: es-vm RUNNING, es-drill RUNNING
+$ gcloud pubsub topics publish es-budget-topic --message '{"budgetDisplayName":"es-budget","alertThresholdExceeded":1.0,"costAmount":76.80,"costIntervalStart":"2026-12-01T08:00:00Z","budgetAmount":64.00,"budgetAmountType":"SPECIFIED_AMOUNT","currencyCode":"USD"}'
+messageIds:
+- '23024659225657806'
+published 2026-12-28T17:19:44Z
+17:19:45 es-drill RUNNING
+17:19:51 es-drill STOPPING
+17:19:59 es-drill STOPPING
+17:20:06 es-drill STOPPING
+17:20:13 es-drill STOPPING
+17:20:20 es-drill STOPPING
+17:20:27 es-drill STOPPING
+17:20:34 es-drill STOPPING
+17:20:41 es-drill TERMINATED

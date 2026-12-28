@@ -1,0 +1,8 @@
+# m1-release · es-vm · operator login over IAP (OS Login)
+$ readlink /opt/es/current; sudo du -sh /opt/es/releases/*; ls /opt/es/releases
+/opt/es/releases/6702bb81d33dd3230959e62b120db0cbb1010e43
+3.2M	/opt/es/releases/597ee3b102bea619f4aa08a410ba118a86e10caf
+3.2M	/opt/es/releases/6702bb81d33dd3230959e62b120db0cbb1010e43
+597ee3b102bea619f4aa08a410ba118a86e10caf
+6702bb81d33dd3230959e62b120db0cbb1010e43
+# exit 0 · 2026-12-28T17:11:42Z

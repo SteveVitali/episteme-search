@@ -1,0 +1,12 @@
+# mutation 2 step 1 · pulumi up --target es-capper · 2026-12-28T17:18:24Z
+              ~ ES_CAPPER_INSTANCE: "es-vm" => "es-drill"
+Resources:
+    100 unchanged
+              ~ ES_CAPPER_INSTANCE: "es-vm" => "es-drill"
+              ~ ES_CAPPER_INSTANCE  : "es-vm" => "es-drill"
+Resources:
+    ~ 1 updated
+    100 unchanged
+Duration: 57s
+rc=0 2026-12-28T17:19:30Z
+es-drill	es-capper-00002-nik	ACTIVE	2026-12-28T17:19:20.554575185Z

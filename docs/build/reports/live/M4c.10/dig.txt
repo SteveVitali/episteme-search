@@ -1,0 +1,18 @@
+# dig · from the build machine · 2026-12-28T16:46:29Z
+$ dig +noall +answer search.episteme.live A @8.8.8.8
+;; connection timed out; no servers could be reached
+$ dig +noall +answer search.episteme.live AAAA @8.8.8.8
+;; connection timed out; no servers could be reached
+$ dig +noall +answer search.episteme.live CAA @8.8.8.8
+;; connection timed out; no servers could be reached
+$ dig +short search.episteme.live A @ns-cloud (authoritative)
+authoritative NS: ;; connection timed out; no servers could be reached
+$ dig +noall +answer search.episteme.live A @<authoritative>
+dig: couldn't get address for ';; connection timed out; no servers could be reached': not found
+$ dig +noall +answer search.episteme.live AAAA @<authoritative>
+dig: couldn't get address for ';; connection timed out; no servers could be reached': not found
+$ dig +noall +answer search.episteme.live CAA @<authoritative>
+dig: couldn't get address for ';; connection timed out; no servers could be reached': not found
+NAME   ADDRESS        ADDRESS_TYPE  STATUS
+es-ip  35.208.92.177  EXTERNAL      IN_USE
+# 2026-12-28T16:47:31Z

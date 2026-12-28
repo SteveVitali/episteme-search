@@ -1,0 +1,23 @@
+# boot-history · es-vm · operator login over IAP (OS Login)
+$ sudo journalctl --list-boots --no-pager | tail -4; sudo journalctl -b -1 -n 5 --no-pager -o short-iso | tail -5; sudo journalctl -b 0 -u es-stack -u es-edge --no-pager -o short-iso | head -12
+IDX BOOT ID                          FIRST ENTRY                 LAST ENTRY
+ -1 d058a75c34ef45cb9c6acaff6517656e Thu 2026-12-24 04:35:01 UTC Sun 2026-12-27 09:00:46 UTC
+  0 b6389e81108d46469874aaefd4640104 Sun 2026-12-27 09:01:05 UTC Mon 2026-12-28 16:37:31 UTC
+2026-12-27T09:00:46+00:00 es-vm systemd[1]: Shutting down.
+2026-12-27T09:00:46+00:00 es-vm systemd-shutdown[1]: Syncing filesystems and block devices.
+2026-12-27T09:00:46+00:00 es-vm systemd-shutdown[1]: Sending SIGTERM to remaining processes...
+2026-12-27T09:00:46+00:00 es-vm systemd-journald[4860]: Received SIGTERM from PID 1 (systemd-shutdow).
+2026-12-27T09:00:46+00:00 es-vm systemd-journald[4860]: Journal stopped
+2026-12-27T09:01:22+00:00 es-vm systemd[1]: Starting es-edge.service - The edge: host firewall, shaper and incident state...
+2026-12-27T09:01:23+00:00 es-vm python3[1910]: {"at":"2026-12-27T09:01:23.500084+00:00","blocks":0,"event":"edge.reload","mode":"open"}
+2026-12-27T09:01:23+00:00 es-vm systemd[1]: Finished es-edge.service - The edge: host firewall, shaper and incident state.
+2026-12-27T09:01:23+00:00 es-vm systemd[1]: Starting es-stack.service - The applied release of episteme-search (docker compose)...
+2026-12-27T09:01:25+00:00 es-vm es-stack[1976]:  Container es-db-1 Running
+2026-12-27T09:01:25+00:00 es-vm es-stack[1976]:  Container es-db-1 Waiting
+2026-12-27T09:01:26+00:00 es-vm es-stack[1976]:  Container es-db-1 Healthy
+2026-12-27T09:01:27+00:00 es-vm es-stack[2010]: es-db-roles: set es_owner
+2026-12-27T09:01:28+00:00 es-vm es-stack[2053]:  Container es-db-1 Running
+2026-12-27T09:01:28+00:00 es-vm es-stack[2053]:  Container es-db-1 Waiting
+2026-12-27T09:01:28+00:00 es-vm es-stack[2053]:  Container es-db-1 Healthy
+2026-12-27T09:01:28+00:00 es-vm es-stack[2053]:  Container es-migrate-run-8859087e5ecd Creating
+# exit 0 · 2026-12-28T16:37:32Z

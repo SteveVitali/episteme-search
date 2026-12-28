@@ -1,0 +1,11 @@
+# m1-step7-cause · es-drill · operator login over IAP (OS Login)
+$ sudo journalctl -u es-stack --no-pager -o cat -n 12 | cut -c1-260
+$ sudo docker images --format '{{.Repository}}@{{.Digest}}' | head
+Starting es-stack.service - The applied release of episteme-search (docker compose)...
+ Image us-central1-docker.pkg.dev/episteme-search-prod/es/db@sha256:c95620a5d3d25e3e07b1775cee4b39a03605cd7c2ccf5201d2b6600ed9233e1a Pulling
+ Image us-central1-docker.pkg.dev/episteme-search-prod/es/db@sha256:c95620a5d3d25e3e07b1775cee4b39a03605cd7c2ccf5201d2b6600ed9233e1a Error error from registry: Unauthenticated request. Unauthenticated requests do not have permission "artifactregistry.repositor
+Error response from daemon: error from registry: Unauthenticated request. Unauthenticated requests do not have permission "artifactregistry.repositories.downloadArtifacts" on resource "projects/episteme-search-prod/locations/us-central1/repositories/es" (or it
+es-stack.service: Main process exited, code=exited, status=1/FAILURE
+es-stack.service: Failed with result 'exit-code'.
+Failed to start es-stack.service - The applied release of episteme-search (docker compose).
+# exit 0 · 2026-12-28T17:17:43Z

@@ -1,0 +1,20 @@
+# dig-vm · es-vm · operator login over IAP (OS Login)
+$ which dig || echo "dig: not installed on es-vm"
+$ for t in A AAAA CAA; do echo "\$ dig +noall +answer search.episteme.live $t (the VM's resolver)"; dig +noall +answer search.episteme.live $t 2>&1; done
+$ NS=$(dig +short NS episteme.live | head -1); echo "authoritative: $NS"
+$ for t in A AAAA CAA; do echo "\$ dig +norecurse +noall +answer search.episteme.live $t @<authoritative>"; dig +norecurse +noall +answer search.episteme.live $t @$NS 2>&1; done
+/usr/bin/dig
+$ dig +noall +answer search.episteme.live A (the VM's resolver)
+search.episteme.live.	300	IN	A	35.208.92.177
+$ dig +noall +answer search.episteme.live AAAA (the VM's resolver)
+$ dig +noall +answer search.episteme.live CAA (the VM's resolver)
+search.episteme.live.	300	IN	CAA	0 issue "letsencrypt.org"
+search.episteme.live.	300	IN	CAA	0 issuewild ";"
+authoritative: ns-cloud-d4.googledomains.com.
+$ dig +norecurse +noall +answer search.episteme.live A @<authoritative>
+search.episteme.live.	300	IN	A	35.208.92.177
+$ dig +norecurse +noall +answer search.episteme.live AAAA @<authoritative>
+$ dig +norecurse +noall +answer search.episteme.live CAA @<authoritative>
+search.episteme.live.	300	IN	CAA	0 issue "letsencrypt.org"
+search.episteme.live.	300	IN	CAA	0 issuewild ";"
+# exit 0 · 2026-12-28T17:27:10Z

@@ -1,0 +1,14 @@
+# RB-5 steps 1-2 · operator gcloud · start 2026-12-28T17:11:52Z
+$ gcloud compute disks create es-drill-data --source-snapshot es-data-us-central1-a-20261228160859-fygol2dx --zone <zone> --type pd-balanced
+Created [https://www.googleapis.com/compute/v1/projects/<project>/zones/us-central1-a/disks/es-drill-data].
+NAME           ZONE           SIZE_GB  TYPE         STATUS
+es-drill-data  us-central1-a  50       pd-balanced  READY
+disk done 2026-12-28T17:12:14Z
+$ gcloud compute instances create es-drill --zone <zone> --machine-type e2-standard-2 --image-family debian-13 --image-project debian-cloud --boot-disk-size 20GB --subnet es-subnet --tags es-vm --service-account es-vm-sa@<project>.iam.gserviceaccount.com --scopes cloud-platform --shielded-secure-boot --shielded-vtpm --shielded-integrity-monitoring --metadata enable-oslogin=TRUE,block-project-ssh-keys=TRUE,serial-port-enable=FALSE
+WARNING: You have selected a disk size of under [200GB]. This may result in poor I/O performance. For more information, see: https://developers.google.com/compute/docs/disks#performance.
+Created [https://www.googleapis.com/compute/v1/projects/<project>/zones/us-central1-a/instances/es-drill].
+WARNING: Some requests generated warnings:
+ - Disk size: '20 GB' is larger than image size: '10 GB'. You might need to resize the root repartition manually if the operating system does not support automatic resizing. See https://cloud.google.com/compute/docs/disks/add-persistent-disk#resize_pd for details.
+NAME      ZONE           MACHINE_TYPE   PREEMPTIBLE  INTERNAL_IP  EXTERNAL_IP     STATUS
+es-drill  us-central1-a  e2-standard-2               10.10.0.3    <drill-temp-address>  RUNNING
+instance done 2026-12-28T17:12:27Z

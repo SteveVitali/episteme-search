@@ -1,0 +1,21 @@
+# f103-deploy-serial · es-vm · operator login over IAP (OS Login)
+$ sudo openssl x509 -in /var/lib/es/caddy/caddy/certificates/acme-staging-v02.api.letsencrypt.org-directory/search.episteme.live/search.episteme.live.crt -noout -serial -startdate -enddate
+$ sudo journalctl --since "2026-12-26 15:00" --until "2026-12-26 20:00" --no-pager -o short-iso CONTAINER_NAME=es-proxy-1 | grep -E 'certificate obtained|obtaining certificate|renew' | cut -c1-220
+$ echo "== es-deploy runs (journal):"; sudo journalctl --since "2026-12-26 15:00" --until "2026-12-26 20:00" --no-pager -o short-iso | grep -E '"event": ?"deploy.applied"' | cut -c1-200
+serial=2CCA1A6551232E94A26C19ACCDBCA5584466
+notBefore=Dec 26 16:09:16 2026 GMT
+notAfter=Feb 28 16:09:15 2027 GMT
+2026-12-26T17:07:43+00:00 es-vm b43b1333a79b[2003]: {"level":"info","ts":1798304863.8373938,"logger":"tls.obtain","msg":"obtaining certificate","identifier":"search.episteme.live"}
+2026-12-26T17:07:49+00:00 es-vm b43b1333a79b[2003]: {"level":"info","ts":1798304869.8687227,"logger":"http.acme_client","msg":"got renewal info","names":["search.episteme.live"],"window_start":1801933664,"window_end":180
+2026-12-26T17:07:49+00:00 es-vm b43b1333a79b[2003]: {"level":"info","ts":1798304869.988783,"logger":"http.acme_client","msg":"got renewal info","names":["search.episteme.live"],"window_start":1801933664,"window_end":1802
+2026-12-26T17:07:50+00:00 es-vm b43b1333a79b[2003]: {"level":"info","ts":1798304870.1082916,"logger":"http.acme_client","msg":"got renewal info","names":["search.episteme.live"],"window_start":1801933664,"window_end":180
+2026-12-26T17:07:50+00:00 es-vm b43b1333a79b[2003]: {"level":"info","ts":1798304870.115608,"logger":"tls.obtain","msg":"certificate obtained successfully","identifier":"search.episteme.live","issuer":"acme-staging-v02.ap
+2026-12-26T19:04:33+00:00 es-vm d18c3ab406ce[2003]: {"level":"info","ts":1798311873.5846922,"logger":"tls.obtain","msg":"obtaining certificate","identifier":"search.episteme.live"}
+2026-12-26T19:04:38+00:00 es-vm d18c3ab406ce[2003]: {"level":"info","ts":1798311878.0429475,"logger":"http.acme_client","msg":"got renewal info","names":["search.episteme.live"],"window_start":1803415811,"window_end":180
+2026-12-26T19:04:38+00:00 es-vm d18c3ab406ce[2003]: {"level":"info","ts":1798311878.1213932,"logger":"http.acme_client","msg":"got renewal info","names":["search.episteme.live"],"window_start":1803415811,"window_end":180
+2026-12-26T19:04:38+00:00 es-vm d18c3ab406ce[2003]: {"level":"info","ts":1798311878.2305598,"logger":"http.acme_client","msg":"got renewal info","names":["search.episteme.live"],"window_start":1803415811,"window_end":180
+2026-12-26T19:04:38+00:00 es-vm d18c3ab406ce[2003]: {"level":"info","ts":1798311878.2386155,"logger":"tls.obtain","msg":"certificate obtained successfully","identifier":"search.episteme.live","issuer":"acme-v02.api.letse
+== es-deploy runs (journal):
+2026-12-26T17:07:46+00:00 es-vm es-deploy[534532]: {"app_digest":"sha256:e99fac32b7da3cd450a5249c3bf54c537e236b6c53f15b96b34de3222d627221","db_digest":"sha256:ee7a37c727bd0c5de1814a17e7ac32b5b03836dbd
+2026-12-26T19:01:53+00:00 es-vm es-deploy[568727]: {"app_digest":"sha256:d49397a2ce98ed7571954ac1210ebcfb49d1b73fd1d69c86b03a07c95301da91","db_digest":"sha256:c95620a5d3d25e3e07b1775cee4b39a03605cd7c2
+# exit 0 · 2026-12-28T17:26:51Z

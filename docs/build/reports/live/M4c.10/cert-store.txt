@@ -1,0 +1,5 @@
+# cert-store · es-vm · operator login over IAP (OS Login)
+$ for f in $(sudo find /var/lib/es/caddy/caddy/certificates -name '*.crt'); do echo "$f: $(sudo openssl x509 -in $f -noout -issuer -enddate | tr '\n' ' ')"; done
+/var/lib/es/caddy/caddy/certificates/acme-staging-v02.api.letsencrypt.org-directory/search.episteme.live/search.episteme.live.crt: issuer=C=US, O=Let's Encrypt, CN=(STAGING) Artificial Amaranth YE1 notAfter=Feb 28 16:09:15 2027 GMT 
+/var/lib/es/caddy/caddy/certificates/acme-v02.api.letsencrypt.org-directory/search.episteme.live/search.episteme.live.crt: issuer=C=US, O=Let's Encrypt, CN=YE1 notAfter=Mar 26 18:06:06 2027 GMT 
+# exit 0 · 2026-12-28T16:57:27Z

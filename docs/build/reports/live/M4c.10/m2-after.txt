@@ -1,0 +1,7 @@
+# mutation 2 step 3 · 2026-12-28T17:20:48Z
+$ gcloud storage cat gs://<project>-es-control/control/gcp-budget.json
+{"month":"2026-12","ratio":1.2,"written_at":"2026-12-28T17:19:47Z"}
+$ capper log (jsonPayload.event, since 17:19:40Z)
+2026-12-28T17:19:47.865726Z	capper.stopped	es-drill	1.2	2026-12	
+2026-12-28T17:19:47.358380Z	capper.written		1.2	2026-12	
+es-vm: RUNNING

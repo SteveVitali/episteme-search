@@ -1,0 +1,34 @@
+# m3-post-vm · es-vm · operator login over IAP (OS Login)
+$ uptime -s; systemctl is-active es-edge.service es-stack.service es-secrets.service google-cloud-ops-agent
+$ sudo journalctl -b 0 --no-pager -o short-iso -u es-edge -u es-stack | grep -E 'Finished|Failed' | head -4
+$ sudo nft list table inet es_edge | grep -E '^table|chain (gate|pre|post|out)|set (block4|shared4|syn4|conn4)|counter (web_tx|d_block)' | head -12
+$ for k in net.ipv4.tcp_syncookies net.netfilter.nf_conntrack_max net.netfilter.nf_conntrack_tcp_timeout_established net.core.somaxconn net.netfilter.nf_conntrack_acct; do /usr/sbin/sysctl $k; done
+$ /usr/sbin/tc qdisc show dev ens4
+$ sudo es-edge status | python3 -c 'import json,sys; d=json.load(sys.stdin); print("mode", d["mode"], "blocks", len(d["blocks"]), "month_bytes", d["month_bytes"])'
+2026-12-28 17:25:17
+active
+active
+active
+active
+2026-12-28T17:25:30+00:00 es-vm systemd[1]: Finished es-edge.service - The edge: host firewall, shaper and incident state.
+2026-12-28T17:25:51+00:00 es-vm systemd[1]: Finished es-stack.service - The applied release of episteme-search (docker compose).
+table inet es_edge {
+	counter web_tx {
+	counter d_block {
+	set block4 {
+	set shared4 {
+	set syn4 {
+	set conn4 {
+	chain gate {
+	chain pre {
+	chain post {
+	chain out {
+net.ipv4.tcp_syncookies = 1
+net.netfilter.nf_conntrack_max = 131072
+net.netfilter.nf_conntrack_tcp_timeout_established = 7440
+net.core.somaxconn = 4096
+net.netfilter.nf_conntrack_acct = 1
+qdisc htb 1: root refcnt 3 r2q 10 default 0x10 direct_packets_stat 0 direct_qlen 1000
+qdisc fq_codel 20: parent 1:20 limit 10240p flows 1024 quantum 1474 target 5ms interval 100ms memory_limit 32Mb ecn drop_batch 64 
+mode open blocks 0 month_bytes 63505703
+# exit 0 · 2026-12-28T17:26:26Z

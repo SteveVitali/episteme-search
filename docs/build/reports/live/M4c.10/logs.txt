@@ -1,0 +1,21 @@
+# logs · operator gcloud (read only) · 2026-12-28T16:55:49Z
+$ gcloud logging read (request lines in _Default, last 2 h, 2 entries; field names and severity only)
+{'logName': 'journald', 'severity': 'INFO', 'bucket': '_Default (default sink)', 'jsonPayload_keys': ['CONTAINER_ID', 'CONTAINER_ID_FULL', 'CONTAINER_LOG_EPOCH', 'CONTAINER_LOG_ORDINAL', 'CONTAINER_NAME', 'CONTAINER_TAG', 'IMAGE_NAME', 'PRIORITY', 'SYSLOG_IDENTIFIER', 'SYSLOG_TIMESTAMP', '_BOOT_ID', '_CAP_EFFECTIVE', '_CMDLINE', '_COMM', '_EXE', '_GID', '_HOSTNAME', '_MACHINE_ID', '_PID', '_RUNTIME_SCOPE', '_SELINUX_CONTEXT', '_SOURCE_REALTIME_TIMESTAMP', '_SYSTEMD_CGROUP', '_SYSTEMD_INVOCATION_ID', '_SYSTEMD_SLICE', '_SYSTEMD_UNIT', '_TRANSPORT', '_UID', '__CURSOR', '__MONOTONIC_TIMESTAMP', '__SEQNUM', '__SEQNUM_ID', 'account_id', 'api_version', 'client_ip', 'endpoint_id', 'key_id', 'latency_ms', 'request_id', 'route', 'status', 'surface', 'units'], 'endpoint_id': None, 'status': 200}
+{'logName': 'journald', 'severity': 'INFO', 'bucket': '_Default (default sink)', 'jsonPayload_keys': ['CONTAINER_ID', 'CONTAINER_ID_FULL', 'CONTAINER_LOG_EPOCH', 'CONTAINER_LOG_ORDINAL', 'CONTAINER_NAME', 'CONTAINER_TAG', 'IMAGE_NAME', 'PRIORITY', 'SYSLOG_IDENTIFIER', 'SYSLOG_TIMESTAMP', '_BOOT_ID', '_CAP_EFFECTIVE', '_CMDLINE', '_COMM', '_EXE', '_GID', '_HOSTNAME', '_MACHINE_ID', '_PID', '_RUNTIME_SCOPE', '_SELINUX_CONTEXT', '_SOURCE_REALTIME_TIMESTAMP', '_SYSTEMD_CGROUP', '_SYSTEMD_INVOCATION_ID', '_SYSTEMD_SLICE', '_SYSTEMD_UNIT', '_TRANSPORT', '_UID', '__CURSOR', '__MONOTONIC_TIMESTAMP', '__SEQNUM', '__SEQNUM_ID', 'account_id', 'api_version', 'client_ip', 'endpoint_id', 'key_id', 'latency_ms', 'request_id', 'route', 'status', 'surface', 'units'], 'endpoint_id': None, 'status': 200}
+$ gcloud logging sinks list
+NAME       DESTINATION
+_Required  logging.googleapis.com/projects/episteme-search-prod/locations/global/buckets/_Required
+_Default   logging.googleapis.com/projects/episteme-search-prod/locations/global/buckets/_Default
+$ gcloud logging read ops.alert (last 2 days, count)
+2026-12-28T16:01:47.849798Z	jobs-failed
+2026-12-28T16:01:47.849531Z	domain-registration
+2026-12-28T16:01:47.847949Z	dmca-designation
+2026-12-28T15:01:47.202787Z	jobs-failed
+2026-12-28T15:01:47.202624Z	domain-registration
+2026-12-28T15:01:47.202409Z	dmca-designation
+2026-12-28T14:01:46.606459Z	jobs-failed
+2026-12-28T14:01:46.606286Z	domain-registration
+2026-12-28T14:01:46.606068Z	dmca-designation
+2026-12-28T13:01:46.087632Z	jobs-failed
+2026-12-28T13:01:46.087278Z	domain-registration
+2026-12-28T13:01:46.086714Z	dmca-designation

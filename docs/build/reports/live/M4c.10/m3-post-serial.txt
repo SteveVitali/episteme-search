@@ -1,0 +1,1 @@
+serial (outside) after reboot 2026-12-28T17:26:22Z: serial=069D83A836066665D1549D49BF289C72D4C8

@@ -1,0 +1,4 @@
+# dns-over-https · from the build machine · dns.google JSON API · 2026-12-28T17:27:10Z
+A: Status 0 [(1, 300, '35.208.92.177')]
+AAAA: Status 0 []
+CAA: Status 0 [(257, 300, '0 issuewild ";"'), (257, 300, '0 issue "letsencrypt.org"')]

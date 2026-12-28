@@ -1,0 +1,21 @@
+# port-80-vm · es-vm · operator login over IAP (OS Login)
+$ sudo ss -ltnp | awk 'NR==1 || /:80 |:443 |:80$/'
+$ echo "== published ports:"; sudo docker ps --format '{{.Names}} {{.Ports}}'
+$ echo "== from es-vm to its own public address, port 80:"; curl -sS -o /dev/null -w "connect=%{time_connect}s\n" --max-time 2 http://35.208.92.177/ 2>&1; echo "rc=$?"
+$ echo "== nft prerouting/DOCKER for 80:"; sudo iptables -t nat -S DOCKER 2>/dev/null | grep -E 'dport (80|443)'
+State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess                                   
+LISTEN 0      4096         0.0.0.0:443        0.0.0.0:*    users:(("docker-proxy",pid=1790,fd=8))   
+LISTEN 0      4096            [::]:443           [::]:*    users:(("docker-proxy",pid=1805,fd=8))   
+== published ports:
+es-proxy-1 80/tcp, 2019/tcp, 443/udp, 0.0.0.0:443->443/tcp, [::]:443->443/tcp
+es-worker-1 
+es-extract-1 
+es-api-1 
+es-db-1 5432/tcp
+== from es-vm to its own public address, port 80:
+curl: (7) Failed to connect to 35.208.92.177 port 80 after 0 ms: Could not connect to server
+connect=0.000000s
+rc=7
+== nft prerouting/DOCKER for 80:
+-A DOCKER ! -i br-25e733ac7c61 -p tcp -m tcp --dport 443 -j DNAT --to-destination 172.30.0.2:443
+# exit 0 · 2026-12-28T16:49:22Z

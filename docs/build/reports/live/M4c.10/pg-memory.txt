@@ -1,0 +1,20 @@
+# pg-memory · es-vm · operator login over IAP (OS Login)
+$ free -m; nproc; sudo docker stats --no-stream --format "{{.Name}} {{.MemUsage}} {{.CPUPerc}}"; sudo docker exec es-db-1 psql -U postgres -d postgres -Atc "select name, setting, unit from pg_settings where name in (\x27shared_buffers\x27,\x27effective_cache_size\x27,\x27work_mem\x27,\x27maintenance_work_mem\x27,\x27max_connections\x27,\x27huge_pages\x27,\x27wal_buffers\x27,\x27random_page_cost\x27,\x27max_wal_size\x27,\x27server_version\x27) order by 1" 2>&1; sudo docker exec es-db-1 psql -U postgres -Atc "select pg_size_pretty(sum(pg_database_size(datname))) from pg_database" 2>&1; df -h / /srv | tail -2; cat /proc/meminfo | grep -E "MemTotal|MemAvailable|^Cached|Shmem:"
+               total        used        free      shared  buff/cache   available
+Mem:            7945        1489        5125          78        1663        6455
+Swap:              0           0           0
+2
+es-proxy-1 67.14MiB / 192MiB 0.00%
+es-worker-1 90.1MiB / 1.5GiB 0.34%
+es-extract-1 74.46MiB / 1GiB 0.02%
+es-api-1 449.9MiB / 1GiB 0.54%
+es-db-1 146.5MiB / 7.759GiB 0.04%
+psql: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: FATAL:  role "postgres" does not exist
+psql: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: FATAL:  role "postgres" does not exist
+/dev/sdb1        20G  5.4G   14G  29% /
+/dev/sda         49G   71M   49G   1% /srv
+MemTotal:        8135976 kB
+MemAvailable:    6553748 kB
+Cached:          1472876 kB
+Shmem:             80892 kB
+# exit 0 · 2026-12-28T16:42:37Z

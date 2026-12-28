@@ -1,0 +1,19 @@
+# m2-pre-2 · es-vm · operator login over IAP (OS Login)
+$ U=$(sudo docker exec es-db-1 printenv POSTGRES_USER)
+$ sudo docker exec -i es-db-1 psql -U "$U" -d es -A <<'SQL'
+$ select budget, period_start, cap_micro_usd, committed_micro_usd, reserved_micro_usd from spend_budgets where period_start >= '2026-12-01' order by budget, period_start;
+$ SQL
+$ echo "== control file as the VM holds it:"; sudo cat /run/es/control/gcp-budget.json; echo
+budget|period_start|cap_micro_usd|committed_micro_usd|reserved_micro_usd
+llm_day|2026-12-26|5000000|0|0
+llm_day|2026-12-27|6000000|0|0
+llm_day|2026-12-28|7500000|0|0
+llm_month|2026-12-01|20000000|0|0
+variable_month|2026-12-01|31000000|0|0
+voyage_day|2026-12-27|3300000|0|0
+voyage_day|2026-12-28|4125000|0|0
+voyage_month|2026-12-01|11000000|0|0
+(8 rows)
+== control file as the VM holds it:
+{"month":"2026-12","ratio":0.12671875,"written_at":"2026-12-28T16:52:09Z"}
+# exit 0 · 2026-12-28T16:59:02Z

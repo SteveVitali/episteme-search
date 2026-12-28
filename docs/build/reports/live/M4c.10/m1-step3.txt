@@ -1,0 +1,8 @@
+# m1-step3 · es-drill · operator login over IAP (OS Login)
+$ sudo install -d -m 0755 /etc/es && sudo touch /etc/es/drill && ls -l /etc/es/drill && date -u +%FT%TZ
+$ systemctl list-units 'es-*' --no-pager --all | head -3
+-rw-r--r-- 1 root root 0 Dec 28 17:13 /etc/es/drill
+2026-12-28T17:13:06Z
+  UNIT LOAD ACTIVE SUB DESCRIPTION
+0 loaded units listed.
+# exit 0 · 2026-12-28T17:13:07Z

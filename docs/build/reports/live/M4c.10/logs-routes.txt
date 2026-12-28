@@ -1,0 +1,6 @@
+# logs-routes · operator gcloud (read only) · 2026-12-28T17:41:49Z
+$ gcloud logging read 'jsonPayload.route="/v1/search"' --freshness=3d --limit 3 --format='value(timestamp,severity,logName.basename(),jsonPayload.route,jsonPayload.status,jsonPayload.surface)'
+(no entries)
+$ gcloud logging read 'jsonPayload.route:*' --freshness=1d --limit 200 --format='value(jsonPayload.route)' | sort | uniq -c
+ 200 -
+# 200 request lines in the last day, none with a route value (probe and uptime traffic); no /v1/search call has been made: it needs an API key (HUMAN-H11's probe_api_key is open)

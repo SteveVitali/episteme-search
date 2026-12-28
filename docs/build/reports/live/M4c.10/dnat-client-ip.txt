@@ -1,0 +1,13 @@
+# dnat-client-ip · es-vm · operator login over IAP (OS Login)
+$ for i in 1 2; do curl -s -m 5 https://search.episteme.live/healthz | python3 -c "import json,sys; print('client_ip seen by the app for a call from es-vm:', json.load(sys.stdin).get('client_ip'))"; done
+$ echo "es-vm external address: $(curl -s -H 'Metadata-Flavor: Google' http://169.254.169.254/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip 2>/dev/null || sudo curl -s -H 'Metadata-Flavor: Google' http://169.254.169.254/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip)"
+$ echo "docker userland-proxy: $(sudo docker info --format '{{json .}}' | python3 -c 'import json,sys; print(json.load(sys.stdin).get("Name"))' >/dev/null; sudo cat /etc/docker/daemon.json 2>/dev/null | tr -d '\n')"
+$ sudo docker exec es-api-1 python - <<'PY'
+$ import socket
+$ print("api container default route via:", open("/proc/net/route").read().splitlines()[1].split()[0])
+$ PY
+client_ip seen by the app for a call from es-vm: 35.208.92.177
+client_ip seen by the app for a call from es-vm: 35.208.92.177
+es-vm external address: 35.208.92.177
+docker userland-proxy: 
+# exit 0 · 2026-12-28T16:46:01Z

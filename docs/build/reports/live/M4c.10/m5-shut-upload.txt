@@ -1,0 +1,20 @@
+# m5-shut-upload · es-vm · operator login over IAP (OS Login)
+$ bash /tmp/shut_test.sh; rm -f /tmp/shut_test.sh
+2026-12-28T17:09:51Z pre: mode open
+2026-12-28T17:09:51Z pre counters: web_tx 90466 41015573 d_block 0 0 d_syn 0 0 d_conn 9 540 d_total 0 0 
+2026-12-28T17:09:51Z pre tc classes: 1:10 sent_bytes 494517378 1:20 sent_bytes 43160971 
+{"at":"2026-12-28T17:09:51.952670+00:00","by":"manual","event":"edge.shut","reason":"M4c.10 live test REQ-F1-17: shut leaves a client unanswered; a bucket upload during it moves no counter"}
+2026-12-28T17:09:52Z es-edge shut rc=0
+2026-12-28T17:09:52Z after shut counters: web_tx 90466 41015573 d_block 0 0 d_syn 0 0 d_conn 9 540 d_total 0 0 
+2026-12-28T17:10:10Z dump run since 17:10:00:
+2026-12-28T17:10:06+00:00 es-vm systemd[1]: Starting es-userstate-dump.service - User-state copy to userstate/ in the backup bucket...
+2026-12-28T17:10:08+00:00 es-vm python3[559475]: es-userstate-dump: copy 66 (1 object(s))
+2026-12-28T17:10:08+00:00 es-vm systemd[1]: es-userstate-dump.service: Deactivated successfully.
+2026-12-28T17:10:08+00:00 es-vm systemd[1]: Finished es-userstate-dump.service - User-state copy to userstate/ in the backup bucket.
+2026-12-28T17:10:10Z post-upload counters (still shut): web_tx 90466 41015573 d_block 6 360 d_syn 0 0 d_conn 9 540 d_total 0 0 
+2026-12-28T17:10:10Z post-upload tc classes: 1:10 sent_bytes 494723245 1:20 sent_bytes 43160971 
+{"at":"2026-12-28T17:10:10.940791+00:00","ceiling_gib":60.0,"event":"edge.resume","reason":"M4c.10 live test REQ-F1-17 done: reopen"}
+2026-12-28T17:10:10Z es-edge resume rc=0
+2026-12-28T17:10:13Z after resume: mode open counters: web_tx 90478 41020647 d_block 6 360 d_syn 0 0 d_conn 9 540 d_total 0 0 
+2026-12-28T17:10:13Z healthz from es-vm by the public name: 200
+# exit 0 · 2026-12-28T17:10:13Z

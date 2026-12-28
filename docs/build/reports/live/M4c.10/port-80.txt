@@ -1,0 +1,13 @@
+# port-80 · from the build machine · 2026-12-28T16:47:31Z
+$ curl -sS -o /dev/null -w "connect=%{time_connect}s total=%{time_total}s
+" --max-time 2 http://search.episteme.live/
+curl: (52) Empty reply from server
+connect=0.012404s total=0.048641s
+curl rc=52
+curl: (52) Empty reply from server
+connect=0.010042s total=0.047384s
+curl rc=52
+curl: (52) Empty reply from server
+connect=0.010792s total=0.048909s
+curl rc=52
+# 2026-12-28T16:47:31Z

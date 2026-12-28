@@ -1,0 +1,28 @@
+# deploy-hold · es-vm · operator login over IAP (OS Login)
+$ sudo journalctl -b -1 --since "2026-12-26 19:00:30" --until "2026-12-26 19:02:10" --no-pager -o short-iso-precise | grep -E 'deploy.step|es-api-1|Container es-api|api.*(stop|start)|"event":"app.(start|stop)|Uvicorn|startup|shutdown|serving_gate|healthz' | grep -v '"route"' | cut -c1-230 | head -30
+2026-12-26T19:00:58.887835+00:00 es-vm 21f02737d95b[2003]: INFO:     Waiting for application shutdown.
+2026-12-26T19:00:58.895489+00:00 es-vm 21f02737d95b[2003]: INFO:     Waiting for application shutdown.
+2026-12-26T19:00:58.899037+00:00 es-vm 21f02737d95b[2003]: INFO:     Application shutdown complete.
+2026-12-26T19:00:58.919601+00:00 es-vm 21f02737d95b[2003]: INFO:     Application shutdown complete.
+2026-12-26T19:01:00.472264+00:00 es-vm 27e5ffb82ee3[2003]: 2026-12-26 19:01:00.471 GMT [1] LOG:  received fast shutdown request
+2026-12-26T19:01:00.532148+00:00 es-vm 27e5ffb82ee3[2003]: 2026-12-26 19:01:00.531 GMT [72] LOG:  checkpoint starting: shutdown immediate
+2026-12-26T19:01:07.065422+00:00 es-vm dockerd[2003]: time="2026-12-26T19:01:07.065358874Z" level=info msg="sbJoin: gwep4 ''->'d2d5e167827a', gwep6 ''->''" eid=d2d5e167827a ep=es-api-1 net=es_data nid=bca7e8e35d22
+2026-12-26T19:01:07.150432+00:00 es-vm dockerd[2003]: time="2026-12-26T19:01:07.150370841Z" level=info msg="sbJoin: gwep4 'd2d5e167827a'->'d2d5e167827a', gwep6 ''->''" eid=aca403ca8f0f ep=es-api-1 net=es_edge nid=25e733ac7c61
+2026-12-26T19:01:12.728857+00:00 es-vm 21f02737d95b[2003]: INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+2026-12-26T19:01:19.812141+00:00 es-vm d9cefddf9258[2003]: migrate_and_gate: open: serving_gate open
+2026-12-26T19:01:30.525908+00:00 es-vm 21f02737d95b[2003]: INFO:     Waiting for application startup.
+2026-12-26T19:01:30.620090+00:00 es-vm 21f02737d95b[2003]: INFO:     Waiting for application startup.
+2026-12-26T19:01:30.699902+00:00 es-vm 21f02737d95b[2003]: INFO:     Application startup complete.
+2026-12-26T19:01:30.757883+00:00 es-vm 21f02737d95b[2003]: INFO:     Application startup complete.
+2026-12-26T19:01:30.801238+00:00 es-vm 21f02737d95b[2003]: INFO:     Waiting for application shutdown.
+2026-12-26T19:01:30.805867+00:00 es-vm 21f02737d95b[2003]: INFO:     Application shutdown complete.
+2026-12-26T19:01:30.859093+00:00 es-vm 21f02737d95b[2003]: INFO:     Waiting for application shutdown.
+2026-12-26T19:01:30.860841+00:00 es-vm 21f02737d95b[2003]: INFO:     Application shutdown complete.
+2026-12-26T19:01:31.988588+00:00 es-vm dockerd[2003]: time="2026-12-26T19:01:31.988535143Z" level=info msg="sbJoin: gwep4 ''->'b453e4e6adca', gwep6 ''->''" eid=b453e4e6adca ep=es-api-1 net=es_data nid=bca7e8e35d22 spanID=177333e47
+2026-12-26T19:01:32.084129+00:00 es-vm dockerd[2003]: time="2026-12-26T19:01:32.084081852Z" level=info msg="sbJoin: gwep4 'b453e4e6adca'->'b453e4e6adca', gwep6 ''->''" eid=3522fd04d838 ep=es-api-1 net=es_edge nid=25e733ac7c61 span
+2026-12-26T19:01:35.717357+00:00 es-vm 6879a63dba74[2003]: INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+2026-12-26T19:01:48.641727+00:00 es-vm 6879a63dba74[2003]: INFO:     Waiting for application startup.
+2026-12-26T19:01:48.895363+00:00 es-vm 6879a63dba74[2003]: INFO:     Waiting for application startup.
+2026-12-26T19:01:48.972165+00:00 es-vm 6879a63dba74[2003]: INFO:     Application startup complete.
+2026-12-26T19:01:49.079264+00:00 es-vm 6879a63dba74[2003]: INFO:     Application startup complete.
+# exit 0 · 2026-12-28T16:57:50Z

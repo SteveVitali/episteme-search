@@ -1,0 +1,9 @@
+# live-checks run 52348009023 (pull_request, PR #85, GitHub-hosted ubuntu-24.04 runner, outside Google Cloud) · read 2026-12-28T17:31:53Z
+outside scan	The static address answers as §9.4 says	2026-12-28T17:30:42.3657611Z outside-scan: tcp 443: open (as expected)
+outside scan	The static address answers as §9.4 says	2026-12-28T17:30:42.3658499Z outside-scan: tcp 80: refused (as expected)
+outside scan	The static address answers as §9.4 says	2026-12-28T17:30:42.3659348Z outside-scan: tcp 22: unanswered (as expected)
+outside scan	The static address answers as §9.4 says	2026-12-28T17:30:42.3659675Z outside-scan: udp 443: unanswered (as expected)
+outside scan	The static address answers as §9.4 says	2026-12-28T17:30:42.3660252Z outside-scan: 4 of 4 as §9.4 says
+federation refused	Google refuses this run's token for both pools	2026-12-28T17:30:30.3835541Z federation-check: es-github-deployer: refused (400 unauthorized_client: The given credential is rejected by the attribute condition.); claims {"event_name": "pull_request", "ref": "refs/pull/85/merge", "workflow_ref": "SteveVitali/episteme-search/.github/workflows/live-checks.yml@refs/pull/85/merge"}
+federation refused	Google refuses this run's token for both pools	2026-12-28T17:30:30.6358310Z federation-check: es-github-ci: refused (400 unauthorized_client: The given credential is rejected by the attribute condition.); claims {"event_name": "pull_request", "ref": "refs/pull/85/merge", "workflow_ref": "SteveVitali/episteme-search/.github/workflows/live-checks.yml@refs/pull/85/merge"}
+conclusion success · head 9b5ebaf · event pull_request · created 2026-12-28T17:30:12Z

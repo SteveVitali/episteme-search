@@ -1,0 +1,8 @@
+# outside-scan · from the build machine (outside Google Cloud; its address not recorded) · 2026-12-28T16:46:19Z
+$ python3 -I ops/outside_scan.py 35.208.92.177
+outside-scan: tcp 443: open (as expected)
+outside-scan: tcp 80: open (expected refused)
+outside-scan: tcp 22: unanswered (as expected)
+outside-scan: udp 443: unanswered (as expected)
+outside-scan: 3 of 4 as §9.4 says
+# exit 1 · 2026-12-28T16:46:29Z

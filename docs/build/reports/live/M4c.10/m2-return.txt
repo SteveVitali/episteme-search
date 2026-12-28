@@ -1,0 +1,15 @@
+# mutation 2 step 4 · target back to es-vm · 2026-12-28T17:22:31Z
+config rm rc=0 keys named capperInstance: 0
+              ~ ES_CAPPER_INSTANCE: "es-drill" => "es-vm"
+    ~ 1 to update
+    100 unchanged
+Resources:
+    100 unchanged
+ ~  gcp:cloudfunctionsv2:Function es-capper updated (43s) [diff: ~serviceConfig]
+Resources:
+    ~ 1 updated
+    100 unchanged
+Duration: 48s
+rc=0 2026-12-28T17:23:40Z
+es-vm	es-capper-00003-log	ACTIVE	2026-12-28T17:23:30.920225147Z
+    101 unchanged

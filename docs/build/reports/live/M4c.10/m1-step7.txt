@@ -1,0 +1,17 @@
+# m1-step7 · es-drill · operator login over IAP (OS Login)
+$ echo "start $(date -u +%FT%TZ)"
+$ sudo systemctl start es-secrets; echo "es-secrets rc=$? $(date -u +%FT%TZ)"
+$ sudo systemctl start es-stack; echo "es-stack rc=$? $(date -u +%FT%TZ)"
+$ sudo docker ps --format '{{.Names}} {{.Status}}'
+$ echo "== es-drill $(date -u +%FT%TZ)"
+$ sudo /opt/es/host/bin/es-drill 2>&1 | tail -25; echo "es-drill rc=${PIPESTATUS[0]} $(date -u +%FT%TZ)"
+$ sudo docker ps -a --format '{{.Names}} {{.Status}}'
+start 2026-12-28T17:16:56Z
+es-secrets rc=0 2026-12-28T17:16:57Z
+Job for es-stack.service failed because the control process exited with error code.
+See "systemctl status es-stack.service" and "journalctl -xeu es-stack.service" for details.
+es-stack rc=1 2026-12-28T17:16:58Z
+== es-drill 2026-12-28T17:16:58Z
+{"at": "2026-12-28T17:16:58.236149+00:00", "event": "drill.result", "failed": "db", "path": null, "reason": "HostError: docker compose up --detach --wait db: exit 1: Error response from daemon: error from registry: Unauthenticated request. Unauthenticated requests do not have permission \"artifactregistry.repositories.downloadArtifacts\" on resource \"projects/episteme-search-prod/locations/us-central1/reposi", "result": "fail", "seconds": 0.381, "steps": {"db": 0.381}}
+es-drill rc=1 2026-12-28T17:16:58Z
+# exit 0 · 2026-12-28T17:16:58Z

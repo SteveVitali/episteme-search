@@ -1,0 +1,12 @@
+# m4-proxy-journal · es-vm · operator login over IAP (OS Login)
+$ sudo journalctl CONTAINER_NAME=es-proxy-1 --since "2026-12-28 16:53:50" --until "2026-12-28 16:54:30" --no-pager -o cat | cut -c1-260
+{"level":"info","ts":1798476834.4701054,"logger":"admin.api","msg":"received request","method":"POST","host":"localhost:2019","uri":"/load","remote_ip":"127.0.0.1","remote_port":"34154","headers":{"User-Agent":["Go-http-client/1.1"],"Content-Length":["2796"],"
+{"level":"info","ts":1798476834.4728632,"logger":"admin","msg":"admin endpoint started","address":"localhost:2019","enforce_origin":false,"origins":["//localhost:2019","//[::1]:2019","//127.0.0.1:2019"]}
+{"level":"info","ts":1798476834.4734123,"logger":"http.auto_https","msg":"server is listening only on the HTTPS port but has no TLS connection policies; adding one to enable TLS","server_name":"srv0","https_port":443}
+{"level":"info","ts":1798476834.4734635,"logger":"http.auto_https","msg":"automatic HTTP->HTTPS redirects are disabled","server_name":"srv0"}
+{"level":"info","ts":1798476834.476361,"logger":"http.log","msg":"server running","name":"srv0","protocols":["h1","h2"]}
+{"level":"info","ts":1798476834.4763937,"logger":"http","msg":"enabling automatic TLS certificate management","domains":["search.episteme.live"]}
+{"level":"info","ts":1798476834.4764524,"logger":"http","msg":"servers shutting down; grace period initiated","duration":10}
+{"level":"info","ts":1798476834.476741,"logger":"admin.api","msg":"load complete"}
+{"level":"info","ts":1798476834.4820604,"logger":"admin","msg":"stopped previous server","address":"localhost:2019"}
+# exit 0 · 2026-12-28T16:54:08Z

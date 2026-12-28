@@ -1,0 +1,7 @@
+# RB-5 step 6 · 2026-12-28T17:16:30Z
+$ gcloud compute instances delete-access-config es-drill --zone <zone> --access-config-name "external-nat"
+Updated [https://www.googleapis.com/compute/v1/projects/<project>/zones/us-central1-a/instances/es-drill].
+external address now: ''
+$ gcloud compute instances attach-disk es-drill --disk es-drill-data --device-name es-data --zone <zone>
+Updated [https://www.googleapis.com/compute/v1/projects/<project>/zones/us-central1-a/instances/es-drill].
+# 2026-12-28T17:16:43Z

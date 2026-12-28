@@ -1,0 +1,7 @@
+# m3-pre-vm · es-vm · operator login over IAP (OS Login)
+$ sudo es-edge status | python3 -c "import json,sys; d=json.load(sys.stdin); print(\"mode\", d[\"mode\"], \"blocks\", len(d[\"blocks\"]), \"month_bytes\", d[\"month_bytes\"])"; systemctl is-active es-edge es-stack; uptime -s
+mode open blocks 0 month_bytes 63404333
+active
+active
+2026-12-27 09:01:01
+# exit 0 · 2026-12-28T17:24:17Z

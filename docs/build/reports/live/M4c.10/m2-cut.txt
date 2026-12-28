@@ -1,0 +1,17 @@
+# m2-cut · es-vm · operator login over IAP (OS Login)
+$ U=$(sudo docker exec es-db-1 printenv POSTGRES_USER)
+$ date -u +%FT%TZ
+$ sudo docker exec -i es-db-1 psql -U "$U" -d es -A <<'SQL'
+$ select budget, period_start, cap_micro_usd, committed_micro_usd, reserved_micro_usd from spend_budgets where budget='variable_month' and period_start='2026-12-01';
+$ SQL
+$ sudo journalctl CONTAINER_NAME=es-worker-1 --since "2026-12-28 17:19:40" --no-pager -o cat | grep -E 'gcp|cut|budget' | cut -c1-260 | tail -5
+2026-12-28T17:22:20Z
+budget|period_start|cap_micro_usd|committed_micro_usd|reserved_micro_usd
+variable_month|2026-12-01|22930000|0|0
+(1 row)
+2026-12-28 17:20:48,759 WARNING es.ops variable_month of 2026-12-01 cut from 31000000 to 22930000 micro-USD (GCP ratio 1.2000)
+2026-12-28 17:20:48,764 ERROR es.ops.check ALERT gcp-budget: ratio 1.2000 for 2026-12
+{"check":"gcp-budget","event":"ops.alert","half":"worker","ratio":1.2,"severity":"ERROR","variable_month_cap_micro_usd":22930000}
+2026-12-28 17:21:48,779 ERROR es.ops.check ALERT gcp-budget: ratio 1.2000 for 2026-12
+# exit 0 · 2026-12-28T17:22:21Z
+2026-12-28T17:20:48.765552Z	gcp-budget	1.2

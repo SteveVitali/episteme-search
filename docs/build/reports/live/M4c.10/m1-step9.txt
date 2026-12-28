@@ -1,0 +1,12 @@
+# RB-5 step 9 · rollback of mutation 1 · 2026-12-28T17:23:55Z
+$ gcloud compute instances delete es-drill --zone <zone>
+Deleted [https://www.googleapis.com/compute/v1/projects/<project>/zones/us-central1-a/instances/es-drill].
+$ gcloud compute disks delete es-drill-data --zone <zone>
+Deleted [https://www.googleapis.com/compute/v1/projects/<project>/zones/us-central1-a/disks/es-drill-data].
+$ gcloud compute instances list; gcloud compute disks list
+NAME   STATUS
+es-vm  RUNNING
+NAME     SIZE_GB  USERS
+es-data  50       es-vm
+es-vm    20       es-vm
+# 2026-12-28T17:24:06Z
