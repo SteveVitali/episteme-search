@@ -1,0 +1,11 @@
+query: jsonPayload.event="ops.alert" (Cloud Logging, <project>), value(timestamp, jsonPayload.check)
+-- 19:00:00Z to 20:31:30Z (before the worker restart at 20:31Z)
+2026-12-28T20:25:57.760629Z	jobs-failed
+2026-12-28T20:25:57.760452Z	domain-registration
+2026-12-28T20:25:57.760196Z	dmca-designation
+2026-12-28T19:25:57.131856Z	jobs-failed
+2026-12-28T19:25:57.131685Z	domain-registration
+2026-12-28T19:25:57.131307Z	dmca-designation
+-- 20:31:30Z to 21:33:00Z (the hour after)
+2026-12-28T21:31:53.309082Z	dmca-designation
+2026-12-28T20:31:52.682919Z	dmca-designation
