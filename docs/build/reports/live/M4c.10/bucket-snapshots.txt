@@ -1,0 +1,61 @@
+# backup-bucket and snapshots · operator gcloud (read only) · 2026-12-28T16:52:46Z
+$ gcloud storage ls -l gs://<project>-es-backup/userstate/** | tail
+       213  2026-12-28T10:10:09Z  gs://<project>-es-backup/userstate/manifests/000000000059.json
+       213  2026-12-28T11:10:09Z  gs://<project>-es-backup/userstate/manifests/000000000060.json
+       213  2026-12-28T12:10:07Z  gs://<project>-es-backup/userstate/manifests/000000000061.json
+       213  2026-12-28T13:10:07Z  gs://<project>-es-backup/userstate/manifests/000000000062.json
+       213  2026-12-28T14:10:09Z  gs://<project>-es-backup/userstate/manifests/000000000063.json
+       213  2026-12-28T15:10:09Z  gs://<project>-es-backup/userstate/manifests/000000000064.json
+       213  2026-12-28T16:10:09Z  gs://<project>-es-backup/userstate/manifests/000000000065.json
+TOTAL: 133 objects, 580377 bytes (566.77kiB)
+$ gcloud storage ls gs://<project>-es-backup/safety/
+ERROR: (gcloud.storage.ls) One or more URLs matched no objects.
+$ gcloud storage buckets describe gs://<project>-es-backup (lifecycle, soft delete, pap)
+lifecycle_config:
+  rule:
+  - action:
+      type: Delete
+    condition:
+      age: 2
+      matchesPrefix:
+      - userstate/hourly/
+  - action:
+      type: Delete
+    condition:
+      age: 13
+location: US-CENTRAL1
+public_access_prevention: enforced
+soft_delete_policy:
+  retentionDurationSeconds: '0'
+versioning_enabled: false
+$ gcloud compute snapshots list
+NAME                                                CREATION_TIMESTAMP             STORAGE_LOCATIONS  STATUS  SRC_DISK
+es-data-us-central1-a-20261224080859-f7muvgph       2026-12-24T00:08:59.960-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261224120859-5e4vu3qd       2026-12-24T04:08:59.889-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261224160859-j7dlxmd9       2026-12-24T08:09:00.159-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261224200859-7tw3mpwu       2026-12-24T12:08:59.828-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261225000859-h3azjuro       2026-12-24T16:08:59.860-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261225040859-i3xqcd4v       2026-12-24T20:08:59.831-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261225080859-hq0bsnta       2026-12-25T00:08:59.874-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261225120859-vuh2c7oz       2026-12-25T04:09:00.017-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261225160859-oum7n1xf       2026-12-25T08:08:59.848-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261225200859-80s3ki6w       2026-12-25T12:08:59.945-08:00  us-central1        READY   es-data
+predeploy-597ee3b102bea619f4aa08a410ba118a86e10caf  2026-12-25T15:20:20.745-08:00  us                 READY   es-data
+es-data-us-central1-a-20261226000859-lq1rlgie       2026-12-25T16:08:59.773-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261226040900-dfm0erwe       2026-12-25T20:09:01.389-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261226080859-iblwxyeg       2026-12-26T00:08:59.879-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261226120859-mmarsugu       2026-12-26T04:08:59.814-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261226160859-95p4113s       2026-12-26T08:08:59.828-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261226200859-ajimafau       2026-12-26T12:08:59.782-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261227000859-t8gswb8q       2026-12-26T16:08:59.865-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261227040859-lxnuh1xj       2026-12-26T20:09:00.100-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261227080859-s76whjj5       2026-12-27T00:08:59.790-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261227120859-k7ia4y68       2026-12-27T04:08:59.822-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261227160859-7otsjt1c       2026-12-27T08:08:59.825-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261227200859-9zr1bubw       2026-12-27T12:08:59.794-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261228000859-olm6xzgo       2026-12-27T16:08:59.847-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261228040859-12pqis60       2026-12-27T20:08:59.794-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261228080859-kdg5ix1b       2026-12-28T00:08:59.989-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261228120859-nacpx8yl       2026-12-28T04:09:00.030-08:00  us-central1        READY   es-data
+es-data-us-central1-a-20261228160859-fygol2dx       2026-12-28T08:08:59.890-08:00  us-central1        READY   es-data
+# 2026-12-28T16:52:57Z

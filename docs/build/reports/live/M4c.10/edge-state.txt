@@ -1,0 +1,56 @@
+# edge-state · es-vm · operator login over IAP (OS Login)
+$ ip -br link; systemctl is-active es-edge.service es-stack.service es-secrets.service es-gcp-token.service; sudo es-edge status; for k in net.ipv4.tcp_syncookies net.netfilter.nf_conntrack_max net.netfilter.nf_conntrack_tcp_timeout_established net.core.somaxconn net.netfilter.nf_conntrack_acct; do sysctl $k; done; tc qdisc show
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+ens4             UP             42:01:0a:0a:00:02 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+br-bca7e8e35d22  UP             4e:31:ea:7a:bd:b5 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+br-25e733ac7c61  UP             ce:ac:cb:17:71:73 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+docker0          DOWN           de:ea:ff:d3:14:6f <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+vethc1aaed7@if2  UP             a2:76:d7:8c:6d:36 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+vethce130f6@if2  UP             ce:93:8d:e5:9a:43 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+veth7a8cbd8@if2  UP             1e:05:c5:6f:17:c4 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+veth7760ac6@if2  UP             e6:a8:3a:aa:82:ad <BROADCAST,MULTICAST,UP,LOWER_UP> 
+veth7a4f94c@if3  UP             ca:59:35:d6:d4:32 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+active
+active
+active
+inactive
+{
+ "blocks": [],
+ "ceiling_bytes": 64424509440,
+ "conntrack": {
+  "count": 117,
+  "max": 131072
+ },
+ "counters": {
+  "d_block": 0,
+  "d_conn": 0,
+  "d_syn": 0,
+  "d_total": 0
+ },
+ "mode": "open",
+ "mode_since": "2026-12-24T05:03:24.703957+00:00",
+ "month": "2026-12",
+ "month_bytes": 62243242,
+ "shut_by": null,
+ "top_by_bytes": [
+  {
+   "address": "<client-address>",
+   "reply_bytes": 5051
+  }
+ ],
+ "top_by_connections": [
+  {
+   "address": "<client-address>",
+   "connections": 1
+  }
+ ],
+ "top_sources": [],
+ "written_at": "2026-12-28T16:39:00.785574+00:00"
+}
+bash: line 1: sysctl: command not found
+bash: line 1: sysctl: command not found
+bash: line 1: sysctl: command not found
+bash: line 1: sysctl: command not found
+bash: line 1: sysctl: command not found
+bash: line 1: tc: command not found
+# exit 127 · 2026-12-28T16:39:00Z

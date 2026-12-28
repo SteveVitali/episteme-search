@@ -1,0 +1,10 @@
+# local-network check · from the build machine · 2026-12-28T16:47:48Z
+$ curl --max-time 3 http://192.0.2.1/  (TEST-NET-1, unroutable; nothing can answer)
+curl: (28) Connection timed out after 3004 milliseconds
+connect=0.000000s
+rc=28
+$ nc -z -w 3 192.0.2.1 8080
+rc=1
+$ dig +time=2 +tries=1 example.com @1.1.1.1
+;; connection timed out; no servers could be reached
+# 2026-12-28T16:49:08Z

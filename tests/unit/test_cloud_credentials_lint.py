@@ -83,6 +83,18 @@ def test_only_workflows_m4c_names_may_hold_one_and_never_the_test_job(
     }  # fmt: skip
 
 
+def test_a_refusal_only_workflow_may_hold_the_oidc_token_and_never_the_login(tmp_path: Path) -> None:
+    """M4c.10 (ADR-086): live-checks.yml holds `id-token: write` so Google can be shown to refuse it; the login action,
+    a provider and every long-lived credential still fail there."""
+    assert frozenset({"live-checks.yml"}) == workflows.REFUSAL_ONLY_WORKFLOWS
+    assert not workflows.REFUSAL_ONLY_WORKFLOWS & (workflows.CLOUD_CREDENTIAL_WORKFLOWS | workflows.NEVER_CREDENTIALED)
+    _plant(tmp_path, "live-checks.yml", CLEAN + "  id-token: write\n")
+    assert workflows.check_cloud_credentials(tmp_path) == []
+    _plant(tmp_path, "live-checks.yml", CLEAN + "  id-token: write\n      - uses: google-github-actions/auth@v3\n"
+           "          workload_identity_provider: p\n      - run: gcloud auth print-access-token\n")  # fmt: skip
+    assert [v.line for v in workflows.check_cloud_credentials(tmp_path)] == [11, 12, 13]
+
+
 @pytest.mark.parametrize(
     "line",
     [

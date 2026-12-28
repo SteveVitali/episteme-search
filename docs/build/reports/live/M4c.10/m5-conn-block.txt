@@ -1,0 +1,16 @@
+# m5-conn-block · es-vm · operator login over IAP (OS Login)
+$ python3 /tmp/edge_tests.py; rm -f /tmp/edge_tests.py
+2026-12-28T16:54:49Z conn: before ({'d_block': 0, 'd_conn': 0, 'd_syn': 0, 'd_total': 0}, 'open', 0)
+2026-12-28T16:54:58Z conn: 64 connections open; first refused attempt #(65, 'TimeoutError')
+2026-12-28T16:54:58Z conn: after ({'d_block': 0, 'd_conn': 9, 'd_syn': 0, 'd_total': 0}, 'open', 0)
+2026-12-28T16:55:10Z stream: request 1 on the open connection: HTTP/1.1 200 OK
+2026-12-28T16:55:11Z stream: request 2 on the open connection: HTTP/1.1 200 OK
+2026-12-28T16:55:11Z stream: request 3 on the open connection: HTTP/1.1 200 OK
+2026-12-28T16:55:12Z block: before ({'d_block': 0, 'd_conn': 9, 'd_syn': 0, 'd_total': 0}, 'open', 0)
+2026-12-28T16:55:12Z es-edge block rc=1  es-edge: 35.208.92.177/32 overlaps 35.208.92.177/32: private, loopback, link-local, IAP and the VM's own addresses are never blocked (§9.6)
+2026-12-28T16:55:12Z stream: request 4 after the block: HTTP/1.1 200 OK  <-- NOT CUT
+2026-12-28T16:55:12Z block: during ({'d_block': 0, 'd_conn': 9, 'd_syn': 0, 'd_total': 0}, 'open', 0)
+2026-12-28T16:55:13Z es-edge unblock rc=1  es-edge: 35.208.92.177/32 is not blocked (es-edge status lists the blocks)
+2026-12-28T16:55:14Z new connection after unblock: HTTP/1.1 200 OK
+2026-12-28T16:55:14Z after ({'d_block': 0, 'd_conn': 9, 'd_syn': 0, 'd_total': 0}, 'open', 0)
+# exit 0 · 2026-12-28T16:55:14Z

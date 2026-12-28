@@ -1,0 +1,58 @@
+# boot-order-paths · es-vm · operator login over IAP (OS Login)
+$ sudo journalctl -b 0 --no-pager -o short-iso -u es-secrets -u es-gcp-token -u es-edge -u es-stack -u google-cloud-ops-agent -u es-ops-check -u es-userstate-dump | grep -E 'Starting|Started|Finished|Failed' | head -14
+$ echo "== RequiresMountsFor / order:"; systemctl show es-stack -p After -p Requires -p RequiresMountsFor | cut -c1-300
+$ echo "== timers:"; systemctl list-timers --all --no-pager | grep -E 'es-' | awk '{print $(NF-1), $NF}'
+$ echo "== edge status file:"; sudo ls -l /var/lib/es/edge/status.json; echo "== cert store:"; sudo find /var/lib/es/caddy -maxdepth 4 -type d 2>/dev/null | head; sudo docker inspect es-proxy-1 --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}'
+$ echo "== snapshot sweep:"; sudo journalctl -u es-snapshot-sweep --no-pager -o cat -n 4
+$ echo "== ops agent:"; systemctl is-active google-cloud-ops-agent google-cloud-ops-agent-fluent-bit google-cloud-ops-agent-opentelemetry-collector
+2026-12-27T09:01:13+00:00 es-vm systemd[1]: Starting es-gcp-token.service - Write the es-app@ storage token to /run/es/gcp/token...
+2026-12-27T09:01:13+00:00 es-vm systemd[1]: Starting es-secrets.service - Write the latest secret versions to /run/es/secrets...
+2026-12-27T09:01:15+00:00 es-vm systemd[1]: Starting google-cloud-ops-agent.service - Google Cloud Ops Agent...
+2026-12-27T09:01:17+00:00 es-vm systemd[1]: Finished es-gcp-token.service - Write the es-app@ storage token to /run/es/gcp/token.
+2026-12-27T09:01:17+00:00 es-vm systemd[1]: Finished es-secrets.service - Write the latest secret versions to /run/es/secrets.
+2026-12-27T09:01:18+00:00 es-vm systemd[1]: Finished google-cloud-ops-agent.service - Google Cloud Ops Agent.
+2026-12-27T09:01:22+00:00 es-vm systemd[1]: Starting es-edge.service - The edge: host firewall, shaper and incident state...
+2026-12-27T09:01:23+00:00 es-vm systemd[1]: Finished es-edge.service - The edge: host firewall, shaper and incident state.
+2026-12-27T09:01:23+00:00 es-vm systemd[1]: Starting es-stack.service - The applied release of episteme-search (docker compose)...
+2026-12-27T09:01:36+00:00 es-vm es-stack[2245]:  Container es-migrate-1 Starting
+2026-12-27T09:01:36+00:00 es-vm es-stack[2245]:  Container es-migrate-1 Started
+2026-12-27T09:01:41+00:00 es-vm systemd[1]: Finished es-stack.service - The applied release of episteme-search (docker compose).
+2026-12-27T09:02:03+00:00 es-vm systemd[1]: Starting es-ops-check.service - Host half of the ops check: disks, copies, control file, 5xx, health, certificate, edge...
+2026-12-27T09:02:04+00:00 es-vm systemd[1]: Finished es-ops-check.service - Host half of the ops check: disks, copies, control file, 5xx, health, certificate, edge.
+== RequiresMountsFor / order:
+Requires=es-secrets.service docker.service system.slice -.mount sysinit.target es-edge.service srv.mount
+After=docker.service systemd-journald.socket -.mount es-edge.service es-gcp-token.service srv.mount sysinit.target basic.target es-secrets.service network-online.target system.slice
+RequiresMountsFor=/srv
+== timers:
+es-edge.timer es-edge-tick.service
+es-ops-check.timer es-ops-check.service
+es-userstate-dump.timer es-userstate-dump.service
+es-gcp-token.timer es-gcp-token.service
+es-snapshot-sweep.timer es-snapshot-sweep.service
+systemd-tmpfiles-clean.timer systemd-tmpfiles-clean.service
+es-reboot-window.timer es-reboot-window.service
+== edge status file:
+-rw-r--r-- 1 root root 384 Dec 28 16:57 /var/lib/es/edge/status.json
+== cert store:
+/var/lib/es/caddy
+/var/lib/es/caddy/caddy
+/var/lib/es/caddy/caddy/certificates
+/var/lib/es/caddy/caddy/certificates/acme-staging-v02.api.letsencrypt.org-directory
+/var/lib/es/caddy/caddy/certificates/acme-staging-v02.api.letsencrypt.org-directory/search.episteme.live
+/var/lib/es/caddy/caddy/certificates/acme-v02.api.letsencrypt.org-directory
+/var/lib/es/caddy/caddy/certificates/acme-v02.api.letsencrypt.org-directory/search.episteme.live
+/var/lib/es/caddy/caddy/acme
+/var/lib/es/caddy/caddy/acme/acme-staging-v02.api.letsencrypt.org-directory
+/var/lib/es/caddy/caddy/acme/acme-staging-v02.api.letsencrypt.org-directory/challenge_tokens
+/var/lib/es/caddy -> /data
+/var/lib/es/proxy -> /etc/caddy
+== snapshot sweep:
+Starting es-snapshot-sweep.service - Delete predeploy-* snapshots older than 11 days...
+{"deleted": 0, "event": "snapshot_sweep.done", "failed": 0}
+es-snapshot-sweep.service: Deactivated successfully.
+Finished es-snapshot-sweep.service - Delete predeploy-* snapshots older than 11 days.
+== ops agent:
+active
+active
+active
+# exit 0 · 2026-12-28T16:57:14Z

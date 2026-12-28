@@ -1,0 +1,11 @@
+# m1-step6b · es-drill · operator login over IAP (OS Login)
+$ date -u +%FT%TZ; sudo /opt/es/current/ops/vm/install.sh --mount-data /opt/es/current 2>&1 | tail -5; echo "mount rc=${PIPESTATUS[0]}"; findmnt /srv; sudo ls /srv; date -u +%FT%TZ
+2026-12-28T17:16:46Z
+install.sh: es-data mounted on /srv
+mount rc=0
+TARGET SOURCE   FSTYPE OPTIONS
+/srv   /dev/sdb ext4   rw,noatime,discard
+lost+found
+pgdata
+2026-12-28T17:16:47Z
+# exit 0 · 2026-12-28T17:16:47Z

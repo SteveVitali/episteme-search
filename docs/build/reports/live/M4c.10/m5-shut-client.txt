@@ -1,0 +1,6 @@
+# m5-shut-client (second run) · from the build machine (its address not recorded)
+{"at":"2026-12-28T17:10:49.968854+00:00","by":"manual","event":"edge.shut","reason":"M4c.10 live test REQ-F1-17: shut leaves a client unanswered (second, timed run)"}
+SHUT 2026-12-28T17:10:50Z
+17:10:50 http=000 connect=0.012197s total=5.006451s rc=28
+17:10:56 http=000 connect=0.009370s total=5.006511s rc=28
+17:11:02 http=000 connect=0.009665s total=5.006478s rc=28

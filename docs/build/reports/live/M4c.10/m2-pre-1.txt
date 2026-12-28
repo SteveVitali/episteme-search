@@ -1,0 +1,38 @@
+# mutation 2 pre-state (part 1) · operator gcloud (read only) · 2026-12-28T16:58:30Z
+$ gcloud storage cat gs://<project>-es-control/control/gcp-budget.json
+{"month":"2026-12","ratio":0.12671875,"written_at":"2026-12-28T16:52:09Z"}
+        74  2026-12-28T16:52:09Z  gs://<project>-es-control/control/gcp-budget.json
+TOTAL: 1 objects, 74 bytes (74.00B)
+$ gcloud functions describe es-capper (env, trigger, revision)
+eventTrigger:
+  pubsubTopic: projects/<project>/topics/es-budget-topic
+  retryPolicy: RETRY_POLICY_RETRY
+serviceConfig:
+  environmentVariables:
+    ES_CAPPER_BUCKET: <project>-es-control
+    ES_CAPPER_INSTANCE: es-vm
+    ES_CAPPER_PROJECT: <project>
+    ES_CAPPER_STOP_RATIO: '1.2'
+    ES_CAPPER_ZONE: us-central1-a
+    LOG_EXECUTION_ID: 'true'
+  revision: es-capper-00001-joy
+state: ACTIVE
+updateTime: '2026-12-24T04:35:19.150915442Z'
+$ gcloud billing budgets list, filtered to displayName es-budget (the account's other budgets are not this project's and are not recorded)
+---
+amount:
+  specifiedAmount:
+    currencyCode: USD
+    units: '64'
+displayName: es-budget
+notificationsRule:
+  pubsubTopic: projects/<project>/topics/es-budget-topic
+thresholdRules:
+- spendBasis: CURRENT_SPEND
+  thresholdPercent: 0.5
+- spendBasis: CURRENT_SPEND
+  thresholdPercent: 0.8
+- spendBasis: CURRENT_SPEND
+  thresholdPercent: 1.0
+- spendBasis: FORECASTED_SPEND
+  thresholdPercent: 1.0

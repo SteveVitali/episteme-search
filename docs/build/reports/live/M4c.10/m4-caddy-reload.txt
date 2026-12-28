@@ -1,0 +1,13 @@
+# m4-caddy-reload · es-vm · operator login over IAP (OS Login)
+$ C="sudo docker compose --project-directory /opt/es/current --file /opt/es/current/compose.prod.yaml --env-file /opt/es/current/release.env --env-file /etc/es/host.env"
+$ $C ps proxy --format '{{.Name}} {{.Status}}'
+$ date -u +%FT%TZ; $C exec -T proxy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile --force; echo "reload rc=$?"; date -u +%FT%TZ
+$ sleep 3; sudo docker logs --since 1m es-proxy-1 2>&1 | grep -E 'load|reload|certificate|tls' | cut -c1-300 | tail -8
+$ $C ps proxy --format '{{.Name}} {{.Status}}'
+es-proxy-1 Up 32 hours
+2026-12-28T16:53:54Z
+{"level":"info","ts":1798476834.463215,"msg":"using config from file","file":"/etc/caddy/Caddyfile"}
+{"level":"info","ts":1798476834.4684606,"msg":"adapted config to JSON","adapter":"caddyfile"}
+reload rc=0
+2026-12-28T16:53:54Z
+# exit 0 · 2026-12-28T16:53:54Z

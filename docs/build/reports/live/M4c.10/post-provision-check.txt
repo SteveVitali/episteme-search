@@ -1,0 +1,5 @@
+# post-provision-check · es-vm · operator login over IAP (OS Login)
+$ sudo PYTHONPATH=/opt/es/host/lib /opt/es/host/bin/es-post-provision-check; echo rc=$?
+post-provision: conforms to Part 09 §9.1
+rc=0
+# exit 0 · 2026-12-28T16:39:19Z

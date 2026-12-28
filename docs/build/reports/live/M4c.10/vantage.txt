@@ -1,0 +1,11 @@
+# vantage capability · from the build machine · 2026-12-28T16:50:59Z
+$ nc -z -w 4 github.com 22
+Connection to github.com port 22 [tcp/ssh] succeeded!
+rc=0
+$ QUIC long header with a reserved version to 1.1.1.1:443 (expects a Version Negotiation reply)
+udp 443: no reply
+# 2026-12-28T16:51:03Z
+udp 443 QUIC version probe to www.google.com: no reply
+udp 443 QUIC version probe to cloudflare-quic.com: no reply
+udp 123 NTP to time.google.com: reply 48 bytes
+# 2026-12-28T16:51:22Z

@@ -1,0 +1,28 @@
+# metadata · es-vm · operator login over IAP (OS Login)
+$ echo "== host, root:"; sudo curl -s -m 3 -o /dev/null -w "%{http_code}\n" -H "Metadata-Flavor: Google" http://169.254.169.254/computeMetadata/v1/instance/name; echo "== host, non-root login ($(id -u)):"; curl -s -m 3 -o /dev/null -w "%{http_code}\n" -H "Metadata-Flavor: Google" http://169.254.169.254/computeMetadata/v1/instance/name; echo "curl rc=$?"; echo "== container es-api-1 (python urllib):"; sudo docker exec es-api-1 python -c "
+import urllib.request,socket
+try:
+  r=urllib.request.urlopen(urllib.request.Request(\"http://169.254.169.254/computeMetadata/v1/instance/name\",headers={\"Metadata-Flavor\":\"Google\"}),timeout=3); print(\"metadata:\",r.status)
+except Exception as e: print(\"metadata: refused/timeout:\",type(e).__name__, e)
+print(\"resolve storage.googleapis.com:\", bool(socket.getaddrinfo(\"storage.googleapis.com\",443)))
+print(\"resolve es-db? (data network):\", bool(socket.getaddrinfo(\"db\",5432)))
+"; echo "== DOCKER-USER chain:"; sudo iptables -S DOCKER-USER 2>/dev/null || sudo nft list chain ip filter DOCKER-USER; echo "== container resolv.conf:"; sudo docker exec es-api-1 cat /etc/resolv.conf | grep -v "^#"
+== host, root:
+200
+== host, non-root login (1761004503):
+000
+curl rc=28
+== container es-api-1 (python urllib):
+metadata: refused/timeout: URLError <urlopen error timed out>
+resolve storage.googleapis.com: True
+resolve es-db? (data network): True
+== DOCKER-USER chain:
+-N DOCKER-USER
+-A DOCKER-USER -d 169.254.169.254/32 -p udp -m udp --dport 53 -j RETURN
+-A DOCKER-USER -d 169.254.169.254/32 -p tcp -m tcp --dport 53 -j RETURN
+-A DOCKER-USER -d 169.254.169.254/32 -j DROP
+== container resolv.conf:
+nameserver 127.0.0.11
+search us-central1-a.c.episteme-search-prod.internal c.episteme-search-prod.internal google.internal
+options ndots:0
+# exit 0 · 2026-12-28T16:41:46Z

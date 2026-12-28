@@ -1,0 +1,14 @@
+# tcpdump-80 · es-vm · operator login over IAP (OS Login)
+$ sudo timeout 40 tcpdump -n -i ens4 -c 30 'tcp dst port 80 or tcp src port 80' and not host 169.254.169.254 2>&1 | sed -E 's/IP ([0-9]+\.){3}[0-9]+\.([0-9]+) > 10\.10\.0\.2\.80/IP <client-address>.\2 > 10.10.0.2.80/; s/IP 10\.10\.0\.2\.80 > ([0-9]+\.){3}[0-9]+\.([0-9]+)/IP 10.10.0.2.80 > <client-address>.\2/'
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on ens4, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+16:50:12.904095 IP <client-address>.55560 > 10.10.0.2.80: Flags [S], seq 913055861, win 64240, options [mss 1460,sackOK,TS val 3055571531 ecr 0,nop,wscale 10], length 0
+16:50:12.904212 IP 10.10.0.2.80 > <client-address>.55560: Flags [R.], seq 0, ack 913055862, win 0, length 0
+16:50:13.973231 IP <client-address>.46262 > 10.10.0.2.80: Flags [S], seq 47666398, win 64240, options [mss 1460,sackOK,TS val 1630320185 ecr 0,nop,wscale 10], length 0
+16:50:13.973354 IP 10.10.0.2.80 > <client-address>.46262: Flags [R.], seq 0, ack 47666399, win 0, length 0
+16:50:15.032612 IP <client-address>.63052 > 10.10.0.2.80: Flags [S], seq 1578411722, win 64240, options [mss 1460,sackOK,TS val 4168783421 ecr 0,nop,wscale 10], length 0
+16:50:15.032712 IP 10.10.0.2.80 > <client-address>.63052: Flags [R.], seq 0, ack 1578411723, win 0, length 0
+6 packets captured
+7 packets received by filter
+0 packets dropped by kernel
+# exit 0 · 2026-12-28T16:50:38Z

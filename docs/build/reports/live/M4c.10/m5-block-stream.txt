@@ -1,0 +1,36 @@
+# m5-block-stream · es-drill · operator login over IAP (OS Login)
+$ python3 /tmp/stream.py
+17:13:30 stream open
+17:13:30 request: HTTP/1.1 200 OK
+17:13:31 request: HTTP/1.1 200 OK
+17:13:33 request: HTTP/1.1 200 OK
+17:13:34 request: HTTP/1.1 200 OK
+17:13:36 request: HTTP/1.1 200 OK
+17:13:37 request: HTTP/1.1 200 OK
+17:13:39 request: HTTP/1.1 200 OK
+17:13:40 request: HTTP/1.1 200 OK
+17:13:42 request: HTTP/1.1 200 OK
+17:13:44 request: HTTP/1.1 200 OK
+17:13:45 request: HTTP/1.1 200 OK
+17:13:47 request: HTTP/1.1 200 OK
+17:13:48 request: HTTP/1.1 200 OK
+17:13:50 request: HTTP/1.1 200 OK
+17:13:55 request failed: TimeoutError The read operation timed out
+17:14:01 request failed: TimeoutError timed out
+17:14:03 new connection
+17:14:03 request: HTTP/1.1 200 OK
+17:14:05 request: HTTP/1.1 200 OK
+17:14:06 request: HTTP/1.1 200 OK
+17:14:08 request: HTTP/1.1 200 OK
+17:14:09 request: HTTP/1.1 200 OK
+17:14:11 request: HTTP/1.1 200 OK
+17:14:12 request: HTTP/1.1 200 OK
+17:14:14 request: HTTP/1.1 200 OK
+17:14:15 request: HTTP/1.1 200 OK
+17:14:17 request: HTTP/1.1 200 OK
+17:14:18 request: HTTP/1.1 200 OK
+17:14:20 request: HTTP/1.1 200 OK
+17:14:21 request: HTTP/1.1 200 OK
+17:14:23 request: HTTP/1.1 200 OK
+17:14:24 request: HTTP/1.1 200 OK
+# exit 0 · 2026-12-28T17:14:26Z

@@ -1,0 +1,5 @@
+# mutation 3 · sudo systemctl reboot (RB-10 step 3) · 2026-12-28T17:24:23Z
+reboot issued 2026-12-28T17:24:26Z
+17:24:58 first non-200: 000
+17:26:12 healthz 200 again: ok sha256:d49397a2ce98
+# 2026-12-28T17:26:13Z

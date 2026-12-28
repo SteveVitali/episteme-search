@@ -1,0 +1,34 @@
+# jobs-failed · es-vm · operator login over IAP (OS Login)
+$ U=$(sudo docker exec es-db-1 printenv POSTGRES_USER)
+$ sudo docker exec -i es-db-1 psql -U "$U" -d es -A <<'SQL'
+$ select kind, state, count(*) from jobs group by 1,2 order by 1,2;
+$ select attempts, max_attempts, created_at, finished_at, left(last_error, 400) as last_error from jobs where kind='ccnews_list' order by created_at desc limit 3;
+$ select min(created_at), max(created_at) from jobs where kind='ccnews_list';
+$ SQL
+kind|state|count
+budget_pacing|succeeded|2
+ccnews_list|failed|48
+embed_stall|succeeded|191
+expire_short|succeeded|574
+lexeme_df|succeeded|2
+monitor_embed|succeeded|47
+monitors_eval|succeeded|2869
+outlet_stats|succeeded|47
+purge_limits|succeeded|47
+purge_removed|succeeded|191
+purge_sessions|succeeded|191
+quota_check|succeeded|2
+retention|succeeded|2
+spend_sweep|succeeded|2869
+summary_sweep|succeeded|2
+suppression_check|succeeded|2
+(16 rows)
+attempts|max_attempts|created_at|finished_at|last_error
+1|8|2026-12-28 16:20:04.229061+00|2026-12-28 16:20:04.257285+00|es.sources.ccnews.client.ClientDisabledError:ccnews_client_disabled
+1|8|2026-12-28 15:20:01.705167+00|2026-12-28 15:20:01.731641+00|es.sources.ccnews.client.ClientDisabledError:ccnews_client_disabled
+1|8|2026-12-28 14:20:04.258636+00|2026-12-28 14:20:04.284113+00|es.sources.ccnews.client.ClientDisabledError:ccnews_client_disabled
+(3 rows)
+min|max
+2026-12-26 17:20:04.599353+00|2026-12-28 16:20:04.229061+00
+(1 row)
+# exit 0 · 2026-12-28T16:56:58Z

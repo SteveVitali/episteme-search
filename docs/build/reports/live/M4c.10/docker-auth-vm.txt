@@ -1,0 +1,9 @@
+# docker-auth-vm · es-vm · operator login over IAP (OS Login)
+$ sudo cat /root/.docker/config.json 2>&1 | head -12; ls -l /usr/bin/docker-credential-gcloud /usr/bin/docker-credential-gcr /usr/lib/google-cloud-sdk/bin/docker-credential-gcloud 2>&1; which gcloud docker-credential-gcloud; sudo grep -rn "configure-docker\|credHelpers\|docker-credential" /opt/es/current/ops/vm/install.sh /opt/es/current/ops/vm/bin/ 2>/dev/null | head -5
+cat: /root/.docker/config.json: No such file or directory
+ls: cannot access '/usr/bin/docker-credential-gcr': No such file or directory
+lrwxrwxrwx 1 root root   52 Dec  4 09:28 /usr/bin/docker-credential-gcloud -> ../lib/google-cloud-sdk/bin/docker-credential-gcloud
+-rwxr-xr-x 1 root root 6428 Jan  1  1980 /usr/lib/google-cloud-sdk/bin/docker-credential-gcloud
+/usr/bin/gcloud
+/usr/bin/docker-credential-gcloud
+# exit 0 · 2026-12-28T17:17:08Z

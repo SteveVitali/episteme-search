@@ -1,0 +1,13 @@
+projects/<project>/roles/esVmSnapshotRead
+projects/<project>/roles/esVmSnapshotSweep | condition: predeploy snapshots only | resource.name.startsWith("projects/<project>/global/snapshots/predeploy-")
+roles/logging.logWriter
+roles/monitoring.metricWriter
+compute.snapshots.delete
+== predeploy-597ee3b102bea619f4aa08a410ba118a86e10caf: compute.snapshots.delete for es-vm-sa@
+API [policytroubleshooter.googleapis.com] not enabled on project [<another project (gcloud default)>].
+ Would you like to enable and retry (this will take a few minutes)? (y/N)?  
+ERROR: (gcloud.policy-intelligence.troubleshoot-policy.iam) PERMISSION_DENIED: Policy Troubleshooter API has not been used in project <another project (gcloud default)> before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/
+== es-data-us-central1-a-20261224080859-f7muvgph: compute.snapshots.delete for es-vm-sa@
+API [policytroubleshooter.googleapis.com] not enabled on project [<another project (gcloud default)>].
+ Would you like to enable and retry (this will take a few minutes)? (y/N)?  
+ERROR: (gcloud.policy-intelligence.troubleshoot-policy.iam) PERMISSION_DENIED: Policy Troubleshooter API has not been used in project <another project (gcloud default)> before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/

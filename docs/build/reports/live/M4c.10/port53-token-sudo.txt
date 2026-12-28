@@ -1,0 +1,26 @@
+# port53-token-sudo · es-vm · operator login over IAP (OS Login)
+$ sudo iptables -L DOCKER-USER -v -n -x; echo "== es-gcp-token:"; sudo ls -l /run/es/gcp/; sudo journalctl -u es-gcp-token.service -n 3 --no-pager -o cat; T=$(sudo cat /run/es/gcp/token); curl -s "https://oauth2.googleapis.com/tokeninfo?access_token=$T" | python3 -c "import json,sys; d=json.load(sys.stdin); print({k:d.get(k) for k in (\"email\",\"expires_in\",\"scope\",\"azp\")})"; unset T; echo "== metadata default account (root):"; sudo curl -s -H "Metadata-Flavor: Google" http://169.254.169.254/computeMetadata/v1/instance/service-accounts/default/email; echo; echo "== sudoers.d:"; sudo ls -l /etc/sudoers.d/; sudo cat /etc/sudoers.d/es-deployer 2>/dev/null || sudo grep -rh deploy /etc/sudoers.d/; echo "== /etc/es/deployer:"; sudo wc -c /etc/es/deployer
+Chain DOCKER-USER (1 references)
+    pkts      bytes target     prot opt in     out     source               destination         
+       0        0 RETURN     udp  --  *      *       0.0.0.0/0            169.254.169.254      udp dpt:53
+       0        0 RETURN     tcp  --  *      *       0.0.0.0/0            169.254.169.254      tcp dpt:53
+       3      180 DROP       all  --  *      *       0.0.0.0/0            169.254.169.254     
+== es-gcp-token:
+total 4
+-r-------- 1 10001 10001 1024 Dec 28 16:30 token
+es-gcp-token: written
+es-gcp-token.service: Deactivated successfully.
+Finished es-gcp-token.service - Write the es-app@ storage token to /run/es/gcp/token.
+{'email': None, 'expires_in': '2904', 'scope': 'https://www.googleapis.com/auth/devstorage.read_write', 'azp': '<es-app@ unique id>'}
+== metadata default account (root):
+es-vm-sa@
+== sudoers.d:
+total 12
+-r--r----- 1 root root 1068 Sep 29 14:02 README
+-r--r----- 1 root root  154 Dec 26 19:02 es-deploy
+-r--r----- 1 root root   34 Dec 24 04:35 google-sudoers
+# es-deployer@ (deploy.yml, over IAP SSH): es-deploy only (Part 09 §9.9 step 3)
+<es-deployer login> ALL=(root) NOPASSWD: /opt/es/host/bin/es-deploy
+== /etc/es/deployer:
+25 /etc/es/deployer
+# exit 0 · 2026-12-28T16:41:58Z

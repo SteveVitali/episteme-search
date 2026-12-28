@@ -57,4 +57,16 @@ The steps for a first run are in `ops/runbook/RB-01.md` step 1, sub-steps 1 to 7
 This addendum reports facts only. It ticks no box of the HUMAN-H18 marker, is not a signature, and leaves `Status:` as it was. Nobody had confirmed anything in this block when it was written.
 <!-- agent-drafted:end -->
 
+
+## Addendum 2026-12-26T19:08:00Z — items 3 to 5: first deploy and both probes (orchestrator)
+
+<!-- agent-drafted:begin sha256=4cbb50549e5a39413a3944464a60b036f06bee13c19cf0e3015a83a07d60ef6b -->
+Evidence for HUMAN-H18 items 3 to 5, gathered by the orchestrator under the operator's delegation (GATE DECISIONS 2026-12-24T04:17:36Z) and the es-legal stand-in decision (GATE DECISIONS 2026-12-26T17:00:33Z).
+(3) The three `search` records were added at Squarespace in the operator's signed-in Chrome on 2026-12-25 (dns.google: A 35.208.92.177 TTL 300; CAA `0 issue "letsencrypt.org"` and `0 issuewild ";"` TTL 300; no AAAA). First start of `deploy.yml`: run 51837972478 (f6e165b) failed at step 2 (fixed by M4c.9c); run 51863307942 and 51979445142 (597ee3b) stopped at es-deploy step 5 on es-legal (absent, then the empty template); run 51980005350 (597ee3b, 2026-12-26T17:06:49Z) applied: es-deploy steps 1–8, `deploy.applied` proxy "started", host_files "match". After M4c.9d: run 51993721234 (6702bb8, 2026-12-26T19:00:28Z) applied, host_files "mismatch" [`/opt/es/host/lib/es_host/probe.py`], then RB-10 step 2 (`install.sh --files-only /opt/es/current`, release 6702bb8).
+(4) `sudo es-probe` on the staging certificate (ES_ACME_DIR unset; /etc/es/host.env absent): checks 1–9 pass; check 2 "ok: issuer O=\"Let's Encrypt\", CN=\"(STAGING) Artificial Amaranth YE1\" (staging)". (An earlier run on 597ee3b failed check 2 on the organisation-only rule; fixed by M4c.9d.)
+(5) `/etc/es/host.env` written (root, 0644) with the one line `ES_ACME_DIR=https://acme-v02.api.letsencrypt.org/directory`; `docker compose … --env-file /etc/es/host.env up --detach proxy` (es-stack's options) recreated es-proxy-1; Caddy: "certificate obtained successfully" from issuer `acme-v02.api.letsencrypt.org-directory`; served certificate issuer `C=US, O=Let's Encrypt, CN=YE1`, notBefore 2026-12-26 18:06:07 GMT, notAfter 2027-03-26 18:06:06 GMT; one order, no loop on the production CA. `sudo es-probe`: checks 1–9 pass; check 2 "ok: issuer O=\"Let's Encrypt\", CN=\"YE1\" (production)". From outside the VM: `GET https://search.episteme.live/healthz` → 200 with a verified chain.
+Open around H18: es-legal holds the stand-in ("Pending (HUMAN-H13)"), not H13's values; GitHub OAuth (H11-3) and `probe_api_key` are not set; HUMAN-H11, H12 and H15 boxes are the operator's.
+This addendum reports facts only. It ticks no box of the HUMAN-H18 marker, is not a signature, and leaves `Status:` as it was. Nobody had confirmed anything in this block when it was written.
+<!-- agent-drafted:end -->
+
 ## Signature (continued)   <!-- appended at signing; nothing above is edited or deleted -->

@@ -1,0 +1,13 @@
+# m5-block-unblock · es-vm · operator login over IAP (OS Login)
+$ date -u +%FT%TZ; sudo es-edge status | python3 -c 'import json,sys; d=json.load(sys.stdin); print("pre: mode", d["mode"], "blocks", len(d["blocks"]), "d_block", d["counters"]["d_block"])'; sudo es-edge block <drill-temp-address>/32 --for 30m --reason 'M4c.10 live test REQ-F1-06: block cuts an open stream (the drill VM temporary address)'; echo block rc=$?; date -u +%FT%TZ; sleep 12; sudo es-edge status | python3 -c 'import json,sys; d=json.load(sys.stdin); print("during: blocks", len(d["blocks"]), "d_block", d["counters"]["d_block"])'; sudo es-edge unblock <drill-temp-address>/32 --reason 'M4c.10 live test REQ-F1-06 done: unblock the drill VM address'; echo unblock rc=$?; date -u +%FT%TZ; sudo es-edge status | python3 -c 'import json,sys; d=json.load(sys.stdin); print("post: mode", d["mode"], "blocks", len(d["blocks"]))'
+2026-12-28T17:13:50Z
+pre: mode open blocks 0 d_block 33
+{"at":"2026-12-28T17:13:50.446412+00:00","capped":false,"cidr":"<drill-temp-address>/32","event":"edge.block","reason":"M4c.10 live test REQ-F1-06: block cuts an open stream (the drill VM temporary address)","until":"2026-12-28T17:43:50.432110+00:00"}
+block rc=0
+2026-12-28T17:13:50Z
+during: blocks 1 d_block 45
+{"at":"2026-12-28T17:14:02.924602+00:00","cidr":"<drill-temp-address>/32","event":"edge.unblock","reason":"M4c.10 live test REQ-F1-06 done: unblock the drill VM address"}
+unblock rc=0
+2026-12-28T17:14:02Z
+post: mode open blocks 0
+# exit 0 · 2026-12-28T17:14:03Z

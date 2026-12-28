@@ -1,0 +1,33 @@
+# monitoring · operator gcloud (read only) · 2026-12-28T16:55:35Z
+$ gcloud monitoring uptime list-configs
+---
+contentMatchers:
+- content: '"status":"ok"'
+  matcher: CONTAINS_STRING
+displayName: es /healthz
+httpCheck:
+  path: /healthz
+  port: 443
+  useSsl: true
+  validateSsl: true
+monitoredResource:
+  labels:
+    host: search.episteme.live
+period: 60s
+selectedRegions:
+- USA_IOWA
+- USA_OREGON
+- USA_VIRGINIA
+$ gcloud alpha monitoring policies list (names, enabled)
+DISPLAY_NAME    ENABLED  CONDITIONS_DISPLAY_NAME
+A5 disk         True     disk >= 85%
+A1 uptime       True     uptime fails from 2 regions
+A6 certificate  True     certificate < 10 days
+A3 CPU          True     CPU > 90% for 30 min
+A4 memory       True     memory > 90% for 10 min
+A2 log match    True     ops.alert, deploy.failed or capper.stopped
+A6 metric time_until_ssl_cert_expires series: 3
+  usa-virginia latest 2026-12-28T16:55:10Z {'doubleValue': 88.04995370370371} points 716
+  usa-oregon latest 2026-12-28T16:55:10Z {'doubleValue': 88.0495486111111} points 710
+  usa-iowa latest 2026-12-28T16:55:10Z {'doubleValue': 88.04979166666666} points 718
+check_passed over the last 2 h (location, passed): count {('usa-virginia', True): 717, ('usa-oregon', True): 711, ('usa-iowa', True): 719}

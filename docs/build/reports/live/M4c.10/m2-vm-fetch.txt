@@ -1,0 +1,5 @@
+# m2-vm-fetch · es-vm · operator login over IAP (OS Login)
+$ sudo systemctl start es-ops-check.service; echo "ops-check rc=$? $(date -u +%FT%TZ)"; sudo cat /run/es/control/gcp-budget.json; echo
+ops-check rc=0 2026-12-28T17:20:55Z
+{"month":"2026-12","ratio":1.2,"written_at":"2026-12-28T17:19:47Z"}
+# exit 0 · 2026-12-28T17:20:55Z

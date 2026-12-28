@@ -1,0 +1,12 @@
+# mutation 1 pre-state · operator gcloud (read only) · 2026-12-28T17:11:35Z
+$ gcloud compute instances list
+NAME   ZONE           STATUS   NAT_IP
+es-vm  us-central1-a  RUNNING  35.208.92.177
+$ gcloud compute disks list
+NAME     ZONE           SIZE_GB  TYPE         USERS
+es-data  us-central1-a  50       pd-balanced  es-vm
+es-vm    us-central1-a  20       pd-balanced  es-vm
+$ newest snapshot of es-data
+es-data-us-central1-a-20261228160859-fygol2dx	2026-12-28T08:08:59.890-08:00	50	9186560
+$ applied release on es-vm: see m1-release
+# 2026-12-28T17:11:39Z

@@ -1,0 +1,23 @@
+# pg-settings · es-vm · operator login over IAP (OS Login)
+$ U=$(sudo docker exec es-db-1 printenv POSTGRES_USER)
+$ sudo docker exec -i es-db-1 psql -U "$U" -d es -At <<'SQL'
+$ select name||'='||setting||coalesce(unit,'') from pg_settings where name in ('shared_buffers','effective_cache_size','work_mem','maintenance_work_mem','max_connections','huge_pages','wal_buffers','random_page_cost','max_wal_size','server_version','jit','max_parallel_workers_per_gather') order by 1;
+$ select datname||' '||pg_size_pretty(pg_database_size(datname)) from pg_database;
+$ SQL
+effective_cache_size=6553608kB
+huge_pages=try
+jit=on
+maintenance_work_mem=524288kB
+max_connections=50
+max_parallel_workers_per_gather=2
+max_wal_size=2048MB
+random_page_cost=1.1
+server_version=18.7 (Debian 18.7-1.pgdg13+2)
+shared_buffers=2621448kB
+wal_buffers=20488kB
+work_mem=16384kB
+postgres 7750 kB
+es 13 MB
+template1 7830 kB
+template0 7593 kB
+# exit 0 · 2026-12-28T16:42:59Z

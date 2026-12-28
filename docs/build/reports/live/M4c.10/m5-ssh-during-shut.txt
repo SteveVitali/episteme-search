@@ -1,0 +1,5 @@
+# m5-ssh-during-shut · es-vm · operator login over IAP (OS Login)
+$ date -u +%FT%TZ; sudo es-edge status | python3 -c "import json,sys; d=json.load(sys.stdin); print(\"mode\", d[\"mode\"], \"shut_by\", d[\"shut_by\"])"
+2026-12-28T17:10:29Z
+mode open shut_by None
+# exit 0 · 2026-12-28T17:10:29Z
