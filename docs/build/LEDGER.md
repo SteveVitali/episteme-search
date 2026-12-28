@@ -406,6 +406,8 @@ updatedAt:       2026-12-28T16:09:42Z
 |---|---|---|---|
 | M4c.10 | Gate status, all six items (operator words; before M4c.10 runs; `autonomous=false`) | (1–5) tick the boxes of HUMAN-H8, H11, H12, H15 and H18 yourself (the evidence is in each readout; the orchestrator's H18 work is the addendum of `docs/build/readouts/HUMAN-H18.md`, agent-drafted sha256 4cbb50549e5a), or say in words which stay open and what M4c.10 then withholds; (6) name the day you are available for the acts the contract marks *operator* (the capper's target set to the drill VM and back; the `es-vm` reboot; each federation negative case, including another workflow starting `deploy.yml`), or give a scoped pre-authorization naming which of the header's mutations 1–6 the orchestrator performs under your logins; and choose the month for the live capper test, whose cut lasts that month (§9.13), before HUMAN-H19 spends against it. Spend: about $0.30 of GCP (drill VM and disk); no vendor spend | answer in chat or GATE DECISIONS, then re-run `drive-build.sh --ledger docs/build/LEDGER.md --yolo` |
 
+- 2026-12-28T16:12:24Z — M4c.10's row above also owes D-M4c.6-3 (P, owner the operator, trigger M4c.10's first drill): §9.13's RB-5 quarterly cold path holds "a one-day CC-NEWS re-ingest", but drill mode starts no worker and builds no vendor client (§9.10, REQ-D1-23); M4c.10's first drill runs in drill mode as its contract says, and the operator decides the conflict (keep with a new trigger, amend the spec, or waive by ADR) before the first quarterly cold-path drill.
+
 ## PHASE LOG — Round 1
 
 <!-- The LAST region and the only append target: new entries go at EOF; a new round opens
