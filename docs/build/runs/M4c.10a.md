@@ -11,8 +11,8 @@
 - **Harness:** claude-code/claude-opus-5-5/headless
 - **Skills:** ca89962
 - **Started:** 2026-12-28T19:09:59Z
-- **Closed:** (at close)
-- **ci:** (at close)
+- **Closed:** 2026-12-28T20:03:50Z
+- **ci:** ci: pass #86@8b62f07 (test 52373142108; images 52373142147)
 
 ## Boundary read before the start
 
@@ -220,3 +220,41 @@ Not applied:
 - `make contract`, `make canary` and `make eval-replay-measure` were not run locally. The diff changes no response,
   route, write path, ingest, search or registry load: `es/` gains a SQL filter in the worker's ops-check count and two
   constants. CI runs them on the PR.
+- PR #86 checks on 8b62f07: `ci: pass #86@8b62f07 (test 52373142108; images 52373142147)`.
+
+## Evidence report
+
+PR #86 (https://github.com/SteveVitali/episteme-search/pull/86), `ci: pass #86@8b62f07`.
+
+| AC | Required layer | Achieved | Status | Evidence |
+|---|---|---|---|---|
+| AC-1 | engineered | engineered | met | `tests/unit/test_es_images.py`; `test_es_deploy.py` unchanged and green; mutations 1–2 |
+| AC-2 | engineered, CI | engineered, CI | met | `test_userstate.py`; `tests/images` drill, prod and deploy green on this tree's images; CI `images` pass; runbook pins; audit table |
+| AC-3 | engineered | engineered | met | whole argv pinned; RB-9 pin; mutation 5 |
+| AC-4 | engineered | engineered | met | the glob test (red on the old tree for 7 entries) |
+| AC-5 | engineered | engineered | met | folder rule, 5 cases, `VmSources`; mutation 3 |
+| AC-6 | engineered | engineered | met | RB-10 pin |
+| AC-7 | engineered | engineered | met | DB case, classification test, RDAP date 2028-01-07, ADR-087; mutation 4 |
+| AC-8 | engineered, CI | engineered, CI | met | runbook pins, D-M4c.6-3 DONE, ADR-087 indexed, `make lint`, `make pytest`, CI `test` pass |
+| AC-9 | live-executed | engineered | met-engineered(D-M4c.10a-1) | post-merge deploy, RB-10 step 2 and one RB-5 drill under GATE DECISIONS 2026-12-28T19:00:33Z |
+| AC-10 | n-a | n-a | met | DEFERRALS flips and notes; rule 5 answered by the operator |
+| AC-11 | engineered, CI | engineered | met | base run 6 passed × 3 |
+| universal | — | — | met | gap table |
+
+The gap analysis found these after the first implementation:
+- The fresh-context review raised three should-fix items, all closed (Self-review).
+- The full run caught one test of this ticket's own: `test_edge_alerts.py`'s D-M4c.3b-3 case. It now names its CA as
+  the VM does.
+
+Verification: `make lint` rc 0; `make pytest` green after the known connect-time flake (62 files rerun, 832 passed; the
+serial leg 22 passed); `tests/images` 10 + 10; base drill test 6 × 3. Not run locally: `make contract`, `canary`,
+`eval-replay-measure`. No response, route or write path changed; CI ran its own set.
+
+Deviations: the size budget was exceeded (about 1545 changed lines against 900). This is disclosed in the PR.
+
+Deferred: AC-9 is D-M4c.10a-1 (V), for the orchestrator after the merge. The DEFERRALS changes:
+- DONE: D-M4c.10-5, D-M4c.6-3.
+- PARTIAL: D-M4c.10-1, -8, -9, -10.
+- Notes added: D-M4c.5a-1 and D-M4c.5b-2 (the write parts at first real use), D-M4c.3b-2.
+
+Production: none by this worker. One public RDAP read.
