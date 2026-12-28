@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -P
-"""es-edge: the host entry of es_host.edge (Part 09 §9.4, §9.6, §9.7). PYTHONPATH=/opt/es/host/lib on the VM; run as
+"""es-edge: the host entry of es_host.edge (Part 09 §9.4, §9.6, §9.7). Run as
 root (`sudo es-edge status`, `sudo es-edge block 198.51.100.0/24 --for 24h --reason "..."`)."""
 
 import sys

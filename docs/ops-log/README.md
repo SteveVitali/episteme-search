@@ -19,7 +19,7 @@ ban is named by its audit row, a secret by its name and version number.
 |---|---|---|
 | `incident` | RB-3, RB-6, RB-13, RB-C6-1 | `start`, `end`, `class` (edge, vm, database, vendor, abuse, key), `cause`, `fix`, `follow_up`, `bytes`, `cost_usd` |
 | `restore` | RB-4 | `snapshot`, `snapshot_age_h`, `copy`, `gate` (open or the failing step), `stopped_at`, `started_at`, `spend_raised_usd` |
-| `drill` | RB-5 | `path` (snapshot or cold), `snapshot`, `result` (pass or fail and the step), `seconds` (each step), `total_s`; on a cold-path drill `reingest` (`not-run` until D-M4c.6-3 is settled) |
+| `drill` | RB-5 | `path` (snapshot or cold), `snapshot`, `result` (pass or fail and the step), `seconds` (each step), `total_s`, `es_stack_s` (`es-stack start`'s duration, the image pull included); on a cold-path drill `es_restore` (its line, "loaded copy N (K tables)") and the Verify checks |
 | `budget-move` | RB-5 (a real cold path), a space migration | `month`, `amount_usd`, `moved` (`yes`, or `no` while D-M4c.6-1 is open), `voyage_month` (before → after), `llm_month` (before → after), `reverted` (the next month's record) |
 | `budget` | RB-7 | `alert`, `cause`, `action`, `vm_started` (yes or no) |
 | `llm-reconciliation` | RB-7, monthly | `month`, `ledger_usd`, `console_usd`, `drift_pct`, `incident` (none or its start time) |

@@ -92,3 +92,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-084](ADR-084-m4c-9c-the-deployer-reaches-es-vm-with-its-own-short-lived-os-login-key.md) | M4c.9c: the deployer reaches es-vm with its own short-lived OS Login key over an IAP tunnel | M4c.9c | Accepted |
 | [ADR-085](ADR-085-m4c-9d-the-probe-tells-staging-from-production-by-the-certificate-s-whole-issuer.md) | M4c.9d: the probe tells staging from production by the certificate's whole issuer | M4c.9d | Accepted |
 | [ADR-086](ADR-086-m4c-10-live-checks-from-a-hosted-runner-refusal-only-federation.md) | M4c.10: the outside scan and the federation refusals run from a GitHub-hosted runner (`live-checks.yml`) | M4c.10 | Accepted |
+| [ADR-087](ADR-087-m4c-10a-every-stack-start-pulls-the-release-s-images-as-the-vm-s-own-account.md) | M4c.10a: every stack start pulls the release's images as the VM's own account; M4c.10's fixable findings | M4c.10a | Accepted |

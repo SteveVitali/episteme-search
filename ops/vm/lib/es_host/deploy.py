@@ -9,7 +9,8 @@ into another registry or repository, a fourth argument or any other shape is ref
 |---|---|
 | 1 | the arguments' pattern; M4c.1's digest rule (``es_host.digest.pinned``) on ``<registry>/app`` and ``/db``, the
        registry being ``us-central1-docker.pkg.dev/<project from the metadata server>/es`` |
-| 2 | ``docker login`` with the VM's own token (in a directory under ``/run``, gone at the end), pull both by digest;
+| 2 | ``docker login`` with the VM's own token (in a directory under ``/run``, gone at the end;
+       ``es_host.images.Login``, the one login, which ``es-images`` shares: ADR-087), pull both by digest;
        copy the release files out of the ``app`` image into ``/opt/es/releases/<git_sha>/`` with ``release.env``
        (which also names the backup bucket, ``<project>-es-backup``, for the safety records; M4c.5a);
        ``caddy validate`` (the release's pinned proxy image) and ``nft -c`` on every nftables file |
@@ -51,13 +52,13 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
 from collections.abc import Iterator, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
 from es.clock import Clock
+from es_host import images
 from es_host.digest import ReferenceRefused, pinned
 
 __all__ = [
@@ -65,7 +66,7 @@ __all__ = [
     "DeployFailed", "HostError", "Release", "SystemHost", "main",
 ]  # fmt: skip
 
-REGION = "us-central1"  # §9.9: us-central1-docker.pkg.dev/<project>/es/ (§9.1 "Location": the one region)
+REGION = images.REGION  # §9.9: us-central1-docker.pkg.dev/<project>/es/ (§9.1 "Location": the one region)
 STATE_DIR = Path("/var/lib/es/deploy")
 RELEASES = Path("/opt/es/releases")
 CURRENT = Path("/opt/es/current")  # es-stack starts what this points at (ADR-074)
@@ -359,16 +360,6 @@ def _write_atomic(path: Path, data: str | bytes) -> None:
         raise
 
 
-_METADATA = "http://metadata.google.internal/computeMetadata/v1/"
-
-
-def _metadata(leaf: str) -> bytes:  # pragma: no cover - the VM's metadata server
-    request = urllib.request.Request(_METADATA + leaf, headers={"Metadata-Flavor": "Google"})  # noqa: S310
-    with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310 - the metadata server only
-        body: bytes = response.read()
-        return body
-
-
 class SystemHost:
     """Docker, Compose, ``nft`` and the metadata server, as root on ``es-vm`` (M4c.10 runs it there; the Compose test
     runs everything but the registry, ``nft`` and the journal)."""
@@ -377,7 +368,7 @@ class SystemHost:
     root = Path("/")  # where install.sh --check compares the host files (a scratch root in the tests)
 
     def __init__(self) -> None:
-        self._config: str | None = None  # a docker client configuration holding this run's registry login
+        self._login: images.Login | None = None  # this run's registry login (es_host.images, the one implementation)
 
     def _run(self, argv: Sequence[str], *, timeout: float = 600, stdin: bytes | None = None,
              env: dict[str, str] | None = None) -> subprocess.CompletedProcess[bytes]:  # fmt: skip
@@ -393,21 +384,22 @@ class SystemHost:
         return done
 
     def registry(self) -> str:  # pragma: no cover - the metadata server
-        return f"{REGION}-docker.pkg.dev/{_metadata('project/project-id').decode('ascii').strip()}/es"
+        return images.own_registry()
 
     def login(self, registry: str) -> None:  # pragma: no cover - the VM's token
-        token = json.loads(_metadata("instance/service-accounts/default/token"))["access_token"]
-        self._config = tempfile.mkdtemp(prefix="es-deploy-docker.", dir="/run")
-        self._run([self.docker, "--config", self._config, "login", "--username", "oauth2accesstoken",
-                   "--password-stdin", f"https://{registry.split('/', 1)[0]}"], stdin=str(token).encode())  # fmt: skip
+        self.close()
+        # Through this host's own _run: step 2's timeout (600 s) and HostError form are those of every other command.
+        self._login = images.Login(lambda argv, stdin: self._run(argv, stdin=stdin), docker=self.docker,
+                                   prefix="es-deploy-docker.", failed=HostError)  # fmt: skip
+        self._login.login(registry)
 
     def close(self) -> None:
-        if self._config is not None:
-            shutil.rmtree(self._config, ignore_errors=True)
-            self._config = None
+        if self._login is not None:
+            self._login.close()
+            self._login = None
 
     def pull(self, reference: str) -> None:
-        config = ["--config", self._config] if self._config else []
+        config = self._login.args() if self._login else []
         self._run([self.docker, *config, "pull", "--quiet", reference], timeout=900)
 
     def extract(self, reference: str, dest: Path) -> None:

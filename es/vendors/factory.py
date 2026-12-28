@@ -23,9 +23,18 @@ from typing import ClassVar
 from es.config.settings import Settings
 from es.worker.queue import PermanentJobError
 
-__all__ = ["REAL_CLIENT_MODES", "RealClientRefusedError", "require_real_client"]
+__all__ = ["CONFIGURATION_REFUSALS", "FAULT_REFUSALS", "REAL_CLIENT_MODES", "RealClientRefusedError",
+           "require_real_client"]  # fmt: skip
 
 REAL_CLIENT_MODES = frozenset({"production"})  # never "test" or "drill"
+
+# Every ``code`` of ``RealClientRefusedError`` and its subclasses is in exactly one of these (a unit test walks them).
+# A configuration refusal is a client disabled on purpose; the worker's ``jobs-failed`` count leaves its failed jobs
+# out (Part 09 §9.11; ADR-087). A fault refusal still counts: ``real_client_refused`` is raised both for the mode and
+# for a missing secret file, and in a production job either means the VM is misconfigured or a secret is missing. The
+# configuration set grows only by an ADR line naming the new code and why it is configuration, not a fault.
+CONFIGURATION_REFUSALS = frozenset({"ccnews_client_disabled"})  # ES_MODE test or drill, or no ES_CCNEWS_CONTACT_URL
+FAULT_REFUSALS = frozenset({"real_client_refused"})
 
 
 class RealClientRefusedError(PermanentJobError):

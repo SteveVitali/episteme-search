@@ -18,7 +18,7 @@ import urllib.parse
 from pathlib import Path
 
 import pytest
-from es_host import drill, userstate
+from es_host import drill, images, userstate
 from es_host.google import STORAGE, GoogleError, Session
 
 from es.clock import FakeClock
@@ -27,6 +27,7 @@ from es.monitors.guarded import GuardedClient
 from es.shell.safety import ReadOnlyStore, SafetyStoreError, store_from_env
 from es.vendors.factory import RealClientRefusedError, require_real_client
 from tests.conftest import TEST_EPOCH
+from tests.support.images import APP, DB, REGISTRY, World, release
 from tests.support.pins import REPO_ROOT
 
 SYSTEMD = REPO_ROOT / "ops/vm/systemd"
@@ -134,14 +135,21 @@ class Harness:
         self.t += 1.5
         return self.t
 
+    def images(self) -> str:
+        self.calls.append(("es-images",))
+        if self.fail == "images":
+            raise RuntimeError("es-images: failed: docker pull …: exit 1")
+        return "es-images: present: app@sha256:aaaaaaaaaaaa, db@sha256:dddddddddddd"
+
 
 @pytest.mark.parametrize("path", ["snapshot", "cold"])
 def test_the_drill_runs_its_steps_in_order_times_each_and_starts_no_worker_extract_or_proxy(path: str) -> None:
     h = Harness(path=path)
     run = drill.Drill(h.compose, lambda: h.calls.append(("roles",)), h.restore,
-                      lambda: {"http": 200, "body": {"status": "ok"}}, FakeClock(TEST_EPOCH), h.tick)  # fmt: skip
+                      lambda: {"http": 200, "body": {"status": "ok"}}, FakeClock(TEST_EPOCH), h.tick,
+                      images=h.images)  # fmt: skip
     result = run.run()
-    assert h.calls == [("up", "--detach", "--wait", "db"),
+    assert h.calls == [("es-images",), ("up", "--detach", "--wait", "db"),
                        ("run", "--rm", "migrate", "python", "-m", "es.ops.migrate_and_gate", "--migrate-only"),
                        ("roles",), ("es-restore",), ("run", "--rm", "--no-deps", "migrate"),
                        ("up", "--detach", "--no-deps", "--wait", "api")]  # fmt: skip
@@ -151,13 +159,50 @@ def test_the_drill_runs_its_steps_in_order_times_each_and_starts_no_worker_extra
     assert result["seconds"] == 1.5 * (2 * len(drill.STEPS) + 1) and result["at"] == TEST_EPOCH.isoformat()
 
 
-@pytest.mark.parametrize(("fail", "step"), [("--migrate-only", "migrate-only"), ("es-restore", "es-restore"),
-                                            ("--no-deps migrate", "gate")])  # fmt: skip
+@pytest.mark.parametrize(("fail", "step"), [("images", "images"), ("--migrate-only", "migrate-only"),
+                                            ("es-restore", "es-restore"), ("--no-deps migrate", "gate")])  # fmt: skip
 def test_a_failing_step_ends_the_drill_as_its_result(fail: str, step: str) -> None:
     h = Harness(fail=fail)
-    result = drill.Drill(h.compose, lambda: None, h.restore, lambda: None, FakeClock(TEST_EPOCH), h.tick).run()
+    result = drill.Drill(h.compose, lambda: None, h.restore, lambda: None, FakeClock(TEST_EPOCH), h.tick,
+                         images=h.images).run()  # fmt: skip
     assert result["result"] == "fail" and result["failed"] == step and "RuntimeError" in result["reason"]
     assert list(result["steps"])[-1] == step  # nothing after it ran
+    if step == "images":  # M4c.10's failure, now at the first step and named: no compose ran
+        assert h.calls == [("es-images",)] and "docker pull" in result["reason"]
+
+
+def test_a_drill_cannot_be_built_without_its_images_step() -> None:
+    h = Harness()
+    with pytest.raises(TypeError, match="images"):
+        drill.Drill(h.compose, lambda: None, h.restore, lambda: None)  # type: ignore[call-arg]
+    assert drill.STEPS[0] == "images"
+
+
+@pytest.mark.parametrize("after_es_stack", [True, False], ids=["after es-stack", "alone"])
+def test_the_images_step_is_a_lookup_after_es_stack_and_the_pull_without_it(
+    tmp_path: Path, after_es_stack: bool
+) -> None:
+    """D-M4c.10-1 (ADR-087): es-drill's ``images`` step is ``es_host.images.ensure`` on the release. After
+    ``es-stack start`` (RB-5 step 7) both images are in the store: two lookups, no token, no pull. On a store
+    ``es-stack`` never filled it logs in once and pulls both by digest, then the drill goes on."""
+
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    world = World(run_dir)
+    if after_es_stack:
+        world.present = {f"{REGISTRY}/app@{APP}", f"{REGISTRY}/db@{DB}"}
+    rel = release(tmp_path)
+    h = Harness()
+
+    def pull() -> str:
+        return images.ensure(rel, run=world.run, read=world.read, run_dir=run_dir)
+
+    result = drill.Drill(h.compose, lambda: None, h.restore, lambda: {"http": 200, "body": {"status": "ok"}},
+                         FakeClock(TEST_EPOCH), h.tick, images=pull).run()  # fmt: skip
+    assert result["result"] == "pass" and next(iter(result["steps"])) == "images"
+    pulls = [c[-1] for c in world.calls if "pull" in c]
+    assert pulls == ([] if after_es_stack else [f"{REGISTRY}/app@{APP}", f"{REGISTRY}/db@{DB}"])
+    assert (world.reads == []) is after_es_stack and list(run_dir.iterdir()) == []
 
 
 def test_drill_mode_refuses_every_vendor_webhook_and_storage_write_and_starts_no_worker(

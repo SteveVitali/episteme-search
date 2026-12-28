@@ -47,6 +47,7 @@ def test_the_install_places_every_host_file(installed: Path) -> None:
     host = installed / "opt" / "es" / "host"
     for tool in (VM / "bin").iterdir():
         assert os.access(host / "bin" / tool.name, os.X_OK), tool.name
+    assert os.access(host / "bin" / "es-images", os.X_OK)  # M4c.10a: es-stack's first call (ADR-087)
     for module in (VM / "lib" / "es_host").glob("*.py"):
         assert (host / "lib" / "es_host" / module.name).read_bytes() == module.read_bytes()
     for name in ("__init__.py", "clock.py"):  # D-M4c.1-1: from the release, beside es_host

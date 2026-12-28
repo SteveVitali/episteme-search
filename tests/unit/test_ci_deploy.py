@@ -287,8 +287,10 @@ def test_the_predeploy_snapshot_is_requested_only_when_the_release_adds_migratio
     fake.events = [_applied(SHA, OLD)]
     assert _main(fake) == 0
     made = fake.commands("gcloud", "compute", "disks", "snapshot")
+    # The whole argv; regional (REQ-D1-21; D-M4c.10-9).
     assert made == ([["gcloud", "compute", "disks", "snapshot", "es-data", "--zone", ZONE, "--project", PROJECT,
-                      "--snapshot-names", f"predeploy-{SHA}"]] if snapshot else [])  # fmt: skip
+                      "--snapshot-names", f"predeploy-{SHA}", "--storage-location", "us-central1"]]
+                    if snapshot else [])  # fmt: skip
     order = [" ".join(c[:4]) for c in fake.calls]
     if snapshot:  # before es-deploy runs
         assert order.index("gcloud compute disks snapshot") < max(

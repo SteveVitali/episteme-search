@@ -11,6 +11,11 @@ REQ-C1-18; M4c.5b, ADR-079): ``es_host.drill``'s steps, as RB-5 runs ``es-drill`
    gate, api, ``/healthz``. Each passes on its path; the monitor and the non-default window are back, the key is
    revoked, the drill wrote nothing to the bucket, and only ``db`` and ``api`` ever ran.
 
+The drill's first step, ``images`` (ADR-087), is the test's own callable here: the images are built locally under
+``ES_REGISTRY=local.invalid/es`` with their image ids for digests (``test_prod_compose._digest``), so no registry holds
+them and ``es_host.images.ensure`` would refuse them. The callable checks both exist in the local store and records
+that it never logged in; the helper itself is ``tests/unit/test_es_images.py``'s.
+
 The ``nightly`` workflow's ``compose`` job runs it beside ``test_prod_compose.py``:
 ``ES_APP_IMAGE=es-app:ci ES_DB_IMAGE=es-db:ci uv run pytest -m compose tests/images/test_drill_compose.py``.
 """
@@ -51,6 +56,8 @@ HEALTHZ = (
 class Project:
     def __init__(self, name: str, run_dir: Path, app: str, db: str, *, mode: str, volume: str | None = None) -> None:
         self.name, self.run_dir, self.bucket = name, run_dir, run_dir / "bucket"
+        self.app, self.db = app, db
+        self.image_checks: list[str] = []
         self.env = {**os.environ, "ES_REGISTRY": "local.invalid/es", "ES_APP_DIGEST": _digest(app),
                     "ES_DB_DIGEST": _digest(db), "ES_RUN_DIR": str(run_dir), "ES_BACKUP_BUCKET": "local-es-backup",
                     "ES_MODE": mode}  # fmt: skip
@@ -93,10 +100,18 @@ class Project:
         return psycopg.connect(f"host=127.0.0.1 port={port} dbname=es user=es_owner password="
                                f"{ROLE_PASSWORDS['es_owner']}", autocommit=True)  # fmt: skip
 
+    def images(self) -> str:
+        """The drill's ``images`` step off the VM: both release images in the local store, no login, no pull."""
+        for image in (self.app, self.db):
+            inspect = ["docker", "image", "inspect", "--format", "{{.Id}}", image]
+            subprocess.run(inspect, check=True, capture_output=True)
+        self.image_checks.append("present, no login")
+        return "es-images: present (local images, no registry)"
+
     def drill(self) -> dict[str, Any]:
         bucket = userstate.DirectoryStore(self.bucket)
         result = drill.Drill(self.compose, self.roles, lambda: userstate.restore(self.postgres(), bucket),
-                             self.healthz).run()  # fmt: skip
+                             self.healthz, images=self.images).run()  # fmt: skip
         print(json.dumps(result, sort_keys=True))  # the drill's record: result and duration (REQ-D1-23)
         return result
 
@@ -157,7 +172,7 @@ def _drill(project: Project, key: str) -> dict[str, Any]:
     found = json.loads(subprocess.run(["docker", "inspect", *ids], capture_output=True, check=True).stdout)
     ran = {c["Config"]["Labels"]["com.docker.compose.service"]: c["Config"]["Env"] for c in found}
     project.down()
-    return {"result": result, "rows": rows, "ran": ran}
+    return {"result": result, "rows": rows, "ran": ran, "images": project.image_checks}
 
 
 def _user_state(src: Project) -> str:
@@ -181,7 +196,9 @@ def _user_state(src: Project) -> str:
 def test_the_drill_passes_on_its_path_with_each_step_timed(drills: dict[str, Any], path: str) -> None:
     result = drills[path]["result"]
     assert result["result"] == "pass" and result["path"] == path, result
-    assert list(result["steps"]) == list(drill.STEPS) and all(s > 0 for s in result["steps"].values())
+    assert list(result["steps"]) == list(drill.STEPS) and drill.STEPS[0] == "images"
+    assert all(s > 0 for step, s in result["steps"].items() if step != "images")  # a lookup may round to 0.0
+    assert drills[path]["images"] == ["present, no login"]
     assert result["seconds"] >= sum(result["steps"].values()) - 0.001 * len(drill.STEPS)  # each rounded to 1 ms
 
 

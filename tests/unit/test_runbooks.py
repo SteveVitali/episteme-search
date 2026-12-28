@@ -326,3 +326,73 @@ def test_no_runbook_holds_an_email_address_an_address_or_a_key(path: Path) -> No
     assert not _EMAIL.search(body), _EMAIL.search(body)
     assert {m.group(0) for m in _IPV4.finditer(body)} <= {"127.0.0.1"}  # the api's loopback in RB-3, no host's address
     assert not re.search(r"\b(sk-ant-|pa-[A-Za-z0-9_-]{20}|esk_[A-Za-z0-9]{8})", body)
+
+
+# ---- M4c.10a (ADR-087): the images before a raw compose, RB-5 step 8 by Q-109, the regional snapshot, the reload ----
+
+ES_IMAGES = "sudo /opt/es/host/bin/es-images /opt/es/current"
+
+
+def _step(rb: str, number: int, section: str = "Steps") -> str:
+    found = re.search(rf"^{number}\. (.*?)(?=^\d+\. |\Z)", sections(rb)[section], re.MULTILINE | re.DOTALL)
+    assert found, (rb, section, number)
+    return flat(found.group(1))
+
+
+def test_a_raw_compose_on_a_vm_whose_store_may_be_empty_has_the_images_first() -> None:
+    """D-M4c.10-1: RB-4 step 5 and RB-5's real-cold-path step 3 run `compose` before `es-stack`; RB-2 step 3's
+    `compose@<sha>` names the previous release. Each runs `es-images` on its release directory first."""
+    rb4 = _step("RB-4", 5)
+    assert rb4.index(ES_IMAGES) < rb4.index("`compose up --detach --wait db`")
+    cold = _step("RB-5", 3, "A real cold path")
+    assert cold.index(ES_IMAGES) < cold.index("`db`, `migrate --migrate-only`, `es-restore`")
+    rb2 = flat(sections("RB-2")["Steps"])
+    assert rb2.index("sudo /opt/es/host/bin/es-images /opt/es/releases/<sha>") < rb2.index("`compose@<sha> up")
+
+
+def test_rb_5_step_7_records_es_stacks_duration_with_the_pull() -> None:
+    step = _step("RB-5", 7)
+    for needle in ("`es-stack start` first runs `es-images`", "`es-stack`'s duration, the pull included",
+                   "`sudo journalctl -u es-stack -o short-iso`", "its first step, `images`"):  # fmt: skip
+        assert needle in step, needle
+    assert "`es-stack`'s duration" in flat(sections("RB-5")["Record"])
+    log = flat(OPS_LOG.read_text(encoding="utf-8"))
+    assert "`es_stack_s`" in log and "`es_restore`" in log
+
+
+def test_rb_5_step_8_loads_the_copy_by_es_restore_and_runs_no_re_ingest() -> None:
+    """D-M4c.6-3 by Q-109: the quarterly cold-path drill loads the newest `userstate/` copy and keeps es-restore's line;
+    `reingest=not-run` is gone and no drill step runs a re-ingest (a real cold path still does)."""
+    step = _step("RB-5", 8)
+    for needle in ("loaded into the empty, migrated database by `es-restore`", "\"loaded copy N (K tables)\"",
+                   "nothing is compared with it", "No re-ingest", "Q-109"):  # fmt: skip
+        assert needle in step, needle
+    drill_text = flat(sections("RB-5")["Steps"] + sections("RB-5")["Record"])
+    assert "reingest" not in drill_text.replace("re-ingest", "") and "reingest" not in flat(OPS_LOG.read_text())
+    for number in range(1, 11):
+        body = _step("RB-5", number)
+        assert "backfill seed" not in body and "ingest_files" not in body, number  # the real cold path's steps 4-5
+    assert "es-admin backfill seed" in flat(sections("RB-5")["A real cold path"])
+
+
+def test_rb_9_step_4_makes_the_predeploy_snapshot_regional() -> None:
+    """D-M4c.10-9 (REQ-D1-21): `predeploy-pg<major>` in `us-central1`, as `ops/ci/deploy.py`'s `predeploy-<sha>`."""
+    step = _step("RB-9", 4)
+    assert ("`gcloud compute disks snapshot es-data --snapshot-names predeploy-pg<major> --zone <zone> "
+            "--storage-location us-central1`") in step  # fmt: skip
+
+
+def test_rb_10_names_the_proxy_reload_and_when_force_is_added() -> None:
+    """The operator's ruling on M4c.10's mutation 4 (ADR-086 decision 5): the exact command, when it runs, the
+    `--force` rule, what is not a reload, and the serial in Verify."""
+    step = _step("RB-10", 4)
+    command = ("`sudo docker compose --project-directory /opt/es/current --file /opt/es/current/compose.prod.yaml "
+               "--env-file /opt/es/current/release.env --env-file /etc/es/host.env exec -T proxy caddy reload "
+               "--config /etc/caddy/Caddyfile --adapter caddyfile`")  # fmt: skip
+    for needle in (command, "drop the second `--env-file` when `/etc/es/host.env` is absent", "REQ-F1-03",
+                   "Add `--force` only then, when the Caddyfile is unchanged and the reload itself is the act",
+                   "A retry after a failed reload needs no `--force`", "A change of `ES_ACME_DIR` is not a reload",
+                   "`compose up --detach proxy` (RB-11)"):  # fmt: skip
+        assert needle in step, needle
+    verify = flat(sections("RB-10")["Verify"])
+    assert "serial before and after the reload are the same" in verify

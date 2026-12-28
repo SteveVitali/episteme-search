@@ -13,8 +13,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from es_host import ops_check
 from es_host.edge_status import EdgeStatusError, parse_edge_status
-from es_host.ops_check import GIB, HostCheck, fivexx_rate
+from es_host.ops_check import GIB, HostCheck, certificate_end, fivexx_rate, issuer_folder
 
 from es.clock import FakeClock
 from tests.unit.test_ops_alert import a2_matches
@@ -338,3 +339,72 @@ def test_the_edge_status_interface() -> None:
                    {k: v for k, v in edge(NOW).items() if k != "blocks"}, [1, 2]):  # fmt: skip
         with pytest.raises(EdgeStatusError):
             parse_edge_status(json.dumps(broken))
+
+
+# ---- cert-days-left reads the active issuer's certificate only (D-M4c.10-5; ADR-087) -------------------------------
+
+PRODUCTION_DIR = "https://acme-v02.api.letsencrypt.org/directory"
+STAGING_DIR = "https://acme-staging-v02.api.letsencrypt.org/directory"
+HOST = "search.example.test"
+
+
+def test_the_issuer_folder_is_caddys_name_for_both_live_directories() -> None:
+    """certmagic v0.25.6 (Caddy 2.11.9's): ``Safe(issuerKey(CA))``; the two names of M4c.10's ``cert-store.txt``."""
+    assert issuer_folder(PRODUCTION_DIR) == "acme-v02.api.letsencrypt.org-directory"
+    assert issuer_folder(STAGING_DIR) == "acme-staging-v02.api.letsencrypt.org-directory"
+    assert issuer_folder("https://ca.example.test:8443/acme/Dir/") == "ca.example.test-8443-acme-dir"  # port, case
+    assert issuer_folder("https://user@ca.example.test") == "ca.example.test"  # no path, no user information
+
+
+def _store(tmp_path: Path, ends: dict[str, datetime]) -> tuple[Path, dict[Path, datetime]]:
+    store = tmp_path / "certificates"
+    by_file = {}
+    for directory, end in ends.items():
+        cert = store / issuer_folder(directory) / HOST / f"{HOST}.crt"
+        cert.parent.mkdir(parents=True)
+        cert.write_text("-----BEGIN CERTIFICATE-----\n")
+        by_file[cert] = end
+    return store, by_file
+
+
+@pytest.mark.parametrize(
+    ("env", "present", "expected"),
+    [
+        pytest.param(f"ES_ACME_DIR={PRODUCTION_DIR}\n", ("production", "staging"), "production",
+                     id="production expected: the stale staging certificate is ignored"),
+        pytest.param(f"ES_ACME_DIR={STAGING_DIR}\n", ("production", "staging"), "staging", id="the reverse"),
+        pytest.param(f"ES_ACME_DIR={PRODUCTION_DIR}\n", ("staging",), None,
+                     id="production expected with only a staging certificate: missing"),
+        pytest.param("ES_ACME_DIR=\n", ("production", "staging"), "staging", id="empty means staging"),
+        pytest.param(None, ("production", "staging"), "staging", id="unset means staging"),
+    ],
+)  # fmt: skip
+def test_the_certificate_end_is_the_active_issuers_never_another_issuers(
+    tmp_path: Path, env: str | None, present: tuple[str, ...], expected: str | None
+) -> None:
+    ends = {"production": NOW + timedelta(days=88), "staging": NOW + timedelta(days=62)}  # staging ends sooner
+    store, by_file = _store(tmp_path, {PRODUCTION_DIR if n == "production" else STAGING_DIR: ends[n] for n in present})
+    host_env = tmp_path / "host.env"
+    if env is not None:
+        host_env.write_text(env)
+    read: list[Path] = []
+
+    def end_of(cert: Path) -> datetime:
+        read.append(cert)
+        return by_file[cert]
+
+    assert certificate_end(store, HOST, end_of, host_env) == (None if expected is None else ends[expected])
+    assert len(read) == (0 if expected is None else 1)  # one file, the active issuer's; no other is opened
+
+
+def test_the_vms_source_reads_the_active_issuers_file_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """``VmSources.cert_not_after`` is ``certificate_end`` on ``CERT_STORE``, ``HOST_ENV`` and openssl's notAfter."""
+    store, by_file = _store(tmp_path, {PRODUCTION_DIR: NOW + timedelta(days=88), STAGING_DIR: NOW + timedelta(days=62)})
+    host_env = tmp_path / "host.env"
+    host_env.write_text(f"ES_ACME_DIR={PRODUCTION_DIR}\n")
+    monkeypatch.setattr(ops_check, "CERT_STORE", store)
+    monkeypatch.setattr(ops_check, "HOST_ENV", host_env)
+    monkeypatch.setattr(ops_check, "_openssl_end", by_file.__getitem__)
+    sources = object.__new__(ops_check.VmSources)
+    sources.public_host = HOST
+    assert sources.cert_not_after() == NOW + timedelta(days=88)

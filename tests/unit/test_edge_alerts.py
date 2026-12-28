@@ -150,6 +150,9 @@ def test_cert_days_left_reads_the_certificate_where_the_proxy_keeps_it(
                     f"/CN={host}", "-keyout", str(issuer / f"{host}.key"), "-out", str(issuer / f"{host}.crt")],
                    capture_output=True, check=True)  # fmt: skip
     monkeypatch.setattr(ops_check, "CERT_STORE", store)
+    host_env = tmp_path / "host.env"  # the VM's: the store is read in the folder of the CA ES_ACME_DIR names (ADR-087)
+    host_env.write_text("ES_ACME_DIR=https://acme-v02.api.letsencrypt.org/directory\n")
+    monkeypatch.setattr(ops_check, "HOST_ENV", host_env)
     sources = object.__new__(VmSources)  # only the store reader; no metadata call
     sources.public_host = host
     end = sources.cert_not_after()

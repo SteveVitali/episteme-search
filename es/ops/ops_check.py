@@ -39,6 +39,7 @@ from es.ingest import freshness
 from es.obs.metrics import write_metrics_line
 from es.ops.budget_cut import apply_cut
 from es.ops.control_file import CONTROL_FILE, read_control
+from es.vendors.factory import CONFIGURATION_REFUSALS
 
 __all__ = [
     "BUDGET_LINES", "DECLINED_RATE", "DMCA_LEAD", "DOMAIN_LEAD", "LEAK_REVOCATIONS_DAY", "MAX_TOKENS_RATE",
@@ -93,7 +94,9 @@ WHERE budget = ANY(%s) AND period_start = (date_trunc('month', now() AT TIME ZON
 _COUNTS = """
 SELECT (SELECT count(*) FROM accounts WHERE created_at > now() - interval '1 hour'),
        (SELECT count(*) FROM api_keys WHERE revoked_reason LIKE 'leak\\_%%' AND revoked_at > now() - interval '1 day'),
-       (SELECT count(*) FROM jobs WHERE state IN ('failed', 'dead') AND updated_at > now() - interval '1 hour'),
+       (SELECT count(*) FROM jobs WHERE state IN ('failed', 'dead') AND updated_at > now() - interval '1 hour'
+          AND NOT (state = 'failed'
+                   AND coalesce(substring(last_error FROM ':([A-Za-z0-9_.-]+)$'), '') = ANY(%(refusals)s))),
        (SELECT count(*) FROM spend_calls WHERE state = 'orphaned' AND settled_at > now() - interval '1 hour'),
        (SELECT value FROM instance_state WHERE key = 'llm_vendor_block')
 """
@@ -261,7 +264,10 @@ class OpsCheck:
         return found
 
     async def counts(self, conn: Any) -> list[Breach]:
-        signups, leaks, failed_jobs, orphaned, block = await (await conn.execute(_COUNTS)).fetchone()
+        # A failed job refused a client disabled by configuration is not a failure to alert on (ADR-087); the job's
+        # own state stays failed (Part 03 §3.8), and dead jobs and every other failed job count.
+        params = {"refusals": sorted(CONFIGURATION_REFUSALS)}
+        signups, leaks, failed_jobs, orphaned, block = await (await conn.execute(_COUNTS, params)).fetchone()
         found: list[Breach] = []
         if signups > SIGNUPS_HOUR:
             found.append(Breach("signups-hour", f"{signups} accounts in an hour", {"count": signups}))

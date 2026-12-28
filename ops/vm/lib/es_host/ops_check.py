@@ -15,7 +15,8 @@ id with ``"error": true``: a check that cannot look is never a silent pass. Rows
 ``v1-5xx``                             > 2% of ``/v1`` request lines 5xx over 10 min, weighted by ``sample_rate``, at
                                        least 20 requests (the api container's journal)
 ``gate-closed``; ``worker-heartbeat``  ``/healthz`` not ok for > 5 min; ``worker_heartbeat_age_s`` > 180
-``cert-days-left``                     < 10 days, from the certificate in the proxy's store (§9.3)
+``cert-days-left``                     < 10 days, from the certificate in the proxy's store (§9.3) of the issuer
+                                       ``ES_ACME_DIR`` selects, never another issuer's (ADR-087)
 ``egress-half``; ``egress-shut``       the month's bytes ≥ 30 GiB, once a month with the ten top sources; the port
                                        shut by the month's ceiling (60 GiB unless raised) (§9.7; ADR-076)
 ``edge-flood``                         the drop counters up > 10,000 within 5 min, or conntrack above 80% of its max
@@ -29,8 +30,10 @@ report quotes (``es.ops.triggers``). Standard library, ``es.clock`` and the two 
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
+import re
 import shutil
 import ssl
 import subprocess
@@ -47,6 +50,7 @@ from es.clock import Clock
 from es.obs.ops_alert import Throttle, alert_line
 from es.ops.control_file import CONTROL_FILE, ControlFileError, parse_control
 from es_host.edge_status import EDGE_STATUS, STALE_AFTER, EdgeStatus, parse_edge_status
+from es_host.probe import HOST_ENV, acme_directory
 
 __all__ = ["READINGS", "STATE", "Breach", "HostCheck", "Sources", "fivexx_rate"]
 
@@ -73,7 +77,7 @@ class Sources(Protocol):
     def fetch_control(self) -> bytes: ...  # control/gcp-budget.json from the control bucket; raises on failure
     def request_lines(self, minutes: int) -> Iterable[str]: ...  # the api container's journal lines
     def healthz(self) -> dict[str, Any] | None: ...  # the 200 body, or None for any other answer
-    def cert_not_after(self) -> datetime | None: ...  # the proxy store's soonest certificate end
+    def cert_not_after(self) -> datetime | None: ...  # the active issuer's certificate end (certificate_end)
     def edge_status(self) -> bytes: ...  # EDGE_STATUS's content; raises when missing
 
 
@@ -284,6 +288,54 @@ _COMPUTE = "https://compute.googleapis.com/compute/v1"
 _STORAGE = "https://storage.googleapis.com/storage/v1"
 API_CONTAINER = "es-api-1"  # compose.prod.yaml's project `es`, service `api`
 CERT_STORE = Path("/var/lib/es/caddy/caddy/certificates")  # /data/caddy/certificates in the proxy (§9.3; ADR-076)
+_UNSAFE = re.compile(r"[^\w@.-]", re.ASCII)  # certmagic's safeKeyRE (Go's \w is ASCII)
+_SAFE_REPLACE = ((" ", "_"), ("+", "_plus_"), ("*", "wildcard_"), (":", "-"), ("..", ""))
+
+
+def _safe(key: str) -> str:
+    r"""certmagic v0.25.6 ``KeyBuilder.Safe`` (storage.go): lower-cased, trimmed, five replacements, then every
+    character outside ``[\w@.-]`` removed. Go's ``strings.NewReplacer`` replaces left to right without overlap, as
+    one pass of the alternation below does."""
+    key = key.lower().strip()
+    table = dict(_SAFE_REPLACE)
+    key = re.sub("|".join(re.escape(old) for old, _ in _SAFE_REPLACE), lambda m: table[m.group(0)], key)
+    return _UNSAFE.sub("", key)
+
+
+def issuer_folder(directory: str) -> str:
+    r"""The folder of the proxy's certificate store that holds certificates from the ACME ``directory``: Caddy 2.11.9
+    (certmagic v0.25.6) names it ``Safe(issuerKey(CA))``, where ``ACMEIssuer.issuerKey`` (acmeissuer.go) is the URL's
+    host, then ``-`` and its path with every ``/`` and ``\`` made ``-`` and ``-`` trimmed, when that is not empty
+    (ADR-087). ``https://acme-v02.api.letsencrypt.org/directory`` → ``acme-v02.api.letsencrypt.org-directory``."""
+    key = directory
+    with contextlib.suppress(ValueError):
+        parts = urllib.parse.urlsplit(directory)
+        key = parts.netloc.rpartition("@")[2]  # Go's URL.Host: host[:port], no user information
+        path = urllib.parse.unquote(parts.path).replace("/", "-").replace("\\", "-").strip("-")
+        if path:
+            key += "-" + path
+    return _safe(key)
+
+
+def active_certificate(store: Path, host: str, host_env: Path | None = None) -> Path:
+    """The certificate of ``host`` from the issuer ``ES_ACME_DIR`` selects (``es_host.probe.acme_directory``, so the
+    probe and this check agree on the CA): ``<store>/<issuer folder>/<host>/<host>.crt``. Another issuer's folder is
+    never read (§9.11's ``cert-days-left`` row; D-M4c.10-5)."""
+    return store / issuer_folder(acme_directory(host_env or HOST_ENV)) / _safe(host) / f"{_safe(host)}.crt"
+
+
+def certificate_end(store: Path, host: str, end_of: Callable[[Path], datetime], host_env: Path | None = None
+                    ) -> datetime | None:  # fmt: skip
+    """The active issuer's certificate end (``end_of`` reads a file's notAfter), or None when that file is absent."""
+    cert = active_certificate(store, host, host_env)
+    return end_of(cert) if cert.is_file() else None
+
+
+def _openssl_end(cert: Path) -> datetime:  # pragma: no cover - the VM's openssl
+    done = subprocess.run(["/usr/bin/openssl", "x509", "-noout", "-enddate", "-in", str(cert)],  # noqa: S603
+                          capture_output=True, text=True, check=True, timeout=10)  # fmt: skip
+    text = done.stdout.strip().removeprefix("notAfter=")
+    return datetime.strptime(text, "%b %d %H:%M:%S %Y %Z").replace(tzinfo=UTC)
 
 
 class VmSources:  # pragma: no cover - the VM's transports; M4c.10 runs them there
@@ -371,14 +423,8 @@ class VmSources:  # pragma: no cover - the VM's transports; M4c.10 runs them the
             return None
         return body if isinstance(body, dict) else None
 
-    def cert_not_after(self) -> datetime | None:
-        ends = []
-        for cert in CERT_STORE.glob(f"*/{self.public_host}/{self.public_host}.crt"):
-            done = subprocess.run(["/usr/bin/openssl", "x509", "-noout", "-enddate", "-in", str(cert)],  # noqa: S603
-                                  capture_output=True, text=True, check=True, timeout=10)  # fmt: skip
-            text = done.stdout.strip().removeprefix("notAfter=")
-            ends.append(datetime.strptime(text, "%b %d %H:%M:%S %Y %Z").replace(tzinfo=UTC))
-        return min(ends, default=None)
+    def cert_not_after(self) -> datetime | None:  # pragma: no cover - unit-tested on a scratch store (ADR-087)
+        return certificate_end(CERT_STORE, self.public_host, _openssl_end)
 
     def edge_status(self) -> bytes:
         return EDGE_STATUS.read_bytes()

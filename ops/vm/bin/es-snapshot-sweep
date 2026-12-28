@@ -1,8 +1,9 @@
 #!/usr/bin/python3 -P
-"""es-snapshot-sweep: the host entry of es_host.snapshot_sweep (Part 09 §9.1). PYTHONPATH=/opt/es/host/lib on the VM."""
+"""es-snapshot-sweep: the host entry of es_host.snapshot_sweep (Part 09 §9.1)."""
 
 import sys
 
+sys.path.insert(0, "/opt/es/host/lib")  # the host library is fixed, never the caller's (sudo drops PYTHONPATH)
 from es_host.snapshot_sweep import main
 
 sys.exit(main())

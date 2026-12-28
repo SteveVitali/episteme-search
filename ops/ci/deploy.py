@@ -296,8 +296,10 @@ class Deployer:
             self.run(["gcloud", "compute", "snapshots", "describe", name, "--project", self.project,
                       "--format=value(name)"])  # fmt: skip
         except CommandFailed:
+            # Regional, as REQ-D1-21 and §9.10 store every snapshot (compute.py's schedule: storage_locations); without
+            # the flag gcloud stores it in the multi-region "us" (D-M4c.10-9; ADR-087).
             self.run(["gcloud", "compute", "disks", "snapshot", DISK, "--zone", self.zone, "--project", self.project,
-                      "--snapshot-names", name])  # fmt: skip
+                      "--snapshot-names", name, "--storage-location", REGION])  # fmt: skip
             self.snapshots.append(name)
             self.log(f"deploy: step 2: snapshot {name} of {DISK}")
         else:
