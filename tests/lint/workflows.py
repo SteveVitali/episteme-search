@@ -13,6 +13,10 @@ workflow needs one.
 `images` push and `deploy` (Part 09 §9.9), both by Workload Identity Federation; ``ci.yml``, the `test` job, may
 never be added. Those two may federate (the login action, its provider and ``id-token: write``) and nothing else: a
 long-lived credential (a key, a key file's variable, a ``gcloud auth`` login, a cloud secret) fails in them too.
+
+``REFUSAL_ONLY_WORKFLOWS`` (M4c.10, ADR-086) may hold ``id-token: write`` and nothing more: ``live-checks.yml`` offers
+GitHub's OIDC token to Google to show that Google refuses it (REQ-D1-17's negative cases), so the login action and a
+provider stay refused there, as every long-lived credential does.
 """
 
 from __future__ import annotations
@@ -22,16 +26,19 @@ from pathlib import Path
 
 from tests.lint.harness import Violation
 
-__all__ = ["CLOUD_CREDENTIAL_WORKFLOWS", "NEVER_CREDENTIALED", "check_cloud_credentials"]
+__all__ = ["CLOUD_CREDENTIAL_WORKFLOWS", "NEVER_CREDENTIALED", "REFUSAL_ONLY_WORKFLOWS", "check_cloud_credentials"]
 
 CLOUD_CREDENTIAL_WORKFLOWS = frozenset({"images.yml", "deploy.yml"})  # M4c.4b: federation, nothing long-lived
 NEVER_CREDENTIALED = frozenset({"ci.yml"})  # the `test` job: none ever (§11.6)
+REFUSAL_ONLY_WORKFLOWS = frozenset({"live-checks.yml"})  # M4c.10: the OIDC token Google must refuse, no login
 
 # What Workload Identity Federation needs: the login action, its provider, the OIDC token permission.
 _FEDERATION = re.compile(
     r"google-github-actions/auth|workload_identity_provider|[\"']?id-token[\"']?\s*:\s*[\"']?write",
     re.IGNORECASE,
 )
+# The login itself: refused where only the OIDC token may be held (REFUSAL_ONLY_WORKFLOWS).
+_LOGIN = re.compile(r"google-github-actions/auth|workload_identity_provider", re.IGNORECASE)
 # A long-lived credential, or a way to one: refused in every workflow.
 _LONG_LIVED = re.compile(
     r"credentials_json|service_account_key"
@@ -59,9 +66,11 @@ def check_cloud_credentials(root: Path) -> list[Violation]:
     for path in _scope(root):
         federates = (path.parent.name == "workflows" and path.name in CLOUD_CREDENTIAL_WORKFLOWS
                      and path.name not in NEVER_CREDENTIALED)  # fmt: skip
+        refusal_only = path.parent.name == "workflows" and path.name in REFUSAL_ONLY_WORKFLOWS and not federates
         rel = path.relative_to(root).as_posix()
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
-            match = _LONG_LIVED.search(line) or (None if federates else _FEDERATION.search(line))
+            federation = None if federates else (_LOGIN if refusal_only else _FEDERATION).search(line)
+            match = _LONG_LIVED.search(line) or federation
             if match:
                 why = (
                     "a long-lived cloud credential" if _LONG_LIVED.search(line) else "federation outside images/deploy"

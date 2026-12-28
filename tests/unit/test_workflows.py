@@ -73,6 +73,7 @@ def test_every_workflow_runs_on_ubuntu_24_04_and_cancels_superseded_runs(name: s
 
 
 FEDERATED = {"images.yml": ("images", "ci"), "deploy.yml": ("deploy", "deployer")}  # workflow: (job, account)
+REFUSAL_ONLY = {"live-checks.yml": "federation"}  # workflow: the job whose token Google must refuse (REQ-D1-17)
 
 
 def federated_account_id(account: str) -> str:
@@ -103,6 +104,15 @@ def test_no_workflow_holds_a_long_lived_credential_and_only_two_federate(name: s
         (job_id, step) for job_id, job in load(name)["jobs"].items() for step in job["steps"]
         if "google-github-actions/auth" in step.get("uses", "")
     ]  # fmt: skip
+    if name in REFUSAL_ONLY:  # holds GitHub's OIDC token to show that Google refuses it (ADR-086)
+        assert not logins and "google-github-actions/auth" not in text, name
+        job_id = REFUSAL_ONLY[name]
+        for other, job in load(name)["jobs"].items():
+            assert ("id-token" in job.get("permissions", {})) == (other == job_id), (name, other)
+        assert load(name)["jobs"][job_id]["permissions"] == {"contents": "read", "id-token": "write"}
+        runs = [s["run"] for s in load(name)["jobs"][job_id]["steps"] if "run" in s]
+        assert runs and all(r.startswith("python3 ops/ci/federation_check.py ") for r in runs), runs
+        return
     if name not in FEDERATED:
         assert not logins and "id-token" not in text and "google-github-actions/auth" not in text, name
         return
@@ -626,7 +636,8 @@ def test_only_the_cache_cleanup_job_holds_a_write_permission(name: str) -> None:
         if (name, job_id) == ("eval-replay.yml", CLEANUP):
             assert permissions == {"actions": "write", "contents": "read"}
             continue
-        if FEDERATED.get(name, ("",))[0] == job_id:  # the OIDC token federation exchanges (M4c.4b), and the reads
+        if job_id in (FEDERATED.get(name, ("",))[0], REFUSAL_ONLY.get(name)):  # the OIDC token federation exchanges
+            # (M4c.4b), or the one Google must refuse (ADR-086), and the reads
             assert permissions == {**top, "id-token": "write"}, (name, job_id, permissions)
             continue
         assert isinstance(permissions, dict), (name, job_id, permissions)  # never `write-all` or `read-all`

@@ -1,0 +1,60 @@
+# Live checks from outside the VM (spec Part 09 §9.4, §9.9; M4c.10, ADR-086). Two jobs, neither deploys or reaches the
+# VM's shell:
+# - federation: this workflow is neither images.yml nor deploy.yml, so Google must refuse its OIDC token for both
+#   pools (REQ-D1-17's negative cases: on a pull request also another event and another ref). It asks only the
+#   Security Token Service, never a service account's token (ops/ci/federation_check.py).
+# - outside-scan: §9.4's outside scan of the static address from a GitHub-hosted runner, outside Google Cloud
+#   (REQ-F1-05, REQ-D1-06): one SYN per TCP port and one datagram.
+name: live-checks
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/live-checks.yml
+      - ops/ci/federation_check.py
+      - ops/outside_scan.py
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/live-checks.yml
+      - ops/ci/federation_check.py
+      - ops/outside_scan.py
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  federation:
+    name: federation refused
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write  # GitHub's OIDC token only: Google is expected to refuse it (no federated login step)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Google refuses this run's token for both pools
+        env:
+          ES_GCP_PROJECT_NUMBER: ${{ vars.ES_GCP_PROJECT_NUMBER }}
+        run: python3 ops/ci/federation_check.py --project-number "$ES_GCP_PROJECT_NUMBER" --pool es-github-deployer --pool es-github-ci
+
+  outside-scan:
+    name: outside scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The static address answers as §9.4 says
+        run: |
+          host="$(python3 -c 'import tomllib, urllib.parse; print(urllib.parse.urlsplit(tomllib.load(open("config/brand.toml", "rb"))["public_base_url"]).hostname)')"
+          address="$(getent ahostsv4 "$host" | awk 'NR == 1 {print $1}')"
+          python3 ops/outside_scan.py "$address"
