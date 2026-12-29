@@ -182,3 +182,23 @@ Not applied:
   eval path; CI runs what it runs.
 - DB tests as `es_api`: every `es-admin` command in the new tests runs through `admin.main` (or `as_api`) as `es_api`;
   states are written and read as the owner.
+- PR #87 checks on c8eddcc: `ci: pass #87@c8eddcc (test 52492642252; images 52492642182; eval-replay 52492642261)`.
+
+## Evidence report
+
+PR #87 (https://github.com/SteveVitali/episteme-search/pull/87), `ci: pass #87@c8eddcc`.
+
+| AC | Required layer | Achieved | Status | Evidence |
+|---|---|---|---|---|
+| AC-1 | engineered | engineered | met | `test_registry_command.py` (load in order as `es_api`, 0.318 s; no-op; four refusals; missing files; `show`); harness rows |
+| AC-2 | engineered | engineered | met | guard tests; `jobs-failed` fires; mutation 1 |
+| AC-3 | engineered | engineered | met | refusal tests; existing seed and `--file` tests green, assertions unchanged; mutation 2 |
+| AC-4 | engineered | engineered | met | `test_backfill_reset.py` (7), `test_backfill_reset_reread.py` (3); mutations 3–7 |
+| AC-5 | engineered | engineered | met | the compose test; mutation 8 |
+| AC-6 | engineered | engineered | met | runbook and checklist pins; RB-1/RB-4 reasons in the PR body |
+| AC-7 | engineered, CI | engineered, CI | met | ADR-088 indexed; `make lint`; `make pytest`; CI `test`, `images`, `eval-replay` pass |
+| AC-8 | live-executed | engineered | met-engineered(D-M4c.10b-1) | after the merge, the orchestrator under GATE DECISIONS 2026-12-29T08:28:15Z and 09:01:56Z |
+| universal | agentic | — | met | gap table |
+
+- **Closed:** 2026-12-29T09:45:53Z
+- **ci:** pass #87@c8eddcc (test 52492642252; images 52492642182; eval-replay 52492642261)
