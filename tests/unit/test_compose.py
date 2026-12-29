@@ -409,3 +409,20 @@ def test_postgresql_conf_is_baked_into_the_db_image() -> None:
     text = (REPO_ROOT / "docker" / "db" / "Dockerfile").read_text(encoding="utf-8")
     assert "COPY ops/postgresql.conf /etc/postgresql/postgresql.conf" in text
     assert 'CMD ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]' in text
+
+
+def test_es_admin_in_api_reads_the_same_contact_url_as_the_worker() -> None:
+    """M4c.10b (ADR-088; OPEN FINDINGS 2026-12-29): ``es-admin`` runs in ``api`` (Part 08 §8.12) and ``backfill seed``
+    builds the real CC-NEWS client, whose user agent names ``ES_CCNEWS_CONTACT_URL`` (Part 04 §4.3). ``api`` carries
+    the same entry as ``worker``, from the same host env file; unset, both are empty."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("ES_", "COMPOSE_"))}
+    url = "https://contact.example/es"  # a stand-in: the real value is configuration outside the repository
+    env.update(RELEASE_ENV, ES_CCNEWS_CONTACT_URL=url)
+    proc = subprocess.run(["docker", "compose", "-f", "compose.prod.yaml", "config", "--format", "json"],
+                          cwd=REPO_ROOT, env=env, capture_output=True, text=True, check=True)  # fmt: skip
+    services = json.loads(proc.stdout)["services"]
+    assert services["api"]["environment"]["ES_CCNEWS_CONTACT_URL"] == url
+    assert services["worker"]["environment"]["ES_CCNEWS_CONTACT_URL"] == url
+    unset = compose_config("compose.prod.yaml")["services"]
+    assert unset["api"]["environment"]["ES_CCNEWS_CONTACT_URL"] == unset["worker"]["environment"][
+        "ES_CCNEWS_CONTACT_URL"] == ""  # fmt: skip

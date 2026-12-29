@@ -18,7 +18,7 @@ from __future__ import annotations
 import time
 from collections import Counter
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import psycopg
 
@@ -31,13 +31,14 @@ from es.ingest.rights import OutletRights
 from es.ingest.run import RecordReader, make_ingest_handler, make_reingest_handler
 from es.ingest.write import Pipeline, read_outlets
 from es.registry.hosts import HostMatcher, PrefilterOutcome, RegistryRowLike
+from es.registry.loader import registry_loaded
 from es.sources.ccnews.client import CcNewsClient
 from es.sources.ccnews.poller import fetch_listings, listing_months, production_client
 from es.sources.ccnews.prefilter import Prefilter
 from es.sources.ccnews.reader import ObjectChangedError, ReaderLimits, SegmentReader, parse_member, read_record
 from es.sources.ccnews.records import CCNEWS_ADAPTER_ID, Extracted, RecordInput, from_capture
 from es.sources.port import Checkpoint, Discovered, Item, RecordPointer, WorkUnit, next_seq
-from es.worker.queue import RetryableJobError
+from es.worker.queue import PermanentJobError, RetryableJobError
 
 if TYPE_CHECKING:
     from es.worker.kinds import Handler
@@ -46,6 +47,7 @@ __all__ = [
     "CHUNK_RECORDS",
     "CcNewsSource",
     "Extractor",
+    "RegistryMissingError",
     "ingest_file_handler",
     "month_of",
     "production_pipeline",
@@ -164,9 +166,22 @@ def unit_of(path: str) -> WorkUnit:
     return WorkUnit(CCNEWS_ADAPTER_ID, "", path, {"month": month_of(path), "last_path": path}, None)
 
 
+class RegistryMissingError(PermanentJobError):
+    """No registry version is stored (Part 02 §2.4 "The operator's load"; Q-110; ADR-088). The host match would find
+    no outlet and every capture would be unlisted, so no file is read. Permanent, not retryable: a retry would only
+    spend the job's attempts while the registry stays empty. The file's row is left as it was, for ``es-admin backfill
+    reset`` to queue again once a version is loaded. Not a client refusal, so not in ``es.vendors.factory``'s sets:
+    ``jobs-failed`` counts it."""
+
+    code: ClassVar[str | None] = "registry_missing"
+
+
 async def production_source(conn: psycopg.AsyncConnection[Any]) -> CcNewsSource[OutletRights]:
     """The production adapter: the real client (refused in test and drill modes), the stored outlets' host match and
-    the sandboxed ``extract`` service (§4.6)."""
+    the sandboxed ``extract`` service (§4.6). With no registry version stored it raises ``RegistryMissingError``
+    before it builds anything, so the job fails before ``run_unit`` reads the file's row."""
+    if not await registry_loaded(conn):
+        raise RegistryMissingError("no outlet registry version is stored")
     outlets = await read_outlets(conn)
     matcher = HostMatcher({domain: o.rights for domain, o in outlets.items()})
     return CcNewsSource(production_client(), matcher, ExtractClient().extract)

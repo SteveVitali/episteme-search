@@ -13,7 +13,7 @@ import pytest
 from es.ops import admin
 from tests.db.jobs import connect
 from tests.support.database import Database
-from tests.support.pipeline import run
+from tests.support.pipeline import load_fixture_registry, run
 
 
 def _path(at: datetime, n: int) -> str:
@@ -36,6 +36,7 @@ def test_backfill_seed_writes_the_window_newest_first_skips_older_polled_files_a
 ) -> None:
     async def body() -> None:
         async with await connect(db.dsn_as("es_api")) as conn:
+            await load_fixture_registry(conn)  # the seed refuses while no registry version is stored (Q-110)
             await conn.execute("UPDATE policy_config SET value = '30' WHERE key = 'window_days'")
             await conn.execute("UPDATE schedules SET enabled = false")
             now = (await _now(conn)).replace(microsecond=0)
@@ -68,6 +69,7 @@ def test_backfill_seed_writes_the_window_newest_first_skips_older_polled_files_a
 def test_backfill_seed_file_reruns_a_failed_file_only(db: Database) -> None:
     async def body() -> None:
         async with await connect(db.dsn_as("es_api")) as conn:
+            await load_fixture_registry(conn)  # the seed refuses while no registry version is stored (Q-110)
             path = _path(await _now(conn), 1)
             await admin.backfill_seed(conn, [path])
             with pytest.raises(admin.AdminError, match="not a failed file"):
@@ -105,6 +107,7 @@ def test_a_second_rerun_of_the_same_object_keeps_the_larger_counted_prefix(db: D
     async def body() -> list[Any]:
         seen = []
         async with await connect(db.dsn_as("es_api")) as conn:
+            await load_fixture_registry(conn)  # the seed refuses while no registry version is stored (Q-110)
             path = _path(await _now(conn), 3)
             await admin.backfill_seed(conn, [path])
             for offset, etag in ((9, '"e1"'), (4, '"e1"'), (12, '"e1"'), (5, '"e2"')):
@@ -120,6 +123,7 @@ def test_a_second_rerun_of_the_same_object_keeps_the_larger_counted_prefix(db: D
 def test_ingest_file_skip_records_skipped_and_cancels_the_open_job(db: Database) -> None:
     async def body() -> None:
         async with await connect(db.dsn_as("es_api")) as conn:
+            await load_fixture_registry(conn)  # the seed refuses while no registry version is stored (Q-110)
             path = _path(await _now(conn), 2)
             await admin.backfill_seed(conn, [path])
             await admin.ingest_file_skip(conn, path, reason="truncated upstream")

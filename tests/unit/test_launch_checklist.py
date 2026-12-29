@@ -123,7 +123,7 @@ def test_the_real_voyage_client_still_refuses_to_send_without_the_opt_out() -> N
 
 def test_the_launch_rows_carry_section_9_13s_rows_without_an_hp_item() -> None:
     rows = {r[0]: " ".join(r[1:]) for r in _rows(_section(checklist(), "Launch rows"))}
-    assert list(rows) == [f"L-{n}" for n in range(1, 9)]
+    assert list(rows) == [f"L-{n}" for n in range(1, 10)]
     needles = {
         "L-1": ("pulumi up", "H18"),
         "L-2": ("nine probe checks", "staging CA"),
@@ -133,6 +133,15 @@ def test_the_launch_rows_carry_section_9_13s_rows_without_an_hp_item() -> None:
         "L-6": ("after the backfill and M4c.7's evaluation runs", "lowered", "steady values"),
         "L-7": ("probe_api_key", "check 9 returns 200"),
         "L-8": ("dmca_registered", "60 days before its three-year end", "REQ-B2-23"),
+        "L-9": (
+            "outlet registry loaded in production",
+            "es-admin registry load 1",
+            "then `2`",
+            "registry show",
+            "before `es-admin backfill seed`",
+            "Q-110",
+            "D-M4c.10b-1",
+        ),
     }
     for row, words in needles.items():
         for word in words:

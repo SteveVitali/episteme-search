@@ -15,7 +15,7 @@ from es.ops.backfill_state import BackfillState, read_state, render
 from tests.db.jobs import connect
 from tests.db.test_embed_stage import pending
 from tests.support.database import Database
-from tests.support.pipeline import as_worker, run
+from tests.support.pipeline import as_worker, load_fixture_registry, run
 from tests.support.sweep import set_vector, unit
 
 
@@ -60,6 +60,7 @@ def _seed(db: Database) -> tuple[str, str, str, str, str]:
 
     async def seed() -> None:
         async with await connect(db.dsn_as("es_api")) as conn:
+            await load_fixture_registry(conn)  # the seed refuses while no registry version is stored (Q-110)
             await admin.backfill_seed(conn, [a, b, c, d], reason="launch")
 
     run(seed())
