@@ -1,0 +1,1 @@
+2026-12-29T10:36:22Z files[ listed=1024 processing=1 done=2 skipped=1  ] docs=1749  voyage_usd_micro=10434  variable_usd_micro=10434  jobs_failed[  ] worker=Up_6_minutes

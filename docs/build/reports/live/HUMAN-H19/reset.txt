@@ -1,0 +1,9 @@
+--- reset dry-run 2026-12-29T10:30:50Z
+reset 1027 files (before the registry 18, no stored document 0, listed without a live job 1009); 1 outside the window skipped; 0 in flight left
+es-admin: dry run, nothing written: reset 1027 files (before the registry 18, no stored document 0, listed without a live job 1009); 1 outside the window skipped; 0 in flight left
+--- reset 2026-12-29T10:31:05Z
+es-admin: reset 1027 files (before the registry 18, no stored document 0, listed without a live job 1009); 1 outside the window skipped; 0 in flight left
+exit 0
+--- seed 2026-12-29T10:31:09Z
+es-admin: seeded 0 files; 0 before the window skipped
+exit 0
