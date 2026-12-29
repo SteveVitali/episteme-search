@@ -1,0 +1,71 @@
+2026-12-29T08:12:40Z
+ERROR:  column "created_at" does not exist
+LINE 1: select actor, action, object_id, created_at from audit_log o...
+                                         ^
+state|count
+(0 rows)
+kind|state|count
+budget_pacing|succeeded|3
+ccnews_list|failed|63
+embed_stall|succeeded|252
+expire_short|succeeded|757
+lexeme_df|succeeded|3
+monitor_embed|succeeded|63
+monitors_eval|succeeded|3785
+outlet_stats|succeeded|63
+purge_limits|succeeded|63
+purge_removed|succeeded|252
+purge_sessions|succeeded|252
+quota_check|succeeded|3
+retention|succeeded|3
+spend_sweep|succeeded|3785
+summary_sweep|succeeded|3
+suppression_check|succeeded|3
+(16 rows)
+documents
+0
+(1 row)
+budget|cap_micro_usd|committed_micro_usd
+llm_month|20000000|0
+variable_month|22930000|0
+voyage_month|11000000|0
+(3 rows)
+--- seed 08:12:41Z
+es-admin: ES_CCNEWS_CONTACT_URL is not set
+exit 1
+2026-12-29T08:12:44Z
+state|count
+(0 rows)
+kind|state|count
+budget_pacing|succeeded|3
+ccnews_list|failed|63
+embed_stall|succeeded|252
+expire_short|succeeded|757
+lexeme_df|succeeded|3
+monitor_embed|succeeded|63
+monitors_eval|succeeded|3785
+outlet_stats|succeeded|63
+purge_limits|succeeded|63
+purge_removed|succeeded|252
+purge_sessions|succeeded|252
+quota_check|succeeded|3
+retention|succeeded|3
+spend_sweep|succeeded|3785
+summary_sweep|succeeded|3
+suppression_check|succeeded|3
+(16 rows)
+--- seed 2026-12-29T08:16:41Z
+es-admin: seeded 1027 files; 0 before the window skipped
+exit 0
+2026-12-29T08:16:46Z
+state|state_reason|count
+listed||1027
+(1 row)
+kind|state|count
+ccnews_list|failed|63
+ingest_file|queued|1026
+ingest_file|running|1
+(3 rows)
+min|max
+crawl-data/CC-NEWS/2026/09/CC-NEWS-20260930090039-00085.warc.gz|crawl-data/CC-NEWS/2026/12/CC-NEWS-20261229034036-00189.warc.gz
+(1 row)

@@ -1,0 +1,18 @@
+2026-12-29T08:09:42Z
+pre: ES_ACME_DIR=… 
+root 644
+es-worker-1 Up 12 hours
+es-extract-1 Up 12 hours
+es-api-1 Up 12 hours
+es-db-1 Up 12 hours (healthy)
+es-proxy-1 Up 15 hours
+post: ES_ACME_DIR=… ES_CCNEWS_CONTACT_URL=… 
+restart 08:09:42Z
+restarted 08:10:02Z active
+es-worker-1 Up 21 seconds
+es-extract-1 Up 26 seconds
+es-api-1 Up 20 seconds
+es-db-1 Up 37 seconds (healthy)
+es-proxy-1 Up 26 seconds
+https://github.com/SteveVitali/episteme-search
+healthz 200

@@ -1,0 +1,9 @@
+{"check": 1, "detail": "ok", "name": "dns", "pass": true}
+{"check": 2, "detail": "ok: issuer O=\"Let's Encrypt\", CN=\"YE1\" (production)", "name": "tls", "pass": true}
+{"check": 3, "detail": "ok", "name": "port-80", "pass": true}
+{"check": 4, "detail": "ok", "name": "sni-and-host", "pass": true}
+{"check": 5, "detail": "ok", "name": "healthz", "pass": true}
+{"check": 6, "detail": "ok", "name": "probe-stream", "pass": true}
+{"check": 7, "detail": "ok", "name": "forwarding", "pass": true}
+{"check": 8, "detail": "ok", "name": "limits", "pass": true}
+{"check": 9, "detail": "ok", "name": "mcp", "pass": true}

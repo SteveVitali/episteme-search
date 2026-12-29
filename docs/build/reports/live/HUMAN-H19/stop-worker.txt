@@ -1,0 +1,5 @@
+pre 2026-12-29T08:28:31Z files[ listed=1009 processing=1 done=17  ] running_jobs[ ingest_file=1  ] es-worker-1=Up_18_minutes es-extract-1=Up_18_minutes es-api-1=Up_18_minutes es-db-1=Up_18_minutes_(healthy) es-proxy-1=Up_18_minutes 
+ Container es-worker-1 Stopping 
+ Container es-worker-1 Stopped 
+post 2026-12-29T08:28:34Z files[ listed=1009 processing=1 done=17  ] running_jobs[ ingest_file=1  ] es-worker-1=Exited_(0)_Less_than_a_second_ago es-migrate-1=Exited_(0)_18_minutes_ago es-extract-1=Up_18_minutes es-api-1=Up_18_minutes es-db-1=Up_18_minutes_(healthy) es-proxy-1=Up_18_minutes 
+healthz 200
