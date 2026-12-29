@@ -37,6 +37,7 @@ from es.ingest.rights import RIGHTS_COMPONENT
 from es.ops import accounts, admin, content
 from es.ops.policy import set_policy
 from es.registry import loader
+from es.registry.data import read_registry
 from es.shell.accounts import identity_hash
 from es.shell.keys import mint_key
 from es.shell.legal import LegalKind, add_request
@@ -199,16 +200,44 @@ def _path(at: datetime) -> str:
     return f"crawl-data/CC-NEWS/{at:%Y/%m}/CC-NEWS-{at:%Y%m%d%H%M%S}-00001.warc.gz"
 
 
+def _registry(env: Env) -> Subs:
+    """The test registry loaded: the backfill commands refuse while no version is stored (Part 02 §2.4; Q-110)."""
+    as_api(env.db, lambda aconn: loader.load_registry(aconn, fixture_registry(), actor="test"))
+    return {}
+
+
+def _committed_v1(env: Env) -> Subs:
+    """The image's committed version 1 loaded by the command's function, as ``registry load 1`` stores it."""
+    as_api(env.db, lambda aconn: admin.registry_load(aconn, 1, reason="first load"))
+    return {}
+
+
+def _read_file(env: Env) -> Subs:
+    """A file a day old read to ``done`` and its job ``succeeded``, with no stored document: a reset selects it."""
+    _registry(env)
+    path = _path(scalar(env.conn, "SELECT now()").astimezone(UTC).replace(microsecond=0) - timedelta(days=1))
+    file_id = scalar(env.conn, "INSERT INTO ingest_files (adapter_id, path, state, started_at, finished_at, counters) "
+                     "VALUES (1, %s, 'done', now(), now(), '{\"captures\": 4, \"unlisted\": 4}') RETURNING file_id",
+                     [path])  # fmt: skip
+    env.conn.execute("INSERT INTO jobs (kind, natural_key, state, payload, finished_at) VALUES ('ingest_file', %s, "
+                     "'succeeded', jsonb_build_object('file_id', %s::int, 'path', %s::text), now())",
+                     [path, file_id, path])  # fmt: skip
+    return {"path": path}
+
+
 def _listing(env: Env) -> Subs:
     """The CC-NEWS listing the real client would read: one file a day old (the client itself is refused in tests)."""
+    _registry(env)
     path = _path(scalar(env.conn, "SELECT now()").astimezone(UTC).replace(microsecond=0) - timedelta(days=1))
     env.monkeypatch.setattr(admin, "production_client", lambda: SimpleNamespace(close=lambda: None))
     env.monkeypatch.setattr(admin, "fetch_listings", lambda _client, _months, _v: [SimpleNamespace(paths=[path])])
     return {"path": path}
 
 
-def _file(state: str) -> Setup:
+def _file(state: str, *, registry: bool = False) -> Setup:
     def setup(env: Env) -> Subs:
+        if registry:
+            _registry(env)
         path = _path(datetime(2026, 1, 2, tzinfo=UTC))
         env.conn.execute("INSERT INTO ingest_files (adapter_id, path, state) VALUES (1, %s, %s)", [path, state])
         return {"path": path}
@@ -325,6 +354,11 @@ class Case:
 
 
 R = "harness reason"
+# The image's committed version 1 (Part 02 §2.4): a first load writes one `outlet.rights` row per outlet, in the file's
+# order, and one `registry.load` row; the reason is the version's note (the loader's audit rows carry no `reason`).
+V1 = read_registry(1)
+V1_AUDITS = (*(("outlet.rights", "outlet", r.domain, None) for r in V1.rows),
+             ("registry.load", "registry_version", "1", None))  # fmt: skip
 CASES: tuple[Case, ...] = (
     Case(("account", "show", "{login}"), setup=_account,
          check=_printed("account {acc} login fixture-4101 status active", "{prefix} active 'k0'")),
@@ -375,8 +409,21 @@ CASES: tuple[Case, ...] = (
     Case(("backfill", "seed", "--reason", R), (("backfill_seed", "ingest_files", "backfill", R),), setup=_listing,
          check=_sql("SELECT path, state::text FROM ingest_files", [("{path}", "listed")])),
     Case(("backfill", "seed", "--file", "{path}", "--reason", R), (("backfill_file", "ingest_file", "{path}", R),),
-         setup=_file("failed"), variant="--file",
+         setup=_file("failed", registry=True), variant="--file",
          check=_sql("SELECT state::text FROM ingest_files", [("listed",)])),
+    Case(("backfill", "reset", "--reason", R), (("backfill_reset", "ingest_file", "{path}", R),), setup=_read_file,
+         check=_sql("SELECT f.state::text, f.counters, j.state::text, j.generation FROM ingest_files f JOIN jobs j "
+                    "ON j.natural_key = f.path", [("listed", {}, "queued", 1)])),
+    Case(("backfill", "reset", "--dry-run"), setup=_read_file, variant="--dry-run",
+         check=_printed("{path}  done  no stored document (succeeded)  requeue",
+                        "reset 1 files (before the registry 0, no stored document 1, listed without a live job 0)")),
+    Case(("registry", "load", "1", "--reason", R), V1_AUDITS,
+         check=_sql("SELECT registry_version, row_count, note FROM outlet_registry_versions",
+                    [(1, len(V1.rows), R)])),
+    Case(("registry", "show"), setup=_committed_v1,
+         check=_printed(f"stored: version 1  sha256 {V1.sha256.hex()[:12]}  {len(V1.rows)} rows",
+                        "note: first load", f"image: version 1  sha256 {V1.sha256.hex()[:12]}  stored",
+                        "image: version 2", "  not stored")),
     Case(("ingest-file", "skip", "{path}", "--reason", R), (("ingest_file_skip", "ingest_file", "{path}", R),),
          setup=_file("listed"), check=_sql("SELECT state::text, state_reason FROM ingest_files",
                                            [("skipped", "operator")])),
@@ -419,7 +466,8 @@ SECTION_8_12 = {
     ("account", "show"), ("account", "create"), ("account", "suspend"), ("account", "unsuspend"),
     ("account", "terminate"), ("key", "create"), ("key", "revoke"), ("signup", "pause"), ("signup", "resume"),
     ("policy", "set"), ("policy", "show"), ("ai-output", "purge"), ("suppression", "apply"), ("suppression", "lift"),
-    ("outlet", "flag"), ("backfill", "seed"), ("ingest-file", "skip"), ("job", "cancel"), ("llm", "clear-vendor-block"),
+    ("outlet", "flag"), ("backfill", "seed"), ("backfill", "reset"), ("registry", "load"), ("registry", "show"),
+    ("ingest-file", "skip"), ("job", "cancel"), ("llm", "clear-vendor-block"),
     ("banner", "set"), ("banner", "clear"), ("terms", "publish"), ("legal", "list"), ("legal", "show"),
     ("legal", "add"), ("legal", "state"), ("legal", "replied"),
 }  # fmt: skip

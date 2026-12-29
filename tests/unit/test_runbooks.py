@@ -375,6 +375,23 @@ def test_rb_5_step_8_loads_the_copy_by_es_restore_and_runs_no_re_ingest() -> Non
     assert "es-admin backfill seed" in flat(sections("RB-5")["A real cold path"])
 
 
+def test_rb_5s_real_cold_path_checks_the_registry_then_resets_before_the_seed() -> None:
+    """M4c.10b (Q-110; ADR-088): step 5 of a real cold path opens with `es-admin registry show` (a load in order from
+    version 1 when none is stored), then the reset's dry run and the reset, then the seed, in that order."""
+    cold = flat(sections("RB-5")["A real cold path"])
+    step = cold[cold.index("5. The registry first") :]
+    order = [
+        "es-admin registry show",
+        "es-admin registry load <n> --reason",
+        "registry_missing",
+        "es-admin backfill reset --dry-run",
+        "es-admin backfill reset --reason",
+        "es-admin backfill seed",
+    ]
+    assert [step.index(x) for x in order] == sorted(step.index(x) for x in order), order
+    assert "outlet_registry_versions" in step and "in order from 1" in step
+
+
 def test_rb_9_step_4_makes_the_predeploy_snapshot_regional() -> None:
     """D-M4c.10-9 (REQ-D1-21): `predeploy-pg<major>` in `us-central1`, as `ops/ci/deploy.py`'s `predeploy-<sha>`."""
     step = _step("RB-9", 4)

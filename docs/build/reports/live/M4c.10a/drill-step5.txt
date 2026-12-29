@@ -1,0 +1,13 @@
+WARNING: 
+please see https://cloud.google.com/iap/docs/using-tcp-forwarding#increasing_the_tcp_upload_bandwidth
+2026-12-28T20:34:19Z
+install exit 0
+Created symlink '/etc/systemd/system/multi-user.target.wants/es-stack.service' → '/etc/systemd/system/es-stack.service'.
+Created symlink '/etc/systemd/system/timers.target.wants/es-snapshot-sweep.timer' → '/etc/systemd/system/es-snapshot-sweep.timer'.
+Created symlink '/etc/systemd/system/timers.target.wants/es-reboot-window.timer' → '/etc/systemd/system/es-reboot-window.timer'.
+Created symlink '/etc/systemd/system/timers.target.wants/es-ops-check.timer' → '/etc/systemd/system/es-ops-check.timer'.
+Created symlink '/etc/systemd/system/timers.target.wants/es-userstate-dump.timer' → '/etc/systemd/system/es-userstate-dump.timer'.
+install.sh: installed; start the stack with: systemctl start es-stack (after es-deploy has applied a release)
+inactive
+inactive
+2026-12-28T20:35:04Z

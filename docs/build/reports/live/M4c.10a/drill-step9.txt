@@ -1,0 +1,7 @@
+Deleted [https://www.googleapis.com/compute/v1/projects/<project>/zones/us-central1-a/instances/es-drill].
+Deleted [https://www.googleapis.com/compute/v1/projects/<project>/zones/us-central1-a/disks/es-drill-data].
+after 2026-12-28T20:38:05Z
+es-vm	RUNNING
+es-data	READY
+es-vm	READY
+healthz 200

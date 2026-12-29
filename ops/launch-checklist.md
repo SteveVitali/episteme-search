@@ -50,6 +50,7 @@ The rows of §9.13 that no HP item carries.
 | L-6 | after the backfill and M4c.7's evaluation runs, the Voyage limits lowered to §9.2's steady values (O2; Q-100) | launch | M4c.7's `vendor-limits` record | [ ] |
 | L-7 | `probe_api_key` minted on the operator's account and stored in `es-app-keys` (RB-6's path); check 9 returns 200 under it (O2) | launch | M4c.10's record | [ ] |
 | L-8 | the DMCA designation's registration date in `config/ops.toml` `[renewals] dmca_registered`, so `dmca-designation` alerts 60 days before its three-year end (REQ-B2-23) | launch | H13's marker; a `dmca-designation` record | [ ] |
+| L-9 | the outlet registry loaded in production, the committed versions in order (`es-admin registry load 1`, then `2`; `es-admin registry show` lists both `stored`), before `es-admin backfill seed` (Part 02 §2.4; Q-110) | the backfill; launch | the live record of D-M4c.10b-1 | [ ] |
 
 ## The budget row
 

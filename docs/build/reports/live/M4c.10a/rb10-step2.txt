@@ -1,0 +1,22 @@
++ readlink /opt/es/current
+/opt/es/releases/e5bc86b56986f73d636457aca10766a2eecce516
++ sudo /opt/es/current/ops/vm/install.sh --files-only /opt/es/current
++ tail -5
+install exit 0
++ echo 'install exit 0'
++ sudo env -i /opt/es/host/bin/es-post-provision-check
++ tail -3
+post-provision: conforms to Part 09 §9.1
++ sudo systemctl start es-ops-check.service
++ sleep 5
++ sudo python3 -c 'import json;d=json.load(open("/run/es/ops/host.json"));print("cert_days_left",d.get("cert_days_left"))'
+cert_days_left 87.9
++ sudo docker ps --format '{{.Names}} {{.Status}}'
+es-worker-1 Up 35 seconds
+es-extract-1 Up 34 seconds
+es-api-1 Up 59 seconds
+es-db-1 Up About a minute (healthy)
+es-proxy-1 Up 3 hours
+daemon-reload 0
+check exit 0
+2026-12-28T20:32:31Z

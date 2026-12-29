@@ -1,0 +1,2 @@
+es-userstate-dump.timer - Hourly user-state copy skipped, unmet condition check ConditionPathExists=!/etc/es/drill
+migrate_and_gate: gate: 0 safety record(s) applied; restore of copy 69: 0 suppression(s) and 0 outlet(s) applied again, 0 removed and 0 expired document(s) purged, 0 counter(s) rebuilt

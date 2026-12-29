@@ -1,0 +1,2 @@
+-rw-r--r-- 1 root root 0 Dec 28 20:33 /etc/es/drill
+2026-12-28T20:33:49Z

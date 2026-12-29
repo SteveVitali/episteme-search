@@ -436,6 +436,7 @@ and review pairs; write group changes; add the counters; set `resume_offset`; co
 | Voyage down or over budget | lexical-only after 6 h; a late vector bumps `ingest_seq` |
 | database restored | restore gate (03 §3.11); ingest resumes from the restored cursors with the same ids |
 | object changed at the source | `failed`, `object_changed`, alert (4.4) |
+| no registry version stored | the job fails `registry_missing` and the file is untouched; `backfill reset` queues it again (02 §2.4, 4.14) |
 
 **Counters** are `ingest_files.counters` (one JSON object a file), exported under the same names as metrics (09 §9.11):
 
@@ -460,7 +461,8 @@ record once.
 |---|---|
 | Scope | every listed file whose name time lies within `window_days` of the start (1,071 files, about 1.15 TB at the default `window_days`: files counted, bytes derived) |
 | Skipped before extraction | a document whose head's date shows it is already out of the window |
-| Seeding | `es-admin backfill seed` (08 §8.12) writes the files and their jobs at priority 100, records the two polled months' files outside the window as `skipped` (`before_window`), and then enables the `ccnews_list` schedule; the first poll therefore adds no old file at priority 10 |
+| Seeding | `es-admin backfill seed` (08 §8.12) writes the files and their jobs at priority 100, records the two polled months' files outside the window as `skipped` (`before_window`), and then enables the `ccnews_list` schedule; the first poll therefore adds no old file at priority 10. It refuses while no registry version is stored (02 §2.4) |
+| Reset | `es-admin backfill reset` (08 §8.12) returns every file inside the window that is `done`, `processing` or `failed` and was either read before the first registry version was loaded or is the current origin of no stored document, or that is `listed` with its job absent, `failed` or `dead`, to `listed`, offset 0 and counters `{}`, and queues its job afresh. Such a file outside the window that is unfinished is recorded `skipped` (`before_window`) instead. A `skipped` file, a cancelled job and a read in flight under a live lease are left alone. It refuses while no registry version is stored. It serves the cold path (03 §3.11.3) and files read before the registry (Q-110) |
 | Order | newest file first, so recent weeks become searchable first |
 | Concurrency | two streams and two extraction children before launch; one and one afterwards |
 | Embedding | about 371 M tokens: $3.41 after a full free allowance, about $5.10 after the evaluation snapshot's share of it, at most $7.41 (derived, 10 §10.4) |

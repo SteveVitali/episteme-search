@@ -61,7 +61,7 @@ from es.registry.data import (
 from es.registry.hosts import PSL_COMPONENT, psl_snapshot_version
 from es.shell.safety import JOURNAL, SafetyRecords, save_record
 
-__all__ = ["LoadResult", "load_registry", "outlet_rights_from_row", "reresolve_outlet", "summary"]
+__all__ = ["LoadResult", "load_registry", "outlet_rights_from_row", "registry_loaded", "reresolve_outlet", "summary"]
 
 type AsyncConn = psycopg.AsyncConnection[Any]
 
@@ -351,6 +351,13 @@ async def load_registry(
                  "tightened": len(result.tightened), "note": note},
         )  # fmt: skip
     return result
+
+
+async def registry_loaded(conn: AsyncConn) -> bool:
+    """Whether any registry version is stored (§2.4 "The operator's load"; Q-110). While none is, no file is read and
+    the backfill commands refuse: the host match would find no outlet, so every capture would be unlisted."""
+    row = await (await conn.execute("SELECT EXISTS (SELECT FROM outlet_registry_versions)")).fetchone()
+    return bool(row and row[0])
 
 
 def _opts_out(row: Mapping[str, Any]) -> bool:
