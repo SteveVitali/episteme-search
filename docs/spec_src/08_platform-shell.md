@@ -667,7 +667,8 @@ repeated with `--mirror-later` and a reason commits; the worker uploads the reco
 | `policy set <key> <value> --reason [--mirror-later]`, `policy show` | the audited command of Part 02 §2.3; the blurb switch-off, a lower blurb cap and a lower `verbatim_guard_k` write a safety record (Q-90) |
 | `ai-output purge`, suppression commands `[--mirror-later]` | Part 02 §2.8, §2.9; the pointer erase of Q-73 is part of a suppression command (§2.7); a purge writes a `purge_output` safety record (Part 03 §3.11.1; Q-90) |
 | `outlet flag <domain> <crawl_blocked, blurb_off or summary_disabled> <on or off> --reason [--request <id>] [--mirror-later]` | Part 02 §2.4: sets or clears one flag under the rights lock and re-resolves the outlet's documents; M1.3. `--request` cites a `legal_requests` row and is checked like a suppression command's `request_ref` (§8.10); M4b.4 |
-| `backfill seed [--file <path>]`, `ingest-file skip <path> --reason` | Part 04 §4.14; M0.8 |
+| `registry load <n> --reason`, `registry show` | Part 02 §2.4: loads the image's committed version `n` under the rights lock; a refusal exits and names it; `show` prints the stored versions and the image's files; M4c.10b (Q-110) |
+| `backfill seed [--file <path>]`, `backfill reset --reason` or `--dry-run`, `ingest-file skip <path> --reason` | Part 04 §4.14; M0.8; `backfill reset` M4c.10b (Q-110) |
 | `job cancel <id> --reason` | sets a job `cancelled` (Part 03 §3.8); M0.8 |
 | `llm clear-vendor-block` | Part 06 §6.10 |
 | `banner set <text>`, `banner clear` | `console_banner` |

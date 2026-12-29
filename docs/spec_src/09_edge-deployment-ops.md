@@ -760,6 +760,7 @@ intake checklists of Part 02 §2.9 and its one reply template.
 | HP-11 | alert role address, Cloud Monitoring app | H12 | first deploy |
 | HP-14 | publish `/legal` and the privacy policy (Part 02 §2.14, §9.14) | H14 | launch (GATE-G3) |
 | HP-F1-1 | accept Let's Encrypt's subscriber agreement; Caddy agrees at first issuance | H15 | first proxy start |
+| — | the outlet registry loaded in production, the committed versions in order (`es-admin registry load`, Part 02 §2.4; Q-110) | — | the backfill; launch |
 | — | the nine probe checks (§9.9) passed on the staging CA and on the production CA; workspace and Voyage limits recorded | — | launch |
 | — | one live capper test (O2): a synthetic budget message at ratio 1.2, with the function's target set to the drill VM, rewrites the control file, makes the cut (it lasts that month) and stops the drill VM | — | launch |
 | — | after the backfill and M4c.7's evaluation runs, the Voyage limits lowered to §9.2's steady values (O2; Q-100) | — | launch |

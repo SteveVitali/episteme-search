@@ -2,9 +2,9 @@
 # HUMAN-H19 — Production Voyage and backfill
 
 - **Kind:** human · **Phase:** M4c · **Sequence:** 73 of 86
-- **Depends on:** M4c.10, M4c.10a
+- **Depends on:** M4c.10, M4c.10a, M4c.10b
 - **Blocks:** M4c.7; GATE-G3
-- **Owner:** the operator (spec §11.8: "the owner is the operator")   **Scheduled:** trigger: after M4c.10 and M4c.10a land (§11.8: "after M4c.10"; M4c.10a: run-time insert, 2026-12-28, the drill's registry login and the first drill passing)
+- **Owner:** the operator (spec §11.8: "the owner is the operator")   **Scheduled:** trigger: after M4c.10, M4c.10a and M4c.10b land (§11.8: "after M4c.10"; M4c.10a: run-time insert, 2026-12-28, the drill's registry login and the first drill passing; M4c.10b: run-time insert, 2026-12-29, the production registry load, then the orchestrator finishes items 2 and 3 by D-M4c.10b-1)
 - **Withheld until done:** that the backfill is complete (REQ-C3-18; GATE-G3 row 7); ρ on the production corpus (REQ-C2-09, REQ-D3-14, closing at M4c.7); the Voyage limits after the backfill (REQ-D1-33); M4c.7's readout
 - **Deferrals so far:** 0   <!-- a second deferral stops the chain for an explicit operator choice -->
 - **Readout:** `docs/build/readouts/HUMAN-H19.md` (from `templates/READOUT.md`)

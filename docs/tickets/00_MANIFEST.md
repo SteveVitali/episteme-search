@@ -79,7 +79,7 @@ operator's words (DEFERRALS rule 5). Not scheduled: H1, H9, H10 and H16 (§11.8 
 | HUMAN-H12 | the alert role address and the Cloud Monitoring app | the operator | trigger: during M4c, after HUMAN-H8 and before HUMAN-H18 (§11.1 M4c entry) | HUMAN-H18 |
 | HUMAN-H15 | find the zone's host, add Part 09 §9.3's three records, note them in Episteme's DNS plan, accept the CA subscriber agreement | the operator | trigger: before HUMAN-H18's first proxy start (§11.8: "before H18"; Part 09 §9.3: "before the first proxy start, because issuance needs them"); the A record may be added within H18, after `pulumi up` (Q-98) | HUMAN-H18's first proxy start; GATE-G3 |
 | HUMAN-H18 | first deploy: `pulumi up` with M4c.1's program, host files installed (RB-10), the operator's first start of `deploy.yml`, the probe on the staging then the production certificate; after M4c.9 | the operator | trigger: after M4c.9, M4c.9a, M4c.9b, M4c.9c and M4c.9d land (M4c.9a and M4c.9b: run-time inserts, 2026-12-24; M4c.9c: 2026-12-25; M4c.9d: 2026-12-26, before item 4's next probe) and HUMAN-H11, H12 and H15 are ticked (§11.8: "after M4c.9"); the chain is on `main` first (§11.1 landing barriers) | M4c.10; GATE-G3 |
-| HUMAN-H19 | production opt-out date written to `voyage_training_opt_out_at` of the production database, then `es-admin backfill seed`, about 20.5 h unattended; after M4c.10 | the operator | trigger: after M4c.10 and M4c.10a land (§11.8: "after M4c.10"; M4c.10a: run-time insert, 2026-12-28, the drill's registry login) | M4c.7; GATE-G3 |
+| HUMAN-H19 | production opt-out date written to `voyage_training_opt_out_at` of the production database, then `es-admin backfill seed`, about 20.5 h unattended; after M4c.10 | the operator | trigger: after M4c.10, M4c.10a and M4c.10b land (§11.8: "after M4c.10"; M4c.10a: run-time insert, 2026-12-28, the drill's registry login; M4c.10b: run-time insert, 2026-12-29, the production registry load, D-M4c.10b-1) | M4c.7; GATE-G3 |
 | HUMAN-H17 | GitHub secret-scanning enrolment; the feature stays behind its flag until then; after launch, optional | the operator | trigger: after GATE-G3 and opening; optional | nothing (§11.8: "after launch, optional") |
 
 ## The chain
@@ -184,6 +184,7 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 71 | `71_HUMAN-H18__first-deploy.md` | M4c | human | §11.8 H18: first deploy: `pulumi up` with M4c.1's program, host files installed (RB-10), the operator's first start of `deploy.yml`, the probe on the staging then the production certificate; after M4c.9 | operator act · blocks M4c.10; GATE-G3 |
 | 72 | `72_M4c.10__live-acceptance-after-first-deploy.md` | M4c | ticket | §11.2 M4c.10: Live acceptance after the first deploy: every "on the VM" clause of M4c.1 to M4c.6, the first restore drill, the live capper test (ag (H8, H11, H12, H15, H18)) | Gate status: HUMAN-H8, H11, H12, H15, H18 · `autonomous=false` |
 | 72a | `72a_M4c.10a__the-drill-and-rebuild-paths-pull-their-images.md` | M4c | ticket | run-time insert (M4c.10's first RB-5 drill failed at `db`: the registry refused an unauthenticated pull on `es-drill`, D-M4c.10-1; operator rulings GATE DECISIONS 2026-12-28T17:53:24Z): every path that starts the stack on a VM pulls the release's images as that VM's own account: one shared `es_host` login helper (es-deploy step 2's), present-or-pulled from `release.env` so es-vm's boot keeps no registry dependency, called by `es-stack start`, by `es-drill` as a timed `images` step and before RB-4/RB-5's raw `compose` steps; no new IAM; `predeploy-*` with `--storage-location us-central1` (D-M4c.10-9, and RB-9); every Python host entry inserts its library path (D-M4c.10-8); `cert-days-left` reads only the `ES_ACME_DIR` issuer's certificate (D-M4c.10-5); RB-10's proxy reload step with the `--force` rule; `jobs-failed` leaves out jobs refused a client disabled by configuration, `domain_expires` from RDAP, the pre-H13 DMCA alert accepted (D-M4c.10-10); RB-5 step 8 by Q-109 (D-M4c.6-3); `test_drill_compose.py` green first (the nightly finding); ADR-087; then ONE RB-5 drill, snapshot path, after the merge and its deploy (d; live stage) | Gate status: the drill's pre-authorization (GATE DECISIONS 2026-12-28T17:53:24Z; expires at close, so the post-merge drill needs renewed words); the deploy and RB-10 step 2 need the operator's words · `autonomous=false` · live drill D-M4c.10a-1 if not observable at close · forks from M4c.10's branch, `build/m4c.10-live-acceptance-after-first-deploy` |
+| 72b | `72b_M4c.10b__the-production-outlet-registry-load.md` | M4c | ticket | run-time insert (HUMAN-H19 found production has no outlet registry: every capture `unlisted`, 17 files done with 0 documents, the worker stopped; and `es-admin backfill seed` could not run in `api` without `ES_CCNEWS_CONTACT_URL`; OPEN FINDINGS 2026-12-29; operator rulings GATE DECISIONS 2026-12-29T08:28:15Z): `es-admin registry load <n> --reason` (§2.4's loader on the image's committed `us-outlets-v<n>.csv`, actor `es-admin`, refusals an exit with a named message, a same-SHA reload a no-op) and `registry show`; no file read while no registry version is stored (`ingest_file` fails `registry_missing`, the file untouched); `backfill seed`, `--file` and `backfill reset` refuse without one; `es-admin backfill reset` (`--reason` or `--dry-run`) re-queues afresh every window file read before the first version or with no stored document, and every `listed` file without a live job (a `registry_missing` refusal, a cold path's restored row), records an unfinished one outside the window `skipped`, locks jobs before files (also §3.11.3's cold-path step 4); `ES_CCNEWS_CONTACT_URL` on `api`; RB-5's cold-path registry check and step 5's reset; launch row L-9; ADR-088; spec Q-110 (v1.9) applied by the planner; live part (deploy, load v1 then v2, reset, one seed, the worker, watch to the end) D-M4c.10b-1 (d; live stage) | Gate status: GATE DECISIONS 2026-12-29T08:28:15Z (two rows); one pre-flight question before the deploy (the worker restarted by it, the mass `registry_missing` refusals and `jobs-failed`, the planner's readings of Q-110) · `autonomous=false` · live part D-M4c.10b-1 · forks from M4c.10a's branch, `build/m4c.10a-the-drill-and-rebuild-paths-pull-their-images` |
 | 73 | `73_HUMAN-H19__production-voyage-and-backfill.md` | M4c | human | §11.8 H19: production opt-out date written to `voyage_training_opt_out_at` of the production database, then `es-admin backfill seed`, about 20.5 h unattended; after M4c.10 | operator act · blocks M4c.7; GATE-G3 |
 | 74 | `74_M4c.7__launch-readiness-run.md` | M4c | ticket | §11.2 M4c.7: Launch readiness run on the VM: readout of the backfill, benchmarks, R6, θ if ready (REQ-C5-06), hosted-client check (ag (H6, H18, H19)) | Gate status: HUMAN-H6, H18, H19 · `autonomous=false` · M4c exit report |
 | 75 | `75_GATE-G3__launch-after-m4c.md` | M4c | gate | §11.9 GATE-G3, after M4c: rows 1 to 15 quoted verbatim (R6, VM latency, deployed Asks, ρ on production, θ, backfill, restore drill, probe and capper, budgets, HUMAN rows ticked, rendered pages, graduation triggers, canary, launch checklist) | STOP: operator disposition · `readouts/GATE-G3.md` |
@@ -1186,6 +1187,27 @@ ledger is frozen and was not edited.
   no executed contract cites the removed words (M4c.6's RB-5 text is a runbook, changed by M4c.10a). The research
   ledger and design notes are frozen and unedited · approver: the operator, **"Drop the re-ingest from the drill
   (Recommended)"** (GATE DECISIONS 2026-12-28T17:53:24Z, D-M4c.6-3) · Q-109 · ADR: ADR-087, written by M4c.10a.
+- 2026-12-29 · Part 02 §2.4 (a new paragraph, **The operator's load**, after **Loading**); Part 03 §3.11.3 (the cold
+  path's step 4 names the command); Part 04 §4.14 (the Seeding row's refusal; a new Reset row); Part 08 §8.12 (a new
+  `registry` row; the backfill row gains `backfill reset`); Part 09 §9.13 (a checklist row: the registry loaded);
+  Appendix B (new row Q-110; the register's preamble); the status block (v1.9 and its delta) and the Q ranges of Part 0,
+  Part 11 and Appendix B; `docs/spec_src/check_spec.py` (the Q pin 109 → 110) · before: §2.4 described the loader but no
+  operator act ran it, §8.12 listed no registry command, and nothing stopped a backfill on an empty registry, so
+  HUMAN-H19 read 17 files to `done` with every capture `unlisted` and no document (OPEN FINDINGS 2026-12-29) → after:
+  `es-admin registry load <n> --reason` and `registry show` (§8.12); production loads the committed versions in order
+  from version 1 before its first backfill; while no version is stored no file is read (`registry_missing`, a §4.13
+  failure row) and the backfill commands refuse (§2.4, §4.14); `es-admin backfill reset` (`--reason` or `--dry-run`)
+  re-queues afresh every window file read before the first version or with no stored document, and every `listed`
+  file without a live job, records an unfinished one outside the window `skipped`, and is the cold path's step 4
+  (§4.14, §3.11.3); §9.13's checklist gains the load. No requirement id is added, withdrawn or
+  changed; a design decision is added, so an ADR is owed. Tickets updated: M4c.10b carries the code, the runbook and
+  checklist steps and the ADR (`72b_M4c.10b__the-production-outlet-registry-load.md`); HUMAN-H19's marker gains the
+  dependency; no executed contract cites the changed words. The research ledger and design notes are frozen and
+  unedited · approver: the operator, **"Insert M4c.10b, then I finish H19 (Recommended)"** (GATE DECISIONS
+  2026-12-29T08:28:15Z: "`es-admin registry load <file>` (§2.4's loader, audited), … a reset that re-queues files
+  ingested before the registry, … and §8.12's list amended"); the §2.4, §3.11.3, §4.14 and §9.13 sentences and the
+  version-number argument are the planner's reading under those words, which the operator may rule otherwise · Q-110 ·
+  ADR: ADR-088, written by M4c.10b.
 
 ## Decomposition decisions
 
@@ -2388,3 +2410,81 @@ Each is also recorded in the named contract, which stops and asks rather than gu
     - D-M4c.10-5's unit-test verify allowed;
     - the live "Unauthenticated" evidence for no new IAM;
     - RB-10's realistic trigger.
+- 2026-12-29 · Round 1 · insert `72b_M4c.10b__the-production-outlet-registry-load.md` (M4c.10b, Sequence 72b of 86)
+  after M4c.10a and before HUMAN-H19. The trigger: HUMAN-H19's backfill found production has no outlet registry
+  (OPEN FINDINGS 2026-12-29, observed 08:26Z). Only `es_eval s1` and tests call `load_registry`, `es-admin` had no
+  registry command and §8.12 listed none, so every capture was `unlisted`: 17 files done with 0 documents, 1 left
+  `processing` when the worker was stopped at 08:28:34Z. And the seed could not run in `api` without
+  `ES_CCNEWS_CONTACT_URL` (OPEN FINDINGS 2026-12-29, observed 08:12:41Z). The operator chose the insert and its live
+  part (GATE DECISIONS 2026-12-29T08:28:15Z, two rows). Authored by `decompose-spec mode=extend` scoped to this insert
+  (Phase 3 contract, Phase 4 fresh-context review).
+
+  The decisions the contract owns:
+  - `es-admin registry load <n> --reason` takes a version number. It loads the image's committed
+    `us-outlets-v<n>.csv` through §2.4's loader, actor `es-admin`. Refusals exit 1 with a named message, and a
+    same-SHA reload is a no-op. `registry show` prints the stored and committed versions.
+  - Production loads v1 then v2. The loader allows v2 first and both admit the same pages, but this order gives the
+    committed history, runs the later-version path once, and is what the operator's words name.
+  - No file is read while no version is stored: an `ingest_file` job fails `registry_missing`, permanently (a
+    retryable refusal would burn every queued job's attempts), its file untouched, and `jobs-failed` counts it.
+    `backfill seed`, `--file` and `backfill reset` refuse.
+  - `es-admin backfill reset` (`--reason` or `--dry-run`, no network) re-queues afresh:
+    - every window file read before the first version, or the current origin of no stored document;
+    - every `listed` file without a live job: a refusal, a purged job, or a cold path's restored row.
+    It records an unfinished candidate outside the window `skipped`, so H19's backfill can reach "Done". It keeps
+    `listed_at` and the job's priority, locks jobs before files, skips in-flight reads, and is idempotent. A re-read
+    of a file that had stored documents undercounts its redeliveries; that is accepted.
+  - `ES_CCNEWS_CONTACT_URL` on `api`, with a compose test.
+  - RB-5's cold path checks for a registry at the head of step 5 and names the reset. Launch row L-9. ADR-088.
+
+  The spec amendment Q-110 (§2.4, §3.11.3, §4.13, §4.14, §8.12, §9.13; v1.9) lands with this line (§ Spec amendments
+  applied).
+
+  The live part is D-M4c.10b-1, the orchestrator's after the merge under the 08:28:15Z words: pre-state, one deploy,
+  a settle check, `registry load 1` and `2`, the reset's dry run then the reset, one seed with no `-e`, the worker
+  check, and a watch to the end with `es.ops.backfill_state`. `es-deploy` recreates `worker`, so the stopped worker
+  restarts at the deploy, before any load. The guard makes that harmless, but it differs from the words, so the
+  orchestrator asks one pre-flight question first. The question also covers the mass `registry_missing` refusals and
+  `jobs-failed`, and the planner's readings of Q-110.
+
+  Forks from M4c.10a's branch, `build/m4c.10a-the-drill-and-rebuild-paths-pull-their-images` (the chain tip). Branch
+  `build/m4c.10b-the-production-outlet-registry-load`. HUMAN-H19 now depends on M4c.10b (its marker and § Human
+  prerequisites). Owns no requirement id and changes none.
+  - Size: ≤ 1,250 changed lines, working set ≈ 36k of 90k by the manifest's formula (≈ 115k full read, for the 1M
+    worker); not split.
+  - Pre-declared cut: M4c.10b-a (the registry and its guards) → M4c.10b-b (the reset and the contact URL).
+  - Not taken: OPEN FINDINGS 2026-12-28's drill-VM timers and `pd-balanced` row (its trigger is an insert touching
+    `ops/vm`; this one does not), the registry's contents (Q-51), H19's ticks and D-M4c.10a-1's snapshot clause.
+  - No row moved and no file renamed. `nextTicket` stays M4c.10b, then HUMAN-H19. `lastCompleted`, `chainTip`,
+    `returnPass` and `blockedOn` are unchanged.
+  - Dispatch: headless, Opus 5.5, 1M, effort high.
+
+  Phase-4 review (fresh-context subagent; read the code, the captures, the records and the Q-110 diff): 3 blockers, 9
+  should-fix and 8 nits, all applied.
+  - **blockers:**
+    - the reset stranded `listed` files with no job: a cold path's restored rows (the copy holds no `jobs`, and the
+      seed never queues an existing row) and refusals whose job was purged. Clause (b) is now "job absent, `failed` or
+      `dead`";
+    - window-bounding the reset left seeded files that had moved out of the window `listed` forever, so
+      `backfill_state`'s "Done" could not hold. They are now recorded `skipped` (`before_window`);
+    - the reset locked files before jobs, the reverse of a worker batch: it now locks jobs first, and the timeout
+      exit is stated (the load's lock wait too).
+  - **should-fix:**
+    - idempotence: a second reset selects nothing;
+    - `--dry-run` needs no `--reason` (§8.12 amended to "`--reason` or `--dry-run`");
+    - RB-5's registry check moved to the head of step 5, where `api` runs;
+    - the existing seed tests gain a fixture registry;
+    - the live order gained a settle check, expected totals, `backfill_state` and a fuller pre-state;
+    - the pre-flight question names the planner's readings;
+    - the re-read undercount is decided;
+    - "no stored document" reads the current origin, and in-flight reads are excluded;
+    - the size budget is 1,250 lines, not 900.
+  - **nits:**
+    - the `last_error` code-suffix match, and not a `RealClientRefusedError` subclass;
+    - the job's priority kept;
+    - `listed_at` kept;
+    - the refusal-test seam;
+    - three factual slips;
+    - §4.14's Reset row reworded;
+    - a §4.13 failure row;
+    - the alert mail in the pre-flight.

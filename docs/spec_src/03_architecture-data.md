@@ -957,8 +957,8 @@ cold path
 1  migrate --migrate-only into an empty database: no seeding, no gate
 2  es-restore
 3  migrate: the gate applies the safety records made since the copy
-4  reset ingest_files inside the window to state 'listed', resume_offset 0, counters '{}' and run the backfill command of
-   Part 04 §4.14 (O1: the restored 'done' rows would otherwise skip every file)
+4  reset ingest_files inside the window to state 'listed', resume_offset 0, counters '{}' (es-admin backfill reset,
+   Part 04 §4.14; Q-110) and run the backfill command (O1: the restored 'done' rows would otherwise skip every file)
 5  the worker re-ingests the window under the ids of §3.3
 ```
 

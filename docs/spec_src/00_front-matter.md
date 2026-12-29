@@ -1,6 +1,6 @@
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.8 · 2026-12-28 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-109;
+- **Status:** canonical · v1.9 · 2026-12-29 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-110;
   every Q row is answered
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
@@ -53,8 +53,16 @@
   cold-path drill now loads the newest `userstate/` copy into an empty, migrated database and counts it, with no
   re-ingest; drill mode is unchanged, and a real cold path keeps its re-ingest (Part 03 §3.11.3). No requirement id is
   added, withdrawn or changed.
+- **v1.8 → v1.9 delta (2026-12-29), one paragraph:** an amendment, Q-110, recorded under the manifest's
+  `## Spec amendments applied`. HUMAN-H19 found that production had no outlet registry: nothing outside evaluation called §2.4's
+  loader and §8.12 listed no command for it, so every capture was `unlisted` and the backfill marked files done with no
+  document. §8.12 now lists `es-admin registry load <n>` and `registry show`, and `backfill reset`, which re-queues a
+  file read before the registry or left without a live job (and serves §3.11.3's cold-path step 4). §2.4 says production
+  loads the committed versions in order before its first backfill, and that while no version is stored no file is read
+  and the backfill commands refuse; §4.13 and §4.14 add the `registry_missing` row, the reset row and the seed's
+  refusal; §9.13's checklist adds the load. No requirement id is added, withdrawn or changed.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-109 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-110 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -206,7 +214,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-109, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-110, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |

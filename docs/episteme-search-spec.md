@@ -2,7 +2,7 @@
 
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.8 · 2026-12-28 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-109;
+- **Status:** canonical · v1.9 · 2026-12-29 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-110;
   every Q row is answered
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
@@ -55,8 +55,16 @@
   cold-path drill now loads the newest `userstate/` copy into an empty, migrated database and counts it, with no
   re-ingest; drill mode is unchanged, and a real cold path keeps its re-ingest (Part 03 §3.11.3). No requirement id is
   added, withdrawn or changed.
+- **v1.8 → v1.9 delta (2026-12-29), one paragraph:** an amendment, Q-110, recorded under the manifest's
+  `## Spec amendments applied`. HUMAN-H19 found that production had no outlet registry: nothing outside evaluation called §2.4's
+  loader and §8.12 listed no command for it, so every capture was `unlisted` and the backfill marked files done with no
+  document. §8.12 now lists `es-admin registry load <n>` and `registry show`, and `backfill reset`, which re-queues a
+  file read before the registry or left without a live job (and serves §3.11.3's cold-path step 4). §2.4 says production
+  loads the committed versions in order before its first backfill, and that while no version is stored no file is read
+  and the backfill commands refuse; §4.13 and §4.14 add the `registry_missing` row, the reset row and the seed's
+  refusal; §9.13's checklist adds the load. No requirement id is added, withdrawn or changed.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-109 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-110 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -208,7 +216,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-109, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-110, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |
@@ -1503,6 +1511,12 @@ command may have set them on a publisher's request (O1). Only the audited `outle
 such a flag; setting or clearing one re-resolves the outlet's documents as step 3 does, and setting one saves the same
 safety record. Version 2 adds `marketbeat.com` to the denylist (Part 04 §4.5). An outlet that leaves scope stops ingest;
 its stored documents stay until they expire or a host suppression removes them (O1).
+
+**The operator's load.** `es-admin registry load <n>` (Part 08 §8.12) runs the loader on version `n`'s committed file
+in the release image. A refusal exits and names it; a version already stored with the same SHA-256 changes nothing.
+A database starts with no version, so production loads the committed versions in order from version 1, before its
+first backfill. While no version is stored, no file is read: an `ingest_file` job fails with `registry_missing` and
+leaves its file as it was, and the backfill commands refuse (Part 04 §4.14; Q-110).
 
 **Host match.** A host resolves by exact host, then without a leading `www.`, then by registrable domain under the
 Public Suffix List snapshot pinned in the image. No match is "unlisted", and unlisted pages are never admitted.
@@ -2978,8 +2992,8 @@ cold path
 1  migrate --migrate-only into an empty database: no seeding, no gate
 2  es-restore
 3  migrate: the gate applies the safety records made since the copy
-4  reset ingest_files inside the window to state 'listed', resume_offset 0, counters '{}' and run the backfill command of
-   Part 04 §4.14 (O1: the restored 'done' rows would otherwise skip every file)
+4  reset ingest_files inside the window to state 'listed', resume_offset 0, counters '{}' (es-admin backfill reset,
+   Part 04 §4.14; Q-110) and run the backfill command (O1: the restored 'done' rows would otherwise skip every file)
 5  the worker re-ingests the window under the ids of §3.3
 ```
 
@@ -3614,6 +3628,7 @@ and review pairs; write group changes; add the counters; set `resume_offset`; co
 | Voyage down or over budget | lexical-only after 6 h; a late vector bumps `ingest_seq` |
 | database restored | restore gate (03 §3.11); ingest resumes from the restored cursors with the same ids |
 | object changed at the source | `failed`, `object_changed`, alert (4.4) |
+| no registry version stored | the job fails `registry_missing` and the file is untouched; `backfill reset` queues it again (02 §2.4, 4.14) |
 
 **Counters** are `ingest_files.counters` (one JSON object a file), exported under the same names as metrics (09 §9.11):
 
@@ -3638,7 +3653,8 @@ record once.
 |---|---|
 | Scope | every listed file whose name time lies within `window_days` of the start (1,071 files, about 1.15 TB at the default `window_days`: files counted, bytes derived) |
 | Skipped before extraction | a document whose head's date shows it is already out of the window |
-| Seeding | `es-admin backfill seed` (08 §8.12) writes the files and their jobs at priority 100, records the two polled months' files outside the window as `skipped` (`before_window`), and then enables the `ccnews_list` schedule; the first poll therefore adds no old file at priority 10 |
+| Seeding | `es-admin backfill seed` (08 §8.12) writes the files and their jobs at priority 100, records the two polled months' files outside the window as `skipped` (`before_window`), and then enables the `ccnews_list` schedule; the first poll therefore adds no old file at priority 10. It refuses while no registry version is stored (02 §2.4) |
+| Reset | `es-admin backfill reset` (08 §8.12) returns every file inside the window that is `done`, `processing` or `failed` and was either read before the first registry version was loaded or is the current origin of no stored document, or that is `listed` with its job absent, `failed` or `dead`, to `listed`, offset 0 and counters `{}`, and queues its job afresh. Such a file outside the window that is unfinished is recorded `skipped` (`before_window`) instead. A `skipped` file, a cancelled job and a read in flight under a live lease are left alone. It refuses while no registry version is stored. It serves the cold path (03 §3.11.3) and files read before the registry (Q-110) |
 | Order | newest file first, so recent weeks become searchable first |
 | Concurrency | two streams and two extraction children before launch; one and one afterwards |
 | Embedding | about 371 M tokens: $3.41 after a full free allowance, about $5.10 after the evaluation snapshot's share of it, at most $7.41 (derived, 10 §10.4) |
@@ -6634,7 +6650,8 @@ repeated with `--mirror-later` and a reason commits; the worker uploads the reco
 | `policy set <key> <value> --reason [--mirror-later]`, `policy show` | the audited command of Part 02 §2.3; the blurb switch-off, a lower blurb cap and a lower `verbatim_guard_k` write a safety record (Q-90) |
 | `ai-output purge`, suppression commands `[--mirror-later]` | Part 02 §2.8, §2.9; the pointer erase of Q-73 is part of a suppression command (§2.7); a purge writes a `purge_output` safety record (Part 03 §3.11.1; Q-90) |
 | `outlet flag <domain> <crawl_blocked, blurb_off or summary_disabled> <on or off> --reason [--request <id>] [--mirror-later]` | Part 02 §2.4: sets or clears one flag under the rights lock and re-resolves the outlet's documents; M1.3. `--request` cites a `legal_requests` row and is checked like a suppression command's `request_ref` (§8.10); M4b.4 |
-| `backfill seed [--file <path>]`, `ingest-file skip <path> --reason` | Part 04 §4.14; M0.8 |
+| `registry load <n> --reason`, `registry show` | Part 02 §2.4: loads the image's committed version `n` under the rights lock; a refusal exits and names it; `show` prints the stored versions and the image's files; M4c.10b (Q-110) |
+| `backfill seed [--file <path>]`, `backfill reset --reason` or `--dry-run`, `ingest-file skip <path> --reason` | Part 04 §4.14; M0.8; `backfill reset` M4c.10b (Q-110) |
 | `job cancel <id> --reason` | sets a job `cancelled` (Part 03 §3.8); M0.8 |
 | `llm clear-vendor-block` | Part 06 §6.10 |
 | `banner set <text>`, `banner clear` | `console_banner` |
@@ -7496,6 +7513,7 @@ intake checklists of Part 02 §2.9 and its one reply template.
 | HP-11 | alert role address, Cloud Monitoring app | H12 | first deploy |
 | HP-14 | publish `/legal` and the privacy policy (Part 02 §2.14, §9.14) | H14 | launch (GATE-G3) |
 | HP-F1-1 | accept Let's Encrypt's subscriber agreement; Caddy agrees at first issuance | H15 | first proxy start |
+| — | the outlet registry loaded in production, the committed versions in order (`es-admin registry load`, Part 02 §2.4; Q-110) | — | the backfill; launch |
 | — | the nine probe checks (§9.9) passed on the staging CA and on the production CA; workspace and Voyage limits recorded | — | launch |
 | — | one live capper test (O2): a synthetic budget message at ratio 1.2, with the function's target set to the drill VM, rewrites the control file, makes the cut (it lasts that month) and stops the drill VM | — | launch |
 | — | after the backfill and M4c.7's evaluation runs, the Voyage limits lowered to §9.2's steady values (O2; Q-100) | — | launch |
@@ -8442,7 +8460,7 @@ model-label banner and, for answer evaluation, the known limitation that the jud
 This part fixes the order of the build, how each step is proved, what only the operator can do, the three gates, and
 what happens after launch when a limit is reached. Base note: 15_E1, amended by 16_F1 (D1, D9 to D12), 17_F2 (F1) and
 18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70, Q-71, Q-76 to Q-83, Q-86
-to Q-88, Q-93 and, after ratification, Q-97 to Q-109. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
+to Q-88, Q-93 and, after ratification, Q-97 to Q-110. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
 
 **Owned here:** the stages, the seams, the repository layout with its import and clock rules, the test layers, fixture
 classes and fakes, the contract-test and canary rules, the CI jobs, migration ownership, the HUMAN rows, GATE-G1 to
@@ -9875,7 +9893,7 @@ Rule text and acceptance: §11.14.
 ## Appendix B — decision register
 
 The operator's rulings are binding; a later one beats an earlier one. Full wording, dates and channels are in
-`docs/research-ledger.md`, except for Q-97 to Q-109: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21, Q-107 on 2026-12-22, Q-108 on 2026-12-24, Q-109 on 2026-12-28), after
+`docs/research-ledger.md`, except for Q-97 to Q-110: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21, Q-107 on 2026-12-22, Q-108 on 2026-12-24, Q-109 on 2026-12-28, Q-110 on 2026-12-29), after
 ratification and the decomposition, by answers to multiple-choice questions, and the research ledger was frozen by then, so this register
 holds them, with the chosen option in quotes, and the manifest's `## Spec amendments applied` names their edits. The synthesis rulings resolve conflicts between notes, by the authority order: operator
 rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note
@@ -9996,6 +10014,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-107 | GATE-G2 (D-M3.4a-1): while Voyage embeddings fail, the sweep gives a `pending` document whose `embed` job ended without a vector a new job, and §3.5.1's 6-hour age restarted at each new job (ADR-048), so in a long outage the document was never published lexical-only. Should the 6 hours run from its first `embed` job instead? | **"Run from the first job (Recommended)"** (2026-12-22T04:15:13Z). The recorder's reading: §3.5.1's 6-hour age runs from the `created_at` of the document's first `embed` job in an unbroken run of replacements; a re-enqueued document whose old job is past 6 hours still gets its new job. The planner's reading, written into §3.5.1: a new job from the sweep or from a recapture continues the run, and only the operator's cancel of a job starts a new one; a refusing budget or an unset opt-out enqueues nothing, so the old job's age runs on as before. Wording only: no requirement is added, withdrawn or changed |
 | Q-108 | HUMAN-H18's first `pulumi preview` (2026-12-24): GCP refuses the account ids `es-vm` and `es-ci`, because an account id has 6 to 30 characters, and M4c.1's mock tests could not see it. Which ids do the accounts of §9.1's `es-vm@` and `es-ci@` take? | **"just do this all for me"** (2026-12-24T04:17:36Z, the operator's delegation of HUMAN-H11, H12, H15 and H18 to the orchestrator). The recorder's reading: the orchestrator chose `es-vm-sa` and `es-ci-sa`, changing only the two account ids, and applied them to the live stack under that delegation; §9.1's table keeps naming the roles `es-vm@` and `es-ci@`, and the VM's name, its network tag, the alert filters and every other `es-vm` name stay as written (§9.1, §9.9). M4c.9a brings the repository into line. The operator may rule otherwise; a change of id replaces the live accounts. Wording only: no requirement is added, withdrawn or changed |
 | Q-109 | M4c.10's first RB-5 drill (D-M4c.6-3): §9.13's RB-5 row holds a quarterly "one-day CC-NEWS re-ingest" in the cold-path drill, but drill mode starts no worker and builds no vendor client (§9.10, REQ-D1-23), so a drill cannot ingest or embed a day. Keep the re-ingest with a new trigger, amend the spec, or waive it by ADR? | **"Drop the re-ingest from the drill (Recommended)"** (2026-12-28T17:53:24Z). The recorder's reading: §9.13's quarterly cold-path drill drops the one-day CC-NEWS re-ingest; the drill loads the newest `userstate/` copy into an empty, migrated database and checks the restored data and the copy's counts only; drill mode stays free of worker and vendor calls (§9.10). A real cold path keeps Part 03 §3.11.3's re-ingest and Part 10 §10.4's budget move. M4c.10a brings RB-5 into line. No requirement id is added, withdrawn or changed |
+| Q-110 | HUMAN-H19 (2026-12-29): production has no outlet registry. Only evaluation and tests call §2.4's loader, `es-admin` has no registry command and §8.12 lists none, so every capture is `unlisted` (§2.4 "Host match") and the backfill marks files done with no document. Stop the worker, and how is the registry loaded? | **"Stop the worker now (Recommended)"** and **"Insert M4c.10b, then I finish H19 (Recommended)"** (2026-12-29T08:28:15Z). The recorder's reading: an insert, M4c.10b, adds `es-admin registry load` (§2.4's loader, audited), `ES_CCNEWS_CONTACT_URL` on the api service, a reset that re-queues files ingested before the registry, tests and runbook steps, and amends §8.12's list. The planner's reading, written into §2.4, §3.11.3, §4.14, §8.12 and §9.13: the command loads a committed version from the release image by number; production loads the committed versions in order from version 1 before its first backfill; while no version is stored no file is read (`registry_missing`) and `backfill seed` and `backfill reset` refuse; `backfill reset` re-queues afresh every file inside the window read before the first version or with no stored document, and every `listed` file without a live job, records an unfinished one outside the window `skipped`, and so is also the cold path's step 4. The operator may rule otherwise. No requirement id is added, withdrawn or changed |
 
 ### B.2 Contract
 

@@ -176,6 +176,12 @@ such a flag; setting or clearing one re-resolves the outlet's documents as step 
 safety record. Version 2 adds `marketbeat.com` to the denylist (Part 04 §4.5). An outlet that leaves scope stops ingest;
 its stored documents stay until they expire or a host suppression removes them (O1).
 
+**The operator's load.** `es-admin registry load <n>` (Part 08 §8.12) runs the loader on version `n`'s committed file
+in the release image. A refusal exits and names it; a version already stored with the same SHA-256 changes nothing.
+A database starts with no version, so production loads the committed versions in order from version 1, before its
+first backfill. While no version is stored, no file is read: an `ingest_file` job fails with `registry_missing` and
+leaves its file as it was, and the backfill commands refuse (Part 04 §4.14; Q-110).
+
 **Host match.** A host resolves by exact host, then without a leading `www.`, then by registrable domain under the
 Public Suffix List snapshot pinned in the image. No match is "unlisted", and unlisted pages are never admitted.
 
