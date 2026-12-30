@@ -209,3 +209,44 @@ def test_llm_month_is_within_the_workspace_limit_the_checklist_records() -> None
     recorded = _recorded()["Anthropic workspace spend limit"][2]
     limit = None if recorded == "—" else _dollars(recorded)
     assert budget_rule_problems(load_quotas(), limit) == []
+
+
+# ---- Q-112 (M4c.10d): HP-9 and L-8 waived while no designation exists; never shown done ------------------------
+
+WAIVED = ("waived by the operator until the entity exists (Q-112; GATE DECISIONS 2026-12-30T07:54:23Z, "
+          "2026-12-30T07:55:48Z)")  # fmt: skip
+
+
+def _all_rows() -> dict[str, list[str]]:
+    text = checklist()
+    return {r[0]: r for heading in ("HP items", "Launch rows") for r in _rows(_section(text, heading))}
+
+
+def test_only_hp_9_and_l_8_may_be_waived_each_citing_the_operators_words_and_never_done() -> None:
+    from es.config.ops import load_ops
+
+    waived = {row: cells for row, cells in _all_rows().items() if any("waived" in c for c in cells)}
+    assert set(waived) <= {"HP-9", "L-8"}
+    for row, cells in waived.items():
+        assert any(WAIVED in c for c in cells), row
+        assert cells[-1] != "[x]", row  # a waived row is never shown done
+    # HP-9 and L-8 are waived exactly while config/ops.toml records no DMCA designation (Q-112, §9.11)
+    assert (set(waived) == {"HP-9", "L-8"}) == (load_ops().dmca_registered is None)
+    if waived:
+        assert hp_rows()["HP-9"]["done"] == "n/a" and _all_rows()["L-8"][-1] == "n/a"
+
+
+def test_hp_c6_2_is_the_one_address_and_hp_14_holds_the_launch_day_publish_commands() -> None:
+    rows = hp_rows()
+    assert "the one contact address for legal, privacy and abuse mail" in rows["HP-C6-2"]["what"]
+    assert re.search(r"\blaunch\b", rows["HP-C6-2"]["blocks"]) and rows["HP-C6-2"]["status"] == "open"
+    for doc in ("terms", "acceptable-use", "privacy"):
+        assert f"`es-admin terms publish {doc} 2026-12-30 --effective <launch day>`" in rows["HP-14"]["what"], doc
+    assert rows["HP-14"]["blocks"] == "launch (GATE-G3)" and rows["HP-14"]["status"] == "open"
+
+
+def test_the_rows_that_rely_on_separate_keys_stay_open_and_are_named_a_gate_g3_finding() -> None:
+    text = " ".join(checklist().split())
+    assert hp_rows()["HP-7"]["status"] == "open"
+    assert text.count("DECISIONS 2026-12-24T04:17:36Z and 2026-12-30T07:46:22Z") == 2  # the HP note and the budget's
+    assert text.count("a GATE-G3 finding for the operator, not done and not waived here") == 2

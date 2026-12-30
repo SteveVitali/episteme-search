@@ -1,11 +1,15 @@
 """Terms changes without email (spec Part 08 §8.8 "Terms changes"; the opening ``policy_config`` table; REQ-C6-29;
 M4b.3, ADR-069).
 
-**The four members.** ``terms_version``, ``aup_version`` and ``privacy_version`` each hold
-``{"current", "required", "next", "next_effective_at"}``: ``current`` the text in force, ``required`` the newest
-material version in force, ``next`` and ``next_effective_at`` a published material version not yet in force. Versions
-are ``YYYY-MM-DD``; ``next_effective_at`` is ``YYYY-MM-DDT00:00:00Z``. ``Versions.at`` is how every reader sees a value:
-from ``next_effective_at`` on, ``next`` is ``current`` and ``required``, so no job runs at that moment.
+**The members.** ``terms_version``, ``aup_version`` and ``privacy_version`` each hold
+``{"current", "required", "next", "next_effective_at", "effective"}``: ``current`` the text in force, ``required`` the
+newest material version in force, ``next`` and ``next_effective_at`` a published material version not yet in force, and
+``effective`` each published version's effective date, the one its ``--effective`` gave it (Q-112, M4c.10d): a version
+is named by the date its file was written, so the date a page shows comes from here, never from the name. Versions and
+``effective``'s dates are ``YYYY-MM-DD``; ``next_effective_at`` is ``YYYY-MM-DDT00:00:00Z``. A value stored before
+``effective`` existed has none and still parses (``Versions.effective`` defaults to empty). ``Versions.at`` is how every
+reader sees a value: from ``next_effective_at`` on, ``next`` is ``current`` and ``required``, so no job runs at that
+moment. **Published** (``Versions.published``) means in ``effective`` or named by ``current``, ``required`` or ``next``.
 
 **Acceptance** (Terms only; ``tos_version`` records the Terms version alone): an account has accepted when its
 ``tos_version`` is a date on or after ``required``; ``pre-launch`` never is. ``offer`` is what the acceptance page
@@ -15,7 +19,7 @@ pending ``next`` during its notice.
 **Publishing** (``publish``, ``es-admin terms publish <doc> <version> --effective <date> [--editorial]``):
 
 - a material version needs an effective date at least 30 days away (29 is refused) and becomes ``next``, replacing a
-  pending one;
+  pending one, which leaves ``effective``: it never took effect;
 - ``--editorial`` changes ``current`` only, at once (``--effective`` not later than today), and sends no notice;
 - a document's first version has no one to notify: it is ``current`` and ``required`` when its date has come, else
   ``next`` (ADR-069);
@@ -23,13 +27,14 @@ pending ``next`` during its notice.
   effective date is published first (§8.8, O1);
 - a material privacy change takes the same 30-day notice, with no acceptance record.
 
-Each publish is one ``set_policy`` call (the audited writer, I-15) inside a transaction that read the value under
-``FOR UPDATE``.
+Every publish adds its version and ``--effective`` date to ``effective``. Each publish is one ``set_policy`` call (the
+audited writer, I-15) inside a transaction that read the value under ``FOR UPDATE``.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from typing import Any, Final
@@ -62,6 +67,7 @@ NOTICE_DAYS: Final = 30
 PRE_LAUNCH: Final = "pre-launch"
 _VERSION = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _MEMBERS: Final = frozenset({"current", "required", "next", "next_effective_at"})
+EFFECTIVE: Final = "effective"  # Q-112: a member added to the stored object; a value without it is still valid
 
 
 def _is_version(value: object) -> bool:
@@ -88,6 +94,7 @@ class Versions:
     required: str | None
     next: str | None
     next_effective_at: datetime | None
+    effective: tuple[tuple[str, str], ...] = ()  # (version, its effective date), sorted by version (Q-112)
 
     @classmethod
     def parse(cls, value: Any) -> Versions | None:
@@ -96,26 +103,48 @@ class Versions:
             return None
         at = value["next_effective_at"]
         return cls(value["current"], value["required"], value["next"],
-                   None if at is None else datetime.strptime(at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC))  # fmt: skip
+                   None if at is None else datetime.strptime(at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC),
+                   _pairs(value.get(EFFECTIVE) or {}))  # fmt: skip
 
     def at(self, now: datetime) -> Versions:
         """The value as readers see it at ``now``: a ``next`` whose time has come is ``current`` and ``required``."""
         if self.next is not None and self.next_effective_at is not None and now >= self.next_effective_at:
-            return Versions(self.next, self.next, None, None)
+            return replace(self, current=self.next, required=self.next, next=None, next_effective_at=None)
         return self
 
     def pending(self, now: datetime) -> bool:
         return self.at(now).next is not None
 
-    def as_json(self) -> dict[str, str | None]:
+    def effective_on(self, version: str) -> str | None:
+        """The effective date ``terms publish`` gave ``version``, or ``None`` (a value stored before Q-112, or a
+        version never published)."""
+        return dict(self.effective).get(version)
+
+    def published(self, version: str) -> bool:
+        """In ``effective``, or named by ``current``, ``required`` or ``next``: a value stored before ``effective``
+        existed never hides its own versions."""
+        return version in dict(self.effective) or version in (self.current, self.required, self.next)
+
+    def as_json(self) -> dict[str, Any]:
         at = None if self.next_effective_at is None else _stamp(self.next_effective_at)
-        return {"current": self.current, "required": self.required, "next": self.next, "next_effective_at": at}
+        return {"current": self.current, "required": self.required, "next": self.next, "next_effective_at": at,
+                EFFECTIVE: dict(self.effective)}  # fmt: skip
+
+
+def _pairs(effective: Mapping[str, str]) -> tuple[tuple[str, str], ...]:
+    return tuple(sorted(effective.items()))
+
+
+def _valid_effective(value: dict[str, Any]) -> bool:
+    effective = value.get(EFFECTIVE, {})
+    return isinstance(effective, dict) and all(_is_version(k) and _is_version(v) for k, v in effective.items())
 
 
 def valid_versions(value: Any) -> bool:
-    """``value`` is §8.8's object: the four members, versions ``YYYY-MM-DD`` or null, ``next`` and its time together,
-    and ``required`` never later than ``current``."""
-    if not isinstance(value, dict) or set(value) != _MEMBERS:
+    """``value`` is §8.8's object: the four members and, since Q-112, optionally ``effective``; versions ``YYYY-MM-DD``
+    or null, ``next`` and its time together, ``required`` never later than ``current``, and ``effective`` a map from
+    versions to dates."""
+    if not isinstance(value, dict) or set(value) - {EFFECTIVE} != _MEMBERS or not _valid_effective(value):
         return False
     if any(value[m] is not None and not _is_version(value[m]) for m in ("current", "required", "next")):
         return False
@@ -178,6 +207,7 @@ def plan_publish(
     newest = max((v for v in (seen.current, seen.next) if v is not None), default=None)
     if newest is not None and version <= newest:
         raise PolicyError(f"{doc} {version}: a new version must be later than {newest}")
+    published = dict(seen.effective) | {version: effective.isoformat()}
     if editorial:
         if seen.current is None:
             raise PolicyError(f"{doc} has no version in force; its first version is not an editorial change")
@@ -185,11 +215,11 @@ def plan_publish(
             raise PolicyError(f"{doc} {seen.next} is pending; an editorial change waits until it is in force")
         if effective > today:
             raise PolicyError("an editorial change takes effect at once: --effective is today or earlier")
-        return replace(seen, current=version)
+        return replace(seen, current=version, effective=_pairs(published))
     if seen.current is None and seen.next is None:  # the first version: no account accepted an earlier one
         if effective <= today:
-            return Versions(version, version, None, None)
-        return Versions(None, None, version, _midnight(effective))
+            return Versions(version, version, None, None, _pairs(published))
+        return Versions(None, None, version, _midnight(effective), _pairs(published))
     if (effective - today).days < NOTICE_DAYS:
         raise PolicyError(
             f"{doc} {version}: a material change needs {NOTICE_DAYS} days' notice; --effective {effective} is "
@@ -200,7 +230,9 @@ def plan_publish(
         if pending is None or pending.next is None or pending.next_effective_at != _midnight(effective):
             raise PolicyError("a material Acceptable Use change ships with a new Terms version: publish the Terms "
                               f"version effective {effective} first")  # fmt: skip
-    return Versions(seen.current, seen.required, version, _midnight(effective))
+    if seen.next is not None:  # replaced before it took effect: it never did (Q-112)
+        published.pop(seen.next, None)
+    return Versions(seen.current, seen.required, version, _midnight(effective), _pairs(published))
 
 
 async def publish(

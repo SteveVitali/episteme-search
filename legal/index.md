@@ -1,6 +1,7 @@
 # Legal
 
-Episteme search is operated by {{ENTITY_NAME}}.
+Episteme search is operated by {{ENTITY_NAME}}, an individual. One address, {{LEGAL_EMAIL}}, takes every kind of
+request below.
 
 ## Documents
 
@@ -23,8 +24,7 @@ Each document shows its effective date and links to its earlier versions.
 
 ## Copyright notices (DMCA)
 
-Our designated agent under 17 U.S.C. §512(c)(2) is {{DMCA_AGENT}}, registered with the US Copyright Office on
-{{DMCA_REGISTRATION_DATE}}. Send notices to {{LEGAL_EMAIL}}.
+No designated agent is registered with the US Copyright Office yet. Send copyright notices to {{LEGAL_EMAIL}}.
 
 A notice must contain the six elements of 17 U.S.C. §512(c)(3)(A):
 
@@ -59,13 +59,13 @@ Anyone may report a summary or an Answer that is wrong or harmful. Send the repo
 
 ## Privacy requests
 
-- Users can export and delete their own data from the [account](/account) page. Questions go to {{PRIVACY_EMAIL}}.
-- A person named in an article, or their representative, may ask for removal at {{PRIVACY_EMAIL}}. Give the URLs and
+- Users can export and delete their own data from the [account](/account) page. Questions go to {{LEGAL_EMAIL}}.
+- A person named in an article, or their representative, may ask for removal at {{LEGAL_EMAIL}}. Give the URLs and
   the concern, for example personal contact data, a minor, or a sealed record. Each request is decided case by case.
 
 ## Abuse and leaked keys
 
-- Report abuse of the service to {{ABUSE_EMAIL}}.
+- Report abuse of the service to {{LEGAL_EMAIL}}.
 - Report a leaked API key at [/keys/report-leak](/keys/report-leak). A live key pasted there is revoked at once. The
   page answers the same way whatever you paste.
 

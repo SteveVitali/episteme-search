@@ -68,3 +68,14 @@ def test_rb12_verify_names_the_60_second_target() -> None:
     assert "Within 60 s" in verify or "within 60 s" in verify
     for path in ("404", "search", "summary"):
         assert path in verify, path
+
+
+def test_the_pre_entity_line_holds_while_no_designation_is_configured_and_rb12_says_the_agents_line_returns() -> None:
+    """§2.9 as amended (Q-112): the pre-entity line is the reply's last line while `[renewals] dmca_registered` is
+    empty; RB-12 says the agent's line returns with the registration."""
+    from es.config.ops import load_ops
+
+    pre_entity = REPLY_TEMPLATE.endswith("<the operator's name>, operator of Episteme search")
+    assert pre_entity == (load_ops().dmca_registered is None)
+    flat = " ".join(RB12.read_text(encoding="utf-8").split())
+    assert "returns with the registration" in flat and "dmca_registered" in flat

@@ -134,8 +134,9 @@ def test_editorial_changes_current_only_and_policy_set_cannot_write_the_members(
     _es_admin(db, "terms", "publish", "privacy", "2026-12-01", "--effective", _day(db, 0))
     _es_admin(db, "terms", "publish", "privacy", "2026-12-05", "--effective", _day(db, 0), "--editorial")
     today = _day(db, 0)[:10]
-    assert _versions(db, "privacy_version") == Versions("2026-12-05", "2026-12-01", None, None,
-                                                        (("2026-12-01", today), ("2026-12-05", today)))  # Q-112
+    assert _versions(db, "privacy_version") == Versions(
+        "2026-12-05", "2026-12-01", None, None, (("2026-12-01", today), ("2026-12-05", today))
+    )  # Q-112
     assert "terms publish" in _refused(db, "policy", "set", "terms_version", "{}", "--reason", "x")
     assert "`banner` command" in _refused(db, "policy", "set", "console_banner", "x", "--reason", "x")
 

@@ -360,3 +360,234 @@ def test_the_launch_check_finds_a_blurb_and_a_token_in_a_page(tmp_path: Path) ->
     assert any(p.startswith("/legal: mentions a publisher blurb") for p in problems)
     assert any(p.startswith("/legal: a placeholder remains (ENTITY_NAME)") for p in problems)
     assert legal.listing("terms", Versions(CURRENT, CURRENT, None, None), tmp_path)[0].status == "in force"
+
+
+# ---- Q-112 (M4c.10d): the three keys, the retired five, the stand-in rules ------------------------------------------
+
+# Production's es-legal today: the stand-in of GATE DECISIONS 2026-12-26T17:00:33Z, with all eight keys of the earlier
+# set, each value "Pending (HUMAN-H13)" and the three addresses at the bare reserved name `invalid`. Its shape only:
+# these are the stand-in's words, not a value of the operator's.
+STAND_IN = {key: "Pending (HUMAN-H13)" for key in ("ENTITY_NAME", "DMCA_AGENT", "DMCA_REGISTRATION_DATE",
+                                                   "GOVERNING_LAW", "MAIL_PROVIDER")} | {
+    key: "pending" + "@" + "invalid" for key in ("LEGAL_EMAIL", "PRIVACY_EMAIL", "ABUSE_EMAIL")}  # fmt: skip
+
+
+def test_the_three_keys_are_accepted_alone_and_with_the_five_retired_ones() -> None:
+    assert PLACEHOLDERS == ("ENTITY_NAME", "LEGAL_EMAIL", "MAIL_PROVIDER")
+    assert parse_values(json.dumps(PASSING).encode()) == PASSING
+    retired = dict.fromkeys(legal.RETIRED, "Example retired value")
+    assert parse_values(json.dumps(PASSING | retired).encode()) == PASSING | retired
+    assert parse_values(json.dumps(STAND_IN).encode()) == STAND_IN  # start-up takes production's stand-in
+
+
+def test_a_retired_key_is_never_rendered_and_the_aliases_render_the_one_address() -> None:
+    values = PASSING | dict.fromkeys(legal.RETIRED, "Example retired value")
+    text = render_text("{{DMCA_AGENT}} {{GOVERNING_LAW}} | {{PRIVACY_EMAIL}} {{ABUSE_EMAIL}} {{LEGAL_EMAIL}}",
+                       values=values, window_days=WINDOW)  # fmt: skip
+    assert text == f"{{{{DMCA_AGENT}}}} {{{{GOVERNING_LAW}}}} | {' '.join([PASSING['LEGAL_EMAIL']] * 3)}"
+    assert "Example retired value" not in text
+
+
+@pytest.mark.parametrize(
+    ("address", "rule"),
+    [
+        ("legal@example.invalid", "reserved"), ("notices@invalid", "reserved"), ("a@notices.example.org", "reserved"),
+        ("a@example.com", "reserved"), ("a@example.net", "reserved"), ("a@host.example", "reserved"),
+        ("a@mail.test", "reserved"), ("a@localhost", "reserved"), ("a" + "@" + "box.localhost", "reserved"),
+        ("legal", "malformed"), ("legal@", "malformed"), ("legal@nodot", "malformed"),
+        ("a@b" + "@" + "c.net", "malformed"), ("a" + "@" + "c..net", "malformed"), ("a b" + "@" + "c.net", "malformed"),
+    ],
+)  # fmt: skip
+def test_the_launch_check_refuses_a_reserved_or_malformed_address_naming_the_key_never_the_value(
+    address: str, rule: str
+) -> None:
+    problems = launch_check(PASSING | {"LEGAL_EMAIL": address}, PUBLISHED, WINDOW, NOW)
+    assert len(problems) == 1 and problems[0].startswith("LEGAL_EMAIL is"), problems
+    assert ("reserved domain" in problems[0]) == (rule == "reserved")
+    assert address not in problems[0]
+
+
+@pytest.mark.parametrize("word", ["Pending", "pending", "TBD", "tbd", "TODO", "Placeholder", "HUMAN-H13"])
+def test_the_launch_check_refuses_a_value_that_says_it_is_pending(word: str) -> None:
+    problems = launch_check(PASSING | {"MAIL_PROVIDER": f"Mail {word} later"}, PUBLISHED, WINDOW, NOW)
+    assert problems == ["MAIL_PROVIDER say(s) the value is pending: a stand-in (Q-112)"]
+
+
+def test_the_pending_rule_matches_whole_words_so_a_real_name_passes() -> None:
+    for name in ("Ada Pendingham", "Ana Todorova", "Tbdson Lee", "Placeholders Inc Example"):
+        assert launch_check(PASSING | {"ENTITY_NAME": name}, PUBLISHED, WINDOW, NOW) == [], name
+
+
+def test_a_retired_key_fails_the_launch_check_with_one_line_naming_the_keys() -> None:
+    problems = launch_check(PASSING | {"GOVERNING_LAW": "Example law", "ABUSE_EMAIL": "x"}, PUBLISHED, WINDOW, NOW)
+    assert problems == [f"es-legal still holds the retired GOVERNING_LAW, ABUSE_EMAIL: a new version holds exactly "
+                        f"{', '.join(PLACEHOLDERS)} (Q-112)"]  # fmt: skip
+
+
+def test_productions_stand_in_passes_start_up_and_fails_the_launch_check_once_per_rule(tmp_path: Path) -> None:
+    (tmp_path / "es-legal").write_text(json.dumps(STAND_IN))
+    values = require_values(SecretFiles("production", tmp_path))  # start-up: accepted
+    problems = launch_check(values, PUBLISHED, WINDOW, NOW)
+    assert problems == [
+        f"es-legal still holds the retired {', '.join(legal.RETIRED)}: a new version holds exactly "
+        f"{', '.join(PLACEHOLDERS)} (Q-112)",
+        "LEGAL_EMAIL is at a reserved domain (RFC 2606, RFC 6761): a stand-in (Q-112)",
+        f"{', '.join((*PLACEHOLDERS, *legal.RETIRED))} say(s) the value is pending: a stand-in (Q-112)",
+    ]
+    for problem in problems:
+        assert "Pending (HUMAN-H13)" not in problem and "@" not in problem, problem
+
+
+def test_a_set_dmca_date_fails_the_launch_check_while_the_pages_say_no_agent_is_registered() -> None:
+    from datetime import date
+
+    assert launch_check(PASSING, PUBLISHED, WINDOW, NOW, dmca_registered=None) == []
+    problems = launch_check(PASSING, PUBLISHED, WINDOW, NOW, dmca_registered=date(2027, 3, 15))
+    assert problems == ["[renewals] dmca_registered is set, and the pages say no DMCA agent is registered (Q-112): a "
+                        "registration comes with a new text version and a spec change"]  # fmt: skip
+    unset = launch_check(None, PUBLISHED, WINDOW, NOW, dmca_registered=date(2027, 3, 15))
+    assert any("dmca_registered" in p for p in unset)
+
+
+def test_invented_values_are_a_stand_in_and_fail_only_the_reserved_domain_rule() -> None:
+    assert launch_check(INVENTED_VALUES, PUBLISHED, WINDOW, NOW) == [
+        "LEGAL_EMAIL is at a reserved domain (RFC 2606, RFC 6761): a stand-in (Q-112)"
+    ]
+
+
+def test_a_page_using_a_token_with_no_value_fails_the_launch_check(tmp_path: Path) -> None:
+    for doc in DOCS:
+        (tmp_path / doc).mkdir()
+        (tmp_path / doc / f"{CURRENT}.md").write_text(f"# {doc}\n\nFine text.\n")
+    (tmp_path / "index.md").write_text("# Legal\n\nOur agent is {{DMCA_AGENT}}.\n")
+    assert launch_check(PASSING | {"DMCA_AGENT": "Example agent"}, PUBLISHED, WINDOW, NOW, directory=tmp_path) == [
+        "es-legal still holds the retired DMCA_AGENT: a new version holds exactly ENTITY_NAME, LEGAL_EMAIL, "
+        "MAIL_PROVIDER (Q-112)",
+        "/legal: a placeholder remains (DMCA_AGENT)",
+    ]
+
+
+# ---- Q-112: the texts in force, for an operator who is a person ----------------------------------------------------
+
+APPROVED = {
+    "terms": "f09908045d52",
+    "acceptable-use": "5e6ff537cd72",
+    "privacy": "586a3db450a5",
+}  # 2026-12-22T22:01:15Z
+
+
+def test_the_approved_2026_12_22_texts_are_unchanged_records() -> None:
+    """GATE DECISIONS 2026-12-22T22:01:15Z approved these bytes; an approved file is never edited (§8.10)."""
+    import hashlib
+
+    for doc, prefix in APPROVED.items():
+        assert hashlib.sha256((LEGAL_DIR / doc / f"{DRAFT}.md").read_bytes()).hexdigest()[:12] == prefix, doc
+
+
+@pytest.mark.parametrize("path", list(SOURCES))
+def test_no_page_in_force_claims_an_agent_a_registration_a_safe_harbor_a_governing_law_or_a_company(
+    path: str,
+) -> None:
+    text = _flat(_page(path)).lower()
+    for phrase in ("{{", "safe harbor", "safe-harbor", "§512(c)(2)", "governing", "legal entity", "registered with the "
+                   "us copyright office on", "company", "corporation"):  # fmt: skip
+        assert phrase not in text, (path, phrase)
+    assert not re.search(r"\b(?:llc|inc|ltd)\b", text), path
+    assert not re.search(r"\b\d{4}-\d{2}-\d{2}\b", text), path  # no registration date, nor any other date
+    assert "our designated agent" not in text and "designated agent under" not in text, path
+
+
+def test_the_legal_page_and_the_terms_say_no_agent_is_registered_and_give_the_address_for_notices() -> None:
+    address = INVENTED_VALUES["LEGAL_EMAIL"]
+    index = _flat(_section(_page("/legal"), "Copyright notices (DMCA)"))
+    assert f"No designated agent is registered with the US Copyright Office yet. Send copyright notices to {address}." \
+        in index  # fmt: skip
+    terms = _flat(_section(_page("/legal/terms"), "Copyright and repeat infringers"))
+    assert "No designated agent is registered with the US Copyright Office yet" in terms
+    assert f"Send notices to {address}." in terms
+    assert "We terminate the accounts of users who repeatedly infringe copyright" in terms
+
+
+def test_the_operator_is_named_as_an_individual_wherever_the_entity_was() -> None:
+    name = INVENTED_VALUES["ENTITY_NAME"]
+    assert f"operated by {name}, an individual" in _flat(_page("/legal"))
+    assert f'operated by {name}, an individual ("we", "us")' in _flat(_page("/legal/terms"))
+    assert f"{name}, an individual, operates Episteme search" in _flat(_page("/legal/privacy"))
+    accounts = _flat(_section(_page("/legal/terms"), "Episteme accounts"))
+    assert accounts == "Accounts may move to Episteme's identity system. We will give notice before a move."
+
+
+def test_every_address_token_in_force_is_the_one_address() -> None:
+    sources = {p: _source(p) for p in SOURCES}
+    for path, source in sources.items():
+        tokens = set(re.findall(r"\{\{([A-Z_]*EMAIL)\}\}", source))
+        assert tokens <= {"LEGAL_EMAIL"}, (path, tokens)
+        for token in ("DMCA_AGENT", "DMCA_REGISTRATION_DATE", "GOVERNING_LAW"):
+            assert "{{" + token + "}}" not in source, (path, token)
+    processors = _flat(_section(_page("/legal/privacy"), "Processors"))
+    assert "the mail sent to our contact address, and our replies" in processors
+
+
+def test_privacy_states_the_shared_anthropic_key_and_the_settlement_use() -> None:
+    vendors = _flat(_section(_page("/legal/privacy"), "Evaluation vendors"))
+    assert "Evaluation calls the service's own Claude models with the same Anthropic API key as the service." in vendors
+    assert "separate" not in vendors.lower() and "workspace" not in vendors.lower()
+    assert ("reference relevance labels; settling disagreements between the answer labelers, until we settle them "
+            "ourselves") in vendors  # fmt: skip
+
+
+def test_the_acceptable_use_version_changes_only_the_address_sentences() -> None:
+    old = (LEGAL_DIR / "acceptable-use" / f"{DRAFT}.md").read_text(encoding="utf-8").splitlines()
+    new = (LEGAL_DIR / "acceptable-use" / f"{CURRENT}.md").read_text(encoding="utf-8").splitlines()
+    changed = [(a, b) for a, b in zip(old, new, strict=True) if a != b]
+    assert [b for _a, b in changed] == [
+        "- Report abuse of the service to {{LEGAL_EMAIL}}.",
+        "- Copyright notices, publisher requests, privacy requests and reports about AI output go to the same address, "
+        "as the",
+        "  [legal page](/legal) says.",
+    ]
+
+
+# ---- Q-112: the pages' dates come from `effective`; an old unpublished draft is neither listed nor served ----------
+
+
+def _disk(tmp_path: Path, *versions: str) -> Path:
+    (tmp_path / "terms").mkdir()
+    for version in versions:
+        (tmp_path / "terms" / f"{version}.md").write_text("# Terms of Service\n\nText.\n")
+    return tmp_path
+
+
+def _statuses(seen: Versions | None, directory: Path) -> list[tuple[str, str, str | None]]:
+    return [(x.version, x.status, x.effective) for x in legal.listing("terms", seen, directory)]
+
+
+def test_before_any_publish_only_the_newest_draft_is_listed(tmp_path: Path) -> None:
+    directory = _disk(tmp_path, "2026-12-22", "2026-12-30")
+    assert _statuses(None, directory) == [("2026-12-30", "draft, not in force", None)]
+    assert legal.listed_versions("terms", None, directory) == ["2026-12-30"]
+    assert legal.shown_version("terms", None, directory) == "2026-12-30"
+
+
+def test_in_force_and_superseded_show_the_date_effective_records_never_the_file_name(tmp_path: Path) -> None:
+    directory = _disk(tmp_path, "2026-12-22", "2026-12-30", "2027-02-01", "2027-03-01")
+    seen = Versions(
+        "2027-02-01",
+        "2027-02-01",
+        "2027-03-01",
+        datetime(2027, 4, 9, tzinfo=UTC),
+        (("2026-12-30", "2027-01-08"), ("2027-02-01", "2027-02-05"), ("2027-03-01", "2027-04-09")),
+    )
+    assert _statuses(seen, directory) == [
+        ("2027-03-01", "takes effect 2027-04-09", None),
+        ("2027-02-01", "in force", "2027-02-05"),
+        ("2026-12-30", "superseded", "2027-01-08"),  # published, older: it stays listed
+    ]  # 2026-12-22: never published and older than a newer version; not listed
+
+
+def test_a_value_stored_without_effective_keeps_its_versions_listed_with_no_date(tmp_path: Path) -> None:
+    directory = _disk(tmp_path, "2026-12-22", "2026-12-30")
+    seen = Versions("2026-12-22", "2026-12-22", None, None)  # stored before Q-112
+    assert _statuses(seen, directory) == [("2026-12-30", "draft, not in force", None),
+                                          ("2026-12-22", "in force", None)]  # fmt: skip
+    assert legal.shown_version("terms", seen, directory) == "2026-12-22"

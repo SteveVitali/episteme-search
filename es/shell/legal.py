@@ -333,7 +333,9 @@ async def mark_replied(conn: AsyncConn, request_id: UUID | str, *, actor: str) -
     return sent
 
 
-# §2.9's reply, byte for byte (RB-12 holds the same block; a documentation test compares both with the spec).
+# §2.9's reply, byte for byte, with the last line §2.9 gives while no designated agent is registered (Q-112: while
+# config/ops.toml's dmca_registered is empty); the agent's line returns with the registration. RB-12 holds the same
+# block; a documentation test compares both with the spec's template and its pre-entity line.
 REPLY_TEMPLATE: Final = """Subject: Your notice <request id>: elements missing
 
 We received your notice on <date received, UTC>. It does not contain every element that 17 U.S.C. §512(c)(3)(A)
@@ -343,7 +345,7 @@ requires. Missing:
 
 To complete it, reply to this message with the missing elements. We take no action on the notice until then.
 
-<the designated agent's name>, designated agent for <the legal entity>"""
+<the operator's name>, operator of Episteme search"""
 
 
 def reply_text(request_id: UUID, received_at: datetime, missing: Sequence[str]) -> str:

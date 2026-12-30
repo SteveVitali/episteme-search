@@ -3,8 +3,11 @@
 The OpenAI, Anthropic and Voyage keys of evaluation live in the operator's local environment file, under
 these names, apart from the product's: the product's Anthropic and Voyage keys are Part 09 §9.8's secret files, which
 nothing under ``eval/`` names (``tests/unit/test_eval_isolation.py``). Evaluation never falls back to an SDK's default
-variable either; a client built here is handed its key from :func:`eval_key`. No key reaches CI, Secret Manager, the
-VM or the repository, and nothing at M0 reads one: the clients arrive with M1.8a. Google has no evaluation key: it is
+variable either; a client built here is handed its key from :func:`eval_key`. Evaluation reads its keys only from that
+file, never from CI, Secret Manager, the VM or the repository, and nothing at M0 reads one: the clients arrive with
+M1.8a. One waiver: the product uses the key evaluation already used, so the same Anthropic key is also the product's
+``es-anthropic`` secret in Secret Manager and on the VM (GATE DECISIONS 2026-12-24T04:17:36Z and 2026-12-30T07:46:22Z;
+§10.15 as amended by Q-112). Google has no evaluation key: it is
 not called (Q-104), so ``eval_key("google", …)`` raises.
 """
 

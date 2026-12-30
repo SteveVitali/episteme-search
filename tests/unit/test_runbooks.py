@@ -188,6 +188,12 @@ def test_rb_7_holds_the_monthly_reconciliation_and_cost_review_with_their_record
     for needle in ("python -m es.ops.ledger_month", "`anthropic total`", "Anthropic Console",
                    "**Drift above 10% either way opens an incident** (RB-3)"):  # fmt: skip
         assert needle in reconciliation, needle
+    # Q-112: one Anthropic key for the product and evaluation, so the Console's month holds both; the step takes the
+    # evaluation ledger's Anthropic spend out before it compares, or an evaluation month would open a false incident
+    for needle in ("subtract the month's evaluation spend", "`eval/ledger.jsonl` with `provider` `anthropic`",
+                   "GATE DECISIONS 2026-12-24T04:17:36Z and 2026-12-30T07:46:22Z", "false incident"):  # fmt: skip
+        assert needle in reconciliation, needle
+    assert "dedicated workspace" not in reconciliation
     review = flat(found["Monthly cost review (REQ-D2-11)"])
     for needle in (
         "GCP billing export",

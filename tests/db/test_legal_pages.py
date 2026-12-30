@@ -222,3 +222,47 @@ def test_sign_up_records_the_published_terms_version_which_its_page_serves(db: D
         terms = client.get(f"/legal/terms/{version}")
     assert owner(db, "SELECT tos_version FROM accounts WHERE github_user_id = 5400001") == [(version,)]
     assert terms.status_code == 200 and f"Version {version}: in force." in _text(terms)
+
+
+# ---- Q-112 (M4c.10d): the effective date at publish; the old unpublished drafts ---------------------------------
+
+
+def test_terms_publish_records_the_effective_date_and_the_page_shows_it(db: Database) -> None:
+    later = (db_now(db).date() + timedelta(days=9)).isoformat()
+    args = admin._parser().parse_args(["terms", "publish", "privacy", DRAFT, "--effective", later])
+    asyncio.run(admin._run(args, api_dsn(db)))
+    [(effective,)] = owner(db, "SELECT value->'effective' FROM policy_config WHERE key = 'privacy_version'")
+    assert effective == {DRAFT: later}
+    text = _text(_get(_app(db), "/legal/privacy"))
+    assert f"Version {DRAFT}: takes effect {later}." in text and "Effective" not in text.split("Version", 1)[1][:60]
+
+
+@pytest.mark.parametrize("doc", list(DOCS))
+def test_an_old_draft_never_published_is_neither_listed_nor_served(db: Database, doc: str) -> None:
+    app = _app(db)
+    assert OLD in versions_on_disk(doc)  # kept in the repository as a record
+    for path in (f"/legal/{doc}", "/legal"):
+        assert f"/legal/{doc}/{OLD}" not in _get(app, path).text, path
+    missing = _get(app, f"/legal/{doc}/{OLD}")
+    assert missing.status_code == 404 and "Not found" in missing.text
+
+
+def test_a_version_published_before_effective_existed_stays_listed_and_served(db: Database) -> None:
+    """A value stored before Q-112 names its versions without `effective`: it never hides its own version."""
+
+    async def store() -> None:
+        async with await connect(api_dsn(db)) as conn:
+            await set_policy(
+                conn,
+                "terms_version",
+                {"current": OLD, "required": OLD, "next": None, "next_effective_at": None},
+                actor="test",
+                reason="before Q-112",
+            )
+
+    asyncio.run(store())
+    app = _app(db)
+    page = _get(app, f"/legal/terms/{OLD}")
+    assert page.status_code == 200 and f"Version {OLD}: in force." in _text(page)
+    assert "Effective" not in _text(page).split(f"Version {OLD}: in force.", 1)[1][:12]  # no date recorded: none shown
+    assert f'<a href="/legal/terms/{OLD}">{OLD}</a> (in force)' in _get(app, "/legal").text

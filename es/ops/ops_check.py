@@ -14,7 +14,8 @@ order (the host rows are ``es_host.ops_check``'s):
                            suspension's ``ban`` (Part 03 §3.11.1, Part 08 §8.12, Q-93; O2)
 ``<budget>-<pct>``         ``llm_month`` at 50, 80, 100%; ``voyage_month`` at 80, 100% (committed over cap; §6.13)
 ``gcp-budget``             the control file in force (§9.2); the row also applies the cut (``es.ops.budget_cut``)
-``dmca-designation``       60 days or fewer to the designation's end, or no date configured (Q-45; REQ-B2-23)
+``dmca-designation``       60 days or fewer to the designation's end; quiet with no date configured, which means no
+                           designation is registered (Q-45, Q-112; REQ-B2-23)
 ``domain-registration``    < 14 days to the domain's end, or no date configured
 other parts' alerts        their own ``ALERT`` lines reach the bridge where they happen; the rows below are the
                            conditions only a count over the database can see (§6.13, §7.8, §8.12, §3.8, §4.3)
@@ -252,13 +253,15 @@ class OpsCheck:
     async def renewals(self, conn: Any) -> list[Breach]:
         today = self._clock.now().date()
         found: list[Breach] = []
-        for check, end, lead, on_the_day in (
-            # REQ-B2-23's "60 days before the three-year expiry": the 60th day before alerts (ADR-080 decision 8)
-            ("dmca-designation", self.config.dmca_expires, DMCA_LEAD, True),
-            ("domain-registration", self.config.domain_expires, DOMAIN_LEAD, False),  # §9.11: < 14 days
+        for check, end, lead, on_the_day, unset_alerts in (
+            # REQ-B2-23's "60 days before the three-year expiry": the 60th day before alerts (ADR-080 decision 8). No
+            # date means no designation is registered (Q-112, ADR-090): nothing to renew, so the row is quiet.
+            ("dmca-designation", self.config.dmca_expires, DMCA_LEAD, True, False),
+            ("domain-registration", self.config.domain_expires, DOMAIN_LEAD, False, True),  # §9.11: < 14 days
         ):
             if end is None:
-                found.append(Breach(check, "no date in config/ops.toml"))
+                if unset_alerts:
+                    found.append(Breach(check, "no date in config/ops.toml"))
             elif (end - today) < lead or (on_the_day and end - today == lead):
                 found.append(Breach(check, f"{(end - today).days} days left", {"days_left": (end - today).days}))
         return found
