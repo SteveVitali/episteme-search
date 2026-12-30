@@ -33,7 +33,9 @@ MIN_ARTICLES = 250  # of the 293 locators: S4 may come to refuse a few; a large 
 REPORT = REPO_ROOT / "build" / "known_item" / "report.json"
 
 
-def test_headline_known_item_mrr_at_10_meets_the_threshold(conn: psycopg.Connection[Any], db: Database) -> None:
+def test_headline_known_item_mrr_at_10_meets_the_threshold(
+    conn: psycopg.Connection[Any], db: Database, capsys: pytest.CaptureFixture[str]
+) -> None:
     entries = load_locators(FIXTURE)
     found = materialized_articles(entries, default_cache())  # its client closed on return (ADR-089)
     assert len(found) >= MIN_ARTICLES, f"{len(found)} of {len(entries)} locators still extract as articles"
@@ -68,5 +70,6 @@ def test_headline_known_item_mrr_at_10_meets_the_threshold(conn: psycopg.Connect
     }
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
-    print(f"known-item MRR@10 (headlines): {mrr:.4f} over {len(found)} articles; REQ-C2-04 threshold {THRESHOLD}")
+    with capsys.disabled():  # a passing run's log shows the score too (D-M1.4-1 reads it there)
+        print(f"\nknown-item MRR@10 (headlines): {mrr:.4f} over {len(found)} articles; REQ-C2-04 threshold {THRESHOLD}")
     assert mrr >= THRESHOLD, report

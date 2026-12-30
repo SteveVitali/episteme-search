@@ -526,6 +526,16 @@ def test_a_release_under_load_holds_or_fails_requests_only_during_the_restart(st
     sleepers = [threading.Thread(target=held, args=(s,)) for s in (5.0, 15.0)]
 
     def at_restart() -> None:  # step 5, just before Compose stops the old api
+        # Step 3 stopped the old api and started it again. Until the proxy sees it, a request waits and then runs in the
+        # new api, which no stop cuts (nightly 52721845108): the sleepers start once a request is answered by release A.
+        deadline = time.monotonic() + 60
+        while True:
+            with contextlib.suppress(OSError, ssl.SSLError, http.client.HTTPException, ValueError):
+                status, body = stack.request("GET", "/healthz", timeout=45)
+                if status == 200 and json.loads(body)["release"] == world.releases["A"].app:
+                    break
+            assert time.monotonic() < deadline, "the old api did not serve again before step 5"
+            time.sleep(0.1)
         for thread in sleepers:
             thread.start()
         time.sleep(1.5)  # both are running in the old api when its stop begins
