@@ -17,8 +17,8 @@
 
 ```
 projectStatus:   IN_PROGRESS                      # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M3.9        # return pass on the model-settled labels (D-M4c.10d-4, D-M3.9-2), beside HUMAN-H19's backfill; then HUMAN-H19
-lastCompleted:   M4c.10d            # closed 2026-12-30 (PR #89, pass #89@3a14050); ADR-090; D-M4c.10d-1 to -4 opened
+nextTicket:      HUMAN-H19   # the backfill's end (owed); M3.9's return pass done 2026-12-30 (PR #90); HUMAN-H7 stays open
+lastCompleted:   M3.9               # return pass closed 2026-12-30T12:21:39Z (PR #90, pass #90@13e98b8); D-M4c.10d-4 DONE
 blockedOn:                          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
 returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H6, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13, HUMAN-H14, HUMAN-H8, HUMAN-H11, HUMAN-H12, HUMAN-H15, HUMAN-H18, M4c.10, M4c.10a, M4c.10b, M4c.10c, M4c.10d  # comma-separated ticket ids only
@@ -29,13 +29,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m4c.10d-launch-before-the-legal-entity-and-model-settled-labels
+chainTip:        build/m3.9-return-pass-on-model-settled-labels
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-30T11:52:02Z
+updatedAt:       2026-12-30T12:21:39Z
 ```
 
 ## OPEN FINDINGS
@@ -491,6 +491,12 @@ updatedAt:       2026-12-30T11:52:02Z
 |---|---|---|---|
 | M3.9 | none open for the return pass (the settlements are imported; no new spend) | nothing | `implement-spec spec=docs/tickets/43_M3.9__answer-evaluation-run.md branch_name=build/m3.9-return-pass-on-model-settled-labels`: only the figures the four sentences touch (the consensus and Terra's calibration, the run reports, their readers in `docs/build/readouts/`), re-read from the `m3.9-pass1` and `m3.9-pass2` directories with the disclosure; no vendor call, no production change; then `nextTicket` back to HUMAN-H19 |
 
+- 2026-12-30T12:21:39Z — M3.9's return pass ran and closed (PR #90, `ci: pass #90@13e98b8`), with no vendor call and no key read. The judge's calibration covers 177 sentences, none left out (specificity 0.994 on n 173; citation agreement 1.0 on n 267; pass). R1 to R3 have 0 confirmed bad sentences, and each carries the banner, `model-settlement:claude-opus-5.5-xhigh@settle-model-1` and the disclosure. D-M4c.10d-4 is DONE. The M3.9 row above is answered. M3.9 stays in `returnPass`: D-M3.9-2 is PARTIAL until the operator settles HUMAN-H7, which replaces the model's labels; the reports are then re-read with no spend. `nextTicket` is back at HUMAN-H19.
+
+| ticket | gates | what the operator must do | re-run line |
+|---|---|---|---|
+| M3.9 | after HUMAN-H7, when the operator settles (D-M3.9-2; before GATE-G2) | nothing now. Optional: settle the 4 sentences yourself (`make es-eval ARGS="settle --dir <h7 directory>"`, HUMAN-H7's readout). Your settlement replaces the model's. Also owed before GATE-G2: D-M3.9-4 (the CI recordings), D-M3.9-5 (GS-U's Asks) and D-M3.9-6 (GS-M's verdict) | after a settlement: `implement-spec spec=docs/tickets/43_M3.9__answer-evaluation-run.md` (the return pass again, no spend) |
+
 ## PHASE LOG — Round 1
 
 <!-- The LAST region and the only append target: new entries go at EOF; a new round opens
@@ -731,3 +737,4 @@ updatedAt:       2026-12-30T11:52:02Z
 - 2026-12-30T10:06:26Z — nightly read and repair (orchestrator): run 52721845108 on `main` @ 9e16c83: compose, nightly and edge green, deploy 9 of 10; the one failure is a race in the test, fixed on the chain tip (test only). D-M4c.3a-1 closed; D-M4c.10c-1 and D-M1.4-1 partial; D-M4c.4b-1 stays open · harness: claude-code/claude-opus-5-6/orchestrator
 - 2026-12-30T11:11:52Z — M4c.10d done — branch build/m4c.10d-launch-before-the-legal-entity-and-model-settled-labels · PR #89 · base: main (= build/m4c.10c-the-nightly-jobs-the-plan-command-and-the-drill-timers @ 10a2158; PR #88 merged to main as 9e16c83) · Part A (Q-112): `es-legal` holds three keys (start-up still accepts the eight-key stand-in), the launch check's stand-in rules, new 2026-12-30 texts (operator an individual, no agent registered, one address, no governing law, the shared Anthropic key), `dmca-designation` quiet with no date, `effective` recorded at `terms publish` (no rename at launch), the unpublished-draft rule, the one reply's line, HP-9 and L-8 waived; the separation sweep (five findings corrected). Part B (Q-113): the `model-settlement:claude-opus-5.5-xhigh@settle-model-1` labeler, `es-eval settle-model run|import` (three blind Opus 5.5 xhigh reads through `label`'s machinery, two of three), operator over model in `consensus()`, the reports' disclosure, the run report's packets. Pins converted in 2f9701d and cc60528; 11 mutations killed; the fresh-context review's three fixes in 88dc776 · ci: pass #89@3a14050 (test 52736102448; images 52736102485; eval-replay 52736102383) · **Deferrals:** opened D-M4c.10d-1, D-M4c.10d-2, D-M4c.10d-3, D-M4c.10d-4; notes on D-M4b.4-1, D-M4b.4-2, D-M4c.3b-2, D-M3.9-2, D-M4c.10c-2; none closed · ADR-090 · next → HUMAN-H19 · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-30 — M4c.10d repair — build/m4c.10d-launch-before-the-legal-entity-and-model-settled-labels · PR #89 (merged 2026-12-30T11:24:33Z as 59d4adc) · base: chain tip · D-M4c.10d-4's settlement ran: `settle-model run` took 12 blind reads (Opus 5.5, `xhigh`, 0 kept aside, no API spend), 11:25:48Z to 11:26:41Z. Reads: `ga-635b063d12` supported 3 of 3; `ga-c5c5583889` supported 3 of 3; `gsum-82f49727db` supported 3 of 3; `ga-c0c87d80eb` partial 3 of 3. The first verdicts (GATE DECISIONS 07:35:59Z) were supported for all four, the last by 2 to 1. The changed one went to the operator before the import (GATE DECISIONS 2026-12-30T11:51:11Z); then `settle-model import`: 4 recorded, 0 left unsettled. The operator also approved block 161c63ee03fd and pre-authorized one deploy after the backfill · **Verify:** ci-boundary pass #89@ff7c664; validator clean · **Deferrals:** D-M4c.10d-2 PARTIAL, D-M4c.10d-4 PARTIAL · **Deviations:** `nextTicket` HUMAN-H19 → M3.9 (return pass; the backfill keeps running) · chainTip → unchanged · next → M3.9 · harness: claude-code/claude-opus-5-6/orchestrator
+- 2026-12-30 — M3.9 done — branch build/m3.9-return-pass-on-model-settled-labels · PR #90 · base: chain tip build/m4c.10d-launch-before-the-legal-entity-and-model-settled-labels @ 0451bf2 (PR #89 merged to main as 59d4adc) · return pass on HUMAN-H7's four sentences settled by the model (Q-113): `answers calibrate` (0 of 239 items left for the judge) and `answers run-report` for R1 to R3, `--env-file /dev/null`, no vendor call, `eval/ledger.jsonl` 3,057 rows before and after; calibration over 177 sentences, none left out (specificity 0.994 n 173, citation agreement 1.0 n 267, sensitivity 0.925; pass); R1 to R3 0 confirmed bad; every re-read report names the labeler value and prints the disclosure; fix: `passtwo.LEFT_OUT_MODEL` was prose under the eval-text scan (M4c.10d's text), now 23 words, with a test over every report string; addenda to M3-EXIT (6494ecec2ea8), GATE-G2 (f866eb045ffc), HUMAN-H7 (f310bc4e613b) · **Verify:** `make lint` clean; `tests/unit` 4,602 passed, 1 environment failure (gitignored `scratch/` logs hold the db digest); mutation of the fix killed · **Deferrals:** closed D-M4c.10d-4; D-M3.9-2 PARTIAL (note) · **Deviations:** one tooling string fixed in-ticket, recorded (as sitting 5 did) · chainTip → build/m3.9-return-pass-on-model-settled-labels · next → HUMAN-H19 · ci: pass #90@13e98b8 (eval-replay 52746499865; test 52746499967) · layer: live-executed · harness: claude-code/claude-opus-5-5/headless
