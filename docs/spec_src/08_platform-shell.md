@@ -31,7 +31,7 @@ accounts, legal), `es/api/registry.py` (the endpoint registry), `es/vendors/` (t
 | `signup_open` | boolean | `false`; `true` after GATE-G3 (Part 11 §11.9) | `es-admin signup` |
 | `signup_min_github_age_days` | integer ≥ 0 | 30 (Q-48) | `es-admin policy set` |
 | `console_banner` | `null` or `{"message": string}` | `null` | `es-admin banner` |
-| `terms_version`, `aup_version`, `privacy_version` | `{"current", "required", "next", "next_effective_at"}`, versions being `YYYY-MM-DD` (§8.8; O1) | the launch versions | `es-admin terms publish` |
+| `terms_version`, `aup_version`, `privacy_version` | `{"current", "required", "next", "next_effective_at"}`, versions being `YYYY-MM-DD` (§8.8; O1), and `effective`, each published version's effective date (Q-112; absent reads as none published) | the launch versions | `es-admin terms publish` |
 | `secret_scanning_enabled` | boolean | `false`; `true` after H17 (Part 11 §11.8) | `es-admin policy set` |
 
 ## 8.1 GitHub identity and sign-up gates
@@ -491,7 +491,9 @@ once in a response; MCP passes it through (Part 07 §7.11).
 
 **Terms changes.** The four version members mean: `current`, the text in force; `required`, the newest material version
 in force; `next` and `next_effective_at`, a published material version that is not yet in force. Readers treat `next` as
-`current` and `required` from `next_effective_at` on, so no job has to run at that moment.
+`current` and `required` from `next_effective_at` on, so no job has to run at that moment. `effective` maps each
+version ever published to the date `--effective` gave it (Q-112), so a page shows when a version took effect, which
+need not be the date in its name.
 
 - `es-admin terms publish <doc> <version> --effective <date>` refuses an effective date less than 30 days away. With
   `--editorial` it changes `current` only and sends no notice.
@@ -554,16 +556,27 @@ The counts in item 3 are rendered from the registry, not typed into the template
 `privacy`. Each page shows its effective date and links to earlier versions. The clauses are those of Part 02 §2.14,
 with C-1 to C-15 at their working defaults (Part 02 §2.15).
 
-**Placeholders.** Rendering fails at start-up in production while any remains: `{{ENTITY_NAME}}` (Q-39),
-`{{DMCA_AGENT}}`, `{{DMCA_REGISTRATION_DATE}}`, `{{GOVERNING_LAW}}`, `{{LEGAL_EMAIL}}`, `{{PRIVACY_EMAIL}}`,
-`{{ABUSE_EMAIL}}`, `{{MAIL_PROVIDER}}`. Their values are supplied at deploy (H13 and Part 11 §11.8) and stay out of the repository.
+**Versions and dates** (Q-112). A version is named by the date its file was written, and its effective date is the one
+`es-admin terms publish` gives it (§8.8), so an effective date chosen at launch needs no new file and no change to the
+code. An approved file is never edited: a change is a new version, approved again (H14). A draft that was never
+published and is older than a newer version of its document is neither listed nor served, and stays in the
+repository as a record.
+
+**Placeholders.** Rendering fails at start-up in production while any remains: `{{ENTITY_NAME}}` (Q-39; until the
+entity exists, the operator's own name, Q-112), `{{LEGAL_EMAIL}}` (the one contact address for legal, privacy and
+abuse mail, Q-112; `{{PRIVACY_EMAIL}}` and `{{ABUSE_EMAIL}}` render the same value) and `{{MAIL_PROVIDER}}`. Their
+values are supplied at deploy (H13 and Part 11 §11.8) and stay out of the repository. `{{DMCA_AGENT}}`,
+`{{DMCA_REGISTRATION_DATE}}` and `{{GOVERNING_LAW}}` have no value until the entity exists, and no text in force uses
+them (Q-112). The launch check also fails on a stand-in value: an address at a domain reserved by RFC 2606 or RFC
+6761 (`.invalid`, `.example`, `.test`, `.localhost`, `example.com`, `example.net`, `example.org`), or a value that
+says it is pending (Q-112).
 
 | Page | Contents beyond Part 02 §2.14's clauses |
 |---|---|
 | Terms | 30-day notice through the channels of §8.8; continued use after the effective date is acceptance |
 | Acceptable use | none |
 | Privacy | the table of §8.11 verbatim; the rows below; contact |
-| `/legal` | the DMCA agent and its address; what a notice, a publisher request and an AI-output report must contain (Part 02 §2.9), and the address for each; that a publisher request comes from the outlet's own domain (Q-91) and that only a DMCA notice that lacks an element but identifies the work, the material and a contact gets one reply (Q-92); optional transparency counts (Part 02 §2.9) |
+| `/legal` | the DMCA agent and its address once one is registered; until then, that no agent is registered yet and the address for notices, with no claim of a registration or a safe harbor (Q-112); what a notice, a publisher request and an AI-output report must contain (Part 02 §2.9), and the address for each; that a publisher request comes from the outlet's own domain (Q-91) and that only a DMCA notice that lacks an element but identifies the work, the material and a contact gets one reply (Q-92); optional transparency counts (Part 02 §2.9) |
 
 | Privacy topic | Text, beside the processors, flows and evaluation vendors of Part 02 §2.10 and §2.14 |
 |---|---|
@@ -741,7 +754,7 @@ Levels and stages are those of the requirement index (Appendix A).
 | REQ-C6-24 | MUST | M4b | The privacy policy's "what we store" section matches the table of §8.11 and the schema, including the processors, the block-list, the 24-hour idempotency store and the snapshot disclosure. Deletion and export behave as §8.11 states. | The test fails on an unlisted user-linked column; after deletion, in the live database only `usage_events` and `audit_log` hold the id; the export has every listed field. | 11_C6 D12; 16_F1 D12; Q-65; Q-72; Q-88; O1 (the wider delete set) |
 | REQ-C6-25 | MUST | M4b | `/coverage` follows §8.9 and reads the same query as EP-07. | A fixture render; page totals equal EP-07's sums; the window shown equals `window_days`. | 11_C6 D10; Q-30 |
 | REQ-C6-26 | MUST | M4b | Docs and the endpoint reference are built from repository Markdown and the OpenAPI document; the changelog has an Atom feed. | The build fails on a broken link or an operation missing from the reference; the Atom feed validates. | 11_C6 D10 |
-| REQ-C6-27 | MUST | M4b | The legal pages are versioned files with the contents of §8.10 and Part 02 §2.14; launch fails while any `{{…}}` placeholder is unset. | A search for `{{` in rendered pages finds nothing; per-page content checklists, the privacy rows of §8.10 included; a window in the text equals `window_days`. | 11_C6 D11; 16_F1 D12; Q-39, Q-40 |
+| REQ-C6-27 | MUST | M4b | The legal pages are versioned files with the contents of §8.10 and Part 02 §2.14; launch fails while any `{{…}}` placeholder is unset or holds a stand-in value (§8.10; Q-112). | A search for `{{` in rendered pages finds nothing; per-page content checklists, the privacy rows of §8.10 included; a window in the text equals `window_days`; the launch check fails on a reserved-domain address and on a pending value. | 11_C6 D11; 16_F1 D12; Q-39, Q-40, Q-112 |
 | REQ-C6-28 | MUST | M4b | The intake of §8.10: email, entered with `es-admin legal add` into `legal_requests` with the checklist of its kind; 3-year retention; in the hourly user-state copy. | A command test per kind, complete and incomplete; a `publisher_request` of each scope entered with only its DMARC result; a suppression or `outlet flag --request` citing a request without a DMARC pass, or outside its recorded domain, is refused; a retention clock test. | 11_C6 D11; Q-81, Q-86, Q-91 |
 | REQ-C6-29 | MUST | M4b | Terms changes follow §8.8: at least 30 days' notice for a material version, the notice and banner during it, acceptance at the next sign-in. | 29 days is refused; the notice reaches only non-accepting accounts; acceptance updates `tos_version`. | 11_C6 D9 |
 | REQ-C6-30 | SHOULD | M4b | The four API notice codes of §8.8, each at most once in a response. | Envelope contract tests; MCP passes them through. | 11_C6 D9 |

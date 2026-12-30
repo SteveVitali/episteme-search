@@ -1,6 +1,6 @@
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.10 · 2026-12-30 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-111;
+- **Status:** canonical · v1.11 · 2026-12-30 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-113;
   every Q row is answered
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
@@ -68,8 +68,19 @@
   `config/quotas.toml` and writes its audit row. And the drill VM (`/etc/es/drill`) ran the snapshot sweep and the
   reboot window as `es-vm@`: §9.10 now says neither timer starts there, beside the dump and ops-check timers. No
   requirement id is added, withdrawn or changed.
+- **v1.10 → v1.11 delta (2026-12-30), one paragraph:** two amendments, Q-112 and Q-113, recorded under the manifest's
+  `## Spec amendments applied`. Q-112: the service launches before Episteme's legal entity exists. The pages name the
+  operator, a person, and claim no company; no DMCA agent is registered, and `/legal` says so and gives the address for
+  notices; one contact address serves legal, privacy and abuse mail; the Terms carry no governing-law clause; the
+  evaluation rows say that production and evaluation share one Anthropic key; a version is named by the date its file
+  was written and takes effect on the date its publish gives it (§2.9, §2.10, §2.14, §8.8, §8.10, §9.11, §9.13,
+  §10.15, §11.8, §11.9 rows 11, 12 and 15). Q-113: until the operator settles them, answer-label disagreements are
+  settled by three blind Claude Opus 5.5 reads at `xhigh`, by majority, under their own labeler value, and every report
+  resting on them says so (§2.10, §10.7, §10.10, §11.8). Requirements change: REQ-B2-23 is waived until the entity exists,
+  and it, REQ-C6-27, REQ-D1-32, REQ-D3-04, REQ-D3-11, REQ-F3-08, REQ-F3-13 and REQ-F3-15 are amended in place. No id
+  is added or withdrawn.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-111 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-113 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -160,7 +171,7 @@ Appendix B holds every ruling. These shape the whole document:
 | Q-46, Q-66, Q-67, Q-79 | How is the $100 kept? | Software budgets first, a cut of `variable_month` at 100% of the GCP budget, a VM stop at 120%, a closed port at 60 GiB; the residual of §10.5 is accepted |
 | Q-50, Q-78 | Search latency | 1.2 s at p95 for a reranked first page, rerank on by default if its gate passes; the two legs run in parallel and are measured early on a throwaway VM; keyword-only search may miss 450 ms |
 | Q-54, Q-55 | LLM money and quotas | `llm_month` $20; 3 Asks and 10 summaries an account a day |
-| Q-56, Q-70, Q-71, Q-104, Q-105 | Who labels evaluation data? | Opus 5.5 sessions for relevance, two non-Claude OpenAI models for answers; the operator settles disagreements only; GS-K's known-item labels follow from how the set is built (`construction:<rule>`) |
+| Q-56, Q-70, Q-71, Q-104, Q-105, Q-113 | Who labels evaluation data? | Opus 5.5 sessions for relevance, two non-Claude OpenAI models for answers; the operator settles disagreements only, and until the operator does, three blind Opus 5.5 reads settle them (Q-113); GS-K's known-item labels follow from how the set is built (`construction:<rule>`) |
 | Q-60, Q-76 | What happens at the Episteme switch-on? | Episteme replaces CC-NEWS at once, with no shadow run; stored CC-NEWS documents are removed |
 | Q-69, Q-73 | May a suppression keep the archive location? | Yes, for put-back; never for a privacy request or legal order, which also erases it from earlier rows |
 | Q-74 | How many monitors may an account store? | 20 in every state together |
@@ -221,7 +232,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-111, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-113, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |

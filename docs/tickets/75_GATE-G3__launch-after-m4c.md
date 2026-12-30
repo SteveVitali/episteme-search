@@ -38,11 +38,11 @@ are model-labelled, not human-validated.
 | 8 | Restore drill | passed and timed (REQ-C1-18, -19) | Part 09 §9.10 |
 | 9 | The operator's probe, capper tests with the live one | pass (REQ-D1-16, D1-03); probe check 9 answered 200 under `probe_api_key` | Part 09 §9.2, §9.9, §9.13 |
 | 10 | Budgets equal `output.md` §9 | `llm_month` $20; `voyage_month` $11; `variable_month` $31; workspace limit $22; GCP budget $64, stop $76.80 | Part 10 §10.5 |
-| 11 | HUMAN rows ticked | H3, H13, H14, H15, H18, H19 | §11.8 |
-| 12 | Rendered pages | no `{{` left | Part 08 §8.10 |
+| 11 | HUMAN rows ticked | H3, H14, H15, H18, H19 ticked; H13 shown waived by the operator until the entity exists (Q-112), never done, with its remaining values in place (row 12) | §11.8 |
+| 12 | Rendered pages | no `{{` left and no stand-in value (Q-112) | Part 08 §8.10 |
 | 13 | Graduation triggers | the readout lists each one's current value (REQ-E1-14) | §11.11 |
 | 14 | Canary suite at M4c exit, journald included | green, full coverage | §11.5 |
-| 15 | Launch checklist | every blocking item done | Part 09 §9.13 |
+| 15 | Launch checklist | every blocking item done; HP-9 and the DMCA date shown waived by the operator until the entity exists (Q-112), never done | Part 09 §9.13 |
 
 - A latency breach is the operator's to accept (Q-78 disclosed that the `lexical` row may be missed), or opens a ticket
   from §11.11.1. The VM is not resized to pass.
@@ -68,3 +68,10 @@ Recorded only from the operator's own words, never ticked or signed by an agent:
 (READOUT shape) appends a Signature block with the decision verbatim and flips its `Status:` line to
 PASSED | SKIPPED-BY-OPERATOR | NOT-PASSABLE (+ what would pass it); the same words, verbatim, go in
 `docs/build/LEDGER.md` GATE DECISIONS (`kind: decision`).
+
+> Amended 2026-12-30: per `00_MANIFEST.md` § Spec amendments applied, the 2026-12-30 Q-112 entry (spec v1.11). Rows 11,
+> 12 and 15 of the verbatim block now read as §11.9 does: H13 is shown waived by the operator until Episteme's legal
+> entity exists (GATE DECISIONS 2026-12-30T07:54:23Z, "let's launch before legal entity", and 2026-12-30T07:55:48Z),
+> never as done; row 12 also refuses a stand-in value; row 15 shows HP-9 and the DMCA date waived. Row 10 is unchanged.
+> The disposition of this gate stays the operator's; nothing here is ticked, signed or pre-answered. M4c.7, whose exit
+> report feeds this readout, now depends on M4c.10d.

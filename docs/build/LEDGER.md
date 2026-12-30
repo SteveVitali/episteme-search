@@ -17,7 +17,7 @@
 
 ```
 projectStatus:   IN_PROGRESS                      # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      HUMAN-H19        # its backfill keeps running (the orchestrator watches it); the insert M4c.10d (launch before the legal entity; labels) is being planned
+nextTicket:      M4c.10d          # inserted 2026-12-30 (launch before the legal entity; model-settled labels); then HUMAN-H19, whose backfill keeps running (the orchestrator watches it)
 lastCompleted:   M4c.10c            # closed 2026-12-30 (PR #88, pass #88@e13051c); ADR-089; D-M4c.10c-1, D-M4c.10c-2 opened
 blockedOn:                          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
@@ -35,7 +35,7 @@ autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-30T09:16:20Z
+updatedAt:       2026-12-30T09:54:00Z
 ```
 
 ## OPEN FINDINGS
@@ -706,3 +706,5 @@ updatedAt:       2026-12-30T09:16:20Z
 
 - 2026-12-30T09:16:20Z — M4c.10c repair — ci: the inherited red `test_renewal_dates` fixed on PR #88 (07ab6d9, test only) by the orchestrator; blockedOn cleared on `ci: pass #88@e13051c (test 52717713674; images 52717713574)`; the close records the blocked worker left out (BUILD_INDEX row, CURRENT STATE, RETURN PASS) written here · harness: claude-code/claude-opus-5-6/orchestrator
 - 2026-12-30T09:16:20Z — M4c.10c done — branch build/m4c.10c-the-nightly-jobs-the-plan-command-and-the-drill-timers · PR #88 · base: chain tip build/m4c.10b-the-production-outlet-registry-load @ 182ed35 (PR #87 merged) · the build, its verification and its deferrals are the `blocked` entry of 2026-12-30T08:59:48Z; what changed since is the repair above · **Deferrals:** opened D-M4c.10c-1, D-M4c.10c-2 (V); none closed · **Deviations:** about 915 changed lines against 900 · RETURN PASS 2026-12-30T09:16:20Z · chainTip → build/m4c.10c-the-nightly-jobs-the-plan-command-and-the-drill-timers · next → HUMAN-H19 · ci: pass #88@e13051c (test 52717713674; images 52717713574) · layer: engineered · harness: claude-code/claude-opus-5-5/headless
+
+- 2026-12-30T09:54:00Z — M4c.10d inserted — no branch · no PR · base: chain tip build/m4c.10c-the-nightly-jobs-the-plan-command-and-the-drill-timers @ ebca18b (PR #88 open) · on GATE DECISIONS 2026-12-30T07:35:59Z, 07:46:22Z, 07:46:53Z, 07:54:23Z and 07:55:48Z (launch before the legal entity; no human labels for now). decompose-spec mode=extend: `72d_M4c.10d__launch-before-the-legal-entity-and-model-settled-labels.md` (Sequence 72d, after M4c.10c, before HUMAN-H19), chain row under Round 1 and a Plan extensions line · scope: three-key `es-legal` (the operator named personally, one address), stand-in values fail the launch check, new texts `<D>` (no agent or safe harbour implied, no governing law, the shared Anthropic key), `dmca_registered = ""` as the one "not registered" and a quiet alert, `effective` and launch-day publish commands, HP-9 and L-8 shown waived; `model-settlement` by three blind Opus 5.5 xhigh reads (2 of 3), never `operator`, replaced by the operator's, reports disclosed; ADR-090 · spec Q-112, Q-113 (v1.11) applied in this commit · live parts D-M4c.10d-1 (es-legal, provided yes/no), -2 (text approval by sha256), -3 (deploy in D-M4c.10c-2's window, not before H19's backfill ends, operator's yes), -4 (H7 verdicts imported by the orchestrator, H7 not ticked) · M4c.7 now depends on M4c.10d (R6 first uses the settlement; its exit report reads GATE-G3 rows 11, 12, 15) · Phase-4 review (fresh context): 2 blockers, 9 should-fix, 9 nits, all applied · nextTicket → M4c.10d; lastCompleted, chainTip, returnPass, blockedOn unchanged · harness: claude-code/claude-opus-5-5/headless

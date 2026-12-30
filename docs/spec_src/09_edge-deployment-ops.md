@@ -690,7 +690,7 @@ cannot report. Each breached check writes one `ops.alert` line, at most once an 
 | Safety record not uploaded | any committed row without `mirrored_at` for 5 min, and any committed with `--mirror-later` at once, until it is uploaded (O2) | worker |
 | `llm_month`, `voyage_month` | ≥ 80% and 100%; `llm_month` also 50% (Part 06 §6.13) | worker |
 | GCP budget ratio | ≥ 1.0 for the current month; also applies the cut (§9.2) | worker |
-| DMCA designation; domain registration | < 60 days; < 14 days (Q-45), from dates in configuration that the operator updates at each renewal (O1) | worker |
+| DMCA designation; domain registration | < 60 days; < 14 days (Q-45), from dates in configuration that the operator updates at each renewal (O1). No DMCA date means that no designation is registered (Q-112): that row is quiet until a date is set | worker |
 | Other parts' alerts | Parts 03 §3.6 and §3.11, 04, 05 §5.11.2, 06 §6.13, 07 §7.8, 08 §8.12 | worker |
 
 | Policy | Condition | Charge (documented, 12_D1; from 2027-09-01) |
@@ -757,7 +757,7 @@ intake checklists of Part 02 §2.9 and its one reply template.
 | — | run `pulumi up`, install the host files, start the first deploy | H18 | M4c.10 |
 | HP-7 | add the secret versions, the Voyage one a second API key of H3's project for production, apart from the evaluation key (Q-100: no second project; Q-102); the Anthropic workspace with §9.2's limit; the Voyage project's §9.2 limits checked | H11 | first deploy |
 | HP-8 | Voyage payment method, and training opt-out dated in `voyage_training_opt_out_at`, in production too: the one project's switch-off (Q-100), so H19 writes H3's date | H3; H19 in production | first Voyage call; the backfill; launch |
-| HP-9 | Episteme's legal entity and DMCA agent, with the alternate names; the date in configuration, the street address outside the repository | H13 | launch |
+| HP-9 | Episteme's legal entity and DMCA agent, with the alternate names; the date in configuration, the street address outside the repository | H13 | launch; waived by the operator until the entity exists (Q-112) |
 | HP-10 | repository owner (Q-47); no Actions spending increase (Q-59) | H2 | first push |
 | HP-11 | alert role address, Cloud Monitoring app | H12 | first deploy |
 | HP-14 | publish `/legal` and the privacy policy (Part 02 §2.14, §9.14) | H14 | launch (GATE-G3) |
@@ -812,7 +812,7 @@ Part 08's (H11, H13, H17).
 | REQ-D1-29 | SHOULD | M4c | `app` and `db` are rebuilt weekly through Dependabot, with the PostgreSQL and pgvector packages held in `db`; Dependabot also bumps the `proxy` digest (minimum 2.11.9). | A test build shows `postgresql-18` unchanged and the OS packages upgraded. | 12_D1 D14; 16_F1 |
 | REQ-D1-30 | MUST | M4c | Postgres majors follow RB-9: `pg_upgrade --link`, a rehearsal, a pre-upgrade snapshot and a query comparison. | RB-9 exists, with 12_D1 F15's record as its rehearsal until §9.12's trigger fires; from then a rehearsal record in which §9.12's two queries match. | 12_D1 D14; 15_E1 D2 |
 | REQ-D1-31 | MUST | M4c | RB-1 to RB-13 are in the repository, each with trigger, steps and verification; RB-8 carries the window ladder. | A documentation test finds all 13 ids, each with a "Verify" step. | 12_D1; 15_E1 D2; 16_F1 D11; 18_F3 D2 |
-| REQ-D1-32 | MUST | M4c | §9.13's checklist is the launch checklist. HP-3, HP-8 and HP-9 block launch, and HP-14 does through GATE-G3; HP-8 also blocks the first Voyage call. | The checklist exists; the real Voyage client refuses to start without `voyage_training_opt_out_at` (REQ-B2-26). | 12_D1; 15_E1 D2; 16_F1 D12; 18_F3 |
+| REQ-D1-32 | MUST | M4c | §9.13's checklist is the launch checklist. HP-3, HP-8 and HP-9 block launch (HP-9 waived by the operator until the entity exists, Q-112), and HP-14 does through GATE-G3; HP-8 also blocks the first Voyage call. | The checklist exists; the real Voyage client refuses to start without `voyage_training_opt_out_at` (REQ-B2-26). | 12_D1; 15_E1 D2; 16_F1 D12; 18_F3 |
 | REQ-D1-33 | SHOULD | M4c | The Anthropic workspace limit is `llm_month` + 10% ($22); Voyage has project TPM and RPM limits, lowered after the backfill (§9.2). | The checklist records both, before and after the backfill; a configuration test checks `llm_month` ≤ the recorded limit. | 12_D1 D2 |
 | REQ-D1-34 | MUST | spec | The worksheet carries §9.2's cost lines with their evidence classes, and the GCP budget amount equals its GCP line, rounded up. | `assumptions.csv` rows cite 12_D1. | 12_D1; 18_F3 |
 | REQ-F1-01 | MUST | M4c | DNS is §9.3's: one A record to the static address, the two CAA records at `search`, no AAAA. | Probe check 1. | 16_F1 D2 |
