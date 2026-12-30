@@ -95,3 +95,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-087](ADR-087-m4c-10a-every-stack-start-pulls-the-release-s-images-as-the-vm-s-own-account.md) | M4c.10a: every stack start pulls the release's images as the VM's own account; M4c.10's fixable findings | M4c.10a | Accepted |
 | [ADR-088](ADR-088-m4c-10b-the-operator-loads-the-outlet-registry-no-file-is-read-without-one.md) | M4c.10b: the operator loads the outlet registry; no file is read without one | M4c.10b | Accepted |
 | [ADR-089](ADR-089-m4c-10c-the-nightly-jobs-root-causes-the-plan-command-and-the-drill-vm-s-timers.md) | M4c.10c: the nightly jobs' root causes, the plan command and the drill VM's timers | M4c.10c | Accepted |
+| [ADR-090](ADR-090-m4c-10d-launch-before-the-legal-entity-and-answer-labels-settled-by-the-model.md) | M4c.10d: launch before the legal entity, and answer labels settled by the model | M4c.10d | Accepted |
