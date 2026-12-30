@@ -24,7 +24,8 @@ pytestmark = pytest.mark.network
 
 def test_every_slice_record_is_materialized_and_verified() -> None:
     cache = CopyCache(default_cache_dir(replay.CACHE_NAME))
-    total, fetched = replay.materialize_slice(client_from_env(), cache)
+    with client_from_env() as client:  # its pooled connection closed here, not by the collector (ADR-089)
+        total, fetched = replay.materialize_slice(client, cache)
     _sliced, _header, entries = replay._slice_and_rows()
     for path in entries:
         for entry in entries[path]:

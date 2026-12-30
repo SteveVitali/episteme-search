@@ -2,6 +2,8 @@
 [Unit]
 Description=Reboot if an upgrade requires it
 ConditionPathExists=/run/reboot-required
+# And never on the drill VM (Part 09 §9.10, Q-111); systemd ANDs the two conditions.
+ConditionPathExists=!/etc/es/drill
 
 [Service]
 Type=oneshot

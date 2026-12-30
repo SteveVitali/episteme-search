@@ -1,0 +1,20 @@
+--- post-deploy 2026-12-29T10:30:24Z
+2026-12-29T10:30:27Z files[ listed=1010 processing=1 done=17  ] docs=0  voyage_usd_micro=0  variable_usd_micro=0  jobs_failed[ ingest_file=1  ] worker=Up_35_seconds
+ES_GIT_SHA=edec59ba351148975d5edf2375d131fdd03987c4
+--- show (before)
+stored: none
+image: version 1  sha256 9a2bbb56f37b  not stored
+image: version 2  sha256 591db513fbde  not stored
+es-admin: registry shown
+--- load 1
+es-admin: registry version 1: 439 inserted, 0 changed, 0 tightened; documents re-resolved: 0; summaries deleted: 0; opted out of the index: 0; documents removed: 0
+exit 0
+--- load 2
+es-admin: registry version 2: 1 inserted, 0 changed, 0 tightened; documents re-resolved: 0; summaries deleted: 0; opted out of the index: 0; documents removed: 0
+exit 0
+--- show (after)
+stored: version 1  sha256 9a2bbb56f37b  439 rows  loaded 2026-12-29T10:30:37Z  note: H19 D-M4c.10b-1: production registry first load
+stored: version 2  sha256 591db513fbde  440 rows  loaded 2026-12-29T10:30:41Z  note: H19 D-M4c.10b-1: production registry first load
+image: version 1  sha256 9a2bbb56f37b  stored
+image: version 2  sha256 591db513fbde  stored
+es-admin: registry shown

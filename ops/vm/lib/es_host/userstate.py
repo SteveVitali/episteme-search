@@ -29,9 +29,9 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import secrets
 import subprocess
 import sys
-import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -76,7 +76,11 @@ class Store(Protocol):
 
 
 class DirectoryStore:
-    """The bucket as a directory (the tests, the local drill): create-only, as the bucket's grants are."""
+    """The bucket as a directory (the tests, the local drill, ``ES_BACKUP_DIR``): create-only, as the bucket's grants
+    are. Every reader of a bucket reads every object (§3.11.1, §9.1), so an object is created as a plain file is,
+    ``0o666 & ~umask`` (0644 under the usual 022): the store's root directory, not each object, is its access control.
+    ``mkstemp``'s owner-only 0600 kept a copy written by one uid from ``migrate``'s gate, which runs as the app
+    image's 10001 (M4c.10c, ADR-089)."""
 
     def __init__(self, root: Path | str) -> None:
         self.root = Path(root)
@@ -84,7 +88,8 @@ class DirectoryStore:
     def put(self, name: str, body: bytes) -> None:
         path = self.root / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".put-")
+        tmp = path.parent / f".put-{secrets.token_hex(8)}"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)  # the umask applies, as to a plain file
         try:
             with os.fdopen(fd, "wb") as f:
                 f.write(body)

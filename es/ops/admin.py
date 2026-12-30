@@ -2,8 +2,9 @@
 
 M0.8 owns the entry and three commands; M1.2a adds ``account create`` and ``key create``, M1.3 ``outlet flag``,
 ``policy set`` and ``policy show``, M1.7a ``window set``, M4b.3 ``banner`` and ``terms publish``, M4b.4 the rest of
-§8.12, M4c.10b ``registry load``, ``registry show`` and ``backfill reset``. Each change writes one ``audit_log``
-row (actor ``es-admin``) in the transaction that makes it, with ``--reason`` where §8.12 shows one.
+§8.12, M4c.10b ``registry load``, ``registry show`` and ``backfill reset``, M4c.10c ``account plan``. Each change
+writes one ``audit_log`` row (actor ``es-admin``) in the transaction that makes it, with ``--reason`` where §8.12 shows
+one.
 
 - ``backfill seed``: §4.14. Every listed file whose name time lies within ``window_days`` of now gets its
   ``ingest_files`` row and an ``ingest_file`` job at priority 100, newest first; the two polled months' files outside
@@ -53,6 +54,8 @@ row (actor ``es-admin``) in the transaction that makes it, with ``--reason`` whe
   ``ai-output purge``, ``suppression apply|lift`` and ``llm clear-vendor-block`` (``es.ops.content``);
   ``outlet flag … --request <id> [--mirror-later]``. ``account show`` and ``legal list|show`` print on standard
   output; ``legal add`` prints the request id and, when due, the one reply.
+- ``account plan <acc_id or login> <plan> --reason <text>``: §8.12 as Q-111 amends it (M4c.10c; ADR-089;
+  ``es.ops.accounts.account_plan``): a plan of ``config/quotas.toml``; the plan it already has writes nothing.
 
 It connects as ``es_api`` (Part 03 §3.2.3, §8.12; migration 0002) with ``ES_DATABASE_URL`` and, in production, the
 role's password from the ``es-db`` secret file (``es.config.secrets``). The listings are read with the real CC-NEWS
@@ -687,6 +690,10 @@ def _account_parser(groups: Any) -> None:
         change = accounts.add_parser(name)
         change.add_argument("account", help="acc_ id or GitHub login")
         change.add_argument("--reason", required=True)
+    plan = accounts.add_parser("plan")
+    plan.add_argument("account", help="acc_ id or GitHub login")
+    plan.add_argument("plan", help="the plan's name (refused unless the quotas define it)")
+    plan.add_argument("--reason", required=True)
     keys = groups.add_parser("key").add_subparsers(dest="command", required=True)
     key = keys.add_parser("create")
     key.add_argument("--account", required=True, help="acc_ id or GitHub login")
@@ -927,6 +934,12 @@ async def _account(conn: AsyncConn, args: argparse.Namespace, files: SecretFiles
     if args.command == "unsuspend":
         account_id = await accounts.account_unsuspend(conn, args.account, reason=args.reason)
         return f"account {format_id(IdPrefix.ACCOUNT, account_id)} unsuspended"
+    if args.command == "plan":
+        change = await accounts.account_plan(conn, args.account, args.plan, reason=args.reason)
+        ref = format_id(IdPrefix.ACCOUNT, change.account_id)
+        return (
+            f"{ref}: plan {change.old} → {change.new}" if change.changed else f"{ref} is already on plan {change.new}"
+        )
     if files is None:
         raise AdminError("account terminate reads es-app-keys.identity_key; no secret files were given")
     account_id = await accounts.account_terminate(conn, args.account, reason=args.reason,

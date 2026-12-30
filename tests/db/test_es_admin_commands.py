@@ -369,6 +369,8 @@ CASES: tuple[Case, ...] = (
          setup=_account, check=_status("suspended")),
     Case(("account", "unsuspend", "{acc}", "--reason", R), (("account.unsuspend", "account", "{acc}", R),),
          setup=_suspended, check=_status("active")),
+    Case(("account", "plan", "{acc}", "bench", "--reason", R), (("account.plan", "account", "{acc}", R),),
+         setup=_account, check=_sql("SELECT plan FROM accounts WHERE github_user_id = 4101", [("bench",)])),
     Case(("account", "terminate", "{acc}", "--reason", R),
          (("key_revoke", "api_key", "{key}", "account_deleted"), ("account.terminate", "account", "{acc}", R)),
          setup=_account, check=_gone),
@@ -464,7 +466,8 @@ CASES: tuple[Case, ...] = (
 # §8.12's table, the es-edge row excepted (REQ-F1-19): every command it names exists in the parser.
 SECTION_8_12 = {
     ("account", "show"), ("account", "create"), ("account", "suspend"), ("account", "unsuspend"),
-    ("account", "terminate"), ("key", "create"), ("key", "revoke"), ("signup", "pause"), ("signup", "resume"),
+    ("account", "plan"), ("account", "terminate"), ("key", "create"), ("key", "revoke"), ("signup", "pause"),
+    ("signup", "resume"),
     ("policy", "set"), ("policy", "show"), ("ai-output", "purge"), ("suppression", "apply"), ("suppression", "lift"),
     ("outlet", "flag"), ("backfill", "seed"), ("backfill", "reset"), ("registry", "load"), ("registry", "show"),
     ("ingest-file", "skip"), ("job", "cancel"), ("llm", "clear-vendor-block"),
@@ -618,6 +621,158 @@ def test_account_suspend_sets_the_fields_ends_the_sessions_holds_the_monitors_an
     assert audit[:5] == (ACTOR, "account.unsuspend", "account", ref, {"status": "suspended"})
     assert audit[5] == {"status": "active", "reason": "appeal upheld"}
     assert es_admin(db, monkeypatch, "account", "unsuspend", ref, "--reason", "again") == 1  # not suspended
+
+
+# ---- account plan (§8.12 as Q-111 amends it; M4c.10c deliverable 4; ADR-089) -----------------------------------------
+
+
+def _plan(conn: Conn, account: UUID) -> str:
+    return str(scalar(conn, "SELECT plan FROM accounts WHERE account_id = %s", [account]))
+
+
+def _written(conn: Conn) -> tuple[Any, ...]:
+    """What a refused or no-op command must leave as it was: every account's plan and the audit log's length."""
+    return (conn.execute("SELECT account_id, plan FROM accounts ORDER BY account_id").fetchall(), last_audit_id(conn))
+
+
+def test_account_plan_moves_an_account_to_bench_and_back_to_free_with_one_audit_row_each(
+    db: Database, conn: Conn, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """§10.13's benchmark: ``bench``, then ``free`` again, by ``acc_`` id and by login; each change one
+    ``account.plan`` row (actor ``es-admin``, ``old``/``new`` plan and the reason, no login or GitHub id)."""
+    account, _ = new_account(db, 4701)
+    other, _ = new_account(db, 4702)
+    ref = format_id(IdPrefix.ACCOUNT, account)
+    before = last_audit_id(conn)
+    capfd.readouterr()
+    assert es_admin(db, monkeypatch, "account", "plan", ref, "bench", "--reason", "the section 10.13 benchmark") == 0
+    assert f"{ref}: plan free → bench" in capfd.readouterr().err
+    assert (_plan(conn, account), _plan(conn, other)) == ("bench", "free")
+    assert es_admin(db, monkeypatch, "account", "plan", "Fixture-4701", "free", "--reason", "benchmark done") == 0
+    assert f"{ref}: plan bench → free" in capfd.readouterr().err
+    assert _plan(conn, account) == "free"
+    rows = audits_since(conn, before)
+    assert [r[:6] for r in rows] == [
+        (ACTOR, "account.plan", "account", ref, {"plan": "free"},
+         {"plan": "bench", "reason": "the section 10.13 benchmark"}),
+        (ACTOR, "account.plan", "account", ref, {"plan": "bench"}, {"plan": "free", "reason": "benchmark done"}),
+    ]  # fmt: skip
+    assert "fixture-4701" not in json.dumps([r[4:6] for r in rows]) and "4701" not in json.dumps([r[4:6] for r in rows])
+
+
+def test_account_plan_refuses_an_unknown_plan_and_an_ambiguous_login_writing_nothing(
+    db: Database, conn: Conn, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    account, _ = new_account(db, 4711)
+    for github_id in (4712, 4713):  # one login, two accounts (a GitHub rename): the login names neither
+
+        async def twice(aconn: AsyncConn, g: int = github_id) -> UUID:
+            return await admin.account_create(aconn, github_id=g, login="fixture-twice")
+
+        as_api(db, twice)
+    before = _written(conn)
+    capfd.readouterr()
+    ref = format_id(IdPrefix.ACCOUNT, account)
+    assert es_admin(db, monkeypatch, "account", "plan", ref, "enterprise", "--reason", "no such plan") == 1
+    assert "no plan 'enterprise' in quotas.toml (plans: bench, free)" in capfd.readouterr().err
+    assert es_admin(db, monkeypatch, "account", "plan", "fixture-twice", "bench", "--reason", "which one") == 1
+    assert "'fixture-twice' names 2 accounts; give its acc_ id" in capfd.readouterr().err
+    assert es_admin(db, monkeypatch, "account", "plan", ref, "bench", "--reason", "") == 1  # _reason's rule
+    assert _written(conn) == before
+
+
+def test_account_plan_to_the_plan_it_has_writes_nothing_and_exits_0(
+    db: Database, conn: Conn, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    account, _ = new_account(db, 4721)
+    ref = format_id(IdPrefix.ACCOUNT, account)
+    before = _written(conn)
+    capfd.readouterr()
+    assert es_admin(db, monkeypatch, "account", "plan", ref, "free", "--reason", "already there") == 0
+    assert f"{ref} is already on plan free" in capfd.readouterr().err
+    assert _written(conn) == before
+
+
+def test_account_plan_needs_a_reason() -> None:
+    with pytest.raises(SystemExit) as refused:
+        admin._parser().parse_args(["account", "plan", "acc_x", "bench"])
+    assert refused.value.code == 2
+    parsed = admin._parser().parse_args(["account", "plan", "fixture-1", "bench", "--reason", "r"])
+    assert (parsed.group, parsed.command, parsed.account, parsed.plan, parsed.reason) == (
+        "account", "plan", "fixture-1", "bench", "r",
+    )  # fmt: skip
+
+
+def test_a_suspended_account_can_be_moved_and_stays_suspended(
+    db: Database, conn: Conn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A plan is not a status: moving a suspended account changes its plan only."""
+    account, _ = new_account(db, 4731)
+    ref = format_id(IdPrefix.ACCOUNT, account)
+    as_api(db, lambda aconn: accounts.account_suspend(aconn, ref, reason="earlier review"))
+    assert es_admin(db, monkeypatch, "account", "plan", ref, "bench", "--reason", "benchmark") == 0
+    row = conn.execute("SELECT plan, status::text, suspended_reason FROM accounts WHERE account_id = %s",
+                       [account]).fetchone()  # fmt: skip
+    assert row == ("bench", "suspended", "earlier review")
+
+
+def test_account_plan_refuses_when_the_plan_changed_after_it_was_read(db: Database, conn: Conn) -> None:
+    """The update is guarded on the plan it read: a change between the read and the update matches no row, and the
+    command writes nothing (its transaction rolls back)."""
+    account, _ = new_account(db, 4741)
+    ref = format_id(IdPrefix.ACCOUNT, account)
+    before = last_audit_id(conn)
+
+    async def step(aconn: AsyncConn) -> None:
+        real = aconn.execute
+
+        async def execute(query: Any, params: Any = None, **kw: Any) -> Any:
+            if str(query).startswith("UPDATE accounts SET plan"):  # another session moved it first
+                async with await connect(db.dsn_as("es_api")) as other:
+                    await other.execute("UPDATE accounts SET plan = 'bench' WHERE account_id = %s", [account])
+            return await real(query, params, **kw)
+
+        aconn.execute = execute  # type: ignore[method-assign]
+        await accounts.account_plan(aconn, ref, "bench", reason="the benchmark")
+
+    with pytest.raises(accounts.AccountCommandError, match="its plan changed from free while this ran"):
+        as_api(db, step)
+    assert last_audit_id(conn) == before and _plan(conn, account) == "bench"  # the other session's, alone
+
+
+def test_the_next_request_reads_the_new_plan_and_today_s_counters_carry_over(
+    db: Database, conn: Conn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """§8.3's lookup reads ``a.plan`` on every request and nothing caches it, so EP-15's next answer has the new
+    plan's limits, with no restart of the app; today's ``quota_counters`` and the ``api_rate`` state are not reset."""
+    from tests.db.test_metering import metered_app
+    from tests.support.mcp import mcp_http
+    from tests.support.shell import make_keys
+
+    account, [key] = make_keys(db, 4751)
+    conn.execute("INSERT INTO quota_counters (window_start, account_id, quota, used) "
+                 "VALUES (date_trunc('day', now(), 'UTC'), %s, 'search_daily', 12)", [account])  # fmt: skip
+    app, _ = metered_app(db)  # one app for both requests: no restart between them
+
+    async def usage() -> dict[str, Any]:
+        async with mcp_http(app, key) as http:
+            response = await http.get("/v1/usage")
+        assert response.status_code == 200, response.text
+        return dict(response.json()["data"])
+
+    def search_daily(data: dict[str, Any]) -> tuple[int, int]:
+        (row,) = [q for q in data["quotas"] if q["quota"] == "search_daily"]
+        return row["limit"], row["used"]
+
+    first = anyio.run(usage)
+    assert first["plan"] == "free" and search_daily(first) == (500, 12)
+    rates = conn.execute("SELECT subject, limit_class::text, tat FROM rate_limits ORDER BY 1, 2").fetchall()
+    assert rates  # EP-15 charged rate_minute
+    assert es_admin(db, monkeypatch, "account", "plan", format_id(IdPrefix.ACCOUNT, account), "bench", "--reason",
+                    "the benchmark") == 0  # fmt: skip
+    assert conn.execute("SELECT subject, limit_class::text, tat FROM rate_limits ORDER BY 1, 2").fetchall() == rates
+    second = anyio.run(usage)
+    assert second["plan"] == "bench" and search_daily(second) == (20000, 12)  # bench's limit, the day's usage kept
 
 
 def test_account_terminate_revokes_the_keys_deletes_the_account_and_bans_its_identity_for_12_months_as_abuse(

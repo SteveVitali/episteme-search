@@ -2,6 +2,8 @@
 # the VM was stopped happens at the next boot.
 [Unit]
 Description=Daily sweep of predeploy-* snapshots
+# Never on the drill VM (Part 09 §9.10, Q-111): it runs as es-vm@, so its sweep would delete production's snapshots.
+ConditionPathExists=!/etc/es/drill
 
 [Timer]
 OnCalendar=*-*-* 03:30:00 UTC

@@ -661,6 +661,7 @@ repeated with `--mirror-later` and a reason commits; the worker uploads the reco
 | `account show <login or acc_id>` | prints the account, key prefixes, today's quotas, 7 days of usage |
 | `account create` | §8.3; M1 |
 | `account suspend --reason`, `account unsuspend --reason` | sets `status` and the suspension fields, deletes the sessions. The API and MCP answer 403 `account-suspended`; monitors follow Part 07 §7.4. A suspension commits even when its safety record cannot be uploaded, and the worker retries the upload (Q-93); lifting one writes none |
+| `account plan <login or acc_id> <plan> --reason` | sets `accounts.plan` to a plan of `config/quotas.toml` (Part 10 §10.5): an unknown plan is refused, the plan it already has writes nothing, and the next request reads the new plan's quotas; §10.13's benchmark sets `bench` and returns the account to `free` with it; M4c.10c (Q-111) |
 | `account terminate --reason` | revokes the keys, deletes the account (§8.11) and bans its identity for 12 months as `abuse` |
 | `key create`, `key revoke <prefix or key_id> [--mirror-later]` | §8.3; `revoke` refuses an ambiguous prefix and lists the matches |
 | `signup pause`, `signup resume` | `signup_open` |

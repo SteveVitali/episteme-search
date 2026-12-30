@@ -154,7 +154,8 @@ def test_the_gcp_ratio_alerts_and_applies_the_cut(db: Database, tmp_path: Path) 
 
 
 def test_renewal_dates(db: Database, tmp_path: Path) -> None:
-    today = db_now(db).date()
+    today = date(2027, 6, 15)  # fixed: no 29 February within three years of a case, on any day the suite runs
+    clock = FakeClock(datetime.combine(today, time(12), UTC))
     dmca_at = today.replace(year=today.year - 3)  # it ends today: 0 days left
     cases: list[tuple[dict[str, date | None], set[str]]] = [
         ({"dmca": dmca_at + timedelta(days=61), "domain": today + timedelta(days=15)}, set()),
@@ -164,8 +165,8 @@ def test_renewal_dates(db: Database, tmp_path: Path) -> None:
         ({"dmca": None, "domain": None}, {"dmca-designation", "domain-registration"}),
     ]
     for dates, expected in cases:
-        cfg = config(dmca=dates["dmca"], domain=dates["domain"])
-        assert run(db, checker(db, tmp_path, cfg), lambda c: c.renewals) == expected, dates
+        check = OpsCheck(clock, tmp_path / "none.json", config(dmca=dates["dmca"], domain=dates["domain"]))
+        assert run(db, check, lambda c: c.renewals) == expected, dates
 
 
 def test_req_b2_23_the_dmca_alert_fires_60_days_before_the_three_year_expiry_and_not_a_day_earlier(

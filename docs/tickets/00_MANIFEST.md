@@ -185,8 +185,9 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 72 | `72_M4c.10__live-acceptance-after-first-deploy.md` | M4c | ticket | §11.2 M4c.10: Live acceptance after the first deploy: every "on the VM" clause of M4c.1 to M4c.6, the first restore drill, the live capper test (ag (H8, H11, H12, H15, H18)) | Gate status: HUMAN-H8, H11, H12, H15, H18 · `autonomous=false` |
 | 72a | `72a_M4c.10a__the-drill-and-rebuild-paths-pull-their-images.md` | M4c | ticket | run-time insert (M4c.10's first RB-5 drill failed at `db`: the registry refused an unauthenticated pull on `es-drill`, D-M4c.10-1; operator rulings GATE DECISIONS 2026-12-28T17:53:24Z): every path that starts the stack on a VM pulls the release's images as that VM's own account: one shared `es_host` login helper (es-deploy step 2's), present-or-pulled from `release.env` so es-vm's boot keeps no registry dependency, called by `es-stack start`, by `es-drill` as a timed `images` step and before RB-4/RB-5's raw `compose` steps; no new IAM; `predeploy-*` with `--storage-location us-central1` (D-M4c.10-9, and RB-9); every Python host entry inserts its library path (D-M4c.10-8); `cert-days-left` reads only the `ES_ACME_DIR` issuer's certificate (D-M4c.10-5); RB-10's proxy reload step with the `--force` rule; `jobs-failed` leaves out jobs refused a client disabled by configuration, `domain_expires` from RDAP, the pre-H13 DMCA alert accepted (D-M4c.10-10); RB-5 step 8 by Q-109 (D-M4c.6-3); `test_drill_compose.py` green first (the nightly finding); ADR-087; then ONE RB-5 drill, snapshot path, after the merge and its deploy (d; live stage) | Gate status: the drill's pre-authorization (GATE DECISIONS 2026-12-28T17:53:24Z; expires at close, so the post-merge drill needs renewed words); the deploy and RB-10 step 2 need the operator's words · `autonomous=false` · live drill D-M4c.10a-1 if not observable at close · forks from M4c.10's branch, `build/m4c.10-live-acceptance-after-first-deploy` |
 | 72b | `72b_M4c.10b__the-production-outlet-registry-load.md` | M4c | ticket | run-time insert (HUMAN-H19 found production has no outlet registry: every capture `unlisted`, 17 files done with 0 documents, the worker stopped; and `es-admin backfill seed` could not run in `api` without `ES_CCNEWS_CONTACT_URL`; OPEN FINDINGS 2026-12-29; operator rulings GATE DECISIONS 2026-12-29T08:28:15Z): `es-admin registry load <n> --reason` (§2.4's loader on the image's committed `us-outlets-v<n>.csv`, actor `es-admin`, refusals an exit with a named message, a same-SHA reload a no-op) and `registry show`; no file read while no registry version is stored (`ingest_file` fails `registry_missing`, the file untouched); `backfill seed`, `--file` and `backfill reset` refuse without one; `es-admin backfill reset` (`--reason` or `--dry-run`) re-queues afresh every window file read before the first version or with no stored document, and every `listed` file without a live job (a `registry_missing` refusal, a cold path's restored row), records an unfinished one outside the window `skipped`, locks jobs before files (also §3.11.3's cold-path step 4); `ES_CCNEWS_CONTACT_URL` on `api`; RB-5's cold-path registry check and step 5's reset; launch row L-9; ADR-088; spec Q-110 (v1.9) applied by the planner; live part (deploy, load v1 then v2, reset, one seed, the worker, watch to the end) D-M4c.10b-1 (d; live stage) | Gate status: GATE DECISIONS 2026-12-29T08:28:15Z (two rows); one pre-flight question before the deploy (the worker restarted by it, the mass `registry_missing` refusals and `jobs-failed`, the planner's readings of Q-110) · `autonomous=false` · live part D-M4c.10b-1 · forks from M4c.10a's branch, `build/m4c.10a-the-drill-and-rebuild-paths-pull-their-images` |
+| 72c | `72c_M4c.10c__the-nightly-jobs-the-plan-command-and-the-drill-timers.md` | M4c | ticket | run-time insert (run 52224716014, 2026-12-28, the only real run of `nightly`'s `compose`, `edge` and `deploy` jobs; later runs skipped them under the minutes throttle; OPEN FINDINGS 2026-12-21, 2026-12-24, 2026-12-28 (two rows) and 2026-12-30; operator's go GATE DECISIONS 2026-12-30T07:30:30Z): the root cause of each failure, shown on Linux permission semantics and fixed where the defect is, never a loosened, skipped or retried test — `compose`'s drill test (the gate cannot read a user-state manifest the directory store made 0600; lead), `deploy`'s es-deploy test (the proxy cannot read the runner-owned 0700 scratch `var/lib/es/proxy`; lead; the planted `deploy.failed` lines set apart), `nightly`'s unclosed socket (the known-item test's client never closed, or a product read path; lead); `es-admin account plan <login or acc_id> <plan> --reason` (audited, no safety record; M4c.7's mutation 1); `es-snapshot-sweep` and `es-reboot-window` gated off on the drill VM; RB-5 step 1's drill disk `pd-balanced`; ADR-089; spec Q-111 (§8.12, §9.10; v1.10) applied by the planner; live parts D-M4c.10c-1 (the nightly jobs green on `main`: a dispatch needs the operator's yes, else the next real scheduled run) and D-M4c.10c-2 (one deploy and RB-10 step 2, not before HUMAN-H19's backfill has ended) (d) | Gate status: GATE DECISIONS 2026-12-30T07:30:30Z (the insert; the nightly dispatch asked separately) · no production act in the run · live parts D-M4c.10c-1, D-M4c.10c-2 · forks from M4c.10b's branch, `build/m4c.10b-the-production-outlet-registry-load` |
 | 73 | `73_HUMAN-H19__production-voyage-and-backfill.md` | M4c | human | §11.8 H19: production opt-out date written to `voyage_training_opt_out_at` of the production database, then `es-admin backfill seed`, about 20.5 h unattended; after M4c.10 | operator act · blocks M4c.7; GATE-G3 |
-| 74 | `74_M4c.7__launch-readiness-run.md` | M4c | ticket | §11.2 M4c.7: Launch readiness run on the VM: readout of the backfill, benchmarks, R6, θ if ready (REQ-C5-06), hosted-client check (ag (H6, H18, H19)) | Gate status: HUMAN-H6, H18, H19 · `autonomous=false` · M4c exit report |
+| 74 | `74_M4c.7__launch-readiness-run.md` | M4c | ticket | §11.2 M4c.7: Launch readiness run on the VM: readout of the backfill, benchmarks, R6, θ if ready (REQ-C5-06), hosted-client check (ag (H6, H18, H19)) | Gate status: HUMAN-H6, H18, H19 · depends on M4c.10c (`es-admin account plan` for mutation 1, in production after D-M4c.10c-2; added 2026-12-30) · `autonomous=false` · M4c exit report |
 | 75 | `75_GATE-G3__launch-after-m4c.md` | M4c | gate | §11.9 GATE-G3, after M4c: rows 1 to 15 quoted verbatim (R6, VM latency, deployed Asks, ρ on production, θ, backfill, restore drill, probe and capper, budgets, HUMAN rows ticked, rendered pages, graduation triggers, canary, launch checklist) | STOP: operator disposition · `readouts/GATE-G3.md` |
 | 76 | `76_HUMAN-H17__github-secret-scanning-enrolment.md` | M4c | human | §11.8 H17: GitHub secret-scanning enrolment; the feature stays behind its flag until then; after launch, optional | operator act · blocks nothing |
 | 77 | `77_M4c.8__first-month-fold.md` | M4c | skeleton | §11.2 M4c.8: First-month fold (§11.11.3) (sk, GATE-G3); skeleton until GATE-G3 is recorded; runs within 30 days of opening | skeleton: body written after GATE-G3; the tail does not wait for it (§11.10) |
@@ -1208,6 +1209,26 @@ ledger is frozen and was not edited.
   ingested before the registry, … and §8.12's list amended"); the §2.4, §3.11.3, §4.14 and §9.13 sentences and the
   version-number argument are the planner's reading under those words, which the operator may rule otherwise · Q-110 ·
   ADR: ADR-088, written by M4c.10b.
+- 2026-12-30 · Part 08 §8.12 (a new `account plan` row in the table); Part 09 §9.10 (the drill paragraph's timer
+  sentence); Appendix B (new row Q-111; the register's preamble); the status block (v1.10 and its delta) and the Q ranges
+  of Part 0, Part 11 and Appendix B; `docs/spec_src/check_spec.py` (the Q pin 110 → 111) · before: §10.13's benchmark
+  runs on the operator's account at plan `bench` and returns it to `free`, but §8.3 set a plan only at `account create`
+  and §8.12 listed no command that changes one (OPEN FINDINGS 2026-12-24, M4c.9 / §10.13); and §9.10 said only the dump
+  and ops-check timers stay off on the drill VM, which started `es-snapshot-sweep.timer` and `es-reboot-window.timer` as
+  `es-vm@` (OPEN FINDINGS 2026-12-28, the D-M4c.10a-1 drill) → after: §8.12 lists `account plan <login or acc_id> <plan>
+  --reason`, which sets `accounts.plan` to a plan of `config/quotas.toml`, refuses an unknown plan, writes nothing for the
+  plan the account already has, and is read by the next request; §9.10: "`proxy` does not start, and neither do the
+  dump, ops-check, snapshot-sweep and reboot-window timers (Q-111: the drill VM runs as `es-vm@`, so a sweep there would
+  delete production's `predeploy-*` snapshots, a production write no drill makes)." No requirement id is added, withdrawn
+  or changed; design decisions are added, so an ADR is owed. Tickets updated: M4c.10c carries the command, the two units,
+  RB-5 step 1 and the ADR (`72c_M4c.10c__the-nightly-jobs-the-plan-command-and-the-drill-timers.md`); M4c.7's Depends on
+  gains M4c.10c and its Notes name the path (`74_M4c.7__launch-readiness-run.md`, not yet executed). The research ledger
+  and design notes are frozen and unedited · approver: the operator, **"can you do the human stuff for me, and raise
+  anything you absolutely need from me interactively. in parallel, start the other work that is not blocked"** (GATE
+  DECISIONS 2026-12-30T07:30:30Z, the recorder's reading: a go for the insert M4c.10c as proposed, which named the
+  audited plan command and the two timers gated off on a drill VM); the command's name and shape and the §9.10 sentence
+  are the planner's reading under those words, which the operator may rule otherwise · Q-111 · ADR: ADR-089, written by
+  M4c.10c.
 
 ## Decomposition decisions
 
@@ -1536,7 +1557,7 @@ Each is also recorded in the named contract, which stops and asks rather than gu
 12. **M4c.3b:** §9.11's ops-check row on block entries older than 30 days needs a read of the
     `es-deny-incident` firewall rule, and §9.1 grants `es-vm@` no firewall read: the host half is
     built, the GCP half opens a D-row, and adding a grant is a spec amendment.
-13. **M4c.9 / M4c.7:** §10.13 returns the operator's account from plan `bench` to `free`, but no
+13. **Resolved 2026-12-30 (Q-111): `es-admin account plan`, built by M4c.10c.** Was: **M4c.9 / M4c.7:** §10.13 returns the operator's account from plan `bench` to `free`, but no
     plan-change command exists (§8.12); M4c.7 stops and asks rather than writing `accounts.plan`.
 14. **M4c.10:** REQ-D1-17's negative case needs another workflow to start `deploy.yml`, which Q-77
     forbids a ticket to do; the operator triggers it. The live capper test cuts `variable_month`
@@ -2488,3 +2509,73 @@ Each is also recorded in the named contract, which stops and asks rather than gu
     - §4.14's Reset row reworded;
     - a §4.13 failure row;
     - the alert mail in the pre-flight.
+- 2026-12-30 · Round 1 · insert `72c_M4c.10c__the-nightly-jobs-the-plan-command-and-the-drill-timers.md` (M4c.10c,
+  Sequence 72c of 86) after M4c.10b and before HUMAN-H19. The trigger: run 52224716014 (2026-12-28, `main` @ 6702bb8) is
+  the only real run of `nightly`'s `compose`, `edge` and `deploy` jobs; the throttle skipped them since (OPEN FINDINGS
+  2026-12-30, the correction). `edge` passed; `compose`, `deploy` and `nightly` failed (OPEN FINDINGS 2026-12-28 and
+  2026-12-21). With it: the plan command M4c.7's mutation 1 lacks (OPEN FINDINGS 2026-12-24) and the drill VM's two
+  ungated timers and `pd-standard` disk (OPEN FINDINGS 2026-12-28, the D-M4c.10a-1 drill). The operator gave the go
+  (GATE DECISIONS 2026-12-30T07:30:30Z). Authored by `decompose-spec mode=extend` scoped to this insert (Phase 3
+  contract, Phase 4 fresh-context review).
+
+  The decisions the contract owns:
+  - Each failure's root cause, shown on Linux permission semantics before and after the fix, fixed where the defect
+    is, and never by a loosened, skipped or retried test. The planner's leads, which the worker confirms or refutes:
+    - `compose`: `es_host.userstate.DirectoryStore` makes its objects 0600. The restore gate in `migrate` (uid 10001)
+      reads a manifest's body only on a restored database, so both drill paths fail at `gate`. The fix is in the store
+      (`0o666 & ~umask`), which is also a product path on a VM (`ES_BACKUP_DIR`).
+    - `deploy`: `install.sh` makes `var/lib/es/proxy` 0700, the test's scratch root is the runner's, and the proxy runs
+      as uid 0 with no DAC capabilities, so it cannot read its Caddyfile. Every other failure cascades from that. The
+      fix is in the test harness (a `tests/support` helper, ADR-074's "opened to all off the VM"); es-vm, where root
+      owns the directory, is right. The planted `deploy.failed` lines (steps 1, 2, 4, 5, 6, 8) are set apart.
+    - `nightly`: the known-item test builds its `CcNewsClient` inline and never closes it (the traceback's one frame,
+      line 38). The product read paths are checked by a loopback test, and no warning is filtered.
+  - `es-admin account plan <login or acc_id> <plan> --reason`: audited (`account.plan`), an unknown plan refused, the
+    current plan a no-op, a suspended account allowed, the counters and GCRA state carried over, and no safety record
+    (§3.11.1's capacity precedent).
+  - `es-snapshot-sweep` and `es-reboot-window` gated by `/etc/es/drill`; `test_snapshot_sweep.py`'s no-`Condition`
+    pin converted in its own commit; RB-5 step 1's drill disk `pd-balanced` and step 3's four timers; ADR-089.
+
+  The spec amendment Q-111 (§8.12, §9.10; v1.10) lands with this line (§ Spec amendments applied).
+
+  The live parts are DEFERRALS rows, never acceptance clauses:
+  - D-M4c.10c-1, the `nightly` jobs green on `main`. A dispatch needs the operator's yes; otherwise the next real
+    scheduled run, which is 2027-01-01T04:23Z if the merge lands first. With it D-M1.4-1, D-M4c.3a-1 and D-M4c.4b-1 can
+    close.
+  - D-M4c.10c-2, one `deploy.yml` deploy and RB-10 step 2, not before HUMAN-H19's backfill has ended, because a deploy
+    restarts the worker. It needs the operator's own yes. M4c.7's mutation 1 waits for it, and so does any RB-5 drill
+    (a note on D-M4c.10a-1).
+
+  Forks from M4c.10b's branch, `build/m4c.10b-the-production-outlet-registry-load` (the chain tip; PR #87 merged).
+  Branch `build/m4c.10c-the-nightly-jobs-the-plan-command-and-the-drill-timers`. M4c.7 now depends on M4c.10c (its
+  Depends on line, and its Notes name the path); HUMAN-H19 does not. Owns no requirement id and changes none.
+  - Size: ≤ 900 changed lines, working set ≈ 29k of 90k by the manifest's formula (≈ 125k full read, for the 1M
+    worker); not split.
+  - Pre-declared cut: M4c.10c-a (the nightly root causes) → M4c.10c-b (the plan command and the drill VM).
+  - Not taken: the `test` job's median (D-M4c.2a-1), `test_ask_stream.py`'s timing flake, Dependabot PRs, HUMAN ticks,
+    the minutes throttle (a failed `compose` or `deploy` job already leaves `main` "changed"), and the gate's
+    re-wrapped error message.
+  - No row moved and no file renamed. `nextTicket` → M4c.10c, then HUMAN-H19, whose backfill keeps running.
+    `lastCompleted`, `chainTip`, `returnPass` and `blockedOn` are unchanged.
+  - Dispatch: headless, Opus 5.5, 1M, effort high.
+
+  Phase-4 review (a fresh-context subagent; it read the code, the failed log and the Q-111 diff, and confirmed all
+  three leads): 1 blocker, 8 should-fix and 5 nits, all applied.
+  - **blocker:** `tests/unit/test_snapshot_sweep.py` pins "no `Condition`" on the sweep's units. It is now converted in
+    its own commit (BM-TEST-01), not left to break.
+  - **should-fix:**
+    - the deploy cascade restated: the rollback was refused at deploy.yml step 1, and F6 and F8 failed at `applied`;
+    - the throttle "gap" dropped: `last_completed_sha` reads only successful runs;
+    - the known-item evidence corrected: the 12-16 to 12-20 runs skipped that job and were not green, so the frame
+      evidence replaces "intermittent", and the network run needs a cold cache;
+    - RB-5 step 3's two-timer sentence;
+    - the reboot service's existing condition;
+    - the store's mode chosen (`0o666 & ~umask`, with the root as the access control);
+    - the DEFERRALS rows' triggers, scopes, the deploy's owner (the operator's own yes) and its rollback;
+    - no drill before D-M4c.10c-2.
+  - **nits:**
+    - step 1's planted case has no failed-log line;
+    - the non-root-bind claim replaced by the fidelity reason, and a `user:` override refused;
+    - the safety store left unchanged, with the reproduction's volume mode and the `es_host` path;
+    - `account show` already prints the plan, plus the update's no-row case and the GCRA carry-over;
+    - ADR-080 and ADR-049 in the amends list, and the sweep's harm worded as a production write.

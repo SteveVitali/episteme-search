@@ -313,3 +313,47 @@ def test_the_drill_vm_installs_without_es_data_and_mounts_it_once_attached() -> 
     only = re.search(r"if \[\[ \$mount_only -eq 1 \]\]; then\n(.*?)\nfi\n", script, re.DOTALL)
     assert only is not None and only[1].rstrip().endswith("exit 0") and "mount_data" in only[1]
     assert "install_files" not in only[1] and "install_packages" not in only[1]
+
+
+# ---- the drill VM's timers (Part 09 §9.10 as Q-111 amends it; M4c.10c deliverable 5, ADR-089) ------------------------
+
+DRILL_GATE = "!/etc/es/drill"
+GATED = ("es-userstate-dump.timer", "es-ops-check.timer", "es-snapshot-sweep.timer", "es-reboot-window.timer")
+
+
+def _timers() -> list[str]:
+    script = (VM / "install.sh").read_text(encoding="utf-8")
+    return re.search(r"^TIMERS=\((.*)\)$", script, re.M)[1].split()  # type: ignore[index]
+
+
+@pytest.mark.parametrize("timer", GATED)
+def test_the_four_gated_timers_and_their_services_never_run_on_the_drill_vm(timer: str) -> None:
+    """§9.10: the dump, ops-check, snapshot-sweep and reboot-window timers do not run on the drill VM; each timer and
+    the service it starts carry ``ConditionPathExists=!/etc/es/drill`` (``unit()`` keeps a repeated key, so the reboot
+    service's ``/run/reboot-required`` stays beside it, ANDed)."""
+    service = unit(timer)["Unit"][0]
+    assert service == timer.replace(".timer", ".service")
+    for name in (timer, service):
+        assert DRILL_GATE in unit(name).get("ConditionPathExists", []), name
+    assert timer in _timers()  # install.sh still enables and starts it (a no-op on the drill VM)
+
+
+def test_the_reboot_service_keeps_its_reboot_required_condition_beside_the_drill_gate() -> None:
+    assert unit("es-reboot-window.service")["ConditionPathExists"] == ["/run/reboot-required", DRILL_GATE]
+
+
+def test_no_other_timer_is_gated_the_drill_vm_needs_its_token_and_its_edge() -> None:
+    others = [t for t in _timers() if t not in GATED]
+    assert sorted(others) == ["es-edge.timer", "es-gcp-token.timer"]
+    for timer in others:
+        for name in (timer, unit(timer)["Unit"][0]):
+            assert DRILL_GATE not in unit(name).get("ConditionPathExists", []), name
+
+
+def test_install_sh_names_the_four_timers_that_never_run_on_the_drill_vm() -> None:
+    comments = (VM / "install.sh").read_text(encoding="utf-8").split("\nset -euo")[0].splitlines()
+    header = " ".join(" ".join(line.lstrip("#") for line in comments).split())
+    assert "(the last four, and the proxy and worker, never run on the drill VM" in header, header
+    listed = header[header.index("units enabled:") : header.index("(the last four")]
+    assert listed.rstrip(" ,").split(", ")[-4:] == ["es-snapshot-sweep.timer", "es-reboot-window.timer",
+                                                     "es-ops-check.timer", "es-userstate-dump.timer"]  # fmt: skip

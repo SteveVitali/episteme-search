@@ -1,6 +1,6 @@
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.9 · 2026-12-29 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-110;
+- **Status:** canonical · v1.10 · 2026-12-30 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-111;
   every Q row is answered
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
@@ -61,8 +61,15 @@
   loads the committed versions in order before its first backfill, and that while no version is stored no file is read
   and the backfill commands refuse; §4.13 and §4.14 add the `registry_missing` row, the reset row and the seed's
   refusal; §9.13's checklist adds the load. No requirement id is added, withdrawn or changed.
+- **v1.9 → v1.10 delta (2026-12-30), one paragraph:** an amendment, Q-111, recorded under the manifest's
+  `## Spec amendments applied`. §10.13's benchmark runs on the operator's account at plan `bench` and returns it to
+  `free`, but §8.3 set a plan only at `account create` and §8.12 listed no command that changes one. §8.12 now lists
+  `es-admin account plan <login or acc_id> <plan> --reason`, which sets `accounts.plan` to a plan of
+  `config/quotas.toml` and writes its audit row. And the drill VM (`/etc/es/drill`) ran the snapshot sweep and the
+  reboot window as `es-vm@`: §9.10 now says neither timer starts there, beside the dump and ops-check timers. No
+  requirement id is added, withdrawn or changed.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-110 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-111 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -214,7 +221,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-110, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-111, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |

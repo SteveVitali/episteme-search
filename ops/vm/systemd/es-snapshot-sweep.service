@@ -4,6 +4,8 @@
 Description=Delete predeploy-* snapshots older than 11 days
 Wants=network-online.target
 After=network-online.target
+# Never on the drill VM (Part 09 §9.10, Q-111): as es-vm@ it would delete production's predeploy-* snapshots.
+ConditionPathExists=!/etc/es/drill
 
 [Service]
 Type=oneshot

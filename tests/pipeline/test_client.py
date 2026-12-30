@@ -2,15 +2,23 @@
 
 from __future__ import annotations
 
+import ast
+import gc
 import itertools
+import json
 import random
 import socket
+import warnings
+from collections.abc import Callable
 from datetime import timedelta
+from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
 
 from es.clock import FakeClock
+from es.ops.copy_cache import CopyCache
 from es.sources.ccnews.client import (
     CCNEWS_HOST,
     BackoffPolicy,
@@ -19,12 +27,15 @@ from es.sources.ccnews.client import (
     UpstreamUnavailableError,
     host_bucket,
 )
+from es.sources.ccnews.locator import LocatorEntry, LocatorMismatchError, materialize
 from es.sources.ccnews.poller import fetch_listings, listing_months
-from es.sources.ccnews.reader import ReaderLimits, SegmentReader
+from es.sources.ccnews.reader import ReaderLimits, SegmentReader, read_range
 from es.worker.queue import RetryableJobError
 from tests.pipeline.conftest import POLL_AT, Sleeps, listing_path, make_client
+from tests.support import known_item
 from tests.support.fixture_server import Fault, FixtureServer
-from tests.support.warcgen import FILES
+from tests.support.pins import REPO_ROOT
+from tests.support.warcgen import FILES, FIXTURES, MANIFEST
 
 SEGMENTS = FILES["segments.warc.gz"]
 
@@ -157,3 +168,180 @@ def test_a_refused_connection_is_retried_with_backoff_then_handed_back(test_cloc
     assert [w for w in sleeps.waits if w != 0.333334] == pytest.approx(
         [rng.uniform(0.0, policy.ceiling(n)) for n in range(1, 8)]
     )
+
+
+# ---- no socket left behind (M4c.10c deliverable 3; ADR-089) -------------------------------------------------------
+# Nightly 50728372916 and 52224716014 failed on `ResourceWarning: unclosed <ssl.SSLSocket …>` at
+# tests/network/nightly/test_known_item.py:38. These read each product path on the loopback archive under the socket
+# guard (I-5): every response a read opens, retried or abandoned, is closed by the read, and a closed client leaves no
+# socket for the collector. The leak was the callers' client, never closed (the last two tests).
+
+READ_BODY = SEGMENTS  # a fixture WARC file of the archive fixture
+
+
+def _recorded(client: CcNewsClient) -> list[httpx.Response]:
+    """Every response the client's ``send`` returned, in order (an attribute on this one client only)."""
+    opened: list[httpx.Response] = []
+    send = client.http.send
+
+    def recording(request: httpx.Request, **options: Any) -> httpx.Response:
+        response = send(request, **options)
+        opened.append(response)
+        return response
+
+    client.http.send = recording  # type: ignore[method-assign]
+    return opened
+
+
+def _unclosed_sockets(drop: Callable[[], None] = lambda: None) -> list[str]:
+    """``drop`` the last references, collect, and return the ``ResourceWarning`` messages the collector raised."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        drop()
+        gc.collect()
+    return [str(w.message) for w in caught if issubclass(w.category, ResourceWarning)]
+
+
+def _entries() -> list[LocatorEntry]:
+    records = json.loads((FIXTURES / MANIFEST).read_text())["files"]["warc/mixed.warc.gz"]["records"]
+    path = FILES["mixed.warc.gz"]
+    return [LocatorEntry(path, r["offset"], r["length"], r["payload_sha256"]) for r in records
+            if r["type"] == "response"][:3]  # fmt: skip
+
+
+FAULTS = {  # the faults, the responses the read opens (a timed-out request returns none), and the backoffs
+    "plain": ((), 1, 0),
+    "a 503 then the 206": ((Fault(status=503),), 2, 1),
+    "a body cut in the middle, then resumed": ((Fault(kill_after=3_000),), 2, 1),
+    "a timeout, then the 206": ((Fault(delay_s=1.0),), 1, 1),
+}
+
+
+@pytest.mark.parametrize("case", FAULTS.values(), ids=FAULTS.keys())
+def test_a_ranged_read_closes_every_response_it_opens_and_a_closed_client_leaves_no_socket(
+    archive: FixtureServer, test_clock: FakeClock, sleeps: Sleeps, case: tuple[tuple[Fault, ...], int, int]
+) -> None:
+    """``CcNewsClient.open`` and ``_send`` (a retried status, a timeout), ``reader.read_range`` and ``_ranged_body``
+    (a body that breaks and is resumed, ADR-049)."""
+    faults, responses, backoffs = case
+    _unclosed_sockets()  # an earlier test's garbage is not this one's
+    archive.inject(READ_BODY, *faults)
+    with make_client(archive, test_clock, sleeps, timeout=httpx.Timeout(0.3)) as client:
+        opened = _recorded(client)
+        assert len(read_range(client, READ_BODY, 100, 8_099)) == 8_000
+        assert len(opened) == responses and all(r.is_closed for r in opened), [
+            (r.status_code, r.is_closed) for r in opened
+        ]
+        assert len([w for w in sleeps.waits if w != 0.333334]) == backoffs  # the bucket's waits aside
+    assert _unclosed_sockets() == []
+
+
+def test_materialize_closes_every_response_and_a_closed_client_leaves_no_socket(
+    archive: FixtureServer, test_clock: FakeClock, sleeps: Sleeps, tmp_path: Path
+) -> None:
+    """``locator.materialize``: one record read per entry, here with a 503 and a cut body on the way."""
+    _unclosed_sockets()
+    entries = _entries()
+    archive.inject(entries[0].path, Fault(status=503), Fault.none(), Fault(kill_after=200))
+    with make_client(archive, test_clock, sleeps) as client:
+        opened = _recorded(client)
+        assert materialize(client, CopyCache(tmp_path), entries) == [e.key for e in entries]
+        assert len(opened) == len(entries) + 2 and all(r.is_closed for r in opened)
+    assert _unclosed_sockets() == []
+
+
+@pytest.mark.parametrize("faults", [f for f, _, _ in FAULTS.values()], ids=FAULTS.keys())
+def test_a_client_left_open_after_a_read_leaves_its_pooled_socket_to_the_collector(
+    archive: FixtureServer, test_clock: FakeClock, sleeps: Sleeps, faults: tuple[Fault, ...]
+) -> None:
+    """The nightly's warning, on loopback, on every path: every response is closed, but the client's pool keeps the
+    connection, and a client that is never closed hands its socket to the collector (``test_known_item.py:38``)."""
+    _unclosed_sockets()
+    archive.inject(READ_BODY, *faults)
+    holder = {"client": make_client(archive, test_clock, sleeps, timeout=httpx.Timeout(0.3))}
+    read_range(holder["client"], READ_BODY, 100, 8_099)
+    leaked = _unclosed_sockets(holder.clear)
+    assert len(leaked) == 1 and leaked[0].startswith("unclosed <socket.socket"), leaked
+
+
+def test_the_known_item_helper_closes_the_client_it_builds_and_leaves_no_socket(
+    archive: FixtureServer, test_clock: FakeClock, sleeps: Sleeps, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``materialized_articles`` owns its client's lifetime: closed on return and on an error."""
+    _unclosed_sockets()
+    built: list[CcNewsClient] = []
+
+    def loopback(**options: Any) -> CcNewsClient:
+        built.append(make_client(archive, test_clock, sleeps))
+        return built[-1]
+
+    monkeypatch.setattr(known_item, "client_from_env", loopback)
+    found = known_item.materialized_articles(_entries(), CopyCache(tmp_path / "ok"))
+    assert isinstance(found, list) and len(archive.requests()) == 3
+    bad = [LocatorEntry(e.path, e.offset, e.length, "0" * 64) for e in _entries()[:1]]  # its digest fails
+    with pytest.raises(LocatorMismatchError):
+        known_item.materialized_articles(bad, CopyCache(tmp_path / "bad"))
+    assert len(built) == 2 and all(c.http.is_closed for c in built)
+    assert _unclosed_sockets(built.clear) == []
+
+
+def _calls_of(tree: ast.AST, name: str) -> list[ast.Call]:
+    """Calls of ``name`` itself or of an attribute so named (``known_item.client_from_env()``)."""
+    return [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+            and (getattr(n.func, "id", None) == name or getattr(n.func, "attr", None) == name)]  # fmt: skip
+
+
+def _scopes(tree: ast.AST) -> list[ast.AST]:
+    return [tree, *(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef))]
+
+
+def _closes(tree: ast.AST, call: ast.Call) -> bool:
+    """``call`` is a ``with`` item, or its value is bound to a name that a later ``with`` of the same function holds."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.With | ast.AsyncWith) and any(item.context_expr is call for item in node.items):
+            return True
+    scope = min((s for s in _scopes(tree) if any(n is call for n in ast.walk(s))),
+                key=lambda s: len(list(ast.walk(s))))  # the innermost function holding the call  # fmt: skip
+    for node in ast.walk(scope):
+        if isinstance(node, ast.Assign) and node.value is call and len(node.targets) == 1:
+            target = node.targets[0]
+            return isinstance(target, ast.Name) and any(
+                isinstance(w, ast.With | ast.AsyncWith) and w.lineno > node.lineno
+                and any(isinstance(i.context_expr, ast.Name) and i.context_expr.id == target.id for i in w.items)
+                for w in ast.walk(scope)
+            )  # fmt: skip
+    return False
+
+
+def test_the_caller_check_refuses_a_call_it_does_not_see_closed() -> None:
+    """The check's own cases: an inline call, an attribute call, and a ``with`` of the name in another function."""
+    leaks = {
+        "inline": "def f():\n    g(client_from_env())\n",
+        "attribute": "def f():\n    g(known_item.client_from_env())\n",
+        "elsewhere": (
+            "def f():\n    client = client_from_env()\n    g(client)\ndef h(client):\n    with client:\n        pass\n"
+        ),
+        "before": "def f(client):\n    with client:\n        pass\n    client = client_from_env()\n",
+    }
+    closes = {
+        "with": "def f():\n    with client_from_env() as c:\n        g(c)\n",
+        "bound": "def f():\n    client = client_from_env()\n    with client:\n        g(client)\n",
+    }
+    for name, source in {**leaks, **closes}.items():
+        tree = ast.parse(source)
+        (call,) = _calls_of(tree, "client_from_env")
+        assert _closes(tree, call) is (name in closes), name
+
+
+def test_every_caller_of_client_from_env_closes_the_client_it_builds() -> None:
+    """The three callers of 2026-12-28 (the known-item test, the eval-replay materialize test, the fixture's
+    ``select``) and every later one, read with ``ast``; ``eval/es_eval/replay.py``'s closes it with ``with client``."""
+    files = sorted({*REPO_ROOT.glob("tests/**/*.py"), *REPO_ROOT.glob("eval/**/*.py")})
+    found: dict[str, list[bool]] = {}
+    for path in files:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for call in _calls_of(tree, "client_from_env"):
+            found.setdefault(path.relative_to(REPO_ROOT).as_posix(), []).append(_closes(tree, call))
+    assert {"tests/support/known_item.py", "tests/network/eval_replay/test_materialize.py",
+            "eval/es_eval/replay.py"} <= set(found), found  # fmt: skip
+    assert all(all(v) for v in found.values()), found
