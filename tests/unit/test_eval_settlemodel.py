@@ -4,10 +4,11 @@ and no socket is opened. Synthetic text only (I-6)."""
 
 from __future__ import annotations
 
+import itertools
 import json
 import subprocess
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -71,7 +72,9 @@ def _no_claude(monkeypatch: pytest.MonkeyPatch) -> None:
 
 class Sessions:
     """The fake runner: ``answer(item, n)`` is the label of the n-th read of the packet whose sentence is ``item``;
-    each call is a fresh session with its own id."""
+    each call is a fresh session with its own id, unique across runners as a real session's is."""
+
+    made = itertools.count(1)
 
     def __init__(self, answer: Callable[[str, int], Any], model: str = "claude-opus-5-5") -> None:
         self.answer, self.model = answer, model
@@ -86,7 +89,7 @@ class Sessions:
         if isinstance(said, BaseException):
             raise said
         return json.dumps({"type": "result", "subtype": "success", "is_error": False,
-                           "session_id": f"session-{len(self.calls)}", "modelUsage": {self.model: {}},
+                           "session_id": f"session-{next(Sessions.made)}", "modelUsage": {self.model: {}},
                            "structured_output": said if isinstance(said, dict) else {"label": said}})  # fmt: skip
 
 
@@ -325,7 +328,10 @@ def test_two_valid_reads_are_not_a_settlement(packets: Path, setup: SimpleNamesp
 def _edit_one_read(packets: Path, change: Callable[[dict[str, Any]], None]) -> None:
     path = sorted((packets / "model-reads").glob("*-r2.json"))[0]
     row = json.loads(path.read_text(encoding="utf-8"))
+    first = json.loads(path.with_name(path.name.replace("-r2", "-r1")).read_text(encoding="utf-8"))
+    row["first_session"] = first["session"]["session_id"]  # what a reused session would carry
     change(row)
+    row.pop("first_session")
     path.write_text(json.dumps(row), encoding="utf-8")
 
 
@@ -337,7 +343,7 @@ def _edit_one_read(packets: Path, change: Callable[[dict[str, Any]], None]) -> N
         (lambda r: r.update(prompt_sha256="0" * 64), "not the one the command builds"),
         (lambda r: r.update(prompt_version="settle-model-0"), "of the prompt settle-model-1"),
         (lambda r: r["session"].pop("session_id"), "a fresh session"),
-        (lambda r: r["session"].update(session_id="session-1"), "one fresh session a read"),
+        (lambda r: r["session"].update(session_id=r["first_session"]), "one fresh session a read"),
         (lambda r: r.update(read=1), "one read of each number"),
         (lambda r: r.update(sentence_sha256="f" * 64), "no packet"),
         (lambda r: r["session"].update(structured_output={"label": "maybe"}), "read schema"),
@@ -467,15 +473,63 @@ def test_a_run_report_writes_the_unsettled_flags_as_packets_and_none_once_they_a
     )
     _, left = consensus(ANSWERS, BY_ROLE, passtwo.settlements_in(directory), only=[("ga-001", 2), ("ga-002", 1)])
     assert left == [("ga-002", 1)]
-    runreport.write_open_flags(directory, ANSWERS, BY_ROLE, left, VIEWS)
-    assert [(p.item_id, p.unit) for p in read_packets(path)] == [("ga-002", 1)]  # the unit settled meanwhile is gone
-    keys: Iterator[str] = iter("u")
+    before = path.read_bytes()
+    assert runreport.write_open_flags(directory, ANSWERS, BY_ROLE, left, VIEWS) is None  # no flag is new
+    assert path.read_bytes() == before  # the settled packet stays reachable by settle and by import
+    _, more = consensus(ANSWERS, BY_ROLE, passtwo.settlements_in(directory), only=[("ga-002", 1), ("sum-001", 1)])
+    assert runreport.write_open_flags(directory, ANSWERS, BY_ROLE, more, VIEWS) == path
+    assert [(p.item_id, p.unit) for p in read_packets(path)] == [("ga-001", 2), ("ga-002", 1), ("sum-001", 1)]
+    keys: Iterator[str] = iter("uuu")
     settle(read_packets(path), directory / "settlements.jsonl", CLOCK, read_key=lambda: next(keys),
            show=lambda _t: None)  # fmt: skip
     before = path.read_bytes()
-    _, left = consensus(ANSWERS, BY_ROLE, passtwo.settlements_in(directory), only=[("ga-001", 2), ("ga-002", 1)])
+    _, left = consensus(ANSWERS, BY_ROLE, passtwo.settlements_in(directory),
+                        only=[("ga-001", 2), ("ga-002", 1), ("sum-001", 1)])  # fmt: skip
     assert left == [] and runreport.write_open_flags(directory, ANSWERS, BY_ROLE, left, VIEWS) is None
     assert path.read_bytes() == before  # nothing written
     assert "settle-model" in runreport.SETTLE
     with pytest.raises(CacheInsideRepositoryError):
         runreport.write_open_flags(REPO_ROOT / "eval" / "h7", ANSWERS, BY_ROLE, [("ga-002", 1)], VIEWS)
+
+
+def test_a_later_run_report_keeps_the_packets_import_and_the_operator_need(
+    tmp_path: Path, setup: SimpleNamespace
+) -> None:
+    """A report run again after some flags were settled adds packets and drops none: the earlier reads still import,
+    and the operator can still settle a unit the model settled."""
+    directory = tmp_path / "run" / "h7"
+    flagged = [("ga-001", 2), ("ga-002", 1)]
+    runreport.write_open_flags(directory, ANSWERS, BY_ROLE, consensus(ANSWERS, BY_ROLE, only=flagged)[1], VIEWS)
+    take(directory, setup, Sessions(by_sentence(THREE)))
+    assert len(settlemodel.import_reads(directory, clock=CLOCK)) == 2
+    widened = [*flagged, ("sum-001", 1)]
+    _, left = consensus(ANSWERS, BY_ROLE, passtwo.settlements_in(directory), only=widened)
+    assert left == [("sum-001", 1)]
+    runreport.write_open_flags(directory, ANSWERS, BY_ROLE, left, VIEWS)
+    take(directory, setup, Sessions(by_sentence(THREE)))
+    assert [r.item_id for r in settlemodel.import_reads(directory, clock=CLOCK)] == ["sum-001"]
+    keys: Iterator[str] = iter("c")
+    pier = packet_of(directory, "ga-001")
+    settle([pier], directory / "settlements.jsonl", CLOCK, read_key=lambda: next(keys), show=lambda _t: None)
+    found, _ = consensus(ANSWERS, BY_ROLE, passtwo.settlements_in(directory), only=widened)
+    assert found[("ga-001", 2)].labeler == "operator" and found[("ga-001", 2)].label.label == "contradicted"
+
+
+def test_the_work_directorys_run_id_is_forbidden_without_being_named(packets: Path, setup: SimpleNamespace) -> None:
+    (packets.parent / "run.json").write_text(json.dumps({"run_id": "R-2026-12-30"}), encoding="utf-8")
+    pier = packet_of(packets, "ga-001")
+    leaked = replace(pier, sentence=f"{pier.sentence} R-2026-12-30")
+    (packets / "disagreements.jsonl").write_text(json.dumps(asdict(leaked)) + "\n", encoding="utf-8")
+    runner = Sessions(by_sentence(THREE))
+    with pytest.raises(PayloadRefusedError, match="forbidden string"):
+        take(packets, setup, runner)
+    assert runner.calls == []
+
+
+def test_an_operators_x_counts_as_no_settlement(packets: Path) -> None:
+    references = _references(packets, operator="x", model=["ga-002"])
+    told = labels.disclosure(references.values())
+    assert told is not None and "Settlements: 0 by the operator, 1 by the model" in told
+    open_model = [_model_row(packet_of(packets, "sum-001"), None)]
+    named, _ = runreport.labelled_by({}, consensus(ANSWERS, BY_ROLE, open_model)[0].values())
+    assert named == {}  # an unsettled model reference gave no label

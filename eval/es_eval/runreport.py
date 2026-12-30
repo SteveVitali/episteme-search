@@ -60,7 +60,7 @@ def labelled_by(given: Mapping[str, int], references: Iterable[Reference]) -> tu
     """The labelers with how many labels each gave, the model settler's included, and the banner with the disclosure
     after it when a reference rests on a model settlement (REQ-F3-08 as amended)."""
     rows = list(references)
-    named = dict(given) | Counter(r.labeler for r in rows if r.labeler.startswith("model-settlement:"))
+    named = dict(given) | Counter(r.labeler for r in rows if r.labeler.startswith("model-settlement:") and r.settled)
     banner = golden.report_banner([x for x, n in named.items() for _ in range(n)])
     return named, None if banner is None else passtwo.banner_with(banner, rows)
 
@@ -70,8 +70,11 @@ def write_open_flags(
     views: Mapping[UUID, Any],
 ) -> Path | None:  # fmt: skip
     """The flags the two labelers disagree on that nobody has settled, as packets for ``settle-model run`` and
-    ``settle`` (outside git); nothing is written when none is left."""
-    return labels.write_packets(directory, answers, by_role, left, views) if left else None
+    ``settle`` (outside git), added to the packets already there; nothing is written when no flag is new."""
+    have = {(p.item_id, p.unit, p.sentence_sha256) for p in labels.read_packets(directory / "disagreements.jsonl")}
+    items = {a.item_id: a for a in answers}
+    new = [u for u in left if (*u, labels._digest(items[u[0]].sentences[u[1] - 1])) not in have]
+    return labels.write_packets(directory, answers, by_role, new, views, add=True) if new else None
 
 
 def _ledger(run_id: str, sessions: Sequence[Mapping[str, Any]]) -> dict[str, Any]:

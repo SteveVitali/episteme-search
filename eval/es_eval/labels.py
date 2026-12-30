@@ -422,7 +422,8 @@ def disclosure(references: Iterable[Reference]) -> str | None:
     model = [r for r in rows if r.labeler.startswith("model-settlement:")]
     if not model:
         return None
-    operator, settled = sum(r.labeler == "operator" for r in rows), sum(r.settled for r in model)
+    operator = sum(r.labeler == "operator" and r.settled for r in rows)  # an operator's ``x`` settles nothing
+    settled = sum(r.settled for r in model)
     named = ", ".join(sorted({r.labeler for r in model}))
     line = f"Settlements: {operator} by the operator, {settled} by the model ({named})"
     if len(model) > settled:
@@ -442,9 +443,11 @@ def model_settled(packet: Disagreement, read: Sequence[str]) -> Label | None:
 
 def write_packets(
     directory: Path, answers: Sequence[Answer], by_role: Mapping[str, Mapping[Unit, Label]], units: Sequence[Unit],
-    views: Mapping[UUID, DocumentView],
+    views: Mapping[UUID, DocumentView], *, add: bool = False,
 ) -> Path:  # fmt: skip
-    """The disagreements ``units`` for ``settle``, outside git."""
+    """The disagreements ``units`` for ``settle``, outside git. With ``add``, the packets already in the file are kept
+    and only a sentence not yet in it is added, so a packet once written stays reachable by ``settle`` and by
+    ``settle-model import``."""
     outside_git(directory).mkdir(parents=True, exist_ok=True)
     items = {answer.item_id: answer for answer in answers}
     rows = []
@@ -455,6 +458,10 @@ def write_packets(
         labels = {role: by_role[role].get((item_id, n)) for role in LABELERS}
         rows.append(asdict(Disagreement(item_id, n, sentence.text, passages, labels, _digest(sentence))))
     path = directory / "disagreements.jsonl"
+    if add:
+        kept = _rows(path)
+        have = {(r["item_id"], r["unit"], r["sentence_sha256"]) for r in kept}
+        rows = kept + [r for r in rows if (r["item_id"], r["unit"], r["sentence_sha256"]) not in have]
     path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
     return path
 

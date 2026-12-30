@@ -11,7 +11,8 @@ settle with ``es-eval settle``. Until the operator does, three blind reads by Cl
   the sessions' environment (``check_environment``) and none, nor an ``apiKeyHelper``, in the Claude Code user
   settings (``check_settings``). **Blind**: :func:`prompt_for` shows the sentence and its cited passages, nothing else,
   through the payload audit (``es_eval.audit.settlement_payload``) with the labelers' roles, models and prompts, the
-  judge's model, the answering model, the item id, the rendered labels and any ``--forbid`` string forbidden
+  judge's model, the answering model, the work directory's run id, the item id, the rendered labels and any
+  ``--forbid`` string forbidden
   (:func:`forbidden_of`). Each read is one JSON answer under :data:`READ_SCHEMA` (the sentence label), written whole or
   not at all to ``DIR/model-reads/<packet>-r<n>.json``, so a stopped run resumes; a session that errs or answers
   outside the schema is kept aside (``.err``) and runs again on the next pass; one that exits non-zero (a usage limit,
@@ -165,7 +166,7 @@ def run(
     reads.mkdir(parents=True, exist_ok=True)
     done = {_key(s) for s in read_settlements(directory / "settlements.jsonl")}
     done |= {_key(s) for s in read_model_settlements(directory / "model-settlements.jsonl")}
-    prompt, extra, result = prompt_of(), tuple(forbid), SettleRun()
+    prompt, extra, result = prompt_of(), (*forbid, *_run_ids(directory)), SettleRun()
     for packet in read_packets(directory / "disagreements.jsonl"):
         if _key(packet) in done:
             result.skipped.append(_name(packet))
@@ -203,6 +204,14 @@ def run(
             partial.replace(target)  # whole or not at all
             result.read.append(target.stem)
     return result
+
+
+def _run_ids(directory: Path) -> tuple[str, ...]:
+    """The run id of the work directory the packets sit in (``<work>/h7``, ``<work>/run.json``), forbidden in every
+    read without being named."""
+    path = directory.parent / "run.json"
+    found = json.loads(path.read_text(encoding="utf-8")).get("run_id") if path.exists() else None
+    return (str(found),) if found else ()
 
 
 def _rows(directory: Path, reads_file: Path | None) -> list[tuple[str, Any]]:
