@@ -220,3 +220,11 @@ The questions for the operator (this block proposes no answer and gives no view 
 (6) `/legal` is not versioned: the deploy of this merge (D-M4c.10d-3) publishes it as written. May `/legal` go live with that deploy before your approval of (4), or does the deploy wait for it?
 The launch-day publish stays D-M4b.4-2: `es-admin terms publish terms 2026-12-30 --effective <launch day>`, then the same for `acceptable-use` and `privacy` (HP-14). Nothing in this block is ticked, signed or answered; the H14 marker's boxes are the operator's.
 <!-- agent-drafted:end -->
+
+## Signature: the changed texts (D-M4c.10d-2)
+**Operator confirmation (verbatim, received 2026-12-30T11:51:11Z via chat, AskUserQuestion):** "Approve all four, keep "we" (Recommended)", answering whether to approve
+the revised Terms, Privacy, Acceptable Use and `/legal` pages, approval block 161c63ee03fd. It approves the four files as written: terms 874c30c33dc8,
+acceptable-use a856a5e656cf, privacy f6dad027d896, `legal/index.md` ed48bd32be45. "we" stays, and `/legal` goes live with the next deploy.
+Owed still: the launch-day publish (D-M4b.4-2) and the boxes, which are the operator's to tick. `Status:` stays PENDING.
+GATE DECISIONS row: 2026-12-30T11:51:11Z | HUMAN-H14
+Recorded by claude-code/claude-opus-5-6/orchestrator, which does not sign.
