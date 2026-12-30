@@ -58,14 +58,28 @@ def test_only_predeploy_snapshots_older_than_11_days_are_deleted() -> None:
     assert timedelta(days=11) == MAX_AGE
 
 
+RELEASE_STATE = ("es-deploy", "applied.json", "/var/lib/es/deploy", "/opt/es/current", "/opt/es/releases")
+DRILL_ONLY = ["ConditionPathExists=!/etc/es/drill"]  # Part 09 §9.10 as Q-111 amends it (M4c.10c, ADR-089)
+
+
+def _conditions(text: str) -> list[str]:
+    """Every ``Condition…=`` and ``Assert…=`` line of a unit (comments aside)."""
+    lines = [line.strip() for line in text.splitlines() if not line.lstrip().startswith("#")]
+    return [line for line in lines if line.startswith(("Condition", "Assert"))]
+
+
 def test_the_sweep_runs_with_no_release_in_progress_and_needs_no_release_state() -> None:
+    """It waits for no release and reads no ``es-deploy`` or release state; the one condition it may carry is the drill
+    VM's marker (converted from "no Condition at all" by M4c.10c: the drill VM runs as es-vm@, and a sweep there would
+    delete production's snapshots; ``test_vm_install.py`` requires that gate)."""
     # It takes a compute client and a clock, nothing else: no lock, no applied.json, no release argument.
     assert list(inspect.signature(sweep).parameters) == ["compute", "clock", "log"]
     service = (UNITS / "es-snapshot-sweep.service").read_text(encoding="utf-8")
-    assert "Condition" not in service and "es-deploy" not in service.split("[Service]")[1]
     timer = (UNITS / "es-snapshot-sweep.timer").read_text(encoding="utf-8")
+    assert _conditions(service) in ([], DRILL_ONLY) and _conditions(timer) in ([], DRILL_ONLY)  # no other condition
+    for text in (service.split("[Service]")[1], timer):  # as strict as before: comments included
+        assert not [ref for ref in RELEASE_STATE if ref in text], text
     assert "OnCalendar=*-*-* 03:30:00 UTC" in timer and "Persistent=true" in timer
-    assert "es-deploy" not in timer and "Condition" not in timer
 
 
 def test_one_refused_deletion_does_not_stop_the_others() -> None:
