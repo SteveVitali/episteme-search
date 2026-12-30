@@ -134,7 +134,7 @@ def test_reply_text_fills_the_id_the_date_and_the_missing_lines_and_leaves_the_s
     assert text.startswith(f"Subject: Your notice {RID}: elements missing\n")
     assert "We received your notice on 2026-12-18 13:04 UTC." in text
     assert f"Missing:\n\n{DMCA_ELEMENTS['i']}\n{DMCA_ELEMENTS['v']}\n\nTo complete it" in text
-    assert text.endswith("<the designated agent's name>, designated agent for <the legal entity>")
+    assert text.endswith("<the operator's name>, operator of Episteme search")  # §2.9's pre-entity line (Q-112)
     for filled in ("<request id>", "<date received, UTC>", "<one line for each missing element"):
         assert filled not in text
     # Nothing else of the template changes.

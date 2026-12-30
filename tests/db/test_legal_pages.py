@@ -26,7 +26,8 @@ from tests.support.console import accept, browser, console_app, sign_in
 from tests.support.database import Database
 from tests.support.shell import api_dsn, connect, db_now, owner
 
-DRAFT = "2026-12-22"
+DRAFT = "2026-12-30"  # Q-112: M4c.10d's versions; M4b.4's 2026-12-22 drafts are never-published records
+OLD = "2026-12-22"
 WINDOW = 47
 TITLES = {"terms": "Terms of Service", "acceptable-use": "Acceptable Use Policy", "privacy": "Privacy Policy"}
 
@@ -73,10 +74,11 @@ def test_the_legal_page_lists_the_three_documents_with_their_versions_and_no_pla
     assert "{{" not in response.text and "}}" not in response.text
     for doc, title in TITLES.items():
         assert f'<a href="/legal/{doc}">{title}</a>' in response.text
-        for version in versions_on_disk(doc):
-            assert f'<a href="/legal/{doc}/{version}">{version}</a> (draft, not in force)' in response.text
+        newest = versions_on_disk(doc)[0]
+        assert f'<a href="/legal/{doc}/{newest}">{newest}</a> (draft, not in force)' in response.text
+        assert f"/legal/{doc}/{OLD}" not in response.text  # Q-112: never published and older than {newest}
     text = _text(response)
-    assert INVENTED_VALUES["DMCA_AGENT"] in text and INVENTED_VALUES["LEGAL_EMAIL"] in text
+    assert "No designated agent is registered" in text and INVENTED_VALUES["LEGAL_EMAIL"] in text  # Q-112
     assert "(i) a signature" in text and "CCBot" in text
 
 
@@ -98,12 +100,13 @@ def test_a_document_before_any_publish_shows_its_draft_and_once_published_is_in_
     assert f"Version {DRAFT}: draft, not in force." in _text(before)
     assert "in force. Effective" not in _text(before)
     _publish(db, "terms", DRAFT)
+    today = db_now(db).date().isoformat()
     after = _text(_get(app, "/legal/terms"))
-    assert f"Version {DRAFT}: in force. Effective {DRAFT}." in after
+    assert f"Version {DRAFT}: in force. Effective {today}." in after  # Q-112: the date --effective gave it
     assert "can be wrong" in after and "ai_generated" in after
     assert f"Version {DRAFT}: draft, not in force." in _text(_get(app, "/legal/privacy"))  # each document on its own
     listing = _get(app, "/legal").text
-    assert f'<a href="/legal/terms/{DRAFT}">{DRAFT}</a> (in force)' in listing
+    assert f'<a href="/legal/terms/{DRAFT}">{DRAFT}</a> (in force, effective {today})' in listing
     assert f'<a href="/legal/privacy/{DRAFT}">{DRAFT}</a> (draft, not in force)' in listing
 
 
@@ -130,7 +133,7 @@ def test_an_unknown_document_is_404(db: Database) -> None:
 def test_without_the_values_the_placeholders_remain_on_the_page(db: Database) -> None:
     """REQ-C6-27: with the values absent the page keeps ``{{NAME}}``, which the launch check finds."""
     text = _get(_app(db, values=False), "/legal/terms").text
-    assert "{{ENTITY_NAME}}" in text and "{{GOVERNING_LAW}}" in text
+    assert "{{ENTITY_NAME}}" in text and "{{LEGAL_EMAIL}}" in text  # Q-112: no {{GOVERNING_LAW}} in force
     assert "{{WINDOW_DAYS}}" not in text
     assert INVENTED_VALUES["ENTITY_NAME"] not in text
 

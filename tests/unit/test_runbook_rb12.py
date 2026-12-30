@@ -20,8 +20,14 @@ def _text_blocks(path: Path) -> list[str]:
 
 
 def _spec_template() -> str:
-    [template] = [b for b in _text_blocks(SPEC) if b.startswith("Subject: Your notice")]
-    return template
+    """§2.9's template with its last line replaced by §2.9's pre-entity block (Q-112): the reply while no designated
+    agent is registered. Both are read from the spec, never copied here."""
+    blocks = _text_blocks(SPEC)
+    [template] = [b for b in blocks if b.startswith("Subject: Your notice")]
+    [line] = [b for b in blocks[blocks.index(template) + 1 :][:1] if "\n" not in b]
+    head, agent = template.rsplit("\n", 1)
+    assert "designated agent" in agent and "operator" in line, (agent, line)
+    return f"{head}\n{line}"
 
 
 def _section(text: str, heading: str) -> str:

@@ -162,7 +162,7 @@ def test_renewal_dates(db: Database, tmp_path: Path) -> None:
         ({"dmca": dmca_at + timedelta(days=59), "domain": today + timedelta(days=15)}, {"dmca-designation"}),
         ({"dmca": dmca_at + timedelta(days=61), "domain": today + timedelta(days=14)}, set()),  # §9.11: < 14 days
         ({"dmca": dmca_at + timedelta(days=61), "domain": today + timedelta(days=13)}, {"domain-registration"}),
-        ({"dmca": None, "domain": None}, {"dmca-designation", "domain-registration"}),
+        ({"dmca": None, "domain": None}, {"domain-registration"}),  # Q-112: no DMCA date, no designation, no alert
     ]
     for dates, expected in cases:
         check = OpsCheck(clock, tmp_path / "none.json", config(dmca=dates["dmca"], domain=dates["domain"]))
@@ -303,7 +303,7 @@ def test_the_monitor_lag_alerts_once_it_stays_above_zero_for_15_minutes(db: Data
 def test_every_breach_reaches_a2_once_an_hour_and_a_failing_row_hides_no_other(
     db: Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    check = checker(db, tmp_path, config(dmca=None))
+    check = checker(db, tmp_path, config(domain=None))  # Q-112: an unset DMCA date is quiet; the domain's is not
     stream = io.StringIO()
     bridge = AlertBridge("worker", stream, check._clock)
     source = logging.getLogger("es.ops.check")
@@ -322,9 +322,9 @@ def test_every_breach_reaches_a2_once_an_hour_and_a_failing_row_hides_no_other(
         for _ in range(3):
             found = asyncio.run(body())
             check._clock.advance(timedelta(minutes=1))  # type: ignore[attr-defined]
-        assert {b.check for b in found} == {"dmca-designation", "ops-check-error"}
+        assert {b.check for b in found} == {"domain-registration", "ops-check-error"}
         written = [json.loads(line) for line in stream.getvalue().splitlines()]
-        assert sorted(w["check"] for w in written) == ["dmca-designation", "ops-check-error"]  # 3 runs, once each
+        assert sorted(w["check"] for w in written) == ["domain-registration", "ops-check-error"]  # 3 runs, once each
         assert all(a2_matches(line) for line in stream.getvalue().splitlines())
         check._clock.advance(timedelta(hours=1))  # type: ignore[attr-defined]
         asyncio.run(body())

@@ -34,10 +34,16 @@ from es.shell.legal import DMCA_ELEMENTS
 from es.shell.terms import DOCS, Versions
 
 WINDOW = 47
-DRAFT = "2026-12-22"
-NOW = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)
-SOURCES = {"/legal": LEGAL_DIR / "index.md"} | {f"/legal/{d}": LEGAL_DIR / d / f"{DRAFT}.md" for d in DOCS}
-PUBLISHED = dict.fromkeys(DOCS, Versions(DRAFT, DRAFT, None, None))
+DRAFT = "2026-12-22"  # M4b.4's texts, approved 2026-12-22 and kept as records (Q-112)
+CURRENT = "2026-12-30"  # M4c.10d's versions (Q-112): the content checklists hold on these
+NOW = datetime(2026, 12, 30, 12, 0, tzinfo=UTC)
+SOURCES = {"/legal": LEGAL_DIR / "index.md"} | {f"/legal/{d}": LEGAL_DIR / d / f"{CURRENT}.md" for d in DOCS}
+PUBLISHED = dict.fromkeys(DOCS, Versions(CURRENT, CURRENT, None, None))
+# The launch check's passing values (Q-112: INVENTED_VALUES are at `.invalid`, a stand-in the check refuses). The
+# address is built here from pieces, so no address is written in this file (the public lint's `email` rule); every
+# value is invented (I-8).
+PASSING = {"ENTITY_NAME": "Example Person", "LEGAL_EMAIL": "legal" + "@" + "fixture-operator" + ".net",
+           "MAIL_PROVIDER": "Example Mail"}  # fmt: skip
 
 
 def _source(path: str) -> str:
@@ -64,7 +70,7 @@ def _section(text: str, heading: str) -> str:
 
 def test_the_drafts_exist_for_each_document() -> None:
     for doc in DOCS:
-        assert DRAFT in versions_on_disk(doc), doc
+        assert {DRAFT, CURRENT} <= set(versions_on_disk(doc)), doc
     assert versions_on_disk("nope") == []
 
 
@@ -121,12 +127,12 @@ def test_an_unknown_token_is_refused() -> None:
 
 def test_without_values_the_placeholders_remain_and_the_computed_tokens_are_filled() -> None:
     text = render_text(_source("/legal/terms"), values=None, window_days=WINDOW)
-    assert "{{ENTITY_NAME}}" in text and "{{GOVERNING_LAW}}" in text
+    assert "{{ENTITY_NAME}}" in text and "{{LEGAL_EMAIL}}" in text  # Q-112: no {{GOVERNING_LAW}} in force
     assert "{{WINDOW_DAYS}}" not in text and f"last {WINDOW} days" in _flat(text)
     index = render_text(_source("/legal"), values=None, window_days=WINDOW)
-    assert "{{DMCA_AGENT}}" in index and "{{DMCA_ELEMENTS}}" not in index
+    assert "{{LEGAL_EMAIL}}" in index and "{{DMCA_ELEMENTS}}" not in index  # Q-112: no {{DMCA_AGENT}} in force
     privacy = render_text(_source("/legal/privacy"), values=None, window_days=None)
-    assert "{{STORE_TABLE}}" not in privacy and "{{NEVER_STORED}}" not in privacy and "{{PRIVACY_EMAIL}}" in privacy
+    assert "{{STORE_TABLE}}" not in privacy and "{{NEVER_STORED}}" not in privacy and "{{LEGAL_EMAIL}}" in privacy
 
 
 def test_every_placeholder_is_used_by_some_page() -> None:
@@ -178,7 +184,7 @@ def test_privacy_holds_the_rows_of_section_8_10() -> None:
     assert "Request logs, with the client IP address and, for search and Ask, the query text, are kept 30 days" in text
     assert "Addresses blocked for abuse are kept at most 30 days" in text
     assert "error log holds the address and the status, no URI, for 30 days" in text
-    assert INVENTED_VALUES["PRIVACY_EMAIL"] in text
+    assert INVENTED_VALUES["LEGAL_EMAIL"] in text  # Q-112: the one address
 
 
 def test_privacy_lists_the_three_cookies_and_no_others() -> None:
@@ -207,7 +213,7 @@ def test_terms_hold_the_notice_period_continued_use_and_repeat_infringers() -> N
     assert "Continued use of the service after the effective date is acceptance of the new version" in text
     assert "We terminate the accounts of users who repeatedly infringe copyright" in text
     assert "at least 18 years old" in text
-    assert f"governed by {INVENTED_VALUES['GOVERNING_LAW']}" in text
+    assert "governed by" not in text and "Governing law" not in text  # Q-112: no governing-law clause before the entity
     assert INVENTED_VALUES["ENTITY_NAME"] in text
 
 
@@ -223,16 +229,15 @@ def test_the_legal_page_holds_the_dmca_elements_the_one_reply_rule_dmarc_and_cc_
     assert "must pass DMARC" in flat and "A scope outside the sending domain is refused" in flat
     assert "CC-NEWS" in flat and "CCBot" in flat and "User-agent: CCBot" in flat
     assert "/legal/transparency" in flat
-    assert f"Our designated agent under 17 U.S.C. §512(c)(2) is {INVENTED_VALUES['DMCA_AGENT']}" in flat
-    assert INVENTED_VALUES["DMCA_REGISTRATION_DATE"] in flat
-    for address in ("LEGAL_EMAIL", "PRIVACY_EMAIL", "ABUSE_EMAIL"):
-        assert INVENTED_VALUES[address] in flat, address
+    # Q-112: no agent is registered, and the one address takes notices
+    assert "No designated agent is registered with the US Copyright Office yet" in flat
+    assert f"Send copyright notices to {INVENTED_VALUES['LEGAL_EMAIL']}" in flat
     assert "There is no crawler" in flat
 
 
 def test_the_acceptable_use_policy_renders_with_its_contact() -> None:
     text = _page("/legal/acceptable-use")
-    assert render(text).title and INVENTED_VALUES["ABUSE_EMAIL"] in text
+    assert render(text).title and INVENTED_VALUES["LEGAL_EMAIL"] in text  # Q-112: the one address
 
 
 # ---- the es-legal values ---------------------------------------------------------------------------------------------
@@ -248,21 +253,21 @@ def _raw(**changes: object) -> bytes:
     return json.dumps(value).encode()
 
 
-def test_parse_values_accepts_the_eight() -> None:
+def test_parse_values_accepts_the_three() -> None:  # Q-112: three keys, not eight
     assert parse_values(_raw()) == INVENTED_VALUES
-    assert parse_values(_raw(ENTITY_NAME="  Example Entity LLC  "))["ENTITY_NAME"] == "Example Entity LLC"
+    assert parse_values(_raw(ENTITY_NAME="  Example Person  "))["ENTITY_NAME"] == "Example Person"
 
 
 @pytest.mark.parametrize(
     ("raw", "names"),
     [
-        (_raw(DMCA_AGENT=None), ["DMCA_AGENT"]),
+        (_raw(MAIL_PROVIDER=None), ["MAIL_PROVIDER"]),  # Q-112: the three keys
         (_raw(EXTRA_KEY="Example extra"), ["ENTITY_NAME"]),
-        (_raw(GOVERNING_LAW="   "), ["GOVERNING_LAW"]),
+        (_raw(ENTITY_NAME="   "), ["ENTITY_NAME"]),
         (_raw(LEGAL_EMAIL=""), ["LEGAL_EMAIL"]),
         (_raw(MAIL_PROVIDER="Example {{ENTITY_NAME}}"), ["MAIL_PROVIDER"]),
-        (_raw(ABUSE_EMAIL="abuse@example.invalid\nX"), ["ABUSE_EMAIL"]),
-        (_raw(PRIVACY_EMAIL=7), ["PRIVACY_EMAIL"]),
+        (_raw(LEGAL_EMAIL="legal@example.invalid\nX"), ["LEGAL_EMAIL"]),
+        (_raw(MAIL_PROVIDER=7), ["MAIL_PROVIDER"]),
         (b"not json {", []),
         (b"[1, 2]", []),
         (b"\xff\xfe", []),
@@ -303,7 +308,7 @@ def test_load_values_in_test_mode_is_none(tmp_path: Path) -> None:
 
 
 def test_the_launch_check_passes_with_values_and_every_document_published_with_its_file() -> None:
-    assert launch_check(INVENTED_VALUES, PUBLISHED, WINDOW, NOW) == []
+    assert launch_check(PASSING, PUBLISHED, WINDOW, NOW) == []  # Q-112: invented `.invalid` values are a stand-in
 
 
 def test_the_launch_check_fails_without_values_naming_h13() -> None:
@@ -314,7 +319,7 @@ def test_the_launch_check_fails_without_values_naming_h13() -> None:
 
 
 def test_the_launch_check_fails_with_nothing_published_naming_h14_for_each_document() -> None:
-    problems = launch_check(INVENTED_VALUES, dict.fromkeys(DOCS), WINDOW, NOW)
+    problems = launch_check(PASSING, dict.fromkeys(DOCS), WINDOW, NOW)
     h14 = [p for p in problems if "HUMAN-H14" in p]
     assert sorted(p.split(":", 1)[0] for p in h14) == sorted(DOCS)
     assert len(problems) == len(DOCS)
@@ -322,7 +327,7 @@ def test_the_launch_check_fails_with_nothing_published_naming_h14_for_each_docum
 
 def test_the_launch_check_fails_for_a_published_version_without_a_file() -> None:
     published = PUBLISHED | {"privacy": Versions("1999-01-01", "1999-01-01", None, None)}
-    assert launch_check(INVENTED_VALUES, published, WINDOW, NOW) == [
+    assert launch_check(PASSING, published, WINDOW, NOW) == [
         "privacy: no version in force with a file (HUMAN-H14 publishes the approved texts)"
     ]
 
@@ -330,28 +335,28 @@ def test_the_launch_check_fails_for_a_published_version_without_a_file() -> None
 def test_a_pending_version_alone_fails_the_launch_check_until_it_takes_effect() -> None:
     """REQ-C6-27: a document passes only with a version in force (``current``); a pending ``next`` is not one."""
     effective = datetime(2027, 1, 30, tzinfo=UTC)
-    pending = dict.fromkeys(DOCS, Versions(None, None, DRAFT, effective))
-    assert launch_check(INVENTED_VALUES, pending, WINDOW, NOW) == [
+    pending = dict.fromkeys(DOCS, Versions(None, None, CURRENT, effective))
+    assert launch_check(PASSING, pending, WINDOW, NOW) == [
         f"{doc}: no version in force with a file (HUMAN-H14 publishes the approved texts)" for doc in DOCS
     ]
-    assert launch_check(INVENTED_VALUES, pending, WINDOW, effective) == []  # in force on its effective date
+    assert launch_check(PASSING, pending, WINDOW, effective) == []  # in force on its effective date
 
 
 def test_a_version_in_force_passes_while_a_later_one_is_pending() -> None:
-    later = dict.fromkeys(DOCS, Versions(DRAFT, DRAFT, "2027-02-01", datetime(2027, 2, 1, tzinfo=UTC)))
-    assert launch_check(INVENTED_VALUES, later, WINDOW, NOW) == []
+    later = dict.fromkeys(DOCS, Versions(CURRENT, CURRENT, "2027-02-01", datetime(2027, 2, 1, tzinfo=UTC)))
+    assert launch_check(PASSING, later, WINDOW, NOW) == []
 
 
 def test_an_unset_window_fails_the_launch_check() -> None:
-    assert launch_check(INVENTED_VALUES, PUBLISHED, None, NOW) == ["window_days is unset"]
+    assert launch_check(PASSING, PUBLISHED, None, NOW) == ["window_days is unset"]
 
 
 def test_the_launch_check_finds_a_blurb_and_a_token_in_a_page(tmp_path: Path) -> None:
     for doc in DOCS:
         (tmp_path / doc).mkdir()
-        (tmp_path / doc / f"{DRAFT}.md").write_text(f"# {doc}\n\nFine text.\n")
+        (tmp_path / doc / f"{CURRENT}.md").write_text(f"# {doc}\n\nFine text.\n")
     (tmp_path / "index.md").write_text("# Legal\n\nA publisher blurb, by {{ENTITY_NAME}}.\n")
     problems = launch_check(None, PUBLISHED, WINDOW, NOW, directory=tmp_path)
     assert any(p.startswith("/legal: mentions a publisher blurb") for p in problems)
     assert any(p.startswith("/legal: a placeholder remains (ENTITY_NAME)") for p in problems)
-    assert legal.listing("terms", Versions(DRAFT, DRAFT, None, None), tmp_path)[0].status == "in force"
+    assert legal.listing("terms", Versions(CURRENT, CURRENT, None, None), tmp_path)[0].status == "in force"

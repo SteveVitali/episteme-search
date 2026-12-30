@@ -83,6 +83,9 @@ def test_each_open_item_maps_to_the_human_rows_of_section_11_8() -> None:
     for hp, humans in mapped.items():
         listed = set(re.findall(r"H\d+", rows[hp]["row"]))
         assert listed == humans, (hp, listed, humans)
+        if hp == "HP-9":  # Q-112: waived by the operator until the entity exists, never done
+            assert rows[hp]["status"].startswith("waived by the operator") and rows[hp]["done"] == "n/a", hp
+            continue
         assert rows[hp]["status"] in {"open", "done"} and rows[hp]["done"] in {"[ ]", "[x]"}, hp  # its state is live
 
 
@@ -97,7 +100,8 @@ def test_each_unscheduled_item_is_marked_closed_removed_or_void_as_section_11_8_
 
 
 def test_hp_3_8_and_9_block_launch_and_hp_14_through_gate_g3() -> None:
-    """REQ-D1-32 (S-265): HP-3, HP-8, HP-9 block launch; HP-14 through GATE-G3; HP-8 also the first Voyage call."""
+    """REQ-D1-32 (S-265) as amended by Q-112: HP-3, HP-8, HP-9 block launch, HP-9 waived by the operator until the
+    entity exists; HP-14 through GATE-G3; HP-8 also the first Voyage call."""
     rows = hp_rows()
     for hp in ("HP-3", "HP-8", "HP-9"):
         assert re.search(r"\blaunch\b", rows[hp]["blocks"]), hp
@@ -105,6 +109,7 @@ def test_hp_3_8_and_9_block_launch_and_hp_14_through_gate_g3() -> None:
     assert "first Voyage call" in rows["HP-8"]["blocks"]
     blockers = {hp for hp, r in rows.items() if re.search(r"\blaunch\b", r["blocks"])}
     assert {"HP-3", "HP-8", "HP-9", "HP-14"} <= blockers
+    assert "HP-9 waived by the operator until the entity exists, Q-112" in " ".join(checklist().split())
 
 
 def test_the_real_voyage_client_still_refuses_to_send_without_the_opt_out() -> None:

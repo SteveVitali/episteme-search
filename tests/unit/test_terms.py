@@ -24,13 +24,14 @@ def test_a_material_version_29_days_away_is_refused_and_30_days_is_published() -
     with pytest.raises(PolicyError, match="30 days' notice"):
         plan_publish(IN_FORCE, "2027-02-20", TODAY + timedelta(days=29), editorial=False, now=NOW)
     published = plan_publish(IN_FORCE, "2027-02-20", TODAY + timedelta(days=NOTICE_DAYS), editorial=False, now=NOW)
-    assert published == Versions("2027-01-10", "2027-01-10", "2027-02-20", datetime(2027, 3, 31, tzinfo=UTC))
+    assert published == Versions("2027-01-10", "2027-01-10", "2027-02-20", datetime(2027, 3, 31, tzinfo=UTC),
+                                 (("2027-02-20", "2027-03-31"),))  # Q-112: the publish records its effective date
 
 
 def test_editorial_changes_current_only_at_once() -> None:
     assert plan_publish(IN_FORCE, "2027-02-01", TODAY, editorial=True, now=NOW) == Versions(
-        "2027-02-01", "2027-01-10", None, None
-    )
+        "2027-02-01", "2027-01-10", None, None, (("2027-02-01", "2027-03-01"),)
+    )  # Q-112: an editorial publish records its effective date too
     with pytest.raises(PolicyError, match="at once"):
         plan_publish(IN_FORCE, "2027-02-01", TODAY + timedelta(days=1), editorial=True, now=NOW)
     with pytest.raises(PolicyError, match="pending"):
@@ -41,10 +42,10 @@ def test_editorial_changes_current_only_at_once() -> None:
 
 def test_the_first_version_has_no_notice_to_give() -> None:
     assert plan_publish(None, "2027-02-01", TODAY, editorial=False, now=NOW) == Versions(
-        "2027-02-01", "2027-02-01", None, None
-    )
+        "2027-02-01", "2027-02-01", None, None, (("2027-02-01", "2027-03-01"),)
+    )  # Q-112: the effective date is recorded
     later = plan_publish(None, "2027-02-01", TODAY + timedelta(days=3), editorial=False, now=NOW)
-    assert later == Versions(None, None, "2027-02-01", datetime(2027, 3, 4, tzinfo=UTC))
+    assert later == Versions(None, None, "2027-02-01", datetime(2027, 3, 4, tzinfo=UTC), (("2027-02-01", "2027-03-04"),))
 
 
 def test_a_new_version_is_later_than_every_published_one_and_replaces_a_pending_one() -> None:
