@@ -447,7 +447,8 @@ def test_a_gs_k_item_labelled_by_the_operator_or_a_model_is_refused(labeler: str
     problems = validate_golden_file(gs_k)
     assert any("exactly construction:anchor-syndication-group" in p.message for p in problems), problems
     message = next(p.message for p in problems if "exactly construction" in p.message)
-    for kind in ("judge:", "reference:", "consensus:", "operator", "construction:<rule>"):  # the five kinds
+    # the six kinds: Q-113 adds model-settlement:claude-opus-5.5-xhigh@<prompt> (settlement only, never operator)
+    for kind in ("judge:", "reference:", "consensus:", "operator", "model-settlement:", "construction:<rule>"):
         assert kind in message
 
 
