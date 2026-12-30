@@ -2,7 +2,7 @@
 
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.9 · 2026-12-29 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-110;
+- **Status:** canonical · v1.10 · 2026-12-30 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-111;
   every Q row is answered
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
@@ -63,8 +63,15 @@
   loads the committed versions in order before its first backfill, and that while no version is stored no file is read
   and the backfill commands refuse; §4.13 and §4.14 add the `registry_missing` row, the reset row and the seed's
   refusal; §9.13's checklist adds the load. No requirement id is added, withdrawn or changed.
+- **v1.9 → v1.10 delta (2026-12-30), one paragraph:** an amendment, Q-111, recorded under the manifest's
+  `## Spec amendments applied`. §10.13's benchmark runs on the operator's account at plan `bench` and returns it to
+  `free`, but §8.3 set a plan only at `account create` and §8.12 listed no command that changes one. §8.12 now lists
+  `es-admin account plan <login or acc_id> <plan> --reason`, which sets `accounts.plan` to a plan of
+  `config/quotas.toml` and writes its audit row. And the drill VM (`/etc/es/drill`) ran the snapshot sweep and the
+  reboot window as `es-vm@`: §9.10 now says neither timer starts there, beside the dump and ops-check timers. No
+  requirement id is added, withdrawn or changed.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-110 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-111 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -216,7 +223,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-110, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-111, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |
@@ -6644,6 +6651,7 @@ repeated with `--mirror-later` and a reason commits; the worker uploads the reco
 | `account show <login or acc_id>` | prints the account, key prefixes, today's quotas, 7 days of usage |
 | `account create` | §8.3; M1 |
 | `account suspend --reason`, `account unsuspend --reason` | sets `status` and the suspension fields, deletes the sessions. The API and MCP answer 403 `account-suspended`; monitors follow Part 07 §7.4. A suspension commits even when its safety record cannot be uploaded, and the worker retries the upload (Q-93); lifting one writes none |
+| `account plan <login or acc_id> <plan> --reason` | sets `accounts.plan` to a plan of `config/quotas.toml` (Part 10 §10.5): an unknown plan is refused, the plan it already has writes nothing, and the next request reads the new plan's quotas; §10.13's benchmark sets `bench` and returns the account to `free` with it; M4c.10c (Q-111) |
 | `account terminate --reason` | revokes the keys, deletes the account (§8.11) and bans its identity for 12 months as `abuse` |
 | `key create`, `key revoke <prefix or key_id> [--mirror-later]` | §8.3; `revoke` refuses an ambiguous prefix and lists the matches |
 | `signup pause`, `signup resume` | `signup_open` |
@@ -7384,7 +7392,9 @@ because lifecycle runs asynchronously). Grants are in §9.1.
 
 **Monthly drill** (RB-5), about $0.10 (derived). `ES_MODE=drill` makes the application refuse to build any vendor or
 webhook client, refuse every Cloud Storage write (O1: the drill database would otherwise write production safety
-records), and not start `worker`. `proxy` does not start, and neither do the dump and ops-check timers.
+records), and not start `worker`. `proxy` does not start, and neither do the dump, ops-check, snapshot-sweep and
+reboot-window timers (Q-111: the drill VM runs as `es-vm@`, so a sweep there would delete production's `predeploy-*`
+snapshots, a production write no drill makes).
 
 The drill VM has no external address while it holds data. It is created with a temporary one for package installation,
 which is removed before the data disk is attached (O1: the network has no NAT). It runs as `es-vm@`.
@@ -8460,7 +8470,7 @@ model-label banner and, for answer evaluation, the known limitation that the jud
 This part fixes the order of the build, how each step is proved, what only the operator can do, the three gates, and
 what happens after launch when a limit is reached. Base note: 15_E1, amended by 16_F1 (D1, D9 to D12), 17_F2 (F1) and
 18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70, Q-71, Q-76 to Q-83, Q-86
-to Q-88, Q-93 and, after ratification, Q-97 to Q-110. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
+to Q-88, Q-93 and, after ratification, Q-97 to Q-111. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
 
 **Owned here:** the stages, the seams, the repository layout with its import and clock rules, the test layers, fixture
 classes and fakes, the contract-test and canary rules, the CI jobs, migration ownership, the HUMAN rows, GATE-G1 to
@@ -9893,7 +9903,7 @@ Rule text and acceptance: §11.14.
 ## Appendix B — decision register
 
 The operator's rulings are binding; a later one beats an earlier one. Full wording, dates and channels are in
-`docs/research-ledger.md`, except for Q-97 to Q-110: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21, Q-107 on 2026-12-22, Q-108 on 2026-12-24, Q-109 on 2026-12-28, Q-110 on 2026-12-29), after
+`docs/research-ledger.md`, except for Q-97 to Q-111: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21, Q-107 on 2026-12-22, Q-108 on 2026-12-24, Q-109 on 2026-12-28, Q-110 on 2026-12-29, Q-111 on 2026-12-30), after
 ratification and the decomposition, by answers to multiple-choice questions, and the research ledger was frozen by then, so this register
 holds them, with the chosen option in quotes, and the manifest's `## Spec amendments applied` names their edits. The synthesis rulings resolve conflicts between notes, by the authority order: operator
 rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note
@@ -10015,6 +10025,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-108 | HUMAN-H18's first `pulumi preview` (2026-12-24): GCP refuses the account ids `es-vm` and `es-ci`, because an account id has 6 to 30 characters, and M4c.1's mock tests could not see it. Which ids do the accounts of §9.1's `es-vm@` and `es-ci@` take? | **"just do this all for me"** (2026-12-24T04:17:36Z, the operator's delegation of HUMAN-H11, H12, H15 and H18 to the orchestrator). The recorder's reading: the orchestrator chose `es-vm-sa` and `es-ci-sa`, changing only the two account ids, and applied them to the live stack under that delegation; §9.1's table keeps naming the roles `es-vm@` and `es-ci@`, and the VM's name, its network tag, the alert filters and every other `es-vm` name stay as written (§9.1, §9.9). M4c.9a brings the repository into line. The operator may rule otherwise; a change of id replaces the live accounts. Wording only: no requirement is added, withdrawn or changed |
 | Q-109 | M4c.10's first RB-5 drill (D-M4c.6-3): §9.13's RB-5 row holds a quarterly "one-day CC-NEWS re-ingest" in the cold-path drill, but drill mode starts no worker and builds no vendor client (§9.10, REQ-D1-23), so a drill cannot ingest or embed a day. Keep the re-ingest with a new trigger, amend the spec, or waive it by ADR? | **"Drop the re-ingest from the drill (Recommended)"** (2026-12-28T17:53:24Z). The recorder's reading: §9.13's quarterly cold-path drill drops the one-day CC-NEWS re-ingest; the drill loads the newest `userstate/` copy into an empty, migrated database and checks the restored data and the copy's counts only; drill mode stays free of worker and vendor calls (§9.10). A real cold path keeps Part 03 §3.11.3's re-ingest and Part 10 §10.4's budget move. M4c.10a brings RB-5 into line. No requirement id is added, withdrawn or changed |
 | Q-110 | HUMAN-H19 (2026-12-29): production has no outlet registry. Only evaluation and tests call §2.4's loader, `es-admin` has no registry command and §8.12 lists none, so every capture is `unlisted` (§2.4 "Host match") and the backfill marks files done with no document. Stop the worker, and how is the registry loaded? | **"Stop the worker now (Recommended)"** and **"Insert M4c.10b, then I finish H19 (Recommended)"** (2026-12-29T08:28:15Z). The recorder's reading: an insert, M4c.10b, adds `es-admin registry load` (§2.4's loader, audited), `ES_CCNEWS_CONTACT_URL` on the api service, a reset that re-queues files ingested before the registry, tests and runbook steps, and amends §8.12's list. The planner's reading, written into §2.4, §3.11.3, §4.14, §8.12 and §9.13: the command loads a committed version from the release image by number; production loads the committed versions in order from version 1 before its first backfill; while no version is stored no file is read (`registry_missing`) and `backfill seed` and `backfill reset` refuse; `backfill reset` re-queues afresh every file inside the window read before the first version or with no stored document, and every `listed` file without a live job, records an unfinished one outside the window `skipped`, and so is also the cold path's step 4. The operator may rule otherwise. No requirement id is added, withdrawn or changed |
+| Q-111 | M4c.10c (2026-12-30): §10.13's benchmark runs on the operator's account at plan `bench` and returns it to `free`, but §8.3 sets a plan only at `account create` and §8.12 lists no command that changes one (OPEN FINDINGS 2026-12-24); and the drill VM starts `es-snapshot-sweep.timer` and `es-reboot-window.timer` as `es-vm@`, which §9.10 does not list among the timers a drill VM leaves off (OPEN FINDINGS 2026-12-28, the D-M4c.10a-1 drill). Insert one fix ticket now? | **"can you do the human stuff for me, and raise anything you absolutely need from me interactively. in parallel, start the other work that is not blocked"** (2026-12-30T07:30:30Z), given to the orchestrator's proposal of the insert M4c.10c. The recorder's reading: a go for the insert as proposed, which named an audited command that changes an account's plan (`bench` and back) and the two timers gated off on a drill VM. The planner's reading, written into §8.12 and §9.10: `es-admin account plan <login or acc_id> <plan> --reason` sets `accounts.plan` to a plan of `config/quotas.toml`, refuses an unknown plan, writes nothing for the plan the account already has, and writes its audit row; the next request reads the new plan; and a drill VM starts neither the snapshot-sweep nor the reboot-window timer. The operator may rule otherwise. No requirement id is added, withdrawn or changed |
 
 ### B.2 Contract
 

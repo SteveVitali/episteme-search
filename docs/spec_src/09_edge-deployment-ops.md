@@ -631,7 +631,9 @@ because lifecycle runs asynchronously). Grants are in §9.1.
 
 **Monthly drill** (RB-5), about $0.10 (derived). `ES_MODE=drill` makes the application refuse to build any vendor or
 webhook client, refuse every Cloud Storage write (O1: the drill database would otherwise write production safety
-records), and not start `worker`. `proxy` does not start, and neither do the dump and ops-check timers.
+records), and not start `worker`. `proxy` does not start, and neither do the dump, ops-check, snapshot-sweep and
+reboot-window timers (Q-111: the drill VM runs as `es-vm@`, so a sweep there would delete production's `predeploy-*`
+snapshots, a production write no drill makes).
 
 The drill VM has no external address while it holds data. It is created with a temporary one for package installation,
 which is removed before the data disk is attached (O1: the network has no NAT). It runs as `es-vm@`.
