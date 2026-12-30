@@ -11,7 +11,7 @@ Evaluation of search and answers (spec Part 10). It is not part of the product: 
 `ES_EVAL_ANTHROPIC_API_KEY`, `ES_EVAL_VOYAGE_API_KEY`; `es_eval.keys`) live in that file
 only, apart from the product's keys, with one waiver: the operator gave production the Anthropic and Voyage keys
 evaluation already used, so the Anthropic key is shared (GATE DECISIONS 2026-12-24T04:17:36Z and 2026-12-30T07:46:22Z;
-§10.15 as amended by Q-112), and that key is also in Secret Manager and on the VM as the product's `es-anthropic`.
+§10.15 as amended by Q-112), and that key is also in Secret Manager and on the VM as the product's Anthropic secret.
 Evaluation still reads it only from the local file, never from the product's secret. No workflow
 uses a cloud credential before M4c, and the `test` job never does: the lint row `cloud-credentials`
 (`tests/lint/workflows.py`) fails a workflow that does. CI runs evaluation's tier 1 only, offline, on fakes.
