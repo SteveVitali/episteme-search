@@ -228,4 +228,16 @@ The local verification, at host load 8 to 13:
 
 ## Evidence report
 
-(at close: the PR, its checks, the trace line)
+- **PR:** #89 (https://github.com/SteveVitali/episteme-search/pull/89), base `main`, head 3a14050 at the checks' read.
+- **CI:** `ci: pass #89@3a14050` (test 52736102448; images 52736102485; eval-replay 52736102383), read with
+  `ci-boundary.sh --pr 89` at 2026-12-30T11:11:14Z.
+- **ACs:** AC-1 to AC-10 met at the engineered layer. AC-6 is agentic. AC-7 is completed by the operator in
+  D-M4c.10d-2. AC-11 is met by opening D-M4c.10d-1 to -4; their live layers are deferred. The size budget was exceeded
+  (gap table).
+- **Deferrals:** opened D-M4c.10d-1 (P), D-M4c.10d-2 (P), D-M4c.10d-3 (V), D-M4c.10d-4 (H). Notes were added to
+  D-M4b.4-1, D-M4b.4-2, D-M4c.3b-2, D-M3.9-2 and D-M4c.10c-2. None closed.
+- **Approval block:** HUMAN-H14 readout, sha256 prefix 161c63ee03fd. It is not ticked or answered.
+- **Production:** none. No `claude` session was started and no paid call was made.
+- **Testdb container:** `es-testdb-55447`, started by this run, removed at close.
+
+**Closed:** 2026-12-30T11:11:31Z (`date -u`).

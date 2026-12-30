@@ -144,6 +144,7 @@ Nothing in it is ticked or answered.
 
   ADR-090's addendum records the three.
 - Not run: `make eval-replay-measure`. No path the replay calls changed.
+- **The PR's checks:** `ci: pass #89@3a14050` (test 52736102448, images 52736102485, eval-replay 52736102383; read with `ci-boundary.sh --pr 89` at 2026-12-30T11:11:14Z).
 
 ## Size
 

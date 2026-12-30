@@ -17,11 +17,11 @@
 
 ```
 projectStatus:   IN_PROGRESS                      # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M4c.10d          # inserted 2026-12-30 (launch before the legal entity; model-settled labels); then HUMAN-H19, whose backfill keeps running (the orchestrator watches it)
-lastCompleted:   M4c.10c            # closed 2026-12-30 (PR #88, pass #88@e13051c); ADR-089; D-M4c.10c-1, D-M4c.10c-2 opened
+nextTicket:      HUMAN-H19        # its backfill keeps running (the orchestrator watches it); M4c.10d closed 2026-12-30
+lastCompleted:   M4c.10d            # closed 2026-12-30 (PR #89, pass #89@3a14050); ADR-090; D-M4c.10d-1 to -4 opened
 blockedOn:                          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
-returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H6, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13, HUMAN-H14, HUMAN-H8, HUMAN-H11, HUMAN-H12, HUMAN-H15, HUMAN-H18, M4c.10, M4c.10a, M4c.10b, M4c.10c  # comma-separated ticket ids only
+returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H6, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13, HUMAN-H14, HUMAN-H8, HUMAN-H11, HUMAN-H12, HUMAN-H15, HUMAN-H18, M4c.10, M4c.10a, M4c.10b, M4c.10c, M4c.10d  # comma-separated ticket ids only
 manifest:        docs/tickets/00_MANIFEST.md
 canonicalSpec:   docs/episteme-search-spec.md
 memoryRoot:      docs/build
@@ -29,13 +29,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m4c.10c-the-nightly-jobs-the-plan-command-and-the-drill-timers
+chainTip:        build/m4c.10d-launch-before-the-legal-entity-and-model-settled-labels
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-30T10:06:26Z
+updatedAt:       2026-12-30T11:11:52Z
 ```
 
 ## OPEN FINDINGS
@@ -476,6 +476,12 @@ updatedAt:       2026-12-30T10:06:26Z
 |---|---|---|---|
 | M4c.10c | the merge of PR #88 (mergePolicy OPERATOR), then D-M4c.10c-1 and D-M4c.10c-2 | (1) merge PR #88 (or let the chain-merge loop land it); (2) nothing for the one nightly run; (3) after the backfill ends, answer the orchestrator's one question before the deploy | none: the orchestrator performs the live parts and records them |
 
+- 2026-12-30T11:11:52Z — M4c.10d ran and closed (PR #89, `ci: pass #89@3a14050`). Its live and human parts are D-M4c.10d-1 (P: the operator's three-key `es-legal` version, after the deploy only), D-M4c.10d-2 (P: the operator's approval of the changed texts and `/legal`, HUMAN-H14 readout block 161c63ee03fd), D-M4c.10d-3 (V: one deploy in D-M4c.10c-2's window, after HUMAN-H19's backfill, on the operator's recorded yes) and D-M4c.10d-4 (H: the orchestrator settles H7's four items with `es-eval settle-model`, then M3.9's return pass). M4c.10d stays in `returnPass` until all four are verified.
+
+| ticket | gates | what the operator must do | re-run line |
+|---|---|---|---|
+| M4c.10d | the merge of PR #89 (mergePolicy OPERATOR), then D-M4c.10d-2, D-M4c.10d-3, D-M4c.10d-1 (in that order) and D-M4c.10d-4 | (1) merge PR #89 (or let the chain-merge loop land it); (2) read the agent-drafted block at the end of `docs/build/readouts/HUMAN-H14.md` (161c63ee03fd) and answer its six questions in your words; (3) after the backfill ends, the yes for one deploy of M4c.10c's and M4c.10d's merges together, saying whether `/legal` may go live before your approval; (4) after that deploy is green, add a new `es-legal` version holding exactly `ENTITY_NAME`, `LEGAL_EMAIL` and `MAIL_PROVIDER` under your own login; (5) on the launch day, the three `terms publish` commands of HP-14 | D-M4c.10d-4 after the merge: `es-eval settle-model run --dir <pass-1 work>/h7` (12 sessions under your login, no API spend), then `settle-model import`, then M3.9's pass-2 re-run; the orchestrator performs and records it |
+
 ## PHASE LOG — Round 1
 
 <!-- The LAST region and the only append target: new entries go at EOF; a new round opens
@@ -714,3 +720,4 @@ updatedAt:       2026-12-30T10:06:26Z
 
 - 2026-12-30T09:54:00Z — M4c.10d inserted — no branch · no PR · base: chain tip build/m4c.10c-the-nightly-jobs-the-plan-command-and-the-drill-timers @ ebca18b (PR #88 open) · on GATE DECISIONS 2026-12-30T07:35:59Z, 07:46:22Z, 07:46:53Z, 07:54:23Z and 07:55:48Z (launch before the legal entity; no human labels for now). decompose-spec mode=extend: `72d_M4c.10d__launch-before-the-legal-entity-and-model-settled-labels.md` (Sequence 72d, after M4c.10c, before HUMAN-H19), chain row under Round 1 and a Plan extensions line · scope: three-key `es-legal` (the operator named personally, one address), stand-in values fail the launch check, new texts `<D>` (no agent or safe harbour implied, no governing law, the shared Anthropic key), `dmca_registered = ""` as the one "not registered" and a quiet alert, `effective` and launch-day publish commands, HP-9 and L-8 shown waived; `model-settlement` by three blind Opus 5.5 xhigh reads (2 of 3), never `operator`, replaced by the operator's, reports disclosed; ADR-090 · spec Q-112, Q-113 (v1.11) applied in this commit · live parts D-M4c.10d-1 (es-legal, provided yes/no), -2 (text approval by sha256), -3 (deploy in D-M4c.10c-2's window, not before H19's backfill ends, operator's yes), -4 (H7 verdicts imported by the orchestrator, H7 not ticked) · M4c.7 now depends on M4c.10d (R6 first uses the settlement; its exit report reads GATE-G3 rows 11, 12, 15) · Phase-4 review (fresh context): 2 blockers, 9 should-fix, 9 nits, all applied · nextTicket → M4c.10d; lastCompleted, chainTip, returnPass, blockedOn unchanged · harness: claude-code/claude-opus-5-5/headless
 - 2026-12-30T10:06:26Z — nightly read and repair (orchestrator): run 52721845108 on `main` @ 9e16c83: compose, nightly and edge green, deploy 9 of 10; the one failure is a race in the test, fixed on the chain tip (test only). D-M4c.3a-1 closed; D-M4c.10c-1 and D-M1.4-1 partial; D-M4c.4b-1 stays open · harness: claude-code/claude-opus-5-6/orchestrator
+- 2026-12-30T11:11:52Z — M4c.10d done — branch build/m4c.10d-launch-before-the-legal-entity-and-model-settled-labels · PR #89 · base: main (= build/m4c.10c-the-nightly-jobs-the-plan-command-and-the-drill-timers @ 10a2158; PR #88 merged to main as 9e16c83) · Part A (Q-112): `es-legal` holds three keys (start-up still accepts the eight-key stand-in), the launch check's stand-in rules, new 2026-12-30 texts (operator an individual, no agent registered, one address, no governing law, the shared Anthropic key), `dmca-designation` quiet with no date, `effective` recorded at `terms publish` (no rename at launch), the unpublished-draft rule, the one reply's line, HP-9 and L-8 waived; the separation sweep (five findings corrected). Part B (Q-113): the `model-settlement:claude-opus-5.5-xhigh@settle-model-1` labeler, `es-eval settle-model run|import` (three blind Opus 5.5 xhigh reads through `label`'s machinery, two of three), operator over model in `consensus()`, the reports' disclosure, the run report's packets. Pins converted in 2f9701d and cc60528; 11 mutations killed; the fresh-context review's three fixes in 88dc776 · ci: pass #89@3a14050 (test 52736102448; images 52736102485; eval-replay 52736102383) · **Deferrals:** opened D-M4c.10d-1, D-M4c.10d-2, D-M4c.10d-3, D-M4c.10d-4; notes on D-M4b.4-1, D-M4b.4-2, D-M4c.3b-2, D-M3.9-2, D-M4c.10c-2; none closed · ADR-090 · next → HUMAN-H19 · harness: claude-code/claude-opus-5-5/headless
