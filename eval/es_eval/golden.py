@@ -126,6 +126,11 @@ _LABELERS = (
     ("reference", re.compile(rf"reference:(?P<model>{re.escape(REFERENCE_MODEL)})@(?P<prompt>{_PROMPT})")),
     ("consensus", re.compile(rf"consensus:(?P<a>{_MODEL}(@{_PROMPT})?)\+(?P<b>{_MODEL}(@{_PROMPT})?)")),
     ("operator", re.compile("operator")),
+    # Q-113: three blind reads by the reference model settle a disagreement until the operator does; never operator
+    (
+        "model-settlement",
+        re.compile(rf"model-settlement:(?P<model>{re.escape(REFERENCE_MODEL)})@(?P<prompt>{_PROMPT})"),
+    ),
     ("construction", re.compile(r"construction:(?P<rule>[a-z0-9]+(-[a-z0-9]+)*)")),
 )
 # §10.7 as amended by Q-105 (v1.4; ADR-032): a construction label follows deterministically from how a set was built,
@@ -138,8 +143,8 @@ CONSTRUCTION_RULES: dict[str, str] = {
 GS_K_LABELER = "construction:anchor-syndication-group"
 AUTHORED_LABELER = "construction:authored-item"
 SAMPLED_LABELER = "construction:stratified-draw"
-LABELER_KINDS = "judge:<model>@<prompt>, reference:claude-opus-5.5-xhigh@<prompt>, consensus:<a>+<b>, operator or "\
-    "construction:<rule>"  # fmt: skip
+LABELER_KINDS = "judge:<model>@<prompt>, reference:claude-opus-5.5-xhigh@<prompt>, consensus:<a>+<b>, operator, "\
+    "model-settlement:claude-opus-5.5-xhigh@<prompt> or construction:<rule>"  # fmt: skip
 
 
 @dataclass(frozen=True, order=True)
@@ -167,7 +172,8 @@ class GoldenFile:
 
 def parse_labeler(labeler: str) -> tuple[str, dict[str, str]] | None:
     """(kind, parts) for a labeler of §10.7's vocabulary, else None. Kinds: judge, reference, consensus, operator,
-    construction (its rule one of :data:`CONSTRUCTION_RULES`; an unknown rule is refused)."""
+    model-settlement (its model the reference model's, as ``reference``'s is; Q-113), construction (its rule one of
+    :data:`CONSTRUCTION_RULES`; an unknown rule is refused)."""
     for kind, pattern in _LABELERS:
         match = pattern.fullmatch(labeler)
         if match:
@@ -182,7 +188,7 @@ def parse_labeler(labeler: str) -> tuple[str, dict[str, str]] | None:
 
 def is_model_label(labeler: str) -> bool:
     """Every labeler but ``operator`` (settlement only) and ``construction:<rule>`` (no judgment) is a model (§10.7;
-    Q-56, Q-105)."""
+    Q-56, Q-105): ``model-settlement:<model>@<prompt>`` included (Q-113)."""
     return labeler != "operator" and not labeler.startswith("construction:")
 
 

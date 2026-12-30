@@ -16,6 +16,10 @@ document view the reader did not make or whose text changed since, and any strin
 canary scan; every builder takes it). Clients accept only the :class:`AuditedPayload` that :func:`audit` returns, so
 nothing unaudited is sent, and a session pinned to the run's watermark refuses a payload read at another.
 
+A :class:`PacketPassage` is a cited passage as a disagreement packet holds it (``es_eval.labels.write_packets`` wrote
+it from views the reader made, and the operator's screen shows it). It is admitted for Answer labels only: the model
+settlement's blind reads (Q-113; :func:`settlement_payload`) see the sentence and its passages, and nothing else.
+
 Authored items and Claude outputs are typed, not read here: their callers (M1.8b's golden-set loader, M3.8's run of
 the product) build them from golden files and from the product's outputs. The seal guards against mistakes, not
 against code that imports its private token on purpose.
@@ -41,6 +45,7 @@ __all__ = [
     "AuthoredItem",
     "ClaudeOutput",
     "DocumentView",
+    "PacketPassage",
     "Payload",
     "PayloadRefusedError",
     "Purpose",
@@ -50,6 +55,7 @@ __all__ = [
     "faithfulness_payload",
     "read_documents",
     "relevance_payload",
+    "settlement_payload",
 ]
 
 JUDGE_WORDS = 600  # §10.8 "Judge view": the first 600 words (the body up to 2,000 for deep-detail queries)
@@ -80,6 +86,14 @@ class ClaudeOutput:
     """A Claude output of the product (an answer or a summary), by its id."""
 
     output_id: str
+    text: str
+
+
+@dataclass(frozen=True)
+class PacketPassage:
+    """A cited passage of a disagreement packet, by its number in the sentence's citations (from 1)."""
+
+    number: int
     text: str
 
 
@@ -154,10 +168,10 @@ _ADMITS: dict[Purpose, frozenset[str]] = {
     Purpose.RELEVANCE: frozenset({"authored", "document", "teaser"}),
     Purpose.DRAFTING: frozenset({"authored", "document"}),
     Purpose.FAITHFULNESS: frozenset({"authored", "claude", "document"}),
-    Purpose.ANSWER_LABEL: frozenset({"authored", "claude", "document"}),
+    Purpose.ANSWER_LABEL: frozenset({"authored", "claude", "document", "passage"}),
 }
 
-type Part = AuthoredItem | ClaudeOutput | DocumentView
+type Part = AuthoredItem | ClaudeOutput | DocumentView | PacketPassage
 
 
 @dataclass(frozen=True)
@@ -191,6 +205,8 @@ def _kind(part: Part) -> str:
         return "claude"
     if isinstance(part, DocumentView):
         return "teaser" if part.teaser_only else "document"
+    if isinstance(part, PacketPassage):
+        return "passage"
     raise PayloadRefusedError(f"a {type(part).__name__} is not an evaluation input (§10.15)")
 
 
@@ -199,6 +215,8 @@ def _render(part: Part, words: int) -> str:
         return f"[item {part.item_id}]\n{part.text}"
     if isinstance(part, ClaudeOutput):
         return f"[output {part.output_id}]\n{part.text}"
+    if isinstance(part, PacketPassage):
+        return f"[passage {part.number}]\n{part.text}"
     head = f"[document {part.document_id}]\nOutlet: {part.outlet}\nDate: {part.published_at.date().isoformat()}\n"
     head += f"Headline: {part.headline}\n"
     if part.teaser_only:
@@ -279,3 +297,10 @@ def answer_label_payload(
 ) -> AuditedPayload:
     """A labeler's input (Sol, Astra): as the judge's, from its own prompt; teaser text is refused."""
     return audit(Payload(Purpose.ANSWER_LABEL, prompt, (question, answer, *cited), words), forbidden=forbidden)
+
+
+def settlement_payload(
+    prompt: Prompt, sentence: ClaudeOutput, passages: Sequence[PacketPassage], *, forbidden: Iterable[str] = ()
+) -> AuditedPayload:
+    """One blind read of a disagreement (Q-113): the sentence and its cited passages, nothing else."""
+    return audit(Payload(Purpose.ANSWER_LABEL, prompt, (sentence, *passages)), forbidden=forbidden)

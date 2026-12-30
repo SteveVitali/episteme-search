@@ -34,12 +34,13 @@ from = ["item.labeler", "item.labelled_at"]
 rule = """judge:<m>@<p> and reference:<m>@<p> -> llm_only, model_id <m>, model_version <p>; \
 consensus:<a>+<b> -> llm_only, model_id '<a>+<b>', model_version 'consensus'; \
 operator -> human, annotator_id 'operator'; \
+model-settlement:<m>@<p> -> llm_only, model_id <m>, model_version <p>, never annotator 'operator' (Q-113); \
 construction:<rule> -> synthetic, annotator_id 'SYNTHETIC_SEED', no model (the rule stays in label.labeler; Q-105); \
 timestamp = labelled_at; calibration_batch_id null"""
 
 [fields.adjudication]
 from = ["item.labeler", "item.settlement"]
-rule = "judge, reference and construction -> single; consensus -> double_agree; operator -> double_disagree_adjudicated, adjudicator 'operator', rationale = settlement"
+rule = "judge, reference and construction -> single; consensus -> double_agree; operator -> double_disagree_adjudicated, adjudicator 'operator', rationale = settlement; model-settlement -> double_disagree_adjudicated, adjudicator the labeler value, rationale the two-of-three rule (Q-113)"
 
 [fields.split]
 from = ["item.split", "header.s1_first_day"]

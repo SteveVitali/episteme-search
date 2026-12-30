@@ -36,6 +36,7 @@ GOLDEN_EXAMPLE_FIELDS = (
 )  # fmt: skip
 LABEL_SCHEMA_VERSION = int(SCHEMA.rsplit("/", 1)[1])
 TASK_FAMILY_PREFIX = "es_search."
+MODEL_RATIONALE = "the label at least two of three blind reads gave (§10.10 as amended, Q-113)"
 SYNTHETIC_SEED = "SYNTHETIC_SEED"  # the type's annotator of a ``synthetic`` label (a construction label, Q-105)
 _PARTITION = {"dev": "train_calib", "test": "held_out_eval", "reserve": "held_out_eval"}
 _LABEL_KEYS = (
@@ -73,6 +74,10 @@ def _provenance(item: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]
     elif kind == "consensus":
         provenance.update(model_id=f"{parts['a']}+{parts['b']}", model_version="consensus")
         adjudication["status"] = "double_agree"
+    elif kind == "model-settlement":  # Q-113: the model's three blind reads settled it, never the operator
+        provenance.update(model_id=parts["model"], model_version=parts["prompt"])
+        adjudication.update(status="double_disagree_adjudicated", adjudicator_id=item["labeler"],
+                            rationale_text=MODEL_RATIONALE)  # fmt: skip
     elif kind == "construction":  # Q-105: made by the set's construction, never a human or a model (ADR-032)
         provenance.update(annotator_id=SYNTHETIC_SEED, labeling_method="synthetic")
     else:  # the operator settles a disagreement between labelers (§10.7)
