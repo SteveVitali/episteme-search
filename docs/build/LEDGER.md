@@ -16,12 +16,12 @@
 ## CURRENT STATE
 
 ```
-projectStatus:   BLOCKED                          # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M4c.10c          # inserted (GATE DECISIONS 2026-12-30T07:30:30Z): 72c, the nightly root causes, `account plan`, the drill VM's timers; then HUMAN-H19, whose backfill keeps running (the orchestrator watches it)
-lastCompleted:   M4c.10b            # closed 2026-12-29 (PR #87, pass #87@c8eddcc); ADR-088; D-M4c.10b-1 opened
-blockedOn:       CI fail on #88 (test)   # REAL blocks only; a pending gate is a RETURN PASS row. M4c.10c ran (PR #88); `test` and `images` red only on the inherited, calendar-dependent `test_renewal_dates` (OPEN FINDINGS 2026-12-30); nextTicket not advanced
+projectStatus:   IN_PROGRESS                      # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
+nextTicket:      HUMAN-H19        # its backfill keeps running (the orchestrator watches it); the insert M4c.10d (launch before the legal entity; labels) is being planned
+lastCompleted:   M4c.10c            # closed 2026-12-30 (PR #88, pass #88@e13051c); ADR-089; D-M4c.10c-1, D-M4c.10c-2 opened
+blockedOn:                          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
-returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H6, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13, HUMAN-H14, HUMAN-H8, HUMAN-H11, HUMAN-H12, HUMAN-H15, HUMAN-H18, M4c.10, M4c.10a, M4c.10b  # comma-separated ticket ids only
+returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H6, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13, HUMAN-H14, HUMAN-H8, HUMAN-H11, HUMAN-H12, HUMAN-H15, HUMAN-H18, M4c.10, M4c.10a, M4c.10b, M4c.10c  # comma-separated ticket ids only
 manifest:        docs/tickets/00_MANIFEST.md
 canonicalSpec:   docs/episteme-search-spec.md
 memoryRoot:      docs/build
@@ -29,13 +29,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m4c.10b-the-production-outlet-registry-load
+chainTip:        build/m4c.10c-the-nightly-jobs-the-plan-command-and-the-drill-timers
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-30T08:59:48Z
+updatedAt:       2026-12-30T09:16:20Z
 ```
 
 ## OPEN FINDINGS
@@ -93,6 +93,7 @@ updatedAt:       2026-12-30T08:59:48Z
 - 2026-12-30 — correction (2026-12-30T07:55:26Z) to the 2026-12-21 row above (D-M1.4-1 / M3.4b): its "five green scheduled `nightly` runs (2026-12-16 to 2026-12-20, first 49718448956)" ran only `minutes`; their `nightly` job was `skipped` by the throttle (Monday-only cadence then). The 2026-12-21 and 2026-12-28 runs are the only real runs of the known-item test since M3.4b, and both failed on the unclosed socket, so the failure is not shown intermittent. The traceback's single frame (`test_known_item.py:38`) points at the test's inline, never-closed client. Taken by M4c.10c (deliverable 3). Found by M4c.10c's Phase-4 review.
 - 2026-12-30 — M4c.10c (observed on PR #88, read 2026-12-30T08:53:43Z; pre-existing; tests/db/test_ops_check.py, not M4c.10c's files): `tests/db/test_ops_check.py::test_renewal_dates` fails today on every branch, `main` included: `test` (52714706785) and `images` (52714706792) are red on it alone (6418 and 1743 others passed), and it fails the same way locally at the base 182ed35. `OpsConfig.dmca_expires` (`es/config/ops.py`) ends a 29 February registration on 28 February; the test's `dmca_at = today.replace(year=today.year - 3)` plus 61 days reaches 2024-02-29 today, whose end is 60 days off, so the "61 days: no alert" case alerts. By the product's rule it reads red every day from 2026-12-30 to 2027-02-28. Every PR's `test` and `images` checks are red until it is fixed: the operator decides the fix (the test's arithmetic, or the product's 29 February rule) and its ticket. Not relaxed or fixed by M4c.10c (implement-spec §6.5 step 0).
 - 2026-12-30 — note (2026-12-30T09:05:54Z) on the M4c.10c row above (`test_renewal_dates`): fixed in 07ab6d9 on PR #88 by the orchestrator, test only. The defect is the test's: it took a three-year-old date from the real clock, so its spans crossed 29 February 2024. It now uses a fixed clock (2027-06-15), like the REQ-B2-23 test below it, and keeps every case (61, 59; 15, 14, 13 days; unset). The product's 29 February rule is unchanged and still tested. 23 of 23 in the file pass; no other test or module has the same year arithmetic (searched). An orchestrator repair inside M4c.10c, because every PR's checks were red on it. The row closes when #88's checks pass.
+- 2026-12-30 — note (2026-12-30T09:16:20Z): `test_renewal_dates` (the two rows above) is closed: `ci: pass #88@e13051c (test 52717713674; images 52717713574)`.
 
 ## GATE DECISIONS
 
@@ -464,6 +465,11 @@ updatedAt:       2026-12-30T08:59:48Z
 | ticket | gates | what the operator must do | re-run line |
 |---|---|---|---|
 | M4c.10b | the merge of PR #87 (mergePolicy OPERATOR), then D-M4c.10b-1 | (1) merge PR #87 (or let the chain-merge loop land it); (2) answer the orchestrator's one pre-flight question before the deploy (the worker restarted by `es-deploy`, harmless under the `registry_missing` guard; about 1,027 `ingest_file` jobs failing `registry_missing` and `jobs-failed` firing until the load; the planner's readings of Q-110, plus ADR-088's: a `listed` file under an expired `running` job is the reaper's, not the reset's); (3) nothing else: the orchestrator then performs one `deploy.yml` deploy at the merge or later, `es-admin registry load 1` then `2`, `backfill reset --dry-run` then `--reason`, one `backfill seed` by the merged RB-5 path (no `-e`), the worker check and the watch to the end, pre-state first; void above $11 Voyage, an unhealthy stack, any other mutation or withdrawal; (4) HUMAN-H19's checklist ticks and L-9 stay yours | merge PR #87; then re-run `drive-build.sh --ledger docs/build/LEDGER.md --yolo` (the orchestrator asks the pre-flight question, performs D-M4c.10b-1, then stops at H19's readout) |
+- 2026-12-30T09:16:20Z — M4c.10c ran and closed (PR #88, `ci: pass #88@e13051c`). Its live parts are D-M4c.10c-1 (one nightly dispatch on `main`, pre-authorized for the orchestrator after the merge, GATE DECISIONS 2026-12-30T07:46:22Z) and D-M4c.10c-2 (one deploy, not before HUMAN-H19's backfill has ended; it needs the operator's yes). M4c.10c stays in `returnPass` until both are verified.
+
+| ticket | gates | what the operator must do | re-run line |
+|---|---|---|---|
+| M4c.10c | the merge of PR #88 (mergePolicy OPERATOR), then D-M4c.10c-1 and D-M4c.10c-2 | (1) merge PR #88 (or let the chain-merge loop land it); (2) nothing for the one nightly run; (3) after the backfill ends, answer the orchestrator's one question before the deploy | none: the orchestrator performs the live parts and records them |
 
 ## PHASE LOG — Round 1
 
@@ -697,3 +703,6 @@ updatedAt:       2026-12-30T08:59:48Z
 - 2026-12-30T07:55:26Z — M4c.10c inserted — no branch · no PR · base: chain tip build/m4c.10b-the-production-outlet-registry-load @ 4fd5d82 (PR #87 merged) · on OPEN FINDINGS 2026-12-21 (unclosed socket), 2026-12-24 (no plan command), 2026-12-28 (nightly 52224716014; the drill VM's timers and disk) and 2026-12-30 (the correction), and GATE DECISIONS 2026-12-30T07:30:30Z (the go for the insert; the nightly dispatch not approved). decompose-spec mode=extend: `72c_M4c.10c__the-nightly-jobs-the-plan-command-and-the-drill-timers.md` (Sequence 72c, after M4c.10b, before HUMAN-H19), chain row under Round 1 and a Plan extensions line · scope: each nightly failure's root cause shown on Linux permission semantics and fixed where the defect is (leads: 0600 user-state objects; the runner-owned 0700 scratch proxy dir, planted lines apart; the test's unclosed client), no test loosened; `es-admin account plan <login or acc_id> <plan> --reason`; `es-snapshot-sweep` and `es-reboot-window` gated by `/etc/es/drill`; RB-5's `pd-balanced` drill disk; ADR-089 · spec Q-111 (§8.12, §9.10; v1.10) applied in this commit (Spec amendments applied) · live parts D-M4c.10c-1 (the nightly jobs green on `main`; a dispatch needs the operator's yes) and D-M4c.10c-2 (one deploy and RB-10 step 2, not before HUMAN-H19's backfill has ended; the operator's own yes) · M4c.7 now depends on M4c.10c (manifest and ticket; its Notes name the path); HUMAN-H19 does not · Phase-4 review (fresh context): 1 blocker, 8 should-fix, 5 nits, all applied; an OPEN FINDINGS correction to the 2026-12-21 row · nextTicket → M4c.10c, then HUMAN-H19; lastCompleted, chainTip, returnPass, blockedOn and pauseRequested unchanged · this session made no SSH login, gcloud, pulumi, workflow start or Docker run (repo and `gh run view` only) · layer: n-a · harness: claude-code/claude-opus-5-5/headless
 
 - 2026-12-30T08:59:48Z — M4c.10c blocked — branch build/m4c.10c-the-nightly-jobs-the-plan-command-and-the-drill-timers · PR #88 · base: chain tip build/m4c.10b-the-production-outlet-registry-load @ 182ed35 (PR #87 merged) · the nightly's three root causes reproduced on Linux semantics and fixed where each defect is: the directory store's 0600 objects (`es_host.userstate`, product), the scratch host's 0700 proxy dir off the VM (`tests/support/scratch_host.py`, harness), the known-item and materialize tests' unclosed clients (test callers; product reads close what they abandon); `es-admin account plan <account> <plan> --reason`; `es-snapshot-sweep` and `es-reboot-window` gated by /etc/es/drill; RB-5 disk `pd-balanced`; ADR-089 · **Verify:** `make lint` clean; local Compose drill+prod 10 passed (71.65 s), deploy module 10/10 (277.93 s); `make pytest` connection drops rerun: 1150 passed, 1 inherited failure; serial leg 22; 10 mutations caught · **Deferrals:** opened D-M4c.10c-1, D-M4c.10c-2 (V); notes on D-M1.4-1, D-M4c.3a-1, D-M4c.4b-1, D-M4c.10a-1; none closed · blocked on: `ci: fail #88@7b1b082 (test 52714706785; images 52714706792)`, red only on `tests/db/test_ops_check.py::test_renewal_dates`, inherited and calendar-dependent (fails at 182ed35 today; red 2026-12-30 to 2027-02-28 on every branch; OPEN FINDINGS 2026-12-30); not fixed or relaxed here · nextTicket stays M4c.10c, chainTip unchanged, no BUILD_INDEX row · the operator: decide the fix of `test_renewal_dates` (a fix ticket before #88's merge, or a waiver of the two checks for #88); then re-read #88's CI and close M4c.10c · layer: engineered · harness: claude-code/claude-opus-5-5/headless
+
+- 2026-12-30T09:16:20Z — M4c.10c repair — ci: the inherited red `test_renewal_dates` fixed on PR #88 (07ab6d9, test only) by the orchestrator; blockedOn cleared on `ci: pass #88@e13051c (test 52717713674; images 52717713574)`; the close records the blocked worker left out (BUILD_INDEX row, CURRENT STATE, RETURN PASS) written here · harness: claude-code/claude-opus-5-6/orchestrator
+- 2026-12-30T09:16:20Z — M4c.10c done — branch build/m4c.10c-the-nightly-jobs-the-plan-command-and-the-drill-timers · PR #88 · base: chain tip build/m4c.10b-the-production-outlet-registry-load @ 182ed35 (PR #87 merged) · the build, its verification and its deferrals are the `blocked` entry of 2026-12-30T08:59:48Z; what changed since is the repair above · **Deferrals:** opened D-M4c.10c-1, D-M4c.10c-2 (V); none closed · **Deviations:** about 915 changed lines against 900 · RETURN PASS 2026-12-30T09:16:20Z · chainTip → build/m4c.10c-the-nightly-jobs-the-plan-command-and-the-drill-timers · next → HUMAN-H19 · ci: pass #88@e13051c (test 52717713674; images 52717713574) · layer: engineered · harness: claude-code/claude-opus-5-5/headless

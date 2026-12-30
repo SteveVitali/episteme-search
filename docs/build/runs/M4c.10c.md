@@ -222,3 +222,12 @@ on today's date (above).
 - **Blocked:** 2026-12-30T08:59:26Z
 - **ci:** fail #88@7b1b082 (test 52714706785; images 52714706792)
 - **blockedOn:** CI fail on #88 (test)
+
+## Close (orchestrator, 2026-12-30T09:16:20Z)
+
+- The inherited red was repaired on this PR in 07ab6d9, test only: `test_renewal_dates` runs on a fixed clock
+  (2027-06-15). Every case is kept, and the product's 29 February rule is unchanged. 23 of 23 in the file passed locally.
+- **ci:** pass #88@e13051c (test 52717713674; images 52717713574), read with `ci-boundary.sh --pr 88`. This supersedes the
+  `fail #88@7b1b082` lines above. AC-6 is met at CI.
+- **blockedOn:** cleared. Open after the merge: D-M4c.10c-1 and D-M4c.10c-2.
+- Harness of the build: claude-code/claude-opus-5-5/headless. Harness of this close: claude-code/claude-opus-5-6/orchestrator.
