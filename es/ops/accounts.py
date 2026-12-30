@@ -10,6 +10,12 @@ Each runs as ``es_api`` and writes its ``audit_log`` row (actor ``es-admin``) in
   ``account-suspended`` (admission step 6). The ``ban`` safety record is saved at its call point, and a suspension
   commits even when its upload fails (Q-93): the row waits with its image and the worker uploads it.
 - ``account unsuspend --reason``: back to ``active``, monitors released; no safety record (a lift restricts nothing).
+- ``account plan <plan> --reason`` (Q-111; M4c.10c, ADR-089): ``accounts.plan`` set to a plan of
+  ``config/quotas.toml`` (Part 10 §10.5; §10.13's ``bench`` and back to ``free``), guarded on the plan it read, with
+  one ``account.plan`` audit row; an unknown plan is refused and the plan the account already has writes nothing. A
+  suspended account may be moved (a plan is not a status). The next request reads the new plan (§8.3's lookup reads
+  ``a.plan`` each time; nothing caches it); today's quota counters and the rate state carry over under its limits. No
+  safety record: a plan is a capacity, not a restriction §3.11.1 lists, and the hourly user-state copy holds it.
 - ``account terminate --reason``: §8.11's deletion path (keys revoked, the account deleted, its safety records), then
   the ``abuse`` ban for 12 months through M4b.1's upsert, which replaces the deletion's cooldown.
 - ``key revoke <prefix or key_id> [--mirror-later]``: reason ``operator`` through the one revocation function; a prefix
@@ -26,6 +32,7 @@ from uuid import UUID
 
 import psycopg
 
+from es.config.quotas import Quotas, QuotasError, load_quotas
 from es.db.audit import write_audit
 from es.ids import IdPrefix, InvalidIdError, format_id, parse_id
 from es.monitors import lifecycle
@@ -40,7 +47,9 @@ from es.shell.sessions import end_account_sessions
 
 __all__ = [
     "AccountCommandError",
+    "PlanChange",
     "Suspension",
+    "account_plan",
     "account_show",
     "account_suspend",
     "account_terminate",
@@ -182,6 +191,53 @@ async def account_unsuspend(conn: AsyncConn, account: str, *, reason: str) -> UU
             new={"status": "active", "reason": text},
         )  # fmt: skip
     return account_id
+
+
+@dataclass(frozen=True, slots=True)
+class PlanChange:
+    account_id: UUID
+    old: str
+    new: str
+
+    @property
+    def changed(self) -> bool:
+        return self.old != self.new
+
+
+async def account_plan(
+    conn: AsyncConn, account: str, plan: str, *, reason: str, quotas: Quotas | None = None
+) -> PlanChange:
+    """§8.12 ``account plan`` (Q-111): the plan of ``config/quotas.toml`` set and audited in one transaction; the plan
+    the account already has writes nothing. The update is guarded on the plan read before it, so a concurrent change
+    makes it match no row: refused, nothing written."""
+    text = _reason(reason)
+    try:
+        (quotas or load_quotas()).plan(plan)
+    except QuotasError as exc:
+        raise AccountCommandError(exc.args[0]) from None  # it names the plans of quotas.toml
+    async with conn.transaction():
+        account_id = await find_account(conn, account)
+        ref = format_id(IdPrefix.ACCOUNT, account_id)
+        row = await (await conn.execute("SELECT plan FROM accounts WHERE account_id = %s", [account_id])).fetchone()
+        if row is None:
+            raise AccountCommandError(f"no account {ref}")
+        old = str(row[0])
+        if old == plan:
+            return PlanChange(account_id, old, plan)
+        updated = await (
+            await conn.execute(
+                "UPDATE accounts SET plan = %s WHERE account_id = %s AND plan = %s RETURNING plan",
+                [plan, account_id, old],
+            )
+        ).fetchone()
+        if updated is None:
+            raise AccountCommandError(f"{ref}: its plan changed from {old} while this ran; nothing was written")
+        # As account_create's row: no login or GitHub id (the row outlives the account, §8.11).
+        await write_audit(
+            conn, actor=ACTOR, action="account.plan", object_kind="account", object_id=ref, old={"plan": old},
+            new={"plan": plan, "reason": text},
+        )  # fmt: skip
+    return PlanChange(account_id, old, plan)
 
 
 async def account_terminate(

@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import urllib.parse
@@ -112,6 +113,25 @@ def test_a_bucket_directory_is_create_only(tmp_path: Path) -> None:
     assert store.get("userstate/hourly/000000000001.dump") == b"a" and store.list("userstate/") == [
         "userstate/hourly/000000000001.dump"
     ]
+
+
+@pytest.mark.parametrize(("umask", "mode"), [(0o022, 0o644), (0o002, 0o664), (0o077, 0o600)], ids=["022", "002", "077"])
+def test_a_stored_object_has_a_plain_file_s_mode_so_another_uid_with_the_grant_reads_it(
+    tmp_path: Path, umask: int, mode: int
+) -> None:
+    """M4c.10c (ADR-089): a bucket's objects are readable by every reader with the grant, so the directory store's are
+    created as a plain file is (``0o666 & ~umask``), and its root directory is the access control. ``mkstemp``'s 0600
+    kept the drill's copy from ``migrate``'s gate (uid 10001) on CI's Linux runner (nightly 52224716014)."""
+    old = os.umask(umask)
+    try:
+        store = userstate.DirectoryStore(tmp_path)
+        store.put("userstate/manifests/000000000001.json", b"{}")
+    finally:
+        os.umask(old)
+    st = (tmp_path / "userstate/manifests/000000000001.json").stat()
+    assert stat.S_IMODE(st.st_mode) == mode
+    assert bool(st.st_mode & stat.S_IROTH) is (umask != 0o077)  # another uid reads it unless the umask says no
+    assert not [p for p in tmp_path.rglob(".put-*")]  # the temporary name is gone
 
 
 class Harness:

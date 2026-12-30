@@ -413,3 +413,24 @@ def test_rb_10_names_the_proxy_reload_and_when_force_is_added() -> None:
         assert needle in step, needle
     verify = flat(sections("RB-10")["Verify"])
     assert "serial before and after the reload are the same" in verify
+
+
+# ---- M4c.10c (ADR-089; Q-111): the drill VM's disk is es-data's type, and its four timers stay off -----------------
+
+
+def test_rb_5_step_1_makes_both_drill_disks_pd_balanced_as_es_data_is() -> None:
+    """The drill's restore time compares with production's disk (`ops/infra/es_infra/compute.py`'s `es-data`)."""
+    step = _step("RB-5", 1)
+    creates = re.findall(r"`gcloud compute disks create es-drill-data [^`]*`", step)
+    assert len(creates) == 2 and all("--type pd-balanced" in c for c in creates), creates
+    assert "--source-snapshot <snapshot> --type pd-balanced" in step
+    compute = (REPO_ROOT / "ops/infra/es_infra/compute.py").read_text(encoding="utf-8")
+    assert 'DATA_DEVICE, name=DATA_DEVICE, project=s.project, zone=s.zone, type="pd-balanced"' in compute
+    assert "measured on a `pd-balanced` disk" in flat(sections("RB-5")["Record"])
+
+
+def test_rb_5_step_3_names_the_four_timers_the_marker_keeps_off() -> None:
+    step = _step("RB-5", 3)
+    for timer in ("es-userstate-dump.timer", "es-ops-check.timer", "es-snapshot-sweep.timer", "es-reboot-window.timer"):
+        assert f"`{timer}`" in step, timer
+    assert "Q-111" in step

@@ -22,7 +22,7 @@ from es.sources.ccnews.locator import load_locators
 from tests.db.jobs import connect
 from tests.db.search_rows import Doc, outlet, store
 from tests.support.database import Database
-from tests.support.known_item import FIXTURE, articles, client_from_env, default_cache
+from tests.support.known_item import FIXTURE, default_cache, materialized_articles
 from tests.support.pins import REPO_ROOT
 from tests.support.pipeline import run
 
@@ -35,7 +35,7 @@ REPORT = REPO_ROOT / "build" / "known_item" / "report.json"
 
 def test_headline_known_item_mrr_at_10_meets_the_threshold(conn: psycopg.Connection[Any], db: Database) -> None:
     entries = load_locators(FIXTURE)
-    found = articles(client_from_env(), entries, default_cache())
+    found = materialized_articles(entries, default_cache())  # its client closed on return (ADR-089)
     assert len(found) >= MIN_ARTICLES, f"{len(found)} of {len(entries)} locators still extract as articles"
     now = conn.execute("SELECT now()").fetchone()[0]  # type: ignore[index]
     # The documents sit inside the window, an hour apart in file order (the dates break rank ties only).

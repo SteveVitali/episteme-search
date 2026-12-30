@@ -19,7 +19,9 @@ the images built from this tree, the proxy on ``tls internal`` at a loopback por
 - the worker: production mode on a network with ``db`` and no way out, so it reaches no vendor (a drill starts no
   worker, so drill mode no longer stands in for that);
 - ``nft -c`` needs root and the VM's kernel: recorded here (the ``images`` job checks every ``.nft`` file);
-- ``install.sh --files-only`` into a scratch root is "the installed host files" that step 8 compares.
+- ``install.sh --files-only`` into a scratch root is "the installed host files" that step 8 compares; the root is
+  the test's uid's, not root's, so the proxy's directory is opened to be entered there (``tests.support.scratch_host``;
+  ADR-089).
 
 The sequence: a first release; a second (new ``app`` and ``db``) under load, with a 5 s request that completes and a
 15 s request that is cut at the restart, and requests held or failed only between step 3 and step 6; one release
@@ -66,6 +68,7 @@ from tests.images.test_prod_compose import TOKEN, _payloads
 from tests.support.loader import load_script
 from tests.support.oslogin import OsLogin
 from tests.support.pins import REPO_ROOT
+from tests.support.scratch_host import install_host_files
 
 pytestmark = pytest.mark.compose
 
@@ -417,8 +420,7 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
             path.chmod(0o755 if path.is_dir() else 0o444)
         run_dir.chmod(0o755)
     root = tmp_path_factory.mktemp("host")
-    subprocess.run(["/bin/bash", str(REPO_ROOT / "ops/vm/install.sh"), "--root", str(root), "--files-only",
-                    str(REPO_ROOT)], check=True, capture_output=True)  # fmt: skip
+    install_host_files(root)  # and, off the VM, the proxy's directory entered as root's is on es-vm (ADR-089)
     world = World(run_dir, root, _free_port())
     world.bucket.mkdir()
     world.bucket.chmod(0o777)  # the app's uid writes it

@@ -10,7 +10,13 @@ least 100 words with a headline of at least four words, guard passed, headline n
   ranged read and writes the fixture. It needs the network and ``ES_CCNEWS_CONTACT_URL`` (configuration, never in the
   repository, Part 04 §4.3); it is how the committed file was made, and re-running it reproduces it.
 - ``articles`` materializes the records into the 97-day copy cache (outside the repository) and extracts them;
-  ``tests/network/nightly/test_known_item.py`` indexes them and queries each headline.
+  ``tests/network/nightly/test_known_item.py`` indexes them and queries each headline. It reads them through
+  ``materialized_articles``, which closes the client it builds.
+
+A ``CcNewsClient`` holds a pooled TLS connection to the archive until it is closed. Every caller of
+``client_from_env`` closes the client it builds (``with``, or ``materialized_articles``): one left to the garbage
+collector raised ``ResourceWarning: unclosed <ssl.SSLSocket>`` at ``test_known_item.py:38``, which the suite's
+``filterwarnings = ["error"]`` fails (nightly 50728372916 and 52224716014; M4c.10c, ADR-089).
 """
 
 from __future__ import annotations
@@ -37,7 +43,7 @@ from es.sources.ccnews.observe import observe
 from es.sources.ccnews.reader import CaptureRecord, parse_member, read_range
 from es.sources.ccnews.records import Extracted, from_capture
 
-__all__ = ["FIXTURE", "SAMPLE_PATH", "Article", "articles", "client_from_env", "select"]
+__all__ = ["FIXTURE", "SAMPLE_PATH", "Article", "articles", "client_from_env", "materialized_articles", "select"]
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "locators" / "known_item_headlines.json"
 SAMPLE_PATH = "crawl-data/CC-NEWS/2026/11/CC-NEWS-20261130063645-00126.warc.gz"
@@ -122,6 +128,13 @@ def articles(client: CcNewsClient, entries: Iterable[LocatorEntry], cache: CopyC
     return [a for a in found if a is not None]
 
 
+def materialized_articles(entries: Iterable[LocatorEntry], cache: CopyCache, **options: Any) -> list[Article]:
+    """``articles`` on a client from ``client_from_env`` (``options`` are its), closed on return or on any error, so its
+    pooled connection is closed here and never left to the garbage collector."""
+    with client_from_env(**options) as client:
+        return articles(client, entries, cache)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m tests.support.known_item", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -130,7 +143,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     pick.add_argument("--limit", type=int, default=300)
     pick.add_argument("--out", type=Path, default=FIXTURE)
     args = parser.parse_args(argv)
-    chosen = select(client_from_env(), megabytes=args.megabytes, limit=args.limit)
+    with client_from_env() as client:
+        chosen = select(client, megabytes=args.megabytes, limit=args.limit)
     items = [
         {
             "path": a.entry.path,

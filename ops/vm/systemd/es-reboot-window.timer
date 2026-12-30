@@ -2,6 +2,8 @@
 # was stopped waits for the next Sunday.
 [Unit]
 Description=The Sunday reboot window for security upgrades
+# Never on the drill VM (Part 09 §9.10, Q-111): a reboot would cut a drill.
+ConditionPathExists=!/etc/es/drill
 
 [Timer]
 OnCalendar=Sun *-*-* 09:00:00 UTC
