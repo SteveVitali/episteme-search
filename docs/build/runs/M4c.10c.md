@@ -186,3 +186,39 @@ own commit is green before the units change; the unit tests then pin the gate it
 - The serial leg (`PYTEST_ALONE`, `tests/pipeline/test_poller.py`): 22 passed.
 - `make contract`, `make canary`, eval-replay: not run. The diff changes no response, route, search or eval path; CI
   runs what it runs.
+- PR #88 checks on 7b1b082 (read 2026-12-30T08:53:43Z, `ci-boundary.sh --pr 88`): `ci: fail #88@7b1b082 (test 52714706785;
+  images 52714706792)`. Each job has one failure and it is the same test,
+  `tests/db/test_ops_check.py::test_renewal_dates` (`AssertionError: {'dmca': datetime.date(2024, 2, 29), 'domain':
+  datetime.date(2027, 1, 14)}`). `test`: 1 failed, 6418 passed, 3 skipped. `images`: the migrate and schema step
+  passed 40, and the db step had 1 failed, 1743 passed, 1 skipped.
+- **The red is inherited, not caused here.** The diff touches neither `tests/db/test_ops_check.py`, nor
+  `es/ops/ops_check.py`, nor `es/config/ops.py`. The same test fails at the base 182ed35 run locally on 2026-12-30.
+  The base PR's head read green (`ci: pass #87@d80d694`), but that read was made on 2026-12-29, the day before the
+  failure begins.
+- **Why the failure depends on the date.** `OpsConfig.dmca_expires` (`es/config/ops.py`) ends a 29 February
+  registration on 28 February, three years on. The test sets `dmca_at = today.replace(year=today.year - 3)` and
+  expects `dmca_at + 61 days` to leave 61 days. When that date range includes 29 Feb 2024, the registration is
+  2024-02-29 and its expiry is 2027-02-28, which is 60 days from today, so the case alerts. Recomputed by the
+  product's rule, every day from 2026-12-30 to 2027-02-28 reads red: on every branch and on `main`.
+- Not fixed here: the rule is "a red it inherited is reported as blocked, never silently fixed or relaxed here". The
+  contract also limits changes to its deliverables. Recorded in OPEN FINDINGS 2026-12-30 for the operator to decide.
+
+## Evidence report
+
+PR #88 (https://github.com/SteveVitali/episteme-search/pull/88), `ci: fail #88@7b1b082`, red inherited from the base
+on today's date (above).
+
+| AC | Required layer | Achieved | Status | Evidence |
+|---|---|---|---|---|
+| AC-1 | engineered | engineered | met (CI in D-M4c.10c-1) | reproduction; `test_userstate.py`; local Compose 10 passed |
+| AC-2 | engineered | engineered | met (CI in D-M4c.10c-1) | reproduction; `test_scratch_host.py`; deploy module 10/10 in 277.93 s |
+| AC-3 | engineered | engineered | met (CI in D-M4c.10c-1) | loopback tests; the callers' check; mutations 3a–3c |
+| AC-4 | engineered | engineered | met | DB tests as `es_api`; mutations 4, 5 |
+| AC-5 | engineered | engineered | met | unit pins; mutations 6–8; 2268041 |
+| AC-6 | engineered, CI | engineered | **not met at CI**: `test` and `images` red only on the inherited `test_renewal_dates`; every other test green | `ci:` line above |
+| AC-7 | live-executed | engineered | met-engineered(D-M4c.10c-1, D-M4c.10c-2) | rows opened; four notes |
+| universal | agentic | — | met but for AC-6's CI clause | gap table |
+
+- **Blocked:** 2026-12-30T08:59:26Z
+- **ci:** fail #88@7b1b082 (test 52714706785; images 52714706792)
+- **blockedOn:** CI fail on #88 (test)
