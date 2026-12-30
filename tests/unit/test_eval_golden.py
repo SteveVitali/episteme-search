@@ -447,7 +447,8 @@ def test_a_gs_k_item_labelled_by_the_operator_or_a_model_is_refused(labeler: str
     problems = validate_golden_file(gs_k)
     assert any("exactly construction:anchor-syndication-group" in p.message for p in problems), problems
     message = next(p.message for p in problems if "exactly construction" in p.message)
-    for kind in ("judge:", "reference:", "consensus:", "operator", "construction:<rule>"):  # the five kinds
+    # the six kinds: Q-113 adds model-settlement:claude-opus-5.5-xhigh@<prompt> (settlement only, never operator)
+    for kind in ("judge:", "reference:", "consensus:", "operator", "model-settlement:", "construction:<rule>"):
         assert kind in message
 
 
@@ -516,3 +517,42 @@ def test_a_400_item_gs_k_shaped_file_validates_under_the_construction_kind() -> 
     for item in as_operator.items:
         item["labeler"], item["settlement"] = "operator", "settled by the operator"
     assert len([p for p in validate_golden_file(as_operator) if "exactly construction" in p.message]) == 400
+
+
+# ---- Q-113 (v1.11; ADR-090): the model-settlement labeler kind (M4c.10d; REQ-D3-04 as amended, REQ-F3-08) -----------
+
+
+def test_a_model_settlement_parses_with_the_reference_model_only_and_is_a_model_label() -> None:
+    from es_eval.labels import MODEL_SETTLER
+
+    assert MODEL_SETTLER == "model-settlement:claude-opus-5.5-xhigh@settle-model-1"
+    assert parse_labeler(MODEL_SETTLER) == ("model-settlement", {"model": "claude-opus-5.5-xhigh",
+                                                                  "prompt": "settle-model-1"})  # fmt: skip
+    for other in ("model-settlement:gpt-6.2-sol@settle-model-1", "model-settlement:claude-opus-5.5-high@p",
+                  "model-settlement:claude-opus-5.5-xhigh", "model-settlement:operator@p"):  # fmt: skip
+        assert parse_labeler(other) is None, other
+    assert golden.is_model_label(MODEL_SETTLER) is True
+    line = report_banner([MODEL_SETTLER, MODEL_SETTLER, "operator"])
+    assert line == f"{BANNER}. Labelers and versions: {MODEL_SETTLER} (2)"
+
+
+def test_a_model_settlement_maps_to_a_models_provenance_never_the_operators() -> None:
+    source = _load("valid_gs_t")
+    item = next(i for i in source.items if i["labeler"] == "operator")
+    settled = {k: v for k, v in item.items() if k != "settlement"} | {
+        "labeler": "model-settlement:claude-opus-5.5-xhigh@settle-model-1"
+    }
+    assert validate_golden_file(GoldenFile(source.header, [settled if i is item else i for i in source.items])) == []
+    example = golden_example.to_golden_example(settled, source)
+    assert example["provenance"] | {"timestamp": None} == {
+        "annotator_id": None, "model_id": "claude-opus-5.5-xhigh", "model_version": "settle-model-1",
+        "labeling_method": "llm_only", "calibration_batch_id": None, "timestamp": None,
+    }  # fmt: skip
+    assert example["adjudication"] == {
+        "status": "double_disagree_adjudicated", "adjudicator_id": settled["labeler"],
+        "rationale_text": golden_example.MODEL_RATIONALE,
+    }  # fmt: skip
+    assert golden_example.golden_example_problems(example) == []
+    assert "operator" not in json.dumps([example["provenance"], example["adjudication"]])
+    back, _header = golden_example.from_golden_example(example)
+    assert back == settled

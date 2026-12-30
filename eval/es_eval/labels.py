@@ -8,8 +8,13 @@ was given as a forbidden string, so the audit refuses a payload that holds one.
 
 ``competence`` is each labeler's catch count on the perturbations; below 36 of 40 the run stops. ``consensus`` takes
 the sentences on which both gave the same label and the same citation verdicts. Every other one is a
-:class:`Disagreement`, which the operator settles with ``settle``, one key an item. A sentence left unsettled counts as
-unsupported in gates and leaves the judge's calibration.
+:class:`Disagreement`, which the operator settles with ``settle``, one key an item. Until the operator does, three
+blind reads by Claude Opus 5.5 at ``xhigh`` may settle it (Q-113; ``es_eval.settlemodel``): a
+:class:`ModelSettlement`, recorded as :data:`MODEL_SETTLER`, never as ``operator``. The label at least two of the three
+reads give is the settlement, its citation verdicts taken as the operator's key takes them (:func:`settled_as`); with no
+two alike the sentence stays unsettled. An operator row of the same sentence replaces a model row in :func:`consensus`,
+and the model row is kept. A sentence left unsettled counts as unsupported in gates and leaves the judge's calibration.
+Every report resting on a model settlement prints :func:`disclosure` after the banner (REQ-F3-08 as amended).
 
 Answers, packets and the settlement file hold or sit beside article text, so they live outside git (``outside_git``).
 """
@@ -43,6 +48,7 @@ from es_eval.audit import (
 )
 from es_eval.calibration import cohen_kappa
 from es_eval.fingerprint import CalibrationBook, CalibrationRecord, JudgeKey, Prompt
+from es_eval.golden import REFERENCE_MODEL
 from es_eval.judges import ROLES, JudgeSession
 from es_eval.reference import _outside_git as outside_git
 
@@ -52,31 +58,41 @@ __all__ = [
     "JUDGE",
     "LABELERS",
     "LABELS",
+    "MODEL_SETTLER",
     "PROMPTS",
+    "READS",
     "SETTLE_KEYS",
+    "SETTLE_MODEL_PROMPT",
     "Answer",
     "Competence",
     "Disagreement",
     "IncompetentLabelerError",
     "Label",
+    "ModelRead",
+    "ModelSettlement",
     "Reference",
     "Sentence",
     "Settlement",
     "add_commands",
     "agreement",
+    "append_model_settlement",
     "competence",
     "consensus",
+    "disclosure",
     "label_all",
+    "model_settled",
     "outside_git",
     "payload",
     "prompt_of",
     "read_labels",
+    "read_model_settlements",
     "read_packets",
     "read_settlements",
     "record_competence",
     "require_separate",
     "settle",
     "settle_command",
+    "settled_as",
     "write_labels",
     "write_packets",
 ]
@@ -87,6 +103,9 @@ JUDGE: Final = "faithfulness"
 LABELERS: Final = ("label-sol", "label-astra")  # Q-104
 PROMPTS: Final[Mapping[str, str]] = {"label-sol": "label-sol-1", "label-astra": "label-astra-1", JUDGE: "faith-1"}
 CAUGHT_SHARE: Final = 0.9  # §10.10 "Competence": 36 of the 40 perturbations
+SETTLE_MODEL_PROMPT: Final = "settle-model-1"
+MODEL_SETTLER: Final = f"model-settlement:{REFERENCE_MODEL}@{SETTLE_MODEL_PROMPT}"  # §10.7 as amended (Q-113)
+READS: Final = 3  # §10.10 as amended: three blind reads, the label at least two give
 
 type Unit = tuple[str, int]  # (item id, sentence number from 1)
 
@@ -315,11 +334,39 @@ class Settlement:
 
 
 @dataclass(frozen=True)
+class ModelRead:
+    """One blind read of a disagreement (Q-113): the sentence label, the model string the session answered with, the
+    effort, when, the session's id and the SHA-256 of the exact prompt it was given."""
+
+    label: str
+    model: str
+    effort: str
+    at: str
+    session_id: str
+    prompt_sha256: str
+
+
+@dataclass(frozen=True)
+class ModelSettlement:
+    """Three blind reads of one disagreement and what they settle: the label at least two give, or None."""
+
+    item_id: str
+    unit: int
+    sentence_sha256: str
+    labeler: str  # MODEL_SETTLER: model-settlement:claude-opus-5.5-xhigh@<prompt>
+    prompt_version: str
+    reads: tuple[ModelRead, ...]
+    settled: Label | None  # None: no two reads alike, so left unsettled
+    at: str
+
+
+@dataclass(frozen=True)
 class Reference:
-    """The reference label of a unit. ``settled`` is False only for a sentence the operator left open."""
+    """The reference label of a unit. ``settled`` is False only for a sentence the operator left open, or whose three
+    model reads gave three labels."""
 
     label: Label
-    labeler: str  # §10.7's vocabulary: ``consensus:<a>+<b>`` or ``operator``
+    labeler: str  # §10.7's vocabulary: ``consensus:<a>+<b>``, ``operator`` or ``model-settlement:<model>@<prompt>``
     settled: bool = True
 
 
@@ -328,14 +375,20 @@ def _same(a: Label | None, b: Label | None) -> bool:
 
 
 def consensus(
-    answers: Sequence[Answer], by_role: Mapping[str, Mapping[Unit, Label]], settlements: Iterable[Settlement] = (),
-    *, only: Iterable[Unit] | None = None,
+    answers: Sequence[Answer], by_role: Mapping[str, Mapping[Unit, Label]],
+    settlements: Iterable[Settlement | ModelSettlement] = (), *, only: Iterable[Unit] | None = None,
 ) -> tuple[dict[Unit, Reference], list[Unit]]:  # fmt: skip
     """The reference label of every sentence (or of ``only`` those), and the disagreements nobody has looked at yet.
-    Either labeler naming a person is enough for ``names_person``: it decides which sentences the operator counts."""
+    Either labeler naming a person is enough for ``names_person``: it decides which sentences the operator counts. An
+    operator's row of a sentence beats a model settlement of it, its ``x`` included, and a model settlement beats
+    nothing (§10.10 as amended, Q-113)."""
     first, second = (by_role[role] for role in LABELERS)
     by = f"consensus:{'+'.join(f'{ROLES[role].model}@{PROMPTS[role]}' for role in LABELERS)}"
-    looked = {(s.item_id, s.unit, s.sentence_sha256): s for s in settlements}
+    rows = list(settlements)
+    looked: dict[tuple[str, int, str], Settlement | ModelSettlement] = {
+        (s.item_id, s.unit, s.sentence_sha256): s for s in rows if isinstance(s, ModelSettlement)
+    }
+    looked |= {(s.item_id, s.unit, s.sentence_sha256): s for s in rows if isinstance(s, Settlement)}
     wanted = None if only is None else set(only)
     found: dict[Unit, Reference] = {}
     left: list[Unit] = []
@@ -350,20 +403,51 @@ def consensus(
                 found[unit] = Reference(Label(a.label, a.citations, person), by)
             elif (row := looked.get((*unit, _digest(sentence)))) is None:
                 left.append(unit)
-            elif (settled := row.settled) is not None:
-                found[unit] = Reference(Label(settled.label, settled.citations, person), "operator")
             else:
-                found[unit] = Reference(
-                    Label("unsupported", (False,) * len(sentence.citations), person), "operator", settled=False
-                )
+                settler = row.labeler if isinstance(row, ModelSettlement) else "operator"
+                if (settled := row.settled) is not None:
+                    found[unit] = Reference(Label(settled.label, settled.citations, person), settler)
+                else:
+                    found[unit] = Reference(
+                        Label("unsupported", (False,) * len(sentence.citations), person), settler, settled=False
+                    )
     return found, left
+
+
+def disclosure(references: Iterable[Reference]) -> str | None:
+    """What a report resting on a model settlement prints after the banner (§10.10 as amended, REQ-F3-08): the labeler
+    value, the units the operator settled and the units the model did, and that Claude also wrote the answers. None
+    when no reference comes from a model settlement."""
+    rows = list(references)
+    model = [r for r in rows if r.labeler.startswith("model-settlement:")]
+    if not model:
+        return None
+    operator = sum(r.labeler == "operator" and r.settled for r in rows)  # an operator's ``x`` settles nothing
+    settled = sum(r.settled for r in model)
+    named = ", ".join(sorted({r.labeler for r in model}))
+    line = f"Settlements: {operator} by the operator, {settled} by the model ({named})"
+    if len(model) > settled:
+        line += f"; {len(model) - settled} left unsettled, no two of the model's {READS} reads alike"
+    return (f"{line}. Claude Opus 5.5 settled {settled} of the labelers' disagreements; Claude also wrote the answers "
+            "being judged.")  # fmt: skip
+
+
+def model_settled(packet: Disagreement, read: Sequence[str]) -> Label | None:
+    """The settlement of three reads' sentence labels: the label at least two give, with the citation verdicts
+    :func:`settled_as` gives it, or None when no two are alike."""
+    if len(read) != READS:
+        raise ValueError(f"a model settlement takes {READS} reads, not {len(read)}")
+    name, n = Counter(read).most_common(1)[0]
+    return settled_as(name, packet) if n >= 2 else None
 
 
 def write_packets(
     directory: Path, answers: Sequence[Answer], by_role: Mapping[str, Mapping[Unit, Label]], units: Sequence[Unit],
-    views: Mapping[UUID, DocumentView],
+    views: Mapping[UUID, DocumentView], *, add: bool = False,
 ) -> Path:  # fmt: skip
-    """The disagreements ``units`` for ``settle``, outside git."""
+    """The disagreements ``units`` for ``settle``, outside git. With ``add``, the packets already in the file are kept
+    and only a sentence not yet in it is added, so a packet once written stays reachable by ``settle`` and by
+    ``settle-model import``."""
     outside_git(directory).mkdir(parents=True, exist_ok=True)
     items = {answer.item_id: answer for answer in answers}
     rows = []
@@ -374,6 +458,10 @@ def write_packets(
         labels = {role: by_role[role].get((item_id, n)) for role in LABELERS}
         rows.append(asdict(Disagreement(item_id, n, sentence.text, passages, labels, _digest(sentence))))
     path = directory / "disagreements.jsonl"
+    if add:
+        kept = _rows(path)
+        have = {(r["item_id"], r["unit"], r["sentence_sha256"]) for r in kept}
+        rows = kept + [r for r in rows if (r["item_id"], r["unit"], r["sentence_sha256"]) not in have]
     path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
     return path
 
@@ -419,6 +507,21 @@ def read_settlements(path: Path) -> list[Settlement]:
                    {role: _label(x) for role, x in r["labels"].items()}, _label(r["settled"]), r["seconds"], r["at"])
         for r in _rows(path)
     ]  # fmt: skip
+
+
+def read_model_settlements(path: Path) -> list[ModelSettlement]:
+    """``model-settlements.jsonl``: one row a settled (or still unsettled) disagreement, appended, never rewritten."""
+    return [
+        ModelSettlement(r["item_id"], r["unit"], r["sentence_sha256"], r["labeler"], r["prompt_version"],
+                        tuple(ModelRead(**x) for x in r["reads"]), _label(r["settled"]), r["at"])
+        for r in _rows(path)
+    ]  # fmt: skip
+
+
+def append_model_settlement(path: Path, row: ModelSettlement) -> None:
+    outside_git(path.parent)
+    with path.open("a", encoding="utf-8") as out:
+        out.write(json.dumps(asdict(row)) + "\n")
 
 
 SETTLE_KEYS: Final[Mapping[str, str]] = {
@@ -470,7 +573,13 @@ def _chosen(key: str, packet: Disagreement) -> Label | None:
         return None
     if key in "12":
         return packet.labels[LABELERS[int(key) - 1]]
-    name = SETTLE_KEYS[key]
+    return settled_as(SETTLE_KEYS[key], packet)
+
+
+def settled_as(name: str, packet: Disagreement) -> Label:
+    """The label ``name`` with the citation verdicts on which both labelers agree and, where they differ, a citation
+    taken as supporting unless ``name`` is unsupported or contradicted: the operator's key and the model's majority
+    alike (§10.10)."""
     given = [x.citations for x in packet.labels.values() if x is not None]
     verdicts = [{c[i] for c in given} for i in range(len(packet.passages))]
     return Label(name, tuple(v.pop() if len(v) == 1 else name not in BAD for v in verdicts))

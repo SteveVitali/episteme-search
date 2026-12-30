@@ -357,8 +357,8 @@ direction and raises `ops.alert`. A restore re-applies every suppression before 
 
 ## 2.9 Notices, publisher requests, AI-output reports, audit, transparency
 
-**Intake is email** (Q-81, Q-86). `/legal` publishes the designated agent, the addresses and what a demand must contain
-(Part 08 §8.10). There is no web form and no machine check of domain control. The operator reads each demand against the
+**Intake is email** (Q-81, Q-86). `/legal` publishes the designated agent (while none is registered, that none is;
+Q-112), the address for each kind and what a demand must contain (Part 08 §8.10). There is no web form and no machine check of domain control. The operator reads each demand against the
 checklist of its kind, below, and enters it with `es-admin legal add`, as one `legal_requests` row. The checklists and
 the reply template below are a written page of the runbook (Part 09 §9.13, RB-12); `statements` and `verification`
 record the answers. Nothing in the service sends mail (Q-91, Q-92).
@@ -395,6 +395,13 @@ To complete it, reply to this message with the missing elements. We take no acti
 <the designated agent's name>, designated agent for <the legal entity>
 ```
 
+While no designated agent is registered (Q-112), the reply's last line is this one instead, and RB-12 and the
+command carry it; the line above returns with the registration:
+
+```text
+<the operator's name>, operator of Episteme search
+```
+
 **States** (`closed_at` is set exactly in `closed`; transitions O1):
 
 | From | To | When |
@@ -409,6 +416,12 @@ To complete it, reply to this message with the missing elements. We take no acti
 Targets (policy): enter a demand, and send its reply if it gets one, within 2 business days; apply a valid notice within
 1 business day; effective on every path within 60 s of the operator's command. A suppression covers only what the
 demand lists.
+
+**No agent is registered until Episteme's legal entity exists** (Q-112). The operator launches without the designation,
+with the risk stated and taken. Until then `/legal` says that no designated agent is registered yet and gives the
+address for notices, and no page names an agent or a registration date or implies a registration or a safe harbor.
+The notice procedure of this section is unchanged. `[renewals] dmca_registered` stays empty, which means that no
+designation exists, and its alert is quiet (Part 09 §9.11). The next paragraph applies from the registration.
 
 **The designated agent** is Episteme's, under Episteme's legal entity (Q-39), with the alternate names
 `episteme-search`, `search.episteme.live` and `episteme.live`. The Copyright Office charges $6 per designation and it
@@ -476,8 +489,8 @@ the setting at each release.
 | Recipient | Use | Terms, as read (18_F3) | Conditions |
 |---|---|---|---|
 | OpenAI API: `gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6.2-astra`, `gpt-6-luna` | judge, Answer labels, draft review, bulk relevance | no training unless opted in; abuse logs up to 30 days | `store: false`; Batch files deleted after download |
-| Anthropic, operator sessions (Claude Opus 5.5) | reference relevance labels | with the model-improvement setting off: no training, 30 days | setting off before labeling, date recorded (H5); transcripts deleted; no API key in the environment |
-| Anthropic API, separate evaluation key | the product's own Claude calls in evaluation runs | as in the table above | LLM-eligible documents only |
+| Anthropic, operator sessions (Claude Opus 5.5) | reference relevance labels; settling answer-label disagreements until the operator does (Q-113) | with the model-improvement setting off: no training, 30 days | setting off before labeling, date recorded (H5); transcripts deleted; no API key in the environment |
+| Anthropic API, an evaluation key (Q-112: its separation from the product's key is waived by the operator; until a product key exists, production and evaluation share one key) | the product's own Claude calls in evaluation runs | as in the table above | LLM-eligible documents only |
 
 - **Input rule.** These recipients get authored items, Claude outputs, `llm_eligible_documents` text at the watermark,
   and for relevance only, the headline and declared description of teaser-only documents with `ai_input = allow`. They
@@ -564,19 +577,20 @@ is defined in Part 03 §3.5.
 ## 2.14 Terms, acceptable use, privacy, credits
 
 Three texts are published before the public tier opens, as versioned files (Part 08 §8.10). The operator approves the
-rendered texts (H14). Each clause below is one the engineering relies on. A material change is announced at least 30
+rendered texts (H14). Until Episteme's legal entity exists (Q-112), the texts name the operator, a person, where they
+would name the entity, and no text claims a company. Each clause below is one the engineering relies on. A material change is announced at least 30
 days ahead, on the dashboard and in the changelog. Window lengths render `window_days`.
 
 | Terms of service |
 |---|
 | A free service, as is, with no service level; quotas and limits may change |
 | Key secrecy; one account per person; no sharing or resale of keys; at least 18 years old; acceptance recorded at sign-up |
-| The DMCA procedure and designated agent; a policy that terminates accounts of repeat infringers |
+| The DMCA procedure, and the designated agent once one is registered (until then, that none is; Q-112); a policy that terminates accounts of repeat infringers |
 | AI output is labeled as AI; the accuracy notice of §2.13 |
 | Outputs: keep the source link; do not present summaries or Answers as the publisher's text |
 | Monitor receivers drop a delivered match whose document later answers 404; no recall event is sent (S-32) |
-| Accounts may move to Episteme's identity system under the same entity, with notice (Part 08 §8.13) |
-| Suspension and termination; disclaimers; a liability cap; governing law; 30-day change notice |
+| Accounts may move to Episteme's identity system, with notice (Part 08 §8.13); "under the same entity" only once the entity exists (Q-112) |
+| Suspension and termination; disclaimers; a liability cap; governing law, once the entity exists (Q-112: no clause before); 30-day change notice |
 
 | Acceptable use |
 |---|
@@ -652,7 +666,7 @@ a courtesy (05_B2 F1), and explain how a publisher blocks CCBot. This service ha
 | REQ-B2-20 | MUST | M1 | Within 24 h of a `remove` suppression taking effect, the document's body, vectors, description, summary and its row are deleted, and an idempotency record that cites it is refused on replay and lapses (§2.8). Only the hashed scope key, effect, basis and, except for `privacy_request` and `legal_order`, the WARC location remain, and they block re-ingest. | A purge drill: content is absent after the job, the remaining fields match the basis, and re-ingesting the same WARC record is refused. | 05_B2 D7; 17_F2; Q-69; §2.8 |
 | REQ-B2-21 | MUST | M4b | Notices arrive by email and are entered with `es-admin legal add` against the written checklist of §2.9: the command records the request and the six elements of §512(c)(3)(A), holds an incomplete notice in `needs_info`, and requires an operator decision. For a notice that lacks an element but carries (ii) to (iv), `legal add` prints that the one reply of §2.9 is due and its date, and `legal replied <id>` records in `statements` when it was sent, once. A decided suppression applies on every path within 60 s of the command. | A command test with and without each element: the due reply is printed when only (i), (v) or (vi) is missing and not when (ii), (iii) or (iv) is; `legal replied` is refused a second time and on a request that is not due one. A documentation test that RB-12 holds §2.9's template byte for byte. A timing test. | 05_B2 D7, D8; Q-81, Q-86, Q-92; §2.9 |
 | REQ-B2-22 | MUST | M4b | A publisher can request `remove`, `ai_off` or `blurb_off` by URL, path prefix or host, and `crawl_blocked`, by email without DMCA formalities. For every scope an email from the outlet's own domain that passes DMARC suffices, recorded in `verification`; nothing else is asked for and no mail is sent. `legal add` holds a request without a DMARC pass in `needs_info`; a suppression command or `outlet flag --request` that cites it, or that names a scope outside the domain `verification` records, is refused. | A command test per scope with only the DMARC result recorded; a request whose DMARC result fails stays in `needs_info`; a suppression or flag outside the recorded domain is refused. | 05_B2 D7; Q-81, Q-86, Q-91; §2.9 |
-| REQ-B2-23 | MUST | M4c | The DMCA designated agent is registered with the Copyright Office before public launch, and its registration date is recorded. An alert fires 60 days before the three-year expiry. | A launch checklist item (H13), and an alert test with a clock fixture. | 05_B2 D8; 15_E1 D2; Q-39; §2.9 |
+| REQ-B2-23 | MUST | M4c | The DMCA designated agent is registered with the Copyright Office before public launch, and its registration date is recorded. An alert fires 60 days before the three-year expiry. Waived by the operator until Episteme's legal entity exists (Q-112): the service launches with no agent registered, `/legal` says so and gives the address for notices, and with no date configured the alert is quiet; the registration and its date are owed once the entity exists. | A launch checklist item (H13), shown waived, never done, while the entity does not exist; an alert test with a clock fixture (a set date alerts 60 days before its end; no date, no alert). | 05_B2 D8; 15_E1 D2; Q-39; Q-112; §2.9 |
 | REQ-B2-24 | MUST | M4b | The terms of service of §2.14 are published, and sign-up records the version and acceptance time. They include the repeat-infringer, outputs, eligibility and AI-notice clauses; the acceptable-use list is published with them. | A sign-up test asserts the acceptance row; a content checklist on the published pages. | 05_B2 D12; §2.14 |
 | REQ-B2-25 | MUST | M4b | The privacy policy of §2.14 is published, naming every processor (GCP, Anthropic, Voyage, GitHub, the mail provider) and the query-text flows to Voyage and Anthropic, with §2.12's retention periods. It discloses the 24-hour idempotency store, snapshots up to 14 days and the block list up to 30 days, names only the `__Host-` cookies, and states the evaluation-only vendors separately. | A content checklist; a link from sign-in and from the docs. | 05_B2 D12; 16_F1 D12; 18_F3; Q-65; Q-72; §2.14 |
 | REQ-B2-26 | MUST | M1 | No Voyage request of any kind is sent before the account's training opt-out is on with a payment method on file and the date is recorded in `policy_config.voyage_training_opt_out_at`. The deploy checklist re-confirms it each release. | Each real Voyage client refuses to send while the key is unset; a launch and release checklist item. Sample runs cite the recorded date. | 05_B2 D9; Q-41; 08_C3 D10; 15_E1 D2; §2.10 |
@@ -692,5 +706,5 @@ a courtesy (05_B2 F1), and explain how a publisher blocks CCBot. This service ha
 | Metered-page false positives (2.2% of documents measured, cause unproven). An exception list would be a new `rights_vid` (08_C3 open question 4) | not before launch |
 | Verbatim drops of Ask units against the 2% threshold; the operator is asked only if tuning fails (Q-53) | M3, GATE-G2 |
 | Whether wire and paywalled pages weaken Answer; 14_D3 D8 sets the report and its 20% trigger | M3 |
-| Entity details, agent registration, contact addresses, governing law; approval of the rendered texts | H13 and H14, before GATE-G3 |
+| The operator's name, the one contact address and its mail provider (Q-112); approval of the rendered texts | H13 and H14, before GATE-G3; the entity, the agent's registration and governing law once the entity exists (Q-112) |
 | Overlap of declared descriptions with article openings is unmeasured; the report runs only if a switch-on ruling is sought | not scheduled |

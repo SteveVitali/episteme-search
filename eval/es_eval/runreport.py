@@ -5,13 +5,17 @@ Each report gives the run's pins, its items' outcomes, §6.13's counts again fro
 (``es_eval.runmeasures``), the name check's figures, the three agreements and, when every flag the judge raised has a
 reference, the confirmed-flag estimator with its gates and the table the operator reads. A figure that rests on a label
 nobody has settled (HUMAN-H7's 4 sentences, or a flag the two labelers disagree on, which the operator settles) is null
-and named under ``not_measured`` with the reason: it is withheld, never guessed."""
+and named under ``not_measured`` with the reason: it is withheld, never guessed. Those flags are written as packets
+(``write_open_flags``, outside git, in the run's ``h7`` directory), so ``es-eval settle-model run`` and ``es-eval
+settle`` can take them; a reference that rests on a model settlement is counted under ``labelers`` and disclosed after
+the banner (:func:`labelled_by`; Q-113)."""
 
 from __future__ import annotations
 
 import argparse
 import asyncio
-from collections.abc import Callable, Mapping, Sequence
+from collections import Counter
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final
@@ -22,10 +26,13 @@ from es_eval import answerreport, commands, flags, golden, labels, passone, pass
 from es_eval.judges import ROLES
 from es_eval.labels import LABELERS, Answer, Label, Reference, Unit
 
-__all__ = ["RUN_STEPS", "add_commands", "estimator_or_reason", "served_units"]
+__all__ = ["RUN_STEPS", "add_commands", "estimator_or_reason", "labelled_by", "served_units", "write_open_flags"]
 
 REPORTS: Final = passone.REPORTS
-SETTLE: Final = "the operator settles {n} flag(s) the two labelers disagree on (packets outside git); never guessed"
+SETTLE: Final = (
+    "the operator settles {n} flag(s) the two labelers disagree on, or the model's three blind reads do "
+    "until then (es-eval settle-model; packets outside git, in the run's h7 directory); never guessed"
+)
 
 
 def served_units(answers: Sequence[Answer]) -> list[Unit]:
@@ -47,6 +54,27 @@ def estimator_or_reason(
     if missing:
         return None, f"{len(missing)} flag(s) not labelled by both labelers yet"
     return flags.estimate(judge, reference, served=served, calibration=calibration), None
+
+
+def labelled_by(given: Mapping[str, int], references: Iterable[Reference]) -> tuple[dict[str, int], str | None]:
+    """The labelers with how many labels each gave, the model settler's included, and the banner with the disclosure
+    after it when a reference rests on a model settlement (REQ-F3-08 as amended)."""
+    rows = list(references)
+    named = dict(given) | Counter(r.labeler for r in rows if r.labeler.startswith("model-settlement:") and r.settled)
+    banner = golden.report_banner([x for x, n in named.items() for _ in range(n)])
+    return named, None if banner is None else passtwo.banner_with(banner, rows)
+
+
+def write_open_flags(
+    directory: Path, answers: Sequence[Answer], by_role: Mapping[str, Mapping[Unit, Label]], left: Sequence[Unit],
+    views: Mapping[UUID, Any],
+) -> Path | None:  # fmt: skip
+    """The flags the two labelers disagree on that nobody has settled, as packets for ``settle-model run`` and
+    ``settle`` (outside git), added to the packets already there; nothing is written when no flag is new."""
+    have = {(p.item_id, p.unit, p.sentence_sha256) for p in labels.read_packets(directory / "disagreements.jsonl")}
+    items = {a.item_id: a for a in answers}
+    new = [u for u in left if (*u, labels._digest(items[u[0]].sentences[u[1] - 1])) not in have]
+    return labels.write_packets(directory, answers, by_role, new, views, add=True) if new else None
 
 
 def _ledger(run_id: str, sessions: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -75,14 +103,18 @@ def _run(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- 
     cal_reference, _ = labels.consensus(cal_answers, cal_by_role, passtwo._settlements(pass_one))
     calibration = (passtwo._judged(pass_one, "judge-cal")[0], cal_reference)
     found, why = estimator_or_reason(judge, reference, left, served, calibration)
+    open_asks = [a for a in asks if a.item_id in {u[0] for u in left}]
+    packets = write_open_flags(work.dir / "h7", asks, by_role, left, passone._cited(work, open_asks) if left else {})
     rows = runmeasures.ask_rows(turns)
     judged, missing, causes = asyncio.run(runmeasures._judged(args.dsn, rows, runmeasures_replies(work),
                                                               int(run["prompt_version"])))  # fmt: skip
     counts = runmeasures.measures(judged, missing, causes)
     names = asyncio.run(_names(args.dsn, asks, judge, served))
     sessions = [*work.read("judge-sessions").values(), *work.read("sessions").values()]
-    given = {f"judge:{ROLES[r].model}@{labels.PROMPTS[r]}": len(m) for r, m in (*by_role.items(),
-             (labels.JUDGE, judge))}  # fmt: skip
+    given, banner = labelled_by(
+        {f"judge:{ROLES[r].model}@{labels.PROMPTS[r]}": len(m) for r, m in (*by_role.items(), (labels.JUDGE, judge))},
+        [*reference.values(), *cal_reference.values()],
+    )
     withheld: dict[str, str] = {
         "bootstrap": "an answer run compares no paired variant; its rates are over sentences",
         "judged_at_10": "a search measure; an answer run has none",
@@ -102,7 +134,7 @@ def _run(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- 
     report = {
         "schema": answerreport.SCHEMA, "run_id": run["run_id"],
         "config": {name: run[name] for name in answerreport.MEMBERS["config"]},
-        "banner": golden.report_banner([x for x, n in given.items() for _ in range(n)]),
+        "banner": banner,
         "known_limitation": answerreport.LIMITATION, "labelers": given,
         "per_item": [{"item_id": i, "outcome": r["outcome"], "checks_failed": len(r["failures"])}
                      for i, r in sorted(turns.items())],
@@ -122,6 +154,8 @@ def _run(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- 
     read = [ArticleText(b.headline, (b.description, b.body)) for b in asyncio.run(_blocks(args.dsn, ids)).values()]
     out = REPORTS / f"{run['run_id']}.json"
     answerreport.write(out, report, read)
+    if packets is not None:
+        print(f"{len(left)} unsettled flag(s) written as packets to {packets.parent}: es-eval settle-model run")
     print(f"{out.name}: {len(served)} sentences, {len(raised)} flagged, {len(left)} unsettled; estimator "
           f"{'withheld: ' + str(why) if found is None else dict(found.gated)}")  # fmt: skip
     return 0

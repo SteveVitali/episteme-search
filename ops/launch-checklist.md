@@ -22,19 +22,25 @@ Every HP item of §9.13 and §11.8, mapped to its HUMAN row or marked closed, re
 | HP-6 | — (with H9 and H10) | H9, H10 | removed: no DNS move and no origin certificate (Q-44, Q-61) | nothing | n/a |
 | HP-7 | add the secret versions, the Voyage one a second API key of H3's project for production, apart from the evaluation key (Q-100: no second project; Q-102); the Anthropic workspace with §9.2's limit; the Voyage project's §9.2 limits checked | H11 | open | first deploy | [ ] |
 | HP-8 | Voyage payment method, and training opt-out dated in `voyage_training_opt_out_at`, in production too: the one project's switch-off (Q-100), so H19 writes H3's date | H3; H19 in production | open | first Voyage call; the backfill; launch | [ ] |
-| HP-9 | Episteme's legal entity and DMCA agent, with the alternate names; the date in configuration, the street address outside the repository | H13 | open | launch | [ ] |
+| HP-9 | Episteme's legal entity and DMCA agent, with the alternate names; the date in configuration, the street address outside the repository | H13 | waived by the operator until the entity exists (Q-112; GATE DECISIONS 2026-12-30T07:54:23Z, 2026-12-30T07:55:48Z) | launch | n/a |
 | HP-10 | repository owner (Q-47); no Actions spending increase (Q-59) | H2 | open | first push | [ ] |
 | HP-11 | alert role address, Cloud Monitoring app | H12 | open | first deploy | [ ] |
 | HP-12 | — (H16's item) | H16 | void: no committed-use discount (Q-26, Q-54) | nothing | n/a |
 | HP-13 | — (with H9 and H10) | H9, H10 | removed: no DNS move and no origin certificate (Q-44, Q-61) | nothing | n/a |
-| HP-14 | publish `/legal` and the privacy policy (Part 02 §2.14, §9.14) | H14 | open | launch (GATE-G3) | [ ] |
+| HP-14 | publish `/legal` and the privacy policy (Part 02 §2.14, §9.14): on the launch day (confirmed at GATE-G3), in `api`, `es-admin terms publish terms 2026-12-30 --effective <launch day>`, then `es-admin terms publish acceptable-use 2026-12-30 --effective <launch day>`, then `es-admin terms publish privacy 2026-12-30 --effective <launch day>`, after the operator approved the texts (D-M4c.10d-2); a date chosen in advance works the same way (Q-112) | H14 | open | launch (GATE-G3) | [ ] |
 | HP-C6-1 | the GitHub OAuth apps' client ids and secrets (Part 08 §8.1), as secret versions | H11 | open | first deploy | [ ] |
-| HP-C6-2 | the legal, privacy and abuse addresses and the provider that receives their mail (Part 08 §8.10; Q-93) | H13 | open | launch | [ ] |
+| HP-C6-2 | the one contact address for legal, privacy and abuse mail, and the provider that receives its mail (Q-112); the operator's name for the pages (Part 08 §8.10; Q-93) | H13 | open | launch | [ ] |
 | HP-C6-3 | GitHub secret-scanning enrolment; the feature stays behind its flag until then | H17 | open | nothing (after launch, optional) | [ ] |
 | HP-F1-1 | accept Let's Encrypt's subscriber agreement; Caddy agrees at first issuance | H15 | open | first proxy start | [ ] |
 
-HP-3, HP-8 and HP-9 block launch, and HP-14 does through GATE-G3; HP-8 also blocks the first Voyage call: the real
-Voyage client refuses to send anything while `voyage_training_opt_out_at` is unset (REQ-B2-26, I-4).
+HP-3, HP-8 and HP-9 block launch (HP-9 waived by the operator until the entity exists, Q-112), and HP-14 does through
+GATE-G3; HP-8 also blocks the first Voyage call: the real Voyage client refuses to send anything while
+`voyage_training_opt_out_at` is unset (REQ-B2-26, I-4). A waived row is never shown done.
+
+The rows that rely on a separate Anthropic key or workspace, or a second Voyage key (HP-7, L-4, the budget row's
+workspace limit and the Recorded values row), stay open and unchanged: production and evaluation share the keys (GATE
+DECISIONS 2026-12-24T04:17:36Z and 2026-12-30T07:46:22Z), so these rows are a GATE-G3 finding for the operator, not done
+and not waived here (§11.9 row 15 as amended waives only HP-9 and the DMCA date).
 
 ## Launch rows
 
@@ -49,7 +55,7 @@ The rows of §9.13 that no HP item carries.
 | L-5 | one live capper test (O2): a synthetic budget message at ratio 1.2, with the function's target set to the drill VM (`es-infra:capperInstance` `es-drill`), rewrites the control file, makes the cut (it lasts that month) and stops the drill VM; then `capperInstance` back to `es-vm` | launch | M4c.10's record | [ ] |
 | L-6 | after the backfill and M4c.7's evaluation runs, the Voyage limits lowered to §9.2's steady values (O2; Q-100) | launch | M4c.7's `vendor-limits` record | [ ] |
 | L-7 | `probe_api_key` minted on the operator's account and stored in `es-app-keys` (RB-6's path); check 9 returns 200 under it (O2) | launch | M4c.10's record | [ ] |
-| L-8 | the DMCA designation's registration date in `config/ops.toml` `[renewals] dmca_registered`, so `dmca-designation` alerts 60 days before its three-year end (REQ-B2-23) | launch | H13's marker; a `dmca-designation` record | [ ] |
+| L-8 | the DMCA designation's registration date in `config/ops.toml` `[renewals] dmca_registered`, so `dmca-designation` alerts 60 days before its three-year end (REQ-B2-23) | launch | waived by the operator until the entity exists (Q-112; GATE DECISIONS 2026-12-30T07:54:23Z, 2026-12-30T07:55:48Z); H13's marker; a `dmca-designation` record | n/a |
 | L-9 | the outlet registry loaded in production, the committed versions in order (`es-admin registry load 1`, then `2`; `es-admin registry show` lists both `stored`), before `es-admin backfill seed` (Part 02 §2.4; Q-110) | the backfill; launch | the live record of D-M4c.10b-1 | [ ] |
 
 ## The budget row
@@ -62,6 +68,10 @@ The deploy checklist's row of the three amounts (REQ-D2-06, REQ-F3-07; Part 09 �
 | GCP project budget | $64 | `[budgets] gcp_budget`; the IaC budget (`ops/infra`) | [ ] |
 | Capper stop | $76.80 | `gcp_budget` × `capper_stop_ratio` (1.2) | [ ] |
 | Anthropic workspace spend limit | $22 | `[budgets] anthropic_workspace_limit`, `llm_month` + 10% | [ ] |
+
+The workspace limit relies on a workspace of the product's own. The key is shared with evaluation (GATE DECISIONS
+2026-12-24T04:17:36Z and 2026-12-30T07:46:22Z), so this row is a GATE-G3 finding for the operator, not done and not
+waived here.
 
 ## Recorded values
 

@@ -364,7 +364,7 @@ def test_a_crawl_of_every_console_route_finds_no_script_and_every_header(db: Dat
         "/legal",
         "/legal/transparency",
         "/legal/terms",
-        "/legal/privacy/2026-12-22",
+        "/legal/privacy/2026-12-30",  # Q-112: the version on disk that is listed and served
         "/legal/nope",
     )  # M4b.4
     responses: list[tuple[str, Any]] = []
@@ -389,7 +389,7 @@ def test_a_crawl_of_every_console_route_finds_no_script_and_every_header(db: Dat
             ("/account/keys", client.post("/account/keys", data={}, headers={"Sec-Fetch-Site": "cross-site"})),
             ("/account", client.put("/account")),
         ]
-    templated = {"/legal/{doc}": "/legal/terms", "/legal/{doc}/{version}": "/legal/privacy/2026-12-22"}  # M4b.4
+    templated = {"/legal/{doc}": "/legal/terms", "/legal/{doc}/{version}": "/legal/privacy/2026-12-30"}  # M4b.4; Q-112
     crawled = {templated.get(route.path, route.path) for route in console_routes()}
     posted_only = {"/account/keys/{key_id}/rotate", "/account/keys/{key_id}/revoke", "/account/sessions/revoke-all",
                    "/signout", "/docs/{page}"}  # fmt: skip

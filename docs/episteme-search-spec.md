@@ -2,7 +2,7 @@
 
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.10 · 2026-12-30 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-111;
+- **Status:** canonical · v1.11 · 2026-12-30 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-113;
   every Q row is answered
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
@@ -70,8 +70,19 @@
   `config/quotas.toml` and writes its audit row. And the drill VM (`/etc/es/drill`) ran the snapshot sweep and the
   reboot window as `es-vm@`: §9.10 now says neither timer starts there, beside the dump and ops-check timers. No
   requirement id is added, withdrawn or changed.
+- **v1.10 → v1.11 delta (2026-12-30), one paragraph:** two amendments, Q-112 and Q-113, recorded under the manifest's
+  `## Spec amendments applied`. Q-112: the service launches before Episteme's legal entity exists. The pages name the
+  operator, a person, and claim no company; no DMCA agent is registered, and `/legal` says so and gives the address for
+  notices; one contact address serves legal, privacy and abuse mail; the Terms carry no governing-law clause; the
+  evaluation rows say that production and evaluation share one Anthropic key; a version is named by the date its file
+  was written and takes effect on the date its publish gives it (§2.9, §2.10, §2.14, §8.8, §8.10, §9.11, §9.13,
+  §10.15, §11.8, §11.9 rows 11, 12 and 15). Q-113: until the operator settles them, answer-label disagreements are
+  settled by three blind Claude Opus 5.5 reads at `xhigh`, by majority, under their own labeler value, and every report
+  resting on them says so (§2.10, §10.7, §10.10, §11.8). Requirements change: REQ-B2-23 is waived until the entity exists,
+  and it, REQ-C6-27, REQ-D1-32, REQ-D3-04, REQ-D3-11, REQ-F3-08, REQ-F3-13 and REQ-F3-15 are amended in place. No id
+  is added or withdrawn.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-111 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-113 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -162,7 +173,7 @@ Appendix B holds every ruling. These shape the whole document:
 | Q-46, Q-66, Q-67, Q-79 | How is the $100 kept? | Software budgets first, a cut of `variable_month` at 100% of the GCP budget, a VM stop at 120%, a closed port at 60 GiB; the residual of §10.5 is accepted |
 | Q-50, Q-78 | Search latency | 1.2 s at p95 for a reranked first page, rerank on by default if its gate passes; the two legs run in parallel and are measured early on a throwaway VM; keyword-only search may miss 450 ms |
 | Q-54, Q-55 | LLM money and quotas | `llm_month` $20; 3 Asks and 10 summaries an account a day |
-| Q-56, Q-70, Q-71, Q-104, Q-105 | Who labels evaluation data? | Opus 5.5 sessions for relevance, two non-Claude OpenAI models for answers; the operator settles disagreements only; GS-K's known-item labels follow from how the set is built (`construction:<rule>`) |
+| Q-56, Q-70, Q-71, Q-104, Q-105, Q-113 | Who labels evaluation data? | Opus 5.5 sessions for relevance, two non-Claude OpenAI models for answers; the operator settles disagreements only, and until the operator does, three blind Opus 5.5 reads settle them (Q-113); GS-K's known-item labels follow from how the set is built (`construction:<rule>`) |
 | Q-60, Q-76 | What happens at the Episteme switch-on? | Episteme replaces CC-NEWS at once, with no shadow run; stored CC-NEWS documents are removed |
 | Q-69, Q-73 | May a suppression keep the archive location? | Yes, for put-back; never for a privacy request or legal order, which also erases it from earlier rows |
 | Q-74 | How many monitors may an account store? | 20 in every state together |
@@ -223,7 +234,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-111, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-113, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |
@@ -1700,8 +1711,8 @@ direction and raises `ops.alert`. A restore re-applies every suppression before 
 
 ## 2.9 Notices, publisher requests, AI-output reports, audit, transparency
 
-**Intake is email** (Q-81, Q-86). `/legal` publishes the designated agent, the addresses and what a demand must contain
-(Part 08 §8.10). There is no web form and no machine check of domain control. The operator reads each demand against the
+**Intake is email** (Q-81, Q-86). `/legal` publishes the designated agent (while none is registered, that none is;
+Q-112), the address for each kind and what a demand must contain (Part 08 §8.10). There is no web form and no machine check of domain control. The operator reads each demand against the
 checklist of its kind, below, and enters it with `es-admin legal add`, as one `legal_requests` row. The checklists and
 the reply template below are a written page of the runbook (Part 09 §9.13, RB-12); `statements` and `verification`
 record the answers. Nothing in the service sends mail (Q-91, Q-92).
@@ -1738,6 +1749,13 @@ To complete it, reply to this message with the missing elements. We take no acti
 <the designated agent's name>, designated agent for <the legal entity>
 ```
 
+While no designated agent is registered (Q-112), the reply's last line is this one instead, and RB-12 and the
+command carry it; the line above returns with the registration:
+
+```text
+<the operator's name>, operator of Episteme search
+```
+
 **States** (`closed_at` is set exactly in `closed`; transitions O1):
 
 | From | To | When |
@@ -1752,6 +1770,12 @@ To complete it, reply to this message with the missing elements. We take no acti
 Targets (policy): enter a demand, and send its reply if it gets one, within 2 business days; apply a valid notice within
 1 business day; effective on every path within 60 s of the operator's command. A suppression covers only what the
 demand lists.
+
+**No agent is registered until Episteme's legal entity exists** (Q-112). The operator launches without the designation,
+with the risk stated and taken. Until then `/legal` says that no designated agent is registered yet and gives the
+address for notices, and no page names an agent or a registration date or implies a registration or a safe harbor.
+The notice procedure of this section is unchanged. `[renewals] dmca_registered` stays empty, which means that no
+designation exists, and its alert is quiet (Part 09 §9.11). The next paragraph applies from the registration.
 
 **The designated agent** is Episteme's, under Episteme's legal entity (Q-39), with the alternate names
 `episteme-search`, `search.episteme.live` and `episteme.live`. The Copyright Office charges $6 per designation and it
@@ -1819,8 +1843,8 @@ the setting at each release.
 | Recipient | Use | Terms, as read (18_F3) | Conditions |
 |---|---|---|---|
 | OpenAI API: `gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6.2-astra`, `gpt-6-luna` | judge, Answer labels, draft review, bulk relevance | no training unless opted in; abuse logs up to 30 days | `store: false`; Batch files deleted after download |
-| Anthropic, operator sessions (Claude Opus 5.5) | reference relevance labels | with the model-improvement setting off: no training, 30 days | setting off before labeling, date recorded (H5); transcripts deleted; no API key in the environment |
-| Anthropic API, separate evaluation key | the product's own Claude calls in evaluation runs | as in the table above | LLM-eligible documents only |
+| Anthropic, operator sessions (Claude Opus 5.5) | reference relevance labels; settling answer-label disagreements until the operator does (Q-113) | with the model-improvement setting off: no training, 30 days | setting off before labeling, date recorded (H5); transcripts deleted; no API key in the environment |
+| Anthropic API, an evaluation key (Q-112: its separation from the product's key is waived by the operator; until a product key exists, production and evaluation share one key) | the product's own Claude calls in evaluation runs | as in the table above | LLM-eligible documents only |
 
 - **Input rule.** These recipients get authored items, Claude outputs, `llm_eligible_documents` text at the watermark,
   and for relevance only, the headline and declared description of teaser-only documents with `ai_input = allow`. They
@@ -1907,19 +1931,20 @@ is defined in Part 03 §3.5.
 ## 2.14 Terms, acceptable use, privacy, credits
 
 Three texts are published before the public tier opens, as versioned files (Part 08 §8.10). The operator approves the
-rendered texts (H14). Each clause below is one the engineering relies on. A material change is announced at least 30
+rendered texts (H14). Until Episteme's legal entity exists (Q-112), the texts name the operator, a person, where they
+would name the entity, and no text claims a company. Each clause below is one the engineering relies on. A material change is announced at least 30
 days ahead, on the dashboard and in the changelog. Window lengths render `window_days`.
 
 | Terms of service |
 |---|
 | A free service, as is, with no service level; quotas and limits may change |
 | Key secrecy; one account per person; no sharing or resale of keys; at least 18 years old; acceptance recorded at sign-up |
-| The DMCA procedure and designated agent; a policy that terminates accounts of repeat infringers |
+| The DMCA procedure, and the designated agent once one is registered (until then, that none is; Q-112); a policy that terminates accounts of repeat infringers |
 | AI output is labeled as AI; the accuracy notice of §2.13 |
 | Outputs: keep the source link; do not present summaries or Answers as the publisher's text |
 | Monitor receivers drop a delivered match whose document later answers 404; no recall event is sent (S-32) |
-| Accounts may move to Episteme's identity system under the same entity, with notice (Part 08 §8.13) |
-| Suspension and termination; disclaimers; a liability cap; governing law; 30-day change notice |
+| Accounts may move to Episteme's identity system, with notice (Part 08 §8.13); "under the same entity" only once the entity exists (Q-112) |
+| Suspension and termination; disclaimers; a liability cap; governing law, once the entity exists (Q-112: no clause before); 30-day change notice |
 
 | Acceptable use |
 |---|
@@ -1995,7 +2020,7 @@ a courtesy (05_B2 F1), and explain how a publisher blocks CCBot. This service ha
 | REQ-B2-20 | MUST | M1 | Within 24 h of a `remove` suppression taking effect, the document's body, vectors, description, summary and its row are deleted, and an idempotency record that cites it is refused on replay and lapses (§2.8). Only the hashed scope key, effect, basis and, except for `privacy_request` and `legal_order`, the WARC location remain, and they block re-ingest. | A purge drill: content is absent after the job, the remaining fields match the basis, and re-ingesting the same WARC record is refused. | 05_B2 D7; 17_F2; Q-69; §2.8 |
 | REQ-B2-21 | MUST | M4b | Notices arrive by email and are entered with `es-admin legal add` against the written checklist of §2.9: the command records the request and the six elements of §512(c)(3)(A), holds an incomplete notice in `needs_info`, and requires an operator decision. For a notice that lacks an element but carries (ii) to (iv), `legal add` prints that the one reply of §2.9 is due and its date, and `legal replied <id>` records in `statements` when it was sent, once. A decided suppression applies on every path within 60 s of the command. | A command test with and without each element: the due reply is printed when only (i), (v) or (vi) is missing and not when (ii), (iii) or (iv) is; `legal replied` is refused a second time and on a request that is not due one. A documentation test that RB-12 holds §2.9's template byte for byte. A timing test. | 05_B2 D7, D8; Q-81, Q-86, Q-92; §2.9 |
 | REQ-B2-22 | MUST | M4b | A publisher can request `remove`, `ai_off` or `blurb_off` by URL, path prefix or host, and `crawl_blocked`, by email without DMCA formalities. For every scope an email from the outlet's own domain that passes DMARC suffices, recorded in `verification`; nothing else is asked for and no mail is sent. `legal add` holds a request without a DMARC pass in `needs_info`; a suppression command or `outlet flag --request` that cites it, or that names a scope outside the domain `verification` records, is refused. | A command test per scope with only the DMARC result recorded; a request whose DMARC result fails stays in `needs_info`; a suppression or flag outside the recorded domain is refused. | 05_B2 D7; Q-81, Q-86, Q-91; §2.9 |
-| REQ-B2-23 | MUST | M4c | The DMCA designated agent is registered with the Copyright Office before public launch, and its registration date is recorded. An alert fires 60 days before the three-year expiry. | A launch checklist item (H13), and an alert test with a clock fixture. | 05_B2 D8; 15_E1 D2; Q-39; §2.9 |
+| REQ-B2-23 | MUST | M4c | The DMCA designated agent is registered with the Copyright Office before public launch, and its registration date is recorded. An alert fires 60 days before the three-year expiry. Waived by the operator until Episteme's legal entity exists (Q-112): the service launches with no agent registered, `/legal` says so and gives the address for notices, and with no date configured the alert is quiet; the registration and its date are owed once the entity exists. | A launch checklist item (H13), shown waived, never done, while the entity does not exist; an alert test with a clock fixture (a set date alerts 60 days before its end; no date, no alert). | 05_B2 D8; 15_E1 D2; Q-39; Q-112; §2.9 |
 | REQ-B2-24 | MUST | M4b | The terms of service of §2.14 are published, and sign-up records the version and acceptance time. They include the repeat-infringer, outputs, eligibility and AI-notice clauses; the acceptable-use list is published with them. | A sign-up test asserts the acceptance row; a content checklist on the published pages. | 05_B2 D12; §2.14 |
 | REQ-B2-25 | MUST | M4b | The privacy policy of §2.14 is published, naming every processor (GCP, Anthropic, Voyage, GitHub, the mail provider) and the query-text flows to Voyage and Anthropic, with §2.12's retention periods. It discloses the 24-hour idempotency store, snapshots up to 14 days and the block list up to 30 days, names only the `__Host-` cookies, and states the evaluation-only vendors separately. | A content checklist; a link from sign-in and from the docs. | 05_B2 D12; 16_F1 D12; 18_F3; Q-65; Q-72; §2.14 |
 | REQ-B2-26 | MUST | M1 | No Voyage request of any kind is sent before the account's training opt-out is on with a payment method on file and the date is recorded in `policy_config.voyage_training_opt_out_at`. The deploy checklist re-confirms it each release. | Each real Voyage client refuses to send while the key is unset; a launch and release checklist item. Sample runs cite the recorded date. | 05_B2 D9; Q-41; 08_C3 D10; 15_E1 D2; §2.10 |
@@ -2035,7 +2060,7 @@ a courtesy (05_B2 F1), and explain how a publisher blocks CCBot. This service ha
 | Metered-page false positives (2.2% of documents measured, cause unproven). An exception list would be a new `rights_vid` (08_C3 open question 4) | not before launch |
 | Verbatim drops of Ask units against the 2% threshold; the operator is asked only if tuning fails (Q-53) | M3, GATE-G2 |
 | Whether wire and paywalled pages weaken Answer; 14_D3 D8 sets the report and its 20% trigger | M3 |
-| Entity details, agent registration, contact addresses, governing law; approval of the rendered texts | H13 and H14, before GATE-G3 |
+| The operator's name, the one contact address and its mail provider (Q-112); approval of the rendered texts | H13 and H14, before GATE-G3; the entity, the agent's registration and governing law once the entity exists (Q-112) |
 | Overlap of declared descriptions with article openings is unmeasured; the report runs only if a switch-on ruling is sought | not scheduled |
 
 ---
@@ -6021,7 +6046,7 @@ accounts, legal), `es/api/registry.py` (the endpoint registry), `es/vendors/` (t
 | `signup_open` | boolean | `false`; `true` after GATE-G3 (Part 11 §11.9) | `es-admin signup` |
 | `signup_min_github_age_days` | integer ≥ 0 | 30 (Q-48) | `es-admin policy set` |
 | `console_banner` | `null` or `{"message": string}` | `null` | `es-admin banner` |
-| `terms_version`, `aup_version`, `privacy_version` | `{"current", "required", "next", "next_effective_at"}`, versions being `YYYY-MM-DD` (§8.8; O1) | the launch versions | `es-admin terms publish` |
+| `terms_version`, `aup_version`, `privacy_version` | `{"current", "required", "next", "next_effective_at"}`, versions being `YYYY-MM-DD` (§8.8; O1), and `effective`, each published version's effective date (Q-112; absent reads as none published) | the launch versions | `es-admin terms publish` |
 | `secret_scanning_enabled` | boolean | `false`; `true` after H17 (Part 11 §11.8) | `es-admin policy set` |
 
 ## 8.1 GitHub identity and sign-up gates
@@ -6481,7 +6506,9 @@ once in a response; MCP passes it through (Part 07 §7.11).
 
 **Terms changes.** The four version members mean: `current`, the text in force; `required`, the newest material version
 in force; `next` and `next_effective_at`, a published material version that is not yet in force. Readers treat `next` as
-`current` and `required` from `next_effective_at` on, so no job has to run at that moment.
+`current` and `required` from `next_effective_at` on, so no job has to run at that moment. `effective` maps each
+version ever published to the date `--effective` gave it (Q-112), so a page shows when a version took effect, which
+need not be the date in its name.
 
 - `es-admin terms publish <doc> <version> --effective <date>` refuses an effective date less than 30 days away. With
   `--editorial` it changes `current` only and sends no notice.
@@ -6544,16 +6571,27 @@ The counts in item 3 are rendered from the registry, not typed into the template
 `privacy`. Each page shows its effective date and links to earlier versions. The clauses are those of Part 02 §2.14,
 with C-1 to C-15 at their working defaults (Part 02 §2.15).
 
-**Placeholders.** Rendering fails at start-up in production while any remains: `{{ENTITY_NAME}}` (Q-39),
-`{{DMCA_AGENT}}`, `{{DMCA_REGISTRATION_DATE}}`, `{{GOVERNING_LAW}}`, `{{LEGAL_EMAIL}}`, `{{PRIVACY_EMAIL}}`,
-`{{ABUSE_EMAIL}}`, `{{MAIL_PROVIDER}}`. Their values are supplied at deploy (H13 and Part 11 §11.8) and stay out of the repository.
+**Versions and dates** (Q-112). A version is named by the date its file was written, and its effective date is the one
+`es-admin terms publish` gives it (§8.8), so an effective date chosen at launch needs no new file and no change to the
+code. An approved file is never edited: a change is a new version, approved again (H14). A draft that was never
+published and is older than a newer version of its document is neither listed nor served, and stays in the
+repository as a record.
+
+**Placeholders.** Rendering fails at start-up in production while any remains: `{{ENTITY_NAME}}` (Q-39; until the
+entity exists, the operator's own name, Q-112), `{{LEGAL_EMAIL}}` (the one contact address for legal, privacy and
+abuse mail, Q-112; `{{PRIVACY_EMAIL}}` and `{{ABUSE_EMAIL}}` render the same value) and `{{MAIL_PROVIDER}}`. Their
+values are supplied at deploy (H13 and Part 11 §11.8) and stay out of the repository. `{{DMCA_AGENT}}`,
+`{{DMCA_REGISTRATION_DATE}}` and `{{GOVERNING_LAW}}` have no value until the entity exists, and no text in force uses
+them (Q-112). The launch check also fails on a stand-in value: an address at a domain reserved by RFC 2606 or RFC
+6761 (`.invalid`, `.example`, `.test`, `.localhost`, `example.com`, `example.net`, `example.org`), or a value that
+says it is pending (Q-112).
 
 | Page | Contents beyond Part 02 §2.14's clauses |
 |---|---|
 | Terms | 30-day notice through the channels of §8.8; continued use after the effective date is acceptance |
 | Acceptable use | none |
 | Privacy | the table of §8.11 verbatim; the rows below; contact |
-| `/legal` | the DMCA agent and its address; what a notice, a publisher request and an AI-output report must contain (Part 02 §2.9), and the address for each; that a publisher request comes from the outlet's own domain (Q-91) and that only a DMCA notice that lacks an element but identifies the work, the material and a contact gets one reply (Q-92); optional transparency counts (Part 02 §2.9) |
+| `/legal` | the DMCA agent and its address once one is registered; until then, that no agent is registered yet and the address for notices, with no claim of a registration or a safe harbor (Q-112); what a notice, a publisher request and an AI-output report must contain (Part 02 §2.9), and the address for each; that a publisher request comes from the outlet's own domain (Q-91) and that only a DMCA notice that lacks an element but identifies the work, the material and a contact gets one reply (Q-92); optional transparency counts (Part 02 §2.9) |
 
 | Privacy topic | Text, beside the processors, flows and evaluation vendors of Part 02 §2.10 and §2.14 |
 |---|---|
@@ -6731,7 +6769,7 @@ Levels and stages are those of the requirement index (Appendix A).
 | REQ-C6-24 | MUST | M4b | The privacy policy's "what we store" section matches the table of §8.11 and the schema, including the processors, the block-list, the 24-hour idempotency store and the snapshot disclosure. Deletion and export behave as §8.11 states. | The test fails on an unlisted user-linked column; after deletion, in the live database only `usage_events` and `audit_log` hold the id; the export has every listed field. | 11_C6 D12; 16_F1 D12; Q-65; Q-72; Q-88; O1 (the wider delete set) |
 | REQ-C6-25 | MUST | M4b | `/coverage` follows §8.9 and reads the same query as EP-07. | A fixture render; page totals equal EP-07's sums; the window shown equals `window_days`. | 11_C6 D10; Q-30 |
 | REQ-C6-26 | MUST | M4b | Docs and the endpoint reference are built from repository Markdown and the OpenAPI document; the changelog has an Atom feed. | The build fails on a broken link or an operation missing from the reference; the Atom feed validates. | 11_C6 D10 |
-| REQ-C6-27 | MUST | M4b | The legal pages are versioned files with the contents of §8.10 and Part 02 §2.14; launch fails while any `{{…}}` placeholder is unset. | A search for `{{` in rendered pages finds nothing; per-page content checklists, the privacy rows of §8.10 included; a window in the text equals `window_days`. | 11_C6 D11; 16_F1 D12; Q-39, Q-40 |
+| REQ-C6-27 | MUST | M4b | The legal pages are versioned files with the contents of §8.10 and Part 02 §2.14; launch fails while any `{{…}}` placeholder is unset or holds a stand-in value (§8.10; Q-112). | A search for `{{` in rendered pages finds nothing; per-page content checklists, the privacy rows of §8.10 included; a window in the text equals `window_days`; the launch check fails on a reserved-domain address and on a pending value. | 11_C6 D11; 16_F1 D12; Q-39, Q-40, Q-112 |
 | REQ-C6-28 | MUST | M4b | The intake of §8.10: email, entered with `es-admin legal add` into `legal_requests` with the checklist of its kind; 3-year retention; in the hourly user-state copy. | A command test per kind, complete and incomplete; a `publisher_request` of each scope entered with only its DMARC result; a suppression or `outlet flag --request` citing a request without a DMARC pass, or outside its recorded domain, is refused; a retention clock test. | 11_C6 D11; Q-81, Q-86, Q-91 |
 | REQ-C6-29 | MUST | M4b | Terms changes follow §8.8: at least 30 days' notice for a material version, the notice and banner during it, acceptance at the next sign-in. | 29 days is refused; the notice reaches only non-accepting accounts; acceptance updates `tos_version`. | 11_C6 D9 |
 | REQ-C6-30 | SHOULD | M4b | The four API notice codes of §8.8, each at most once in a response. | Envelope contract tests; MCP passes them through. | 11_C6 D9 |
@@ -7451,7 +7489,7 @@ cannot report. Each breached check writes one `ops.alert` line, at most once an 
 | Safety record not uploaded | any committed row without `mirrored_at` for 5 min, and any committed with `--mirror-later` at once, until it is uploaded (O2) | worker |
 | `llm_month`, `voyage_month` | ≥ 80% and 100%; `llm_month` also 50% (Part 06 §6.13) | worker |
 | GCP budget ratio | ≥ 1.0 for the current month; also applies the cut (§9.2) | worker |
-| DMCA designation; domain registration | < 60 days; < 14 days (Q-45), from dates in configuration that the operator updates at each renewal (O1) | worker |
+| DMCA designation; domain registration | < 60 days; < 14 days (Q-45), from dates in configuration that the operator updates at each renewal (O1). No DMCA date means that no designation is registered (Q-112): that row is quiet until a date is set | worker |
 | Other parts' alerts | Parts 03 §3.6 and §3.11, 04, 05 §5.11.2, 06 §6.13, 07 §7.8, 08 §8.12 | worker |
 
 | Policy | Condition | Charge (documented, 12_D1; from 2027-09-01) |
@@ -7518,7 +7556,7 @@ intake checklists of Part 02 §2.9 and its one reply template.
 | — | run `pulumi up`, install the host files, start the first deploy | H18 | M4c.10 |
 | HP-7 | add the secret versions, the Voyage one a second API key of H3's project for production, apart from the evaluation key (Q-100: no second project; Q-102); the Anthropic workspace with §9.2's limit; the Voyage project's §9.2 limits checked | H11 | first deploy |
 | HP-8 | Voyage payment method, and training opt-out dated in `voyage_training_opt_out_at`, in production too: the one project's switch-off (Q-100), so H19 writes H3's date | H3; H19 in production | first Voyage call; the backfill; launch |
-| HP-9 | Episteme's legal entity and DMCA agent, with the alternate names; the date in configuration, the street address outside the repository | H13 | launch |
+| HP-9 | Episteme's legal entity and DMCA agent, with the alternate names; the date in configuration, the street address outside the repository | H13 | launch; waived by the operator until the entity exists (Q-112) |
 | HP-10 | repository owner (Q-47); no Actions spending increase (Q-59) | H2 | first push |
 | HP-11 | alert role address, Cloud Monitoring app | H12 | first deploy |
 | HP-14 | publish `/legal` and the privacy policy (Part 02 §2.14, §9.14) | H14 | launch (GATE-G3) |
@@ -7573,7 +7611,7 @@ Part 08's (H11, H13, H17).
 | REQ-D1-29 | SHOULD | M4c | `app` and `db` are rebuilt weekly through Dependabot, with the PostgreSQL and pgvector packages held in `db`; Dependabot also bumps the `proxy` digest (minimum 2.11.9). | A test build shows `postgresql-18` unchanged and the OS packages upgraded. | 12_D1 D14; 16_F1 |
 | REQ-D1-30 | MUST | M4c | Postgres majors follow RB-9: `pg_upgrade --link`, a rehearsal, a pre-upgrade snapshot and a query comparison. | RB-9 exists, with 12_D1 F15's record as its rehearsal until §9.12's trigger fires; from then a rehearsal record in which §9.12's two queries match. | 12_D1 D14; 15_E1 D2 |
 | REQ-D1-31 | MUST | M4c | RB-1 to RB-13 are in the repository, each with trigger, steps and verification; RB-8 carries the window ladder. | A documentation test finds all 13 ids, each with a "Verify" step. | 12_D1; 15_E1 D2; 16_F1 D11; 18_F3 D2 |
-| REQ-D1-32 | MUST | M4c | §9.13's checklist is the launch checklist. HP-3, HP-8 and HP-9 block launch, and HP-14 does through GATE-G3; HP-8 also blocks the first Voyage call. | The checklist exists; the real Voyage client refuses to start without `voyage_training_opt_out_at` (REQ-B2-26). | 12_D1; 15_E1 D2; 16_F1 D12; 18_F3 |
+| REQ-D1-32 | MUST | M4c | §9.13's checklist is the launch checklist. HP-3, HP-8 and HP-9 block launch (HP-9 waived by the operator until the entity exists, Q-112), and HP-14 does through GATE-G3; HP-8 also blocks the first Voyage call. | The checklist exists; the real Voyage client refuses to start without `voyage_training_opt_out_at` (REQ-B2-26). | 12_D1; 15_E1 D2; 16_F1 D12; 18_F3 |
 | REQ-D1-33 | SHOULD | M4c | The Anthropic workspace limit is `llm_month` + 10% ($22); Voyage has project TPM and RPM limits, lowered after the backfill (§9.2). | The checklist records both, before and after the backfill; a configuration test checks `llm_month` ≤ the recorded limit. | 12_D1 D2 |
 | REQ-D1-34 | MUST | spec | The worksheet carries §9.2's cost lines with their evidence classes, and the GCP budget amount equals its GCP line, rounded up. | `assumptions.csv` rows cite 12_D1. | 12_D1; 18_F3 |
 | REQ-F1-01 | MUST | M4c | DNS is §9.3's: one A record to the static address, the two CAA records at `search`, no AAAA. | Probe check 1. | 16_F1 D2 |
@@ -8003,7 +8041,10 @@ Evaluation is offline, on a frozen snapshot, because the live window moves the b
 An item carries `item_id`, `set`, `text` (absent for GS-K), `narrative`, `as_of`, `anchors` (`url_key`),
 `anchor_outlet`, `anchor_date`, `tags`, `split`, `labeler`, `provisional` and its labels. `labeler` is one of
 `judge:<model>@<prompt>`, `reference:claude-opus-5.5-xhigh@<prompt>`, `consensus:<a>+<b>`, `operator` (settlement
-only) or `construction:<rule>` (Q-105). A construction label follows deterministically from how the set was built,
+only), `model-settlement:claude-opus-5.5-xhigh@<prompt>` (settlement only, Q-113) or `construction:<rule>` (Q-105). A
+model settlement is §10.10's settlement made by Claude Opus 5.5 reads while the operator has not settled: it is a
+model label, so the banner applies, it is never recorded as `operator`, and an operator settlement of the same
+sentence replaces it. A construction label follows deterministically from how the set was built,
 never from a human's or a model's judgment: it is never recorded as `operator`, carries no settlement, and is no model
 label, so it brings no banner by itself. Its rules form a closed registry; GS-K's is `anchor-syndication-group`. A
 committed mapping file ties the fields to Episteme's `GoldenExample`. The tier-1 validator checks the schema (the
@@ -8120,9 +8161,12 @@ answering model or the run.
 | Set | 24 answers (about 130 sentences), 15 summaries (about 45 sentences), and 40 perturbations whose truth is known |
 | Labels | per sentence: supported, partial, unsupported, contradicted, against the union of its citations; per citation: supports or not; per answer: completeness 0 to 2 |
 | Competence | each labeler catches at least 36 of the 40 perturbations, or the run stops for the operator |
-| Agreement | same sentence label and same citation verdicts. Otherwise the operator settles the item on a one-key screen showing both labels and the passage, with the time recorded. A sentence still unsettled counts as unsupported in gates and leaves the judge's calibration. |
+| Agreement | same sentence label and same citation verdicts. Otherwise the operator settles the item on a one-key screen showing both labels and the passage, with the time recorded. Until the operator settles it (Q-113), three blind reads by Claude Opus 5.5 at `xhigh` settle it: each a fresh session that sees the sentence and its cited passages, never the labelers' labels, the other reads, the answering model or the run; the label at least two of the three give is the settlement, its citation verdicts taken as the operator's key takes them, and with no two alike the item stays unsettled. It is recorded as `model-settlement:claude-opus-5.5-xhigh@<prompt>`, never as `operator`; an operator settlement made later replaces it. A sentence still unsettled counts as unsupported in gates and leaves the judge's calibration. |
 | Operator time | about 40 units × 60 s ≈ 40 minutes at an assumed 12% disagreement (17 at 5%, 83 at 25%) |
-| Report | raw agreement, κ and AC1, per label and per citation |
+| Report | raw agreement, κ and AC1, per label and per citation; how many items the operator settled and how many the model did |
+
+Every report that rests on a model settlement prints "model-labelled, not human-validated" and states that Claude, which
+settled those items, also wrote the answers being judged (Q-113).
 
 **The judge.** Terra is neither labeler. Its agreement with Sol and with Astra is reported separately. The judge and
 both labelers come from one vendor (OpenAI), so shared-vendor bias cannot be measured; every answer-evaluation report
@@ -8135,7 +8179,7 @@ consensus-supported sentences, and citation agreement ≥ 0.85. Point estimates 
 **The confirmed-flag estimator** (18_F3 F6: at specificity 0.90 a perfect product would show about 10% raw flags).
 
 ```text
-Terra screens every served sentence; both labelers label every flag (operator settles disagreements)
+Terra screens every served sentence; both labelers label every flag (disagreements settled as above)
 rate      = confirmed flags / served sentences                                  (gates)
 miss_rate = among calibration-slice natural sentences that Terra did not flag,
             the share that the consensus labels unsupported or contradicted     (perturbations excluded, O1; reported)
@@ -8358,7 +8402,7 @@ model-label banner and, for answer evaluation, the known limitation that the jud
 | Rule | Detail |
 |---|---|
 | Imports | `openai` sits in the `eval` extra and is importable only under `eval/` (package `es_eval`); `google-genai` is in no dependency set (Q-104). The product image holds neither the SDK nor `eval/`. |
-| Keys | OpenAI and Anthropic evaluation keys sit in the operator's local environment file, separate from the product's. None reaches CI, Secret Manager, the VM or the repository. |
+| Keys | OpenAI and Anthropic evaluation keys sit in the operator's local environment file, separate from the product's. None reaches CI, Secret Manager, the VM or the repository. Waived by the operator for the Anthropic key until a product key exists (Q-112; the waiver of 2026-12-24 under H11, a finding for GATE-G3): production and evaluation share one Anthropic key, which is in Secret Manager and on the VM as the product's, and evaluation calls bill it. The rule, REQ-F3-17, H6 and H11 stand as written. |
 | Inputs | Only authored items, Claude outputs, `llm_eligible_documents` text at the watermark, and the headline and teaser of teaser-only documents with `ai_input = allow` (relevance only). Never denied text, query logs, account data, keys or any user data (Q-34, Q-64). The same holds for Opus sessions. |
 | OpenAI | `store: false` on every request; Batch input and output files deleted |
 | Google | not called (Q-104); the vendor gate refuses every Google call whatever the record says, as for xAI |
@@ -8397,14 +8441,14 @@ model-label banner and, for answer evaluation, the known limitation that the jud
 | REQ-D3-01 | MUST | M1 | S1 is 21 consecutive days of CC-NEWS ingested by the product pipeline at pinned versions; git holds its text-free manifest (§10.6); evaluation runs at S1's watermark. | Re-materialization reproduces the `url_key` set and body hashes; two runs give identical ranked ids. | 14_D3 |
 | REQ-D3-02 | MUST | M0 | No article text, HTML or headline is under `eval/` in git. Article text in evaluation stores, labeling payloads and session transcripts lives at most 97 days per copy, from fetch. | A CI scan of `eval/` outside authored-query files; a purge test on a dated copy; a bucket lifecycle test once the bucket exists. | 14_D3; 18_F3; Q-57 |
 | REQ-D3-03 | MUST | M1 | Golden sets follow §10.7's composition and tag minimums. GS-T drafts are reviewed by Opus, GA drafts by Astra; GA-N is drafted by Luna and reviewed by Astra. σ is re-derived (GS-T from the first judged runs, GA from the pilot), and GS-T grows to the derived n if σ > 0.13. | Validator counts; the reports state σ and n. | 14_D3; 18_F3; Q-56, Q-104 |
-| REQ-D3-04 | MUST | M0 | Items reference documents by `url_key` and carry `split`, anchor outlet and date, `provisional`, and `labeler`, one of `judge:<model>@<prompt>`, `reference:claude-opus-5.5-xhigh@<prompt>`, `consensus:<a>+<b>`, `operator` (settlement only) or `construction:<rule>` (no judgment; GS-K's is exactly `construction:anchor-syndication-group`, Q-105). They map to Episteme's `GoldenExample`. Files with model labels carry the banner. | Schema test; field-mapping test; banner test. | 14_D3; 18_F3; Q-105 |
+| REQ-D3-04 | MUST | M0 | Items reference documents by `url_key` and carry `split`, anchor outlet and date, `provisional`, and `labeler`, one of `judge:<model>@<prompt>`, `reference:claude-opus-5.5-xhigh@<prompt>`, `consensus:<a>+<b>`, `operator` (settlement only), `model-settlement:claude-opus-5.5-xhigh@<prompt>` (settlement only, Q-113) or `construction:<rule>` (no judgment; GS-K's is exactly `construction:anchor-syndication-group`, Q-105). They map to Episteme's `GoldenExample`. Files with model labels carry the banner. | Schema test; field-mapping test; banner test. | 14_D3; 18_F3; Q-105 |
 | REQ-D3-05 | MUST | M0 | Splits follow §10.7 (day cut, outlet holdout, 20% reserve unread until R6), validated in tier-1 CI. | Failing fixtures for outlet overlap, a non-chronological item, a reserve under 20%. | 14_D3 |
 | REQ-D3-06 | MUST | M1 | Relevance labels follow §10.8: depth-20 pools from five runs, grades 0 to 3, copies inherit, no denied text sent, denied documents unjudged and removed by condensed lists, `judged@10` ≥ 0.95 for reported runs. | Pool-builder test; a deny canary absent from judge payloads; condensed-list metric test. | 14_D3; 18_F3 |
 | REQ-D3-07 | MUST | M1 | Luna labels relevance and drafts; Terra judges faithfulness; Sol and Astra give the Answer reference labels. OpenAI calls use `store: false`; no Google call is made; schemas are strict; judge effort is `low`; Batch files are deleted; returned model strings are recorded. | Request snapshot on fake clients; deletion test; reports show model strings. | 14_D3; 18_F3; Q-70, Q-104 |
 | REQ-D3-08 | MUST | M0 | The `openai` SDK is importable only under `eval/` and `google-genai` is in no dependency set; the product image has neither `eval/` nor the SDK; no judge or labeler key is in CI, Secret Manager or the VM. | Import lint; image content test; IaC and workflow grep. | 14_D3; 18_F3; Q-104 |
 | REQ-D3-09 | MUST | M1 | Judges, labelers and Opus sessions receive only authored items, Claude outputs, `llm_eligible_documents` text at the watermark, and, for relevance only, the headline plus teaser of teaser-only documents with `ai_input = allow`; never text of a denied document and never user data. | Payload audit with deny, teaser-only and user-data canaries: the deny canary also sits in the headline and description of a denied teaser-only document, and faithfulness and Answer-label payloads carry no teaser-only text. | 14_D3; 18_F3; Q-64; S-132 |
 | REQ-D3-10 | MUST | M1 | Luna passes §10.8's calibration against the Opus reference before its labels count; a failure switches to REQ-F3-11. | Committed calibration report. | 14_D3; 18_F3; Q-56 |
-| REQ-D3-11 | MUST | M3 | The faithfulness judge passes §10.10's thresholds on consensus labels (about 175 sentences, two labelers) plus about 200 perturbations before any Ask gate is read; the operator settles only disagreements. | Committed calibration report; perturbation-generator unit tests. | 14_D3; 18_F3; Q-70, Q-104 |
+| REQ-D3-11 | MUST | M3 | The faithfulness judge passes §10.10's thresholds on consensus labels (about 175 sentences, two labelers) plus about 200 perturbations before any Ask gate is read; only disagreements are settled, by the operator or, until the operator does, by §10.10's three blind Opus reads (Q-113). | Committed calibration report; perturbation-generator unit tests. | 14_D3; 18_F3; Q-70, Q-104 |
 | REQ-D3-12 | MUST | M1 | A judge prompt or returned-model change re-runs calibration against the stored reference labels before further use. | The harness refuses a run whose judge fingerprint lacks a passing calibration. | 14_D3; 18_F3 |
 | REQ-D3-13 | MUST | M3 | Rerank is on by default only at corrected Δ̂ nDCG@10 ≥ +0.03 on GS-T (§10.9) with a one-sided 95% lower bound > 0 and no tag slice (n ≥ 15) below −0.03. | Evaluation report. | 14_D3; 18_F3; Q-50 |
 | REQ-D3-14 | MUST | M1 | ρ ≥ 0.97 on GS-T plus GS-K with real vectors, on S1 (M1) and on the production corpus (M4c), as REQ-C2-09 requires; below it after the ladder the gate is not passable. | ρ reports. | 14_D3; Q-88 |
@@ -8431,14 +8475,14 @@ model-label banner and, for answer evaluation, the known limitation that the jud
 | REQ-F3-05 | MUST | M3 | When Voyage demand exceeds `voyage_month`, rerank degrades first and `llm_month` is never lowered by volume. | Budget-clock fixture at 2× rerank traffic: `rerank-skipped`, LLM budget unchanged. | 18_F3; Q-54 |
 | REQ-F3-06 | MUST | M4c | When the control file reads ≥ 1.0 of the GCP budget, `variable_month` becomes min($31, $100 − $0.27 − 1.2 × budget) for the rest of the month ($22.93 at $64), never below what is already committed or reserved. | Unit test with a fake control file at 0.9, 1.0 and 1.2; a spent value above the cut is not clawed back; a second run changes nothing; the live test of REQ-D1-03 shows the cut. | 18_F3; Q-66; 17_F2 |
 | REQ-F3-07 | MUST | M4c | GCP budget amount $64, capper stop $76.80, Anthropic workspace limit $22. | IaC test; deploy checklist row. | 18_F3; Q-46, Q-54 |
-| REQ-F3-08 | MUST | M0 | The labeler vocabulary is REQ-D3-04's. Every report using model labels prints "model-labelled, not human-validated" and names labelers and versions. | Schema test; banner test. | 18_F3; Q-56 |
+| REQ-F3-08 | MUST | M0 | The labeler vocabulary is REQ-D3-04's. Every report using model labels prints "model-labelled, not human-validated" and names labelers and versions; one that rests on a model settlement also states that Claude also wrote the answers judged (Q-113). | Schema test; banner test. | 18_F3; Q-56 |
 | REQ-F3-09 | MUST | M1 | Opus 5.5 reference labeling follows §10.8: packets without rank, run or judge data; one fresh session per packet; `--effort xhigh`; the model string and effort recorded; transcripts deleted; results imported by schema. | A packet-leak test (no run or rank fields); a run record holds model, effort and packet hash for every packet. | 18_F3; Q-56, Q-71 |
 | REQ-F3-10 | MUST | M1 | Luna passes §10.8's calibration before its labels count; agreement figures (κ, QWK, bias, retest, per tag, bootstrap bounds) are in the report as inter-model agreement. | Committed calibration report with each threshold. | 18_F3 |
 | REQ-F3-11 | MUST | M1 | If Luna fails, the gate-deciding unions (144 packets, 180 with the reserve) are labeled by Opus in sessions, and Luna labels no gate input. | A failed calibration fixture switches the path. | 18_F3 |
 | REQ-F3-12 | MUST | M3 | REQ-D3-13's rerank gate uses the corrected Δ̂ and its variance formula (§10.9); the slice grows to 96 queries only by the spread rule, decided before Δ̂ is computed. | Formula unit test against a recorded fixture; the report prints uncorrected and corrected Δ. | 18_F3 |
-| REQ-F3-13 | MUST | M3 | Answer labels are produced by two OpenAI models, Sol and Astra, independently (§10.10), blind to each other, the judge and the source model. Only disagreements go to the operator; the settlement screen shows both labels and records the time per item. | Payload test: a request to one labeler never contains the other's output; the settlement file shows both. | 18_F3; Q-70, Q-104 |
+| REQ-F3-13 | MUST | M3 | Answer labels are produced by two OpenAI models, Sol and Astra, independently (§10.10), blind to each other, the judge and the source model. Only disagreements are settled: by the operator, whose screen shows both labels and records the time per item, or, until the operator does, by three blind Opus reads that see neither label (§10.10; Q-113). | Payload test: a request to one labeler never contains the other's output; the settlement file shows both. | 18_F3; Q-70, Q-104 |
 | REQ-F3-14 | MUST | M3 | The judge (Terra) is neither labeler. Terra–Sol and Terra–Astra agreement are reported separately. The judge and both labelers share one vendor, so every answer-evaluation report states that shared-vendor bias cannot be measured (a known limitation); no shared-vendor flag is computed. | Report-schema test. | 18_F3; Q-104 |
-| REQ-F3-15 | MUST | M3 | Faithfulness gates use confirmed flags: every judge flag is labeled by both labelers (disagreements settled by the operator). Contradicted sentences and unsupported sentences naming a person gate as counts the operator reads (§10.10). The miss rate from calibration and the raw Terra rate are reported and never gate. | Estimator unit test; the GATE-G2 readout prints all three, and for each counted sentence the run id, item id, unit index, label and the operator's reading. The sentence and passage stay with the judge verdicts outside git (§10.6). | 18_F3; Q-80, Q-87 |
+| REQ-F3-15 | MUST | M3 | Faithfulness gates use confirmed flags: every judge flag is labeled by both labelers (disagreements settled per §10.10: by the operator, or by three blind Opus reads, Q-113). Contradicted sentences and unsupported sentences naming a person gate as counts the operator reads (§10.10). The miss rate from calibration and the raw Terra rate are reported and never gate. | Estimator unit test; the GATE-G2 readout prints all three, and for each counted sentence the run id, item id, unit index, label and the operator's reading. The sentence and passage stay with the judge verdicts outside git (§10.6). | 18_F3; Q-80, Q-87 |
 | REQ-F3-16 | MUST | M1 | Vendor rules: Google is not called, and the vendor gate refuses it whatever the record says, as for xAI; OpenAI with `store: false`; only AI-eligible text; no user data. Each vendor's training statement and prices are re-read and recorded before each evaluation release; a vendor without a recorded pass is not called. | Payload audit with a deny canary and a user-data canary; a test refuses an unrecorded vendor and Google. | 18_F3; Q-64, Q-70, Q-104 |
 | REQ-F3-17 | MUST | M0 | `openai` is importable only under `eval/` and `google-genai` is in no dependency set; the product image, CI, Secret Manager and the VM hold no evaluation SDK or key. | Import lint (Google's SDK refused everywhere); image test. | 18_F3; Q-104 |
 | REQ-F3-18 | MUST | M3 | The evaluation ledger carries §10.14's lines, and its stop rule and cut order hold. | Boundary test at the stop figure ($22.52, Q-104) with the lines; a projected-cost refusal test. | 18_F3; Q-27, Q-70, Q-104 |
@@ -8470,7 +8514,7 @@ model-label banner and, for answer evaluation, the known limitation that the jud
 This part fixes the order of the build, how each step is proved, what only the operator can do, the three gates, and
 what happens after launch when a limit is reached. Base note: 15_E1, amended by 16_F1 (D1, D9 to D12), 17_F2 (F1) and
 18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70, Q-71, Q-76 to Q-83, Q-86
-to Q-88, Q-93 and, after ratification, Q-97 to Q-111. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
+to Q-88, Q-93 and, after ratification, Q-97 to Q-113. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
 
 **Owned here:** the stages, the seams, the repository layout with its import and clock rules, the test layers, fixture
 classes and fakes, the contract-test and canary rules, the CI jobs, migration ownership, the HUMAN rows, GATE-G1 to
@@ -9041,11 +9085,11 @@ the claim: never a failure, never an invented pass. M1.9 without H3, for example
 | H4 | the evaluation key in the local environment file only: OpenAI (judge, Sol and Astra). Its terms re-read and the pass recorded (Part 10 §10.15); `store: false` and batch deletion confirmed | Q-64, Q-70, Q-104 | M1.9; GATE-G1 | before M1.9 |
 | H5 | Opus reference labeling: the account's model-improvement setting is off (or the account is Team or Enterprise), with the date in the marker, and no Anthropic API key is in the environment; the operator starts the sessions with one loop command (Part 10 §10.8). About 10 min of attention and some hours unattended, and a second sitting at least a day later for the retest; $0 API (assumed) | Q-56, Q-71 | M1.9's second pass; GATE-G1 | during M1.9 |
 | H6 | an evaluation Anthropic key in a workspace separate from the product's, local environment file only | Q-27 | M3.9; GATE-G2; M4c.7 (R6) | before M3.9 |
-| H7 | settle about 40 answer-label disagreements (17 to 83), about 40 min (assumed, Part 10 §10.10) | Q-56 | M3.9's second pass; GATE-G2 | during M3.9 |
+| H7 | settle about 40 answer-label disagreements (17 to 83), about 40 min (assumed, Part 10 §10.10). Until the operator does, three blind Opus reads settle them (§10.10; Q-113): M3.9's second pass reads that settlement, the row stays open, and an operator settlement made later replaces the model's | Q-56, Q-113 | M3.9's second pass; GATE-G2 | during M3.9 |
 | H8 | the GCP project on Episteme's billing account with budget rights | HP-4; Q-25 | M4c.1 | before M4c.1; creating the project early costs nothing |
 | H11 | secret versions: the product Anthropic key (workspace limit $22), a second API key of H3's Voyage project for production, apart from the evaluation key (Q-100: no second project; Q-102: a second key, so a leaked evaluation key is revoked without stopping production), the GitHub OAuth apps (Part 08 §8.1), `es-app-keys`, `es-db` | HP-7, HP-C6-1; Q-100, Q-102 | H18 | M4c |
 | H12 | the alert role address and the Cloud Monitoring app | HP-11; Q-47 | H18 | M4c |
-| H13 | Episteme's entity and DMCA agent registered with alternate names, the registration date in configuration; legal, privacy and abuse addresses (mail to the legal one is the notice intake, Q-81) and the provider that receives their mail, which the privacy page names (Q-93); governing law. Values stay outside the repository (Part 08 §8.10) | HP-9, HP-C6-2; Q-39, Q-93 | GATE-G3 (REQ-C6-27, B2-23) | during M4b |
+| H13 | Episteme's entity and DMCA agent registered with alternate names, the registration date in configuration; legal, privacy and abuse addresses (mail to the legal one is the notice intake, Q-81) and the provider that receives their mail, which the privacy page names (Q-93); governing law. Values stay outside the repository (Part 08 §8.10). Until the entity exists the operator waived the entity, the agent's registration and its date, and governing law (Q-112); what remains owed is the operator's own name for the pages, one contact address for legal, privacy and abuse mail, and its mail provider | HP-9, HP-C6-2; Q-39, Q-93, Q-112 | GATE-G3 (REQ-C6-27, B2-23) | during M4b |
 | H14 | approve the rendered Terms, Acceptable Use and Privacy texts and set their effective dates | HP-14; Q-40 | GATE-G3 | after M4b.4 |
 | H15 | find the zone's host, add the three records of Part 09 §9.3, note them in Episteme's DNS plan, accept the certificate authority's subscriber agreement | HP-3, HP-F1-1; Q-98 | H18 (first proxy start); GATE-G3 | before H18 (Q-98). The A record names the static address that H18's `pulumi up` creates, so unless the operator reserves the address earlier it is added within H18, after `pulumi up` and before the first proxy start |
 | H17 | GitHub secret-scanning enrolment; the feature stays behind its flag until then | HP-C6-3 | nothing | after launch, optional |
@@ -9117,11 +9161,11 @@ or raise it to 12.
 | 8 | Restore drill | passed and timed (REQ-C1-18, -19) | Part 09 §9.10 |
 | 9 | The operator's probe, capper tests with the live one | pass (REQ-D1-16, D1-03); probe check 9 answered 200 under `probe_api_key` | Part 09 §9.2, §9.9, §9.13 |
 | 10 | Budgets equal `output.md` §9 | `llm_month` $20; `voyage_month` $11; `variable_month` $31; workspace limit $22; GCP budget $64, stop $76.80 | Part 10 §10.5 |
-| 11 | HUMAN rows ticked | H3, H13, H14, H15, H18, H19 | §11.8 |
-| 12 | Rendered pages | no `{{` left | Part 08 §8.10 |
+| 11 | HUMAN rows ticked | H3, H14, H15, H18, H19 ticked; H13 shown waived by the operator until the entity exists (Q-112), never done, with its remaining values in place (row 12) | §11.8 |
+| 12 | Rendered pages | no `{{` left and no stand-in value (Q-112) | Part 08 §8.10 |
 | 13 | Graduation triggers | the readout lists each one's current value (REQ-E1-14) | §11.11 |
 | 14 | Canary suite at M4c exit, journald included | green, full coverage | §11.5 |
-| 15 | Launch checklist | every blocking item done | Part 09 §9.13 |
+| 15 | Launch checklist | every blocking item done; HP-9 and the DMCA date shown waived by the operator until the entity exists (Q-112), never done | Part 09 §9.13 |
 
 - A latency breach is the operator's to accept (Q-78 disclosed that the `lexical` row may be missed), or opens a ticket
   from §11.11.1. The VM is not resized to pass.
@@ -9428,7 +9472,7 @@ Rule text and acceptance: §2.16.
 | REQ-B2-20 | MUST | M1 | §2.8 | 05_B2 | 17_F2; Q-69; Q-73; O2 |
 | REQ-B2-21 | MUST | M4b | §2.9 | 05_B2 | Q-81; Q-86; Q-92 |
 | REQ-B2-22 | MUST | M4b | §2.9 | 05_B2 | O2; Q-81; Q-86; Q-91 |
-| REQ-B2-23 | MUST | M4c | §2.9 | 05_B2 | 15_E1 D2 |
+| REQ-B2-23 | MUST | M4c | §2.9 | 05_B2 | 15_E1 D2; Q-112 |
 | REQ-B2-24 | MUST | M4b | §2.14 | 05_B2 | — |
 | REQ-B2-25 | MUST | M4b | §2.14 | 05_B2 | 16_F1 D12; 18_F3 (REQ-F3-20); Q-65; Q-72; O2 |
 | REQ-B2-26 | MUST | M1 | §2.10 | 05_B2 | 15_E1 D2; 08_C3 D10 |
@@ -9721,7 +9765,7 @@ Rule text and acceptance: §8.14.
 | REQ-C6-24 | MUST | M4b | §8.11 | 11_C6 | 16_F1 D12; Q-65; Q-72; O2; Q-88 |
 | REQ-C6-25 | MUST | M4b | §8.9 | 11_C6 | — |
 | REQ-C6-26 | MUST | M4b | §8.9 | 11_C6 | — |
-| REQ-C6-27 | MUST | M4b | §8.10 | 11_C6 | 16_F1 D12 |
+| REQ-C6-27 | MUST | M4b | §8.10 | 11_C6 | 16_F1 D12; Q-112 |
 | REQ-C6-28 | MUST | M4b | §8.10 | 11_C6 | Q-81; Q-86; Q-91 |
 | REQ-C6-29 | MUST | M4b | §8.8 | 11_C6 | — |
 | REQ-C6-30 | SHOULD | M4b | §8.8 | 11_C6 | — |
@@ -9767,7 +9811,7 @@ Rule text and acceptance: §9.15.
 | REQ-D1-29 | SHOULD | M4c | §9.12 | 12_D1 | 16_F1 |
 | REQ-D1-30 | MUST | M4c | §9.12 | 12_D1 | 15_E1 D2; O2 |
 | REQ-D1-31 | MUST | M4c | §9.13 | 12_D1 | 15_E1 D2; 16_F1 D11; 18_F3 D2 |
-| REQ-D1-32 | MUST | M4c | §9.13 | 12_D1 | 15_E1 D2; 16_F1 D12; 18_F3 |
+| REQ-D1-32 | MUST | M4c | §9.13 | 12_D1 | 15_E1 D2; 16_F1 D12; 18_F3; Q-112 |
 | REQ-D1-33 | SHOULD | M4c | §9.2 | 12_D1 | O2 |
 | REQ-D1-34 | MUST | spec | §9.2 | 12_D1 | — |
 | REQ-F1-01 | MUST | M4c | §9.3 | 16_F1 | — |
@@ -9820,14 +9864,14 @@ Rule text and acceptance: §10.17.
 | REQ-D3-01 | MUST | M1 | §10.6 | 14_D3 | — |
 | REQ-D3-02 | MUST | M0 | §10.6 | 18_F3 | 18_F3; Q-57 |
 | REQ-D3-03 | MUST | M1 | §10.7 | 18_F3 | 18_F3; Q-56; Q-104 |
-| REQ-D3-04 | MUST | M0 | §10.6 | 18_F3 | 18_F3; Q-105 |
+| REQ-D3-04 | MUST | M0 | §10.6 | 18_F3 | 18_F3; Q-105; Q-113 |
 | REQ-D3-05 | MUST | M0 | §10.7 | 14_D3 | — |
 | REQ-D3-06 | MUST | M1 | §10.8 | 18_F3 | 18_F3 |
 | REQ-D3-07 | MUST | M1 | §10.8 | 18_F3 | 18_F3; Q-70; Q-104 |
 | REQ-D3-08 | MUST | M0 | §10.15 | 14_D3 | 18_F3 (REQ-F3-17); Q-104 |
 | REQ-D3-09 | MUST | M1 | §10.8 | 18_F3 | 18_F3; Q-64; S-132 |
 | REQ-D3-10 | MUST | M1 | §10.8 | 18_F3 | 18_F3 D4 |
-| REQ-D3-11 | MUST | M3 | §10.10 | 18_F3 | 18_F3 D5; Q-104 |
+| REQ-D3-11 | MUST | M3 | §10.10 | 18_F3 | 18_F3 D5; Q-104; Q-113 |
 | REQ-D3-12 | MUST | M1 | §10.8 | 18_F3 | 18_F3 |
 | REQ-D3-13 | MUST | M3 | §10.9 | 18_F3 | 18_F3 D4 |
 | REQ-D3-14 | MUST | M1 | §10.9 | 14_D3 | Q-88 |
@@ -9854,14 +9898,14 @@ Rule text and acceptance: §10.17.
 | REQ-F3-05 | MUST | M3 | §10.4 | 18_F3 | — |
 | REQ-F3-06 | MUST | M4c | §10.5 | 18_F3 | Q-66; Q-75; Q-79 |
 | REQ-F3-07 | MUST | M4c | §10.5 | 18_F3 | — |
-| REQ-F3-08 | MUST | M0 | §10.6 | 18_F3 | — |
+| REQ-F3-08 | MUST | M0 | §10.6 | 18_F3 | Q-113 |
 | REQ-F3-09 | MUST | M1 | §10.8 | 18_F3 | — |
 | REQ-F3-10 | MUST | M1 | §10.8 | 18_F3 | — |
 | REQ-F3-11 | MUST | M1 | §10.8 | 18_F3 | — |
 | REQ-F3-12 | MUST | M3 | §10.9 | 18_F3 | — |
-| REQ-F3-13 | MUST | M3 | §10.10 | 18_F3 | Q-104 |
+| REQ-F3-13 | MUST | M3 | §10.10 | 18_F3 | Q-104; Q-113 |
 | REQ-F3-14 | MUST | M3 | §10.10 | 18_F3 | Q-104 |
-| REQ-F3-15 | MUST | M3 | §10.10 | 18_F3 | Q-80; Q-87 |
+| REQ-F3-15 | MUST | M3 | §10.10 | 18_F3 | Q-80; Q-87; Q-113 |
 | REQ-F3-16 | MUST | M1 | §10.15 | 18_F3 | Q-104 |
 | REQ-F3-17 | MUST | M0 | §10.15 | 18_F3 | Q-104 |
 | REQ-F3-18 | MUST | M3 | §10.14 | 18_F3 | Q-104 |
@@ -9903,7 +9947,7 @@ Rule text and acceptance: §11.14.
 ## Appendix B — decision register
 
 The operator's rulings are binding; a later one beats an earlier one. Full wording, dates and channels are in
-`docs/research-ledger.md`, except for Q-97 to Q-111: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21, Q-107 on 2026-12-22, Q-108 on 2026-12-24, Q-109 on 2026-12-28, Q-110 on 2026-12-29, Q-111 on 2026-12-30), after
+`docs/research-ledger.md`, except for Q-97 to Q-113: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21, Q-107 on 2026-12-22, Q-108 on 2026-12-24, Q-109 on 2026-12-28, Q-110 on 2026-12-29, Q-111 to Q-113 on 2026-12-30), after
 ratification and the decomposition, by answers to multiple-choice questions, and the research ledger was frozen by then, so this register
 holds them, with the chosen option in quotes, and the manifest's `## Spec amendments applied` names their edits. The synthesis rulings resolve conflicts between notes, by the authority order: operator
 rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note
@@ -9953,7 +9997,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-36 | MCP authentication | the same API key as a bearer token; OAuth 2.1 is a graduation item |
 | Q-37 | Answer-faithfulness judge | a non-Claude judge, offline evaluation only, within Q-27 |
 | Q-38 | GitHub sign-in scope | no scope, no stored email; notices by dashboard and changelog |
-| Q-39 | Operating entity and DMCA agent | Episteme's; the address stays outside the repository |
+| Q-39 | Operating entity and DMCA agent | Episteme's; the address stays outside the repository. Until the entity exists, Q-112: the operator in person, no agent registered |
 | Q-40 | The operating defaults C-1 to C-15 | 05_B2's working defaults stand by operator ruling |
 | Q-41 | Paid samples in the spec program | a small Claude sample; no Voyage call until training on inputs is switched off |
 | Q-42 | Feed polling and publisher fetching | none in this product |
@@ -9970,7 +10014,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-53 | Verbatim guard length | 10 words; tune the prompt first; ask only if drops stay above 2% |
 | Q-54 | LLM line and committed use | on demand with the $20 Claude budget |
 | Q-55 | Per-account LLM quotas | 3 Asks and 10 summaries a day; no 25% fairness rule |
-| Q-56 | Who labels evaluation data | models: Opus 5.5 for relevance, two non-Claude vendors for answers; reports say "model-labelled, not human-validated". "Two non-Claude vendors" superseded by Q-104 (Opus for relevance and the banner stand) |
+| Q-56 | Who labels evaluation data | models: Opus 5.5 for relevance, two non-Claude vendors for answers; reports say "model-labelled, not human-validated". "Two non-Claude vendors" superseded by Q-104 (Opus for relevance and the banner stand). Until the operator settles answer-label disagreements, Opus 5.5 does (Q-113) |
 | Q-57 | Retention of real-text test and evaluation copies | 97 days from fetch, per copy; never committed |
 | Q-58 | The three build gates | kept; the operator approves their thresholds at ratification |
 | Q-59 | CI minutes | heavy jobs turn weekly when minutes run short; no spending increase |
@@ -10026,6 +10070,8 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-109 | M4c.10's first RB-5 drill (D-M4c.6-3): §9.13's RB-5 row holds a quarterly "one-day CC-NEWS re-ingest" in the cold-path drill, but drill mode starts no worker and builds no vendor client (§9.10, REQ-D1-23), so a drill cannot ingest or embed a day. Keep the re-ingest with a new trigger, amend the spec, or waive it by ADR? | **"Drop the re-ingest from the drill (Recommended)"** (2026-12-28T17:53:24Z). The recorder's reading: §9.13's quarterly cold-path drill drops the one-day CC-NEWS re-ingest; the drill loads the newest `userstate/` copy into an empty, migrated database and checks the restored data and the copy's counts only; drill mode stays free of worker and vendor calls (§9.10). A real cold path keeps Part 03 §3.11.3's re-ingest and Part 10 §10.4's budget move. M4c.10a brings RB-5 into line. No requirement id is added, withdrawn or changed |
 | Q-110 | HUMAN-H19 (2026-12-29): production has no outlet registry. Only evaluation and tests call §2.4's loader, `es-admin` has no registry command and §8.12 lists none, so every capture is `unlisted` (§2.4 "Host match") and the backfill marks files done with no document. Stop the worker, and how is the registry loaded? | **"Stop the worker now (Recommended)"** and **"Insert M4c.10b, then I finish H19 (Recommended)"** (2026-12-29T08:28:15Z). The recorder's reading: an insert, M4c.10b, adds `es-admin registry load` (§2.4's loader, audited), `ES_CCNEWS_CONTACT_URL` on the api service, a reset that re-queues files ingested before the registry, tests and runbook steps, and amends §8.12's list. The planner's reading, written into §2.4, §3.11.3, §4.14, §8.12 and §9.13: the command loads a committed version from the release image by number; production loads the committed versions in order from version 1 before its first backfill; while no version is stored no file is read (`registry_missing`) and `backfill seed` and `backfill reset` refuse; `backfill reset` re-queues afresh every file inside the window read before the first version or with no stored document, and every `listed` file without a live job, records an unfinished one outside the window `skipped`, and so is also the cold path's step 4. The operator may rule otherwise. No requirement id is added, withdrawn or changed |
 | Q-111 | M4c.10c (2026-12-30): §10.13's benchmark runs on the operator's account at plan `bench` and returns it to `free`, but §8.3 sets a plan only at `account create` and §8.12 lists no command that changes one (OPEN FINDINGS 2026-12-24); and the drill VM starts `es-snapshot-sweep.timer` and `es-reboot-window.timer` as `es-vm@`, which §9.10 does not list among the timers a drill VM leaves off (OPEN FINDINGS 2026-12-28, the D-M4c.10a-1 drill). Insert one fix ticket now? | **"can you do the human stuff for me, and raise anything you absolutely need from me interactively. in parallel, start the other work that is not blocked"** (2026-12-30T07:30:30Z), given to the orchestrator's proposal of the insert M4c.10c. The recorder's reading: a go for the insert as proposed, which named an audited command that changes an account's plan (`bench` and back) and the two timers gated off on a drill VM. The planner's reading, written into §8.12 and §9.10: `es-admin account plan <login or acc_id> <plan> --reason` sets `accounts.plan` to a plan of `config/quotas.toml`, refuses an unknown plan, writes nothing for the plan the account already has, and writes its audit row; the next request reads the new plan; and a drill VM starts neither the snapshot-sweep nor the reboot-window timer. The operator may rule otherwise. No requirement id is added, withdrawn or changed |
+| Q-112 | GATE-G3 (2026-12-30): HUMAN-H13 (the entity, the DMCA agent, the addresses, governing law) was on "Later", and launch waited on it. Launch before the entity? Then: whom the pages name as operator; the DMCA agent; the contact address; the governing-law clause. And (H11 item 1) the approved privacy text says evaluation uses a separate Anthropic key while production uses the same one (the waiver of 2026-12-24): a new product key, or change the text? And (H14 item 4) the three texts' effective date? | **"let's launch before legal entity"** (2026-12-30T07:54:23Z); then (2026-12-30T07:55:48Z) **"Me, by name (Recommended)"**, **"Launch without it"**, **"One address for all three"** and **"Leave the clause out for now"**; **"Change the privacy text"** (2026-12-30T07:46:22Z); **"The launch date (Recommended)"** (2026-12-30T07:46:53Z). The recorder's reading: launch does not wait for the entity; the pages name the operator personally, the name a value outside the repository; no DMCA agent is registered, and the risk of launching so was stated and taken by the operator; one address for legal, privacy and abuse mail; no governing-law clause; the shared Anthropic key stays and the text says so; the three texts take effect on the launch day, confirmed at GATE-G3; the operator approves the changed texts. The planner's reading, written into §2.9, §2.10, §2.14, §8.8, §8.10, §9.11, §9.13, §10.15, §11.8 and §11.9: REQ-B2-23 is waived until the entity exists, not withdrawn; `/legal` says no agent is registered yet and gives the address for notices, and no page implies a registration or a safe harbor; an empty `dmca_registered` means no designation, and its alert is quiet until a date is set; `{{LEGAL_EMAIL}}` is the one address and `{{PRIVACY_EMAIL}}` and `{{ABUSE_EMAIL}}` render it; the launch check fails on a stand-in value (a reserved-domain address, a pending value); a version is named by the date its file was written and takes effect on the date `terms publish` gives it, recorded in the value's `effective`; GATE-G3 rows 11, 12 and 15 show H13 waived, never done. M4c.10d brings the repository into line. The operator may rule otherwise. Requirements change: REQ-B2-23 is waived until the entity exists, and it, REQ-C6-27 and REQ-D1-32 are amended in place |
+| Q-113 | HUMAN-H7 (2026-12-30): the four answer-label disagreements of M3.9 pass 1 wait on the operator's settlement. Settle them now? | **"wait pause, I don't want to do human labeling yet, for now let's just use frontier models at xhigh effort, e.g. opus 5.5 xhigh instead"** (2026-12-30T07:35:59Z) and **"but otherwise, continue as we planned"** (2026-12-30T07:36:04Z). The recorder's reading: no human labeling for now; Opus 5.5 at `xhigh` settles instead; three blind reads were taken of each of the four items and kept outside git beside the packets; reports say model-labelled, not human-validated, and that Claude also wrote the answers; H7 stays open. The planner's reading, written into §2.10, §10.7, §10.10 and §11.8: three blind reads, the label at least two give, citation verdicts as the operator's key takes them, no majority leaves the item unsettled; the labeler value `model-settlement:claude-opus-5.5-xhigh@<prompt>`, never `operator`; a later operator settlement replaces the model's. Relevance labels, H5's Opus sessions, are model labels already, and this row does not change them. M4c.10d brings the repository into line. The operator may rule otherwise. Requirements change: REQ-D3-04, REQ-D3-11, REQ-F3-08, REQ-F3-13 and REQ-F3-15 are amended in place |
 
 ### B.2 Contract
 

@@ -34,3 +34,11 @@ A ticket that depends on this row but runs before it is ticked opens a `D-<TICKE
 "H7 · owner: the operator · trigger: M3.9 pass 1", how to verify — and reports "gate
 pending": never a failure, never a fabricated pass, never a claim this row withholds (DEFERRALS
 rule 5; spec §11.8 deferral rule).
+
+> Amended 2026-12-30: per `00_MANIFEST.md` § Spec amendments applied, the 2026-12-30 Q-113 entry (spec v1.11; §10.10,
+> §11.8 H7 as amended). The operator chose no human labeling for now (GATE DECISIONS 2026-12-30T07:35:59Z, "wait pause,
+> I don't want to do human labeling yet, for now let's just use frontier models at xhigh effort, e.g. opus 5.5 xhigh
+> instead"). Until the operator settles them, three blind Claude Opus 5.5 reads at `xhigh` settle the disagreements by
+> majority, recorded as `model-settlement:claude-opus-5.5-xhigh@<prompt>`, never as `operator`; M3.9's second pass reads
+> that settlement; an operator settlement made later replaces it. M4c.10d builds the path; the orchestrator imports the
+> four verdicts already taken (D-M4c.10d-4). This row stays open; no box above is ticked by this note.

@@ -7,6 +7,9 @@ ticket_bytes = 3_500_000_000   # 3.5 GB: a capacity ticket (§10.2)
 alert_bytes = 4_000_000_000    # 4.0 GB: the alert (REQ-C1-29); RB-8's ladder starts
 
 [renewals]                     # §9.11 (Q-45; O1): the operator updates these at each renewal; "" until the first one
+# dmca_registered: "" means that no DMCA designation is registered (Q-112: the service launches before Episteme's legal
+# entity exists, and the pages say no agent is registered), not that a date was forgotten; its alert is quiet while it
+# is empty. The registration, its date and a new text version come together, by a later spec change.
 dmca_registered = ""           # YYYY-MM-DD: the designation's registration date; it lasts three years (Part 02 §2.9)
 # domain_expires: RDAP `expiration` of config/brand.toml's registrable domain, read 2026-12-28 (ADR-087). future-ok:
 # real-world: the registry's end date. It renews automatically (Q-45); the alert 14 days before is the reminder to

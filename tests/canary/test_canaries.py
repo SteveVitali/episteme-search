@@ -874,7 +874,7 @@ def test_the_legal_pages_and_the_leak_paths_carry_no_canary(db: Database, caplog
     fake = FakeGitHub()
     app = console_app(db, fake, FakeClock(db_now(db)), status=True)
     q = f"q={QUERY}"
-    paths = ["/legal", "/legal/transparency", "/legal/terms", "/legal/terms/2026-12-22", "/keys/report-leak"]
+    paths = ["/legal", "/legal/transparency", "/legal/terms", "/legal/terms/2026-12-30", "/keys/report-leak"]
     with browser(app) as visitor:
         pages = [visitor.get(f"{p}?{q}") for p in paths] + [visitor.head(f"{p}?{q}") for p in paths]
         report = visitor.post(f"/keys/report-leak?{q}", data={"key": f"found {KEY} here"}, headers=SAME_ORIGIN)

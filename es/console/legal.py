@@ -1,26 +1,40 @@
 """The legal pages, their placeholders and the launch check (spec Part 08 §8.10; Part 02 §2.9, §2.14; REQ-C6-27,
-REQ-B2-24, REQ-B2-25, REQ-B2-40; M4b.4, ADR-070).
+REQ-B2-24, REQ-B2-25, REQ-B2-40; M4b.4, ADR-070; Q-112, M4c.10d, ADR-090).
 
 **Texts.** ``legal/<doc>/<YYYY-MM-DD>.md`` for ``terms``, ``acceptable-use`` and ``privacy``, and ``legal/index.md`` for
-``/legal``. A version's name is its file's date, and the file a version names must exist before ``terms publish``
-accepts it (``es-admin``). The drafts carry the date they were written; HUMAN-H14 approves them, names each approved
-text by its effective date and publishes it with M4b.3's ``terms publish`` (ADR-070).
+``/legal``. A version's name is the date its file was written, and the file a version names must exist before ``terms
+publish`` accepts it (``es-admin``). HUMAN-H14 approves a text; ``terms publish <doc> <version> --effective <date>``
+gives it its effective date, which the versions value keeps (``effective``, §8.8 as amended by Q-112), so a launch day
+chosen at launch needs no new file (ADR-090 supersedes ADR-070 decision 2's rename by addition). An approved file is
+never edited; a change is a new version.
 
-**Tokens.** The eight placeholders of §8.10 (``PLACEHOLDERS``) are deployment values: HUMAN-H13 supplies them in the
-``es-legal`` secret file (a JSON object of the eight, delivered like every secret, Part 09 §9.8), so they never enter
-the repository (I-8, K13). A page renders them when they are present and leaves ``{{NAME}}`` when they are not. The
-computed tokens are always replaced: ``{{WINDOW_DAYS}}`` from ``search_window()`` (REQ-F2-16), ``{{STORE_TABLE}}`` and
-``{{NEVER_STORED}}`` from §8.11's source (``es.config.store_table``), ``{{DMCA_ELEMENTS}}`` from the list the one reply
+**Tokens.** The three placeholders of §8.10 as amended (``PLACEHOLDERS``: the operator's name, the one contact address
+and its mail provider; Q-112) are deployment values: HUMAN-H13 supplies them in the ``es-legal`` secret file (a JSON
+object, delivered like every secret, Part 09 §9.8), so they never enter the repository (I-8, K13).
+``{{PRIVACY_EMAIL}}`` and ``{{ABUSE_EMAIL}}`` render ``LEGAL_EMAIL``'s value (``ALIASES``). ``{{DMCA_AGENT}}``,
+``{{DMCA_REGISTRATION_DATE}}`` and ``{{GOVERNING_LAW}}`` stay known tokens with no value until the entity exists
+(``UNSET``): a page that uses one keeps its ``{{…}}`` and fails the launch check. A page renders a placeholder when its
+value is present and leaves ``{{NAME}}`` when it is not. The computed tokens are always replaced: ``{{WINDOW_DAYS}}``
+from ``search_window()`` (REQ-F2-16), ``{{STORE_TABLE}}`` and ``{{NEVER_STORED}}`` from §8.11's source
+(``es.config.store_table``), ``{{DMCA_ELEMENTS}}`` from the list the one reply
 quotes (``es.shell.legal.DMCA_ELEMENTS``).
 
 **Pages.** ``/legal`` (the index, then each document's state); ``/legal/<doc>``: the version in force, a pending one
 announced with its date, or, before any is published, the newest draft marked "not in force"; ``/legal/<doc>/<v>``: one
-version; each lists the other versions. ``/legal/transparency`` counts suppressions per basis per quarter, every
+version; each lists the other versions. A version in force or superseded shows the effective date ``effective`` records
+for it, and none when the value has none; no page shows a file's name as its date. A version never published and older
+than a newer version of its document on disk is neither listed nor served (§8.10 as amended): it stays in the
+repository as a record. ``/legal/transparency`` counts suppressions per basis per quarter, every
 count below 10 shown as "fewer than 10" (§2.9, a MAY).
 
-**Production start-up** refuses while the ``es-legal`` file is absent or any value is empty (``require_values``), and
-the **launch check** (``python -m es.console.legal launch-check``) fails while a value is missing, a rendered page
-still holds ``{{``, or a document has no published version whose file exists: it fails while H13 or H14 is open.
+**Production start-up** refuses while the ``es-legal`` file is absent or any of the three values is empty
+(``require_values``). It also accepts, and never renders, the five keys of the earlier set (``RETIRED``): production's
+stand-in has all eight (GATE DECISIONS 2026-12-26T17:00:33Z), and a release must not wait on the operator's new version.
+The **launch check** (``python -m es.console.legal launch-check``) fails while a value is missing, ``es-legal`` still
+holds a retired key, a value is a stand-in (``stand_in_problems``: an address that is not one ``local@domain`` with a
+dotted domain or is at a domain reserved by RFC 2606 or RFC 6761, or a value that says it is pending),
+``[renewals] dmca_registered`` is set while the pages say no agent is registered, a rendered page still holds ``{{``,
+or a document has no published version whose file exists: it fails while H13 or H14 is open.
 """
 
 from __future__ import annotations
@@ -32,7 +46,7 @@ import re
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Final
 
@@ -42,6 +56,7 @@ from starlette.responses import Response
 from starlette.routing import Route
 
 from es.clock import SYSTEM_CLOCK
+from es.config.ops import load_ops
 from es.config.secrets import SecretFiles, SecretMissingError, database_conninfo
 from es.config.settings import Settings, SettingsError
 from es.config.store_table import StoreTable, load_store_table
@@ -51,27 +66,39 @@ from es.shell.legal import DMCA_ELEMENTS
 from es.shell.terms import DOCS, Versions
 
 __all__ = [
+    "ALIASES",
     "LEGAL_DIR",
     "LEGAL_ROUTES",
     "LEGAL_SECRET",
     "PLACEHOLDERS",
+    "RETIRED",
+    "UNSET",
     "LegalTextError",
     "launch_check",
     "load_values",
     "parse_values",
     "render_text",
     "require_values",
+    "stand_in_problems",
     "versions_on_disk",
 ]
 
 LEGAL_DIR: Final = Path(__file__).resolve().parents[2] / "legal"
 LEGAL_SECRET: Final = "es-legal"  # noqa: S105 -- a secret file's name, not a value
-PLACEHOLDERS: Final = ("ENTITY_NAME", "DMCA_AGENT", "DMCA_REGISTRATION_DATE", "GOVERNING_LAW", "LEGAL_EMAIL",
-                       "PRIVACY_EMAIL", "ABUSE_EMAIL", "MAIL_PROVIDER")  # fmt: skip
+PLACEHOLDERS: Final = ("ENTITY_NAME", "LEGAL_EMAIL", "MAIL_PROVIDER")  # §8.10 as amended (Q-112)
+ALIASES: Final = {"PRIVACY_EMAIL": "LEGAL_EMAIL", "ABUSE_EMAIL": "LEGAL_EMAIL"}  # one address for all three (Q-112)
+UNSET: Final = ("DMCA_AGENT", "DMCA_REGISTRATION_DATE", "GOVERNING_LAW")  # no value until the entity exists (Q-112)
+RETIRED: Final = ("DMCA_AGENT", "DMCA_REGISTRATION_DATE", "GOVERNING_LAW", "PRIVACY_EMAIL", "ABUSE_EMAIL")
 TITLES: Final = {"terms": "Terms of Service", "acceptable-use": "Acceptable Use Policy", "privacy": "Privacy Policy"}
 SMALL_CELL: Final = 10  # §2.9: cells below 10 are merged into one "fewer than 10"
 _VERSION_FILE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.md$")
 _TOKEN = re.compile(r"\{\{([A-Z_]+)\}\}")
+# The stand-in rules (§8.10 as amended; ADR-090): RFC 2606's and RFC 6761's reserved names, and the words of a value
+# that says it is pending. Whole words, so a real name holding one of those letter runs is not refused.
+_RESERVED_TLDS = frozenset({"invalid", "example", "test", "localhost"})
+_RESERVED_DOMAINS = ("example.com", "example.net", "example.org")
+_ADDRESS = re.compile(r"[^@\s]+@([^@\s]+)")
+_PENDING = re.compile(r"(?i:\b(?:pending|tbd|todo|placeholder)\b)|HUMAN-H")
 _WINDOW = "SELECT (extract(epoch FROM search_window()) / 86400)::int"
 
 
@@ -83,20 +110,26 @@ class LegalTextError(ValueError):
 
 
 def parse_values(raw: bytes) -> dict[str, str]:
-    """The ``es-legal`` file: a JSON object with exactly the eight names, each a non-empty one-line string. The error
+    """The ``es-legal`` file: a JSON object with the three names, each a non-empty one-line string, and any of the five
+    retired names, kept so the launch check can name them and never rendered. Any other name is refused. The error
     names the keys, never a value."""
     try:
         value = json.loads(raw.decode("utf-8"))
     except UnicodeDecodeError, json.JSONDecodeError:
         raise LegalTextError(f"{LEGAL_SECRET} is not a JSON object") from None
-    if not isinstance(value, dict) or set(value) != set(PLACEHOLDERS):
+    allowed = {*PLACEHOLDERS, *RETIRED}
+    if not isinstance(value, dict) or not set(PLACEHOLDERS) <= set(value) <= allowed:
         missing = sorted(set(PLACEHOLDERS) - set(value)) if isinstance(value, dict) else list(PLACEHOLDERS)
-        raise LegalTextError(f"{LEGAL_SECRET} holds exactly {', '.join(PLACEHOLDERS)}; missing: {', '.join(missing)}")
-    bad = [k for k in PLACEHOLDERS if not isinstance(value[k], str) or not value[k].strip() or "{{" in value[k]
+        unknown = sorted(set(value) - allowed) if isinstance(value, dict) else []
+        raise LegalTextError(f"{LEGAL_SECRET} holds {', '.join(PLACEHOLDERS)} (and may still hold the retired "
+                             f"{', '.join(RETIRED)}); missing: {', '.join(missing) or 'none'}; unknown: "
+                             f"{len(unknown)} key(s)")  # fmt: skip
+    keys = [k for k in (*PLACEHOLDERS, *RETIRED) if k in value]
+    bad = [k for k in keys if not isinstance(value[k], str) or not value[k].strip() or "{{" in value[k]
            or not value[k].isprintable()]  # fmt: skip
     if bad:
         raise LegalTextError(f"{LEGAL_SECRET}: {', '.join(bad)} must be non-empty printable text")
-    return {k: value[k].strip() for k in PLACEHOLDERS}
+    return {k: value[k].strip() for k in keys}
 
 
 def load_values(files: SecretFiles) -> dict[str, str] | None:
@@ -154,11 +187,12 @@ def render_text(
         "NEVER_STORED": store.never_stored,  # it ends with its full stop
         "DMCA_ELEMENTS": "\n".join(f"- {line}" for line in DMCA_ELEMENTS.values()),
     }
-    known = computed | dict(values or {})
+    given = {k: v for k, v in (values or {}).items() if k in PLACEHOLDERS}  # a retired key is never rendered
+    known = computed | given | {alias: given[key] for alias, key in ALIASES.items() if key in given}
 
     def fill(match: re.Match[str]) -> str:
         name = match.group(1)
-        if name not in computed and name not in PLACEHOLDERS:
+        if name not in computed and name not in PLACEHOLDERS and name not in ALIASES and name not in UNSET:
             raise LegalTextError(f"unknown token {{{{{name}}}}}")
         return known.get(name, match.group(0))
 
@@ -169,6 +203,7 @@ def render_text(
 class Listed:
     version: str
     status: str  # "in force", "takes effect <date>", "superseded", "draft, not in force"
+    effective: str | None = None  # in force or superseded: the date ``effective`` records for it (Q-112)
 
 
 def _status(version: str, seen: Versions | None) -> str:
@@ -181,8 +216,21 @@ def _status(version: str, seen: Versions | None) -> str:
     return "draft, not in force"
 
 
+def _listed(version: str, seen: Versions | None) -> Listed:
+    status = _status(version, seen)
+    dated = seen is not None and status in ("in force", "superseded")
+    return Listed(version, status, seen.effective_on(version) if dated and seen is not None else None)
+
+
+def listed_versions(doc: str, seen: Versions | None, directory: Path = LEGAL_DIR) -> list[str]:
+    """The versions a page lists and serves, newest first: every one on disk except a version never published that is
+    older than a newer version of its document (§8.10 as amended, Q-112). Published: ``Versions.published``."""
+    on_disk = versions_on_disk(doc, directory)
+    return [v for n, v in enumerate(on_disk) if n == 0 or (seen is not None and seen.published(v))]
+
+
 def listing(doc: str, seen: Versions | None, directory: Path = LEGAL_DIR) -> list[Listed]:
-    return [Listed(v, _status(v, seen)) for v in versions_on_disk(doc, directory)]
+    return [_listed(v, seen) for v in listed_versions(doc, seen, directory)]
 
 
 def shown_version(doc: str, seen: Versions | None, directory: Path = LEGAL_DIR) -> str | None:
@@ -197,14 +245,53 @@ def shown_version(doc: str, seen: Versions | None, directory: Path = LEGAL_DIR) 
 # ---------------------------------------------------------------------------------------------------- launch check
 
 
+def _reserved(domain: str) -> bool:
+    """RFC 2606 and RFC 6761: the four reserved top-level names (a bare ``invalid`` included) and ``example.com``,
+    ``example.net``, ``example.org`` with their subdomains."""
+    domain = domain.lower().rstrip(".")
+    return domain.rsplit(".", 1)[-1] in _RESERVED_TLDS or any(
+        domain == d or domain.endswith("." + d) for d in _RESERVED_DOMAINS
+    )
+
+
+def stand_in_problems(values: Mapping[str, str], dmca_registered: date | None = None) -> list[str]:
+    """The launch check's rules on ``es-legal`` and the DMCA date (§8.10 and §9.11 as amended; Q-112): one problem line
+    a rule, naming the keys and the rule, never a value. Empty: the values may launch."""
+    problems = []
+    retired = [k for k in RETIRED if k in values]
+    if retired:
+        problems.append(f"{LEGAL_SECRET} still holds the retired {', '.join(retired)}: a new version holds exactly "
+                        f"{', '.join(PLACEHOLDERS)} (Q-112)")  # fmt: skip
+    address = values.get("LEGAL_EMAIL")
+    if address is not None:
+        match = _ADDRESS.fullmatch(address)
+        domain = match.group(1) if match else ""
+        labels = domain.split(".")
+        if match and _reserved(domain):
+            problems.append("LEGAL_EMAIL is at a reserved domain (RFC 2606, RFC 6761): a stand-in (Q-112)")
+        elif not match or len(labels) < 2 or not all(labels):
+            problems.append("LEGAL_EMAIL is not one address local@domain with a dotted domain (Q-112)")
+    pending = [k for k in (*PLACEHOLDERS, *RETIRED) if k in values and _PENDING.search(values[k])]
+    if pending:
+        problems.append(f"{', '.join(pending)} say(s) the value is pending: a stand-in (Q-112)")
+    if dmca_registered is not None:
+        problems.append("[renewals] dmca_registered is set, and the pages say no DMCA agent is registered (Q-112): a "
+                        "registration comes with a new text version and a spec change")  # fmt: skip
+    return problems
+
+
 def launch_check(
     values: Mapping[str, str] | None, published: Mapping[str, Versions | None], window_days: int | None, now: datetime,
-    directory: Path = LEGAL_DIR,
+    directory: Path = LEGAL_DIR, *, dmca_registered: date | None = None,
 ) -> list[str]:  # fmt: skip
     """REQ-C6-27: every problem that keeps the pages from launch. Empty: ready."""
     problems = []
     if values is None:
         problems.append(f"placeholders unset: {', '.join(PLACEHOLDERS)} ({LEGAL_SECRET}; HUMAN-H13)")
+        if dmca_registered is not None:
+            problems += stand_in_problems({}, dmca_registered)
+    else:
+        problems += stand_in_problems(values, dmca_registered)
     if window_days is None:
         problems.append("window_days is unset")
     pages: list[tuple[str, str | None, str | None]] = [("/legal", None, None)]
@@ -242,15 +329,13 @@ async def _check(settings: Settings, files: SecretFiles) -> list[str]:
         return [str(exc)]
     async with await psycopg.AsyncConnection.connect(database_conninfo(settings, files), autocommit=True) as conn:
         published, days = await _published(conn)
-    return launch_check(values, published, days, SYSTEM_CLOCK.now())
+    return launch_check(values, published, days, SYSTEM_CLOCK.now(), dmca_registered=load_ops().dmca_registered)
 
 
-# Invented values for the local stack and tests (I-8, K13: never a real one; `.invalid` is reserved, RFC 2606).
+# Invented values for the local stack and tests (I-8, K13: never a real one; `.invalid` is reserved, RFC 2606). They
+# fail the launch check's reserved-domain rule, as intended: the local stack is never launched (Q-112).
 INVENTED_VALUES: Final = {
-    "ENTITY_NAME": "Example Entity LLC", "DMCA_AGENT": "Agent Example, 1 Example Way, Example City",
-    "DMCA_REGISTRATION_DATE": "2000-01-01", "GOVERNING_LAW": "the laws of Example State",
-    "LEGAL_EMAIL": "legal@example.invalid", "PRIVACY_EMAIL": "privacy@example.invalid",
-    "ABUSE_EMAIL": "abuse@example.invalid", "MAIL_PROVIDER": "Example Mail",
+    "ENTITY_NAME": "Example Person", "LEGAL_EMAIL": "legal@example.invalid", "MAIL_PROVIDER": "Example Mail",
 }  # fmt: skip
 
 
@@ -320,12 +405,12 @@ async def _document(request: Request, doc: str, version: str | None) -> Response
         return _unavailable()
     seen = inputs.published[doc]
     shown = shown_version(doc, seen, LEGAL_DIR) if version is None else version
-    if shown is None or shown not in versions_on_disk(doc, LEGAL_DIR):
+    if shown is None or shown not in listed_versions(doc, seen, LEGAL_DIR):
         return error_page(404, "Not found", f"There is no version {version} of this document.")
     text = render_text(_source(doc, shown, LEGAL_DIR), values=inputs.values, window_days=inputs.window_days)
     others = [v for v in listing(doc, seen) if v.version != shown]
     return page("legal.html", title=TITLES[doc], body=markdown(text).html, docs=None, doc=doc,
-                shown=Listed(shown, _status(shown, seen)), versions=others)  # fmt: skip
+                shown=_listed(shown, seen), versions=others)  # fmt: skip
 
 
 async def legal_doc(request: Request) -> Response:

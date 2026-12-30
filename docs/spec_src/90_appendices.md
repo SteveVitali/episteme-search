@@ -99,7 +99,7 @@ Rule text and acceptance: §2.16.
 | REQ-B2-20 | MUST | M1 | §2.8 | 05_B2 | 17_F2; Q-69; Q-73; O2 |
 | REQ-B2-21 | MUST | M4b | §2.9 | 05_B2 | Q-81; Q-86; Q-92 |
 | REQ-B2-22 | MUST | M4b | §2.9 | 05_B2 | O2; Q-81; Q-86; Q-91 |
-| REQ-B2-23 | MUST | M4c | §2.9 | 05_B2 | 15_E1 D2 |
+| REQ-B2-23 | MUST | M4c | §2.9 | 05_B2 | 15_E1 D2; Q-112 |
 | REQ-B2-24 | MUST | M4b | §2.14 | 05_B2 | — |
 | REQ-B2-25 | MUST | M4b | §2.14 | 05_B2 | 16_F1 D12; 18_F3 (REQ-F3-20); Q-65; Q-72; O2 |
 | REQ-B2-26 | MUST | M1 | §2.10 | 05_B2 | 15_E1 D2; 08_C3 D10 |
@@ -392,7 +392,7 @@ Rule text and acceptance: §8.14.
 | REQ-C6-24 | MUST | M4b | §8.11 | 11_C6 | 16_F1 D12; Q-65; Q-72; O2; Q-88 |
 | REQ-C6-25 | MUST | M4b | §8.9 | 11_C6 | — |
 | REQ-C6-26 | MUST | M4b | §8.9 | 11_C6 | — |
-| REQ-C6-27 | MUST | M4b | §8.10 | 11_C6 | 16_F1 D12 |
+| REQ-C6-27 | MUST | M4b | §8.10 | 11_C6 | 16_F1 D12; Q-112 |
 | REQ-C6-28 | MUST | M4b | §8.10 | 11_C6 | Q-81; Q-86; Q-91 |
 | REQ-C6-29 | MUST | M4b | §8.8 | 11_C6 | — |
 | REQ-C6-30 | SHOULD | M4b | §8.8 | 11_C6 | — |
@@ -438,7 +438,7 @@ Rule text and acceptance: §9.15.
 | REQ-D1-29 | SHOULD | M4c | §9.12 | 12_D1 | 16_F1 |
 | REQ-D1-30 | MUST | M4c | §9.12 | 12_D1 | 15_E1 D2; O2 |
 | REQ-D1-31 | MUST | M4c | §9.13 | 12_D1 | 15_E1 D2; 16_F1 D11; 18_F3 D2 |
-| REQ-D1-32 | MUST | M4c | §9.13 | 12_D1 | 15_E1 D2; 16_F1 D12; 18_F3 |
+| REQ-D1-32 | MUST | M4c | §9.13 | 12_D1 | 15_E1 D2; 16_F1 D12; 18_F3; Q-112 |
 | REQ-D1-33 | SHOULD | M4c | §9.2 | 12_D1 | O2 |
 | REQ-D1-34 | MUST | spec | §9.2 | 12_D1 | — |
 | REQ-F1-01 | MUST | M4c | §9.3 | 16_F1 | — |
@@ -491,14 +491,14 @@ Rule text and acceptance: §10.17.
 | REQ-D3-01 | MUST | M1 | §10.6 | 14_D3 | — |
 | REQ-D3-02 | MUST | M0 | §10.6 | 18_F3 | 18_F3; Q-57 |
 | REQ-D3-03 | MUST | M1 | §10.7 | 18_F3 | 18_F3; Q-56; Q-104 |
-| REQ-D3-04 | MUST | M0 | §10.6 | 18_F3 | 18_F3; Q-105 |
+| REQ-D3-04 | MUST | M0 | §10.6 | 18_F3 | 18_F3; Q-105; Q-113 |
 | REQ-D3-05 | MUST | M0 | §10.7 | 14_D3 | — |
 | REQ-D3-06 | MUST | M1 | §10.8 | 18_F3 | 18_F3 |
 | REQ-D3-07 | MUST | M1 | §10.8 | 18_F3 | 18_F3; Q-70; Q-104 |
 | REQ-D3-08 | MUST | M0 | §10.15 | 14_D3 | 18_F3 (REQ-F3-17); Q-104 |
 | REQ-D3-09 | MUST | M1 | §10.8 | 18_F3 | 18_F3; Q-64; S-132 |
 | REQ-D3-10 | MUST | M1 | §10.8 | 18_F3 | 18_F3 D4 |
-| REQ-D3-11 | MUST | M3 | §10.10 | 18_F3 | 18_F3 D5; Q-104 |
+| REQ-D3-11 | MUST | M3 | §10.10 | 18_F3 | 18_F3 D5; Q-104; Q-113 |
 | REQ-D3-12 | MUST | M1 | §10.8 | 18_F3 | 18_F3 |
 | REQ-D3-13 | MUST | M3 | §10.9 | 18_F3 | 18_F3 D4 |
 | REQ-D3-14 | MUST | M1 | §10.9 | 14_D3 | Q-88 |
@@ -525,14 +525,14 @@ Rule text and acceptance: §10.17.
 | REQ-F3-05 | MUST | M3 | §10.4 | 18_F3 | — |
 | REQ-F3-06 | MUST | M4c | §10.5 | 18_F3 | Q-66; Q-75; Q-79 |
 | REQ-F3-07 | MUST | M4c | §10.5 | 18_F3 | — |
-| REQ-F3-08 | MUST | M0 | §10.6 | 18_F3 | — |
+| REQ-F3-08 | MUST | M0 | §10.6 | 18_F3 | Q-113 |
 | REQ-F3-09 | MUST | M1 | §10.8 | 18_F3 | — |
 | REQ-F3-10 | MUST | M1 | §10.8 | 18_F3 | — |
 | REQ-F3-11 | MUST | M1 | §10.8 | 18_F3 | — |
 | REQ-F3-12 | MUST | M3 | §10.9 | 18_F3 | — |
-| REQ-F3-13 | MUST | M3 | §10.10 | 18_F3 | Q-104 |
+| REQ-F3-13 | MUST | M3 | §10.10 | 18_F3 | Q-104; Q-113 |
 | REQ-F3-14 | MUST | M3 | §10.10 | 18_F3 | Q-104 |
-| REQ-F3-15 | MUST | M3 | §10.10 | 18_F3 | Q-80; Q-87 |
+| REQ-F3-15 | MUST | M3 | §10.10 | 18_F3 | Q-80; Q-87; Q-113 |
 | REQ-F3-16 | MUST | M1 | §10.15 | 18_F3 | Q-104 |
 | REQ-F3-17 | MUST | M0 | §10.15 | 18_F3 | Q-104 |
 | REQ-F3-18 | MUST | M3 | §10.14 | 18_F3 | Q-104 |
@@ -574,7 +574,7 @@ Rule text and acceptance: §11.14.
 ## Appendix B — decision register
 
 The operator's rulings are binding; a later one beats an earlier one. Full wording, dates and channels are in
-`docs/research-ledger.md`, except for Q-97 to Q-111: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21, Q-107 on 2026-12-22, Q-108 on 2026-12-24, Q-109 on 2026-12-28, Q-110 on 2026-12-29, Q-111 on 2026-12-30), after
+`docs/research-ledger.md`, except for Q-97 to Q-113: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21, Q-107 on 2026-12-22, Q-108 on 2026-12-24, Q-109 on 2026-12-28, Q-110 on 2026-12-29, Q-111 to Q-113 on 2026-12-30), after
 ratification and the decomposition, by answers to multiple-choice questions, and the research ledger was frozen by then, so this register
 holds them, with the chosen option in quotes, and the manifest's `## Spec amendments applied` names their edits. The synthesis rulings resolve conflicts between notes, by the authority order: operator
 rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note
@@ -624,7 +624,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-36 | MCP authentication | the same API key as a bearer token; OAuth 2.1 is a graduation item |
 | Q-37 | Answer-faithfulness judge | a non-Claude judge, offline evaluation only, within Q-27 |
 | Q-38 | GitHub sign-in scope | no scope, no stored email; notices by dashboard and changelog |
-| Q-39 | Operating entity and DMCA agent | Episteme's; the address stays outside the repository |
+| Q-39 | Operating entity and DMCA agent | Episteme's; the address stays outside the repository. Until the entity exists, Q-112: the operator in person, no agent registered |
 | Q-40 | The operating defaults C-1 to C-15 | 05_B2's working defaults stand by operator ruling |
 | Q-41 | Paid samples in the spec program | a small Claude sample; no Voyage call until training on inputs is switched off |
 | Q-42 | Feed polling and publisher fetching | none in this product |
@@ -641,7 +641,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-53 | Verbatim guard length | 10 words; tune the prompt first; ask only if drops stay above 2% |
 | Q-54 | LLM line and committed use | on demand with the $20 Claude budget |
 | Q-55 | Per-account LLM quotas | 3 Asks and 10 summaries a day; no 25% fairness rule |
-| Q-56 | Who labels evaluation data | models: Opus 5.5 for relevance, two non-Claude vendors for answers; reports say "model-labelled, not human-validated". "Two non-Claude vendors" superseded by Q-104 (Opus for relevance and the banner stand) |
+| Q-56 | Who labels evaluation data | models: Opus 5.5 for relevance, two non-Claude vendors for answers; reports say "model-labelled, not human-validated". "Two non-Claude vendors" superseded by Q-104 (Opus for relevance and the banner stand). Until the operator settles answer-label disagreements, Opus 5.5 does (Q-113) |
 | Q-57 | Retention of real-text test and evaluation copies | 97 days from fetch, per copy; never committed |
 | Q-58 | The three build gates | kept; the operator approves their thresholds at ratification |
 | Q-59 | CI minutes | heavy jobs turn weekly when minutes run short; no spending increase |
@@ -697,6 +697,8 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-109 | M4c.10's first RB-5 drill (D-M4c.6-3): §9.13's RB-5 row holds a quarterly "one-day CC-NEWS re-ingest" in the cold-path drill, but drill mode starts no worker and builds no vendor client (§9.10, REQ-D1-23), so a drill cannot ingest or embed a day. Keep the re-ingest with a new trigger, amend the spec, or waive it by ADR? | **"Drop the re-ingest from the drill (Recommended)"** (2026-12-28T17:53:24Z). The recorder's reading: §9.13's quarterly cold-path drill drops the one-day CC-NEWS re-ingest; the drill loads the newest `userstate/` copy into an empty, migrated database and checks the restored data and the copy's counts only; drill mode stays free of worker and vendor calls (§9.10). A real cold path keeps Part 03 §3.11.3's re-ingest and Part 10 §10.4's budget move. M4c.10a brings RB-5 into line. No requirement id is added, withdrawn or changed |
 | Q-110 | HUMAN-H19 (2026-12-29): production has no outlet registry. Only evaluation and tests call §2.4's loader, `es-admin` has no registry command and §8.12 lists none, so every capture is `unlisted` (§2.4 "Host match") and the backfill marks files done with no document. Stop the worker, and how is the registry loaded? | **"Stop the worker now (Recommended)"** and **"Insert M4c.10b, then I finish H19 (Recommended)"** (2026-12-29T08:28:15Z). The recorder's reading: an insert, M4c.10b, adds `es-admin registry load` (§2.4's loader, audited), `ES_CCNEWS_CONTACT_URL` on the api service, a reset that re-queues files ingested before the registry, tests and runbook steps, and amends §8.12's list. The planner's reading, written into §2.4, §3.11.3, §4.14, §8.12 and §9.13: the command loads a committed version from the release image by number; production loads the committed versions in order from version 1 before its first backfill; while no version is stored no file is read (`registry_missing`) and `backfill seed` and `backfill reset` refuse; `backfill reset` re-queues afresh every file inside the window read before the first version or with no stored document, and every `listed` file without a live job, records an unfinished one outside the window `skipped`, and so is also the cold path's step 4. The operator may rule otherwise. No requirement id is added, withdrawn or changed |
 | Q-111 | M4c.10c (2026-12-30): §10.13's benchmark runs on the operator's account at plan `bench` and returns it to `free`, but §8.3 sets a plan only at `account create` and §8.12 lists no command that changes one (OPEN FINDINGS 2026-12-24); and the drill VM starts `es-snapshot-sweep.timer` and `es-reboot-window.timer` as `es-vm@`, which §9.10 does not list among the timers a drill VM leaves off (OPEN FINDINGS 2026-12-28, the D-M4c.10a-1 drill). Insert one fix ticket now? | **"can you do the human stuff for me, and raise anything you absolutely need from me interactively. in parallel, start the other work that is not blocked"** (2026-12-30T07:30:30Z), given to the orchestrator's proposal of the insert M4c.10c. The recorder's reading: a go for the insert as proposed, which named an audited command that changes an account's plan (`bench` and back) and the two timers gated off on a drill VM. The planner's reading, written into §8.12 and §9.10: `es-admin account plan <login or acc_id> <plan> --reason` sets `accounts.plan` to a plan of `config/quotas.toml`, refuses an unknown plan, writes nothing for the plan the account already has, and writes its audit row; the next request reads the new plan; and a drill VM starts neither the snapshot-sweep nor the reboot-window timer. The operator may rule otherwise. No requirement id is added, withdrawn or changed |
+| Q-112 | GATE-G3 (2026-12-30): HUMAN-H13 (the entity, the DMCA agent, the addresses, governing law) was on "Later", and launch waited on it. Launch before the entity? Then: whom the pages name as operator; the DMCA agent; the contact address; the governing-law clause. And (H11 item 1) the approved privacy text says evaluation uses a separate Anthropic key while production uses the same one (the waiver of 2026-12-24): a new product key, or change the text? And (H14 item 4) the three texts' effective date? | **"let's launch before legal entity"** (2026-12-30T07:54:23Z); then (2026-12-30T07:55:48Z) **"Me, by name (Recommended)"**, **"Launch without it"**, **"One address for all three"** and **"Leave the clause out for now"**; **"Change the privacy text"** (2026-12-30T07:46:22Z); **"The launch date (Recommended)"** (2026-12-30T07:46:53Z). The recorder's reading: launch does not wait for the entity; the pages name the operator personally, the name a value outside the repository; no DMCA agent is registered, and the risk of launching so was stated and taken by the operator; one address for legal, privacy and abuse mail; no governing-law clause; the shared Anthropic key stays and the text says so; the three texts take effect on the launch day, confirmed at GATE-G3; the operator approves the changed texts. The planner's reading, written into §2.9, §2.10, §2.14, §8.8, §8.10, §9.11, §9.13, §10.15, §11.8 and §11.9: REQ-B2-23 is waived until the entity exists, not withdrawn; `/legal` says no agent is registered yet and gives the address for notices, and no page implies a registration or a safe harbor; an empty `dmca_registered` means no designation, and its alert is quiet until a date is set; `{{LEGAL_EMAIL}}` is the one address and `{{PRIVACY_EMAIL}}` and `{{ABUSE_EMAIL}}` render it; the launch check fails on a stand-in value (a reserved-domain address, a pending value); a version is named by the date its file was written and takes effect on the date `terms publish` gives it, recorded in the value's `effective`; GATE-G3 rows 11, 12 and 15 show H13 waived, never done. M4c.10d brings the repository into line. The operator may rule otherwise. Requirements change: REQ-B2-23 is waived until the entity exists, and it, REQ-C6-27 and REQ-D1-32 are amended in place |
+| Q-113 | HUMAN-H7 (2026-12-30): the four answer-label disagreements of M3.9 pass 1 wait on the operator's settlement. Settle them now? | **"wait pause, I don't want to do human labeling yet, for now let's just use frontier models at xhigh effort, e.g. opus 5.5 xhigh instead"** (2026-12-30T07:35:59Z) and **"but otherwise, continue as we planned"** (2026-12-30T07:36:04Z). The recorder's reading: no human labeling for now; Opus 5.5 at `xhigh` settles instead; three blind reads were taken of each of the four items and kept outside git beside the packets; reports say model-labelled, not human-validated, and that Claude also wrote the answers; H7 stays open. The planner's reading, written into §2.10, §10.7, §10.10 and §11.8: three blind reads, the label at least two give, citation verdicts as the operator's key takes them, no majority leaves the item unsettled; the labeler value `model-settlement:claude-opus-5.5-xhigh@<prompt>`, never `operator`; a later operator settlement replaces the model's. Relevance labels, H5's Opus sessions, are model labels already, and this row does not change them. M4c.10d brings the repository into line. The operator may rule otherwise. Requirements change: REQ-D3-04, REQ-D3-11, REQ-F3-08, REQ-F3-13 and REQ-F3-15 are amended in place |
 
 ### B.2 Contract
 

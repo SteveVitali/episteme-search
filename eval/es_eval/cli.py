@@ -6,7 +6,9 @@ At M0 it validates golden files, reports spend against the stop rule and manages
 the runs are M1.9's and M3.9's. M1.9 adds ``draft``, ``review`` and ``determinism`` (``es_eval.searcheval``).
 ``early-vm`` is M1.11's early measurement (``es_eval.early_vm``); ``replay`` is M1.10's ``eval-replay``
 (``es_eval.replay``); ``gsm`` is M2.1's GS-M report (``es_eval.gsm``, no vendor call); ``settle`` is the
-operator's screen for answer labels that disagree (``es_eval.labels``, M3.8); ``answers estimate`` prints what M3.9's
+operator's screen for answer labels that disagree (``es_eval.labels``, M3.8), and ``settle-model run|import`` the
+model's three blind reads that settle them until the operator does (``es_eval.settlemodel``, M4c.10d; Claude Code
+sessions under the operator's login, no API spend); ``answers estimate`` prints what M3.9's
 pass 1 or 2 may cost (``es_eval.answerpass``), and its other steps run the passes (``es_eval.passone``,
 ``es_eval.passtwo``). ``theta`` is §7.1's monitor θ procedure (``es_eval.theta``, M4a.2; Voyage and Luna, run at
 M4c.7). Only those steps, ``theta``,
@@ -44,6 +46,7 @@ from es_eval import (
     rerankgate,
     runmeasures,
     runreport,
+    settlemodel,
     spend,
     store,
     theta,
@@ -84,6 +87,7 @@ def _parser() -> argparse.ArgumentParser:
     replay.add_commands(commands)
     gsm.add_commands(commands)
     labels.add_commands(commands)
+    settlemodel.add_commands(commands)
     theta.add_commands(commands)
     steps = answerpass.add_commands(commands)
     passone.add_commands(steps)
@@ -152,7 +156,7 @@ def main(argv: Sequence[str] | None = None, clock: Clock = SYSTEM_CLOCK) -> int:
         return _main(argv, clock)
 
 
-def _main(argv: Sequence[str] | None, clock: Clock) -> int:  # noqa: PLR0911 -- one return a step
+def _main(argv: Sequence[str] | None, clock: Clock) -> int:  # noqa: PLR0911, PLR0912 -- one return a step
     args = _parser().parse_args(argv)
     if args.command == "validate":
         return _validate(args.paths)
@@ -172,6 +176,8 @@ def _main(argv: Sequence[str] | None, clock: Clock) -> int:  # noqa: PLR0911 -- 
         return theta.command(args, clock)
     if args.command == "settle":
         return labels.settle_command(args, clock)
+    if args.command == "settle-model":
+        return settlemodel.command(args, clock)
     if args.command in gsm.RUN_STEPS:
         return gsm.RUN_STEPS[args.command](args, clock)
     if args.command in gaterun.RUN_STEPS:

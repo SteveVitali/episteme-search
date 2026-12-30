@@ -40,3 +40,14 @@ A ticket that depends on this row but runs before it is ticked opens a `D-<TICKE
 "H13 · owner: the operator · trigger: M4b entry; before GATE-G3", how to verify — and reports "gate
 pending": never a failure, never a fabricated pass, never a claim this row withholds (DEFERRALS
 rule 5; spec §11.8 deferral rule).
+
+> Amended 2026-12-30: per `00_MANIFEST.md` § Spec amendments applied, the 2026-12-30 Q-112 entry (spec v1.11; §11.8
+> H13 as amended). The operator decided to launch before the legal entity (GATE DECISIONS 2026-12-30T07:54:23Z, "let's
+> launch before legal entity") and what the pages say until it exists (2026-12-30T07:55:48Z: "Me, by name
+> (Recommended)", "Launch without it", "One address for all three", "Leave the clause out for now"). Read the
+> checklist above with that: the entity (item 1, beyond the operator's own name), the agent's registration (item 2),
+> its date (item 3) and governing law (item 6) are waived by the operator until the entity exists, and are shown as
+> waived, never as done, in GATE-G3 rows 11, 12 and 15 and in the launch checklist. Still owed: the operator's own
+> name for the pages, one contact address for legal, privacy and abuse mail (item 4), its mail provider (item 5), and
+> every value kept outside the repository (item 7), as a new `es-legal` version (D-M4c.10d-1, after M4c.10d). No box
+> above is ticked by this note; the boxes stay the operator's.

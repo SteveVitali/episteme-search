@@ -20,8 +20,14 @@ def _text_blocks(path: Path) -> list[str]:
 
 
 def _spec_template() -> str:
-    [template] = [b for b in _text_blocks(SPEC) if b.startswith("Subject: Your notice")]
-    return template
+    """§2.9's template with its last line replaced by §2.9's pre-entity block (Q-112): the reply while no designated
+    agent is registered. Both are read from the spec, never copied here."""
+    blocks = _text_blocks(SPEC)
+    [template] = [b for b in blocks if b.startswith("Subject: Your notice")]
+    [line] = [b for b in blocks[blocks.index(template) + 1 :][:1] if "\n" not in b]
+    head, agent = template.rsplit("\n", 1)
+    assert "designated agent" in agent and "operator" in line, (agent, line)
+    return f"{head}\n{line}"
 
 
 def _section(text: str, heading: str) -> str:
@@ -62,3 +68,14 @@ def test_rb12_verify_names_the_60_second_target() -> None:
     assert "Within 60 s" in verify or "within 60 s" in verify
     for path in ("404", "search", "summary"):
         assert path in verify, path
+
+
+def test_the_pre_entity_line_holds_while_no_designation_is_configured_and_rb12_says_the_agents_line_returns() -> None:
+    """§2.9 as amended (Q-112): the pre-entity line is the reply's last line while `[renewals] dmca_registered` is
+    empty; RB-12 says the agent's line returns with the registration."""
+    from es.config.ops import load_ops
+
+    pre_entity = REPLY_TEMPLATE.endswith("<the operator's name>, operator of Episteme search")
+    assert pre_entity == (load_ops().dmca_registered is None)
+    flat = " ".join(RB12.read_text(encoding="utf-8").split())
+    assert "returns with the registration" in flat and "dmca_registered" in flat

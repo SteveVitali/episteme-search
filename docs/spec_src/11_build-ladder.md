@@ -3,7 +3,7 @@
 This part fixes the order of the build, how each step is proved, what only the operator can do, the three gates, and
 what happens after launch when a limit is reached. Base note: 15_E1, amended by 16_F1 (D1, D9 to D12), 17_F2 (F1) and
 18_F3 (D7), under rulings Q-25, Q-39 to Q-41, Q-43, Q-45 to Q-47, Q-50 to Q-60, Q-67, Q-70, Q-71, Q-76 to Q-83, Q-86
-to Q-88, Q-93 and, after ratification, Q-97 to Q-111. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
+to Q-88, Q-93 and, after ratification, Q-97 to Q-113. "O1" marks a point that no note settles and the synthesis decided; "O2" one the review decided.
 
 **Owned here:** the stages, the seams, the repository layout with its import and clock rules, the test layers, fixture
 classes and fakes, the contract-test and canary rules, the CI jobs, migration ownership, the HUMAN rows, GATE-G1 to
@@ -574,11 +574,11 @@ the claim: never a failure, never an invented pass. M1.9 without H3, for example
 | H4 | the evaluation key in the local environment file only: OpenAI (judge, Sol and Astra). Its terms re-read and the pass recorded (Part 10 §10.15); `store: false` and batch deletion confirmed | Q-64, Q-70, Q-104 | M1.9; GATE-G1 | before M1.9 |
 | H5 | Opus reference labeling: the account's model-improvement setting is off (or the account is Team or Enterprise), with the date in the marker, and no Anthropic API key is in the environment; the operator starts the sessions with one loop command (Part 10 §10.8). About 10 min of attention and some hours unattended, and a second sitting at least a day later for the retest; $0 API (assumed) | Q-56, Q-71 | M1.9's second pass; GATE-G1 | during M1.9 |
 | H6 | an evaluation Anthropic key in a workspace separate from the product's, local environment file only | Q-27 | M3.9; GATE-G2; M4c.7 (R6) | before M3.9 |
-| H7 | settle about 40 answer-label disagreements (17 to 83), about 40 min (assumed, Part 10 §10.10) | Q-56 | M3.9's second pass; GATE-G2 | during M3.9 |
+| H7 | settle about 40 answer-label disagreements (17 to 83), about 40 min (assumed, Part 10 §10.10). Until the operator does, three blind Opus reads settle them (§10.10; Q-113): M3.9's second pass reads that settlement, the row stays open, and an operator settlement made later replaces the model's | Q-56, Q-113 | M3.9's second pass; GATE-G2 | during M3.9 |
 | H8 | the GCP project on Episteme's billing account with budget rights | HP-4; Q-25 | M4c.1 | before M4c.1; creating the project early costs nothing |
 | H11 | secret versions: the product Anthropic key (workspace limit $22), a second API key of H3's Voyage project for production, apart from the evaluation key (Q-100: no second project; Q-102: a second key, so a leaked evaluation key is revoked without stopping production), the GitHub OAuth apps (Part 08 §8.1), `es-app-keys`, `es-db` | HP-7, HP-C6-1; Q-100, Q-102 | H18 | M4c |
 | H12 | the alert role address and the Cloud Monitoring app | HP-11; Q-47 | H18 | M4c |
-| H13 | Episteme's entity and DMCA agent registered with alternate names, the registration date in configuration; legal, privacy and abuse addresses (mail to the legal one is the notice intake, Q-81) and the provider that receives their mail, which the privacy page names (Q-93); governing law. Values stay outside the repository (Part 08 §8.10) | HP-9, HP-C6-2; Q-39, Q-93 | GATE-G3 (REQ-C6-27, B2-23) | during M4b |
+| H13 | Episteme's entity and DMCA agent registered with alternate names, the registration date in configuration; legal, privacy and abuse addresses (mail to the legal one is the notice intake, Q-81) and the provider that receives their mail, which the privacy page names (Q-93); governing law. Values stay outside the repository (Part 08 §8.10). Until the entity exists the operator waived the entity, the agent's registration and its date, and governing law (Q-112); what remains owed is the operator's own name for the pages, one contact address for legal, privacy and abuse mail, and its mail provider | HP-9, HP-C6-2; Q-39, Q-93, Q-112 | GATE-G3 (REQ-C6-27, B2-23) | during M4b |
 | H14 | approve the rendered Terms, Acceptable Use and Privacy texts and set their effective dates | HP-14; Q-40 | GATE-G3 | after M4b.4 |
 | H15 | find the zone's host, add the three records of Part 09 §9.3, note them in Episteme's DNS plan, accept the certificate authority's subscriber agreement | HP-3, HP-F1-1; Q-98 | H18 (first proxy start); GATE-G3 | before H18 (Q-98). The A record names the static address that H18's `pulumi up` creates, so unless the operator reserves the address earlier it is added within H18, after `pulumi up` and before the first proxy start |
 | H17 | GitHub secret-scanning enrolment; the feature stays behind its flag until then | HP-C6-3 | nothing | after launch, optional |
@@ -650,11 +650,11 @@ or raise it to 12.
 | 8 | Restore drill | passed and timed (REQ-C1-18, -19) | Part 09 §9.10 |
 | 9 | The operator's probe, capper tests with the live one | pass (REQ-D1-16, D1-03); probe check 9 answered 200 under `probe_api_key` | Part 09 §9.2, §9.9, §9.13 |
 | 10 | Budgets equal `output.md` §9 | `llm_month` $20; `voyage_month` $11; `variable_month` $31; workspace limit $22; GCP budget $64, stop $76.80 | Part 10 §10.5 |
-| 11 | HUMAN rows ticked | H3, H13, H14, H15, H18, H19 | §11.8 |
-| 12 | Rendered pages | no `{{` left | Part 08 §8.10 |
+| 11 | HUMAN rows ticked | H3, H14, H15, H18, H19 ticked; H13 shown waived by the operator until the entity exists (Q-112), never done, with its remaining values in place (row 12) | §11.8 |
+| 12 | Rendered pages | no `{{` left and no stand-in value (Q-112) | Part 08 §8.10 |
 | 13 | Graduation triggers | the readout lists each one's current value (REQ-E1-14) | §11.11 |
 | 14 | Canary suite at M4c exit, journald included | green, full coverage | §11.5 |
-| 15 | Launch checklist | every blocking item done | Part 09 §9.13 |
+| 15 | Launch checklist | every blocking item done; HP-9 and the DMCA date shown waived by the operator until the entity exists (Q-112), never done | Part 09 §9.13 |
 
 - A latency breach is the operator's to accept (Q-78 disclosed that the `lexical` row may be missed), or opens a ticket
   from §11.11.1. The VM is not resized to pass.

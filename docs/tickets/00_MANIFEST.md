@@ -71,9 +71,9 @@ operator's words (DEFERRALS rule 5). Not scheduled: H1, H9, H10 and H16 (§11.8 
 | HUMAN-H4 | OpenAI and Gemini evaluation keys in the local environment file only; vendor terms re-read and the pass recorded; `store: false` and batch deletion confirmed | the operator | trigger: before M1.9, after H3 (§11.1 M1 entry: "H3 before the first real Voyage call, then H4 and H5") | M1.9; GATE-G1 |
 | HUMAN-H5 | Opus reference labeling sessions (model-improvement off, no Anthropic API key in the environment), started with one loop command; a retest sitting a day later; done during M1.9 | the operator | trigger: M1.9 pass 1 (packets exported; M1.9 listed under RETURN PASS, §11.2 "Two passes"); the retest sitting at least a day after the first | M1.9's second pass; GATE-G1 |
 | HUMAN-H6 | an evaluation Anthropic key in a workspace separate from the product's, local environment file only | the operator | trigger: before M3.9 (§11.1 M3 entry) | M3.9; GATE-G2; M4c.7 (R6) |
-| HUMAN-H7 | settle about 40 answer-label disagreements, done during M3.9 | the operator | trigger: M3.9 pass 1 (the pilot; M3.9 listed under RETURN PASS, §11.2 "Two passes") | M3.9's second pass; GATE-G2 |
-| HUMAN-H13 | Episteme's entity and DMCA agent registered with alternate names, registration date in configuration, legal/privacy/abuse addresses and their mail provider, governing law; values outside the repository; started during M4b | the operator | trigger: M4b entry, before M4b.1 (§11.8: "during M4b"; registration takes lead time); done before GATE-G3 (§11.1 M4c entry) | GATE-G3 (REQ-C6-27, REQ-B2-23) |
-| HUMAN-H14 | approve the rendered Terms, Acceptable Use and Privacy texts and set their effective dates, after M4b.4 | the operator | trigger: after M4b.4 lands (§11.8: "after M4b.4") | GATE-G3 |
+| HUMAN-H7 | settle about 40 answer-label disagreements, done during M3.9; until the operator does, three blind Opus 5.5 reads settle them and the row stays open (Q-113, 2026-12-30) | the operator | trigger: M3.9 pass 1 (the pilot; M3.9 listed under RETURN PASS, §11.2 "Two passes") | M3.9's second pass; GATE-G2 |
+| HUMAN-H13 | Episteme's entity and DMCA agent registered with alternate names, registration date in configuration, legal/privacy/abuse addresses and their mail provider, governing law; values outside the repository; started during M4b. Until the entity exists the entity, the agent, its date and governing law are waived by the operator; owed: the operator's own name, one address and its mail provider (Q-112, 2026-12-30) | the operator | trigger: M4b entry, before M4b.1 (§11.8: "during M4b"; registration takes lead time); done before GATE-G3 (§11.1 M4c entry) | GATE-G3 (REQ-C6-27, REQ-B2-23) |
+| HUMAN-H14 | approve the rendered Terms, Acceptable Use and Privacy texts and set their effective dates, after M4b.4; and approve the texts M4c.10d changes, effective on the launch day (Q-112, 2026-12-30) | the operator | trigger: after M4b.4 lands (§11.8: "after M4b.4") | GATE-G3 |
 | HUMAN-H8 | the GCP project on Episteme's billing account with budget rights | the operator | trigger: before M4c.1 (§11.1 M4c entry); creating the project early costs nothing (§11.8) | M4c.1 |
 | HUMAN-H11 | secret versions (product Anthropic key with its $22 workspace limit, a second key of H3's Voyage project for production, apart from the evaluation key (Q-100, Q-102), GitHub OAuth apps, `es-app-keys`, `es-db`) | the operator | trigger: during M4c, after HUMAN-H8 and before HUMAN-H18 (§11.1 M4c entry: "H11, H12 and H15 before H18") | HUMAN-H18 |
 | HUMAN-H12 | the alert role address and the Cloud Monitoring app | the operator | trigger: during M4c, after HUMAN-H8 and before HUMAN-H18 (§11.1 M4c entry) | HUMAN-H18 |
@@ -186,8 +186,9 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 72a | `72a_M4c.10a__the-drill-and-rebuild-paths-pull-their-images.md` | M4c | ticket | run-time insert (M4c.10's first RB-5 drill failed at `db`: the registry refused an unauthenticated pull on `es-drill`, D-M4c.10-1; operator rulings GATE DECISIONS 2026-12-28T17:53:24Z): every path that starts the stack on a VM pulls the release's images as that VM's own account: one shared `es_host` login helper (es-deploy step 2's), present-or-pulled from `release.env` so es-vm's boot keeps no registry dependency, called by `es-stack start`, by `es-drill` as a timed `images` step and before RB-4/RB-5's raw `compose` steps; no new IAM; `predeploy-*` with `--storage-location us-central1` (D-M4c.10-9, and RB-9); every Python host entry inserts its library path (D-M4c.10-8); `cert-days-left` reads only the `ES_ACME_DIR` issuer's certificate (D-M4c.10-5); RB-10's proxy reload step with the `--force` rule; `jobs-failed` leaves out jobs refused a client disabled by configuration, `domain_expires` from RDAP, the pre-H13 DMCA alert accepted (D-M4c.10-10); RB-5 step 8 by Q-109 (D-M4c.6-3); `test_drill_compose.py` green first (the nightly finding); ADR-087; then ONE RB-5 drill, snapshot path, after the merge and its deploy (d; live stage) | Gate status: the drill's pre-authorization (GATE DECISIONS 2026-12-28T17:53:24Z; expires at close, so the post-merge drill needs renewed words); the deploy and RB-10 step 2 need the operator's words · `autonomous=false` · live drill D-M4c.10a-1 if not observable at close · forks from M4c.10's branch, `build/m4c.10-live-acceptance-after-first-deploy` |
 | 72b | `72b_M4c.10b__the-production-outlet-registry-load.md` | M4c | ticket | run-time insert (HUMAN-H19 found production has no outlet registry: every capture `unlisted`, 17 files done with 0 documents, the worker stopped; and `es-admin backfill seed` could not run in `api` without `ES_CCNEWS_CONTACT_URL`; OPEN FINDINGS 2026-12-29; operator rulings GATE DECISIONS 2026-12-29T08:28:15Z): `es-admin registry load <n> --reason` (§2.4's loader on the image's committed `us-outlets-v<n>.csv`, actor `es-admin`, refusals an exit with a named message, a same-SHA reload a no-op) and `registry show`; no file read while no registry version is stored (`ingest_file` fails `registry_missing`, the file untouched); `backfill seed`, `--file` and `backfill reset` refuse without one; `es-admin backfill reset` (`--reason` or `--dry-run`) re-queues afresh every window file read before the first version or with no stored document, and every `listed` file without a live job (a `registry_missing` refusal, a cold path's restored row), records an unfinished one outside the window `skipped`, locks jobs before files (also §3.11.3's cold-path step 4); `ES_CCNEWS_CONTACT_URL` on `api`; RB-5's cold-path registry check and step 5's reset; launch row L-9; ADR-088; spec Q-110 (v1.9) applied by the planner; live part (deploy, load v1 then v2, reset, one seed, the worker, watch to the end) D-M4c.10b-1 (d; live stage) | Gate status: GATE DECISIONS 2026-12-29T08:28:15Z (two rows); one pre-flight question before the deploy (the worker restarted by it, the mass `registry_missing` refusals and `jobs-failed`, the planner's readings of Q-110) · `autonomous=false` · live part D-M4c.10b-1 · forks from M4c.10a's branch, `build/m4c.10a-the-drill-and-rebuild-paths-pull-their-images` |
 | 72c | `72c_M4c.10c__the-nightly-jobs-the-plan-command-and-the-drill-timers.md` | M4c | ticket | run-time insert (run 52224716014, 2026-12-28, the only real run of `nightly`'s `compose`, `edge` and `deploy` jobs; later runs skipped them under the minutes throttle; OPEN FINDINGS 2026-12-21, 2026-12-24, 2026-12-28 (two rows) and 2026-12-30; operator's go GATE DECISIONS 2026-12-30T07:30:30Z): the root cause of each failure, shown on Linux permission semantics and fixed where the defect is, never a loosened, skipped or retried test — `compose`'s drill test (the gate cannot read a user-state manifest the directory store made 0600; lead), `deploy`'s es-deploy test (the proxy cannot read the runner-owned 0700 scratch `var/lib/es/proxy`; lead; the planted `deploy.failed` lines set apart), `nightly`'s unclosed socket (the known-item test's client never closed, or a product read path; lead); `es-admin account plan <login or acc_id> <plan> --reason` (audited, no safety record; M4c.7's mutation 1); `es-snapshot-sweep` and `es-reboot-window` gated off on the drill VM; RB-5 step 1's drill disk `pd-balanced`; ADR-089; spec Q-111 (§8.12, §9.10; v1.10) applied by the planner; live parts D-M4c.10c-1 (the nightly jobs green on `main`: a dispatch needs the operator's yes, else the next real scheduled run) and D-M4c.10c-2 (one deploy and RB-10 step 2, not before HUMAN-H19's backfill has ended) (d) | Gate status: GATE DECISIONS 2026-12-30T07:30:30Z (the insert; the nightly dispatch asked separately) · no production act in the run · live parts D-M4c.10c-1, D-M4c.10c-2 · forks from M4c.10b's branch, `build/m4c.10b-the-production-outlet-registry-load` |
+| 72d | `72d_M4c.10d__launch-before-the-legal-entity-and-model-settled-labels.md` | M4c | ticket | run-time insert (operator decisions GATE DECISIONS 2026-12-30T07:35:59Z, 07:46:22Z, 07:46:53Z, 07:54:23Z and 07:55:48Z): launch before Episteme's legal entity and answer labels settled by the model — `es-legal` holds `ENTITY_NAME` (the operator's own name), `LEGAL_EMAIL` (the one address; `{{PRIVACY_EMAIL}}` and `{{ABUSE_EMAIL}}` render it) and `MAIL_PROVIDER`, start-up still accepting the five retired keys; the launch check refuses retired keys, a reserved-domain or malformed address, pending wording and a set `dmca_registered`; new Terms and Privacy versions and an edited `/legal`: the operator in person, no registered agent and no safe-harbor claim, the address for notices, no governing-law clause, the shared Anthropic key; the AUP of 2026-12-22 kept; `dmca-designation` quiet while no date is set, the 60-day rule kept; the versions value's `effective` so the launch day needs only `terms publish … --effective`; the one reply's last line and RB-12; the launch checklist's waived rows (HP-9, L-8, the separate-workspace lines); the separation sweep; the agent-drafted approval diff at the end of HUMAN-H14's readout; `model-settlement:claude-opus-5.5-xhigh@<prompt>`, three blind reads by majority (`es-eval settle-model run|import`), an operator settlement replacing it, the banner and the disclosure in every report; ADR-090; spec Q-112 and Q-113 (v1.11) applied by the planner; live parts D-M4c.10d-1 (the operator's `es-legal` version), -2 (the operator's approval), -3 (one deploy in D-M4c.10c-2's window, after HUMAN-H19's backfill, on the operator's yes) and -4 (the orchestrator imports the four H7 verdicts, then M3.9's return pass) (d) | Gate status: the five GATE DECISIONS rows copied · no production act in the run · live parts D-M4c.10d-1 to -4 · forks from M4c.10c's branch, `build/m4c.10c-the-nightly-jobs-the-plan-command-and-the-drill-timers` |
 | 73 | `73_HUMAN-H19__production-voyage-and-backfill.md` | M4c | human | §11.8 H19: production opt-out date written to `voyage_training_opt_out_at` of the production database, then `es-admin backfill seed`, about 20.5 h unattended; after M4c.10 | operator act · blocks M4c.7; GATE-G3 |
-| 74 | `74_M4c.7__launch-readiness-run.md` | M4c | ticket | §11.2 M4c.7: Launch readiness run on the VM: readout of the backfill, benchmarks, R6, θ if ready (REQ-C5-06), hosted-client check (ag (H6, H18, H19)) | Gate status: HUMAN-H6, H18, H19 · depends on M4c.10c (`es-admin account plan` for mutation 1, in production after D-M4c.10c-2; added 2026-12-30) · `autonomous=false` · M4c exit report |
+| 74 | `74_M4c.7__launch-readiness-run.md` | M4c | ticket | §11.2 M4c.7: Launch readiness run on the VM: readout of the backfill, benchmarks, R6, θ if ready (REQ-C5-06), hosted-client check (ag (H6, H18, H19)) | Gate status: HUMAN-H6, H18, H19 · depends on M4c.10c (`es-admin account plan` for mutation 1, in production after D-M4c.10c-2; added 2026-12-30) and M4c.10d (R6's model-settled flags and their disclosure; GATE-G3 rows 11, 12 and 15 as amended; added 2026-12-30) · `autonomous=false` · M4c exit report |
 | 75 | `75_GATE-G3__launch-after-m4c.md` | M4c | gate | §11.9 GATE-G3, after M4c: rows 1 to 15 quoted verbatim (R6, VM latency, deployed Asks, ρ on production, θ, backfill, restore drill, probe and capper, budgets, HUMAN rows ticked, rendered pages, graduation triggers, canary, launch checklist) | STOP: operator disposition · `readouts/GATE-G3.md` |
 | 76 | `76_HUMAN-H17__github-secret-scanning-enrolment.md` | M4c | human | §11.8 H17: GitHub secret-scanning enrolment; the feature stays behind its flag until then; after launch, optional | operator act · blocks nothing |
 | 77 | `77_M4c.8__first-month-fold.md` | M4c | skeleton | §11.2 M4c.8: First-month fold (§11.11.3) (sk, GATE-G3); skeleton until GATE-G3 is recorded; runs within 30 days of opening | skeleton: body written after GATE-G3; the tail does not wait for it (§11.10) |
@@ -263,11 +264,11 @@ or raise it to 12.
 | 8 | Restore drill | passed and timed (REQ-C1-18, -19) | Part 09 §9.10 |
 | 9 | The operator's probe, capper tests with the live one | pass (REQ-D1-16, D1-03); probe check 9 answered 200 under `probe_api_key` | Part 09 §9.2, §9.9, §9.13 |
 | 10 | Budgets equal `output.md` §9 | `llm_month` $20; `voyage_month` $11; `variable_month` $31; workspace limit $22; GCP budget $64, stop $76.80 | Part 10 §10.5 |
-| 11 | HUMAN rows ticked | H3, H13, H14, H15, H18, H19 | §11.8 |
-| 12 | Rendered pages | no `{{` left | Part 08 §8.10 |
+| 11 | HUMAN rows ticked | H3, H14, H15, H18, H19 ticked; H13 shown waived by the operator until the entity exists (Q-112), never done, with its remaining values in place (row 12) | §11.8 |
+| 12 | Rendered pages | no `{{` left and no stand-in value (Q-112) | Part 08 §8.10 |
 | 13 | Graduation triggers | the readout lists each one's current value (REQ-E1-14) | §11.11 |
 | 14 | Canary suite at M4c exit, journald included | green, full coverage | §11.5 |
-| 15 | Launch checklist | every blocking item done | Part 09 §9.13 |
+| 15 | Launch checklist | every blocking item done; HP-9 and the DMCA date shown waived by the operator until the entity exists (Q-112), never done | Part 09 §9.13 |
 
 - A latency breach is the operator's to accept (Q-78 disclosed that the `lexical` row may be missed), or opens a ticket
   from §11.11.1. The VM is not resized to pass.
@@ -1229,6 +1230,59 @@ ledger is frozen and was not edited.
   audited plan command and the two timers gated off on a drill VM); the command's name and shape and the §9.10 sentence
   are the planner's reading under those words, which the operator may rule otherwise · Q-111 · ADR: ADR-089, written by
   M4c.10c.
+- 2026-12-30 · Part 02 §2.9 (the intake line; the one reply's last line and the sentence after it; a new paragraph
+  before "The designated agent"), §2.10 (the evaluation-only rows of the Opus sessions and the Anthropic API), §2.14 (a
+  sentence before the tables; the Terms rows of the DMCA agent, the identity move and governing law), the Part 02 open
+  items table (the H13 and H14 row), REQ-B2-23; Part 08 §8.8 (the versions value's `effective`, in the policy table and
+  the "Terms changes" paragraph), §8.10 (a new "Versions and dates" paragraph; the placeholders; the `/legal` row),
+  REQ-C6-27; Part 09 §9.11 (the renewal row), §9.13 (HP-9), REQ-D1-32; Part 10 §10.15 (Keys); Part 11 §11.8 (H13),
+  §11.9 (GATE-G3 rows 11, 12 and 15; row 10 unchanged); Appendix B (new row Q-112; Q-39 noted; the preamble); the status
+  block (v1.11 and its delta) and the Q ranges of Part 0, Part 11 and Appendix B; `requirements.csv` and Appendix A
+  (REQ-B2-23, REQ-C6-27, REQ-D1-32 amended); `docs/spec_src/check_spec.py` (the Q pin 111 → 113) · before: H13 asked for
+  Episteme's entity, a registered DMCA agent with its date, three addresses and governing law before GATE-G3; REQ-B2-23
+  required the agent before public launch; the placeholders were eight; a version was named by its effective date
+  (ADR-070), so a launch date set at launch needed a renamed file; §2.10 and §10.15 said evaluation's Anthropic key was
+  separate from the product's, which the waiver of 2026-12-24T04:17:36Z made untrue → after: until the entity exists the
+  pages name the operator, a person, and claim no company; REQ-B2-23 is waived, not withdrawn: no agent is registered,
+  `/legal` says so and gives the address for notices, no page implies a registration or a safe harbor, an empty
+  `dmca_registered` means no designation and its alert is quiet until a date is set; `{{LEGAL_EMAIL}}` is the one
+  address, which `{{PRIVACY_EMAIL}}` and `{{ABUSE_EMAIL}}` render; the agent and governing-law placeholders have no value
+  and no text in force uses them; the launch check fails on a stand-in value; the Terms carry no governing-law clause; a
+  version is named by the date its file was written and takes effect on the date `terms publish` gives it, kept in
+  `effective`; §2.10 and §10.15 record the operator's waiver of the Anthropic key's separation (production and
+  evaluation share one key until a product key exists; the rule, REQ-F3-17, H6 and H11 stand as written); GATE-G3 rows 11, 12 and 15 show
+  H13, HP-9 and the DMCA date waived by the operator, never done. Requirements change: REQ-B2-23 is waived until the
+  entity exists, and it, REQ-C6-27 and REQ-D1-32 are amended in place; no id is added or withdrawn; design decisions
+  change, so an ADR is owed. Tickets updated: M4c.10d carries the code, the texts, the checklist, RB-12 and the ADR
+  (`72d_M4c.10d__launch-before-the-legal-entity-and-model-settled-labels.md`); the GATE-G3 marker's verbatim rows 11,
+  12 and 15 and § Milestone gates' copy follow §11.9, each with an appended note; HUMAN-H13's and HUMAN-H14's markers
+  take appended notes, H14's with one added item, unticked; M4c.7's Depends on gains M4c.10d and its Notes say why
+  (`74_M4c.7__launch-readiness-run.md`, not yet executed). The research ledger and design notes are frozen and unedited
+  · approver: the operator, **"let's launch before legal entity"** (GATE DECISIONS 2026-12-30T07:54:23Z), then **"Me, by
+  name (Recommended)"**, **"Launch without it"**, **"One address for all three"**, **"Leave the clause out for now"**
+  (2026-12-30T07:55:48Z), **"Change the privacy text"** (2026-12-30T07:46:22Z) and **"The launch date (Recommended)"**
+  (2026-12-30T07:46:53Z); the representation of "no agent registered", the one key and its aliases, the stand-in rule,
+  `effective` and the GATE-G3 row wording are the planner's reading under those words, which the operator may rule
+  otherwise · Q-112 · ADR: ADR-090, written by M4c.10d.
+- 2026-12-30 · Part 02 §2.10 (the Opus sessions' row: the settlement use); Part 10 §10.7 (the labeler vocabulary and
+  the model-settlement sentence), §10.10 (the Agreement row, the Report row, a paragraph after the table, the
+  estimator's line), REQ-D3-04, REQ-D3-11, REQ-F3-08, REQ-F3-13, REQ-F3-15; Part 11 §11.8 (H7); Part 0's summary row
+  of Q-56 and its kin; Appendix B (new row Q-113; Q-56 noted); `requirements.csv` and Appendix A (the five ids amended)
+  · before: the operator settled every answer-label disagreement on the one-key screen (H7), and a sentence nobody
+  settled counted as unsupported and left the judge's calibration → after: until the operator settles one, three blind
+  Claude Opus 5.5 reads at `xhigh`, each a fresh session that sees the sentence and its cited passages and never the
+  labelers' labels, settle it: the label at least two give, citations as the operator's key takes them, no majority
+  leaving it unsettled; recorded as `model-settlement:claude-opus-5.5-xhigh@<prompt>`, never `operator`; an operator
+  settlement made later replaces it; every report resting on one prints the banner and says Claude also wrote the
+  answers judged; H7 stays open. Requirements change: REQ-D3-04, REQ-D3-11, REQ-F3-08, REQ-F3-13 and REQ-F3-15 are
+  amended in place; no id is added or withdrawn; design decisions change, so an ADR is owed. Tickets updated: M4c.10d
+  carries the vocabulary, the record, the command and the reports; HUMAN-H7's marker takes an appended note; M4c.7's
+  Notes name the path. The four H7 verdicts already taken stay outside git and are the orchestrator's to import
+  (D-M4c.10d-4) · approver: the operator, **"wait pause, I don't want to do human labeling yet, for now let's just use
+  frontier models at xhigh effort, e.g. opus 5.5 xhigh instead"** and **"but otherwise, continue as we planned"** (GATE
+  DECISIONS 2026-12-30T07:35:59Z, 07:36:04Z); the number of reads (three, as were taken for H7), the majority rule, the
+  blindness and the labeler value are the planner's reading under those words, which the operator may rule otherwise ·
+  Q-113 · ADR: ADR-090, written by M4c.10d.
 
 ## Decomposition decisions
 
@@ -2579,3 +2633,53 @@ Each is also recorded in the named contract, which stops and asks rather than gu
     - the safety store left unchanged, with the reproduction's volume mode and the `es_host` path;
     - `account show` already prints the plan, plus the update's no-row case and the GCRA carry-over;
     - ADR-080 and ADR-049 in the amends list, and the sweep's harm worded as a production write.
+- 2026-12-30 · Round 1 · insert `72d_M4c.10d__launch-before-the-legal-entity-and-model-settled-labels.md` (M4c.10d,
+  Sequence 72d of 86) after M4c.10c and before HUMAN-H19, on the operator's decisions of 2026-12-30 (GATE DECISIONS
+  2026-12-30T07:35:59Z, 07:46:22Z, 07:46:53Z, 07:54:23Z and 07:55:48Z): launch before the legal entity exists, and
+  settle answer-label disagreements by model reads while the operator labels nothing. Authored by `decompose-spec
+  mode=extend` scoped to this insert (Phase 3 contract, Phase 4 fresh-context review).
+
+  The decisions the contract owns:
+  - Legal: `es-legal`'s key set becomes three (`ENTITY_NAME`, the operator's name; `LEGAL_EMAIL`, the one address,
+    which `{{PRIVACY_EMAIL}}` and `{{ABUSE_EMAIL}}` render; `MAIL_PROVIDER`), start-up still accepting the eight old
+    keys; the launch check fails on a retired key, a reserved or malformed address, a pending word or a set
+    `dmca_registered`; new versions `<D>` of the Terms, Privacy and the AUP (person, not company; no agent and no safe
+    harbour implied; no governing-law clause; the shared key); the approved 2026-12-22 files untouched.
+  - "Not registered" is one fact: `dmca_registered = ""`. The pages say none is registered and give the address; the
+    `dmca-designation` alert is quiet while unset and keeps its three-year expiry once set; the one reply's pre-entity
+    last line; RB-12; the launch checklist shows HP-9 and L-8 waived, never done.
+  - The `effective` member and the launch-day `es-admin terms publish … --effective` commands, so the launch date
+    needs no code change; a never-published older draft is neither listed nor served.
+  - Labels: `model-settlement:claude-opus-5.5-xhigh@<prompt>`, three blind reads, the label at least two give, never
+    `operator`, replaced by any later operator row; `es-eval settle-model run|import`; every report prints
+    "model-labelled, not human-validated" and that Claude also wrote the answers; unsettled R-run flags written as
+    packets. ADR-090.
+
+  Spec v1.10 → v1.11 under Q-112 and Q-113 lands with this line (§ Spec amendments applied); REQ-B2-23 is waived, not
+  removed. GATE-G3 rows 11, 12 and 15 and the H7, H13 and H14 markers carry dated notes; H7 stays open and no HUMAN box
+  is ticked; the gate's disposition stays the operator's.
+
+  The live parts are DEFERRALS rows, never acceptance clauses: D-M4c.10d-1 (the operator's new `es-legal` version,
+  `provided: yes/no` only, after the deploy), D-M4c.10d-2 (the operator's approval of the agent-drafted diff by its
+  sha256 prefix, before any publish), D-M4c.10d-3 (the deploy, in D-M4c.10c-2's window: not before HUMAN-H19's
+  backfill has ended, on the operator's recorded yes), D-M4c.10d-4 (the orchestrator brings in the four H7 verdicts and
+  their packets from outside git; by default retaken with `settle-model run`; then M3.9's return pass).
+
+  Size: ≤ 1,600 changed lines, working set ≈ 60k of 90k; not split, with the pre-declared cut M4c.10d-a (legal and
+  launch, deliverables 1 to 9) → M4c.10d-b (labels, 10 to 13). M4c.7 gains it in `Depends on` (R6 is where model
+  settlement and its disclosure are first used, and its exit report reads rows 11, 12 and 15); GATE-G3 does not,
+  because it already depends on M4c.7. No row moved, no file renamed; `nextTicket` → M4c.10d, then HUMAN-H19, whose
+  backfill keeps running; `lastCompleted`, `chainTip`, `returnPass` and `blockedOn` unchanged. Dispatch: headless,
+  Opus 5.5, 1M, effort high.
+
+  Phase-4 review (a fresh-context subagent): 2 blockers, 9 should-fix and 9 nits, all applied.
+  - **blockers:** §2.9's reply block kept byte for byte (RB-12's test reads it), with the pre-entity line in its own
+    block and the rb12 pins converted; D-M4c.10d-1 triggered by the deploy, since the running release refuses a
+    three-key `es-legal` at the next boot.
+  - **should-fix:** a version published before `effective` stays listed; R-run flags written as packets; imported
+    reads checked against the command's own prompt, the H7 reads retaken by default; HP-7, L-4 and the budget rows
+    left open as a GATE-G3 finding; §2.10 and §10.15 worded as the waiver; `/legal` unapproved at the deploy only on
+    the operator's words; the separation sweep widened (`keys.py`, RB-07's reconciliation); the AUP versioned.
+  - **nits:** Load and pin lists completed (canary, console, rb12, RB-07, audit, cli); the pending rule whole-word;
+    `Versions`' default; a replaced `next` leaves `effective`; an operator `x` replaces a model majority; M4c.7's row 12
+    needs the deploy and the values.

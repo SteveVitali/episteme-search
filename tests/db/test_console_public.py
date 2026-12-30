@@ -115,10 +115,11 @@ def _landing_of(db: Database, account: UUID) -> str:
 
 def test_terms_publish_refuses_29_days_and_publishes_30_with_its_audit_row(db: Database) -> None:
     assert "terms_version" in _es_admin(db, "terms", "publish", "terms", "2026-12-01", "--effective", _day(db, 0))
-    assert _versions(db) == Versions("2026-12-01", "2026-12-01", None, None)  # the first version: in force at once
+    first = Versions("2026-12-01", "2026-12-01", None, None, (("2026-12-01", _day(db, 0)[:10]),))  # Q-112: effective
+    assert _versions(db) == first  # the first version: in force at once
     message = _refused(db, "terms", "publish", "terms", "2027-01-20", "--effective", _day(db, 29))
     assert "30 days' notice" in message and "29 days away" in message
-    assert _versions(db) == Versions("2026-12-01", "2026-12-01", None, None)  # nothing written
+    assert _versions(db) == first  # nothing written
     _es_admin(db, "terms", "publish", "terms", "2027-01-20", "--effective", _day(db, 30))
     found = _versions(db)
     assert found is not None and found.next == "2027-01-20" and found.current == "2026-12-01"
@@ -132,7 +133,10 @@ def test_terms_publish_refuses_29_days_and_publishes_30_with_its_audit_row(db: D
 def test_editorial_changes_current_only_and_policy_set_cannot_write_the_members(db: Database) -> None:
     _es_admin(db, "terms", "publish", "privacy", "2026-12-01", "--effective", _day(db, 0))
     _es_admin(db, "terms", "publish", "privacy", "2026-12-05", "--effective", _day(db, 0), "--editorial")
-    assert _versions(db, "privacy_version") == Versions("2026-12-05", "2026-12-01", None, None)
+    today = _day(db, 0)[:10]
+    assert _versions(db, "privacy_version") == Versions(
+        "2026-12-05", "2026-12-01", None, None, (("2026-12-01", today), ("2026-12-05", today))
+    )  # Q-112
     assert "terms publish" in _refused(db, "policy", "set", "terms_version", "{}", "--reason", "x")
     assert "`banner` command" in _refused(db, "policy", "set", "console_banner", "x", "--reason", "x")
 

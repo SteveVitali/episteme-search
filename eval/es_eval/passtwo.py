@@ -400,10 +400,30 @@ def _calibrate(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cov
     return 0 if found.passes else 1
 
 
-def _settlements(work: passone.Work) -> list[labels.Settlement]:
-    """The operator's settlements of HUMAN-H7, if any are in its directory (none while it is deferred)."""
-    path = work.dir / "h7" / "settlements.jsonl"
-    return labels.read_settlements(path) if path.exists() else []
+def _settlements(work: passone.Work) -> list[labels.Settlement | labels.ModelSettlement]:
+    """The operator's settlements of HUMAN-H7 and the model's (Q-113), if any are in its directory; ``consensus`` lets
+    the operator's replace the model's."""
+    return settlements_in(work.dir / "h7")
+
+
+def settlements_in(directory: Path) -> list[labels.Settlement | labels.ModelSettlement]:
+    """Both settlement files of a packets' directory: ``settlements.jsonl`` (the operator) and
+    ``model-settlements.jsonl`` (``es-eval settle-model``)."""
+    return [*labels.read_settlements(directory / "settlements.jsonl"),
+            *labels.read_model_settlements(directory / "model-settlements.jsonl")]  # fmt: skip
+
+
+LEFT_OUT_DEFERRED: Final = ("HUMAN-H7 deferred by the operator (LEDGER GATE DECISIONS 2026-12-21T16:41:58Z): a "
+                            "sentence still unsettled leaves the judge's calibration (§10.10)")  # fmt: skip
+LEFT_OUT_MODEL: Final = ("a sentence neither the operator (HUMAN-H7, open) nor the model's three blind reads (es-eval "
+                         "settle-model, Q-113) settled, or one they left unsettled, leaves the judge's calibration "
+                         "(§10.10)")  # fmt: skip
+
+
+def banner_with(banner: str, references: Iterable[Reference]) -> str:
+    """The banner, then :func:`labels.disclosure` when a reference rests on a model settlement."""
+    told = labels.disclosure(references)
+    return banner if told is None else f"{banner}. {told}"
 
 
 def _record(work: Work, found: judgecal.JudgeCalibration) -> CalibrationRecord:
@@ -426,10 +446,12 @@ def calibration_report(
     found: judgecal.JudgeCalibration, made: Sequence[judgecal.Perturbation], reference: Mapping[Unit, Reference],
     left: Sequence[Unit], *, sessions: Mapping[str, Any], record: CalibrationRecord, at: str,
 ) -> dict[str, Any]:  # fmt: skip
-    """REQ-D3-11's report: the figures, what they were measured on, the fingerprint, and no text."""
+    """REQ-D3-11's report: the figures, what they were measured on, the fingerprint, and no text. A reference that rests
+    on a model settlement puts the disclosure after the banner (Q-113)."""
+    model = any(r.labeler.startswith("model-settlement:") for r in reference.values())
     return {
         "what": "The faithfulness judge's calibration (§10.10 'The judge'; REQ-D3-11), before any Ask gate figure",
-        "at": at, "banner": golden.BANNER, "known_limitation": answerreport.LIMITATION,
+        "at": at, "banner": banner_with(golden.BANNER, reference.values()), "known_limitation": answerreport.LIMITATION,
         "figures": found.figures, "passes": found.passes,
         "fingerprint": {"role": record.role, "model_requested": record.model_requested,
                         "model_returned": record.model_returned, "prompt_version": record.prompt_version,
@@ -437,8 +459,7 @@ def calibration_report(
         "natural": {"sentences": len(reference), "by_label": _tally(r.label.label for r in reference.values()),
                     "labeler": sorted({r.labeler for r in reference.values()}),
                     "left_out_unsettled": [list(u) for u in left],
-                    "left_out_why": "HUMAN-H7 deferred by the operator (LEDGER GATE DECISIONS 2026-12-21T16:41:58Z): "
-                                    "a sentence still unsettled leaves the judge's calibration (§10.10)"},
+                    "left_out_why": LEFT_OUT_MODEL if model else LEFT_OUT_DEFERRED},
         "perturbations": {"n": len(made), "by_kind": _tally(p.kind for p in made), "seed": COMPETENCE_SEED,
                           "first_40": "the labelers' competence check of pass 1"},
         "sessions": [{k: s[k] for k in ("what", "effort", "returned")} | {"run_id": run_id}

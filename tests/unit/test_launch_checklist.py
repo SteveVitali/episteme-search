@@ -83,6 +83,9 @@ def test_each_open_item_maps_to_the_human_rows_of_section_11_8() -> None:
     for hp, humans in mapped.items():
         listed = set(re.findall(r"H\d+", rows[hp]["row"]))
         assert listed == humans, (hp, listed, humans)
+        if hp == "HP-9":  # Q-112: waived by the operator until the entity exists, never done
+            assert rows[hp]["status"].startswith("waived by the operator") and rows[hp]["done"] == "n/a", hp
+            continue
         assert rows[hp]["status"] in {"open", "done"} and rows[hp]["done"] in {"[ ]", "[x]"}, hp  # its state is live
 
 
@@ -97,7 +100,8 @@ def test_each_unscheduled_item_is_marked_closed_removed_or_void_as_section_11_8_
 
 
 def test_hp_3_8_and_9_block_launch_and_hp_14_through_gate_g3() -> None:
-    """REQ-D1-32 (S-265): HP-3, HP-8, HP-9 block launch; HP-14 through GATE-G3; HP-8 also the first Voyage call."""
+    """REQ-D1-32 (S-265) as amended by Q-112: HP-3, HP-8, HP-9 block launch, HP-9 waived by the operator until the
+    entity exists; HP-14 through GATE-G3; HP-8 also the first Voyage call."""
     rows = hp_rows()
     for hp in ("HP-3", "HP-8", "HP-9"):
         assert re.search(r"\blaunch\b", rows[hp]["blocks"]), hp
@@ -105,6 +109,7 @@ def test_hp_3_8_and_9_block_launch_and_hp_14_through_gate_g3() -> None:
     assert "first Voyage call" in rows["HP-8"]["blocks"]
     blockers = {hp for hp, r in rows.items() if re.search(r"\blaunch\b", r["blocks"])}
     assert {"HP-3", "HP-8", "HP-9", "HP-14"} <= blockers
+    assert "HP-9 waived by the operator until the entity exists, Q-112" in " ".join(checklist().split())
 
 
 def test_the_real_voyage_client_still_refuses_to_send_without_the_opt_out() -> None:
@@ -204,3 +209,44 @@ def test_llm_month_is_within_the_workspace_limit_the_checklist_records() -> None
     recorded = _recorded()["Anthropic workspace spend limit"][2]
     limit = None if recorded == "—" else _dollars(recorded)
     assert budget_rule_problems(load_quotas(), limit) == []
+
+
+# ---- Q-112 (M4c.10d): HP-9 and L-8 waived while no designation exists; never shown done ------------------------
+
+WAIVED = ("waived by the operator until the entity exists (Q-112; GATE DECISIONS 2026-12-30T07:54:23Z, "
+          "2026-12-30T07:55:48Z)")  # fmt: skip
+
+
+def _all_rows() -> dict[str, list[str]]:
+    text = checklist()
+    return {r[0]: r for heading in ("HP items", "Launch rows") for r in _rows(_section(text, heading))}
+
+
+def test_only_hp_9_and_l_8_may_be_waived_each_citing_the_operators_words_and_never_done() -> None:
+    from es.config.ops import load_ops
+
+    waived = {row: cells for row, cells in _all_rows().items() if any("waived" in c for c in cells)}
+    assert set(waived) <= {"HP-9", "L-8"}
+    for row, cells in waived.items():
+        assert any(WAIVED in c for c in cells), row
+        assert cells[-1] != "[x]", row  # a waived row is never shown done
+    # HP-9 and L-8 are waived exactly while config/ops.toml records no DMCA designation (Q-112, §9.11)
+    assert (set(waived) == {"HP-9", "L-8"}) == (load_ops().dmca_registered is None)
+    if waived:
+        assert hp_rows()["HP-9"]["done"] == "n/a" and _all_rows()["L-8"][-1] == "n/a"
+
+
+def test_hp_c6_2_is_the_one_address_and_hp_14_holds_the_launch_day_publish_commands() -> None:
+    rows = hp_rows()
+    assert "the one contact address for legal, privacy and abuse mail" in rows["HP-C6-2"]["what"]
+    assert re.search(r"\blaunch\b", rows["HP-C6-2"]["blocks"]) and rows["HP-C6-2"]["status"] == "open"
+    for doc in ("terms", "acceptable-use", "privacy"):
+        assert f"`es-admin terms publish {doc} 2026-12-30 --effective <launch day>`" in rows["HP-14"]["what"], doc
+    assert rows["HP-14"]["blocks"] == "launch (GATE-G3)" and rows["HP-14"]["status"] == "open"
+
+
+def test_the_rows_that_rely_on_separate_keys_stay_open_and_are_named_a_gate_g3_finding() -> None:
+    text = " ".join(checklist().split())
+    assert hp_rows()["HP-7"]["status"] == "open"
+    assert text.count("DECISIONS 2026-12-24T04:17:36Z and 2026-12-30T07:46:22Z") == 2  # the HP note and the budget's
+    assert text.count("a GATE-G3 finding for the operator, not done and not waived here") == 2
