@@ -415,9 +415,9 @@ def settlements_in(directory: Path) -> list[labels.Settlement | labels.ModelSett
 
 LEFT_OUT_DEFERRED: Final = ("HUMAN-H7 deferred by the operator (LEDGER GATE DECISIONS 2026-12-21T16:41:58Z): a "
                             "sentence still unsettled leaves the judge's calibration (§10.10)")  # fmt: skip
+# Under 25 words, so the report's ``eval-text`` scan does not read it as prose (REQ-D3-02; tests/lint/evaluation.py).
 LEFT_OUT_MODEL: Final = ("a sentence neither the operator (HUMAN-H7, open) nor the model's three blind reads (es-eval "
-                         "settle-model, Q-113) settled, or one they left unsettled, leaves the judge's calibration "
-                         "(§10.10)")  # fmt: skip
+                         "settle-model, Q-113) settled leaves the judge's calibration (§10.10)")  # fmt: skip
 
 
 def banner_with(banner: str, references: Iterable[Reference]) -> str:

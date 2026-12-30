@@ -27,3 +27,13 @@ After the answer, the recorder copies the words to GATE DECISIONS, appends the S
 <!-- agent-drafted:end -->
 
 ## Signature   <!-- appended at signing; nothing above is edited or deleted -->
+
+## Addendum 2026-12-30T12:02:53Z — the four items settled by the model, and M3.9's return pass (M3.9 return pass, claude-code/claude-opus-5-5/headless)
+
+<!-- agent-drafted:begin sha256=f310bc4e613bf01d1ad6573ccf19fb793a76d0b9f7f47e95e09ed501d93aac93 -->
+Facts, from `model-settlements.jsonl` beside the packets (outside git; `episteme-search/m3.9-pass1/h7` in the user cache directory) and from M3.9's return pass of 2026-12-30T12:02:53Z.
+- The operator chose to have the model settle these items for now (GATE DECISIONS 2026-12-30T07:35:59Z). The command was `es-eval settle-model run`: 12 blind reads, 2026-12-30T11:25:48Z to 11:26:41Z. Then the change was put to the operator (GATE DECISIONS 2026-12-30T11:51:11Z, "Record the new verdicts (Recommended)"), and `settle-model import` wrote 4 rows, each holding three reads. Three are `supported`; `ga-c0c87d80eb` unit 5 is `partial`. The labeler is `model-settlement:claude-opus-5.5-xhigh@settle-model-1`, never `operator`. `settlements.jsonl` (the operator's file) does not exist.
+- M3.9's return pass re-read the judge's calibration and the R1 to R3 reports on them with no vendor call (`docs/build/readouts/M3-EXIT.md`, addendum 2026-12-30T12:02:53Z).
+- This row stays open (Q-113). Both marker boxes are unticked. The settlement screen of the readout block above still applies: an operator settlement of any of the 4 replaces the model's, and M3.9's reports are then re-read once more with no new spend.
+This addendum reports facts only. It ticks no box, is not a signature, and leaves `Status:` as it was. Nobody had confirmed anything in this block when it was written.
+<!-- agent-drafted:end -->

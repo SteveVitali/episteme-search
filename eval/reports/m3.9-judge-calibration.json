@@ -1,6 +1,6 @@
 {
- "at": "2026-12-21T22:10:11Z",
- "banner": "model-labelled, not human-validated",
+ "at": "2026-12-30T11:58:22Z",
+ "banner": "model-labelled, not human-validated. Settlements: 0 by the operator, 4 by the model (model-settlement:claude-opus-5.5-xhigh@settle-model-1). Claude Opus 5.5 settled 4 of the labelers' disagreements; Claude also wrote the answers being judged.",
  "figures": {
   "agreement": {
    "terra-astra": {
@@ -91,10 +91,10 @@
   },
   "citation_agreement": {
    "half_width": 0.0,
-   "n": 261,
+   "n": 267,
    "value": 1.0
   },
-  "natural": 173,
+  "natural": 177,
   "perturbations": 200,
   "sensitivity": {
    "half_width": 0.030637434975451183,
@@ -102,9 +102,9 @@
    "value": 0.925
   },
   "specificity": {
-   "half_width": 0.009647968403824111,
-   "n": 170,
-   "value": 0.9941176470588236
+   "half_width": 0.009481148984881288,
+   "n": 173,
+   "value": 0.9942196531791907
   },
   "thresholds": {
    "citation_agreement": 0.85,
@@ -125,32 +125,16 @@
  "known_limitation": "Known limitation: the judge and both labelers share one vendor (OpenAI), so shared-vendor bias cannot be measured (Q-104).",
  "natural": {
   "by_label": {
-   "partial": 3,
-   "supported": 170
+   "partial": 4,
+   "supported": 173
   },
   "labeler": [
-   "consensus:gpt-6.2-sol@label-sol-1+gpt-6.2-astra@label-astra-1"
+   "consensus:gpt-6.2-sol@label-sol-1+gpt-6.2-astra@label-astra-1",
+   "model-settlement:claude-opus-5.5-xhigh@settle-model-1"
   ],
-  "left_out_unsettled": [
-   [
-    "ga-635b063d12",
-    3
-   ],
-   [
-    "ga-c0c87d80eb",
-    5
-   ],
-   [
-    "ga-c5c5583889",
-    1
-   ],
-   [
-    "gsum-82f49727db",
-    1
-   ]
-  ],
-  "left_out_why": "HUMAN-H7 deferred by the operator (LEDGER GATE DECISIONS 2026-12-21T16:41:58Z): a sentence still unsettled leaves the judge's calibration (§10.10)",
-  "sentences": 173
+  "left_out_unsettled": [],
+  "left_out_why": "a sentence neither the operator (HUMAN-H7, open) nor the model's three blind reads (es-eval settle-model, Q-113) settled leaves the judge's calibration (§10.10)",
+  "sentences": 177
  },
  "passes": true,
  "perturbations": {

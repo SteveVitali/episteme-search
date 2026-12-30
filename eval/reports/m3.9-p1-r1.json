@@ -121,7 +121,7 @@
    }
   }
  },
- "banner": "model-labelled, not human-validated. Labelers and versions: judge:gpt-6.1-terra@faith-1 (468); judge:gpt-6.2-astra@label-astra-1 (177); judge:gpt-6.2-sol@label-sol-1 (177)",
+ "banner": "model-labelled, not human-validated. Labelers and versions: judge:gpt-6.1-terra@faith-1 (468); judge:gpt-6.2-astra@label-astra-1 (177); judge:gpt-6.2-sol@label-sol-1 (177); model-settlement:claude-opus-5.5-xhigh@settle-model-1 (4). Settlements: 0 by the operator, 4 by the model (model-settlement:claude-opus-5.5-xhigh@settle-model-1). Claude Opus 5.5 settled 4 of the labelers' disagreements; Claude also wrote the answers being judged.",
  "bootstrap": null,
  "config": {
   "commit": "0fae4e2dc8d7869432a7fafd02136f2265c90955",
@@ -221,7 +221,7 @@
     "bad": 0.0,
     "contradicted": 0.0
    },
-   "miss_rate_n": 172,
+   "miss_rate_n": 176,
    "partial": 0.0,
    "rate_with_misses": {
     "bad": 0.0,
@@ -276,7 +276,8 @@
  "labelers": {
   "judge:gpt-6.1-terra@faith-1": 468,
   "judge:gpt-6.2-astra@label-astra-1": 177,
-  "judge:gpt-6.2-sol@label-sol-1": 177
+  "judge:gpt-6.2-sol@label-sol-1": 177,
+  "model-settlement:claude-opus-5.5-xhigh@settle-model-1": 4
  },
  "names": {
   "confirmed": 0,

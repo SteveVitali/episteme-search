@@ -37,6 +37,7 @@ from es_eval.labels import (
 from es_eval.reference import LabelRefusedError, SessionFailedError
 
 from es.ops.copy_cache import CacheInsideRepositoryError
+from tests.lint.evaluation import is_prose
 from tests.support.evaluation import CLOCK, answer, label, views
 from tests.support.pins import REPO_ROOT
 
@@ -449,6 +450,25 @@ def test_the_judges_calibration_report_carries_the_disclosure_and_says_why_units
     assert report["natural"]["left_out_why"] == passtwo.LEFT_OUT_MODEL and "deferred" not in passtwo.LEFT_OUT_MODEL
     plain = _calibration(_references(packets, operator="s"))
     assert plain["banner"] == BANNER and plain["natural"]["left_out_why"] == passtwo.LEFT_OUT_DEFERRED
+
+
+def test_the_judges_calibration_report_holds_no_prose_for_the_eval_text_scan(packets: Path) -> None:
+    # The report is committed under eval/, whose eval-text scan refuses a run of prose (REQ-D3-02): M3.9's return pass
+    # found LEFT_OUT_MODEL at 27 words, 22 of them plain.
+    for report in (_calibration(_references(packets, operator="s", model=["ga-002"])),
+                   _calibration(_references(packets, operator="s"))):  # fmt: skip
+        assert [value for value in _strings(report) if is_prose(value)] == []
+
+
+def _strings(value: Any) -> Iterator[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, Mapping):
+        for child in value.values():
+            yield from _strings(child)
+    elif isinstance(value, (list, tuple)):
+        for child in value:
+            yield from _strings(child)
 
 
 def test_pass_two_reads_both_settlement_files(packets: Path) -> None:
