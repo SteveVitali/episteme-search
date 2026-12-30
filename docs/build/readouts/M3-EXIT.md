@@ -98,3 +98,14 @@ report: P@5 0.358 and nDCG@10 0.801 over dev + test, judged@10 0.950.
 
 ## Signature
 <!-- Appended only when the operator has answered; an agent never writes these lines on its own authority. -->
+
+## Addendum 2026-12-30T12:02:53Z — criterion 4 re-read with HUMAN-H7's four sentences settled by the model (M3.9 return pass, claude-code/claude-opus-5-5/headless)
+
+<!-- agent-drafted:begin sha256=6494ecec2ea8953a52a18ad58a93c488906cff4406eb5b3cb5cf63ca1d6db31a -->
+Read 2026-12-30T12:02:53Z from the tree at `build/m3.9-return-pass-on-model-settled-labels`, with no vendor call: `es-eval answers calibrate` (no item left for the judge: 0 of 239) and `es-eval answers run-report` for R1, R2 and R3, run with no environment file (`--env-file /dev/null`), so no key was read. `eval/ledger.jsonl` holds 3,057 rows before and after.
+- The 4 sentences the labelers disagreed on are settled by `model-settlement:claude-opus-5.5-xhigh@settle-model-1` (three blind Claude Opus 5.5 reads at `xhigh` each, the label at least two give): three `supported`; `ga-c0c87d80eb` unit 5 `partial`. This follows the operator's decisions in GATE DECISIONS 2026-12-30T07:35:59Z and 11:51:11Z and spec v1.11 (Q-113, ADR-090). They are model-labelled, not human-validated, and Claude also wrote the answers being judged. HUMAN-H7 stays open: an operator settlement replaces the model's when it comes.
+- Criterion 4's calibration (`eval/reports/m3.9-judge-calibration.json`, 2026-12-30T11:58:22Z): the consensus holds 177 sentences (173 `supported`, 4 `partial`), and none is left out. Sensitivity 0.925 (± 0.031; n 200); specificity 0.994 (± 0.009; n 173); citation agreement 1.0 (n 267). All three checks pass, and `eval/calibration.jsonl` gains a `pass` record. The 2026-12-21 figures were n 170 and 261, with the 4 sentences left out.
+- R1 to R3 (`eval/reports/m3.9-p1-r1.json`, `m3.9-p2-r2.json`, `m3.9-p2-r3.json`): 0 confirmed unsupported or contradicted sentences in each run (184, 139 and 139); citation precision 1.0; 0 unsettled flags. The estimator's miss rate now reads 176 calibration sentences (172 before). Each report's banner names the labeler value and states the disclosure.
+- This replaces, for the model's part only, the caveat above that "HUMAN-H7's 4 sentences are outside the judge's consensus". The operator's settlement (M3.9 AC11, D-M3.9-2) is still owed. No other criterion, figure or row above changes.
+This addendum reports facts only. It ticks no box, is not a signature, and leaves `Status:` as it was. Nobody had confirmed anything in this block when it was written.
+<!-- agent-drafted:end -->

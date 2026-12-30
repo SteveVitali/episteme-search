@@ -73,3 +73,13 @@ closes it). The skip confirms no agent-drafted block (sha256 97fb7c2c090a, M3-EX
 GATE DECISIONS row: 2026-12-22T04:15:13Z | GATE-G2
 Signed by: the operator. Recorded by claude-code/claude-opus-5-5/orchestrator, which does not sign.
 GATE-G2 stays on `returnPass` and is re-presented once those rows close.
+
+## Addendum 2026-12-30T12:02:53Z — rows 1 and 8 after HUMAN-H7's four sentences were settled by the model (M3.9 return pass, claude-code/claude-opus-5-5/headless)
+
+<!-- agent-drafted:begin sha256=f866eb045ffc7e3e16bfad9d73528f963ec0778eff6fa2ad3b532f75707558ef -->
+Read 2026-12-30T12:02:53Z from `eval/reports/m3.9-judge-calibration.json` and the three run reports, re-written by M3.9's return pass with no vendor call (`docs/build/readouts/M3-EXIT.md`, addendum 2026-12-30T12:02:53Z).
+- Row 1: R1 to R3 still have 0 confirmed unsupported or contradicted sentences (184, 139 and 139). The 4 H7 sentences are no longer unsettled. `model-settlement:claude-opus-5.5-xhigh@settle-model-1` settled them: three `supported` and one `partial` (Q-113; GATE DECISIONS 2026-12-30T11:51:11Z).
+- Row 8: Terra's sensitivity is 0.925 (n 200) and its specificity 0.994 (n 173; 4 sentences more than before, none left out). Citation agreement is 1.0 (n 267). Every check passes.
+- Every report that rests on these settlements says it is model-labelled, not human-validated, and that Claude also wrote the answers being judged. HUMAN-H7 stays open (Q-113). D-M3.9-2 stays PARTIAL for the operator's settlement. The skip recorded above stands, and the gate's disposition is the operator's.
+This addendum reports facts only. It ticks no box, is not a signature, and leaves `Status:` as it was. Nobody had confirmed anything in this block when it was written.
+<!-- agent-drafted:end -->
