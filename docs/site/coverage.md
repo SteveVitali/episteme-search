@@ -14,7 +14,7 @@ response's `freshness.ingested_through` says how far ingest is complete.
 ## Exclusions {#exclusions}
 
 The corpus **excludes publishers who block Common Crawl's crawler, CCBot**: a page appears only if CCBot was allowed
-to fetch it. Many national outlets block it, so they are absent until Episteme's own corpus arrives. Aggregators and
+to fetch it. Many national outlets block it, so they are absent. Aggregators and
 non-English outlets are excluded by policy, and wire copy and paywalled pages carry metadata and a teaser only.
 
 ## How a publisher blocks CCBot {#ccbot}

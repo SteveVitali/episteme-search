@@ -328,6 +328,10 @@ def test_the_coverage_page_totals_equal_ep_07s_sums_and_name_the_window(db: Data
     assert "Synthetic quiet.example (quiet.example)</li>" in text
     assert "Out Of Scope Daily (blocked-out.example), out of scope</li>" in text
     assert 'href="/legal"' in text and "CC-NEWS" in text
+    with browser(app) as anonymous:
+        docs = anonymous.get("/docs/coverage").text
+    for served in (text, docs):  # Q-114: no page promises the withdrawn corpus
+        assert "so they are absent." in served and "Episteme's own corpus" not in served
 
 
 def test_the_coverage_page_is_kept_ten_minutes(db: Database) -> None:

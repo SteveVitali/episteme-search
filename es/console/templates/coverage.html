@@ -14,7 +14,7 @@
 </tbody>
 </table>
 <h2 id="not-in-the-corpus">Not in the corpus</h2>
-<p>Many national outlets ask Common Crawl not to crawl them, so they are absent today; they arrive with Episteme's own corpus. The outlet registry has {{ c.registry.rows }} rows, {{ c.registry.in_scope }} of them in scope, and is frozen: nothing re-reads a publisher's robots.txt. These {{ c.registry.blocked }} outlets ({{ c.registry.blocked_in_scope }} of them in scope) block Common Crawl's crawler, CCBot; the registry was read on {{ c.registry.read_at or "an unknown date" }}.</p>
+<p>Many national outlets ask Common Crawl not to crawl them, so they are absent. The outlet registry has {{ c.registry.rows }} rows, {{ c.registry.in_scope }} of them in scope, and is frozen: nothing re-reads a publisher's robots.txt. These {{ c.registry.blocked }} outlets ({{ c.registry.blocked_in_scope }} of them in scope) block Common Crawl's crawler, CCBot; the registry was read on {{ c.registry.read_at or "an unknown date" }}.</p>
 <ul>
 {% for b in c.blocked %}
 <li>{{ b.name }} ({{ b.domain }}){% if not b.in_scope %}, out of scope{% endif %}</li>

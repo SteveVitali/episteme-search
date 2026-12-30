@@ -48,7 +48,7 @@ draft, and the seed of the next round, aimed at the bounded public run on CC-NEW
 4. `docs/build/planning/<date -u +%F>_decision-memo.md` (skeleton) seeding the next
    `decompose-spec mode=extend` round, in three parts:
    - (a) **The bounded public run** on CC-NEWS: a 60 to 90 day measurement window from the
-     public opening (the operator's brief for this amendment, quoted in `docs/build/LEDGER.md`'s
+     public opening (proposed in the planning hand-off, not yet a ruling: the memo asks the operator to confirm it; quoted in `docs/build/LEDGER.md`'s
      PHASE LOG entry of 2026-12-30 on REC.3); the questions real usage must answer,
      each with the metric or record that answers it, drawn from §11.11.1's triggers, §11.11.3's
      items and the backlog's open measurement rows; and the legal and sign-in items still open,
@@ -56,7 +56,7 @@ draft, and the seed of the next round, aimed at the bounded public run on CC-NEW
      REQ-B2-23 waived by Q-112; the open `DEFERRALS.md` rows on the legal texts, `es-legal` and
      the GitHub sign-in deploy).
    - (b) **One pointer**, one sentence and no more: graph and entity experiments run in a
-     separate private sandbox repository on the frozen evaluation snapshot (the operator's brief,
+     separate private sandbox repository on the frozen evaluation snapshot (confirmed by the operator, GATE DECISIONS 2026-12-30T09:27:24Z; wording in
      the same PHASE LOG entry). No name, path, link, commit, design or status of it.
    - (c) The graduation candidates of §11.11 in the backlog, and M4c.8 if it has not landed.
    Its lessons-learned links point only at public measurement records committed in this repo at
