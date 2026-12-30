@@ -198,7 +198,7 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 81 | `81_GATE-ACCEPT__operator-signs-accepted-deviations.md` | capstone | gate | tail GATE-ACCEPT: the operator signs the accepted-deviations list; readouts/GATE-ACCEPT.md | STOP: operator signs · `readouts/GATE-ACCEPT.md` |
 | 82 | `82_REC.1__backlog-and-readiness.md` | reconcile | reconcile | tail REC.1: reconcile-build mode=backlog; BACKLOG.csv/.md and OPERATIONAL_READINESS.md; reads live state of the deployed service | — |
 | 83 | `83_REC.2__spec-reconciliation.md` | reconcile | reconcile | tail REC.2: reconcile-build mode=spec; TICKET_VS_SPEC.md and SPEC_RECONCILIATION_PLAN.md; committed state only | — |
-| 84 | `84_REC.3__integration-plan.md` | reconcile | reconcile | tail REC.3: reconcile-build mode=integration; INTEGRATION_PLAN.md; reads Episteme-r2 at a pinned commit for E-1 to E-7 | — |
+| 84 | `84_REC.3__integration-plan.md` | reconcile | reconcile | tail REC.3: reconcile-build mode=integration; INTEGRATION_PLAN.md; reads committed state and the chain PRs' check state; the next round's memo on the bounded public run (amended 2026-12-30, Q-114: the read of E-1 to E-7 withdrawn) | — |
 | 85 | `85_DOC.1__repo-docs-refresh.md` | docs | docs | tail DOC.1: refresh-repo-docs over the human-facing docs | — |
 | 86 | `86_DOC.2__agent-docs-refresh.md` | docs | docs | tail DOC.2: agent-docs refresh of the AGENTS.md hierarchy | — |
 
@@ -318,7 +318,8 @@ readout signed.
   accepted. `projectStatus: DONE` waits for M4c.8 (BM-TAIL-03).
 - **Rows that must never block the chain.** HUMAN-H17 blocks nothing (after launch, optional).
   REC.3 reads Episteme-r2 at one pinned commit, read-only (§11.12); nothing in the chain writes
-  there and the Episteme adapter stays off (out of scope).
+  there and the Episteme adapter stays off (out of scope). Amended 2026-12-30 (Q-114): REC.3 no
+  longer reads it; the adapter stays off.
 - **HUMAN ordering readings, confirmed by the operator (Q-98; §11.1, §11.8).** H15 before H18: the A record of
   Part 09 §9.3 points at the VM's static address, which M4c.1's program creates inside H18's
   `pulumi up`; the H15 marker lets that one record be added after `pulumi up` and before the first
@@ -544,7 +545,7 @@ No ticket builds these; CAP.1 verifies none crept in. Quoted verbatim from spec 
 
 | Area | Not built |
 |---|---|
-| Sources | feed polling, publisher fetching, robots and `tdmrep.json` readers (Q-42); the outlet candidate ledger and report (Q-51); non-English outlets and aggregators (Q-31, Q-32); enabling the Episteme adapter (§11.12); a shadow run (Q-60) |
+| Sources | feed polling, publisher fetching, robots and `tdmrep.json` readers (Q-42); the outlet candidate ledger and report (Q-51); non-English outlets and aggregators (Q-31, Q-32); enabling the Episteme adapter (§11.12; its switch-on is withdrawn, Q-114); a shadow run (Q-60) |
 | API | a corpus listing endpoint; monitor writes over MCP; the `sections` filter; OAuth for MCP (Q-36); verbatim display and image URLs (K4); paid tiers |
 | Retrieval | BM25 extensions and ANN indexes (graduation, §11.11) |
 | Generation | the refusal fallback (Q-52; REQ-C4-26 is a MAY) |
@@ -557,15 +558,15 @@ No ticket builds these; CAP.1 verifies none crept in. Quoted verbatim from spec 
 ## Requirement-ID → ticket index
 Authoritative for coverage. 483 ids are defined (`docs/spec_src/requirements.csv`; Appendix A):
 451 are owned by exactly one runnable ticket or the skeleton M4c.8, each in a row of its own
-stage as §11.2 assigns it; 18 are `spec` and 14 are void. The last column names the §11.1 clause
+stage as §11.2 assigns it; 17 are `spec` and 15 are void (REQ-E1-16 withdrawn, Q-114, 2026-12-30). The last column names the §11.1 clause
 that closes at a later seam: it is not a deferral and the id keeps its owner. From Round 1 the
 index is literal (`req_index_literal_from: 1`): one id per row, one owner.
 
 Not owned by any ticket, so outside the literal index:
 
 - **spec** (discharged by the spec document itself, not by a ticket; §11 term table; the marker
-  files and the validator evidence REQ-E1-11 and REQ-E1-12): `REQ-A1-08` (§4.1), `REQ-C1-28` (§3.13), `REQ-C3-22` (§4.1), `REQ-C3-23` (§4.10), `REQ-C4-30` (§6.14), `REQ-C5-18` (§7.14), `REQ-D1-34` (§9.2), `REQ-D2-14` (§10.1), `REQ-D3-28` (§10.16), `REQ-E1-01` (§11.1), `REQ-E1-11` (§11.8), `REQ-E1-12` (§11.9), `REQ-E1-13` (§11.10), `REQ-E1-16` (§11.12), `REQ-F1-26` (§9.14), `REQ-F2-14` (§3.2), `REQ-F3-20` (§10.16), `REQ-F3-21` (§10.16).
-- **withdrawn** (void; Appendix A gives each reason): `REQ-A2-06` (SHOULD, §2.4; replaced by or governed by REQ-A2-09); `REQ-A2-08` (SHOULD, §2.4); `REQ-B2-08` (MUST, §2.5; replaced by or governed by REQ-C1-10); `REQ-B2-11` (MUST, §2.5); `REQ-C1-12` (MUST, §3.6; replaced by or governed by REQ-F2-04); `REQ-C3-06` (SHOULD, §4.5); `REQ-C6-34` (MUST, §8.13; replaced by or governed by REQ-F1-25); `REQ-D1-07` (SHOULD, §9.4); `REQ-D1-11` (MUST, §9.3; replaced by or governed by REQ-F1-02, REQ-F1-03); `REQ-D1-12` (MUST, §9.4; replaced by or governed by REQ-F1-06, REQ-F1-09, REQ-F1-11); `REQ-D2-13` (SHOULD, §10.5); `REQ-F1-18` (SHOULD, §9.6; replaced by or governed by REQ-F1-19); `REQ-F1-20` (MUST, §9.9; replaced by or governed by REQ-D1-16, REQ-D1-19); `REQ-F1-21` (SHOULD, §9.9; replaced by or governed by REQ-D1-16, REQ-D1-26).
+  files and the validator evidence REQ-E1-11 and REQ-E1-12): `REQ-A1-08` (§4.1), `REQ-C1-28` (§3.13), `REQ-C3-22` (§4.1), `REQ-C3-23` (§4.10), `REQ-C4-30` (§6.14), `REQ-C5-18` (§7.14), `REQ-D1-34` (§9.2), `REQ-D2-14` (§10.1), `REQ-D3-28` (§10.16), `REQ-E1-01` (§11.1), `REQ-E1-11` (§11.8), `REQ-E1-12` (§11.9), `REQ-E1-13` (§11.10), `REQ-F1-26` (§9.14), `REQ-F2-14` (§3.2), `REQ-F3-20` (§10.16), `REQ-F3-21` (§10.16).
+- **withdrawn** (void; Appendix A gives each reason): `REQ-A2-06` (SHOULD, §2.4; replaced by or governed by REQ-A2-09); `REQ-A2-08` (SHOULD, §2.4); `REQ-B2-08` (MUST, §2.5; replaced by or governed by REQ-C1-10); `REQ-B2-11` (MUST, §2.5); `REQ-C1-12` (MUST, §3.6; replaced by or governed by REQ-F2-04); `REQ-C3-06` (SHOULD, §4.5); `REQ-C6-34` (MUST, §8.13; replaced by or governed by REQ-F1-25); `REQ-D1-07` (SHOULD, §9.4); `REQ-D1-11` (MUST, §9.3; replaced by or governed by REQ-F1-02, REQ-F1-03); `REQ-D1-12` (MUST, §9.4; replaced by or governed by REQ-F1-06, REQ-F1-09, REQ-F1-11); `REQ-D2-13` (SHOULD, §10.5); `REQ-E1-16` (MUST, §11.12; withdrawn by Q-114, 2026-12-30); `REQ-F1-18` (SHOULD, §9.6; replaced by or governed by REQ-F1-19); `REQ-F1-20` (MUST, §9.9; replaced by or governed by REQ-D1-16, REQ-D1-19); `REQ-F1-21` (SHOULD, §9.9; replaced by or governed by REQ-D1-16, REQ-D1-26).
 
 ### Round 1
 
@@ -1283,6 +1284,33 @@ ledger is frozen and was not edited.
   DECISIONS 2026-12-30T07:35:59Z, 07:36:04Z); the number of reads (three, as were taken for H7), the majority rule, the
   blindness and the labeler value are the planner's reading under those words, which the operator may rule otherwise ·
   Q-113 · ADR: ADR-090, written by M4c.10d.
+- 2026-12-30 · Part 01 §1.15 (a paragraph; the catalog-diff sentence); Part 03 §3.12 (the intro, adapter 2, the
+  sentence after E-1 to E-5, REQ-C1-21); Part 04 §4.1, §4.2; Part 08 §8.13 (a paragraph, the merge column, REQ-C6-33);
+  Part 08 §8.9 (the coverage page's "Not in the corpus" item); Part 01 §1.2 and Part 04 §4.1 (a merge or adapter
+  mention each); Appendix B S-107, S-230, S-306, Appendix F OL-7 and Appendix G's Episteme row (marked);
+  Part 10 §10.6, §10.14 (the switch-on rows); Part 11 §11.10 (the tail line, the Sources line), §11.11.1 (Step 3),
+  §11.11.2 (the OAuth row, the merge paragraph), §11.12 (heading, a withdrawal paragraph, the setting, the steps, the
+  diff bullet), §11.14 (REQ-E1-15, REQ-E1-16 moved under Withdrawn, the E-1 to E-5 open item), a note that the frozen
+  `docs/decomposition-prompt.md` keeps the ratified tail line (REQ-E1-13), §11.1's count row and the Q ranges; Part 0's
+  status line (v1.12), delta, summary rows (Q-60 and Q-76; the corpus line; Part 11 and Appendix B rows); Appendix B
+  (new row Q-114; Q-60 and Q-76 marked withdrawn); `requirements.csv` and Appendix A (REQ-C1-21, REQ-E1-15, REQ-C6-33
+  amended; REQ-E1-16 void); `docs/spec_src/check_spec.py` (the Q pin 113 → 114) · before: the corpus was to move to
+  Episteme in a later round (§11.12, five steps; Q-60, Q-76), behind E-1 to E-5, with a merge prepared by E-6 and E-7,
+  the §1.15 catalogs diffed before it, and REC.3 reading the other repository at a pinned commit for E-1 to E-7 → after:
+  "§11.12's Episteme switch-on and adapter 2 are withdrawn by operator ruling 2026-12-30. episteme-search continues on
+  CC-NEWS. Episteme rebuilds retrieval independently." Each of those legs is marked withdrawn and kept as ratified; the
+  `DocumentSource` port and its fake feed stay (REQ-C1-20 unchanged); `sources.episteme.enabled` stays false and
+  refused without E-2's version and E-5's hash, so the code and the configuration test that satisfy REQ-C1-21 and
+  REQ-E1-15 are unchanged; §8.13's "Rule now" rules, §1.15's name lists and both lints stay; §11.10's tail line reads
+  "REC.3 reads committed state and the check state of the chain's pull requests." Requirements change: REQ-E1-16 is
+  withdrawn (spec 18 → 17, void 14 → 15; § Requirement-ID → ticket index follows); REQ-C1-21, REQ-E1-15 and REQ-C6-33
+  are amended in place; no id is added. No product code changes. Tickets updated: REC.3 amended before it ran
+  (`84_REC.3__integration-plan.md`, a dated note), REC.1's and REC.2's quoted tail line by appended notes; the chain
+  row 84, § Phase gates & ownership notes, § Out of scope's verbatim copy and § Decomposition decisions' tail record
+  carry dated amendments. The research ledger, the design notes and `docs/decomposition-prompt.md` are frozen and
+  unedited · approver: the operator, **"yes on 1."** (GATE DECISIONS 2026-12-30T09:27:24Z), with the ruling's wording
+  above; keeping the port, the refusal and the two lints, and voiding only REQ-E1-16, are the planner's reading under
+  those words, which the operator may rule otherwise · Q-114 · ADR: ADR-091 (written with this amendment).
 
 ## Decomposition decisions
 
@@ -1328,7 +1356,8 @@ ledger is frozen and was not edited.
    gate depends on the HUMAN rows that block it.
 7. **Coverage** (checked by script against `requirements.csv`, re-checked at assembly): each of
    the 451 ticket-stage ids sits in exactly one row of its own stage — M0 86, M1 122, M2 5, M3
-   86, M4a 41, M4b 33, M4c 78. The 18 `spec` and 14 void ids sit in no row.
+   86, M4a 41, M4b 33, M4c 78. The 18 `spec` and 14 void ids sit in no row. Amended 2026-12-30 (Q-114): 17 `spec`
+   and 15 void, REQ-E1-16 withdrawn.
 8. **Late-closing clauses:** the 46 clauses of §11.1 keep their id's seam; each closing contract
    names the earlier ids whose clause it discharges (index, last column, with the chain row that
    closes a split seam's clause in brackets). Clauses found later are tabled below, one row per
@@ -1348,7 +1377,8 @@ ledger is frozen and was not edited.
     and `Source:`; each also names the earlier owners of the decisions it touches.
 
 ### Tail (tail=full)
-The line `tail=full` requires, quoted from §11.10: "REC.1 reads live state (the deployed service's alerts, uptime check, last restore drill and budget configuration), because the chain ends in a public deploy. REC.2 reads committed state only. REC.3 reads Episteme-r2 at a pinned commit for E-1 to E-7."
+The line `tail=full` requires, quoted from §11.10: "REC.1 reads live state (the deployed service's alerts, uptime check, last restore drill and budget configuration), because the chain ends in a public deploy. REC.2 reads committed state only. REC.3 reads Episteme-r2 at a pinned commit for E-1 to E-7." Amended 2026-12-30
+(Q-114): its last sentence now reads "REC.3 reads committed state and the check state of the chain's pull requests."
 
 Departures from the tail templates, by design:
 
@@ -1365,6 +1395,7 @@ Departures from the tail templates, by design:
 - **REC.3** records who merged by role, not by name (K13); reads Episteme-r2 at one pinned sha
   with its read date, compares it with §11.12's commit, gives one row per item E-1 to E-7, states
   whether the §1.15 catalog diff §11.12 requires has been done, and writes nothing to Episteme-r2.
+  Amended 2026-12-30 (Q-114): REC.3 reads no other repository; its note holds the ruling's wording only.
 - **ticket_count** in the tail is "57 runnable implement-spec tickets" (M0.1 to M4c.7 with the
   cuts and merge of Partition 1; the skeleton M4c.8 apart); `last_ticket` is M4c.7. CAP.1 does not wait for M4c.8.
 - **Probe freshness (BM-TAIL-04).** The probe is run only by the operator, so each tail row that
@@ -2683,3 +2714,30 @@ Each is also recorded in the named contract, which stops and asks rather than gu
   - **nits:** Load and pin lists completed (canary, console, rb12, RB-07, audit, cli); the pending rule whole-word;
     `Versions`' default; a replaced `next` leaves `effective`; an operator `x` replaces a model majority; M4c.7's row 12
     needs the deploy and the values.
+
+- 2026-12-30 · Round 1 · amendment to REC.3 (row 84; Sequence 84 unchanged; no new chain row, no file renamed), by
+  `decompose-spec mode=extend` before REC.3 ran, on GATE DECISIONS 2026-12-30T09:27:24Z and OPEN FINDINGS 2026-12-30
+  (REC.3). Spec v1.11 → v1.12 under Q-114 lands with this line (§ Spec amendments applied; ADR-091). Deliverables 1
+  (the landing and release plan) and 3 (the release-notes draft) unchanged; deliverable 2 is a note holding the
+  ruling's wording only; the Live stage, Load list, the E-1 to E-7 acceptance clause, Notes, out-of-scope lines and
+  tail line lose the read of the other repository; deliverable 4's memo skeleton covers (a) the bounded public run (a
+  60 to 90 day measurement window, the questions real usage must answer, the legal and sign-in items still open),
+  (b) one sentence pointing at a separate private sandbox for graph and entity experiments on the frozen evaluation
+  snapshot, with no detail, (c) §11.11's graduation candidates and M4c.8 if not landed; lessons-learned links only to
+  committed `eval/reports/` and `docs/build/readouts/` files. Other unstarted rows checked (74, 75, 77 to 86): REC.1 and
+  REC.2 take appended notes on the tail line; M4c.7, GATE-G3, M4c.8, CAP.1 to CAP.3, GATE-ACCEPT, DOC.1 and DOC.2 rely
+  on no withdrawn leg and are unchanged. Size: REC.3 stays ≤ 200 changed lines, working set ≈ 12k of 90k (smaller:
+  no other repository to read). `nextTicket` (HUMAN-H19), `lastCompleted`, `chainTip`, `returnPass` and `blockedOn`
+  unchanged. Dispatch unchanged: headless, Opus 5.5, 1M, effort high.
+
+  Phase-4 review (a fresh-context subagent): 0 blockers, 7 should-fix, 5 nits; all applied but one nit (the code
+  docstring of `es/sources/port.py`, left: no code change).
+  - **should-fix:** §8.9's coverage item and the served `coverage.html` still promised the missing outlets with
+    Episteme's corpus (spec marked; the template is product text, recorded as an OPEN FINDINGS line, not changed);
+    REQ-E1-16's void row moved under §11.14's Withdrawn; the front matter's and this file's void counts noted;
+    §11.12's "open (Q-60)", S-107, S-230, S-306, OL-7 and Appendix G's Episteme row marked; REC.3's link AC narrowed
+    to `eval/reports/*.md`, `readouts/GATE-*.md` and `readouts/*-EXIT.md` (a HUMAN readout names the other
+    repository); the window's and the sandbox sentence's source cited (the PHASE LOG entry quotes the brief); the
+    frozen prompt file's tail line noted in §11.10.
+  - **nits:** §1.2's and §4.1's merge or adapter mentions marked; REQ-E1-16 placed in id order; one working-set
+    figure; the AC's "status" wording; the v1.12 delta wrapped and ADR-091's ticket field a bare id.

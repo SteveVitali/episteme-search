@@ -981,7 +981,8 @@ cold path
 ## 3.12 The document-source port
 
 A source is anything that yields observations. Both adapters implement one port, so the API, the schema and the index do
-not change when Episteme's corpus takes over from CC-NEWS (K3; Q-60).
+not change when Episteme's corpus takes over from CC-NEWS (K3; Q-60). That takeover is withdrawn (Q-114): the port
+stays, and CC-NEWS is the one source in use.
 
 ```python
 class DocumentSource(Protocol):
@@ -1023,6 +1024,7 @@ class Tombstone:  origin: Origin; document_id: UUID | None; url_key: str | None;
 `ingest_files`. Behavior is Part 04 §4.3 to §4.7.
 
 **Episteme (adapter 2)** is a contract with a fake feed, and is refused at configuration until its prerequisites exist.
+Its switch-on is withdrawn (Q-114), so it stays a contract with a fake feed, and stays off.
 It reads changes per scope with `readScope(scope, since, limit, materialityMin = cosmetic)`, keeps document entries
 only, fetches each version through E-2, and stores the cursor `{change_seq}` per scope.
 
@@ -1046,7 +1048,8 @@ supplied fingerprint is recorded and not trusted (08_C3 D14).
 | E-4 | source ids mapped into `outlets.episteme_source_id` | to add |
 | E-5 | E-2's published contract, with a recorded feed page and version read as a fixture | absent |
 
-Their owner and date are open and block nothing. The switch-on steps, which replace CC-NEWS at once, are Part 11 §11.12.
+E-1 to E-5 are withdrawn with the switch-on (Q-114) and stay recorded as above; no ticket or round waits on them. The
+switch-on steps, withdrawn, stay in Part 11 §11.12 as ratified.
 
 ## 3.13 Memory and disk plan
 
@@ -1105,7 +1108,7 @@ Columns: id, level, stage, requirement with every amendment merged, acceptance, 
 | REQ-C1-18 | MUST | M4c | `migrate` runs the restore gate of §3.11.2 on every start, including the rebuild of the current day's counters after a restore. The API serves nothing until the gate is open. | A local drill: copy the data directory, then make a user-state copy, a suppression, a revocation, an account deletion, a ban, an outlet tightening and new ingest; restore the copy, run `es-restore` and start. The removed document is 404, the revoked key 401, the account absent with its `quota_counters` rows, the outlet's documents denied (`ai_input`, with their summaries gone), the watermark not lower than before, and today's counters equal the ledger's. Further cases: the copy taken before and after each change, a `rights_class` tightening included; the copy's timer fires before `es-restore` (it writes nothing, and the load still happens); a blurb switch-off after a copy that holds the switch on (it is off after the restore, Q-90); a blurb cap lowered after the copy (it is lower after the restore); a `restrict_policy` record of cap 100 over a stored 50 (50 stays); a summary purged after the snapshot (it is absent after the restore); two objects with one `seq` (both are applied); a lift older than the copy is not undone by the suppression it lifts; a start without `es-restore` stays closed, with `serving_gate` closed; a session ended after the copy; a record whose column the schema lacks (the gate stays closed); a record uploaded without a commit (applied). | 06_C1 D15; 11_C6 D7; Q-81, Q-86, Q-90; §3.11 |
 | REQ-C1-19 | MUST | M4c | One data disk holds the cluster, WAL included. It is snapshotted on a schedule (default 4 h) kept ≤ 14 days, and a restore is rehearsed monthly. | The Part 09 runbook entry, and a drill record with the restore time. | 06_C1 D15; 12_D1 D11; §3.11 |
 | REQ-C1-20 | MUST | M0 | Sources implement the `DocumentSource` of §3.12 and emit `Observation` or `Tombstone`. The cursor commits with its unit; `apply` is idempotent on `(adapter_id, origin_ref)`. | One contract suite runs the CC-NEWS adapter on a recorded WARC and a fake change-feed adapter: equal observations give identical rows, and redelivery changes nothing. | 06_C1 D16; 15_E1 D2; §3.12 |
-| REQ-C1-21 | MUST | M0 | E-1 to E-5 (§3.12) are Episteme-owned graduation items. Adapter 2 stays disabled until E-2 and E-5 exist. | Part 11 §11.12 lists them; a configuration test refuses to enable adapter 2 without E-2's contract version and E-5's fixture hash (REQ-E1-15). | 06_C1 D16; 15_E1 D2, D16; §3.12 |
+| REQ-C1-21 | MUST | M0 | E-1 to E-5 (§3.12) are Episteme-owned prerequisites of a switch-on that is withdrawn (Q-114); they stay recorded. Adapter 2 stays disabled: the configuration refuses to enable it without E-2's contract version and E-5's fixture hash. | §3.12 lists them, marked withdrawn; a configuration test refuses to enable adapter 2 without E-2's contract version and E-5's fixture hash (REQ-E1-15). | 06_C1 D16; 15_E1 D2, D16; §3.12; Q-114 |
 | REQ-C1-22 | MUST | M1 | Database roles as in §3.2.3, granted in migration 0002. | A privilege test per role: as `es_api` the `window_days` change with its refresh commits, the pointer erase of Q-73 commits, and any other UPDATE of `suppressions` is refused. | 06_C1; 17_F2 D3; §3.2 |
 | REQ-C1-23 | MUST | M1 | Frozen sets live in UNLOGGED `search_sets` with `expires_at` 30 minutes after creation. A cursor binds `set_id`, rank and the parameter hash. A purge runs every 5 min. | An expired or mismatched cursor gives `invalid-cursor`; page 2 re-applies a later removal. | 06_C1 D6; 13_D2 D9; 17_F2 §4; §3.4 |
 | REQ-C1-24 | MUST | M3 | The summary cache follows the validity rule of Part 06 §6.8, with single-flight generation through a leased `generating` row and the negative states `unsummarizable` and `failed`, which hold no text. | A body, model, prompt or guard change invalidates; concurrent requests make one fake-model call; an expired lease is taken over; a cached negative answers without a call. | 06_C1; 09_C4 D11; §3.9 |

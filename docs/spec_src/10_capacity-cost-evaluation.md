@@ -312,7 +312,7 @@ Evaluation is offline, on a frozen snapshot, because the live window moves the b
 | Watermark | Runs use S1's `read_model_watermark`; recency ages are measured from it. |
 | Clock (O1) | The read predicates use the database clock, so S1 would age out of the window. In evaluation and CI-slice databases only, after migration, `search_window()` is replaced by one that adds `now() − W`, where W is the end of S1's last day. "Inside the window" then means inside it as of W, for reads and for admission. Retention never runs there. Production keeps Part 03 §3.5's function. |
 | Keys | Golden files name documents by `url_key` (Part 04 §4.8), never by `doc_` id. |
-| Revisit | The Episteme switch-on needs a new snapshot S2 and a re-drawn golden set. |
+| Revisit | The Episteme switch-on needed a new snapshot S2 and a re-drawn golden set; it is withdrawn (Q-114). |
 
 **Where things live.**
 
@@ -723,7 +723,7 @@ most quarterly. It is not a worksheet line: it comes out of §10.5's headroom, a
 | Judge or labeler model string change | calibration |
 | k or `extraction_vid` change | replay plus the affected sets |
 | Postgres major (RB-9) | the search replay on the drill VM: identical ranked ids on ≥ 99% of queries, nDCG@10 within 0.005, no paid call |
-| Episteme switch-on | S2 and a new golden set |
+| Episteme switch-on (withdrawn, Q-114) | S2 and a new golden set |
 
 **Reports** carry the pinned configuration, per-item numbers, slices with n, the worst slice, the paired bootstrap,
 `judged@10`, the uncorrected and corrected Δ, labeler agreement figures, labelers and versions, costs, the

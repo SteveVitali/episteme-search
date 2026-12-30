@@ -540,8 +540,8 @@ window it names is `window_days`. It says:
    `ingested_through` (Part 01 §1.6).
 2. **In the corpus.** Every in-scope outlet with live documents: name, domain, scope, documents in the window, newest
    document, and whether summaries and Answer use it. Totals sit above the table.
-3. **Not in the corpus.** Many national outlets ask Common Crawl not to crawl them. They are absent today and arrive
-   with Episteme's corpus. The registry's `ccbot_disallowed` outlets (64 rows, 61 of them in scope) are listed with the
+3. **Not in the corpus.** Many national outlets ask Common Crawl not to crawl them. They are absent; the move to
+   Episteme's corpus that was to bring them is withdrawn (Q-114). The registry's `ccbot_disallowed` outlets (64 rows, 61 of them in scope) are listed with the
    date the registry was read. The registry has 439 rows, 426 in scope and frozen (Q-51); nothing re-reads robots.txt
    (Q-42). Aggregators (Q-31) and non-English outlets (Q-32) are excluded by policy.
 4. **Teaser only.** Wire copy and paywalled pages carry metadata and teaser only and never feed summaries or Answer
@@ -713,7 +713,10 @@ The sign-up-wave runbook is RB-C6-1 (Part 09 §9.13). **Revisit when:** abuse wo
 Google-only today (11_C6 F8). The service keeps three things stable so that a merge moves accounts and keys without
 re-issue.
 
-| Item | Rule now | At the merge (Episteme's work, recorded in Part 11 §11.11) |
+**The merge is withdrawn (Q-114).** With §11.12's switch-on withdrawn no merge is planned: E-6 and E-7 below stay
+recorded and are scheduled by no ticket or round. The three rules of the "Rule now" column stay in force (REQ-C6-33).
+
+| Item | Rule now | At the merge (Episteme's work, recorded in Part 11 §11.11; withdrawn, Q-114) |
 |---|---|---|
 | Account to organization | All user state is keyed on `account_id` (UUIDv7), never on the GitHub id or login. `github_user_id` is the durable identity. The Terms allow the move. | **E-6:** Episteme adds GitHub sign-in linked by GitHub id only. Each account becomes a User and `Org(org_<account uuid>, name = login, individual_api)` with that user as owner. Ledger, keys and monitors re-key under the same UUID; terms acceptance carries over; notice 30 days ahead (§8.8). |
 | `esk_` keys | The hash input stays byte-identical: prefix included, no normalization (§8.3). | **E-7:** import with `hashed_secret = hex(secret_sha256)` and the organization above. Scopes map one to one. `rotated_from_key_id` is `replaced_by` reversed; a rotating key's `expires_at` is `grace_until`. No user re-issues a key. Fallback: a forced 7-day dual-active rotation with `credential-rotating` notices. |
@@ -760,7 +763,7 @@ Levels and stages are those of the requirement index (Appendix A).
 | REQ-C6-30 | SHOULD | M4b | The four API notice codes of §8.8, each at most once in a response. | Envelope contract tests; MCP passes them through. | 11_C6 D9 |
 | REQ-C6-31 | MUST | M4b | The operator commands of §8.12, each audited and run as `es_api`, and the `es-edge` commands, each logged with a reason; suspension gives 403 `account-suspended` on REST and MCP. | A test per `es-admin` command, run with `es_api`'s grants; a suspension test on both surfaces. The `es-edge` commands are tested by REQ-F1-19 at M4c.4. | 11_C6 D13; 16_F1 D7; 06_C1 D15; Q-81 |
 | REQ-C6-32 | MUST | M4c | The alerts of §8.12, the edge alerts of Part 09 §9.11 included, are wired to the alert channel. | An alert-rule test per condition. | 11_C6 D13; 16_F1 D10 |
-| REQ-C6-33 | MUST | M4b | Merge alignment per §8.13: user-linked state keyed by `account_id`; the key hash of §8.3 frozen; E-6 and E-7 in the graduation map of Part 11 §11.11. | No foreign key or index on `github_login` outside `accounts`; the map lists E-6 and E-7. | 11_C6 D14; 15_E1 D2 |
+| REQ-C6-33 | MUST | M4b | Merge alignment per §8.13: user-linked state keyed by `account_id`; the key hash of §8.3 frozen; E-6 and E-7 in the graduation map of Part 11 §11.11, marked withdrawn with the merge (Q-114). | No foreign key or index on `github_login` outside `accounts`; the map lists E-6 and E-7. | 11_C6 D14; 15_E1 D2; Q-114 |
 
 **Withdrawn**
 

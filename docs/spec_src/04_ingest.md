@@ -15,7 +15,8 @@ slices of 2026-11-24 to 2026-12-01 (4,787 admitted documents). "Ported" names a 
 The only enabled source is CC-NEWS, read from `https://data.commoncrawl.org`. Nothing is fetched from a publisher: no
 page, no robots file, no `tdmrep.json` (Q-42). A capture in CC-NEWS shows that Common Crawl's crawler was allowed when
 it fetched the page (01_A1 F3). The admitted outlets are the 426 in-scope rows of the frozen registry (02 §2.4, Q-51).
-They never grow before the Episteme adapter; a registry version can only deny or tighten.
+They never grow before the Episteme adapter, whose switch-on is withdrawn (Q-114); a registry version can only deny or
+tighten.
 
 | Quantity | Value | Evidence | Note |
 |---|---|---|---|
@@ -33,7 +34,7 @@ They never grow before the Episteme adapter; a registry version can only deny or
 | Pilot outlets present | 12; none of the 64 outlets whose robots file blocks Common Crawl | measured | 08_C3 F3 |
 
 The public coverage page states the lag and the exclusions (08 §8.9). Outlets that block Common Crawl's crawler are
-absent until Episteme's corpus arrives (11 §11.12).
+absent; the move to Episteme's corpus is withdrawn (11 §11.12; Q-114).
 
 The worksheet (10 §10.1) reads its ingest inputs from this part and from 08_C3; 10 §10.2 and §10.3 hold the derived
 capacity figures.
@@ -75,7 +76,7 @@ commits, drops a source sequence it has already applied, and upserts by `url_key
 CC-NEWS except `origin_*`, so a sequenced feed can replace or join it.
 
 **The Episteme adapter** (`adapter_id = 2`) enters at P1, skips S1–S4, and is refused by configuration until E-2 exists
-(03 §3.12, 11 §11.12):
+(03 §3.12, 11 §11.12; its switch-on is withdrawn, Q-114, so it stays off):
 
 | Stage | Difference |
 |---|---|
