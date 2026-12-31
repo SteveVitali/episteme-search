@@ -19,8 +19,8 @@
 
 ## Checklist
 <!-- tick with `date -u +%F` + evidence pointer (readout line) when done; never ticked by an agent on its own -->
-- [ ] An evaluation Anthropic key in a workspace separate from the product's (Q-27).
-- [ ] The key in the local environment file only, outside the repository (I-8; §11.4.6).
+- [x] 2026-12-31 (readout HUMAN-H6; GATE DECISIONS 2026-12-31T03:18:21Z, on the operator's words, waived in its workspace part) An evaluation Anthropic key in a workspace separate from the product's (Q-27).
+- [x] 2026-12-31 (readout HUMAN-H6; GATE DECISIONS 2026-12-31T03:18:21Z, on the operator's words) The key in the local environment file only, outside the repository (I-8; §11.4.6).
 
 ## Exit criterion
 Both items ticked.

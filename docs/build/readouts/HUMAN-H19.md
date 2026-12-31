@@ -1,5 +1,5 @@
 # HUMAN-H19 readout
-Status: PENDING
+Status: SIGNED
 
 > An operator or authorized human record supplies the decision; an agent must not sign or assume silence is
 > approval.
@@ -26,3 +26,6 @@ The question: do you tick all three items? This block ticks no box and is not a 
 <!-- agent-drafted:end -->
 
 ## Signature   <!-- appended at signing; nothing above is edited or deleted -->
+Operator decision (verbatim, received 2026-12-31T03:18:21Z via chat), items 1 to 3, on the agent-drafted block 3a82341a983e: "Tick all three (Recommended)"
+GATE DECISIONS row: 2026-12-31T03:18:21Z | HUMAN-H19.
+Signed by: the operator, in the words above. Recorded 2026-12-31T03:20:06Z by claude-code/claude-opus-5-6/orchestrator, which does not sign.

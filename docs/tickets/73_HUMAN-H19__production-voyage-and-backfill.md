@@ -36,3 +36,5 @@ A ticket that depends on this row but runs before it is ticked opens a `D-<TICKE
 "H19 · owner: the operator · trigger: M4c.10 landed", how to verify — and reports "gate
 pending": never a failure, never a fabricated pass, never a claim this row withholds (DEFERRALS
 rule 5; spec §11.8 deferral rule).
+
+> Amended 2026-12-31: the operator ticked the three checklist items (GATE DECISIONS 2026-12-31T03:18:21Z, "Tick all three (Recommended)"; readout `docs/build/readouts/HUMAN-H19.md`, Status SIGNED). The boxes above stay as they were because this contract is frozen; this note is the tick.
