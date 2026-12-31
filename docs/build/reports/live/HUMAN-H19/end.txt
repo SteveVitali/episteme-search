@@ -1,0 +1,23 @@
+# HUMAN-H19 item 3: the backfill's end (read-only)
+# 2026-12-31T02:45:17Z python -m es.ops.backfill_state, as shipped (es_api, statement_timeout 5s)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.14/site-packages/psycopg/connection_async.py", line 333, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.QueryCanceled: canceling statement due to statement timeout
+exit 1
+# 2026-12-31T02:45:24Z the same, with PGOPTIONS='-c statement_timeout=120s' on this one read-only exec
+backfill: done (seeded 2026-12-29T10:31:15Z)
+files: 1027 of 1027 finished (100%): 1026 done, 1 skipped
+bytes: 1,097,760,652,072 read of 1,097,760,652,072 known
+documents: 775,545 admitted, 773,060 embedded, 0 await a first vector, 0 excepted (embed_failed_at)
+exit 0
+
+# 2026-12-31T02:38:16Z psql, read-only (the instrument's own queries, and every job by state)
+seed files by state: done 1026, skipped 1 (before_window); admitted 775545; 1097760652072 bytes read
+all files by state: done 1044, skipped 1 (before_window)
+ingest_file jobs: succeeded 1044, failed 1 (registry_missing, 2026-12-29T10:30:06Z, before the reset; its file is the skipped one)
+embed jobs: succeeded 16744, failed 0
+last ingest_file job finished: 2026-12-31T02:29:22Z
+vectors of the seed's documents: embedded 773060, awaiting 0, excepted 0
+documents: live 789213
+Voyage for December: 5474188 micro-USD

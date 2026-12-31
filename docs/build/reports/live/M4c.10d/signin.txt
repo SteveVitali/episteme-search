@@ -1,0 +1,23 @@
+== before
+start 503
+
+
+2026-12-31T02:44:20Z
+api secret names before: es-anthropic es-app-keys.cookie_key es-app-keys.cursor_key es-app-keys.identity_key es-app-keys.ip_key es-app-keys.probe_key es-app-keys.webhook_master es-db es-github-oauth es-legal es-voyage 
+reload exit 0
+api secret names after: es-anthropic es-app-keys.cookie_key es-app-keys.cursor_key es-app-keys.identity_key es-app-keys.ip_key es-app-keys.probe_key es-app-keys.webhook_master es-db es-github-oauth es-legal es-voyage 
+ Container es-api-1 Restarting 
+ Container es-api-1 Started 
+restart exit 0
+healthz 200 after 3 tries 2026-12-31T02:44:38Z
+api Up 16 seconds
+db Up 2 minutes (healthy)
+extract Up About a minute
+proxy Up 43 hours
+worker Up About a minute
+start 303 -> https://github.com/login/oauth/authorize?client_id=<redacted>&redirect_uri=https%3A%2F%2Fsearch.episteme.live%2Fauth%2Fgithub%2Fcallback&state=<redacted>&code_challenge=<redacted>&code_challenge_method=S256&allow_signup=false
+signin 200
+
+# 2026-12-31T02:44:51Z a callback with a made-up code: 400 "Sign-in did not complete"; log: "sign-in failed at step 2: refused"
+# (the app logs one word for a bad code and for bad credentials, so this does not prove the client secret)
+# 2026-12-31T02:45:01Z the authorize URL, signed out: GitHub 200, "Sign in to GitHub to continue to episteme-search"
