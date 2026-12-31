@@ -158,7 +158,7 @@ REQ-C1-17,MUST,M4c,amended,06_C1_architecture-data-model.md,11_C6; 12_D1 D11; 17
 REQ-C1-18,MUST,M4c,amended,06_C1_architecture-data-model.md,11_C6 D7; O2; Q-81; Q-86; Q-90,03,3.11,"the gate also rebuilds the current day's counters; sessions deleted, older schema, gap and forged entries; es-restore loads the hourly copy, then the gate applies safety records; purge and lower-cap cases"
 REQ-C1-19,MUST,M4c,live,06_C1_architecture-data-model.md,,03,3.11,
 REQ-C1-20,MUST,M0,amended,06_C1_architecture-data-model.md,15_E1 D2,03,3.12,re-staged spec to M0
-REQ-C1-21,MUST,M0,amended,06_C1_architecture-data-model.md,"15_E1 D2, D16",03,3.12,re-staged spec to M0; E-5 joins the prerequisites (REQ-E1-15)
+REQ-C1-21,MUST,M0,amended,06_C1_architecture-data-model.md,"15_E1 D2, D16; Q-114",03,3.12,"re-staged spec to M0; E-5 joins the prerequisites (REQ-E1-15); Q-114: the switch-on is withdrawn, the refusal stays"
 REQ-C1-22,MUST,M1,amended,06_C1_architecture-data-model.md,17_F2 D3; O2; Q-73,03,3.2,no partition functions; roles granted in migration 0002; es_api may refresh the view and erase the pointer
 REQ-C1-23,MUST,M1,amended,06_C1_architecture-data-model.md,13_D2 D9; 17_F2,03,3.4,frozen sets expire after 30 minutes
 REQ-C1-24,MUST,M3,amended,06_C1_architecture-data-model.md,09_C4 D11,03,3.9,negative states unsummarizable and failed
@@ -316,7 +316,7 @@ REQ-C6-29,MUST,M4b,live,11_C6_platform-shell.md,,08,8.8,
 REQ-C6-30,SHOULD,M4b,live,11_C6_platform-shell.md,,08,8.8,
 REQ-C6-31,MUST,M4b,amended,11_C6_platform-shell.md,16_F1 D7; O2; Q-81,08,8.12,es-edge commands join; every es-admin command runs as es_api; es-edge is REQ-F1-19's; command list follows the cuts
 REQ-C6-32,MUST,M4c,amended,11_C6_platform-shell.md,16_F1 D10,08,8.12,edge alerts join
-REQ-C6-33,MUST,M4b,amended,11_C6_platform-shell.md,15_E1 D2,08,8.13,re-staged spec to M4b
+REQ-C6-33,MUST,M4b,amended,11_C6_platform-shell.md,15_E1 D2; Q-114,08,8.13,re-staged spec to M4b; Q-114: E-6 and E-7 listed as withdrawn
 REQ-C6-34,MUST,void,void,11_C6_platform-shell.md,16_F1,08,8.13,no third-party edge zone; replaced by REQ-F1-25
 REQ-D1-01,MUST,M4c,amended,12_D1_gcp-deployment-ops.md,15_E1 D2; 16_F1,09,9.1,re-staged spec to M4c; firewall per 16_F1 D4; no edge-vendor resource
 REQ-D1-02,MUST,M4c,live,12_D1_gcp-deployment-ops.md,,09,9.2,
@@ -410,8 +410,8 @@ REQ-E1-11,MUST,spec,amended,15_E1_build-ladder.md,16_F1 D12; 18_F3 D7; Q-71; O2;
 REQ-E1-12,MUST,spec,amended,15_E1_build-ladder.md,18_F3 D7; Q-58; Q-78; Q-80; Q-87; Q-88,11,11.9,gates as amended by 18_F3 D7; restated rows
 REQ-E1-13,MUST,spec,amended,15_E1_build-ladder.md,O1,11,11.10,id pattern gains F1 to F3; I-4 key name; lists updated
 REQ-E1-14,MUST,M4c,amended,15_E1_build-ladder.md,16_F1; 18_F3,11,11.11,egress ceiling trigger; window ladder replaces the larger VM
-REQ-E1-15,MUST,M0,live,15_E1_build-ladder.md,,11,11.12,
-REQ-E1-16,MUST,spec,amended,15_E1_build-ladder.md,Q-60; Q-76,11,11.12,no shadow run; replace at once; stored CC-NEWS documents are removed
+REQ-E1-15,MUST,M0,amended,15_E1_build-ladder.md,Q-114,11,11.12,Q-114: the switch-on is withdrawn; the setting stays false and refused
+REQ-E1-16,MUST,void,void,15_E1_build-ladder.md,Q-60; Q-76; Q-114,11,11.12,withdrawn by Q-114: no switch-on; the service continues on CC-NEWS
 REQ-E1-17,MUST,M1,live,15_E1_build-ladder.md,,11,11.5,
 REQ-E1-18,MUST,M0,amended,15_E1_build-ladder.md,17_F2,11,11.7,0001 is docs/design/schema/0001_init.sql
 REQ-E1-19,MUST,M4c,amended,15_E1_build-ladder.md,16_F1,11,11.13,RB-01 to RB-13; HP list as amended

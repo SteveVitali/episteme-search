@@ -87,3 +87,8 @@ None of its own; `req_ids` cells of the backlog name the ids each item owes.
   from committed files alone would claim what the host may not hold. The worker holds no
   production credential (I-8); a read it cannot make is the operator's, recorded verbatim with
   its date, or the statement is left out.
+
+> Amended 2026-12-30: per `00_MANIFEST.md` § Spec amendments applied, the 2026-12-30 Q-114 entry (spec v1.12;
+> ADR-091). The tail line quoted at the top reads as §11.10 now does: its last sentence is "REC.3 reads committed state
+> and the check state of the chain's pull requests." REC.3 no longer reads E-1 to E-7, which are withdrawn with §11.12.
+> Nothing else in this ticket changes.

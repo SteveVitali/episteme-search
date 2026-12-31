@@ -1,8 +1,8 @@
 """The document-source port (spec Part 03 §3.12, Part 04 §4.2; REQ-A3-29, REQ-C1-20, REQ-C3-01; ADR-009).
 
 A source is anything that yields observations. Both adapters implement ``DocumentSource``, so the API, the schema and
-the index do not change when Episteme's corpus takes over from CC-NEWS. M0.4 owns the values that cross the port
-(``Observation``, ``Tombstone``, the rights types); this module owns the protocol around them.
+the index do not change with the source (CC-NEWS; the second adapter is withdrawn, Q-114). M0.4 owns the values that
+cross the port (``Observation``, ``Tombstone``, the rights types); this module owns the protocol around them.
 
 - **Idempotence**: applying an observation twice changes nothing: keyed on ``(adapter_id, origin_ref)``, an upsert
   by ``url_key_hash``; an Episteme version not newer than the stored ``origin_version`` is a no-op.

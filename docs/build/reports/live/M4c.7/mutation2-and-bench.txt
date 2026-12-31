@@ -1,0 +1,49 @@
+# 2026-12-31T03:32:48Z mutation 2 pre-state: healthz 200; ES_GIT_SHA=59d4adc270c1a1208482cfcc1200588a18e7782b
+# 2026-12-31T03:32:48Z sudo systemctl restart es-stack
+restart exit 0
+# 2026-12-31T03:33:30Z healthz 200 after the restart
+{"status":"ok","release":"sha256:ff3032a541fc153c1ff0d49443c4af94af3c6b13203cfcc9ca8b3986505539df","worker_heartbeat_age_s":16,"ingest_lag_s":3471,"client_ip":null}
+es-worker-1 Up 21 seconds
+es-extract-1 Up 26 seconds
+es-api-1 Up 20 seconds
+es-db-1 Up 37 seconds (healthy)
+es-proxy-1 Up 26 seconds
+               total        used        free      shared  buff/cache   available
+Mem:            7945        1628        4099         107        2622        6317
+# 2026-12-31T03:33:31Z sync; echo 3 > /proc/sys/vm/drop_caches
+drop exit 0
+               total        used        free      shared  buff/cache   available
+Mem:            7945        1516        6222         107         561        6428
+# 2026-12-31T03:33:32Z bench run --cold --rerank off (mutation 3 under plan bench)
+bench: 57 rows, 29 breaches -> /m4c7/out/bench-2026-12-31.json
+breach: search GS-T semantic cold c1 loopback: p95 802.1 ms > 350 ms
+breach: search GS-K semantic cold c1 loopback: p95 764.4 ms > 350 ms
+breach: search GS-T hybrid cold c1 loopback: p95 1167.7 ms > 800 ms
+breach: search GS-K hybrid cold c1 loopback: p95 1227.3 ms > 800 ms
+breach: search GS-K lexical cold c1 loopback: p95 844.3 ms > 450 ms
+breach: similar seeds similar cold c1 loopback: p95 558.8 ms > 400 ms
+breach: search GS-K hybrid warm-1 c1 loopback: p95 1189.9 ms > 800 ms
+breach: search GS-K lexical warm-1 c1 loopback: p95 833.0 ms > 450 ms
+breach: similar seeds similar warm-1 c1 loopback: p95 456.8 ms > 400 ms
+breach: search GS-T hybrid warm-1 c4 loopback: p95 3011.0 ms > 800 ms
+breach: search GS-K hybrid warm-1 c4 loopback: p95 2988.2 ms > 800 ms
+breach: search broad hybrid warm-1 c4 loopback: p95 2014.2 ms > 800 ms
+breach: search GS-T lexical warm-1 c4 loopback: p95 1302.1 ms > 450 ms
+breach: search GS-K lexical warm-1 c4 loopback: p95 2701.4 ms > 450 ms
+breach: search broad lexical warm-1 c4 loopback: p95 604.3 ms > 450 ms
+breach: similar seeds similar warm-1 c4 loopback: p95 1577.7 ms > 400 ms
+breach: search GS-K hybrid warm-2 c1 loopback: p95 1192.2 ms > 800 ms
+breach: search GS-K lexical warm-2 c1 loopback: p95 830.9 ms > 450 ms
+breach: similar seeds similar warm-2 c1 loopback: p95 431.6 ms > 400 ms
+breach: search GS-T hybrid warm-2 c4 loopback: p95 2561.8 ms > 800 ms
+breach: page2 GS-T hybrid warm-2 c4 loopback: p95 102.5 ms > 100 ms
+breach: search GS-K hybrid warm-2 c4 loopback: p95 3178.2 ms > 800 ms
+breach: search broad hybrid warm-2 c4 loopback: p95 2002.6 ms > 800 ms
+breach: search GS-T lexical warm-2 c4 loopback: p95 1229.0 ms > 450 ms
+breach: search GS-K lexical warm-2 c4 loopback: p95 2709.6 ms > 450 ms
+breach: search broad lexical warm-2 c4 loopback: p95 591.8 ms > 450 ms
+breach: similar seeds similar warm-2 c4 loopback: p95 1587.5 ms > 400 ms
+breach: lexical leg: p95 833.0 ms > 400 ms
+breach: dense leg: p95 568.5 ms > 350 ms
+bench exit 0
+# 2026-12-31T04:31:53Z done

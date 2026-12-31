@@ -37,3 +37,6 @@ Next row (verbatim, received 2026-12-16T00:20:51Z via chat): "Yes, M3.9 pass 1 f
 GATE DECISIONS rows: 2026-12-16T00:20:51Z | HUMAN-H6 (three rows).
 What `Status: SIGNED` covers: the answers quoted above, and nothing more. The marker's exit criterion ("Both items ticked") is not met. Item 2 is open: provided: no record yet; at 2026-12-16T00:23:45Z the local environment file had no non-empty `ES_EVAL_ANTHROPIC_API_KEY` line (matching lines counted, no value read). Until the operator adds it, no evaluation call to Claude can run: `es_eval.keys.eval_key` raises without it. The operator's two boxes are unticked.
 Signed by: the operator, in the words quoted above and in GATE DECISIONS. Recorded 2026-12-16T00:24:17Z by claude-code/claude-opus-5-5/headless, which does not sign.
+
+Addendum, items 1 and 2 (verbatim, received 2026-12-31T03:18:21Z via chat): "Tick both, (1) as waived (Recommended)". Item 1 is ticked as waived in its workspace part, item 2 as done, provided: yes. The exit criterion ("Both items ticked") is met on these words.
+GATE DECISIONS row: 2026-12-31T03:18:21Z | HUMAN-H6. Recorded 2026-12-31T03:20:06Z by claude-code/claude-opus-5-6/orchestrator, which does not sign.

@@ -96,3 +96,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-088](ADR-088-m4c-10b-the-operator-loads-the-outlet-registry-no-file-is-read-without-one.md) | M4c.10b: the operator loads the outlet registry; no file is read without one | M4c.10b | Accepted |
 | [ADR-089](ADR-089-m4c-10c-the-nightly-jobs-root-causes-the-plan-command-and-the-drill-vm-s-timers.md) | M4c.10c: the nightly jobs' root causes, the plan command and the drill VM's timers | M4c.10c | Accepted |
 | [ADR-090](ADR-090-m4c-10d-launch-before-the-legal-entity-and-answer-labels-settled-by-the-model.md) | M4c.10d: launch before the legal entity, and answer labels settled by the model | M4c.10d | Accepted |
+| [ADR-091](ADR-091-the-episteme-switch-on-is-withdrawn-the-service-stays-on-cc-news.md) | The Episteme switch-on is withdrawn; the service stays on CC-NEWS | REC.3 | Accepted |

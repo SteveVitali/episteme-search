@@ -148,7 +148,7 @@ Rule text and acceptance: §3.14.
 | REQ-C1-18 | MUST | M4c | §3.11 | 06_C1 | 11_C6 D7; O2; Q-81; Q-86; Q-90 |
 | REQ-C1-19 | MUST | M4c | §3.11 | 06_C1 | — |
 | REQ-C1-20 | MUST | M0 | §3.12 | 06_C1 | 15_E1 D2 |
-| REQ-C1-21 | MUST | M0 | §3.12 | 06_C1 | 15_E1 D2, D16 |
+| REQ-C1-21 | MUST | M0 | §3.12 | 06_C1 | 15_E1 D2, D16; Q-114 |
 | REQ-C1-22 | MUST | M1 | §3.2 | 06_C1 | 17_F2 D3; O2; Q-73 |
 | REQ-C1-23 | MUST | M1 | §3.4 | 06_C1 | 13_D2 D9; 17_F2 |
 | REQ-C1-24 | MUST | M3 | §3.9 | 06_C1 | 09_C4 D11 |
@@ -398,7 +398,7 @@ Rule text and acceptance: §8.14.
 | REQ-C6-30 | SHOULD | M4b | §8.8 | 11_C6 | — |
 | REQ-C6-31 | MUST | M4b | §8.12 | 11_C6 | 16_F1 D7; O2; Q-81 |
 | REQ-C6-32 | MUST | M4c | §8.12 | 11_C6 | 16_F1 D10 |
-| REQ-C6-33 | MUST | M4b | §8.13 | 11_C6 | 15_E1 D2 |
+| REQ-C6-33 | MUST | M4b | §8.13 | 11_C6 | 15_E1 D2; Q-114 |
 | REQ-C6-34 | MUST | void | §8.13 | withdrawn | 16_F1 |
 
 ### A.9 Part 09 (60 ids)
@@ -560,8 +560,8 @@ Rule text and acceptance: §11.14.
 | REQ-E1-12 | MUST | spec | §11.9 | 15_E1 | 18_F3 D7; Q-58; Q-78; Q-80; Q-87; Q-88 |
 | REQ-E1-13 | MUST | spec | §11.10 | 15_E1 | O1 |
 | REQ-E1-14 | MUST | M4c | §11.11 | 15_E1 | 16_F1; 18_F3 |
-| REQ-E1-15 | MUST | M0 | §11.12 | 15_E1 | — |
-| REQ-E1-16 | MUST | spec | §11.12 | 15_E1 | Q-60; Q-76 |
+| REQ-E1-15 | MUST | M0 | §11.12 | 15_E1 | Q-114 |
+| REQ-E1-16 | MUST | void | §11.12 | withdrawn | Q-60; Q-76; Q-114 |
 | REQ-E1-17 | MUST | M1 | §11.5 | 15_E1 | — |
 | REQ-E1-18 | MUST | M0 | §11.7 | 15_E1 | 17_F2 |
 | REQ-E1-19 | MUST | M4c | §11.13 | 15_E1 | 16_F1 |
@@ -574,7 +574,7 @@ Rule text and acceptance: §11.14.
 ## Appendix B — decision register
 
 The operator's rulings are binding; a later one beats an earlier one. Full wording, dates and channels are in
-`docs/research-ledger.md`, except for Q-97 to Q-113: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21, Q-107 on 2026-12-22, Q-108 on 2026-12-24, Q-109 on 2026-12-28, Q-110 on 2026-12-29, Q-111 to Q-113 on 2026-12-30), after
+`docs/research-ledger.md`, except for Q-97 to Q-114: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21, Q-107 on 2026-12-22, Q-108 on 2026-12-24, Q-109 on 2026-12-28, Q-110 on 2026-12-29, Q-111 to Q-114 on 2026-12-30), after
 ratification and the decomposition, by answers to multiple-choice questions, and the research ledger was frozen by then, so this register
 holds them, with the chosen option in quotes, and the manifest's `## Spec amendments applied` names their edits. The synthesis rulings resolve conflicts between notes, by the authority order: operator
 rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note
@@ -645,7 +645,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-57 | Retention of real-text test and evaluation copies | 97 days from fetch, per copy; never committed |
 | Q-58 | The three build gates | kept; the operator approves their thresholds at ratification |
 | Q-59 | CI minutes | heavy jobs turn weekly when minutes run short; no spending increase |
-| Q-60 | Episteme switch-on | replace CC-NEWS at once, no shadow trial; owner and date of E-1 to E-5 stay open |
+| Q-60 | Episteme switch-on | replace CC-NEWS at once, no shadow trial; owner and date of E-1 to E-5 stay open. Withdrawn by Q-114 |
 | Q-61 | What protects the VM | Caddy, Let's Encrypt, one A record, host limits and the app's limits; a large flood is an accepted risk |
 | Q-62 | Schema conflicts between 06_C1 and 07_C2 | delegated; 15_E1 section 5 items 1 to 5 as recommended |
 | Q-63 | Rerank of documents that deny AI input | allowed for every document |
@@ -661,7 +661,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-73 | A later privacy request or legal order and an earlier suppression's archive pointer | one audited command nulls only the pointer columns of earlier rows with the same `scope_hash`; the sole exception to append-only |
 | Q-74 | Cap on an account's monitors in total | 20 in every state together; one more is 403 `resource-limit-reached` |
 | Q-75 | The residual on the $100 cap after Q-66 (worst modeled month $108.07) | accepted |
-| Q-76 | Stored CC-NEWS documents at the Episteme switch | removed at the switch |
+| Q-76 | Stored CC-NEWS documents at the Episteme switch | removed at the switch. Withdrawn by Q-114 |
 | Q-77 | Approving production deploys | deploy and rollback run only when the operator starts the workflow; credentials bound to that workflow on `main`; no plan upgrade |
 | Q-78 | The 1.2 s target against the step sums (about 1.5 s) | keyword and vector legs in parallel on one exported snapshot; one throwaway VM measured once after the search code exists (about $2 to $4); keyword-only search may still miss 450 ms |
 | Q-79 | The $100 residual, corrected; replaces the figures of Q-75 | about $106.80 with the Q-66 cut and $108.80 without it, plus feed lag; GCP high with the workspace limit $100.61; no new control |
@@ -699,6 +699,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-111 | M4c.10c (2026-12-30): §10.13's benchmark runs on the operator's account at plan `bench` and returns it to `free`, but §8.3 sets a plan only at `account create` and §8.12 lists no command that changes one (OPEN FINDINGS 2026-12-24); and the drill VM starts `es-snapshot-sweep.timer` and `es-reboot-window.timer` as `es-vm@`, which §9.10 does not list among the timers a drill VM leaves off (OPEN FINDINGS 2026-12-28, the D-M4c.10a-1 drill). Insert one fix ticket now? | **"can you do the human stuff for me, and raise anything you absolutely need from me interactively. in parallel, start the other work that is not blocked"** (2026-12-30T07:30:30Z), given to the orchestrator's proposal of the insert M4c.10c. The recorder's reading: a go for the insert as proposed, which named an audited command that changes an account's plan (`bench` and back) and the two timers gated off on a drill VM. The planner's reading, written into §8.12 and §9.10: `es-admin account plan <login or acc_id> <plan> --reason` sets `accounts.plan` to a plan of `config/quotas.toml`, refuses an unknown plan, writes nothing for the plan the account already has, and writes its audit row; the next request reads the new plan; and a drill VM starts neither the snapshot-sweep nor the reboot-window timer. The operator may rule otherwise. No requirement id is added, withdrawn or changed |
 | Q-112 | GATE-G3 (2026-12-30): HUMAN-H13 (the entity, the DMCA agent, the addresses, governing law) was on "Later", and launch waited on it. Launch before the entity? Then: whom the pages name as operator; the DMCA agent; the contact address; the governing-law clause. And (H11 item 1) the approved privacy text says evaluation uses a separate Anthropic key while production uses the same one (the waiver of 2026-12-24): a new product key, or change the text? And (H14 item 4) the three texts' effective date? | **"let's launch before legal entity"** (2026-12-30T07:54:23Z); then (2026-12-30T07:55:48Z) **"Me, by name (Recommended)"**, **"Launch without it"**, **"One address for all three"** and **"Leave the clause out for now"**; **"Change the privacy text"** (2026-12-30T07:46:22Z); **"The launch date (Recommended)"** (2026-12-30T07:46:53Z). The recorder's reading: launch does not wait for the entity; the pages name the operator personally, the name a value outside the repository; no DMCA agent is registered, and the risk of launching so was stated and taken by the operator; one address for legal, privacy and abuse mail; no governing-law clause; the shared Anthropic key stays and the text says so; the three texts take effect on the launch day, confirmed at GATE-G3; the operator approves the changed texts. The planner's reading, written into §2.9, §2.10, §2.14, §8.8, §8.10, §9.11, §9.13, §10.15, §11.8 and §11.9: REQ-B2-23 is waived until the entity exists, not withdrawn; `/legal` says no agent is registered yet and gives the address for notices, and no page implies a registration or a safe harbor; an empty `dmca_registered` means no designation, and its alert is quiet until a date is set; `{{LEGAL_EMAIL}}` is the one address and `{{PRIVACY_EMAIL}}` and `{{ABUSE_EMAIL}}` render it; the launch check fails on a stand-in value (a reserved-domain address, a pending value); a version is named by the date its file was written and takes effect on the date `terms publish` gives it, recorded in the value's `effective`; GATE-G3 rows 11, 12 and 15 show H13 waived, never done. M4c.10d brings the repository into line. The operator may rule otherwise. Requirements change: REQ-B2-23 is waived until the entity exists, and it, REQ-C6-27 and REQ-D1-32 are amended in place |
 | Q-113 | HUMAN-H7 (2026-12-30): the four answer-label disagreements of M3.9 pass 1 wait on the operator's settlement. Settle them now? | **"wait pause, I don't want to do human labeling yet, for now let's just use frontier models at xhigh effort, e.g. opus 5.5 xhigh instead"** (2026-12-30T07:35:59Z) and **"but otherwise, continue as we planned"** (2026-12-30T07:36:04Z). The recorder's reading: no human labeling for now; Opus 5.5 at `xhigh` settles instead; three blind reads were taken of each of the four items and kept outside git beside the packets; reports say model-labelled, not human-validated, and that Claude also wrote the answers; H7 stays open. The planner's reading, written into §2.10, §10.7, §10.10 and §11.8: three blind reads, the label at least two give, citation verdicts as the operator's key takes them, no majority leaves the item unsettled; the labeler value `model-settlement:claude-opus-5.5-xhigh@<prompt>`, never `operator`; a later operator settlement replaces the model's. Relevance labels, H5's Opus sessions, are model labels already, and this row does not change them. M4c.10d brings the repository into line. The operator may rule otherwise. Requirements change: REQ-D3-04, REQ-D3-11, REQ-F3-08, REQ-F3-13 and REQ-F3-15 are amended in place |
+| Q-114 | REC.3 (2026-12-30): the service stays a standalone public product on its current news source; REC.3 keeps the landing and release plan and drops its read of E-1 to E-7, and the next round's memo covers the bounded public run. Is that the ruling, with §11.12 withdrawn? | **"yes on 1."** (chat, 2026-12-30T09:27:24Z), with the ruling's wording: "§11.12's Episteme switch-on and adapter 2 are withdrawn by operator ruling 2026-12-30. episteme-search continues on CC-NEWS. Episteme rebuilds retrieval independently." The planner's reading, written into Part 0's summary, §1.2, §1.15, §3.12, §4.1, §4.2, §8.9, §8.13, §10.6, §10.14, §11.10, §11.11, §11.12, §11.14, S-107, S-230 and S-306 here, Appendix F's OL-7 and Appendix G's Episteme row: the switch-on, E-1 to E-5, the merge's E-6 and E-7, the catalog diff and REC.3's read are withdrawn and kept as ratified, not deleted; Q-60 and Q-76 are withdrawn with them; the `DocumentSource` port and its fake feed stay; `sources.episteme.enabled` stays false and refused without E-2's version and E-5's hash, so the code and tests that satisfy REQ-C1-21 and REQ-E1-15 are unchanged; the rules of §8.13's "Rule now" column and §1.15's name lists stay. The operator may rule otherwise. Requirements change: REQ-E1-16 is withdrawn; REQ-C1-21, REQ-E1-15 and REQ-C6-33 are amended in place |
 
 ### B.2 Contract
 
@@ -840,7 +841,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | S-104 | Id pattern lacks F1 to F3 | `REQ-(A[1-3]\|B[12]\|C[1-6]\|D[1-3]\|E1\|F[1-3])-[0-9]{2}`. |
 | S-105 | Gates quote 14_D3 thresholds | 15_E1 D12 as amended by 18_F3 D7; the operator approves the thresholds at ratification (Q-58). "Rulings taken here" keeps only Q-53's condition. |
 | S-106 | HUMAN rows | H1 closed; H9, H10 removed; H16 void; H4, H5, H7 replaced (18_F3 D7); H15 before the first deploy; H2 without a spending increase; H17 optional. HP-C6-1 → H11, HP-C6-2 → H13, HP-C6-3 → H17, HP-F1-1 → H15 (O1 on the mapping). |
-| S-107 | Episteme switch-on: shadow run and join (15_E1 D16) or replace | Replace at once, no shadow run (Q-60). Steps 3 and 6 leave D16. Owner and date of E-1 to E-5 stay open and block nothing. |
+| S-107 | Episteme switch-on: shadow run and join (15_E1 D16) or replace | Replace at once, no shadow run (Q-60). Steps 3 and 6 leave D16. Owner and date of E-1 to E-5 stay open and block nothing. Withdrawn by Q-114. |
 | S-108 | Seams C5-06 and D1-21 appear twice | C5-06 belongs to M4a.2, D1-21 to M4c.1; M4c.7 and M4c.10 exercise them. |
 | S-109 | Window fixtures at 89, 91 and 98 days | Run at `window_days` 90 and again at 60 (REQ-F3-03). |
 | S-110 | Runbook paths RB-01 to RB-12 | RB-01 to RB-13. |
@@ -1003,7 +1004,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | S-227 | Socket guard | Patches the Python socket calls; database fixtures refuse a host that is not loopback (O1). |
 | S-228 | Docs-only pushes | Skip `test`, except for files that are build inputs (O1). |
 | S-229 | Step 2 past one VM: "largest VM the cap affords" (15_E1) | The window ladder would go below 30 days, or an availability target is set (O1; Q-43). |
-| S-230 | CC-NEWS documents stored at the Episteme switch-on | Removed at the switch (Q-76), after an Episteme document with the same `url_key` has taken the id over as an alias. |
+| S-230 | CC-NEWS documents stored at the Episteme switch-on | Removed at the switch (Q-76), after an Episteme document with the same `url_key` has taken the id over as an alias. Withdrawn by Q-114. |
 | S-231 | M4c.8 and the tail | The tail does not wait for the first-month skeleton; its three ids are reported open (O1). |
 | S-232 | Turn p99 from 30 samples | It is their maximum and is reported as such (O1). |
 | S-233 | Mapping of HP-C6-1 to HP-C6-3 and HP-F1-1 | S-106's (O1). |
@@ -1089,7 +1090,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | S-303 | θ and the launch | Opening does not wait for it (§7.1). |
 | S-304 | Work without a subject at launch | No synthetic million-row fixtures (§5.12.2); REQ-D1-30 and REQ-D3-29 rest on 12_D1 F15 until their trigger; the refusal fallback is not built and REQ-C4-26 is a MAY (§6.6). |
 | S-305 | Purge cadence of sessions, spend and usage rows | §2.12: sessions every 15 minutes, the rest daily. |
-| S-306 | Order of Q-76's removal | Aliases first, then `purge_documents` (§11.12). |
+| S-306 | Order of Q-76's removal | Aliases first, then `purge_documents` (§11.12). Withdrawn by Q-114. |
 | S-307 | Teaser text of a denied document at an evaluation vendor | Refused, relevance packets included; the canary `DENY_TEASER` tests it (§10.15, §11.5.2). |
 | S-308 | Dry run of a monitor, timed at M4a without a corpus | Its plan is checked in CI and its time is read at M4c.7 (§7.15, REQ-C5-05). |
 
@@ -1359,7 +1360,7 @@ Every obligation of [OUTLINE_TRACE.md](OUTLINE_TRACE.md) is discharged; none is 
 | OL-4 | without boiling the ocean | §11.1, §11.2, §11.10, §11.11 | 50 seams, an out-of-scope list, and triggers for everything deferred |
 | OL-5 | decomposable and buildable by the named skills | §0.2; §11.2, §11.8 to §11.10; Appendix A | one stage and one seam per build id, checked by script; the hand-off inputs of §11.10 |
 | OL-6 | a public free tier with GitHub sign-up | §8.1 to §8.3, §8.6; §10.5 | scope-free GitHub sign-in, sign-up gates, keys, per-account quotas |
-| OL-7 | US news, a 90-day window, CC-NEWS seed, Episteme later | §2.4; Part 04; §3.5 (`window_days`, default 90), §3.12; §10.2 (Q-43); §11.12 | the window is one value, 90 by default; the source port and the five switch-on steps |
+| OL-7 | US news, a 90-day window, CC-NEWS seed, Episteme later | §2.4; Part 04; §3.5 (`window_days`, default 90), §3.12; §10.2 (Q-43); §11.12 | the window is one value, 90 by default; the source port and the five switch-on steps (the steps withdrawn, Q-114) |
 | OL-8 | no verbatim article text in outputs | §2.1 to §2.3, §2.5, §2.6; §1.9; §6.5; §10.11; §11.5 | one projection, verbatim classes, the guard, the canary suite |
 | OL-9 | an Episteme-native API at `search.episteme.live`, unlinked | §1.4 to §1.7, §1.15; §8.13; §9.3 | Episteme's conventions and slugs; the checker refuses a private input's name |
 | OL-10 | tests, CI, observability, backups, security, runbook | §11.4 to §11.9; §9.4 to §9.13; §3.11; §8.4, §8.5, §8.12; §7.6; §10.6 to §10.15 | layers, jobs, alerts, drills, limits and thirteen runbooks |
@@ -1406,4 +1407,4 @@ stage that resolves them. Where a result breaks a rule, the named section says w
 | 30 days after opening | every assumed quota, throttle and lease constant; GIN bytes, cache hit rates, Claude per-call means, traffic; match volume per monitor; the corpus share over seasons | §11.11, §10.1 |
 | H3 | Voyage's default training toggle (UNVERIFIED) | §2.16 |
 | not scheduled | overlap of declared descriptions with article openings; metered-page false positives on one publisher's pages; an upgrade of the extraction library | §2.16, §4.16 |
-| the Episteme round | owner and date of E-1 to E-5 (Q-60) | §11.12 |
+| the Episteme round (withdrawn, Q-114) | owner and date of E-1 to E-5 (Q-60) | §11.12 |

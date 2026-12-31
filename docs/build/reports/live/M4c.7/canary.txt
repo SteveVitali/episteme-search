@@ -1,0 +1,22 @@
+# 2026-12-31T03:37:22Z make canary ES_TEST_DB_PORT=55447 (fresh server from the recipe) at e940ea8; the report (git-ignored) summarized
+outcome: pass; tests: 18 passed; failed: 0
+coverage: 101 surfaces; violations: 0
+runs_in: {'make canary': 89, 'make pytest': 12}
+  passed  tests/canary/test_canaries.py::test_a_surface_without_a_case_fails_the_coverage_check
+  passed  tests/canary/test_canaries.py::test_console_sign_in_carries_no_canary
+  passed  tests/canary/test_canaries.py::test_document_canaries_reach_only_their_allowed_stores[defaults-switch-off]
+  passed  tests/canary/test_canaries.py::test_document_canaries_reach_only_their_allowed_stores[switch-on-lower-edges]
+  passed  tests/canary/test_canaries.py::test_document_canaries_reach_only_their_allowed_stores[switch-on-upper-edges]
+  passed  tests/canary/test_canaries.py::test_es_admin_writes_no_canary
+  passed  tests/canary/test_canaries.py::test_every_surface_has_a_case_and_every_case_exists
+  passed  tests/canary/test_canaries.py::test_idempotency_records_hold_no_key_token_or_secret
+  passed  tests/canary/test_canaries.py::test_mcp_tools_carry_no_canary
+  passed  tests/canary/test_canaries.py::test_monitor_canaries_reach_only_their_allowed_stores
+  passed  tests/canary/test_canaries.py::test_monitor_matches_carry_no_canary
+  passed  tests/canary/test_canaries.py::test_safety_records_carry_no_canary
+  passed  tests/canary/test_canaries.py::test_the_extract_service_and_its_child_log_no_canary
+  passed  tests/canary/test_canaries.py::test_the_legal_pages_and_the_leak_paths_carry_no_canary
+  passed  tests/canary/test_canaries.py::test_the_public_pages_and_the_terms_page_carry_no_canary
+  passed  tests/canary/test_canaries.py::test_the_signed_in_console_carries_no_canary
+  passed  tests/canary/test_canaries.py::test_the_user_state_copy_carries_no_body_canary_and_no_key
+  passed  tests/canary/test_canaries.py::test_webhook_deliveries_and_the_ping_carry_no_canary

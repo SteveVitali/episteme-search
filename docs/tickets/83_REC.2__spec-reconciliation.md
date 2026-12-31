@@ -75,3 +75,8 @@ manifest under the round that applies it.
   proposed-only and nothing in `docs/spec_src/` changes; the PR says so.
 - Ticket contracts are never rewritten: an amendment that changes a ticket's Load/AC lines adds
   a `> Amended <date -u +%F>:` note to it (BM-TICKET-04).
+
+> Amended 2026-12-30: per `00_MANIFEST.md` § Spec amendments applied, the 2026-12-30 Q-114 entry (spec v1.12;
+> ADR-091). The tail line quoted at the top reads as §11.10 now does: its last sentence is "REC.3 reads committed state
+> and the check state of the chain's pull requests." REC.3 no longer reads E-1 to E-7, which are withdrawn with §11.12.
+> Nothing else in this ticket changes.

@@ -1,0 +1,35 @@
+2026-12-31T02:38:50Z
+/opt/es/releases/edec59ba351148975d5edf2375d131fdd03987c4
+597ee3b102bea619f4aa08a410ba118a86e10caf
+6702bb81d33dd3230959e62b120db0cbb1010e43
+e5bc86b56986f73d636457aca10766a2eecce516
+edec59ba351148975d5edf2375d131fdd03987c4
+api Up 40 hours
+db Up 40 hours (healthy)
+extract Up 40 hours
+proxy Up 42 hours
+worker Up 40 hours
+NEXT                            LEFT LAST                           PASSED UNIT                    ACTIVATES
+Thu 2026-12-31 02:38:51 UTC    732ms Thu 2026-12-31 02:38:36 UTC   14s ago es-edge.timer           es-edge-tick.service
+Thu 2026-12-31 02:38:59 UTC       8s Thu 2026-12-31 02:37:59 UTC   51s ago es-ops-check.timer      es-ops-check.service
+Thu 2026-12-31 02:42:39 UTC 3min 48s Thu 2026-12-31 02:22:39 UTC 16min ago es-gcp-token.timer      es-gcp-token.service
+Thu 2026-12-31 03:10:00 UTC    31min Thu 2026-12-31 02:10:09 UTC 28min ago es-userstate-dump.timer es-userstate-dump.service
+Thu 2026-12-31 03:30:00 UTC    51min Wed 2026-12-30 03:30:09 UTC   23h ago es-snapshot-sweep.timer es-snapshot-sweep.service
+Sun 2027-01-03 09:00:00 UTC   3 days -                                   - es-reboot-window.timer  es-reboot-window.service
+
+6 timers listed.
+Pass --all to see loaded but inactive timers, too.
+host files check exit 0
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sdb1        20G  7.0G   12G  38% /
+/dev/sdb1        20G  7.0G   12G  38% /
+  UNIT LOAD ACTIVE SUB DESCRIPTION
+
+0 loaded units listed.
+{"status":"ok","release":"sha256:e131ae586859403026e8ebc0c4a8fc56292b145707b392cec417a86522265e57","worker_heartbeat_age_s":50,"ingest_lag_s":12092,"client_ip":null}
+--- public
+healthz 200 176
+legal 200 6196
+legal/terms 200 7160
+legal/privacy 200 11255
+{"status":"ok","release":"sha256:e131ae586859403026e8ebc0c4a8fc56292b145707b392cec417a86522265e57","worker_heartbeat_age_s":53,"ingest_lag_s":12095,"client_ip":"<client-ip>"}

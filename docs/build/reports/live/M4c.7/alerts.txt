@@ -1,0 +1,6 @@
+query: jsonPayload.event="ops.alert" AND timestamp>="2026-12-31T02:40:00Z" (Cloud Logging, <project>), value(timestamp, jsonPayload.check, resource.type); read 2026-12-31T04:38:33Z
+-- every ops.alert line since the deploy of 59d4adc (worker restarted 2026-12-31T02:43Z; D-M4c.10d-3 step 4's hour ran to 03:45Z)
+2026-12-31T03:33:34.964395Z	client-ip-lost	gce_instance
+2026-12-31T03:57:48.539540Z	client-ip-lost	gce_instance
+-- dmca-designation lines in the window: 0
+-- journald, es-api-1, 03:33:00Z to 04:32:00Z: 10413 'ALERT client-ip-lost' lines (the benchmark's loopback requests); the bridge wrote the two ops.alert lines above

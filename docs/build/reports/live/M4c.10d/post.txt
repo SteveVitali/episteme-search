@@ -1,0 +1,37 @@
+2026-12-31T02:43:52Z
+api Up About a minute
+db Up About a minute (healthy)
+extract Up 48 seconds
+proxy Up 43 hours
+worker Up 48 seconds
+docs 789213  vectors 789213
+monitors_eval|succeeded|2
+spend_sweep|succeeded|2
+== account plan --help
+usage: es-admin account plan [-h] --reason REASON account plan
+
+positional arguments:
+  account          acc_ id or GitHub login
+  plan             the plan's name (refused unless the quotas define it)
+
+options:
+  -h, --help       show this help message and exit
+  --reason REASON
+exit 0
+== launch-check
+launch-check: es-legal still holds the retired DMCA_AGENT, DMCA_REGISTRATION_DATE, GOVERNING_LAW, PRIVACY_EMAIL, ABUSE_EMAIL: a new version holds exactly ENTITY_NAME, LEGAL_EMAIL, MAIL_PROVIDER (Q-112)
+launch-check: LEGAL_EMAIL is at a reserved domain (RFC 2606, RFC 6761): a stand-in (Q-112)
+launch-check: ENTITY_NAME, LEGAL_EMAIL, MAIL_PROVIDER, DMCA_AGENT, DMCA_REGISTRATION_DATE, GOVERNING_LAW, PRIVACY_EMAIL, ABUSE_EMAIL say(s) the value is pending: a stand-in (Q-112)
+launch-check: terms: no version in force with a file (HUMAN-H14 publishes the approved texts)
+launch-check: acceptable-use: no version in force with a file (HUMAN-H14 publishes the approved texts)
+launch-check: privacy: no version in force with a file (HUMAN-H14 publishes the approved texts)
+launch-check: FAIL
+exit 1
+== secret files (names, sizes only)
+    
+260 Dec 30 07:49 api
+60 Dec 30 07:49 db
+80 Dec 30 07:49 host
+60 Dec 30 07:49 migrate
+120 Dec 30 07:49 worker
+== api and worker errors since the deploy

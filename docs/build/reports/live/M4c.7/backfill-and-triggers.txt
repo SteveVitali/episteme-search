@@ -1,0 +1,21 @@
+# 2026-12-31T03:27:25Z backfill_state (read-only, statement_timeout 120s on this exec)
+backfill: done (seeded 2026-12-29T10:31:15Z)
+files: 1027 of 1027 finished (100%): 1026 done, 1 skipped
+bytes: 1,097,760,652,072 read of 1,097,760,652,072 known
+documents: 775,545 admitted, 772,947 embedded, 0 await a first vector, 0 excepted (embed_failed_at)
+exit 0
+# 2026-12-31T03:27:31Z triggers
+Dense leg     corpus 789102 documents; VM p95 and rho: no data  [report: Part 10 §10.13's benchmark (M4c.7)]
+Lexical leg   no data  [report: VM p95 and the BM25 gap, Part 10 §10.9 and §10.13 (M4c.7)]
+Rescoring     no data  [report: rho of Part 10 §10.13 (M4c.7)]
+Hot set       2415337472 bytes (2.42 GB)  [hot-set-ticket (3.5 GB), hot-set (4.0 GB)]
+Disk          data disk 20.0% used  [data-disk (70%); A5 (85%)]
+CPU           15-minute load 35.4% of the vCPUs  [A3 (90% for 30 min); report: sustained > 70%]
+Rerank money  no data  [report: the api's ops.metrics lines, rerank_budget_refused_pages_total over rerank_eligible_pages_total]
+LLM budget    llm_day exhausted on 0 day(s) this month  [llm_day-exhausted; report]
+Ask latency   no data  [report]
+Declines      no data (alert above 0.5%)  [model_declined]
+Monitors      evaluation lag 161  [monitors-lag; monitors_eval_window_slow]
+Floods        0 flood episode(s) in 30 days  [edge-flood; RB-3 notes]
+Egress        0.13 GiB this month  [egress-half (30 GiB), egress-shut (60 GiB); report: > 20 GiB]
+exit 0

@@ -1,0 +1,11 @@
+== account plan --help
+usage: es-admin account plan [-h] --reason REASON account plan
+
+positional arguments:
+  account          acc_ id or GitHub login
+  plan             the plan's name (refused unless the quotas define it)
+
+options:
+  -h, --help       show this help message and exit
+  --reason REASON
+exit 0

@@ -1,0 +1,61 @@
+# 2026-12-31T03:30:58Z pre-state for M4c.7 mutations 1 to 3 (read-only)
+## release
+ES_GIT_SHA=59d4adc270c1a1208482cfcc1200588a18e7782b
+## healthz (loopback through the proxy)
+{"status":"ok","release":"sha256:ff3032a541fc153c1ff0d49443c4af94af3c6b13203cfcc9ca8b3986505539df","worker_heartbeat_age_s":56,"ingest_lag_s":3320,"client_ip":null}
+## containers
+es-worker-1 Up 47 minutes
+es-extract-1 Up 47 minutes
+es-api-1 Up 46 minutes
+es-db-1 Up 48 minutes (healthy)
+es-proxy-1 Up 43 hours
+## policy
+aup_version = unset
+blurb_cap_chars = 300 (version 1, seed, 2026-12-25T23:21:47Z)
+console_banner = unset
+display_publisher_description = false (version 1, seed, 2026-12-25T23:21:47Z)
+privacy_version = unset
+secret_scanning_enabled = false (version 1, seed, 2026-12-25T23:21:47Z)
+signup_min_github_age_days = 30 (version 1, seed, 2026-12-25T23:21:47Z)
+signup_open = false (version 1, seed, 2026-12-25T23:21:47Z)
+terms_version = unset
+verbatim_guard_k = 10 (version 1, seed, 2026-12-25T23:21:47Z)
+voyage_training_opt_out_at = "2026-12-07T16:16:28Z" (version 1, es-admin, 2026-12-29T08:12:29Z)
+window_days = 90 (version 1, seed, 2026-12-25T23:21:47Z)
+es-admin: policy shown
+## the operator's account: plan and keys (id and login withheld)
+plan | status
+free | active
+(1 row)
+active_keys | all_keys
+1 | 1
+(1 row)
+## spend_budgets, this month
+period_start | cap_micro_usd | committed_micro_usd | reserved_micro_usd | budget
+2026-12-01 | 11000000 | 5486248 | 0 | voyage_month
+2026-12-01 | 22930000 | 5486248 | 0 | variable_month
+2026-12-01 | 20000000 | 0 | 0 | llm_month
+2026-12-26 | 5000000 | 0 | 0 | llm_day
+2026-12-27 | 3300000 | 0 | 0 | voyage_day
+2026-12-27 | 6000000 | 0 | 0 | llm_day
+2026-12-28 | 7500000 | 0 | 0 | llm_day
+2026-12-28 | 4125000 | 0 | 0 | voyage_day
+2026-12-29 | 5500000 | 0 | 0 | voyage_day
+2026-12-29 | 10000000 | 0 | 0 | llm_day
+2026-12-30 | 15000000 | 0 | 0 | llm_day
+2026-12-30 | 6814450 | 0 | 0 | voyage_day
+2026-12-31 | 8596158 | 12060 | 0 | voyage_day
+2026-12-31 | 30000000 | 0 | 0 | llm_day
+(14 rows)
+## theta
+space_id | status | monitor_theta
+1 | active | 
+(1 row)
+## monitors by kind and state
+ERROR:  column "mode" does not exist
+LINE 1: SELECT mode, state, count(*) FROM monitors GROUP BY 1, 2 ORD...
+               ^
+## live documents
+count
+791351
+(1 row)

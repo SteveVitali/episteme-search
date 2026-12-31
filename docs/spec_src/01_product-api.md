@@ -70,7 +70,7 @@ Base URL: `https://search.episteme.live/v1`.
 | EP-18 | `POST /v1/mcp` | per tool | per tool | per tool; the methods of Part 07 §7.13 `unmetered` (0) | M4a |
 | WH-1 | outbound `POST <webhook_url>` | — | — | — | M4a |
 
-Units are Episteme's weights, recorded for the merge and never billed. Every authenticated request also counts against
+Units are Episteme's weights, recorded for the merge (withdrawn, Q-114) and never billed. Every authenticated request also counts against
 `rate_minute` (§1.13). Routes outside this catalog and outside the OpenAPI document (health, console, documentation,
 legal and intake pages) belong to Parts 08 and 09.
 
@@ -1010,6 +1010,10 @@ Every path, scope, slug, header, id prefix and tool name is either disjoint from
 meaning. Episteme-r2 sources: `src/main/scala/com/episteme/api/v1/` (`V1Endpoints.scala`, `Problems.scala`,
 `V1Mcp.scala`) and `docs/adr/`.
 
+The merge this section prepares is withdrawn with §11.12's switch-on (Q-114). The name lists stay, because REQ-B1-43's
+lint still keeps this service's names apart from Episteme's; the E-6 and E-7 rows below are withdrawn with the merge
+(Part 08 §8.13).
+
 | Element here | Episteme element | Relation |
 |---|---|---|
 | `GET /v1/search` | none (`/v1/feed?q=` lists stories) | new |
@@ -1027,8 +1031,8 @@ meaning. Episteme-r2 sources: `src/main/scala/com/episteme/api/v1/` (`V1Endpoint
 | Accounts | Orgs | E-6: an account becomes an `individual_api` Org under the same UUID (Part 08 §8.13) |
 
 **Name lists for the lint of REQ-B1-43**, transcribed from 04_B1 §2 and §12. They are complete for problem slugs and
-partial for paths, scopes and tools, whose full lists stay in Episteme-r2; the catalogs are diffed in full when the
-merge is planned (Part 11 §11.12).
+partial for paths, scopes and tools, whose full lists stay in Episteme-r2; the catalogs were to be diffed in full when
+the merge was planned (Part 11 §11.12), a diff withdrawn with the merge (Q-114).
 
 | Kind | Shared, same meaning | Episteme only: not to be used here |
 |---|---|---|

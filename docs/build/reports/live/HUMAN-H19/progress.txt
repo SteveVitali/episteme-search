@@ -1,1 +1,78 @@
 2026-12-29T10:36:22Z files[ listed=1024 processing=1 done=2 skipped=1  ] docs=1749  voyage_usd_micro=10434  variable_usd_micro=10434  jobs_failed[  ] worker=Up_6_minutes
+2026-12-29T11:07:08Z files[ listed=1012 done=15 skipped=1  ] docs=12106  voyage_usd_micro=84705  variable_usd_micro=84705  jobs_failed[  ] worker=Up_37_minutes
+2026-12-29T11:37:13Z files[ listed=996 processing=1 done=30 skipped=1  ] docs=20716  voyage_usd_micro=143678  variable_usd_micro=143887  jobs_failed[  ] worker=Up_About_an_hour
+2026-12-29T12:07:19Z files[ listed=982 processing=1 done=44 skipped=1  ] docs=29884  voyage_usd_micro=204875  variable_usd_micro=204875  jobs_failed[  ] worker=Up_2_hours
+2026-12-29T12:37:24Z files[ listed=971 processing=1 done=56 skipped=1  ] docs=40311  voyage_usd_micro=274638  variable_usd_micro=274638  jobs_failed[  ] worker=Up_2_hours
+2026-12-29T13:07:30Z files[ listed=960 done=68 skipped=1  ] docs=51844  voyage_usd_micro=346826  variable_usd_micro=346826  jobs_failed[  ] worker=Up_3_hours
+2026-12-29T13:37:36Z files[ listed=947 processing=1 done=81 skipped=1  ] docs=62188  voyage_usd_micro=421669  variable_usd_micro=421669  jobs_failed[  ] worker=Up_3_hours
+2026-12-29T14:07:41Z files[ listed=933 processing=1 done=95 skipped=1  ] docs=71788  voyage_usd_micro=488823  variable_usd_micro=488823  jobs_failed[  ] worker=Up_4_hours
+2026-12-29T14:37:47Z files[ listed=921 processing=1 done=107 skipped=1  ] docs=83407  voyage_usd_micro=569802  variable_usd_micro=569802  jobs_failed[  ] worker=Up_4_hours
+2026-12-29T15:07:53Z files[ listed=909 processing=1 done=119 skipped=1  ] docs=95016  voyage_usd_micro=648567  variable_usd_micro=648567  jobs_failed[  ] worker=Up_5_hours
+2026-12-29T15:37:59Z files[ listed=897 processing=1 done=132 skipped=1  ] docs=106051  voyage_usd_micro=722635  variable_usd_micro=722635  jobs_failed[  ] worker=Up_5_hours
+2026-12-29T16:08:05Z files[ listed=884 processing=1 done=145 skipped=1  ] docs=117386  voyage_usd_micro=795290  variable_usd_micro=795290  jobs_failed[  ] worker=Up_6_hours
+2026-12-29T16:38:11Z files[ listed=869 processing=1 done=160 skipped=1  ] docs=127478  voyage_usd_micro=866834  variable_usd_micro=866834  jobs_failed[  ] worker=Up_6_hours
+2026-12-29T17:08:17Z files[ listed=854 processing=1 done=175 skipped=1  ] docs=136892  voyage_usd_micro=930619  variable_usd_micro=930619  jobs_failed[  ] worker=Up_7_hours
+2026-12-29T17:38:23Z files[ listed=842 processing=1 done=188 skipped=1  ] docs=147666  voyage_usd_micro=1004825  variable_usd_micro=1004825  jobs_failed[  ] worker=Up_7_hours
+2026-12-29T18:08:29Z files[ listed=827 processing=1 done=203 skipped=1  ] docs=158809  voyage_usd_micro=1081026  variable_usd_micro=1081026  jobs_failed[  ] worker=Up_8_hours
+2026-12-29T18:38:35Z files[ listed=814 processing=1 done=216 skipped=1  ] docs=170531  voyage_usd_micro=1158392  variable_usd_micro=1158392  jobs_failed[  ] worker=Up_8_hours
+
+
+
+
+2026-12-29T23:00:10Z files[ listed=702 done=331 skipped=1  ] docs=265389  voyage_usd_micro=1796963  variable_usd_micro=1796963  jobs_failed[  ] worker=Up_13_hours
+2026-12-29T23:30:16Z files[ listed=687 processing=1 done=345 skipped=1  ] docs=273796  voyage_usd_micro=1856231  variable_usd_micro=1856231  jobs_failed[  ] worker=Up_13_hours
+2026-12-30T00:00:21Z files[ listed=670 processing=1 done=362 skipped=1  ] docs=282342  voyage_usd_micro=1914238  variable_usd_micro=1914238  jobs_failed[  ] worker=Up_14_hours
+2026-12-30T00:30:27Z files[ listed=658 processing=1 done=375 skipped=1  ] docs=292564  voyage_usd_micro=1980634  variable_usd_micro=1980781  jobs_failed[  ] worker=Up_14_hours
+2026-12-30T01:00:35Z files[ listed=646 processing=1 done=387 skipped=1  ] docs=303401  voyage_usd_micro=2054604  variable_usd_micro=2054604  jobs_failed[  ] worker=Up_15_hours
+2026-12-30T01:30:44Z files[ listed=634 done=400 skipped=1  ] docs=314045  voyage_usd_micro=2126596  variable_usd_micro=2126596  jobs_failed[  ] worker=Up_15_hours
+2026-12-30T02:00:50Z files[ listed=619 processing=1 done=414 skipped=1  ] docs=323487  voyage_usd_micro=2195378  variable_usd_micro=2195378  jobs_failed[  ] worker=Up_16_hours
+2026-12-30T02:30:57Z files[ listed=604 processing=1 done=429 skipped=1  ] docs=333086  voyage_usd_micro=2261198  variable_usd_micro=2261198  jobs_failed[  ] worker=Up_16_hours
+2026-12-30T03:01:03Z files[ listed=591 processing=1 done=442 skipped=1  ] docs=343611  voyage_usd_micro=2331586  variable_usd_micro=2331586  jobs_failed[  ] worker=Up_17_hours
+2026-12-30T03:31:10Z files[ listed=578 processing=1 done=455 skipped=1  ] docs=353946  voyage_usd_micro=2403233  variable_usd_micro=2403233  jobs_failed[  ] worker=Up_17_hours
+2026-12-30T04:01:16Z files[ listed=565 processing=1 done=468 skipped=1  ] docs=364284  voyage_usd_micro=2476022  variable_usd_micro=2476022  jobs_failed[  ] worker=Up_18_hours
+2026-12-30T04:31:27Z files[ listed=553 processing=1 done=481 skipped=1  ] docs=374539  voyage_usd_micro=2546890  variable_usd_micro=2546890  jobs_failed[  ] worker=Up_18_hours
+2026-12-30T05:01:35Z files[ listed=541 processing=1 done=493 skipped=1  ] docs=385025  voyage_usd_micro=2620641  variable_usd_micro=2620641  jobs_failed[  ] worker=Up_19_hours
+2026-12-30T05:31:58Z files[ listed=527 processing=1 done=507 skipped=1  ] docs=394297  voyage_usd_micro=2691036  variable_usd_micro=2691036  jobs_failed[  ] worker=Up_19_hours
+2026-12-30T06:02:11Z files[ listed=515 processing=1 done=519 skipped=1  ] docs=405125  voyage_usd_micro=2767451  variable_usd_micro=2767451  jobs_failed[  ] worker=Up_20_hours
+2026-12-30T06:32:21Z files[ listed=502 processing=1 done=532 skipped=1  ] docs=416192  voyage_usd_micro=2839157  variable_usd_micro=2839157  jobs_failed[  ] worker=Up_20_hours
+2026-12-30T07:02:28Z files[ listed=489 processing=1 done=545 skipped=1  ] docs=426598  voyage_usd_micro=2910560  variable_usd_micro=2910560  jobs_failed[  ] worker=Up_21_hours
+2026-12-30T07:32:34Z files[ listed=479 processing=1 done=556 skipped=1  ] docs=437900  voyage_usd_micro=2988913  variable_usd_micro=2988913  jobs_failed[  ] worker=Up_21_hours
+2026-12-30T08:02:40Z files[ listed=465 processing=1 done=570 skipped=1  ] docs=448403  voyage_usd_micro=3064322  variable_usd_micro=3064322  jobs_failed[  ] worker=Up_22_hours
+2026-12-30T08:32:47Z files[ listed=452 processing=1 done=583 skipped=1  ] docs=456850  voyage_usd_micro=3127144  variable_usd_micro=3127144  jobs_failed[  ] worker=Up_22_hours
+2026-12-30T09:02:54Z files[ listed=439 processing=1 done=596 skipped=1  ] docs=466868  voyage_usd_micro=3200743  variable_usd_micro=3200743  jobs_failed[  ] worker=Up_23_hours
+2026-12-30T09:33:00Z files[ listed=428 processing=1 done=607 skipped=1  ] docs=478085  voyage_usd_micro=3278928  variable_usd_micro=3278928  jobs_failed[  ] worker=Up_23_hours
+2026-12-30T10:03:08Z files[ listed=416 processing=1 done=619 skipped=1  ] docs=489070  voyage_usd_micro=3356557  variable_usd_micro=3356557  jobs_failed[  ] worker=Up_24_hours
+2026-12-30T10:33:17Z files[ listed=407 processing=1 done=629 skipped=1  ] docs=498886  voyage_usd_micro=3421186  variable_usd_micro=3421186  jobs_failed[  ] worker=Up_24_hours
+2026-12-30T11:03:28Z files[ listed=396 processing=1 done=640 skipped=1  ] docs=508933  voyage_usd_micro=3502510  variable_usd_micro=3502510  jobs_failed[  ] worker=Up_25_hours
+2026-12-30T11:33:38Z files[ listed=384 processing=1 done=652 skipped=1  ] docs=519157  voyage_usd_micro=3575219  variable_usd_micro=3575219  jobs_failed[  ] worker=Up_25_hours
+2026-12-30T12:03:46Z files[ listed=370 processing=1 done=666 skipped=1  ] docs=528693  voyage_usd_micro=3646932  variable_usd_micro=3646932  jobs_failed[  ] worker=Up_26_hours
+2026-12-30T12:33:53Z files[ listed=360 processing=1 done=677 skipped=1  ] docs=539057  voyage_usd_micro=3722668  variable_usd_micro=3722668  jobs_failed[  ] worker=Up_26_hours
+2026-12-30T13:04:00Z files[ listed=348 processing=1 done=689 skipped=1  ] docs=549746  voyage_usd_micro=3798892  variable_usd_micro=3798892  jobs_failed[  ] worker=Up_27_hours
+2026-12-30T13:34:06Z files[ listed=336 processing=1 done=701 skipped=1  ] docs=560827  voyage_usd_micro=3874857  variable_usd_micro=3874857  jobs_failed[  ] worker=Up_27_hours
+2026-12-30T14:04:13Z files[ listed=323 processing=1 done=714 skipped=1  ] docs=571980  voyage_usd_micro=3953492  variable_usd_micro=3953492  jobs_failed[  ] worker=Up_28_hours
+2026-12-30T14:34:20Z files[ listed=313 done=726 skipped=1  ] docs=582298  voyage_usd_micro=4023374  variable_usd_micro=4023374  jobs_failed[  ] worker=Up_28_hours
+2026-12-30T15:04:27Z files[ listed=300 processing=1 done=738 skipped=1  ] docs=590063  voyage_usd_micro=4084354  variable_usd_micro=4084354  jobs_failed[  ] worker=Up_29_hours
+2026-12-30T15:34:34Z files[ listed=289 processing=1 done=750 skipped=1  ] docs=597650  voyage_usd_micro=4140689  variable_usd_micro=4140689  jobs_failed[  ] worker=Up_29_hours
+2026-12-30T16:04:41Z files[ listed=277 processing=1 done=762 skipped=1  ] docs=608403  voyage_usd_micro=4218652  variable_usd_micro=4218652  jobs_failed[  ] worker=Up_30_hours
+2026-12-30T16:34:48Z files[ listed=265 processing=1 done=774 skipped=1  ] docs=618903  voyage_usd_micro=4292908  variable_usd_micro=4292908  jobs_failed[  ] worker=Up_30_hours
+2026-12-30T17:04:54Z files[ listed=250 processing=1 done=789 skipped=1  ] docs=629134  voyage_usd_micro=4363749  variable_usd_micro=4363749  jobs_failed[  ] worker=Up_31_hours
+2026-12-30T17:35:01Z files[ listed=237 processing=1 done=803 skipped=1  ] docs=638667  voyage_usd_micro=4428176  variable_usd_micro=4428176  jobs_failed[  ] worker=Up_31_hours
+2026-12-30T18:05:08Z files[ listed=220 processing=1 done=820 skipped=1  ] docs=647404  voyage_usd_micro=4491236  variable_usd_micro=4491236  jobs_failed[  ] worker=Up_32_hours
+2026-12-30T18:35:14Z files[ listed=204 processing=1 done=836 skipped=1  ] docs=655876  voyage_usd_micro=4551177  variable_usd_micro=4551177  jobs_failed[  ] worker=Up_32_hours
+2026-12-30T19:05:21Z files[ listed=191 processing=1 done=849 skipped=1  ] docs=665510  voyage_usd_micro=4618392  variable_usd_micro=4618392  jobs_failed[  ] worker=Up_33_hours
+2026-12-30T19:35:28Z files[ listed=179 processing=1 done=862 skipped=1  ] docs=675384  voyage_usd_micro=4687467  variable_usd_micro=4687467  jobs_failed[  ] worker=Up_33_hours
+2026-12-30T20:05:36Z files[ listed=165 processing=1 done=876 skipped=1  ] docs=685968  voyage_usd_micro=4760247  variable_usd_micro=4760247  jobs_failed[  ] worker=Up_34_hours
+2026-12-30T20:35:42Z files[ listed=154 done=888 skipped=1  ] docs=695937  voyage_usd_micro=4831217  variable_usd_micro=4831217  jobs_failed[  ] worker=Up_34_hours
+2026-12-30T21:05:50Z files[ listed=140 processing=1 done=901 skipped=1  ] docs=705304  voyage_usd_micro=4894492  variable_usd_micro=4894492  jobs_failed[  ] worker=Up_35_hours
+2026-12-30T21:09:01Z files[ listed=138 processing=1 done=903 skipped=1  ] docs=706246  voyage_usd_micro=4901835  variable_usd_micro=4901835  jobs_failed[  ] worker=Up_35_hours
+2026-12-30T21:36:00Z files[ listed=127 processing=1 done=915 skipped=1  ] docs=713783  voyage_usd_micro=4959378  variable_usd_micro=4959378  jobs_failed[  ] worker=Up_35_hours
+2026-12-30T22:06:08Z files[ listed=114 processing=1 done=928 skipped=1  ] docs=723377  voyage_usd_micro=5029432  variable_usd_micro=5029432  jobs_failed[  ] worker=Up_36_hours
+2026-12-30T22:36:15Z files[ listed=102 processing=1 done=940 skipped=1  ] docs=732959  voyage_usd_micro=5091457  variable_usd_micro=5091457  jobs_failed[  ] worker=Up_36_hours
+2026-12-30T23:06:22Z files[ listed=91 processing=1 done=951 skipped=1  ] docs=742936  voyage_usd_micro=5155062  variable_usd_micro=5155062  jobs_failed[  ] worker=Up_37_hours
+2026-12-30T23:36:29Z files[ listed=79 processing=1 done=963 skipped=1  ] docs=752780  voyage_usd_micro=5215750  variable_usd_micro=5215750  jobs_failed[  ] worker=Up_37_hours
+2026-12-31T00:06:36Z files[ listed=66 processing=1 done=976 skipped=1  ] docs=762407  voyage_usd_micro=5282840  variable_usd_micro=5282840  jobs_failed[  ] worker=Up_38_hours
+2026-12-31T00:36:42Z files[ listed=54 processing=1 done=989 skipped=1  ] docs=772572  voyage_usd_micro=5350833  variable_usd_micro=5350833  jobs_failed[  ] worker=Up_38_hours
+2026-12-31T01:06:49Z files[ listed=36 processing=1 done=1007 skipped=1  ] docs=780092  voyage_usd_micro=5411161  variable_usd_micro=5411161  jobs_failed[  ] worker=Up_39_hours
+2026-12-31T01:36:56Z files[ listed=23 processing=1 done=1020 skipped=1  ] docs=788974  voyage_usd_micro=5472545  variable_usd_micro=5472545  jobs_failed[  ] worker=Up_39_hours
+2026-12-31T02:07:04Z files[ listed=8 processing=1 done=1035 skipped=1  ] docs=789213  voyage_usd_micro=5474188  variable_usd_micro=5474188  jobs_failed[  ] worker=Up_40_hours
+2026-12-31T02:37:10Z files[ done=1044 skipped=1  ] docs=789213  voyage_usd_micro=5474188  variable_usd_micro=5474188  jobs_failed[  ] worker=Up_40_hours

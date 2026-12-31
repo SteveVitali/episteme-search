@@ -1,0 +1,33 @@
+== before 2026-12-31T02:43:34Z
+/opt/es/releases/59d4adc270c1a1208482cfcc1200588a18e7782b
+api Up 54 seconds
+db Up About a minute (healthy)
+extract Up 30 seconds
+proxy Up 43 hours
+worker Up 30 seconds
+/opt/es/host/lib/es_host/userstate.py
+/etc/systemd/system/es-reboot-window.service
+/etc/systemd/system/es-snapshot-sweep.service
+/etc/systemd/system/es-reboot-window.timer
+/etc/systemd/system/es-snapshot-sweep.timer
+check exit 1
+== install
+install exit 0
+daemon-reload exit 0
+== check after
+check exit 0
+NEXT                          LEFT LAST                           PASSED UNIT                    ACTIVATES
+Thu 2026-12-31 02:44:19 UTC    42s Thu 2026-12-31 02:43:19 UTC   17s ago es-ops-check.timer      es-ops-check.service
+Thu 2026-12-31 03:02:39 UTC  19min Thu 2026-12-31 02:42:39 UTC   57s ago es-gcp-token.timer      es-gcp-token.service
+Thu 2026-12-31 03:10:00 UTC  26min Thu 2026-12-31 02:10:09 UTC 33min ago es-userstate-dump.timer es-userstate-dump.service
+Thu 2026-12-31 03:30:00 UTC  46min Wed 2026-12-30 03:30:09 UTC   23h ago es-snapshot-sweep.timer es-snapshot-sweep.service
+Sun 2027-01-03 09:00:00 UTC 3 days -                                   - es-reboot-window.timer  es-reboot-window.service
+-                                - Thu 2026-12-31 02:43:36 UTC  67ms ago es-edge.timer           es-edge-tick.service
+
+6 timers listed.
+Pass --all to see loaded but inactive timers, too.
+  UNIT LOAD ACTIVE SUB DESCRIPTION
+
+0 loaded units listed.
+active
+active
