@@ -189,6 +189,9 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 72d | `72d_M4c.10d__launch-before-the-legal-entity-and-model-settled-labels.md` | M4c | ticket | run-time insert (operator decisions GATE DECISIONS 2026-12-30T07:35:59Z, 07:46:22Z, 07:46:53Z, 07:54:23Z and 07:55:48Z): launch before Episteme's legal entity and answer labels settled by the model — `es-legal` holds `ENTITY_NAME` (the operator's own name), `LEGAL_EMAIL` (the one address; `{{PRIVACY_EMAIL}}` and `{{ABUSE_EMAIL}}` render it) and `MAIL_PROVIDER`, start-up still accepting the five retired keys; the launch check refuses retired keys, a reserved-domain or malformed address, pending wording and a set `dmca_registered`; new Terms and Privacy versions and an edited `/legal`: the operator in person, no registered agent and no safe-harbor claim, the address for notices, no governing-law clause, the shared Anthropic key; the AUP of 2026-12-22 kept; `dmca-designation` quiet while no date is set, the 60-day rule kept; the versions value's `effective` so the launch day needs only `terms publish … --effective`; the one reply's last line and RB-12; the launch checklist's waived rows (HP-9, L-8, the separate-workspace lines); the separation sweep; the agent-drafted approval diff at the end of HUMAN-H14's readout; `model-settlement:claude-opus-5.5-xhigh@<prompt>`, three blind reads by majority (`es-eval settle-model run|import`), an operator settlement replacing it, the banner and the disclosure in every report; ADR-090; spec Q-112 and Q-113 (v1.11) applied by the planner; live parts D-M4c.10d-1 (the operator's `es-legal` version), -2 (the operator's approval), -3 (one deploy in D-M4c.10c-2's window, after HUMAN-H19's backfill, on the operator's yes) and -4 (the orchestrator imports the four H7 verdicts, then M3.9's return pass) (d) | Gate status: the five GATE DECISIONS rows copied · no production act in the run · live parts D-M4c.10d-1 to -4 · forks from M4c.10c's branch, `build/m4c.10c-the-nightly-jobs-the-plan-command-and-the-drill-timers` |
 | 73 | `73_HUMAN-H19__production-voyage-and-backfill.md` | M4c | human | §11.8 H19: production opt-out date written to `voyage_training_opt_out_at` of the production database, then `es-admin backfill seed`, about 20.5 h unattended; after M4c.10 | operator act · blocks M4c.7; GATE-G3 |
 | 74 | `74_M4c.7__launch-readiness-run.md` | M4c | ticket | §11.2 M4c.7: Launch readiness run on the VM: readout of the backfill, benchmarks, R6, θ if ready (REQ-C5-06), hosted-client check (ag (H6, H18, H19)) | Gate status: HUMAN-H6, H18, H19 · depends on M4c.10c (`es-admin account plan` for mutation 1, in production after D-M4c.10c-2; added 2026-12-30) and M4c.10d (R6's model-settled flags and their disclosure; GATE-G3 rows 11, 12 and 15 as amended; added 2026-12-30) · `autonomous=false` · M4c exit report |
+| 74a | `74a_M4c.7a__rho-on-the-production-corpus-and-two-small-fixes.md` | M4c | ticket | run-time insert (operator decision GATE DECISIONS 2026-12-31T08:19:09Z, first row; D-M4c.7-2, D-M4c.7-5; OPEN FINDINGS 2026-12-31T02:46:20Z), the first half of that insert: ρ on the production corpus at C = 200 by a re-runnable `es-eval` step (S1's dev and test queries, never the reserve; vectors from M1.9's cache only, no Voyage call; the shipped statement rendered from `es.search.dense` and the exact scan, 200 rows each, on es-vm by the read-only path R-1: `es_api`, read-only transactions, one core, batched passes over `doc_embeddings`, a 3-hour cap, a stop rule on `/healthz` and the live statements' mean time; or on an RB-5 drill copy if the operator chooses; S1's grades carried by `url_key`, coverage reported, a labelled fallback below 90%; the space digest checked; `--rescore`; refuses after S1's days leave the window); `backfill_state`'s own `SET LOCAL statement_timeout` with DB tests; D-M4c.7-5 by the operator's choice at dispatch, (a) Q-115 drafted by the planner (`client-ip-lost` quiet only for a direct request with a key on plan `bench`) or (b) the runbook accepts the page; D-M4c.7a-1 (V) for the fixes' production reading; the exit report's addendum for row 5; ADR-092 (ag) | Gate status: GATE DECISIONS 2026-12-31T08:19:09Z (first row); D-M4c.7-5's design and where R-1 runs, asked at dispatch · `autonomous=false` · read-only on es-vm; no production mutation; the fixes deploy under D-M4c.7a-1, discharged by M4c.7b's D-M4c.7b-1 · forks from M4c.7's branch, `build/m4c.7-launch-readiness-run` |
+| 74b | `74b_M4c.7b__the-search-speed.md` | M4c | ticket | run-time insert (operator decision GATE DECISIONS 2026-12-31T08:19:09Z, second row; OPEN FINDINGS 2026-12-31T04:44:46Z, the 29 breaches): read-only diagnosis on es-vm through M4c.7a's path (statistics, serial timings of the 400 GS-K statements and plans of the slowest, `SET LOCAL` experiments that never raise parallelism, journald counts for the 503s' class; no concurrent replay on es-vm) of the GS-K `lexical` and `hybrid` tails, similar documents, the cold pass, every concurrency-4 first page, page 2 and the `unavailable` answers; the fix in §5.12's order (defects and §3.1.1's design values within §5.1.3's and §3.1.1's rules, then §5.12.2's dense options with ρ held, then RB-8 steps 1 and 2's lever 2; HNSW, the `pg_textsearch` spike, lever 3, a changed spec rule, a resize or a moved target stop and ask); quality held on S1's dev and test (identical ranked ids, or §10.9's rules; any loss stops and asks); evidence before the deploy (S1, session timings, an RB-5 drill copy with step 3's marker if the operator says yes); the deploy, the acts a fix needs and the search-only re-measurement as the gated live part D-M4c.7b-1 (kind V), which discharges D-M4c.7a-1 and whose report replaces GATE-G3 rows 2 and 3 by an addendum; no Voyage call in the run; ADR-093 (d; live part) | Gate status: GATE DECISIONS 2026-12-31T08:19:09Z (second row); an optional drill VM asked at dispatch · `autonomous=false` · no production mutation in the run; live part D-M4c.7b-1 on the operator's yes · forks from M4c.7a's branch, `build/m4c.7a-rho-on-the-production-corpus-and-two-small-fixes` |
+| 74c | `74c_M4c.7c__r6-on-every-item-with-the-reserve.md` | M4c | ticket | run-time insert (operator decision GATE DECISIONS 2026-12-31T08:19:09Z, first row; D-M4c.7-1), the second half of that insert, last so the once-read reserve judges the configuration that ships: R6's steps in `es-eval answers` (a write-once pin at prompt version 2, every item of GA, GA-U, GA-N, GA-X, GSum and GS-U with the reserve admitted by R6 alone, the estimate printed first, an R6 go cap with stop-and-ask above $4.00 (the planner's reading of "about $3"), the reserve held, Claude by Batch, deterministic checks, Terra, Sol and Astra, `settle-model` while HUMAN-H7 is open); the launch gate report (GATE-G2 rows 1 to 7, per-sentence lines with the operator's reading left empty, the banner and disclosure); row 9 with the reserve at N = 265 (ADR-038), m 96; the run itself (about $3); the 8 deployed Asks that served no sentence explained (per item against R2 and R3 on S1); the exit report's addendum for row 1; ADR-094 (ag) | Gate status: GATE DECISIONS 2026-12-31T08:19:09Z (first row); M4c.7b closed with no pending result-changing decision · `autonomous=false` · evaluation spend about $3 inside $22.52, the $3.25 reserve held · forks from M4c.7b's branch, `build/m4c.7b-the-search-speed` |
 | 75 | `75_GATE-G3__launch-after-m4c.md` | M4c | gate | §11.9 GATE-G3, after M4c: rows 1 to 15 quoted verbatim (R6, VM latency, deployed Asks, ρ on production, θ, backfill, restore drill, probe and capper, budgets, HUMAN rows ticked, rendered pages, graduation triggers, canary, launch checklist) | STOP: operator disposition · `readouts/GATE-G3.md` |
 | 76 | `76_HUMAN-H17__github-secret-scanning-enrolment.md` | M4c | human | §11.8 H17: GitHub secret-scanning enrolment; the feature stays behind its flag until then; after launch, optional | operator act · blocks nothing |
 | 77 | `77_M4c.8__first-month-fold.md` | M4c | skeleton | §11.2 M4c.8: First-month fold (§11.11.3) (sk, GATE-G3); skeleton until GATE-G3 is recorded; runs within 30 days of opening | skeleton: body written after GATE-G3; the tail does not wait for it (§11.10) |
@@ -2741,3 +2744,71 @@ Each is also recorded in the named contract, which stops and asks rather than gu
     frozen prompt file's tail line noted in §11.10.
   - **nits:** §1.2's and §4.1's merge or adapter mentions marked; REQ-E1-16 placed in id order; one working-set
     figure; the AC's "status" wording; the v1.12 delta wrapped and ADR-091's ticket field a bare id.
+
+- 2026-12-31 · Round 1 · insert `74a_M4c.7a__rho-on-the-production-corpus-and-two-small-fixes.md` (Sequence 74a),
+  `74b_M4c.7b__the-search-speed.md` (74b) and `74c_M4c.7c__r6-on-every-item-with-the-reserve.md` (74c), between M4c.7
+  and GATE-G3. The source is `decompose-spec mode=extend` on GATE DECISIONS 2026-12-31T08:19:09Z (two rows, kind
+  decision): "Build and run both (Recommended)" (R6 and ρ on the production corpus, with the backfill check's
+  timeout and the benchmark's false alerts) and "Fix it first (Recommended)" (the search speed).
+  - **The split of the first insert.** One ticket would be about 2,800 changed lines (ρ and the fixes about 1,000;
+    R6's steps, its gate report and row 9 about 1,800), over the 2,000-line ceiling (Ceiling and run-time cuts). It is
+    split at its weakest seam: the search side and production reads (M4c.7a) against the answer side and evaluation
+    spend (M4c.7c). The two share no symbol. The read-only production path R-1 is owned by M4c.7a, and M4c.7b and
+    M4c.7c cite it.
+  - **The order.**
+    - M4c.7a first: M4c.7b needs its ρ tool and path, and its two fixes ride M4c.7b's deploy.
+    - The speed ticket second, keeping the id M4c.7b.
+    - R6 last: the reserve may be read once (§10.7), so R6 judges the configuration that ships after M4c.7b. Its
+      Gate status waits if M4c.7b leaves a result-changing decision pending.
+
+    All three land before GATE-G3 and before D-M4c.7-4. The Voyage lowering waits for R6, ρ and M4c.7b's
+    re-measurement.
+  - **Readings, no spec amendment.**
+    - §10.7's and §11.9's "N = 120 at R6" reads 265 by ADR-038 (GS-T grew by §10.7's power rule). M4c.7c says so.
+    - D-M4c.7-1's wording stands.
+    - M4c.7's Load anchor "the R6 harness (M3.8, M3.9)" pointed at tooling that did not exist. It is corrected by an
+      appended note on `74_M4c.7__launch-readiness-run.md`. GATE-G3's marker takes a note.
+  - **Proposed, not applied: Q-115** (Part 09 §9.6 item 3). `client-ip-lost` would be quiet for a request that did not
+    come through the proxy and carries a key on plan `bench`. It is drafted in M4c.7a's Notes and asked at dispatch;
+    the other choice, (b), is the runbook accepting the page.
+  - **Sizes** (working set = spec slice + 25 tokens a changed line):
+    - M4c.7a ≤ 1,000 lines, ≈ 40k of 90k;
+    - M4c.7b ≤ 1,200 lines, ≈ 55k;
+    - M4c.7c ≤ 1,800 lines, ≈ 70k, with the declared run-time cut M4c.7c-a (the answer gates) → M4c.7c-b (row 9).
+  - **New D-rows the workers open:** D-M4c.7a-1 (V: the fixes read in production) and D-M4c.7b-1 (V: the deploy, the
+    acts a fix needs and the search-only re-measurement, on the operator's recorded yes). No row moved, no file
+    renamed.
+  - **State.** `nextTicket` → M4c.7a. `lastCompleted`, `returnPass`, `chainTip` and `blockedOn` are unchanged.
+    Dispatch is unchanged: headless, Opus 5.5, 1M, effort high.
+
+  Phase-4 review (a fresh-context subagent): 3 blockers, 13 should-fix and 9 nits, all applied.
+  - **Blockers:**
+    - M4c.7b's concurrent replay moved off es-vm to the drill copy or S1, and its session experiments may never raise
+      parallelism or disable an index scan.
+    - The drill path is RB-5 steps 1 to 7 with step 3's marker first (Q-111), then step 9.
+    - R-1 bounds disk and cache as well as CPU: batched passes, a 3-hour cap, and a stop rule on the live statements'
+      mean time, with the drill copy offered at dispatch.
+  - **Should-fix:**
+    - ρ is scored as S1 was: 200 rows, GS-T condensed and GS-K not, M1.9's gate grades.
+    - The shipped statement is rendered from `es.search.dense`, at any configured C. "Fewer candidates" is §5.12.2's
+      option with ρ held.
+    - Re-runnability is shown by `--rescore` with the pin.
+    - §5.1.3's idle-only rule and §3.1.1's 2 × 8 are the spec's own. RB-8's lever 3 stops and asks. Tuned variants
+      follow §10.9's adoption rule.
+    - D-M4c.7b-1 gains the role-setting, `ANALYZE`, lever-2 and fill acts with rollbacks, and its rule without a yes
+      (an OPEN row blocks the gate).
+    - M4c.7a opens D-M4c.7a-1.
+    - Q-115 also requires a non-proxy peer, and the third option is dismissed with a reason.
+    - The breach list, the transport errors and the selection of the slowest queries are completed.
+    - GS-K texts go to es-vm only as bind parameters.
+    - No Voyage call in M4c.7a or M4c.7b.
+    - M4c.7c's spend rests on the decision alone, with the $4.00 line labelled the planner's, and its start condition.
+  - **Nits:**
+    - per-read limits;
+    - R-2's tables and window;
+    - no `es_owner` fallback;
+    - the addendum's hash and Appendix G row;
+    - D-M4c.7-5 stays the operator's at GATE-G3 if unanswered;
+    - the window ladder's reason below 4.0 GB;
+    - the per-item comparison of the 30 Asks;
+    - the merge tool's newest-PR rule.
