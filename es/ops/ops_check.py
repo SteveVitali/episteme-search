@@ -22,6 +22,9 @@ other parts' alerts        their own ``ALERT`` lines reach the bridge where they
 =========================  ============================================================================================
 
 ``client-ip-lost`` is the api's own ``ALERT`` line (``es.shell.client_ip``): the worker never sees a request.
+
+A pass that fails outside a row is ``ops-check-error`` too, and the worker's heartbeat for ``/healthz`` is written by
+the passes themselves (``OpsCheck.run``; M4c.7z, ADR-095).
 """
 
 from __future__ import annotations
@@ -34,12 +37,15 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import psycopg
+
 from es.clock import SYSTEM_CLOCK, Clock
 from es.config.ops import HotSet, OpsConfig, load_ops
 from es.ingest import freshness
 from es.obs.metrics import write_metrics_line
 from es.ops.budget_cut import apply_cut
 from es.ops.control_file import CONTROL_FILE, read_control
+from es.ops.health import write_worker_heartbeat
 from es.vendors.factory import CONFIGURATION_REFUSALS
 
 __all__ = [
@@ -119,10 +125,10 @@ SELECT (SELECT seq FROM ingest_clock),
 
 
 _LLM_METRICS = """
-SELECT feature::text, count(*), coalesce(sum(settled_micro_usd), 0), coalesce(sum(input_tokens), 0),
-       coalesce(sum(cache_read_tokens), 0), coalesce(sum(cache_write_tokens), 0), coalesce(sum(output_tokens), 0),
-       coalesce(sum(thinking_tokens), 0), count(*) FILTER (WHERE stop_reason = 'max_tokens'),
-       count(*) FILTER (WHERE stop_reason = 'refusal')
+SELECT feature::text, count(*), coalesce(sum(settled_micro_usd), 0)::bigint, coalesce(sum(input_tokens), 0)::bigint,
+       coalesce(sum(cache_read_tokens), 0)::bigint, coalesce(sum(cache_write_tokens), 0)::bigint,
+       coalesce(sum(output_tokens), 0)::bigint, coalesce(sum(thinking_tokens), 0)::bigint,
+       count(*) FILTER (WHERE stop_reason = 'max_tokens'), count(*) FILTER (WHERE stop_reason = 'refusal')
 FROM spend_calls WHERE provider = 'anthropic' AND state = 'settled' AND created_at > now() - interval '7 days'
 GROUP BY feature ORDER BY feature
 """
@@ -142,11 +148,14 @@ async def llm_metrics(conn: Any) -> dict[str, Any]:
     """Part 06 §6.13's database metrics over 7 days, per route (``spend_calls.feature``): calls, cost, tokens (input,
     cache read, cache write, output, thinking), stop-reason counts and the prompt-cache hit rate; the summary-cache hit
     rate (EP-05's 2xx requests that made no call); ``llm_month`` committed, orphaned settlements, the vendor block. The
-    in-process ones (first sentence, gate drops, URL strips, removed markers) are the api's ``ops.metrics`` counters."""
+    in-process ones (first sentence, gate drops, URL strips, removed markers) are the api's ``ops.metrics`` counters.
+
+    Every number is a plain ``int`` or ``float``: the line is ``json.dumps``'d, which refuses the driver's ``Decimal``
+    (a ``sum`` over ``bigint`` is ``numeric``; the statement casts each sum back, and the values are converted here
+    too, so no driver type reaches the line; ADR-095). ``None`` stays ``None``."""
     routes: dict[str, dict[str, int | float]] = {}
-    for feature, calls, cost, inp, read, write, out, thinking, max_tokens, refused in await (
-        await conn.execute(_LLM_METRICS)
-    ).fetchall():
+    for feature, *numbers in await (await conn.execute(_LLM_METRICS)).fetchall():
+        calls, cost, inp, read, write, out, thinking, max_tokens, refused = (int(v) for v in numbers)
         prompt = inp + read + write
         routes[feature] = {
             "calls": calls, "cost_micro_usd": cost, "cost_per_call_micro_usd": round(cost / calls, 1),
@@ -155,12 +164,14 @@ async def llm_metrics(conn: Any) -> dict[str, Any]:
             "prompt_cache_hit_rate": round(read / prompt, 4) if prompt else 0.0,
         }  # fmt: skip
     (requests,) = await (await conn.execute(_SUMMARY_REQUESTS)).fetchone()
+    requests = int(requests)
     summary_calls = int(routes.get("summary", {}).get("calls", 0))
     committed, orphaned, blocked = await (await conn.execute(_LLM_STATE)).fetchone()
     return {
         "routes": routes,
         "summary_cache_hit_rate": round(max(0, requests - summary_calls) / requests, 4) if requests else None,
-        "llm_month_committed_micro_usd": committed, "orphaned_7d": orphaned, "llm_vendor_block": bool(blocked),
+        "llm_month_committed_micro_usd": None if committed is None else int(committed),
+        "orphaned_7d": int(orphaned), "llm_vendor_block": bool(blocked),
     }  # fmt: skip
 
 
@@ -172,6 +183,7 @@ class OpsCheck:
         self._control = control
         self.config = config or load_ops()
         self._metrics_at: datetime | None = None
+        self._passes = 0  # completed passes of this process: the heartbeat is written from the second on
         self._seqs: deque[tuple[datetime, int]] = deque()  # (when, ingest_clock.seq) samples, for the monitor lag
 
     @property
@@ -195,18 +207,41 @@ class OpsCheck:
 
     async def run(self, pool: Any) -> None:
         """One pass on a pooled connection (the worker's ``_every`` loop calls it every 60 s); once an hour, also the
-        worker's counters as an ``ops.metrics`` line (§9.11: a log line, never a billed series)."""
+        worker's counters as an ``ops.metrics`` line (§9.11: a log line, never a billed series).
+
+        The ops check only observes, so a failure inside a pass is never the worker's end (ADR-095, narrowing ADR-004
+        decision 9 for this loop): one that is not a database error is ``ALERT ops-check-error: <stage> <class>``
+        (``metrics`` for the line, ``pass`` for anything else) and the pass returns. A ``psycopg.Error`` from taking
+        the connection, from the pass, or from the heartbeat write reaches ``_every``, which logs it, as before.
+
+        Every completed pass after the process's first writes ``instance_state.worker_heartbeat`` (the database's
+        ``now()``), which ``/healthz``'s ``worker_heartbeat_age_s`` reads: a worker that dies within a minute of each
+        start never writes it, so the host's ``worker-heartbeat`` row sees a crash loop (§9.9, §9.11)."""
         async with pool.connection() as conn:  # the worker's pool is autocommit: each row reads its own snapshot
-            await self.run_once(conn)
-            now = self._clock.now()
-            if self._metrics_at is None or now - self._metrics_at >= METRICS_EVERY:
-                self._metrics_at = now
-                try:
-                    llm = await llm_metrics(conn)
-                except Exception as exc:  # never the loop's end: the worker would stop with it
-                    log.error("ALERT ops-check-error: llm_metrics %s", type(exc).__name__)
-                    llm = None
+            try:
+                await self._pass(conn)
+            except psycopg.Error:
+                raise
+            except Exception as exc:
+                log.error("ALERT ops-check-error: pass %s", type(exc).__name__)
+            self._passes += 1
+            if self._passes > 1:
+                await write_worker_heartbeat(conn)
+
+    async def _pass(self, conn: Any) -> None:
+        await self.run_once(conn)
+        now = self._clock.now()
+        if self._metrics_at is None or now - self._metrics_at >= METRICS_EVERY:
+            self._metrics_at = now  # set before the attempt: a failed line is retried the next hour, not every minute
+            try:
+                llm = await llm_metrics(conn)
+            except Exception as exc:  # never the loop's end: the worker would stop with it
+                log.error("ALERT ops-check-error: llm_metrics %s", type(exc).__name__)
+                llm = None
+            try:
                 write_metrics_line("worker", extra={"llm": llm})
+            except Exception as exc:
+                log.error("ALERT ops-check-error: metrics %s", type(exc).__name__)
 
     async def hot_set(self, conn: Any) -> list[Breach]:
         hot = self.config.hot_set

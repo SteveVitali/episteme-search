@@ -75,3 +75,12 @@ PASSED | SKIPPED-BY-OPERATOR | NOT-PASSABLE (+ what would pass it); the same wor
 > never as done; row 12 also refuses a stand-in value; row 15 shows HP-9 and the DMCA date waived. Row 10 is unchanged.
 > The disposition of this gate stays the operator's; nothing here is ticked, signed or pre-answered. M4c.7, whose exit
 > report feeds this readout, now depends on M4c.10d.
+
+> Amended 2026-12-31: per `00_MANIFEST.md` § Plan extensions, the 2026-12-31 line. Three inserts run before this gate,
+> on the operator's decision of GATE DECISIONS 2026-12-31T08:19:09Z:
+> - M4c.7a: row 5, ρ on the production corpus;
+> - M4c.7b: rows 2 and 3, the search speed; their re-measured values come from its gated live part, D-M4c.7b-1;
+> - M4c.7c: row 1, R6.
+>
+> Each appends an addendum to `docs/build/readouts/M4c-EXIT.md`. The verbatim block and the thresholds are unchanged,
+> and the disposition stays the operator's.

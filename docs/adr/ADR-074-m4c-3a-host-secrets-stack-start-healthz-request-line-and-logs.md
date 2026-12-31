@@ -152,3 +152,5 @@ Reopen if any of these happens:
 - a request-line field changes, since M4c.3b's checks read the line;
 - Secret Manager or the metadata server's API changes the shape `es_host.google` reads;
 - the `nightly` `compose` job finds that the journald driver's `MESSAGE` is not the line as written.
+
+Superseded by ADR-095 (2026-12-31) in part, M4c.7z: decision 6, the worker heartbeat. `worker_heartbeat_age_s` is now the seconds since the later of `instance_state.worker_heartbeat` (written by the ops check's completed passes after a process's first) and the api process's start; `schedules.last_run_at`, which every new worker refreshed before it died, is no longer read.

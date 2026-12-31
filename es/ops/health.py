@@ -6,8 +6,12 @@ own clock:
 
 - the gate, ``instance_state.serving_gate`` (``{"state": "open" | "closed", …}``, written by ``migrate``'s restore gate
   of §3.11.2; M4c.5b). No row yet means the gate has not run on this database: ``starting``;
-- ``worker_heartbeat_age_s``: seconds since the worker's scheduler last fired (``schedules.last_run_at``; two kinds
-  fire every minute, so a live worker keeps it under a minute; ``null`` before its first firing);
+- ``worker_heartbeat_age_s``: seconds since the later of ``instance_state.worker_heartbeat`` and this api process's
+  own start. The worker writes the key on every completed ops-check pass after its process's first (about a minute
+  apart), so a live worker keeps the age near a minute, and one that dies within a minute of each start never writes
+  it: the age grows past the host's 180 s (§9.11). The api's start bounds it, so after the stack starts together (a
+  deploy, a reboot, a restore) a stale key does not page while the new worker reaches its second pass (M4c.7z,
+  ADR-095; it was ``schedules.last_run_at``, which every new worker refreshed before it died);
 - ``ingest_lag_s``: seconds since ``instance_state.ingested_through`` (``null`` before the first file completes).
 
 200 only with the gate open and Postgres answering; otherwise 503 ``service-unavailable`` whose ``detail`` names the
@@ -26,11 +30,14 @@ import time
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 import psycopg
 
-__all__ = ["DB_TIMEOUT_S", "HEALTH_PATH", "HealthCheck", "Reading"]
+from es.clock import SYSTEM_CLOCK, Clock
+
+__all__ = ["DB_TIMEOUT_S", "HEALTH_PATH", "WORKER_HEARTBEAT_KEY", "HealthCheck", "Reading", "write_worker_heartbeat"]
 
 log = logging.getLogger("es.ops.health")
 
@@ -39,14 +46,28 @@ DB_TIMEOUT_S = 2.0  # the whole read, pool wait included: an answer well within 
 GATE_CACHE_S = 1.0  # §3.11.2 "Serving": every route reads the gate through this, at most once a second
 GATE_STALE_S = 10.0  # a database that does not answer keeps the last answer this long, then counts as closed
 
+WORKER_HEARTBEAT_KEY = "worker_heartbeat"  # written by es.ops.ops_check.OpsCheck.run, through write_worker_heartbeat
+_BEAT = """
+INSERT INTO instance_state (key, value, updated_at) VALUES (%s, to_jsonb(now()), now())
+ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+"""
+
 _READ = """
 SELECT (SELECT value FROM instance_state WHERE key = 'serving_gate'),
-       floor(extract(epoch FROM now() - (SELECT max(last_run_at) FROM schedules)))::bigint,
+       floor(extract(epoch FROM now() - greatest(
+         (SELECT (value #>> '{}')::timestamptz FROM instance_state WHERE key = %(heartbeat)s),
+         %(started)s::timestamptz)))::bigint,
        floor(extract(epoch FROM now() - (SELECT (value #>> '{}')::timestamptz FROM instance_state
                                           WHERE key = 'ingested_through')))::bigint
 """
 
 type Connect = Callable[..., AbstractAsyncContextManager[Any]]
+
+
+async def write_worker_heartbeat(conn: Any) -> None:
+    """The worker's heartbeat, in the database's clock, on ``conn`` (autocommit): the ops check's completed passes after
+    its process's first call it (M4c.7z, ADR-095)."""
+    await conn.execute(_BEAT, [WORKER_HEARTBEAT_KEY])
 
 
 @dataclass(frozen=True)
@@ -63,11 +84,16 @@ class Reading:
 
 
 class HealthCheck:
-    """The check over the api's pool. ``ready`` turns true once the application's start has opened the pool."""
+    """The check over the api's pool. ``ready`` turns true once the application's start has opened the pool.
+    ``started`` is the api process's start (``clock``'s reading at the check's construction, by default), which bounds
+    the worker's age."""
 
-    def __init__(self, connect: Connect | None, release: str | None) -> None:
+    def __init__(
+        self, connect: Connect | None, release: str | None, started: datetime | None = None, clock: Clock = SYSTEM_CLOCK
+    ) -> None:
         self._connect = connect
         self.release = release
+        self.started = started or clock.now()
         self.ready = False
         self._gate: tuple[float, bool] = (float("-inf"), False)  # the last answer the database gave, and when
         self._gate_read = asyncio.Lock()
@@ -99,7 +125,8 @@ class HealthCheck:
             return Reading("starting")
         try:
             async with asyncio.timeout(DB_TIMEOUT_S), self._connect(timeout=DB_TIMEOUT_S) as conn:
-                row = await (await conn.execute(_READ)).fetchone()
+                params = {"heartbeat": WORKER_HEARTBEAT_KEY, "started": self.started}
+                row = await (await conn.execute(_READ, params)).fetchone()
         except (psycopg.Error, TimeoutError) as exc:  # a pool timeout is an OperationalError; a hung server, a timeout
             log.warning("healthz: database unreachable (%s)", type(exc).__name__)
             return Reading("database unreachable")
