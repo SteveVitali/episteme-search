@@ -1,0 +1,49 @@
+
+
+2026-12-31T23:44:01Z
+worker restarts=0 status=running started=2026-12-31T22:39:30.067232611Z
+es-worker-1 Up About an hour
+es-extract-1 Up About an hour
+es-api-1 Up About an hour
+es-db-1 Up About an hour (healthy)
+es-proxy-1 Up 20 hours
+ops-check deaths: 0
+"llm":{"llm_month_committed_micro_usd":941283,"llm_vendor_block":false,"orphaned_7d":4,"routes":{"ask":{"cache_read_tokens":28188,"cache_write_tokens":972,"calls":30,"cost_micro_usd":941283,"cost_per_call_micro_usd":31376.1,"input_tokens":172062,"max_tokens_stops":0,"output_tokens":12126,"prompt_cache_hit_rate":0.1401,"refusal_stops":0,"thinking_tokens":5066}},"summary_cache_hit_rate":null},"process":"worker","severity":"INFO"}
+2026-12-31 23:31:38,046 ERROR es.ops.check ALERT jobs-failed: 1 job(s) failed or dead in an hour
+2026-12-31 23:32:38,077 ERROR es.ops.check ALERT jobs-failed: 1 job(s) failed or dead in an hour
+2026-12-31 23:33:38,108 ERROR es.ops.check ALERT jobs-failed: 1 job(s) failed or dead in an hour
+2026-12-31 23:34:38,140 ERROR es.ops.check ALERT jobs-failed: 1 job(s) failed or dead in an hour
+2026-12-31 23:35:38,171 ERROR es.ops.check ALERT jobs-failed: 1 job(s) failed or dead in an hour
+2026-12-31 23:36:38,216 ERROR es.ops.check ALERT jobs-failed: 1 job(s) failed or dead in an hour
+2026-12-31 23:37:38,283 ERROR es.ops.check ALERT jobs-failed: 1 job(s) failed or dead in an hour
+2026-12-31 23:38:38,315 ERROR es.ops.check ALERT jobs-failed: 1 job(s) failed or dead in an hour
+{"status":"ok","release":"sha256:90b14d78970a8405629e8e065ed2fb90b9837dc7e3fd9a594118d480c591d5cb","worker_heartbeat_age_s":24,"ingest_lag_s":8094,"client_ip":null}
+SET
+SET
+key | value
+worker_heartbeat | "2026-12-31T23:43:38.511156+00:00"
+ccnews_last_new_path_at | "2026-12-31T22:41:05.169193+00:00"
+ingested_through | "2026-12-31T21:29:08+00:00"
+(3 rows)
+kind | state | count | max
+ccnews_list | succeeded | 3 | 2026-12-31 23:20:03.285135+00
+embed | succeeded | 116 | 2026-12-31 23:06:47.17474+00
+embed_stall | succeeded | 11 | 2026-12-31 23:30:03.360606+00
+embed_stall | dead | 1 | 2026-12-31 22:39:01.082723+00
+expire_short | succeeded | 13 | 2026-12-31 23:40:03.613381+00
+ingest_file | succeeded | 7 | 2026-12-31 23:04:44.77894+00
+monitor_embed | succeeded | 1 | 2026-12-31 23:00:06.971351+00
+monitors_eval | succeeded | 67 | 2026-12-31 23:43:03.736591+00
+outlet_stats | succeeded | 3 | 2026-12-31 23:00:03.067731+00
+purge_limits | succeeded | 1 | 2026-12-31 23:00:04.321117+00
+purge_removed | succeeded | 4 | 2026-12-31 23:30:03.286809+00
+purge_sessions | succeeded | 4 | 2026-12-31 23:30:03.310981+00
+spend_sweep | succeeded | 66 | 2026-12-31 23:43:03.728176+00
+(13 rows)
+state | count
+skipped | 1
+done | 1052
+(2 rows)
+docs
+797364
+(1 row)

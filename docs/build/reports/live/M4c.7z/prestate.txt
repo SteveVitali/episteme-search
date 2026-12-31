@@ -1,0 +1,65 @@
+
+
+2026-12-31T22:13:34Z
+/opt/es/releases/59d4adc270c1a1208482cfcc1200588a18e7782b
+{
+ "releases": [
+  {
+   "git_sha": "59d4adc270c1a1208482cfcc1200588a18e7782b",
+   "app_digest": "sha256:ff3032a541fc153c1ff0d49443c4af94af3c6b13203cfcc9ca8b3986505539df",
+   "db_digest": "sha256:417862caa0dadf37e39db6b6bed9df06744ebbf11811688653d3e03f2b7f51d6",
+   "applied_at": "2026-12-31T02:43:05.198101+00:00"
+  },
+  {
+   "git_sha": "edec59ba351148975d5edf2375d131fdd03987c4",
+   "app_digest": "sha256:e131ae586859403026e8ebc0c4a8fc56292b145707b392cec417a86522265e57",
+   "db_digest": "sha256:f27642dd669051b0b383de094e2e67440025b044036e99606d5d6504dc53b150",
+   "applied_at": "2026-12-29T10:29:5
+api Up 19 hours
+db Up 19 hours (healthy)
+extract Up 19 hours
+proxy Up 19 hours
+worker Restarting (1) 2 seconds ago
+worker restarts=1035 status=restarting
+{"status":"ok","release":"sha256:ff3032a541fc153c1ff0d49443c4af94af3c6b13203cfcc9ca8b3986505539df","worker_heartbeat_age_s":3,"ingest_lag_s":70676,"client_ip":null}
+{"alerted": {"cert-days-left": "2026-12-26T16:33:36.432013+00:00", "control-file": "2026-12-24T05:03:25.866869+00:00", "gate-closed": "2026-12-26T18:40:00.493762+00:00", "snapshot-age": "2026-12-24T08:05:02.441823+00:00", "userstate-age": "2026-12-25T23:25:36.396192+00:00", "worker-heartbeat": "2026-12-29T09:31:34.772440+00:00"}, "control_tried": "2026-12-31T22:13:09.781715+00:00", "drops": [["2026-12-31T22:08:52.032589+00:00", 0], ["2026-12-31T22:09:56.783965+00:00", 0], ["2026-12-31T22:10:59.780237+00:00", 0], ["2026-12-31T22:12:04.777244+00:00", 0], ["2026-12-31T22:13:09.781715+00:00", 0]], "floods": []}
+host worker-heartbeat lines since 04:33Z: 0
+host files check exit 0
+SET
+SET
+key | value | updated_at
+ccnews_last_new_path_at | "2026-12-31T03:20:00.900589+00:00" | 2026-12-31 03:20:00.900589+00
+ingested_through | "2026-12-31T02:35:39+00:00" | 2026-12-31 03:28:13.562228+00
+(2 rows)
+kind | state | count | max
+ccnews_list | queued | 1 | 2026-12-31 21:20:29.797476+00
+ccnews_list | dead | 16 | 2026-12-31 20:20:02.844164+00
+embed_stall | queued | 4 | 2026-12-31 22:00:46.174342+00
+embed_stall | running | 3 | 2026-12-31 21:45:55.904033+00
+embed_stall | dead | 63 | 2026-12-31 20:15:44.752538+00
+expire_short | running | 1 | 2026-12-31 22:10:21.094949+00
+expire_short | succeeded | 211 | 2026-12-31 22:05:00.913132+00
+monitor_embed | succeeded | 18 | 2026-12-31 22:00:46.174342+00
+monitors_eval | queued | 1 | 2026-12-31 22:08:11.727736+00
+monitors_eval | running | 1 | 2026-12-31 22:12:28.429089+00
+monitors_eval | succeeded | 998 | 2026-12-31 22:13:31.866873+00
+outlet_stats | queued | 1 | 2026-12-31 21:00:21.2411+00
+outlet_stats | running | 1 | 2026-12-31 22:00:46.174342+00
+outlet_stats | dead | 16 | 2026-12-31 20:00:54.999376+00
+purge_limits | succeeded | 18 | 2026-12-31 22:00:46.174342+00
+purge_removed | succeeded | 70 | 2026-12-31 22:00:46.174342+00
+purge_sessions | succeeded | 70 | 2026-12-31 22:00:46.174342+00
+spend_sweep | succeeded | 1000 | 2026-12-31 22:13:31.866873+00
+(18 rows)
+state | count
+skipped | 1
+done | 1045
+(2 rows)
+status | count
+live | 791426
+(1 row)
+budget | period_start | committed_micro_usd | cap_micro_usd
+llm_month | 2026-12-01 | 941283 | 20000000
+variable_month | 2026-12-01 | 6428578 | 22930000
+voyage_month | 2026-12-01 | 5487295 | 11000000
+(3 rows)
