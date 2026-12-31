@@ -22,8 +22,9 @@ class _Conn:
     def __init__(self, row: tuple[Any, ...]) -> None:
         self.row = row
 
-    async def execute(self, sql: str) -> _Conn:
-        assert "instance_state" in sql and "schedules" in sql  # one statement on the api's pool
+    async def execute(self, sql: str, params: dict[str, Any]) -> _Conn:
+        assert "instance_state" in sql and "schedules" not in sql  # one statement on the api's pool (ADR-095)
+        assert params["heartbeat"] == health.WORKER_HEARTBEAT_KEY and params["started"].tzinfo is not None
         return self
 
     async def fetchone(self) -> tuple[Any, ...]:

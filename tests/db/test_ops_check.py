@@ -396,3 +396,93 @@ def test_the_worker_runs_the_ops_check_as_a_resident_loop_with_the_hourly_metric
     assert "ALERT ops-check-error: llm_metrics RuntimeError" in [r.getMessage() for r in caplog.records]
     written = [json.loads(out) for out in capsys.readouterr().err.splitlines() if '"ops.metrics"' in out]
     assert [line["llm"] for line in written] == [None]
+
+
+def _leaves(value: Any) -> list[Any]:
+    if isinstance(value, dict):
+        return [leaf for item in value.values() for leaf in _leaves(item)]
+    return [value]
+
+
+def test_the_metrics_line_carries_plain_numbers_for_settled_ask_and_summary_rows(
+    db: Database, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """M4c.7z (ADR-095): ``sum`` over ``bigint`` is ``numeric`` and came back a ``Decimal``, which ``json.dumps``
+    refused, ending the worker on its first pass once a settled Ask was in the week. The line now holds plain numbers.
+    ``Decimal(1234567) == 1234567``, so the leaf types are asserted, not only the values."""
+    from decimal import Decimal
+
+    from psycopg_pool import AsyncConnectionPool
+
+    from es.ops.ops_check import llm_metrics
+
+    tokens = {"input_tokens": 900, "output_tokens": 60, "thinking_tokens": 25, "cache_read_tokens": 3000,
+              "cache_write_tokens": 200}  # fmt: skip
+    call(db, feature="ask", settled_micro_usd=1_234_567, **tokens)
+    call(db, feature="ask", settled_micro_usd=1, **tokens)
+    call(db, feature="summary", settled_micro_usd=4_321, **tokens)
+    check = checker(db, tmp_path)
+
+    async def body() -> dict[str, Any]:
+        async with AsyncConnectionPool(db.dsn_as("es_worker"), min_size=1, max_size=1,
+                                       kwargs={"autocommit": True}) as pool:  # fmt: skip
+            await check.run(pool)
+            async with pool.connection() as conn:
+                return await llm_metrics(conn)
+
+    capsys.readouterr()
+    direct = asyncio.run(body())
+    lines = [json.loads(out) for out in capsys.readouterr().err.splitlines() if '"ops.metrics"' in out]
+    assert [line["process"] for line in lines] == ["worker"]
+    llm = lines[0]["llm"]
+    assert llm["routes"]["ask"]["cost_micro_usd"] == 1_234_568 and llm["routes"]["ask"]["calls"] == 2
+    assert llm["routes"]["ask"]["cost_per_call_micro_usd"] == 617_284.0
+    assert llm["routes"]["summary"]["cost_micro_usd"] == 4_321
+    numbers = [leaf for leaf in _leaves(direct) if leaf is not None and not isinstance(leaf, bool)]
+    assert numbers and all(type(leaf) in (int, float) for leaf in numbers), [type(leaf) for leaf in numbers]
+    assert not any(isinstance(leaf, Decimal) for leaf in _leaves(direct))
+    assert direct["routes"]["ask"]["cost_micro_usd"] == 1_234_568
+
+
+def test_the_second_completed_pass_of_a_process_writes_the_worker_heartbeat(
+    db: Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """M4c.7z (ADR-095): every completed pass after the process's first writes ``instance_state.worker_heartbeat`` (the
+    database's clock), which ``/healthz`` reads; a pass that logged ``ops-check-error`` still writes it. A worker that
+    dies on its first pass never does, so its age grows past §9.11's 3 min."""
+    from psycopg_pool import AsyncConnectionPool
+
+    from es.ops import ops_check
+    from es.ops.health import WORKER_HEARTBEAT_KEY
+
+    def key() -> list[tuple[Any, ...]]:
+        return owner(db, "SELECT (value #>> '{}')::timestamptz, now() FROM instance_state WHERE key = %s",
+                     [WORKER_HEARTBEAT_KEY])  # fmt: skip
+
+    check = checker(db, tmp_path)
+
+    def raising(*args: Any, **kwargs: Any) -> None:
+        raise TypeError("not serializable")
+
+    async def passes(count: int) -> None:
+        async with AsyncConnectionPool(db.dsn_as("es_worker"), min_size=1, max_size=1,
+                                       kwargs={"autocommit": True}) as pool:  # fmt: skip
+            for _ in range(count):
+                await check.run(pool)
+                check._clock.advance(timedelta(hours=1))  # type: ignore[attr-defined]
+
+    asyncio.run(passes(1))
+    assert key() == []  # the first pass writes no key
+    monkeypatch.setattr(ops_check, "write_metrics_line", raising)
+    caplog.clear()
+    asyncio.run(passes(1))
+    assert "ALERT ops-check-error: metrics TypeError" in [r.getMessage() for r in caplog.records]
+    ((written, now),) = key()
+    assert timedelta(0) <= now - written < timedelta(seconds=30)  # the second does, after its failed metrics line
+    fresh = OpsCheck(check._clock, tmp_path / "none.json", config())  # a new process: its first pass writes nothing
+    owner(db, "UPDATE instance_state SET value = to_jsonb(now() - interval '1 hour') WHERE key = %s",
+          [WORKER_HEARTBEAT_KEY])  # fmt: skip
+    check = fresh
+    asyncio.run(passes(1))
+    ((written, now),) = key()
+    assert now - written >= timedelta(hours=1)
