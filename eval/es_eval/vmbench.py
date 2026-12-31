@@ -426,9 +426,8 @@ def _voyage(samples: Sequence[Sample], first_pass: str) -> dict[str, Any]:
     degraded = sum(1 for s in samples if embeds(s) and s.outcome == "not-served")
     out = {
         "query_embedding": {**_stats(embed_delta), "deadline_ms": QUERY_EMBED_DEADLINE_MS, "not_served": degraded,
-                            "method": f"derived: the {first_pass} pass's embedding request minus the same request at "
-                                      "concurrency 1 in warm pass 2 (a cache hit); includes what a cold cache adds, "
-                                      "an upper bound"},
+                            "method": f"derived: {first_pass}-pass embedding request minus its concurrency-1 warm-2 "
+                                      "cache hit; includes cold-cache cost, an upper bound"},
         "rerank": {**_stats([]), "deadline_ms": RERANK_DEADLINE_MS, "method": "not run (ADR-081)"},
     }  # fmt: skip
     for part, deadline in (("query_embedding", QUERY_EMBED_DEADLINE_MS), ("rerank", RERANK_DEADLINE_MS)):

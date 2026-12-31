@@ -1,0 +1,38 @@
+breach: search GS-T hybrid warm-2 c4 loopback: p95 2561.8 ms > 800 ms
+breach: page2 GS-T hybrid warm-2 c4 loopback: p95 102.5 ms > 100 ms
+breach: search GS-K hybrid warm-2 c4 loopback: p95 3178.2 ms > 800 ms
+breach: search broad hybrid warm-2 c4 loopback: p95 2002.6 ms > 800 ms
+breach: search GS-T lexical warm-2 c4 loopback: p95 1229.0 ms > 450 ms
+breach: search GS-K lexical warm-2 c4 loopback: p95 2709.6 ms > 450 ms
+breach: search broad lexical warm-2 c4 loopback: p95 591.8 ms > 450 ms
+breach: similar seeds similar warm-2 c4 loopback: p95 1587.5 ms > 400 ms
+breach: lexical leg: p95 833.0 ms > 400 ms
+breach: dense leg: p95 568.5 ms > 350 ms
+bench exit 0
+# 2026-12-31T04:31:53Z done
+# 2026-12-31T04:33:58Z es-admin key revoke key_01a2ca27-f6c0-7a40-8b5c-a5e12ff27473
+es-admin: key esk_<prefix> (key_01a2ca27-f6c0-7a40-8b5c-a5e12ff27473) revoked: operator
+exit 0
+bench.env: deleted
+# 2026-12-31T04:34:03Z rollback of mutation 1: es-admin account plan <the operator's login> free --reason
+es-admin: acc_<id>: plan bench → free
+exit 0
+# 2026-12-31T04:34:07Z after (read-only)
+plan
+free
+(1 row)
+active_keys | all_keys
+1 | 2
+(1 row)
+provider | feature | state | count | micro_usd
+anthropic | ask | settled | 30 | 941283
+voyage | embed_query | settled | 1020 | 1047
+(2 rows)
+period_start | budget | cap_micro_usd | committed_micro_usd | reserved_micro_usd
+2026-12-31 | llm_day | 30000000 | 941283 | 0
+2026-12-01 | llm_month | 20000000 | 941283 | 0
+2026-12-01 | variable_month | 22930000 | 6428578 | 0
+2026-12-31 | voyage_day | 8596158 | 13107 | 0
+2026-12-01 | voyage_month | 11000000 | 5487295 | 0
+(5 rows)
+{"status":"ok","release":"sha256:ff3032a541fc153c1ff0d49443c4af94af3c6b13203cfcc9ca8b3986505539df","worker_heartbeat_age_s":6,"ingest_lag_s":7108,"client_ip":null}

@@ -1,0 +1,14 @@
+# 2026-12-31T04:34:18Z journald scan on es-vm (counts only)
+Archived and active journals take up 724M in the file system.
+oldest entry: 2026-12-24T04:35:01+00:00
+lines scanned: 978931
+container lines: 354243
+API key (esk_ + 49): 0
+Anthropic key shape: 0
+OpenAI key shape: 0
+Voyage key shape: 0
+GitHub token shape: 0
+Authorization header value: 0
+private key block: 0
+OAuth code or state in a URL: 0
+# 2026-12-31T04:36:02Z done

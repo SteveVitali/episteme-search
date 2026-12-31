@@ -1,0 +1,12 @@
+# 2026-12-31T03:28Z build machine (Apple M3 Pro): PYTHONPATH=.:eval .venv/bin/python -m es_eval cpu-bench --repeat 200 --label 'build machine (Apple M3 Pro)' at e940ea8
+fixture_cpu_per_file_s,0.00183871,CPU-s/file,measured,M4c.9 fixture CPU benchmark (pipeline.warc.gz; build machine (Apple M3 Pro); 2026-12-31),,,reading and pre-filter of the fixture file; passes=200 captures=8 allowlisted=7 (a pass)
+fixture_cpu_per_allowlisted_ms,1.12334,CPU-ms/page,measured,M4c.9 fixture CPU benchmark (pipeline.warc.gz; build machine (Apple M3 Pro); 2026-12-31),,,extraction and guard per allowlisted page; passes=200 captures=8 allowlisted=7 (a pass)
+
+# es-vm: the release's app image (59d4adc), --network none, the kit of eval/es_eval and tests/support at e940ea8, --reference = the rows above
+2026-12-31T03:29:55Z
+ 03:29:55 up 2 days, 10:04,  8 users,  load average: 0.70, 1.14, 0.79
+fixture_cpu_per_file_s,0.00443089,CPU-s/file,measured,M4c.9 fixture CPU benchmark (pipeline.warc.gz; es-vm (e2-standard-2); 2026-12-31),,,reading and pre-filter of the fixture file; passes=200 captures=8 allowlisted=7 (a pass)
+fixture_cpu_per_allowlisted_ms,3.09702,CPU-ms/page,measured,M4c.9 fixture CPU benchmark (pipeline.warc.gz; es-vm (e2-standard-2); 2026-12-31),,,extraction and guard per allowlisted page; passes=200 captures=8 allowlisted=7 (a pass)
+vm_cpu_factor,2.69118,ratio,measured,M4c.9 fixture CPU benchmark (pipeline.warc.gz; es-vm (e2-standard-2); 2026-12-31),,,es-vm (e2-standard-2) over the reference's CPU for the same reads (0.0097 s a pass)
+exit 0
+2026-12-31T03:30:05Z

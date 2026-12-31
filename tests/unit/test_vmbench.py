@@ -271,3 +271,19 @@ def test_an_unrecorded_call_or_another_slice_fails() -> None:
     assert "different queries" in majorreplay.compare(_replay(), _replay(n=99))["failures"][0]
     with pytest.raises(ValueError, match="not an eval-replay run report"):
         majorreplay.compare({}, _replay())
+
+
+def test_no_string_in_a_report_is_prose_under_the_eval_text_scan() -> None:
+    """REQ-D3-02: a committed bench report passes `tests.lint`'s eval-text rule (M4c.7's report tripped it)."""
+    from tests.lint.evaluation import is_prose
+
+    def strings(value: Any) -> list[str]:
+        if isinstance(value, dict):
+            return [s for child in value.values() for s in strings(child)]
+        if isinstance(value, list):
+            return [s for child in value for s in strings(child)]
+        return [value] if isinstance(value, str) else []
+
+    for cold in (True, False):
+        report = vmbench.build_report(_run(), Plan(PLAN.queries, cold=cold), generated_at="2026-12-31T00:00:00Z")
+        assert [s for s in strings(report) if is_prose(s)] == []

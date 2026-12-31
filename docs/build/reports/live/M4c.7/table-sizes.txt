@@ -1,0 +1,25 @@
+# 2026-12-31T04:36:27Z table sizes (read-only; Appendix G 'table sizes at a million documents')
+relation | heap_bytes | total_bytes | est_rows
+search_text | 1004232704 | 4156858368 | 779298
+doc_embeddings | 2161770496 | 2281586688 | 791057
+document_texts | 374669312 | 1837195264 | 537312
+documents | 1157390336 | 1446305792 | 770368
+search_docs | 210141184 | 371671040 | 783880
+jobs | 17580032 | 43499520 | 33114
+lexeme_df | 17399808 | 29483008 | 205995
+spend_calls | 15376384 | 18055168 | 17743
+search_sets | 5390336 | 14581760 | 4817
+syndication_groups | 1982464 | 5013504 | 21467
+usage_events | 1261568 | 2457600 | 10246
+ingest_files | 884736 | 1179648 | 1046
+(12 rows)
+database_bytes
+10221360831
+(1 row)
+listable
+791187
+(1 row)
+monitors
+0
+(1 row)
+data disk used bytes 10517143552 of 52521566208
