@@ -10,6 +10,8 @@
 - **Harness:** claude-code/claude-opus-5-5/headless
 - **Skills:** ca89962
 - **Started:** 2026-12-31T21:40:32Z
+- **Closed:** 2026-12-31T22:10:53Z
+- **ci:** `ci: pass #92@e5f11fb (test 53045076593)` (`ci-boundary.sh --pr 92`; `test` is the only check the PR's paths start)
 
 ## Boundary read before the start
 
@@ -256,4 +258,4 @@ Base readings in a copy of the tree with `es/ops/ops_check.py` and `es/ops/healt
 
 The PR body, `docs/build/pr/M4c.7z.md`, is the evidence report: summary, design decisions, verification, and the AC →
 evidence table drawn from the Gap table and the Evidence log above. Deviation: the size budget (Gap table). Deferral
-opened: D-M4c.7z-1. CI: below.
+opened: D-M4c.7z-1. CI: `ci: pass #92@e5f11fb (test 53045076593)`. PR #92.
