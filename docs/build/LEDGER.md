@@ -17,11 +17,11 @@
 
 ```
 projectStatus:   IN_PROGRESS                      # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M4c.7   # gates answered 2026-12-31T03:18:21Z (GATE DECISIONS); mutations 1 to 3 and one temporary key are pre-authorized
-lastCompleted:   HUMAN-H19          # ticked by the operator 2026-12-31T03:18:21Z
+nextTicket:      GATE-G3   # readout docs/build/readouts/M4c-EXIT.md PENDING (incomplete: rows 1 and 5 not measured); RETURN PASS M4c.7 proposes insert M4c.7a before it
+lastCompleted:   M4c.7          # PR #91, ci: pass #91@9cae906; 2026-12-31T05:12:43Z
 blockedOn:                          # REAL blocks only; a pending gate is a RETURN PASS row
 pauseRequested:  false
-returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13, HUMAN-H14, HUMAN-H8, HUMAN-H11, HUMAN-H12, HUMAN-H15, HUMAN-H18, M4c.10, M4c.10a, M4c.10b, M4c.10c, M4c.10d  # comma-separated ticket ids only
+returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13, HUMAN-H14, HUMAN-H8, HUMAN-H11, HUMAN-H12, HUMAN-H15, HUMAN-H18, M4c.10, M4c.10a, M4c.10b, M4c.10c, M4c.10d, M4c.7  # comma-separated ticket ids only
 manifest:        docs/tickets/00_MANIFEST.md
 canonicalSpec:   docs/episteme-search-spec.md
 memoryRoot:      docs/build
@@ -29,13 +29,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m3.9-return-pass-on-model-settled-labels
+chainTip:        build/m4c.7-launch-readiness-run
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2026-12-31T03:20:06Z
+updatedAt:       2026-12-31T05:12:43Z
 ```
 
 ## OPEN FINDINGS
@@ -511,6 +511,11 @@ updatedAt:       2026-12-31T03:20:06Z
 - 2026-12-31T02:46:20Z — HUMAN-H19's work is finished and its three ticks are owed: the backfill's end is 2026-12-31T02:29:22Z (readout `docs/build/readouts/HUMAN-H19.md`, Status PENDING, agent-drafted sha256 3a82341a983e). This is a pending gate, not a block.
 | HUMAN-H19 | H19, all three items (operator act; before M4c.7 and GATE-G3) | read `docs/build/readouts/HUMAN-H19.md`, then tick or refuse the three items, quoting 3a82341a983e | answer in chat or GATE DECISIONS; the recorder sets the signature and moves `nextTicket` to M4c.7 |
 - 2026-12-31T03:20:06Z — HUMAN-H19 and HUMAN-H6 are answered and ticked (GATE DECISIONS 2026-12-31T03:18:21Z); both leave `returnPass`. M4c.7 runs next under the same answers and the key row of 2026-12-31T03:20:06Z. Its acts 5 (the Voyage limits lowered) and 6 (one hosted MCP client session) stay the operator's, after the run.
+- 2026-12-31T05:12:43Z — M4c.7 ran and closed (PR #91, `ci: pass #91@9cae906`). The benchmark, the VM's CPU factor (2.69) and the backfill read are done. The M4c exit report `docs/build/readouts/M4c-EXIT.md` is written, Status PENDING, agent-drafted sha256 prefix 21926612b97e. GATE-G3's readout is **not** complete: R6 and ρ on the production corpus have no tool (D-M4c.7-1, D-M4c.7-2). This is a pending gate and the operator's questions below, not a block.
+
+| ticket | gates | what the operator must do | re-run line |
+|---|---|---|---|
+| M4c.7 | D-M4c.7-1, D-M4c.7-2 (before GATE-G3); D-M4c.7-3, D-M4c.7-4 (the operator's mutations 6 and 5); GATE-G3's human rows | (1) merge PR #91 (or let the chain-merge loop land it). (2) Choose for R6 and ρ on the production corpus. **Recommended:** insert M4c.7a by `decompose-spec mode=extend`, to build an `es-eval` step that runs R6 over every item with the reserve under the $22.52 stop, and one that runs ρ on the production corpus at the shipped C. M4c.7a runs both live on a new pre-authorization. The other choices: accept GATE-G2's R1 to R3 and S1's ρ 0.9915 as proxies at GATE-G3, or waive the rows. (3) Read the benchmark's 29 breaches and the two leg triggers (exit report rows 2 and 3, §11.11.1), a GATE-G3 matter. (4) When R6 and ρ are settled: the hosted-client check (mutation 6, D-M4c.7-3) and the Voyage limits lowered (mutation 5, L-6, D-M4c.7-4). (5) The human rows GATE-G3 names: H3's and H14's ticks, H13 shown waived, the launch checklist's open items. | after the operator's choice in (2): `decompose-spec mode=extend` for M4c.7a, then `implement-spec spec=docs/tickets/<74a>_M4c.7a__….md`; else GATE-G3 reads `docs/build/readouts/M4c-EXIT.md` |
 
 ## PHASE LOG — Round 1
 
@@ -758,3 +763,4 @@ updatedAt:       2026-12-31T03:20:06Z
 - 2026-12-30T12:48:58Z — REC.3 correction — no branch · no PR · base: chain tip build/m3.9-return-pass-on-model-settled-labels @ b2a14c2 · the entry of 2026-12-30T12:46:03Z attributes three quoted passages to "the operator's brief for this amendment (chat)". They are the orchestrator's brief to the planner, not the operator's words. What the operator confirmed is GATE DECISIONS 2026-12-30T09:27:24Z: the bounded public run and a separate private sandbox. The 60 to 90 day window comes from the planning hand-off of 2026-12-30 and is a proposal until the operator confirms it; REC.3's deliverable 4 says so now · **Verify:** validator and public lint clean; the coverage page's DB test · **Deferrals:** none opened or closed · **Deviations:** none · chainTip → unchanged · next → HUMAN-H19 · harness: claude-code/claude-opus-5-6/orchestrator
 - 2026-12-31T02:46:20Z — HUMAN-H19 pause — no branch · no PR · base: chain tip build/m3.9-return-pass-on-model-settled-labels @ 35e226a · the backfill ended 2026-12-31T02:29:22Z; `backfill_state` reads done (1,027 of 1,027 files; 773,060 embedded, 0 awaiting; 789,213 live documents; Voyage $5.47 of $11). The one failed `ingest_file` job predates the reset and was accepted at GATE DECISIONS 2026-12-29T09:01:56Z. Then, under GATE DECISIONS 2026-12-30T11:51:11Z: pre-state 02:38:50Z (release edec59b, healthy); deploy run 52888147647 of 59d4adc, success, no migration, `host_files` `mismatch` on the five expected files; RB-10 step 2 at 02:43:34Z, the check then clean, six timers listed; `account plan --help` answers; `/legal` and `/legal/terms` read as approved; `launch-check` lists only the owed values and versions. GitHub sign-in answered 503 after the deploy (the host file predated the secret's version); `reload es-secrets` and an api restart at 02:44:20Z fixed it: `start` now redirects to GitHub, which names the app. Not proven: the client secret, which only a real sign-in uses. Owed: the `dmca-designation` hour, to 03:45Z · **Verify:** docs/build/reports/live/HUMAN-H19/, M4c.10c/ and M4c.10d/ · **Deferrals:** D-M4c.10b-1 DONE, D-M4c.10c-2 DONE · **Deviations:** none · chainTip → unchanged · next → HUMAN-H19's ticks · harness: claude-code/claude-opus-5-6/orchestrator
 - 2026-12-31T03:20:06Z — HUMAN-H19 done — no branch · no PR · base: chain tip build/m3.9-return-pass-on-model-settled-labels · the operator ticked the three items (GATE DECISIONS 2026-12-31T03:18:21Z; readout Status SIGNED, block 3a82341a983e), and HUMAN-H6's two in the same answers · **Verify:** docs/build/reports/live/HUMAN-H19/end.txt; ci: none-declared (records only) · **Deferrals:** none opened · **Deviations:** none · chainTip → unchanged · next → M4c.7 · harness: claude-code/claude-opus-5-6/orchestrator
+- 2026-12-31T05:12:54Z — M4c.7 done — branch build/m4c.7-launch-readiness-run · PR #91 · base: chain tip build/m3.9-return-pass-on-model-settled-labels @ e940ea8 (PR #90 merged to main as a4bfc35) · on es-vm, release 59d4adc, inside the pre-authorization (GATE DECISIONS 2026-12-31T03:18:21Z, 03:20:06Z): backfill done (1,027 of 1,027, 0 failed); `vm_cpu_factor` 2.69 (RB-8); the benchmark under plan `bench` with one temporary key, both rolled back (`eval/reports/bench-2026-12-31.json`: 57 rows, 29 breaches, both leg triggers fire); journald 978,931 lines, 0 matches; exit report `readouts/M4c-EXIT.md` PENDING (21926612b97e); fix: vmbench's label was prose under the eval-text scan, shortened, with a test · **Verify:** `make lint` clean; `make pytest` connect-time drops twice (local), the 89 files re-run 1,358 passed, serial leg 22; canary 18 · **Deferrals:** opened D-M4c.7-1 to -5; closed D-M4c.10d-3 · **Deviations:** AC-4 (R6) and AC-5 (ρ, production) missed, no tool: insert M4c.7a proposed (RETURN PASS) · spend: Claude $0.94, Voyage $0.001 · chainTip → build/m4c.7-launch-readiness-run · next → GATE-G3 (pending gate) · ci: pass #91@9cae906 (test 52904831298; images 52904831276; eval-replay 52904831346) · live: live-executed · layer: live-executed · harness: claude-code/claude-opus-5-5/headless

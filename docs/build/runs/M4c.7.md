@@ -181,3 +181,21 @@ The local verification, at host load 6 to 9:
   registry code changed; the code diff is one label in `es_eval.vmbench` and one test).
 - The bench report was validated after the label edit: `vmbench.validate` returned `[]`.
 - **Python:** the local `.venv`. CI's interpreter is read at the PR's checks.
+
+## Evidence report
+
+- **PR:** #91 (https://github.com/SteveVitali/episteme-search/pull/91), base `main`, head 9cae906 at the checks' read.
+- **CI:** `ci: pass #91@9cae906 (test 52904831298; images 52904831276; eval-replay 52904831346)`, read with
+  `ci-boundary.sh --pr 91` at 2026-12-31T05:12:24Z.
+- **ACs:** AC-1, AC-2, AC-3, AC-6, AC-9 and AC-10 met, live-executed (AC-6's refusal fixture-verified). AC-7 and AC-8
+  met at the engineered layer, human-completed in D-M4c.7-3 and D-M4c.7-4. AC-4 (R6) and AC-5 (ρ on the production
+  corpus) missed: no tool (D-M4c.7-1, D-M4c.7-2). The RETURN PASS proposes insert M4c.7a.
+- **Deferrals:** opened D-M4c.7-1 (H), D-M4c.7-2 (H), D-M4c.7-3 (P), D-M4c.7-4 (P), D-M4c.7-5 (D). Closed
+  D-M4c.10d-3.
+- **Readout:** `docs/build/readouts/M4c-EXIT.md`, Status PENDING, agent-drafted sha256 prefix 21926612b97e. GATE-G3
+  is next and is the operator's.
+- **Production:** mutations 1 to 3 under the pre-authorization, each with its pre-state, both rollbacks done (the
+  key revoked, the plan back to `free`). Spend: Claude $0.94, Voyage $0.001 (the product's ledger).
+- **Testdb containers:** `es-testdb-55447` and `es-testdb-55448`, started by this run, stopped (`--rm`).
+
+**Closed:** 2026-12-31T05:12:24Z (`date -u`).
