@@ -1,0 +1,36 @@
+A2 (log match) violation-open events, Cloud Logging, 2026-12-24T00:00Z to 2026-12-31T23:50Z; read-only
+Events that carry "policy's daily incident limit reached" (none follows until the cap resets):
+  2026-12-24T11:06:48Z cert-days-left
+  2026-12-25T16:22:12Z cert-days-left
+  2026-12-26T18:07:58Z domain-registration
+  2026-12-27T19:01:47Z domain-registration
+  2026-12-28T15:02:17Z domain-registration
+  2026-12-30T17:32:30Z dmca-designation
+  2026-12-31T08:42:24Z jobs-failed
+Events per UTC day and check:
+  2026-12-24 cert-days-left 4
+  2026-12-24 control-file 1
+  2026-12-24 gate-closed 6
+  2026-12-24 snapshot-age 2
+  2026-12-24 userstate-age 7
+  2026-12-25 cert-days-left 7
+  2026-12-25 gate-closed 6
+  2026-12-25 userstate-age 7
+  2026-12-26 cert-days-left 7
+  2026-12-26 deploy.failed 1
+  2026-12-26 dmca-designation 1
+  2026-12-26 domain-registration 2
+  2026-12-26 gate-closed 8
+  2026-12-26 jobs-failed 1
+  2026-12-27 dmca-designation 7
+  2026-12-27 domain-registration 7
+  2026-12-27 jobs-failed 6
+  2026-12-28 dmca-designation 4
+  2026-12-28 domain-registration 7
+  2026-12-28 jobs-failed 9
+  2026-12-29 dmca-designation 14
+  2026-12-29 jobs-failed 1
+  2026-12-30 dmca-designation 18
+  2026-12-30 llm-orphaned 2
+  2026-12-31 jobs-failed 20
+ccnews_stalled events: 0 (750 ops.alert lines written from 2026-12-31T09:20:28Z)

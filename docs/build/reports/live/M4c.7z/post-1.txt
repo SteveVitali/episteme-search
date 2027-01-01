@@ -1,0 +1,47 @@
+
+
+2026-12-31T22:42:35Z
+worker restarts=0 status=running started=2026-12-31T22:39:30.067232611Z
+es-worker-1 Up 3 minutes
+es-extract-1 Up 3 minutes
+es-api-1 Up 3 minutes
+es-db-1 Up 4 minutes (healthy)
+es-proxy-1 Up 19 hours
+ops-check deaths: 0
+"llm":{"llm_month_committed_micro_usd":941283,"llm_vendor_block":false,"orphaned_7d":4,"routes":{"ask":{"cache_read_tokens":28188,"cache_write_tokens":972,"calls":30,"cost_micro_usd":941283,"cost_per_call_micro_usd":31376.1,"input_tokens":172062,"max_tokens_stops":0,"output_tokens":12126,"prompt_cache_hit_rate":0.1401,"refusal_stops":0,"thinking_tokens":5066}},"summary_cache_hit_rate":null},"process":"worker","severity":"INFO"}
+2026-12-31 22:39:34,909 ERROR es.ops.check ALERT jobs-failed: 6 job(s) failed or dead in an hour
+{"check":"jobs-failed","count":6,"event":"ops.alert","half":"worker","severity":"ERROR"}
+2026-12-31 22:40:34,964 ERROR es.ops.check ALERT ccnews_stalled: no new CC-NEWS path for 19.3 h
+2026-12-31 22:40:34,964 ERROR es.ops.check ALERT jobs-failed: 6 job(s) failed or dead in an hour
+2026-12-31 22:41:05,350 INFO es.sources.ccnews ccnews_list: 334 listed, 7 new, 0 bad lines, 1 unchanged
+2026-12-31 22:41:05,723 INFO es.worker job 35968 ccnews_list generation 4 succeeded
+2026-12-31 22:41:35,056 ERROR es.ops.check ALERT jobs-failed: 6 job(s) failed or dead in an hour
+2026-12-31 22:42:35,118 ERROR es.ops.check ALERT jobs-failed: 6 job(s) failed or dead in an hour
+{"status":"ok","release":"sha256:90b14d78970a8405629e8e065ed2fb90b9837dc7e3fd9a594118d480c591d5cb","worker_heartbeat_age_s":2,"ingest_lag_s":72418,"client_ip":null}
+SET
+SET
+key | value
+ccnews_last_new_path_at | "2026-12-31T22:41:05.169193+00:00"
+worker_heartbeat | "2026-12-31T22:42:35.118843+00:00"
+ingested_through | "2026-12-31T02:35:39+00:00"
+(3 rows)
+kind | state | count | max
+ccnews_list | succeeded | 1 | 2026-12-31 22:41:05.169193+00
+embed | succeeded | 7 | 2026-12-31 22:42:34.660426+00
+embed_stall | queued | 3 | 2026-12-31 22:42:04.758932+00
+embed_stall | dead | 1 | 2026-12-31 22:39:01.082723+00
+expire_short | succeeded | 1 | 2026-12-31 22:40:04.922359+00
+ingest_file | queued | 6 | 2026-12-31 22:41:05.169193+00
+ingest_file | running | 1 | 2026-12-31 22:42:29.827863+00
+monitors_eval | succeeded | 6 | 2026-12-31 22:42:34.925219+00
+spend_sweep | succeeded | 5 | 2026-12-31 22:42:34.908258+00
+(9 rows)
+state | count
+done | 1045
+skipped | 1
+processing | 1
+listed | 6
+(4 rows)
+docs
+791826
+(1 row)

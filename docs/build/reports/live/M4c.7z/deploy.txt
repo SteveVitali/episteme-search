@@ -1,0 +1,4 @@
+deploy: step 2: imported a run key (expires in 150 min)
+deploy: step 2: the release adds no migration; no snapshot
+{"app_digest":"sha256:90b14d78970a8405629e8e065ed2fb90b9837dc7e3fd9a594118d480c591d5cb","db_digest":"sha256:4410511ff7a02e1c17edd7beb73f3dbe255cd99040ed4ca85628640c1a97c912","db_recreated":true,"event":"deploy.applied","git_sha":"0189eb25c05f8fb3f614bfe08705586bdf585dc8","host_files":"match","host_files_differ":[],"migrations_pending":false,"proxy":"unchanged","releases":["0189eb25c05f8fb3f614bfe08705586bdf585dc8","59d4adc270c1a1208482cfcc1200588a18e7782b","edec59ba351148975d5edf2375d131fdd03987c4","e5bc86b56986f73d636457aca10766a2eecce516","6702bb81d33dd3230959e62b120db0cbb1010e43"]}
+{"event": "deploy.done", "action": "deploy", "git_sha": "0189eb25c05f8fb3f614bfe08705586bdf585dc8", "snapshot": [], "dropped": ["app:applied-597ee3b102bea619f4aa08a410ba118a86e10caf", "db:applied-597ee3b102bea619f4aa08a410ba118a86e10caf"]}

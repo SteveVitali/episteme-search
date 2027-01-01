@@ -44,6 +44,7 @@ from es_eval import (
     recordings,
     replay,
     rerankgate,
+    rhoprod,
     runmeasures,
     runreport,
     settlemodel,
@@ -79,6 +80,7 @@ def _parser() -> argparse.ArgumentParser:
     early_vm.add_commands(commands)
     vmbench.add_commands(commands)
     cpubench.add_commands(commands)
+    rhoprod.add_commands(commands)
     tools.add_commands(commands)
     gaterun.add_commands(commands)
     recordings.add_commands(commands)
@@ -168,6 +170,8 @@ def _main(argv: Sequence[str] | None, clock: Clock) -> int:  # noqa: PLR0911, PL
         return vmbench.command(args, clock)
     if args.command == "cpu-bench":
         return cpubench.command(args, clock)
+    if args.command == "rho-prod":
+        return rhoprod.command(args, clock)
     if args.command in tools.RUN_STEPS:
         return tools.RUN_STEPS[args.command](args, clock)
     if args.command in STEPPED:
