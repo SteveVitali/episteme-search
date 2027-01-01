@@ -12,7 +12,7 @@ This implements `docs/tickets/74b_M4c.7b__the-search-speed.md`, the insert after
   as 67c785c.
 - **Requirement ids:** none owned. Cited: REQ-C2-23, REQ-D3-25, REQ-C2-29, REQ-E1-14. REQ-C2-09 and REQ-D3-14 are not
   engaged, because the dense leg is unchanged.
-- **DEFERRALS:** opened D-M4c.7b-1 (V), the deploy and the re-measurement on the operator's yes. It:
+- **DEFERRALS:** opened D-M4c.7b-2 (V: the S1 comparison and timings, not run) and D-M4c.7b-1 (V), the deploy and the re-measurement on the operator's yes. It:
   - names the `predeploy-<git_sha>` snapshot;
   - carries D-M4c.7y-2 and RB-10 step 2;
   - discharges D-M4c.7a-1.
@@ -20,6 +20,14 @@ This implements `docs/tickets/74b_M4c.7b__the-search-speed.md`, the insert after
   No row is closed.
 - **Production:** reads only (D-1 to D-4 on es-vm, by R-1's path), and one RB-5 drill copy, deleted the same day (about
   $0.04). No deploy, migration or write on es-vm.
+
+> **Not met in full: the S1 evidence was not run.** The quality AC ("identical ranked ids on S1 and `eval-replay`")
+> and the S1 timings of the evidence-before-deploy AC are NOT MET IN FULL. Identical results are shown by
+> `eval-replay` (120 of 120 queries) and on a drill copy of production (184 of 184 relaxed GS-K queries). The S1
+> comparison and S1 timings did not run, because memory on the shared build machine never reached the 22% free that a
+> heavy slot needs. The driving session decided at 2027-01-01T15:00Z to close without them; this is not an operator
+> waiver. They are owed as D-M4c.7b-2, before M4c.7c's first S1 run or paid call, and D-M4c.7b-1's deploy yes must be
+> asked with this gap stated.
 
 ## Summary
 
@@ -82,7 +90,7 @@ Three fixes, all at rung 1 of the contract's order:
   - Ranked ids identical on all 120 queries, with nDCG and MRR unchanged.
   - The plan pin moved on 2 GS-T queries: level 2 now uses the GIN Bitmap Index Scan where the 280-operand form planned
     a Seq Scan. It was re-baselined in its own commit, and the rerun PASSED.
-- **S1: pending, not passed.**
+- **S1: not run (D-M4c.7b-2).**
   - The first slot's `es-eval variants` runs did not complete. The GS-T vector cache lacks 116 of 212 items, and the
     tool sleeps through retries on each degraded search (OPEN FINDINGS 2027-01-01T10:03:49Z).
   - The second slot did not start: memory stayed at 20% free, under the 22% start line.
@@ -99,9 +107,9 @@ Three fixes, all at rung 1 of the contract's order:
 |---|---|---|---|
 | The diagnosis report; each breach's cause shown or inferred; D-1 to D-4 in bounds with the pre-state | live-executed | met, one deviation (the D-3 stop rule, below) | `eval/reports/speed-2027-01-01.md`, the run ledger |
 | The fix follows the order; rungs taken and skipped, with reasons; stop-and-ask on graduation | engineered | met | ADR-093; the report's "Still missed" section |
-| Quality held: identical ranked ids on S1 and `eval-replay`; the reserve unread | fixture-verified | met on `eval-replay` and the drill; the S1 lexical comparison pending | `eval-replay` PASS; S1 (run ledger) |
+| Quality held: identical ranked ids on S1 and `eval-replay`; the reserve unread | fixture-verified | **NOT MET IN FULL**: `eval-replay` 120 of 120 and the drill 184 of 184 identical; the S1 comparison not run (D-M4c.7b-2) | `eval-replay` PASS; the drill (report) |
 | Each part of the fix has a test that fails if it is removed | fixture-verified | met | the tests above |
-| The evidence before the deploy: S1 timings, D-3, the drill, what only the deploy proves | fixture-verified; staging-verified (the drill) | met | the report, ADR-093, the run ledger |
+| The evidence before the deploy: S1 timings, D-3, the drill, what only the deploy proves | fixture-verified; staging-verified (the drill) | **NOT MET IN FULL**: D-3, the drill and what only the deploy proves recorded; the S1 timings not run (D-M4c.7b-2) | the report, ADR-093, the run ledger |
 | D-M4c.7b-1 with every act's path, pre-state, rollback, spend, rule without a yes, addendum rule | engineered | met | `docs/tickets/DEFERRALS.md` |
 | The re-measured rows 2 and 3 | live-executed | met-engineered (D-M4c.7b-1) | after the deploy |
 

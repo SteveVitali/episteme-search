@@ -293,3 +293,17 @@ timings; no key or password) were copied out of the temporary directory into the
    - the operator digest (`digest.sh`).
 
    The OPEN FINDINGS lines, the GATE DECISIONS row, D-M4c.7b-1, ADR-093 and the spec amendment are already committed.
+
+## Closed without the S1 run (the driving session's decision, 2027-01-01T15:00Z; received 2027-01-01T15:01:36Z)
+
+Memory on the shared Mac stayed at 18 to 20% free from 11:00Z, under the 22% a heavy slot needs. The driving session
+decided to close the ticket without the S1 comparison and timings. This is its call, not an operator waiver.
+- **AC 3 (quality held) is NOT MET IN FULL.** Identical results are shown by `eval-replay` (120 of 120) and the drill
+  (184 of 184 relaxed GS-K queries). The S1 comparison was not run.
+- **AC 5 (evidence before the deploy) is NOT MET IN FULL** for its S1 timings. D-3, the drill's figures and what only
+  the deploy proves are recorded.
+- **D-M4c.7b-2 (V) is opened.** It holds the saved script, the command, and the pass rule (`identical` equals
+  `queries`, and any difference is a stop to ask the operator). Its trigger is the first heavy slot, and in any case
+  before M4c.7c's first S1 run or paid call.
+- **D-M4c.7b-1's yes must be asked with this gap stated.** Its row says so.
+- The full suites run in CI only; no Docker and nothing heavy on this Mac from here.
