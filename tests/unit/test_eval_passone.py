@@ -18,6 +18,7 @@ from es_eval import (
     passone,
     passtwo,
     rerankgate,
+    rsix,
     runmeasures,
     runreport,
     spend,
@@ -214,6 +215,7 @@ def test_every_step_is_a_command_beside_the_estimate() -> None:
         *runmeasures.RUN_STEPS,
         *gsmlabel.RUN_STEPS,
         *runreport.RUN_STEPS,
+        *rsix.RUN_STEPS,
     }
     assert set(steps) == {"estimate", *passone.RUN_STEPS, *passtwo.RUN_STEPS, *others}
     files = ["--work", "w", "--dsn", "d", "--dsn-api", "a", "--post-dsn", "p", "--env-file", "e"]
