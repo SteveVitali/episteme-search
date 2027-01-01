@@ -231,13 +231,15 @@ class Turns[T]:
 async def run_turns[T](
     claude: EvaluationClaude, turns: Mapping[str, Callable[[], Awaitable[T]]], *, sent: Callable[[Submitted], None],
     stored: Callable[[], None], rounds: int = 1, poll_s: float = 60.0,
+    collected: Callable[[Submitted], None] | None = None,
 ) -> Turns[T]:  # fmt: skip
     """Every turn to its end, one after the other. With a Batch client a turn that needs a reply is held; what is held
     goes out as one Batch, at most ``rounds`` of them (2 for summaries, which may generate twice), and those turns run
     again. A turn that asks for one more reply after that is in ``failed`` as ``held_for_batch``. ``sent`` is called
     with each Batch before it is waited for. ``stored`` is called whenever calls were paid, after a streamed turn or a
     whole Batch and before that Batch is deleted at the vendor, and also when something stopped the run: the caller
-    then writes the ledger rows and keeps ``claude.replies``, outside git."""
+    then writes the ledger rows and keeps ``claude.replies``, outside git. ``collected`` is called with each Batch once
+    it is stored and deleted at the vendor: a Batch ``sent`` and never ``collected`` was lost with its session."""
     found, waiting = Turns[T](), dict(turns)
     try:
         for round_ in range(rounds + 1):
@@ -264,6 +266,8 @@ async def run_turns[T](
             await claude.collect(batch, poll_s=poll_s)
             stored()
             await claude.discard(batch.batch_id)
+            if collected is not None:
+                collected(batch)
             waiting = again
     finally:
         claude.held.clear()

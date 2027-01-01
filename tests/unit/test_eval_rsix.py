@@ -4,12 +4,14 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import re
 from collections import Counter
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
+from uuid import UUID
 
 import pytest
 from es_eval import answerpass, answerrun, cli, flags, floors, golden, passone, passtwo, rsix, spend
@@ -19,6 +21,7 @@ from es_eval.labels import Answer, Label, Reference, prompt_of
 from es.clock import SYSTEM_CLOCK
 from es.config.llm import AskFloors
 from es.config.search import load_search_settings
+from es.llm.evaluation import SentCall, Submitted
 from es.llm.system_prompt import PROMPT_VERSION
 from tests.support.eval_record import write_passing_record
 
@@ -116,16 +119,27 @@ def test_the_estimate_prints_each_line_the_ledger_the_reserve_and_the_room(
         assert re.search(rf"^\s+{line}\s", out, re.MULTILINE), line
     assert "ledger $8.00 (R6's rows $0.00); held reserve $3.25; room under $22.52 with the reserve held $11.27" in out
     assert "outside Q-27 and the ledger" in out
-    worst = spend.estimate([s.worst for s in rsix.plan(small)], prices)
-    assert (found == 1) is (worst > rsix.GO_USD)
-    assert "go cap: R6's worst case" in out
+    assert found == 0  # $8.00 + R6 at most $6.00 + $3.25 held is within $22.52
+    assert "go cap: R6's worst case" in out and "stop rule: R6 at $" in out
 
 
-def test_the_estimate_asks_the_operator_when_the_worst_case_passes_the_go_cap(
+def test_the_plans_worst_case_past_the_go_cap_is_held_to_it_session_by_session(
     tmp_path: Path, prices: Any, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert rsix.print_estimate(rsix.plan(), prices, _book(tmp_path, prices)) == 1
-    assert "above $4.00 (ADR-094): ask the operator before any paid call" in capsys.readouterr().out
+    # GATE DECISIONS 2027-01-01T23:28:17Z: the plan's worst case is not binding; R6 in all is held to $6.00.
+    assert spend.estimate([s.worst for s in rsix.plan()], prices) > rsix.GO_USD
+    assert rsix.print_estimate(rsix.plan(), prices, _book(tmp_path, prices, ("m3.9-p2-r2", "8.19"))) == 0
+    out = capsys.readouterr().out
+    assert "is above the $6.00 go cap (ADR-094)" in out and "R6 costs at most $6.00 in all" in out
+    assert "stop rule: R6 at $6.00 leaves the $3.25 reserve held, $17.44 of $22.52 at most" in out
+
+
+def test_the_estimate_asks_the_operator_when_r6_at_its_go_cap_would_reach_the_reserve(
+    tmp_path: Path, prices: Any, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # $14.00 spent: $22.52 - $3.25 - $14.00 = $5.27 of room, under R6's $6.00.
+    assert rsix.print_estimate(rsix.plan(), prices, _book(tmp_path, prices, ("m3.9-p2-r2", "14.00"))) == 1
+    assert "would reach the held reserve (room $5.27): ask the operator before any paid call" in capsys.readouterr().out
 
 
 def test_the_estimate_is_its_own_step_with_no_key_and_no_call(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -139,15 +153,37 @@ def test_the_estimate_is_its_own_step_with_no_key_and_no_call(monkeypatch: pytes
     assert cli.main(["answers", "r6-estimate"]) == 0 and len(seen) == 1
 
 
-def test_the_go_cap_counts_r6s_rows_only_and_refuses_past_4_dollars(tmp_path: Path, prices: Any) -> None:
+def test_the_go_cap_counts_r6s_rows_only_and_refuses_past_6_dollars(tmp_path: Path, prices: Any) -> None:
     book = _book(tmp_path, prices, ("m3.9-p2-r2", "9.00"), ("r6", "1.50"), ("r6-judge-faithfulness-1", "1.00"),
                  ("r6x", "5.00"))  # fmt: skip
     assert rsix.spent(book) == Decimal("2.50")  # "r6x" is not R6's
     call = spend.PlannedCall("9", "anthropic", "claude-opus-5-5", 1_000, 1_000, 100, batch=True)
     assert rsix.within([call], prices, book) <= rsix.GO_USD
-    big = spend.PlannedCall("9", "anthropic", "claude-opus-5-5", 9_000, 3_000, 100, batch=True)
-    with pytest.raises(spend.SpendRefusedError, match=r"past the go cap of \$4\.00: ask the operator"):
+    big = spend.PlannedCall("9", "anthropic", "claude-opus-5-5", 9_000, 3_000, 1_000, batch=True)
+    assert spend.estimate([big], prices) + rsix.spent(book) > rsix.GO_USD
+    with pytest.raises(spend.SpendRefusedError, match=r"past the go cap of \$6\.00: ask the operator"):
         rsix.within([big], prices, book)
+
+
+def test_the_go_cap_is_for_all_of_r6_what_it_spent_plus_the_next_sessions_worst_case(
+    tmp_path: Path, prices: Any
+) -> None:
+    """GATE DECISIONS 2027-01-01T23:28:17Z: $6.00 for the whole run, not per session. R6's rows plus the next
+    session's worst case may reach $6.00 exactly and never pass it; a session that fits alone is still refused."""
+    assert Decimal("6.00") == rsix.GO_USD
+    call = spend.PlannedCall("5", "openai", "gpt-6.1-terra", 1_000, 1_000, 10, batch=True)
+    worst = spend.estimate([call], prices)
+    assert Decimal(0) < worst < rsix.GO_USD
+    (tmp_path / "at").mkdir()
+    at = _book(tmp_path / "at", prices, ("r6", str(rsix.GO_USD - worst - Decimal("1.00"))), ("r6-judge-1", "1.00"))
+    assert rsix.within([call], prices, at) == rsix.GO_USD  # at the cap: admitted
+    (tmp_path / "over").mkdir()
+    over = _book(tmp_path / "over", prices, ("r6", str(rsix.GO_USD - worst + Decimal("0.000001"))))
+    with pytest.raises(spend.SpendRefusedError, match=r"past the go cap of \$6\.00: ask the operator"):
+        rsix.within([call], prices, over)  # the session alone is far under $6.00; R6 in all would pass it
+    (tmp_path / "others").mkdir()
+    others = _book(tmp_path / "others", prices, ("m3.9-p2-r2", "8.19"), ("r6x", "5.00"))
+    assert rsix.within([call], prices, others) == worst  # other runs' rows are not R6's
 
 
 def test_no_step_draws_the_reserve(tmp_path: Path, prices: Any, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -195,10 +231,30 @@ def test_the_judge_and_flag_steps_run_under_r6s_names_and_go(
 
 def test_a_session_past_the_go_cap_never_opens(tmp_path: Path, prices: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(passtwo, "open_session", lambda **kw: pytest.fail("opened past the go cap"))
-    work = _work(tmp_path, prices, _book(tmp_path, prices, ("r6", "3.99")))
+    work = _work(tmp_path, prices, _book(tmp_path, prices, ("r6", "5.99")))
     with pytest.raises(spend.SpendRefusedError, match="go cap"):
         work.session(rsix.JUDGE_STEPS["ask"], "faithfulness", 100, prompt_of("faithfulness"), schema_name="labels",
                      schema={})  # fmt: skip
+
+
+def test_a_claude_batch_a_lost_session_left_is_collected_first_and_never_sent_again(tmp_path: Path) -> None:
+    sent = Submitted("msgbatch_1", {UUID(int=1): SentCall("k1", "ask", "claude-opus-5-5", 2, 100)})
+    answerrun.write_sent(passone.sent_path(tmp_path, "msgbatch_1"), sent)
+    answerrun.write_sent(tmp_path / "collected-batch-msgbatch_0.json", sent)  # collected before: not read again
+    left = rsix.uncollected(tmp_path)
+    assert left == [(passone.sent_path(tmp_path, "msgbatch_1"), sent)]
+    done: list[tuple[str, ...]] = []
+
+    class Vendor:  # no ``submit``: collecting sends nothing
+        async def collect(self, batch: Submitted, *, wait: Any) -> None:
+            done.append(("collect", batch.batch_id))
+
+        async def discard(self, batch_id: str) -> None:
+            done.append(("discard", batch_id))
+
+    asyncio.run(rsix.collect_left(cast(Any, Vendor()), left, stored=lambda: done.append(("stored",))))
+    assert done == [("collect", "msgbatch_1"), ("stored",), ("discard", "msgbatch_1")]
+    assert rsix.uncollected(tmp_path) == [] and (tmp_path / "collected-batch-msgbatch_1.json").exists()
 
 
 def test_ga_x_runs_under_r6s_plan_and_reads_its_copys_watermark() -> None:
@@ -301,7 +357,7 @@ def test_the_report_prints_every_counted_sentence_with_an_empty_reading_for_the_
     report = {"at": "2027-01-02T00:00:00Z", "banner": "model-labelled, not human-validated",
               "known_limitation": "L", "verdict": {"1-3": "fails"}, "rows": {"1-3": []},
               "sentences_columns": list(flags.COLUMNS), "sentences": rows,
-              "costs": {"usd": "1.00", "lines": {"9": "1.00"}, "go_cap": "4.00", "held_reserve": "3.25"},
+              "costs": {"usd": "1.00", "lines": {"9": "1.00"}, "go_cap": "6.00", "held_reserve": "3.25"},
               "config": {"prompt_version": 2}}  # fmt: skip
     text = rsix.render(report)
     assert "| run_id | item_id | unit | label | operator_reading |" in text

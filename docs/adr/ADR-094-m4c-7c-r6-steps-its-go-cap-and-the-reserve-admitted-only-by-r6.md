@@ -89,3 +89,33 @@ Three things had to be decided.
   ADR.
 - A prompt version 3 ships (D-M3.9-3): R6's pin is then another run, under a new run id.
 - The spread rule is amended to be read again at R6: `gate_r6` stops taking M3.9's m.
+
+## Amendment 2027-01-01T23:32:43Z: the operator's go cap
+
+The operator answered the Gate status's first stop-and-ask line (GATE DECISIONS 2027-01-01T23:28:17Z, kind decision):
+"Yes, up to $6 (Recommended)", to the option "Each step starts only if its own worst case still fits under $6, so the
+total can't go over. [...] It stays inside your $22.52 evaluation limit ($8.19 spent so far), and the $3.25 reserve
+isn't touched. I'd ask again before going past $6."
+
+- **Decision 3 now reads $6.00, the operator's figure,** in place of the planner's $4.00 (`rsix.GO_USD`). It is a cap
+  on the whole of R6, not on each session: R6's rows plus the next session's worst case stay at or under $6.00, and a
+  session that would not fit is refused and the operator asked (`rsix.within`, unchanged in shape).
+- **The plan's worst case ($12.09) is not binding.** `r6-estimate` prints it, then reads R6 at most at the go cap:
+  it exits 1 only if R6 at that most would reach the held reserve. At $8.19 spent: $8.19 + $6.00 + $3.25 = $17.44 of
+  $22.52.
+- The $22.52 stop and the held $3.25 reserve stand (`hold_reserve=True` at every session).
+- This is the revisit trigger's "a different figure", recorded here rather than in a new ADR because ADR-094 had not
+  landed: the same ticket, before its first paid call.
+- **A Batch outlives its session.** R6's Batches wait for minutes to hours, and a session may be lost while one waits
+  (killed, the machine short of memory, the harness's session ended). Such a Batch still bills. So:
+  - Claude: each Batch is recorded as `batch-<id>.json` in `--work` when sent (as before) and renamed
+    `collected-batch-<id>.json` once stored and deleted at the vendor (`answerrun.run_turns`'s `collected`). `r6-run`
+    first collects every Batch still under its first name (`rsix.collect_left`): ledger rows, then replies, then the
+    deletion. Its turns then replay those replies at no cost, and the go cap reads their cost before anything is sent.
+  - The judge and the labelers: a session given a journal (`openai-batch-<file>-<role>.json` in `--work`) writes the
+    Batch and file ids and the custom ids with their item ids there before it waits, and drops it once every call is
+    ledgered. The next `r6-judge` or `r6-flags` collects a journal's Batch under a new session of the step that covers
+    its items, held to the go cap like any other (`JudgeSession.resume_batch`, `labels.resume_all`,
+    `passtwo.resume`); a session refuses to send while a journal is left.
+  - A stop between a Batch's ledger rows and its record's removal counts its calls twice on the next collection,
+    never not at all: the go cap errs toward stopping early.

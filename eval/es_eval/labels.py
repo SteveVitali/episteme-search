@@ -90,6 +90,7 @@ __all__ = [
     "read_settlements",
     "record_competence",
     "require_separate",
+    "resume_all",
     "settle",
     "settle_command",
     "settled_as",
@@ -208,14 +209,27 @@ def label_all(
     random.Random(f"{seed}:{role}").shuffle(order)  # noqa: S311 -- an order, not a secret
     payloads = [payload(role, session.prompt, a, views, seed=seed, hidden=banned) for a in order]
     before = len(session.calls) + len(session.failed)
+    calls = session.judge_batch(payloads, tags=[a.item_id for a in order])
+    return _kept([(order[int(c.custom_id.rpartition("-")[2]) - before - 1], c.output) for c in calls])
+
+
+def resume_all(
+    session: JudgeSession, record: Mapping[str, Any], answers: Mapping[str, Answer]
+) -> tuple[dict[Unit, Label], dict[str, int]]:
+    """The labels of a Batch a lost session sent (``record``, its journal), collected by ``session`` and not sent
+    again; ``answers`` by item id. An item whose reply failed or does not fit its answer has no label."""
+    about = dict(zip(record["ids"], record["tags"], strict=True))
+    return _kept([(answers[about[c.custom_id]], c.output) for c in session.resume_batch(record)])
+
+
+def _kept(replies: Iterable[tuple[Answer, Any]]) -> tuple[dict[Unit, Label], dict[str, int]]:
     labels: dict[Unit, Label] = {}
     complete: dict[str, int] = {}
-    for call in session.judge_batch(payloads):
-        answer = order[int(call.custom_id.rpartition("-")[2]) - before - 1]
-        read = _read(call.output, answer)
+    for answer, output in replies:
+        read = _read(output, answer)
         if read is not None:
             labels |= {(answer.item_id, n): label for n, label in enumerate(read, start=1)}
-            complete[answer.item_id] = call.output["completeness"]
+            complete[answer.item_id] = output["completeness"]
     return labels, complete
 
 

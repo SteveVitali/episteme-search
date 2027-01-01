@@ -15,9 +15,10 @@ is read once, at R6). Pass 1's and pass 2's lists (``passone._items``, ``passtwo
 
 **Spend.** One run id (:data:`RUN_ID`); every session's id starts with it. :func:`within` is R6's go cap in place of
 pass 1's and pass 2's: what R6's own ledger rows cost plus the session's worst case may not pass :data:`GO_USD`, the
-planner's reading of the operator's "about $3" (ADR-094), and ``spend.authorize`` holds the $3.25 reserve throughout:
-no step draws it. ``r6-estimate`` prints the plan's worst case first; above the go cap, or where the stop rule would
-reach the reserve, the operator is asked before any paid call.
+operator's go cap for the whole of R6 (GATE DECISIONS 2027-01-01T23:28:17Z; ADR-094), and ``spend.authorize`` holds
+the $3.25 reserve throughout: no step draws it. ``r6-estimate`` prints the plan's worst case first, then the most R6
+can cost under the go cap; where that would reach the reserve, the operator is asked before any paid call. A session
+that would not fit under the go cap is refused and the operator asked.
 
 Sentences, passages and article text stay outside git, in ``--work``; the report holds ids, labels and figures.
 """
@@ -28,19 +29,21 @@ import argparse
 import asyncio
 import json
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final
 from uuid import UUID
 
 from es.clock import Clock
-from es.config.llm import AskFloors, load_llm
+from es.config.llm import AskFloors, Route, load_llm
 from es.config.search import load_search_settings
+from es.llm.evaluation import EvaluationClaude, Submitted
 from es.llm.system_prompt import PROMPT_VERSION
 from es_eval import (
     answerpass,
     answerreport,
+    answerrun,
     commands,
     flags,
     floors,
@@ -59,14 +62,16 @@ from es_eval.judges import ROLES
 from es_eval.labels import LABELERS, Answer, Reference, Unit
 
 __all__ = [
-    "GO_USD", "RUN_ID", "RUN_STEPS", "Work", "abstention", "add_commands", "adversarial", "deterministic", "items",
-    "plan", "print_estimate", "require_pinned", "summary_gates", "verdict", "within",
+    "GO_USD", "RUN_ID", "RUN_STEPS", "Work", "abstention", "add_commands", "adversarial", "collect_left",
+    "deterministic", "items", "plan", "print_estimate", "require_pinned", "summary_gates", "uncollected", "verdict",
+    "within",
 ]  # fmt: skip
 
 RUN_ID: Final = "r6"  # R6's one run id; its sessions' ids start "r6-"
 PINNED_PROMPT: Final = PROMPT_VERSION  # the version the product ships (ADR-059): R6 judges what ships
-GO_USD: Final = Decimal("4.00")  # the planner's reading of "R6 costs about $3" (GATE DECISIONS 2026-12-31T08:19:09Z)
+GO_USD: Final = Decimal("6.00")  # the operator's go cap for all of R6 (GATE DECISIONS 2027-01-01T23:28:17Z)
 LINES: Final = {"ask": "9", "summary": "9"}  # §10.14 line 9: Claude R6 by Batch
+ROUTES: Final[tuple[Route, ...]] = ("ask", "summary")
 FILES: Final = {**passone.SETS, "GS-U": "gs-u", "GS-T": "gs-t"}
 SPLITS: Final = ("dev", "test", "reserve")
 ASKED: Final = ("GA", "GA-N", "GA-U", "GS-U")  # Asks on S1 itself; GA-X needs its documents (``--ga-x``)
@@ -147,20 +152,31 @@ def within(
 def print_estimate(steps: Sequence[Step], prices: Mapping[tuple[str, str], spend.Price],
                    ledger: spend.SpendLedger) -> int:  # fmt: skip
     """The plan line by line (9, 5, 13 and 2), the ledger, the held reserve, the room under the stop and the go cap's
-    answer to the worst case; Voyage's share beside it. 1 when the operator must be asked before any paid call."""
-    found = answerpass.print_estimate(steps, prices, ledger, name="R6", later_lines=())
-    most = spend.estimate([s.worst for s in steps], prices)
+    answer to the worst case; Voyage's share beside it. The plan's own worst case may pass the go cap: each session is
+    held to it (:func:`within`), so R6 costs at most the go cap in all (GATE DECISIONS 2027-01-01T23:28:17Z). 1 when
+    R6 at that most would reach the held reserve: the operator is asked before any paid call."""
+    answerpass.print_estimate(steps, prices, ledger, name="R6 (the plan, uncapped)", later_lines=())
+    so_far = spent(ledger)
+    most = so_far + spend.estimate([s.worst for s in steps], prices)
     room = spend.CAP_USD - spend.HELD_RESERVE_USD - ledger.spent()
-    print(f"ledger ${ledger.spent():.2f} (R6's rows ${spent(ledger):.2f}); held reserve ${spend.HELD_RESERVE_USD}; "
+    print(f"ledger ${ledger.spent():.2f} (R6's rows ${so_far:.2f}); held reserve ${spend.HELD_RESERVE_USD}; "
           f"room under ${spend.CAP_USD} with the reserve held ${room:.2f}")  # fmt: skip
     print("outside Q-27 and the ledger (§10.14, Voyage): the reserve's query embeddings and reranks, GS-T's 53 "
           "reserve proxies and the 53 reserve gate queries; cents")  # fmt: skip
+    capped = min(most, GO_USD)
     if most > GO_USD:
-        print(f"go cap: R6's worst case ${most:.2f} is above ${GO_USD} (ADR-094): ask the operator before any paid "
-              "call")  # fmt: skip
+        print(f"go cap: R6's worst case ${most:.2f} is above the ${GO_USD} go cap (ADR-094); each session opens only "
+              f"if R6's rows plus its own worst case stay within ${GO_USD}, so R6 costs at most ${GO_USD} in all, "
+              "and a session that would not fit stops and asks the operator")  # fmt: skip
+    else:
+        print(f"go cap: R6's worst case ${most:.2f} is within ${GO_USD}")
+    if capped - so_far > room:
+        print(f"stop rule: R6 at ${capped:.2f} would reach the held reserve (room ${room:.2f}): ask the operator "
+              "before any paid call")  # fmt: skip
         return 1
-    print(f"go cap: R6's worst case ${most:.2f} is within ${GO_USD}")
-    return found
+    print(f"stop rule: R6 at ${capped:.2f} leaves the ${spend.HELD_RESERVE_USD} reserve held, "
+          f"${ledger.spent() - so_far + capped + spend.HELD_RESERVE_USD:.2f} of ${spend.CAP_USD} at most")  # fmt: skip
+    return 0
 
 
 class Work(passtwo.Work):
@@ -213,11 +229,53 @@ def _todo(work: Work, set_names: Sequence[str], limit: int | None) -> list[dict[
     return [i for i in items(set_names) if i["item_id"] not in done][:limit]
 
 
+def uncollected(directory: Path) -> list[tuple[Path, Submitted]]:
+    """The Claude Batches a lost session sent and never collected: each ``batch-<id>.json`` still under that name."""
+    return [(path, answerrun.read_sent(path)) for path in sorted(directory.glob("batch-*.json"))]
+
+
+async def collect_left(
+    claude: EvaluationClaude, left: Sequence[tuple[Path, Submitted]], *, stored: Callable[[], None],
+    wait: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> None:  # fmt: skip
+    """Each Batch of ``left`` waited for and settled, ``stored`` (its ledger rows and replies), deleted at the vendor
+    and marked collected. Nothing is sent: the replies then serve the turns they belong to at no cost."""
+    for path, sent in left:
+        await claude.collect(sent, wait=wait)
+        stored()
+        await claude.discard(sent.batch_id)
+        passone.mark_collected(path)
+
+
+def _collect(work: Work) -> None:  # pragma: no cover -- Claude: R6's run
+    """Before R6 sends anything, the Batches a lost session left are collected, so that their cost is in the ledger
+    when the go cap is read and their turns are not sent and paid for again."""
+    left = uncollected(work.dir)
+    if not left:
+        return
+    routes = Counter(call.route for _, sent in left for call in sent.calls.values())
+    plan = [claude_plan(LINES[route], route, routes[route] if route == "ask" else -(-routes[route] // 2), batch=True)
+            for route in ROUTES if routes[route]]  # fmt: skip
+    path = work.dir / "replies.json"
+    replies = answerrun.read_replies(path)
+    claude = answerrun.connect(work.args.dsn_api, work.environment, plan, batch=True, replies=replies,
+                               ledger=work.ledger)  # fmt: skip
+
+    def stored() -> None:  # the ledger first: a stop between the two counts a call twice, never not at all
+        rows = answerrun.ledger_rows(claude, work.ledger, work.clock, work.prices, run_id=RUN_ID, lines=LINES)
+        answerrun.write_replies(path, claude.replies)
+        print(f"collected: {len(rows)} call(s), ${sum((Decimal(r.usd) for r in rows), Decimal(0)):.4f}", flush=True)
+
+    asyncio.run(collect_left(claude, left, stored=stored))
+
+
 def _run(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- Claude: R6's run
     """Every Ask and summary of R6 by Batch, in process at S1's watermark; ``--ga-x`` runs GA-X's in S1's copy
-    (``--dsn`` and ``--dsn-api`` name ``es_eval_s1x``). Checks 1, 2, 4 and 6 on every unit: a failure fails the step."""
+    (``--dsn`` and ``--dsn-api`` name ``es_eval_s1x``). Checks 1, 2, 4 and 6 on every unit: a failure fails the step.
+    A Batch a lost session left is collected first (:func:`collect_left`)."""
     work: Work = GaXWork(args, clock) if args.ga_x else Work(args, clock)
     require_pinned(work.read("run"))
+    _collect(work)
     if args.ga_x:
         if passtwo.GA_X_DATABASE not in args.dsn or passtwo.GA_X_DATABASE not in args.dsn_api:
             raise SystemExit(f"GA-X runs in {passtwo.GA_X_DATABASE}, never in S1's own database")

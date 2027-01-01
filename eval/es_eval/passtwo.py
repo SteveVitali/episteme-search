@@ -73,17 +73,17 @@ class Work(passone.Work):
 
     def session(
         self, what: str, role: str, count: int, prompt: Prompt, *, schema_name: str, schema: Mapping[str, Any],
-        watermark: int | None = None, calibrating: bool = False,
+        watermark: int | None = None, calibrating: bool = False, journal: Path | None = None,
     ) -> JudgeSession:  # fmt: skip
         """A session of ``count`` calls at its step's caps. Only the judge's calibration runs uncalibrated; the
-        labelers passed their competence check in pass 1."""
+        labelers passed their competence check in pass 1. ``journal`` records a Batch under way (:func:`resume`)."""
         plan = replace(self.step(what, role).worst, count=count)
         self.within([plan])
         return open_session(
             run_id=f"{self.prefix}-{what.split(maxsplit=1)[0].strip(':')}-{role}-{self.clock.now():%H%M%S}", role=role,
             prompt=prompt, schema_name=schema_name, schema=schema, plan=plan,
             connect=lambda: openai_transport(self.environment), watermark=watermark, calibrating=calibrating,
-            prices=self.prices, ledger=self.ledger, clock=self.clock,
+            prices=self.prices, ledger=self.ledger, clock=self.clock, journal=journal,
         )  # fmt: skip
 
 
@@ -350,6 +350,41 @@ def _judged(work: passone.Work, name: str = JUDGE_FILE) -> tuple[dict[Unit, Labe
     return passone._labelled(work, labels.JUDGE, name)
 
 
+def journal_of(work: passone.Work, name: str, role: str) -> Path:
+    """Where a session of ``role`` writing ``<name>-<role>.json`` records its Batch under way (ids only, no text)."""
+    return work.dir / f"openai-batch-{name}-{role}.json"
+
+
+def step_of(record: Mapping[str, Any], steps: Sequence[tuple[str, Sequence[Answer]]]) -> tuple[str, list[Answer]]:
+    """The step whose answers a journal's Batch was about (its caps and line price the collecting session)."""
+    tags = set(record["tags"])
+    for what, chosen in steps:
+        if tags <= {a.item_id for a in chosen}:
+            return what, list(chosen)
+    raise SystemExit(f"batch {record['batch_id']}: its items are not one step's answers here; ask the operator")
+
+
+def resume(
+    work: Work, steps: Sequence[tuple[str, Sequence[Answer]]], role: str, *, name: str
+) -> tuple[str, JudgeSession] | None:  # pragma: no cover -- Terra, Sol, Astra: a lost session's Batch  # fmt: skip
+    """A Batch that a lost session of ``role`` sent and never collected (its journal): collected under a new session
+    of its step, held to the go like any other, and its labels added to ``<name>-<role>.json``. Nothing is sent
+    again."""
+    path = journal_of(work, name, role)
+    if not path.exists():
+        return None
+    record = json.loads(path.read_text(encoding="utf-8"))
+    what, answers = step_of(record, steps)
+    session = work.session(what, role, len(record["ids"]), labels.prompt_of(role), schema_name="labels",
+                           schema=labels.ANSWER_SCHEMA, journal=path)  # fmt: skip
+    got, whole = labels.resume_all(session, record, {a.item_id: a for a in answers})
+    found, complete = passone._labelled(work, role, name)
+    labels.write_labels(work.dir / f"{name}-{role}.json", found | got, complete | whole)
+    passone._used(session)
+    print(f"{session.run_id}: collected batch {record['batch_id']} of a lost session; {len(whole)} answer(s) kept")
+    return what, session
+
+
 def _judge(
     work: Work, what: str, answers: Sequence[Answer], views: Mapping[UUID, Any], *, name: str, calibrating: bool,
     hidden: Sequence[str], watermark: int | None = None,
@@ -362,10 +397,15 @@ def _judge(
         return
     session = work.session(what, labels.JUDGE, len(todo), labels.prompt_of(labels.JUDGE), schema_name="labels",
                            schema=labels.ANSWER_SCHEMA, watermark=watermark or work.watermark,
-                           calibrating=calibrating)  # fmt: skip
+                           calibrating=calibrating,
+                           journal=None if calibrating else journal_of(work, name, labels.JUDGE))  # fmt: skip
     got, whole = labels.label_all(session, todo, views, seed=work.args.seed, hidden=hidden)
     labels.write_labels(work.dir / f"{name}-{labels.JUDGE}.json", found | got, complete | whole)
     passone._used(session)
+    _note_judge(work, what, session)
+
+
+def _note_judge(work: Work, what: str, session: JudgeSession) -> None:  # pragma: no cover -- Terra's sessions
     sessions = work.read("judge-sessions")
     sessions[session.run_id] = session.report() | {
         "what": what, "effort": session.effort, "returned": sorted({c.model_returned for c in session.calls}),
@@ -506,6 +546,8 @@ def judge_answers(
     """Terra on each step's answers, a session a step and a watermark (S1's, or its copy's for GA-X); 1 until the judge
     has read every answer of the steps."""
     answers = [a for _, chosen in steps for a in chosen]
+    if (resumed := resume(work, steps, labels.JUDGE, name=JUDGE_FILE)) is not None:
+        _note_judge(work, *resumed)
     views, ga_x = _views(work, answers)
     for what, chosen in steps:
         for mine, watermark in (
@@ -541,8 +583,10 @@ def label_flags(work: Work, items: Sequence[Mapping[str, Any]]) -> int:  # pragm
     args = work.args
     run = work.read("run")
     judge, judged = _judged(work)
-    found, complete = passone._labelled(work, args.role)
     answers = answers_of(work.read("turns"), items)
+    if (resumed := resume(work, [(answerpass.FLAGS_STEP, answers)], args.role, name="labels")) is not None:
+        passone._note(work, args.role, resumed[1])
+    found, complete = passone._labelled(work, args.role)
     unjudged = [a.item_id for a in answers if a.item_id not in judged and a.item_id not in complete]
     if unjudged:
         raise SystemExit(
@@ -561,7 +605,8 @@ def label_flags(work: Work, items: Sequence[Mapping[str, Any]]) -> int:  # pragm
         if not mine:
             continue
         session = work.session(answerpass.FLAGS_STEP, args.role, len(mine), labels.prompt_of(args.role),
-                               schema_name="labels", schema=labels.ANSWER_SCHEMA, watermark=watermark)  # fmt: skip
+                               schema_name="labels", schema=labels.ANSWER_SCHEMA, watermark=watermark,
+                               journal=journal_of(work, "labels", args.role))  # fmt: skip
         got, whole = labels.label_all(session, mine, views, seed=args.seed, hidden=(run["run_id"], load_llm().model))
         found, complete = found | got, complete | whole
         labels.write_labels(work.dir / f"labels-{args.role}.json", found, complete)

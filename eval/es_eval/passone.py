@@ -71,8 +71,8 @@ from es_eval.keys import read_environment_file
 from es_eval.labels import LABELERS, Answer, Label, Sentence, Unit
 
 __all__ = [
-    "RUN_STEPS", "Work", "add_commands", "checked_against", "pin_run", "run_items", "sentences_of", "spread",
-    "supported",
+    "RUN_STEPS", "Work", "add_commands", "checked_against", "mark_collected", "pin_run", "run_items", "sent_path",
+    "sentences_of", "spread", "supported",
 ]  # fmt: skip
 
 REPO: Final = Path(__file__).resolve().parents[2]
@@ -691,6 +691,16 @@ def run_items(
     return 1 if failures else 0
 
 
+def sent_path(directory: Path, batch_id: str) -> Path:
+    """A Claude Batch under way (ids and amounts, no text): a lost session leaves it for the next to collect."""
+    return directory / f"batch-{batch_id}.json"
+
+
+def mark_collected(path: Path) -> None:
+    """A Batch stored and deleted at the vendor: its record stays, under a name no collector reads."""
+    path.replace(path.with_name(f"collected-{path.name}"))
+
+
 async def _run(
     claude: EvaluationClaude, one: _Turns, asks: Sequence[Mapping[str, Any]],
     documents: Sequence[tuple[Mapping[str, Any], UUID]], *, stored: Callable[[], None],
@@ -698,12 +708,15 @@ async def _run(
     work = one.work
 
     def sent(batch: Submitted) -> None:
-        answerrun.write_sent(work.dir / f"batch-{batch.batch_id}.json", batch)
+        answerrun.write_sent(sent_path(work.dir, batch.batch_id), batch)
         print(f"sent {batch.batch_id}: {len(batch.calls)} call(s)", flush=True)
+
+    def collected(batch: Submitted) -> None:
+        mark_collected(sent_path(work.dir, batch.batch_id))
 
     turns: dict[str, Callable[[], Awaitable[dict[str, Any]]]] = {i["item_id"]: partial(one.ask, i) for i in asks}
     turns |= {i["item_id"]: partial(one.summary, i, document_id) for i, document_id in documents}
-    found = await answerrun.run_turns(claude, turns, sent=sent, stored=stored, rounds=2)
+    found = await answerrun.run_turns(claude, turns, sent=sent, stored=stored, rounds=2, collected=collected)
     work.write("turns", work.read("turns") | found.done)
     if found.failed:
         print(f"failed: {found.failed}")

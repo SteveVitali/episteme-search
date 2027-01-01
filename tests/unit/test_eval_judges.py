@@ -259,6 +259,36 @@ def test_a_batch_lost_while_waiting_is_cancelled_and_named(env: Env) -> None:
     assert fake.cancelled == ["batch-1"] and fake.deleted == ["file-in-1"]
 
 
+def test_a_batch_is_journalled_while_it_waits_and_the_journal_dropped_once_ledgered(env: Env, tmp_path: Path) -> None:
+    fake = FakeOpenAI(returned=LUNA, answer=_grades)
+    journal, seen, status = tmp_path / "journal.json", list[Any](), fake.batch_status
+
+    def watching(batch_id: str) -> Any:
+        seen.append(json.loads(journal.read_text(encoding="utf-8")))
+        return status(batch_id)
+
+    fake.batch_status = watching  # type: ignore[method-assign]
+    session = env.session("relevance", REL, fake, plan=env.plan("relevance", batch=True), journal=journal)
+    session.judge_batch([_rel()] * 2, tags=["q-1", "q-2"])
+    assert seen == [{"batch_id": "batch-1", "input_file_id": "file-in-1", "ids": ["run-1-1", "run-1-2"],
+                     "tags": ["q-1", "q-2"]}]  # fmt: skip
+    assert not journal.exists() and len(env.ledger.rows()) == 2
+
+
+def test_a_batch_lost_while_waiting_keeps_its_journal_and_the_next_session_ledgers_it(env: Env, tmp_path: Path) -> None:
+    fake = FakeOpenAI(returned=LUNA, answer=_grades, lose_status=True)
+    journal = tmp_path / "journal.json"
+    session = env.session("relevance", REL, fake, plan=env.plan("relevance", batch=True), journal=journal)
+    with pytest.raises(BatchFailedError, match="lost while waiting"):
+        session.judge_batch([_rel()])
+    assert journal.exists() and env.ledger.rows() == []  # a cancelled Batch bills what it finished
+    fake.lose_status = False
+    again = env.session("relevance", REL, fake, plan=env.plan("relevance", batch=True), journal=journal)
+    calls = again.resume_batch(json.loads(journal.read_text(encoding="utf-8")))
+    assert [c.custom_id for c in calls] == ["run-1-1"] and len(fake.requests) == 1  # collected, not sent again
+    assert len(env.ledger.rows()) == 1 and not journal.exists() and fake.files == {}
+
+
 @pytest.mark.parametrize(
     "first",
     ['{"grades": [{"id": "d1", "gra', ""],  # cut off at the output cap; a refusal (no output text)
