@@ -2,8 +2,8 @@
 
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.13 · 2027-01-01 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-114
-  and Q-117; every Q row is answered except Q-116, which was reserved and not asked
+- **Status:** canonical · v1.14 · 2027-01-01 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-114,
+  Q-117 and Q-118; every Q row is answered except Q-116, which was reserved and not asked
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
   manifest's `## Spec amendments applied`. Q-97 adds the decomposition's late-closing clauses to §11.1. Q-98 states a
@@ -95,8 +95,13 @@
   `ccnews_stalled`, A9 the data and backup checks and A10 the renewals. The charge from 2027-09-01 rises by $1.40 a
   month. Q-115 (answered, not applied) and Q-116 (reserved, not asked) get their Appendix B rows so the register
   stays whole. Requirements change: REQ-D1-27 is amended in place. No id is added or withdrawn.
+- **v1.13 → v1.14 delta (2027-01-01), one paragraph:** the operator's ruling Q-118, recorded under the manifest's
+  `## Spec amendments applied`: §5.2.4 step 3's relaxed query, "at least k of the n′ rarest lexemes", is written by
+  halves instead of as the OR of every k-lexeme combination. It matches the same documents with the same `ts_rank`
+  (the same distinct lexemes and top operator) in 48 operands at n′ = 8 instead of 280; the combinations form's GIN
+  scan caused every `unavailable` answer of M4c.7's VM benchmark (ADR-093). No requirement changes.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-117 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-118 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -248,7 +253,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-117, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-118, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |
@@ -4045,8 +4050,12 @@ Level 2 runs when level 1 returned fewer than 20 rows and `free` holds at least 
 1. Sort `free` by `lexeme_df.ndoc` ascending (a lexeme missing from the table counts 0), then by lexeme text. Keep the
    first n′ = min(n, 8).
 2. k = ⌈0.6·n′⌉, computed as `(3·n′ + 4) // 5`: 2 of 3, 3 of 4, 3 of 5, 4 of 6, 5 of 7, 5 of 8.
-3. The relaxed query is `(OR of every k-lexeme AND combination) & hard`, at most 56 clauses, built as tsquery text with
-   quoted lexemes (they are already stemmed) and cast with `::tsquery`.
+3. The relaxed query is `(at least k of the n′ lexemes) & hard`, built as tsquery text with quoted lexemes (they are
+   already stemmed) and cast with `::tsquery`. "At least k" means the OR of every k-lexeme AND combination (at most 56
+   clauses). It is written by halves: at least i of the first half AND at least k − i of the second, ORed over i, and
+   recursively inside each half (Q-118). That form matches exactly the same documents and, having the same distinct
+   lexemes and the same top operator, gets the same `ts_rank`, in 48 operands at n′ = 8 where the combinations take
+   280. A GIN scan's work grows with the operands (ADR-093).
 4. Run §5.2.3's statement with that query as `$tq` and the extra predicate `document_id <> ALL ($level1_ids)`, with its
    own rank cap.
 5. Append its rows after the level-1 rows and cut at 200.
@@ -9995,7 +10004,7 @@ Rule text and acceptance: §11.14.
 ## Appendix B — decision register
 
 The operator's rulings are binding; a later one beats an earlier one. Full wording, dates and channels are in
-`docs/research-ledger.md`, except for Q-97 to Q-117: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21, Q-107 on 2026-12-22, Q-108 on 2026-12-24, Q-109 on 2026-12-28, Q-110 on 2026-12-29, Q-111 to Q-114 on 2026-12-30, Q-115 on 2026-12-31, Q-117 on 2027-01-01; Q-116 was reserved and not asked), after
+`docs/research-ledger.md`, except for Q-97 to Q-118: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21, Q-107 on 2026-12-22, Q-108 on 2026-12-24, Q-109 on 2026-12-28, Q-110 on 2026-12-29, Q-111 to Q-114 on 2026-12-30, Q-115 on 2026-12-31, Q-117 and Q-118 on 2027-01-01; Q-116 was reserved and not asked), after
 ratification and the decomposition, by answers to multiple-choice questions, and the research ledger was frozen by then, so this register
 holds them, with the chosen option in quotes, and the manifest's `## Spec amendments applied` names their edits. The synthesis rulings resolve conflicts between notes, by the authority order: operator
 rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note
@@ -10124,6 +10133,7 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-115 | M4c.7a (2026-12-31): stop the false `client-ip-lost` alerts of a speed test by the runbook, or by a spec amendment of §9.6 item 3? | **"Just document it (Recommended)"** (chat, 2026-12-31T20:14:13Z), the option reading "The runbook says to expect these emails during a speed test. The alert stays exactly as strict." Not applied: no spec or product change; the runbook line is the answer |
 | Q-116 | M4c.7z (2026-12-31): reserved for a host row `worker-restarts` (the worker container's restart count up by 3 or more within an hour), drafted for the operator in M4c.7z's contract and ADR-095. Not asked | no ruling; nothing applied |
 | Q-117 | M4c.7y (2027-01-01): may the one alert policy, capped at 20 a day, be split into five so one noisy alert cannot silence the rest? "Separate policies for deploy failures, the stalled news feed, data and backups, renewals, and everything else. Costs $1.40 a month more, but only from September 2027. Changes the spec's list of alert policies." | **"Yes, split into five (Recommended)"** (chat, 2027-01-01T03:52:59Z). Applied to §9.11's policy table (A2 the rest; A7 deploy and capper; A8 the feed; A9 data and backups; A10 renewals; and the sentence under it), §9.2's capper row and §9.9's failure paragraph (A7), §9.13's RB-3 row (A1–A10), REQ-D1-27 (policies A1 to A10) and Appendix D's alerts row. Requirements change: REQ-D1-27 is amended in place; no id is added |
+| Q-118 | M4c.7b (2027-01-01): may §5.2.4 step 3's relaxed query be written in a shorter form? "All 51 "unavailable" answers in the Dec 31 speed test came from one slow fallback search, which finds articles matching at least 5 of a query's 8 rarest words. The same rule can be written in a shorter form. May I change the spec to allow it?" The option: "On a copy of the live data, all 184 affected queries gave the same results, order and scores. The slowest dropped from about 1.3 s to 0.2 s. With four at once, none timed out, against 10 of 79 before. It gets tested again before merging, and I'd ask you before deploying." | **"Yes, use the shorter form (Recommended)"** (chat, 2027-01-01T07:17:50Z). Applied to §5.2.4 step 3 only: "at least k of the n′ lexemes", written by halves (ADR-093). A second part, §5.1.1's sentence on `es_api`'s parallel worker (set to 0 under §3.1.1's tuning at M4c), was not asked and is not applied. No deploy is covered. Requirements change: none |
 
 ### B.2 Contract
 

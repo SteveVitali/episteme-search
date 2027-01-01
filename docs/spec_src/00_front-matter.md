@@ -1,7 +1,7 @@
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.13 · 2027-01-01 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-114
-  and Q-117; every Q row is answered except Q-116, which was reserved and not asked
+- **Status:** canonical · v1.14 · 2027-01-01 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-114,
+  Q-117 and Q-118; every Q row is answered except Q-116, which was reserved and not asked
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
   manifest's `## Spec amendments applied`. Q-97 adds the decomposition's late-closing clauses to §11.1. Q-98 states a
@@ -93,8 +93,13 @@
   `ccnews_stalled`, A9 the data and backup checks and A10 the renewals. The charge from 2027-09-01 rises by $1.40 a
   month. Q-115 (answered, not applied) and Q-116 (reserved, not asked) get their Appendix B rows so the register
   stays whole. Requirements change: REQ-D1-27 is amended in place. No id is added or withdrawn.
+- **v1.13 → v1.14 delta (2027-01-01), one paragraph:** the operator's ruling Q-118, recorded under the manifest's
+  `## Spec amendments applied`: §5.2.4 step 3's relaxed query, "at least k of the n′ rarest lexemes", is written by
+  halves instead of as the OR of every k-lexeme combination. It matches the same documents with the same `ts_rank`
+  (the same distinct lexemes and top operator) in 48 operands at n′ = 8 instead of 280; the combinations form's GIN
+  scan caused every `unavailable` answer of M4c.7's VM benchmark (ADR-093). No requirement changes.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-117 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-118 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -246,7 +251,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-117, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-118, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |

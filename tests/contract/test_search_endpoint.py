@@ -8,6 +8,7 @@ application's own OpenAPI document (``tests.support.api.client``). The corpus is
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -409,15 +410,21 @@ def test_req_b1_22_an_exhausted_budget_degrades_and_is_disclosed(world: World) -
     }
 
 
-def test_req_b1_22_no_mode_possible_is_503(world: World) -> None:
+def test_req_b1_22_no_mode_possible_is_503(world: World, caplog: pytest.LogCaptureFixture) -> None:
+    """The 503 logs its cause's class and step, never its text (M4c.7b: 51 statement timeouts had left no api line)."""
+
     async def broken(request: Any) -> SearchResult:
         from es.search.query_embedding import RetrievalUnavailableError
 
-        raise RetrievalUnavailableError("OperationalError")
+        raise RetrievalUnavailableError("OperationalError") from psycopg.errors.QueryCanceled("harbor ferry text")
 
     world.app.state.es.services.pipeline.search = broken
-    body = assert_problem(world.get(q="harbor ferry"), "service-unavailable")
+    with caplog.at_level(logging.ERROR, logger="es.api"):
+        body = assert_problem(world.get(q="harbor ferry"), "service-unavailable")
     assert body["retry_after"] == 1
+    lines = [r.getMessage() for r in caplog.records if r.name == "es.api"]
+    assert lines == ["database unavailable on EP-01 retrieval: QueryCanceled"]
+    assert "harbor" not in caplog.text
 
 
 def test_the_voyage_calls_of_a_first_page_are_metered(world: World) -> None:
@@ -461,6 +468,28 @@ def test_the_voyage_calls_are_metered_when_step_10_fails(world: World, monkeypat
     monkeypatch.setattr(search_route, "freeze", broken)
     assert_problem(world.get(q="harbor ferry"), "service-unavailable")
     assert _spent(world) == [("embed_query", "settled"), ("rerank", "settled")]
+
+
+@pytest.mark.parametrize("step", ["sources", "freeze", "later page"])
+def test_each_503_of_the_route_logs_its_step_and_class_never_its_text(
+    world: World, monkeypatch: Any, caplog: pytest.LogCaptureFixture, step: str
+) -> None:
+    """M4c.7b (ADR-093): the route's other three 503 paths log as the retrieval one does."""
+    page1 = world.get(q="harbor ferry", first=2).json() if step == "later page" else None
+
+    async def broken(*args: Any, **kwargs: Any) -> Any:
+        raise psycopg.errors.QueryCanceled("harbor ferry text")
+
+    target = {"sources": "resolve_sources", "freeze": "freeze", "later page": "lookup"}[step]
+    monkeypatch.setattr(search_route, target, broken)
+    params: dict[str, Any] = {"q": "harbor ferry"}
+    if page1 is not None:
+        params |= {"first": 2, "after": page1["page_info"]["end_cursor"]}
+    with caplog.at_level(logging.ERROR, logger="es.api"):
+        assert_problem(world.get(**params), "service-unavailable")
+    lines = [r.getMessage() for r in caplog.records if r.name == "es.api"]
+    assert lines == [f"database unavailable on EP-01 {step}: QueryCanceled"]
+    assert "harbor" not in caplog.text
 
 
 def test_the_query_embedding_is_metered_when_a_leg_fails_after_it(world: World, monkeypatch: Any) -> None:

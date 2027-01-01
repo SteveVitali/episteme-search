@@ -188,8 +188,12 @@ Level 2 runs when level 1 returned fewer than 20 rows and `free` holds at least 
 1. Sort `free` by `lexeme_df.ndoc` ascending (a lexeme missing from the table counts 0), then by lexeme text. Keep the
    first n′ = min(n, 8).
 2. k = ⌈0.6·n′⌉, computed as `(3·n′ + 4) // 5`: 2 of 3, 3 of 4, 3 of 5, 4 of 6, 5 of 7, 5 of 8.
-3. The relaxed query is `(OR of every k-lexeme AND combination) & hard`, at most 56 clauses, built as tsquery text with
-   quoted lexemes (they are already stemmed) and cast with `::tsquery`.
+3. The relaxed query is `(at least k of the n′ lexemes) & hard`, built as tsquery text with quoted lexemes (they are
+   already stemmed) and cast with `::tsquery`. "At least k" means the OR of every k-lexeme AND combination (at most 56
+   clauses). It is written by halves: at least i of the first half AND at least k − i of the second, ORed over i, and
+   recursively inside each half (Q-118). That form matches exactly the same documents and, having the same distinct
+   lexemes and the same top operator, gets the same `ts_rank`, in 48 operands at n′ = 8 where the combinations take
+   280. A GIN scan's work grows with the operands (ADR-093).
 4. Run §5.2.3's statement with that query as `$tq` and the extra predicate `document_id <> ALL ($level1_ids)`, with its
    own rank cap.
 5. Append its rows after the level-1 rows and cut at 200.
