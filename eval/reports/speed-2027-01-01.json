@@ -1,0 +1,307 @@
+{
+ "report": "speed-2027-01-01",
+ "ticket": "M4c.7b",
+ "adr": "ADR-093",
+ "query_text": "none (numbers only; I-9)",
+ "es_vm": {
+  "session": "R-1: es_api, default_transaction_read_only on, max_parallel_workers_per_gather 0, statement_timeout 30s, one statement at a time",
+  "d2_gs_k": {
+   "queries": 400,
+   "relaxed": 184,
+   "level1": {
+    "n": 400,
+    "p50_ms": 46.9,
+    "p95_ms": 244.2,
+    "max_ms": 1063.8,
+    "over_450_ms": 3,
+    "over_5_s": 0
+   },
+   "lexeme_df": {
+    "n": 386,
+    "p50_ms": 1.4,
+    "p95_ms": 3.6,
+    "max_ms": 14.5,
+    "over_450_ms": 0,
+    "over_5_s": 0
+   },
+   "level2": {
+    "n": 184,
+    "p50_ms": 188.8,
+    "p95_ms": 1428.8,
+    "max_ms": 1959.8,
+    "over_450_ms": 52,
+    "over_5_s": 0
+   },
+   "leg_statements_total": {
+    "n": 400,
+    "p50_ms": 96.7,
+    "p95_ms": 1051.9,
+    "max_ms": 2136.4,
+    "over_450_ms": 62,
+    "over_5_s": 0
+   }
+  },
+  "d2_dense": {
+   "unnamed_custom": {
+    "n": 10,
+    "p50_ms": 513.3,
+    "p95_ms": 2044.4,
+    "max_ms": 2044.4,
+    "over_450_ms": 9,
+    "over_5_s": 0
+   },
+   "named_prepared": {
+    "n": 10,
+    "p50_ms": 347.9,
+    "p95_ms": 497.2,
+    "max_ms": 497.2,
+    "over_450_ms": 1,
+    "over_5_s": 0
+   },
+   "generic_plans": 0,
+   "custom_plans": 10
+  },
+  "d2_similar": {
+   "seeds": 60,
+   "anchor": {
+    "n": 60,
+    "p50_ms": 4.0,
+    "p95_ms": 5.0,
+    "max_ms": 17.3,
+    "over_450_ms": 0,
+    "over_5_s": 0
+   },
+   "scan": {
+    "n": 60,
+    "p50_ms": 453.4,
+    "p95_ms": 561.5,
+    "max_ms": 752.7,
+    "over_450_ms": 31,
+    "over_5_s": 0
+   }
+  }
+ },
+ "drill": {
+  "copy": "RB-5 snapshot path, es-drill e2-standard-2 from es-data-us-central1-a-20270101040859-zm8gwf7z, db only, role settings as production unless marked",
+  "e1a_recursive_form": {
+   "identical_rows": "184 of 184",
+   "full": {
+    "n": 184,
+    "p50_ms": 225.2,
+    "p95_ms": 1637.2,
+    "max_ms": 2763.9,
+    "over_450_ms": 56,
+    "over_5_s": 0
+   },
+   "recursive": {
+    "n": 184,
+    "p50_ms": 73.5,
+    "p95_ms": 475.2,
+    "max_ms": 644.8,
+    "over_450_ms": 11,
+    "over_5_s": 0
+   }
+  },
+  "e5_halves_form_final": {
+   "identical_rows": "184 of 184 (ids, ts_rank, matched)",
+   "combinations": {
+    "n": 184,
+    "p50_ms": 123.3,
+    "p95_ms": 1264.1,
+    "max_ms": 1931.2,
+    "over_450_ms": 42,
+    "over_5_s": 0
+   },
+   "halves": {
+    "n": 184,
+    "p50_ms": 32.4,
+    "p95_ms": 204.0,
+    "max_ms": 290.1,
+    "over_450_ms": 0,
+    "over_5_s": 0
+   }
+  },
+  "e5_leg_statements_total_projected": {
+   "note": "es-vm level 1 and lexeme_df plus the drill's halves level 2; inferred",
+   "before": {
+    "n": 400,
+    "p50_ms": 96.7,
+    "p95_ms": 1051.9,
+    "max_ms": 2136.4,
+    "over_450_ms": 62,
+    "over_5_s": 0
+   },
+   "after": {
+    "n": 400,
+    "p50_ms": 61.6,
+    "p95_ms": 321.9,
+    "max_ms": 1063.8,
+    "over_450_ms": 5,
+    "over_5_s": 0
+   }
+  },
+  "e2_four_sessions": {
+   "combinations_parallel_1": {
+    "sessions": 4,
+    "dense": {
+     "n": 160,
+     "p50_ms": 1409.2,
+     "p95_ms": 4120.6,
+     "max_ms": 4675.1,
+     "over_450_ms": 160,
+     "over_5_s": 0
+    },
+    "level1": {
+     "n": 160,
+     "p50_ms": 59.5,
+     "p95_ms": 258.7,
+     "max_ms": 678.5,
+     "over_450_ms": 3,
+     "over_5_s": 0
+    },
+    "level2": {
+     "n": 79,
+     "p50_ms": 494.0,
+     "p95_ms": 5838.6,
+     "max_ms": 7722.1,
+     "over_450_ms": 41,
+     "over_5_s": 10
+    }
+   },
+   "halves_parallel_1": {
+    "sessions": 4,
+    "dense": {
+     "n": 160,
+     "p50_ms": 1521.7,
+     "p95_ms": 1682.1,
+     "max_ms": 1780.8,
+     "over_450_ms": 160,
+     "over_5_s": 0
+    },
+    "level1": {
+     "n": 160,
+     "p50_ms": 46.8,
+     "p95_ms": 140.3,
+     "max_ms": 228.0,
+     "over_450_ms": 0,
+     "over_5_s": 0
+    },
+    "level2": {
+     "n": 79,
+     "p50_ms": 203.6,
+     "p95_ms": 1438.5,
+     "max_ms": 1702.9,
+     "over_450_ms": 22,
+     "over_5_s": 0
+    }
+   },
+   "halves_parallel_0": {
+    "sessions": 4,
+    "dense": {
+     "n": 160,
+     "p50_ms": 1502.8,
+     "p95_ms": 1636.5,
+     "max_ms": 1723.3,
+     "over_450_ms": 160,
+     "over_5_s": 0
+    },
+    "level1": {
+     "n": 160,
+     "p50_ms": 27.9,
+     "p95_ms": 94.8,
+     "max_ms": 188.6,
+     "over_450_ms": 0,
+     "over_5_s": 0
+    },
+    "level2": {
+     "n": 79,
+     "p50_ms": 112.8,
+     "p95_ms": 851.6,
+     "max_ms": 1211.9,
+     "over_450_ms": 17,
+     "over_5_s": 0
+    }
+   }
+  },
+  "e3_dense_explain_analyze": {
+   "cold_parallel_1": {
+    "n": 20,
+    "p50_ms": 548.5,
+    "p95_ms": 606.2,
+    "max_ms": 712.2,
+    "over_450_ms": 20,
+    "over_5_s": 0
+   },
+   "warm_parallel_1": {
+    "n": 20,
+    "p50_ms": 451.5,
+    "p95_ms": 498.1,
+    "max_ms": 541.2,
+    "over_450_ms": 14,
+    "over_5_s": 0
+   },
+   "warm_parallel_0": {
+    "n": 20,
+    "p50_ms": 418.4,
+    "p95_ms": 511.9,
+    "max_ms": 564.6,
+    "over_450_ms": 2,
+    "over_5_s": 0
+   }
+  },
+  "e4_one_hybrid_two_streams": {
+   "parallel_1": {
+    "dense": {
+     "n": 80,
+     "p50_ms": 496.9,
+     "p95_ms": 623.4,
+     "max_ms": 820.7,
+     "over_450_ms": 69,
+     "over_5_s": 0
+    },
+    "level1": {
+     "n": 80,
+     "p50_ms": 28.0,
+     "p95_ms": 137.1,
+     "max_ms": 347.3,
+     "over_450_ms": 0,
+     "over_5_s": 0
+    },
+    "level2_halves": {
+     "n": 31,
+     "p50_ms": 32.1,
+     "p95_ms": 434.0,
+     "max_ms": 762.9,
+     "over_450_ms": 2,
+     "over_5_s": 0
+    }
+   },
+   "parallel_0": {
+    "dense": {
+     "n": 80,
+     "p50_ms": 335.9,
+     "p95_ms": 687.7,
+     "max_ms": 892.5,
+     "over_450_ms": 7,
+     "over_5_s": 0
+    },
+    "level1": {
+     "n": 80,
+     "p50_ms": 9.9,
+     "p95_ms": 41.5,
+     "max_ms": 51.0,
+     "over_450_ms": 0,
+     "over_5_s": 0
+    },
+    "level2_halves": {
+     "n": 31,
+     "p50_ms": 23.0,
+     "p95_ms": 245.9,
+     "max_ms": 462.1,
+     "over_450_ms": 1,
+     "over_5_s": 0
+    }
+   }
+  }
+ }
+}

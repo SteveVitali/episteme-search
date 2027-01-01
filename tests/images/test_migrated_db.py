@@ -47,9 +47,9 @@ def test_0002_made_the_application_roles_and_they_connect_without_ddl(image_db: 
         "SELECT s.setconfig FROM pg_db_role_setting s JOIN pg_roles r ON r.oid = s.setrole WHERE r.rolname = 'es_api'"
     ).fetchone()
     assert settings is not None
-    assert set(cast(list[str], settings[0])) == {  # 0002's three, and 0003's statement timeout (Part 03 §3.1.1)
+    assert set(cast(list[str], settings[0])) == {  # 0002's three (0004 tunes the workers), 0003's statement timeout
         "work_mem=64MB",
-        "max_parallel_workers_per_gather=1",
+        "max_parallel_workers_per_gather=0",
         "jit=off",
         "statement_timeout=5s",
     }

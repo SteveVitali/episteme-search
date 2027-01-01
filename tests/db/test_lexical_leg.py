@@ -7,6 +7,7 @@ window start is read from the database as a request reads it (``now() - (SELECT 
 
 from __future__ import annotations
 
+import itertools
 import random
 from datetime import datetime, timedelta
 from typing import Any
@@ -27,6 +28,8 @@ from es.search.lexical import (
     LexicalFilters,
     LexicalResult,
     SqlLexicalRetriever,
+    at_least,
+    quote,
 )
 from es.worker.kinds import REGISTRY
 from es.worker.lexeme_df import rebuild
@@ -523,3 +526,46 @@ def test_property_no_ineligible_document_holds_a_rank(
     relaxed = [0]
     check()
     assert relaxed[0] > 0  # the relaxed level was exercised
+
+
+# ---- Q-118: the relaxed query by halves matches and ranks as the OR of every combination ------------------------
+
+WORDS = ("alpha", "bravo", "delta", "golf", "hotel", "kilo", "lima", "oscar")  # each its own english lexeme
+
+
+def _combinations(k: int, lexemes: list[str]) -> str:
+    """§5.2.4 step 3's literal form: the OR of every k-lexeme AND combination."""
+    return " | ".join(f"( {' & '.join(c)} )" for c in itertools.combinations(lexemes, k))
+
+
+def _rows(conn: Conn, tq: str) -> list[tuple[Any, ...]]:
+    return conn.execute(
+        "SELECT document_id, ts_rank(tsv_head, %(tq)s::tsquery, 1), ts_rank(tsv, %(tq)s::tsquery)"
+        " FROM search_text WHERE tsv @@ %(tq)s::tsquery ORDER BY document_id",
+        {"tq": tq},
+    ).fetchall()
+
+
+def test_the_relaxed_query_by_halves_matches_and_ranks_as_every_combination(conn: Conn, now: datetime) -> None:
+    """Q-118 (ADR-093): for every n' from 3 to 8 and every k, :func:`at_least` and the OR of the combinations give the
+    same rows with bit-identical ``ts_rank`` on Postgres, alone and under a phrase and a negation (the hard parts)."""
+    rng = random.Random(118)  # noqa: S311 -- a seeded fixture corpus, not a secret
+    o = outlet(conn, "halves.example")
+    docs = []
+    for i in range(160):
+        held = rng.sample(WORDS, rng.randint(1, len(WORDS)))
+        filler = ["filler"] * rng.randint(0, 40)
+        title = " ".join(held[: rng.randint(0, len(held))]) or "Update"
+        body = " ".join(filler + held + (["public", "hearing"] if i % 3 else ["lawsuit"]))
+        docs.append(Doc(title, now - timedelta(hours=i + 1), body))
+    store(conn, o, docs)
+    compared = 0
+    for n in range(3, len(WORDS) + 1):
+        kept = [quote(w) for w in WORDS[:n]]
+        for k in range(1, n + 1):
+            halves, combos = at_least(k, kept), _combinations(k, kept)
+            for hard in ("", " & ( 'public' <-> 'hear' ) & ( !'lawsuit' )"):
+                expected = _rows(conn, f"( {combos} ){hard}")
+                assert _rows(conn, f"( {halves} ){hard}") == expected, (n, k, hard)
+                compared += len(expected)
+    assert compared > 1000  # the seed gives both queries rows to rank

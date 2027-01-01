@@ -6,6 +6,7 @@ tests run the parse for real)."""
 
 from __future__ import annotations
 
+import itertools
 from datetime import UTC, datetime, timedelta
 from fractions import Fraction
 from pathlib import Path
@@ -21,11 +22,16 @@ from es.search.lexical import (
     And,
     Lexeme,
     LexicalFilters,
+    Node,
+    Not,
     Or,
+    Phrase,
     QueryParseError,
     SqlLexicalRetriever,
+    at_least,
     level_sql,
     parse_tsquery,
+    quote,
     rarest,
     relaxed_tsquery,
     render,
@@ -87,36 +93,89 @@ def test_the_rarest_lexemes_order_by_ndoc_then_text_and_a_missing_one_counts_zer
     assert rarest(free, {}) == sorted(free)[:8]  # an empty lexeme_df: text order
 
 
-def test_the_relaxed_query_is_every_k_combination_and_keeps_the_hard_parts() -> None:
+def _holds(node: Node, present: set[str]) -> bool:
+    """A parsed tsquery's truth for a document holding exactly ``present`` (positions aside: phrases read as AND)."""
+    match node:
+        case Lexeme(text):
+            return text in present
+        case Not(child):
+            return not _holds(child, present)
+        case Phrase(left, _, right):
+            return _holds(left, present) and _holds(right, present)
+        case And(items):
+            return all(_holds(i, present) for i in items)
+        case Or(items):
+            return any(_holds(i, present) for i in items)
+
+
+def _lexemes(node: Node) -> list[str]:
+    match node:
+        case Lexeme(text):
+            return [text]
+        case Not(child):
+            return _lexemes(child)
+        case Phrase(left, _, right):
+            return _lexemes(left) + _lexemes(right)
+        case And(items) | Or(items):
+            return [x for i in items for x in _lexemes(i)]
+
+
+@pytest.mark.parametrize("n", range(3, 9))
+def test_at_least_k_is_the_or_of_every_k_combination_with_the_same_lexemes_and_top_operator(n: int) -> None:
+    """Q-118 (ADR-093): the halves form is true for exactly the documents with at least k of the n' lexemes, over
+    every subset, as §5.2.4 step 3's OR of combinations is; it holds the same distinct lexemes and the same top operator
+    ``|`` (so ``ts_rank``, which reads only those, is unchanged), in fewer operands."""
+    words = [f"w{i}" for i in range(n)]
+    k = SETTINGS.required(n)
+    halves = parse_tsquery(at_least(k, [quote(w) for w in words]))
+    combos = parse_tsquery(
+        " | ".join(f"( {' & '.join(quote(w) for w in c)} )" for c in itertools.combinations(words, k))
+    )
+    assert len(halves.branches) > 1 and len(combos.branches) > 1  # the top operator is | in both
+    h, c = Or(tuple(halves.branches)), Or(tuple(combos.branches))
+    for size in range(n + 1):
+        for present in itertools.combinations(words, size):
+            assert _holds(h, set(present)) == _holds(c, set(present)) == (size >= k)
+    assert set(_lexemes(h)) == set(_lexemes(c)) == set(words)
+    assert len(_lexemes(h)) < len(_lexemes(c))
+    assert len(_lexemes(h)) == {3: 5, 4: 8, 5: 15, 6: 22, 7: 31, 8: 48}[n]  # against 6, 12, 30, 60, 105 and 280
+
+
+def test_at_least_refuses_a_k_outside_one_to_n() -> None:
+    for k in (0, 4):
+        with pytest.raises(ValueError, match="at least"):
+            at_least(k, ["'a'", "'b'", "'c'"])
+
+
+def test_the_relaxed_query_is_at_least_k_of_the_rarest_and_keeps_the_hard_parts() -> None:
     parsed = parse_tsquery("'a' & 'b' & 'c' & 'd' & 'e' & 'f' & 'g' & 'h' & 'i' & 'j' & 'p' <-> 'q' & !'x'")
     relaxed = relaxed_tsquery(parsed, {}, SETTINGS)
     assert relaxed is not None
     reparsed = parse_tsquery(relaxed)
-    (branch,) = reparsed.branches  # one AND: (the OR of combinations) & phrase & negation
+    (branch,) = reparsed.branches  # one AND: (at least 5 of the 8 rarest) & phrase & negation
     assert isinstance(branch, And)
-    combos = branch.items[0]
-    assert isinstance(combos, Or)
-    assert len(combos.items) == 56  # C(8, 5), the most there can be
-    clauses = [c for c in combos.items if isinstance(c, And)]
-    assert len(clauses) == 56 and all(len(c.items) == 5 for c in clauses)
-    used = {lex.text for c in clauses for lex in c.items if isinstance(lex, Lexeme)}
-    assert used == set("abcdefgh")  # the 8 rarest (text order with an empty table): i and j dropped
+    relaxation = branch.items[0]
+    assert isinstance(relaxation, Or)
+    assert set(_lexemes(relaxation)) == set(
+        "abcdefgh"
+    )  # the 8 rarest (text order with an empty table): i and j dropped
+    for size in range(9):
+        for present in itertools.combinations("abcdefgh", size):
+            assert _holds(relaxation, set(present)) == (size >= 5)  # k = 5 of 8
     assert [render(h) for h in branch.items[1:]] == ["'p' <-> 'q'", "!'x'"]
 
 
 def test_no_relaxation_for_or_or_fewer_than_three_free_lexemes() -> None:
     assert relaxed_tsquery(parse_tsquery("'a' & 'b' & 'p' <-> 'q'"), {}, SETTINGS) is None
     assert relaxed_tsquery(parse_tsquery("'a' & 'b' & 'c' | 'd'"), {}, SETTINGS) is None
-    assert relaxed_tsquery(parse_tsquery("'a' & 'b' & 'c'"), {}, SETTINGS) == (
-        "( 'a' & 'b' ) | ( 'a' & 'c' ) | ( 'b' & 'c' )"
-    )
+    assert relaxed_tsquery(parse_tsquery("'a' & 'b' & 'c'"), {}, SETTINGS) == "( 'b' & 'c' ) | ( 'a' & ( 'b' | 'c' ) )"
 
 
 def test_a_lexeme_is_quoted_so_it_is_not_normalized_again() -> None:
     parsed = parse_tsquery("'o''brien' & 'back\\\\slash' & 'run'")
     assert parsed.free == ("o'brien", "back\\slash", "run")
     assert relaxed_tsquery(parsed, {}, SETTINGS) == (
-        "( 'back\\\\slash' & 'o''brien' ) | ( 'back\\\\slash' & 'run' ) | ( 'o''brien' & 'run' )"
+        "( 'o''brien' & 'run' ) | ( 'back\\\\slash' & ( 'o''brien' | 'run' ) )"
     )
 
 

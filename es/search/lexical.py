@@ -20,7 +20,6 @@ predicates in use are sent (§5.2.3). The caller owns the transaction: the retri
 
 from __future__ import annotations
 
-import itertools
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -50,6 +49,7 @@ __all__ = [
     "ParsedQuery",
     "QueryParseError",
     "SqlLexicalRetriever",
+    "at_least",
     "level_sql",
     "parse_tsquery",
     "rarest",
@@ -294,15 +294,44 @@ def rarest(free: Sequence[str], ndoc: dict[str, int]) -> list[str]:
     return sorted(free, key=lambda w: (ndoc.get(w, 0), w))[:RELAX_MAX_LEXEMES]
 
 
+def at_least(k: int, lexemes: Sequence[str]) -> str:
+    """tsquery text true for exactly the documents holding at least ``k`` of ``lexemes`` (already quoted), built by
+    halves: at least i of the first half and k - i of the second, OR'd over i (Q-118). It is the same query as the OR of
+    every k-lexeme AND combination, with the same distinct lexemes and, for 1 < k < n, the same top operator ``|``, so
+    matches and ``ts_rank`` are unchanged (PostgreSQL ranks over a query's distinct operands and its top operator), in
+    48 operands at n' = 8 where the combinations take 280; a GIN scan's work grows with the operands (ADR-093)."""
+    n = len(lexemes)
+    if not 1 <= k <= n:
+        raise ValueError(f"at least {k} of {n} lexemes")
+    if k == 1:
+        return " | ".join(lexemes)
+    if k == n:
+        return " & ".join(lexemes)
+    first, second = lexemes[: n // 2], lexemes[n // 2 :]
+    terms = []
+    for i in range(max(0, k - len(second)), min(k, len(first)) + 1):
+        parts = ([at_least(i, first)] if i else []) + ([at_least(k - i, second)] if k - i else [])
+        terms.append(" & ".join(_group(p) for p in parts) if len(parts) > 1 else parts[0])
+    return " | ".join(_group(t) for t in terms)
+
+
+_ONE_LEXEME = re.compile(r"'(?:[^'\\]|''|\\.)*'")
+
+
+def _group(text: str) -> str:
+    """An operand of ``&`` or ``|`` in :func:`at_least`: parenthesized unless it is one quoted lexeme."""
+    return text if _ONE_LEXEME.fullmatch(text) else f"( {text} )"
+
+
 def relaxed_tsquery(parsed: ParsedQuery, ndoc: dict[str, int], settings: LexicalSettings) -> str | None:
-    """``(OR of every k-lexeme AND combination) & hard`` over the n' rarest free lexemes, or None when §5.2.4 does not
-    relax (fewer than 3 free lexemes, or a query with ``or``)."""
+    """``(at least k of the n' rarest free lexemes) & hard``, or None when §5.2.4 does not relax (fewer than 3 free
+    lexemes, or a query with ``or``). The first part is :func:`at_least`: the OR of every k-lexeme AND combination of
+    §5.2.4 step 3, written by halves (Q-118)."""
     if len(parsed.branches) != 1 or len(parsed.free) < RELAX_MIN_LEXEMES:
         return None
     kept = rarest(parsed.free, ndoc)
     k = settings.required(len(kept))
-    clauses = [" & ".join(quote(w) for w in combo) for combo in itertools.combinations(kept, k)]
-    relaxed = " | ".join(f"( {c} )" for c in clauses)
+    relaxed = at_least(k, [quote(w) for w in kept])
     if not parsed.hard:
         return relaxed
     return " & ".join([f"( {relaxed} )", *(f"( {render(h)} )" for h in parsed.hard)])

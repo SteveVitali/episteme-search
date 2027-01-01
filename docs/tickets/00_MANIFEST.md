@@ -1332,6 +1332,17 @@ ledger is frozen and was not edited.
   the tail name neither) · approver: the operator, **"Yes, split into five (Recommended)"** (GATE DECISIONS
   2027-01-01T03:52:59Z), on Q-117 as drafted in M4c.7y's Notes; the §9.2, §9.9 and §9.13 edits and the Q-115 and Q-116
   rows are the worker's reading under those words · Q-117 · ADR: ADR-096, written with this amendment.
+- 2027-01-01 · Part 05 §5.2.4 step 3; Appendix B (the header's dates and a new row Q-118); Part 0's status line
+  (v1.14), delta, the synthesis line and the Appendix B row; `docs/spec_src/check_spec.py` (the Q pin 117 → 118) ·
+  before: "The relaxed query is `(OR of every k-lexeme AND combination) & hard`, at most 56 clauses" → after: "The
+  relaxed query is `(at least k of the n′ lexemes) & hard`": the same set, written by halves (at least i of the first
+  half AND at least k − i of the second, ORed over i, recursively), with the same documents and the same `ts_rank`, in
+  48 operands at n′ = 8 where the combinations take 280. Requirements change: none. Code: `es.search.lexical.at_least`
+  (M4c.7b). Tickets updated: none (no unrun ticket names the combinations form) · approver: the operator, **"Yes, use
+  the shorter form (Recommended)"** (GATE DECISIONS 2027-01-01T07:17:50Z), asked by the driving session on Q-118 part
+  (i); part (ii), §5.1.1's sentence on `es_api`'s parallel worker, was not asked and is not applied (migration 0004
+  stands on §3.1.1's tuning rule; §5.1.1 and `07_C2` go to reconciliation as a dated finding) · Q-118 · ADR: ADR-093,
+  written with this amendment.
 
 ## Decomposition decisions
 

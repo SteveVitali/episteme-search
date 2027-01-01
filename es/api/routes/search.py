@@ -20,6 +20,7 @@ A database error in a leg, in freezing or in hydration is 503 ``service-unavaila
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -32,6 +33,7 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationIn
 
 from es.api.cursors import FrozenCursor, InvalidCursorError, invalid_cursor, params_hash, same_hash
 from es.api.envelope import Connection, Edge, EnvelopeKind, Freshness, Notices, PageInfo
+from es.api.problems import ProblemError
 from es.api.projection import DisplayPolicy, DocumentCard, load_cards, read_display_policy
 from es.api.registry import METERING_VARIANT, EndpointClass, EndpointEntry, Metering, Quota, Scope
 from es.api.services import ApiServices, services, unavailable
@@ -68,6 +70,19 @@ __all__ = [
     "registrable_domain",
     "resolve_sources",
 ]
+
+log = logging.getLogger("es.api")
+
+
+def _unavailable(step: str, exc: BaseException) -> ProblemError:
+    """§5.11.3's 503 for a database failure in ``step``, logged by the failure's class and never its text (Q-28), so a
+    503 says why (M4c.7b, ADR-093): the psycopg class behind a ``RetrievalUnavailableError`` (``QueryCanceled`` for a
+    statement timeout, ``PoolTimeout`` for a pool that had no connection), else the error's own class. The line reads
+    as ``es.api.app``'s for a failure that reaches the edge (``database unavailable on EP-01``), plus the step."""
+    cause = exc.__cause__ if isinstance(exc, RetrievalUnavailableError) and exc.__cause__ is not None else exc
+    log.error("database unavailable on %s %s: %s", ENTRY.ep_id, step, type(cause).__name__)
+    return unavailable()
+
 
 ENDPOINT_ID = 1
 # §1.2.3's variants: a first page runs the pipeline (search_daily, live_read); a later page reads its frozen set.
@@ -411,7 +426,7 @@ async def _first_page(ctx: AdmissionContext, svc: ApiServices, query: SearchQuer
         async with svc.connections.connection() as conn:
             resolved = await resolve_sources(conn, query.sources, query.exclude_sources)
     except psycopg.Error as exc:
-        raise unavailable() from exc
+        raise _unavailable("sources", exc) from exc
     # Imported here: es.shell.metering reads the key store's types, which import the registry, which imports this
     # module.
     from es.shell.metering import rerank_allowance  # noqa: PLC0415
@@ -425,7 +440,7 @@ async def _first_page(ctx: AdmissionContext, svc: ApiServices, query: SearchQuer
         result = await svc.pipeline.search(request)  # steps 2 to 9
     except RetrievalUnavailableError as exc:
         await svc.meter(exc.calls)  # a call made before the failure was billed (step 11)
-        raise unavailable() from exc
+        raise _unavailable("retrieval", exc) from exc
     items = newest_order(result.items) if query.sort == "newest" else result.items
     notices = notice_dicts(result, parameter_notices(query, resolved, result.window_start))
     now = svc.clock.now()
@@ -439,7 +454,7 @@ async def _first_page(ctx: AdmissionContext, svc: ApiServices, query: SearchQuer
             versions = await svc.summary_versions.read(conn)
             hits, more = await hydrate(conn, frozen, 0, query.first, policy, versions=versions)
     except psycopg.Error as exc:
-        raise unavailable() from exc
+        raise _unavailable("freeze", exc) from exc
     finally:
         await svc.meter(result.calls)  # step 11: the calls were billed whether or not step 10 succeeded
     fresh = freshness(result.window_start, result.ingested_through, now)
@@ -467,7 +482,7 @@ async def _later_page(ctx: AdmissionContext, svc: ApiServices, query: SearchQuer
             hits, more = await hydrate(conn, frozen, cursor.rank, query.first, policy, versions=versions)
             fresh = await freshness_of(conn)
     except psycopg.Error as exc:
-        raise unavailable() from exc
+        raise _unavailable("later page", exc) from exc
     return _page(ctx, query, frozen, hits, more=more, fresh=fresh)
 
 
