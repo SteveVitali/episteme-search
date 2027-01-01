@@ -177,9 +177,11 @@ def test_the_control_file_is_fetched_every_5_minutes_and_alerts_missing_old_or_f
     host.clock.advance(timedelta(minutes=5))
     assert host.run() == {"control-file"}  # an hour of failed fetches, the file 23 h 10 min old
     assert json.loads(host.printed[-1])["fetch_failing"] is True
-    host.clock.advance(timedelta(minutes=61))  # past the hour of its last line
+    # The breach's third line: it began at the first run (76 min between its calls keeps one breach), so the wait
+    # after its second line is that line's age in the breach plus an hour, 136 min (M4c.7y's doubling, ADR-096).
+    host.clock.advance(timedelta(minutes=136))
     host.run()
-    assert "hours" in json.loads(host.printed[-1])  # 24 h 11 min after it was written: old
+    assert "hours" in json.loads(host.printed[-1])  # 25 h 26 min after it was written: old
     host.fake.control = b'{"month": "garbage"}'
     host.clock.advance(timedelta(minutes=5))
     assert host.run() == {"control-file"}  # a malformed object is a failed fetch and never replaces the file

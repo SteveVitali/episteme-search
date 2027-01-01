@@ -17,8 +17,8 @@ age, against ``es.clock``, of ``instance_state.ccnews_last_new_path_at``, which 
 transaction that records a new live path (so the job purge after 7 days cannot hide a long stall); before that key
 exists, the newest CC-NEWS file listed with a live job. ``check_stall`` runs after every ``ccnews_list``, a failed one
 included (an unreachable listing is the likeliest stall), and logs the event (``ALERT ccnews_stalled``) while the
-condition holds; the worker half of the ops check reads it every minute (``read_stall``), and A2 pages on it
-(M4c.3b). Before the first live path is listed there is no age, and nothing fires.
+condition holds; the worker half of the ops check reads it every minute (``read_stall``), and A8 pages on it
+(M4c.3b; A2 until M4c.7y, Q-117). Before the first live path is listed there is no age, and nothing fires.
 """
 
 from __future__ import annotations

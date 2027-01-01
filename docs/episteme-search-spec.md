@@ -2,8 +2,8 @@
 
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.12 · 2026-12-30 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-114;
-  every Q row is answered
+- **Status:** canonical · v1.13 · 2027-01-01 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-114
+  and Q-117; every Q row is answered except Q-116, which was reserved and not asked
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
   manifest's `## Spec amendments applied`. Q-97 adds the decomposition's late-closing clauses to §11.1. Q-98 states a
@@ -88,8 +88,15 @@
   are marked withdrawn and kept as ratified, and §8.9's coverage text no longer promises the missing outlets; the port
   of §3.12 and its fake feed stay, and so does the refusal of `sources.episteme.enabled`. Requirements change: REQ-E1-16 is withdrawn (void); REQ-C1-21, REQ-E1-15 and
   REQ-C6-33 are amended in place, and the code and tests that satisfy them are unchanged. No id is added.
+- **v1.12 → v1.13 delta (2027-01-01), one paragraph:** the operator's ruling Q-117, recorded under the manifest's
+  `## Spec amendments applied`: §9.11's one log-match policy A2, which Cloud Monitoring caps at 20 alerts and 20
+  notifications a day, is split into five with disjoint filters, so one noisy check can no longer spend the others'
+  allowance: A2 keeps every `ops.alert` check not routed elsewhere, A7 takes `deploy.failed` and `capper.stopped`, A8
+  `ccnews_stalled`, A9 the data and backup checks and A10 the renewals. The charge from 2027-09-01 rises by $1.40 a
+  month. Q-115 (answered, not applied) and Q-116 (reserved, not asked) get their Appendix B rows so the register
+  stays whole. Requirements change: REQ-D1-27 is amended in place. No id is added or withdrawn.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-114 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-117 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -241,7 +248,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-114, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-117, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |
@@ -6919,7 +6926,7 @@ Budget values are Part 10 §10.5's; this section owns the vendor and GCP control
 |---|---|
 | `costIntervalStart` is not the current UTC month | ignore |
 | any other | replace `control/gcp-budget.json` = `{"month":"YYYY-MM","ratio":n,"written_at":…}`, so that a silent feed shows as an old file (§9.11; O2) |
-| ratio ≥ 1.2 | the above; stop `es-vm` if it runs; log `capper.stopped`; alert (A2) |
+| ratio ≥ 1.2 | the above; stop `es-vm` if it runs; log `capper.stopped`; alert (A7) |
 
 The capper is idempotent, never disables billing (that can delete the disks a restore needs) and never starts anything
 (RB-7).
@@ -7376,7 +7383,7 @@ releases).
   request that is still running 10 s after the stop fails, and a longer stream is cut. An Ask cut this way settles as
   orphaned (Part 06 §6.9). "About 10 s" is the ruling's figure; M4c.10 measures it.
 - **On a failure** the script stops at that step, logs `deploy.failed` with the step and the reason, and the job fails;
-  A2 alerts. Nothing is undone and nothing is retried by itself. Before step 5 the old release still serves; after it,
+  A7 alerts. Nothing is undone and nothing is retried by itself. Before step 5 the old release still serves; after it,
   the operator reads the log and either starts `rollback` or fixes forward (RB-1, RB-2). Migrations are not reversed,
   which is why they expand first.
 - **No second writer.** Nothing on the VM polls for a release, and no object in a bucket names one (Q-81).
@@ -7513,11 +7520,18 @@ cannot report. Each breached check writes one `ops.alert` line, at most once an 
 | Policy | Condition | Charge (documented, 12_D1; from 2027-09-01) |
 |---|---|---|
 | A1 | uptime fails from at least 2 regions for 3 min | free |
-| A2 | log match on `ops.alert`, `deploy.failed` or `capper.stopped`; at most one notification per 5 min | $0.35 a month |
+| A2 | log match on `ops.alert` for any check not routed to A8 to A10; at most one notification per 5 min | $0.35 a month |
 | A3 | CPU > 90% for 30 min | $0.35 |
 | A4 | memory > 90% for 10 min | $0.35 |
 | A5 | disk ≥ 85% (backstop if the ops check stalls) | $0.35 |
 | A6 | `uptime_check/time_until_ssl_cert_expires` < 10 days | free |
+| A7 | log match on `deploy.failed` or `capper.stopped` | $0.35 |
+| A8 | log match on `ops.alert` for `ccnews_stalled` | $0.35 |
+| A9 | log match on `ops.alert` for the data and backup checks: data and boot disk, hot set, snapshots, detached disks, `userstate-age`, safety records | $0.35 |
+| A10 | log match on `ops.alert` for `cert-days-left`, the domain registration and the DMCA designation | $0.35 |
+
+Cloud Monitoring allows each log-match policy 20 alerts and 20 notifications a day; the split keeps one check from
+spending another group's allowance (Q-117). A7 to A10 are A2's kind: at most one notification per 5 min each.
 
 Notifications go to an e-mail role address (Q-47; held in configuration outside the repository) and the Cloud Monitoring
 mobile app.
@@ -7552,7 +7566,7 @@ intake checklists of Part 02 §2.9 and its one reply template.
 |---|---|---|
 | **RB-1 Deploy**: a merged change | start `deploy.yml` with the commit, at a quiet hour; wait for `deploy.applied`; on `deploy.failed` read the job's log, then start `rollback` (RB-2) or fix forward | `deploy.applied`; `/healthz` shows the digest; A1 stays quiet; the probe, when the release changes the Caddyfile or the proxy digest |
 | **RB-2 Roll back**: a bad release | start `deploy.yml` with `rollback` and one of the last five applied commits. If a migration damaged data: maintenance, stop the stack, swap `es-data` for a disk from `predeploy-<sha>` (RB-4, with the previous release's images, so that `migrate --migrate-only` leaves the old schema and `es-restore` takes the copy made before the migration), then `rollback`. The gate refuses a record that the old schema cannot hold (Part 03 §3.11): then fix forward | `deploy.applied`; the gate's log |
-| **RB-3 Incident**: A1–A6 or a report | acknowledge; `/healthz` by public name and on the VM over IAP SSH; errors of the last 30 min; classify: edge (DNS, certificate, host firewall, Caddy, flood), VM, database, vendor. Abuse: `es-edge status` (top sources by connections and bytes), `block`, `es-deny-incident`, ban the account; if distributed, `signup pause`, then `shut`; record bytes and cost; write an incident note (time, cause, fix, follow-up) | `/healthz` 200; counters back to normal |
+| **RB-3 Incident**: A1–A10 or a report | acknowledge; `/healthz` by public name and on the VM over IAP SSH; errors of the last 30 min; classify: edge (DNS, certificate, host firewall, Caddy, flood), VM, database, vendor. Abuse: `es-edge status` (top sources by connections and bytes), `block`, `es-deny-incident`, ban the account; if distributed, `signup pause`, then `shut`; record bytes and cost; write an incident note (time, cause, fix, follow-up) | `/healthz` 200; counters back to normal |
 | **RB-4 Restore on the same VM**: data disk lost or corrupt | stop `es-userstate-dump.timer` and the stack; make a disk from the newest good snapshot, never one older than 11 days (safety records are read for 12; older means the cold path); attach it as `es-data`; delete the old disk within 13 days; start `db`; `migrate --migrate-only`; `es-restore` (Part 03 §3.11.3); start the rest (the gate applies the safety records), and the timer last. If the gate stops on a bad object, delete that object with the operator's own credentials and start again. Repeat what the last hour lost and the operator knows of: lifts and other loosening (Q-90), policy values, legal requests | a known suppression gives 404; a revoked test key gives 401; the watermark has not dropped; the month's Claude and Voyage spend compared with the vendors' reports and `committed` raised to them (Part 06 §6.13) |
 | **RB-5 Restore drill**: monthly | newest snapshot to `es-drill-data`; `es-drill` as §9.10, `ES_MODE=drill`; time the gate; delete VM and disk; record duration and result; delete intake mail past Part 02 §2.12's period. Quarterly also the cold path: newest `userstate/` loaded into an empty, migrated database and counted; no re-ingest, because drill mode starts no worker and calls no vendor (§9.10; Q-109). A real cold path first moves the budget (Part 10 §10.4) | RB-4's checks; the recorded times against §9.10; the monitor count and a non-default `window_days` after the cold path |
 | **RB-6 Key leak**: a secret exposed | *Anthropic, Voyage:* revoke at the vendor first; new version; `systemctl reload es-secrets`; restart api and worker; disable the old version; read vendor usage. *GitHub:* regenerate, same path. *`es-app-keys`:* by member (§9.8); a session leak is `DELETE FROM console_sessions`. *`es-db`:* `ALTER ROLE … PASSWORD`, new version, restart. *TLS key:* stop `proxy`, remove the host's files under `/var/lib/es/caddy`, start (one issuance), revoke the old certificate. *User key:* console or `es-admin key revoke`; while the bucket is unreachable, `account suspend` at once (it commits without its upload), then `key revoke --mirror-later`. *GCP identity:* disable the account, read the audit logs, rotate what it could read | the old credential fails; the probe passes |
@@ -7624,7 +7638,7 @@ Part 08's (H11, H13, H17).
 | REQ-D1-24 | MUST | M4c | Logs go from journald through the Ops Agent to `_Default`, kept 30 days. No sinks; Caddy access logs off; proxy logs follow REQ-F1-14; one request log per call with §9.11's fields; query text only there. | IaC test; the canary scan over journald; one search writes exactly one request line. | 12_D1 D12; 16_F1 |
 | REQ-D1-25 | MUST | M4c | Ops Agent metrics are limited to memory, disk usage and swap. | Agent configuration test. | 12_D1 D13 |
 | REQ-D1-26 | MUST | M4c | An uptime check on `/healthz` by the public name, with SSL validation (60 s, 3 regions). `/healthz` returns 200 only with the gate open and Postgres reachable, and exposes no secret. | Unit tests for each health state; IaC test. | 12_D1 D13; 16_F1 D10 |
-| REQ-D1-27 | MUST | M4c | The ops check implements §9.11's table, edge alerts included, and policies A1 to A6 exist. | A fixture test per check; IaC test of the policies. | 12_D1 D13; 16_F1 D10 |
+| REQ-D1-27 | MUST | M4c | The ops check implements §9.11's table, edge alerts included, and policies A1 to A10 exist. | A fixture test per check; IaC test of the policies. | 12_D1 D13; 16_F1 D10 |
 | REQ-D1-28 | MUST | M4c | Unattended security upgrades run with the Sunday reboot window. Docker is held. The stack recovers unattended after a reboot, with the host firewall table, sysctls and shaper loaded at boot. | An apt configuration check; a drill reboot returns `/healthz` to 200 and they are loaded. | 12_D1 D14; 16_F1 |
 | REQ-D1-29 | SHOULD | M4c | `app` and `db` are rebuilt weekly through Dependabot, with the PostgreSQL and pgvector packages held in `db`; Dependabot also bumps the `proxy` digest (minimum 2.11.9). | A test build shows `postgresql-18` unchanged and the OS packages upgraded. | 12_D1 D14; 16_F1 |
 | REQ-D1-30 | MUST | M4c | Postgres majors follow RB-9: `pg_upgrade --link`, a rehearsal, a pre-upgrade snapshot and a query comparison. | RB-9 exists, with 12_D1 F15's record as its rehearsal until §9.12's trigger fires; from then a rehearsal record in which §9.12's two queries match. | 12_D1 D14; 15_E1 D2 |
@@ -9981,7 +9995,7 @@ Rule text and acceptance: §11.14.
 ## Appendix B — decision register
 
 The operator's rulings are binding; a later one beats an earlier one. Full wording, dates and channels are in
-`docs/research-ledger.md`, except for Q-97 to Q-114: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21, Q-107 on 2026-12-22, Q-108 on 2026-12-24, Q-109 on 2026-12-28, Q-110 on 2026-12-29, Q-111 to Q-114 on 2026-12-30), after
+`docs/research-ledger.md`, except for Q-97 to Q-117: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21, Q-107 on 2026-12-22, Q-108 on 2026-12-24, Q-109 on 2026-12-28, Q-110 on 2026-12-29, Q-111 to Q-114 on 2026-12-30, Q-115 on 2026-12-31, Q-117 on 2027-01-01; Q-116 was reserved and not asked), after
 ratification and the decomposition, by answers to multiple-choice questions, and the research ledger was frozen by then, so this register
 holds them, with the chosen option in quotes, and the manifest's `## Spec amendments applied` names their edits. The synthesis rulings resolve conflicts between notes, by the authority order: operator
 rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note
@@ -10107,6 +10121,9 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-112 | GATE-G3 (2026-12-30): HUMAN-H13 (the entity, the DMCA agent, the addresses, governing law) was on "Later", and launch waited on it. Launch before the entity? Then: whom the pages name as operator; the DMCA agent; the contact address; the governing-law clause. And (H11 item 1) the approved privacy text says evaluation uses a separate Anthropic key while production uses the same one (the waiver of 2026-12-24): a new product key, or change the text? And (H14 item 4) the three texts' effective date? | **"let's launch before legal entity"** (2026-12-30T07:54:23Z); then (2026-12-30T07:55:48Z) **"Me, by name (Recommended)"**, **"Launch without it"**, **"One address for all three"** and **"Leave the clause out for now"**; **"Change the privacy text"** (2026-12-30T07:46:22Z); **"The launch date (Recommended)"** (2026-12-30T07:46:53Z). The recorder's reading: launch does not wait for the entity; the pages name the operator personally, the name a value outside the repository; no DMCA agent is registered, and the risk of launching so was stated and taken by the operator; one address for legal, privacy and abuse mail; no governing-law clause; the shared Anthropic key stays and the text says so; the three texts take effect on the launch day, confirmed at GATE-G3; the operator approves the changed texts. The planner's reading, written into §2.9, §2.10, §2.14, §8.8, §8.10, §9.11, §9.13, §10.15, §11.8 and §11.9: REQ-B2-23 is waived until the entity exists, not withdrawn; `/legal` says no agent is registered yet and gives the address for notices, and no page implies a registration or a safe harbor; an empty `dmca_registered` means no designation, and its alert is quiet until a date is set; `{{LEGAL_EMAIL}}` is the one address and `{{PRIVACY_EMAIL}}` and `{{ABUSE_EMAIL}}` render it; the launch check fails on a stand-in value (a reserved-domain address, a pending value); a version is named by the date its file was written and takes effect on the date `terms publish` gives it, recorded in the value's `effective`; GATE-G3 rows 11, 12 and 15 show H13 waived, never done. M4c.10d brings the repository into line. The operator may rule otherwise. Requirements change: REQ-B2-23 is waived until the entity exists, and it, REQ-C6-27 and REQ-D1-32 are amended in place |
 | Q-113 | HUMAN-H7 (2026-12-30): the four answer-label disagreements of M3.9 pass 1 wait on the operator's settlement. Settle them now? | **"wait pause, I don't want to do human labeling yet, for now let's just use frontier models at xhigh effort, e.g. opus 5.5 xhigh instead"** (2026-12-30T07:35:59Z) and **"but otherwise, continue as we planned"** (2026-12-30T07:36:04Z). The recorder's reading: no human labeling for now; Opus 5.5 at `xhigh` settles instead; three blind reads were taken of each of the four items and kept outside git beside the packets; reports say model-labelled, not human-validated, and that Claude also wrote the answers; H7 stays open. The planner's reading, written into §2.10, §10.7, §10.10 and §11.8: three blind reads, the label at least two give, citation verdicts as the operator's key takes them, no majority leaves the item unsettled; the labeler value `model-settlement:claude-opus-5.5-xhigh@<prompt>`, never `operator`; a later operator settlement replaces the model's. Relevance labels, H5's Opus sessions, are model labels already, and this row does not change them. M4c.10d brings the repository into line. The operator may rule otherwise. Requirements change: REQ-D3-04, REQ-D3-11, REQ-F3-08, REQ-F3-13 and REQ-F3-15 are amended in place |
 | Q-114 | REC.3 (2026-12-30): the service stays a standalone public product on its current news source; REC.3 keeps the landing and release plan and drops its read of E-1 to E-7, and the next round's memo covers the bounded public run. Is that the ruling, with §11.12 withdrawn? | **"yes on 1."** (chat, 2026-12-30T09:27:24Z), with the ruling's wording: "§11.12's Episteme switch-on and adapter 2 are withdrawn by operator ruling 2026-12-30. episteme-search continues on CC-NEWS. Episteme rebuilds retrieval independently." The planner's reading, written into Part 0's summary, §1.2, §1.15, §3.12, §4.1, §4.2, §8.9, §8.13, §10.6, §10.14, §11.10, §11.11, §11.12, §11.14, S-107, S-230 and S-306 here, Appendix F's OL-7 and Appendix G's Episteme row: the switch-on, E-1 to E-5, the merge's E-6 and E-7, the catalog diff and REC.3's read are withdrawn and kept as ratified, not deleted; Q-60 and Q-76 are withdrawn with them; the `DocumentSource` port and its fake feed stay; `sources.episteme.enabled` stays false and refused without E-2's version and E-5's hash, so the code and tests that satisfy REQ-C1-21 and REQ-E1-15 are unchanged; the rules of §8.13's "Rule now" column and §1.15's name lists stay. The operator may rule otherwise. Requirements change: REQ-E1-16 is withdrawn; REQ-C1-21, REQ-E1-15 and REQ-C6-33 are amended in place |
+| Q-115 | M4c.7a (2026-12-31): stop the false `client-ip-lost` alerts of a speed test by the runbook, or by a spec amendment of §9.6 item 3? | **"Just document it (Recommended)"** (chat, 2026-12-31T20:14:13Z), the option reading "The runbook says to expect these emails during a speed test. The alert stays exactly as strict." Not applied: no spec or product change; the runbook line is the answer |
+| Q-116 | M4c.7z (2026-12-31): reserved for a host row `worker-restarts` (the worker container's restart count up by 3 or more within an hour), drafted for the operator in M4c.7z's contract and ADR-095. Not asked | no ruling; nothing applied |
+| Q-117 | M4c.7y (2027-01-01): may the one alert policy, capped at 20 a day, be split into five so one noisy alert cannot silence the rest? "Separate policies for deploy failures, the stalled news feed, data and backups, renewals, and everything else. Costs $1.40 a month more, but only from September 2027. Changes the spec's list of alert policies." | **"Yes, split into five (Recommended)"** (chat, 2027-01-01T03:52:59Z). Applied to §9.11's policy table (A2 the rest; A7 deploy and capper; A8 the feed; A9 data and backups; A10 renewals; and the sentence under it), §9.2's capper row and §9.9's failure paragraph (A7), §9.13's RB-3 row (A1–A10), REQ-D1-27 (policies A1 to A10) and Appendix D's alerts row. Requirements change: REQ-D1-27 is amended in place; no id is added |
 
 ### B.2 Contract
 
@@ -10622,7 +10639,7 @@ meaning and, where it exists, the closed list.
 | Services | `db`, `migrate`, `api`, `worker`, `extract`, `proxy` | §3.1 |
 | Commands | `es-admin`, `es-edge`, `es-eval`, `es-deploy`, `es-probe`, `es-restore` | §8.12, §9.6, §10.6, §9.9, §3.11 |
 | Log events | `ops.alert`, `deploy.applied`, `deploy.failed`, `capper.stopped`, `usage-write-failed` | §9.11, §8.6 |
-| Alerts | `cert-days-left`, `egress-half`, `egress-shut`, `edge-flood`, `edge-mode`, `client-ip-lost`, `ccnews_stalled`, `userstate-age`; policies A1 to A6 | §9.11 |
+| Alerts | `cert-days-left`, `egress-half`, `egress-shut`, `edge-flood`, `edge-mode`, `client-ip-lost`, `ccnews_stalled`, `userstate-age`; policies A1 to A10 | §9.11 |
 | Operations ids | `RB-1` to `RB-13`, `RB-C6-1`; `H2` to `H8`, `H11` to `H15`, `H17` to `H21`; `GATE-G1` to `GATE-G3`; `I-1` to `I-16` | §9.13, §11.8 to §11.10 |
 | Report banner | "model-labelled, not human-validated" | §10.6, Q-56 |
 

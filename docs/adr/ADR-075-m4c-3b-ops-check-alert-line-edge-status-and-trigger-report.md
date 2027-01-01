@@ -117,3 +117,5 @@ three kinds of process raise (the api, the worker, `es-admin`) plus a host timer
 - M4c.4a's `es-edge` needs another field in the status file (a new ADR extends the interface).
 - The operator grants `es-vm@` the firewall read (D-M4c.3b-1).
 - §11.11.3's first-month fold finds that a `no data` row needs a source.
+
+Superseded by ADR-096 (2027-01-01) in part, M4c.7y: A2 as the one log match for every `ops.alert`, `deploy.failed` and `capper.stopped` line (now A2 and A7 to A10, split by check under Q-117), and the per-process throttle for the worker (its bridge now keeps the throttle in a state file in its container; the api and `es-admin` keep theirs in memory).

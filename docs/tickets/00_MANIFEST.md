@@ -1316,6 +1316,22 @@ ledger is frozen and was not edited.
   unedited · approver: the operator, **"yes on 1."** (GATE DECISIONS 2026-12-30T09:27:24Z), with the ruling's wording
   above; keeping the port, the refusal and the two lints, and voiding only REQ-E1-16, are the planner's reading under
   those words, which the operator may rule otherwise · Q-114 · ADR: ADR-091 (written with this amendment).
+- 2027-01-01 · Part 09 §9.11 (the policy table: A2's row, new rows A7 to A10, and a sentence under the table), §9.2
+  (the capper's ratio-1.2 row: A7), §9.9 (the failure paragraph: A7), §9.13 (RB-3's trigger: A1–A10), §9.15
+  (REQ-D1-27); Appendix B (the header's dates and new rows Q-115, Q-116 and Q-117), Appendix D (the alerts row); Part 0's
+  status line (v1.13), delta, the synthesis line and the Appendix B row; `requirements.csv` (REQ-D1-27's summary);
+  `docs/spec_src/check_spec.py` (the Q pin 114 → 117) · before: A2 was one log match on `ops.alert`, `deploy.failed` or
+  `capper.stopped`, and REQ-D1-27 named policies A1 to A6 → after: A2 matches `ops.alert` for any check not routed to A8
+  to A10; A7 `deploy.failed` or `capper.stopped`; A8 `ccnews_stalled`; A9 the data and backup checks; A10 the renewals;
+  each $0.35 a month from 2027-09-01, at most one notification per 5 min; "Cloud Monitoring allows each log-match policy
+  20 alerts and 20 notifications a day; the split keeps one check from spending another group's allowance"; REQ-D1-27
+  "policies A1 to A10 exist". Requirements change: REQ-D1-27 is amended in place; no id is added or withdrawn. Q-115
+  (asked 2026-12-31 and answered "Just document it", not applied) and Q-116 (reserved by M4c.7z, not asked) get their
+  rows so the register stays whole; the status line says Q-116 is unanswered. Code: `ops/infra/es_infra/alerts.py`
+  (M4c.7y). Tickets updated: none (every ticket that names A1 to A6 or A2's events has run; the unrun M4c.7b, M4c.7c and
+  the tail name neither) · approver: the operator, **"Yes, split into five (Recommended)"** (GATE DECISIONS
+  2027-01-01T03:52:59Z), on Q-117 as drafted in M4c.7y's Notes; the §9.2, §9.9 and §9.13 edits and the Q-115 and Q-116
+  rows are the worker's reading under those words · Q-117 · ADR: ADR-096, written with this amendment.
 
 ## Decomposition decisions
 

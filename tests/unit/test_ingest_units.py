@@ -108,6 +108,7 @@ def test_the_worker_refuses_to_start_with_episteme_enabled_and_no_fixture(
     import es.worker.__main__ as worker_main
 
     monkeypatch.setenv("ES_DATABASE_URL", "postgresql://es_owner@127.0.0.1/es")
+    monkeypatch.setattr(worker_main, "ALERT_STATE", tmp_path / "alert-state.json")  # never the real path (M4c.7y)
     monkeypatch.setattr(worker_main, "load_sources", lambda: EpistemeSettings(True, "e2-1", "0" * 64, "none.json"))
     assert worker_main.main() == 2 and "sources.episteme" in capsys.readouterr().err
 

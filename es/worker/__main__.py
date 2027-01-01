@@ -14,6 +14,7 @@ import asyncio
 import logging
 import signal
 import sys
+from pathlib import Path
 from typing import Any
 
 from psycopg_pool import AsyncConnectionPool
@@ -30,6 +31,10 @@ from es.ops.ops_check import OpsCheck
 from es.shell.redaction import configure_logging
 from es.shell.safety import mirror_pending
 from es.worker.worker import DeliveriesFactory, Worker
+
+# The bridge's throttle, in the container's writable layer: it survives a restart in place (a crash loop) and a stack
+# stop and start, and a recreated container starts it empty (M4c.7y, ADR-096). Tests redirect it.
+ALERT_STATE = Path("/tmp/es-ops-alert/worker.json")  # noqa: S108 (the container's own /tmp, one process)
 
 
 def deliveries(files: SecretFiles) -> DeliveriesFactory:
@@ -59,7 +64,7 @@ async def _serve(worker: Worker) -> None:
 
 def main() -> int:
     configure_logging("%(asctime)s %(levelname)s %(name)s %(message)s", level=logging.INFO)  # §8.4 redaction
-    install_alert_bridge("worker")  # every ALERT line also writes the ops.alert line A2 matches (Part 09 §9.11)
+    install_alert_bridge("worker", state=ALERT_STATE)  # every ALERT line also writes its ops.alert line (§9.11)
     try:
         settings = Settings.from_env()
         if settings.mode == "drill":  # Part 09 §9.10: a drill starts no worker (no ingest, no webhook, no upload)
