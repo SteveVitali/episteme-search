@@ -17,11 +17,11 @@
 
 ```
 projectStatus:   IN_PROGRESS                      # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M4c.7b   # then M4c.7c, then GATE-G3
-lastCompleted:   M4c.7y         # PR #94, ci: pass #94@f05ffec (test 53086921425; images 53086921452; eval-replay 53086921477); 2027-01-01T04:28:05Z
+nextTicket:      M4c.7c   # then GATE-G3
+lastCompleted:   M4c.7b         # PR #95, ci: pass #95@b8eabe6 (images 53155661693; eval-replay 53155661687; test 53155661711); 2027-01-01T15:12:20Z
 blockedOn:       
 pauseRequested:  false
-returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13, HUMAN-H14, HUMAN-H8, HUMAN-H11, HUMAN-H12, HUMAN-H15, HUMAN-H18, M4c.10, M4c.10a, M4c.10b, M4c.10c, M4c.10d, M4c.7, M4c.7y  # comma-separated ticket ids only
+returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13, HUMAN-H14, HUMAN-H8, HUMAN-H11, HUMAN-H12, HUMAN-H15, HUMAN-H18, M4c.10, M4c.10a, M4c.10b, M4c.10c, M4c.10d, M4c.7, M4c.7y, M4c.7b  # comma-separated ticket ids only
 manifest:        docs/tickets/00_MANIFEST.md
 canonicalSpec:   docs/episteme-search-spec.md
 memoryRoot:      docs/build
@@ -29,13 +29,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m4c.7y-one-noisy-check-does-not-silence-another
+chainTip:        build/m4c.7b-the-search-speed
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2027-01-01T04:44:32Z
+updatedAt:       2027-01-01T15:12:20Z
 ```
 
 ## OPEN FINDINGS
@@ -549,6 +549,12 @@ updatedAt:       2027-01-01T04:44:32Z
 |---|---|---|---|
 | M4c.7y | D-M4c.7y-1 (the split applied live; scoped to M4c, so GATE-G3); D-M4c.7y-3 (the capacity model's policy count; GATE-G3) | (1) land PR #94 when it is green (the merge tool leaves the newest chain PR alone); the orchestrator then runs D-M4c.7y-1's steps under your yes of 2027-01-01T03:52:59Z (expires 2027-01-08T00:00Z). (2) After its `pulumi up`: say whether the five test emails arrived (A2, A7 to A10, marked `half=test`). (3) Rule on D-M4c.7y-3: re-run the capacity worksheet with $2.80 and amend §10.5 and §9.2's $64 budget, or accept the difference until 2027-09-01. (4) Optional (contract Notes): whether §9.11 should say the doubling in words, and whether `worker-heartbeat` belongs with A9 | none: the ticket is done; the rows are the orchestrator's and the operator's |
 
+- 2027-01-01T15:12:20Z — M4c.7b closed with PR #95 open (`ci: pass #95@b8eabe6 (images 53155661693; eval-replay 53155661687; test 53155661711)`). Two rows are owed before GATE-G3: D-M4c.7b-2 (the S1 comparison, not run for lack of memory on the build machine; before M4c.7c's first S1 run or paid call) and D-M4c.7b-1 (the deploy and the re-measurement, on the operator's yes).
+
+| ticket | gates | what the operator must do | re-run line |
+|---|---|---|---|
+| M4c.7b | D-M4c.7b-2 (the S1 comparison and timings; GATE-G3, and before M4c.7c's first S1 run or paid call); D-M4c.7b-1 (the deploy and the re-measurement; GATE-G3) | (1) land PR #95 once M4c.7c's PR exists (the merge tool leaves the newest chain PR alone). (2) The orchestrator runs D-M4c.7b-2 in the first heavy slot on the build machine; any differing query stops and comes to you. (3) For D-M4c.7b-1, read `eval/reports/speed-2027-01-01.md` § "Still missed after this fix" and decide on the deploy: the yes names the items in the row, the `predeploy-<git_sha>` snapshot and RB-10 step 2, with `expires:` and `voided-by:`, and is asked with D-M4c.7b-2's state. (4) The dense scan's graduation (HNSW or a larger VM) is yours at a ticket | D-M4c.7b-2: the row's command; D-M4c.7b-1: its acts in order |
+
 ## PHASE LOG — Round 1
 
 <!-- The LAST region and the only append target: new entries go at EOF; a new round opens
@@ -809,3 +815,4 @@ updatedAt:       2027-01-01T04:44:32Z
 - 2027-01-01T03:53:33Z — M4c.7y gate — the operator approved Q-117 (a) and pre-authorized D-M4c.7y-1 (expires 2027-01-08T00:00Z), and confirmed that the `jobs-failed` emails of 2026-12-31 arrived; GATE DECISIONS 2027-01-01T03:52:59Z · PR #93 (M4c.7a) merged to main as 1272525, main's ci and images green · production read at 03:53Z: `es-worker-1` 0 restarts since 2026-12-31T22:39:30Z, no `ops.alert` line since 22:40Z · chainTip → unchanged · next → M4c.7y · harness: claude-code/claude-opus-5-6/interactive
 - 2027-01-01T04:28:05Z — M4c.7y done — branch build/m4c.7y-one-noisy-check-does-not-silence-another · PR #94 · base: chain tip build/m4c.7a-rho-on-the-production-corpus-and-two-small-fixes @ 6fef111 (PR #93 merged to main as 1272525) · Q-117 (a): A2 split into five disjoint log-match policies (A2 the rest, A7 deploy and capper, A8 the feed, A9 data and backups, A10 renewals), an inventory test of 70 ids each matched by exactly one; the worker's throttle in `/tmp/es-ops-alert/worker.json` (ADR-096: a file, not a row); the doubling repeat (0, 1, 3, 7, 15, 31, 55 h, then daily); spec v1.12 → v1.13 (§9.11, REQ-D1-27; Appendix B Q-115 to Q-117); review blocker fixed: the host-carried `es/` files now target py313 (the formatter had written PEP 758 `except A, B:`), with a grammar test · **Verify:** targeted unit 397 passed, 2 skipped (`-n 2`); full suites in CI only (the operator's session asked for no local full run); 12 of 12 mutants killed; `make lint` clean; `BUILD.sh --check` PASSED; `py_compile` under 3.13 clean · **Deferrals:** opened D-M4c.7y-1, D-M4c.7y-2, D-M4c.7y-3; closed none · **Deviations:** about 536 changed lines of code and tests against ≤ 400 (the declared cut not taken); one host-test wait changed (it pinned the hourly repeat) · chainTip → build/m4c.7y-one-noisy-check-does-not-silence-another · next → M4c.7b · ci: pass #94@f05ffec (test 53086921425; images 53086921452; eval-replay 53086921477) · layer: fixture-verified · harness: claude-code/claude-opus-5-5/headless
 - 2027-01-01T04:44:32Z — M4c.7y repair — PR #94 merged to main as 67c785c (main's ci and images still running at 04:44Z); D-M4c.7y-1 waits on the operator (OPEN FINDINGS 2027-01-01T04:44:32Z) · the scheduled `nightly` 53088505993 on `main` @ 1272525 is green with its test steps run: D-M4c.4b-1 and D-M4c.10c-1 DONE · M4c.7b may run: it does not depend on D-M4c.7y-1 · chainTip → unchanged · next → M4c.7b · harness: claude-code/claude-opus-5-6/interactive
+- 2027-01-01T15:12:20Z — M4c.7b done — branch build/m4c.7b-the-search-speed · PR #95 · base: chain tip build/m4c.7y-one-noisy-check-does-not-silence-another @ d5f0026 (PR #94 merged to main as 67c785c). The diagnosis (`eval/reports/speed-2027-01-01.md`): the bench's 51 `unavailable` answers were 51 statement timeouts of §5.2.4's relaxed level (its GIN scan over 280 operands), and `es_api`'s parallel worker contends on two vCPUs of one core. The fixes: the relaxed query written by halves (Q-118 (i), GATE DECISIONS 2027-01-01T07:17:50Z; spec v1.13 → v1.14); migration 0004 (`es_api` 0 parallel workers under §3.1.1); the search route's 503 logs its step and class; `eval-replay`'s level-2 plan pin re-baselined in its own commit (2 GS-T queries, Seq Scan → GIN Bitmap Index Scan; ranked ids and metrics unchanged). Still missed on the dense scan: cold `semantic`, similar, and first pages at c4 (stop-and-ask: HNSW or a larger VM). One RB-5 drill copy (yes of 2026-12-31T20:14:13Z), deleted the same day, about $0.04. **Verify:** targeted unit 1,062 passed; DB and contract 70 + 662 passed, 1 skipped, in the driving session's heavy slot; `eval-replay` identical 120 of 120; the drill's level 2 identical 184 of 184; `BUILD.sh --check` PASSED; `make lint` clean; the full suites in CI only (the Mac was shared). **NOT MET IN FULL:** AC 3 and AC 5's S1 part. The S1 comparison and timings were not run, because memory never reached 22% free; the driving session's decision at 15:00Z, not an operator waiver. They are owed as D-M4c.7b-2. **Deferrals:** opened D-M4c.7b-1 and D-M4c.7b-2; closed none. **Deviations:** the D-3 stop rule (recorded); the drill's streamed release copy. **Findings:** OPEN FINDINGS 2027-01-01T10:03:49Z (a degraded search is scored as its variant; M4c.7c can reach it) and the §5.1.1 reconciliation line · chainTip → build/m4c.7b-the-search-speed · next → M4c.7c · ci: pass #95@b8eabe6 (images 53155661693; eval-replay 53155661687; test 53155661711) · layer: fixture-verified · harness: claude-code/claude-opus-5-5/headless

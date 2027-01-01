@@ -307,3 +307,23 @@ decided to close the ticket without the S1 comparison and timings. This is its c
   before M4c.7c's first S1 run or paid call.
 - **D-M4c.7b-1's yes must be asked with this gap stated.** Its row says so.
 - The full suites run in CI only; no Docker and nothing heavy on this Mac from here.
+
+## Evidence report
+
+- **PR:** #95 against `build/m4c.7y-one-noisy-check-does-not-silence-another`.
+  `ci: pass #95@b8eabe6 (images 53155661693; eval-replay 53155661687; test 53155661711)`. The full suites ran in CI
+  only.
+- **ACs:**
+  1. The report: met (live-executed), with the D-3 stop-rule deviation recorded.
+  2. The order of fixes: met (engineered).
+  3. Quality: **NOT MET IN FULL**. `eval-replay` 120 of 120 and the drill 184 of 184 identical; S1 not run
+     (D-M4c.7b-2).
+  4. A test for each part of the fix: met (fixture-verified).
+  5. The evidence before the deploy: **NOT MET IN FULL**. The S1 timings were not run (D-M4c.7b-2).
+  6. D-M4c.7b-1: met (engineered).
+  7. The universal phase-gate AC: met, with AC 3 and AC 5 as stated.
+- **Deferrals:** opened D-M4c.7b-1 (V) and D-M4c.7b-2 (V); closed none.
+- **Deviations:** the D-3 stop rule; the drill's streamed release copy; the S1 step not run. Size: 825 changed lines of
+  code and tests, against ≤ 1,200.
+- **Layer:** fixture-verified. The live part is D-M4c.7b-1.
+- **Finished:** 2027-01-01T15:12:20Z
