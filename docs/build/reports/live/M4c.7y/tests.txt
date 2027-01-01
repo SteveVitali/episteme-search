@@ -1,0 +1,7 @@
+2027-01-01T05:02:00Z sent event=ops.alert check=alert-test half=test exit 0
+2027-01-01T05:02:04Z sent event=deploy.failed check=alert-test half=test exit 0
+2027-01-01T05:02:07Z sent event=ops.alert check=ccnews_stalled half=test exit 0
+2027-01-01T05:02:11Z sent event=ops.alert check=snapshot-age half=test exit 0
+2027-01-01T05:02:14Z sent event=ops.alert check=cert-days-left half=test exit 0
+2027-01-01T05:10:35Z resent event=ops.alert check=ccnews_stalled half=test exit 0
+2027-01-01T05:11:36Z resent event=ops.alert check=snapshot-age half=test exit 0

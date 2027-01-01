@@ -1,0 +1,10 @@
+2027-01-01T05:02:33Z	A10 renewals	Log match condition with labels {check=cert-days-left,event=ops.alert,half=test} fired for Global.
+2027-01-01T05:02:33Z	A10 renewals	Log match condition with labels {check=cert-days-left,event=ops.alert,half=test} fired for Global.
+2027-01-01T05:02:33Z	A2 log match	Log match condition with labels {check=ccnews_stalled,event=ops.alert,half=test} fired for Global.
+2027-01-01T05:02:33Z	A2 log match	Log match condition with labels {check=ccnews_stalled,event=ops.alert,half=test} fired for Global.
+2027-01-01T05:02:17Z	A2 log match	Log match condition with labels {check=alert-test,event=ops.alert,half=test} fired for Global.
+2027-01-01T05:02:17Z	A7 deploy and capper	Log match condition with labels {check=alert-test,event=deploy.failed,half=test} fired for Global.
+2027-01-01T05:02:17Z	A2 log match	Log match condition with labels {check=alert-test,event=ops.alert,half=test} fired for Global.
+2027-01-01T05:02:17Z	A7 deploy and capper	Log match condition with labels {check=alert-test,event=deploy.failed,half=test} fired for Global.
+2027-01-01T05:10:58Z	A8 the feed	 {check=ccnews_stalled,event=ops.alert,half=test} 
+2027-01-01T05:12:12Z	A9 data and backups	 {check=snapshot-age,event=ops.alert,half=test} 
