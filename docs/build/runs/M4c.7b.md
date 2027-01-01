@@ -221,3 +221,39 @@ No blocker. Dispositions:
 - **The heavy slot** is set for about 09:45Z, held until the driving session says "GO". The conditions: memory ≥ 22%
   free to start, stop at 18%; the image pulled at the slot's start; `es-s1-db` stopped afterwards, its container and
   volume kept.
+
+## The heavy slot, first part (09:42Z to 10:00Z; GO from the driving session)
+
+Pre-state: 26% memory free, 29 GiB disk free. The pinned `pgvector/pgvector:0.8.7-pg18-trixie` was pulled. The test
+database ran on 127.0.0.1:55453, because 55433 is `episteme-jobs-db-1`'s and was left alone.
+
+- **DB and contract tests (`-n 2`):** `tests/db/test_lexical_leg.py`, `tests/db/test_roles.py` and
+  `tests/contract/test_search_endpoint.py`: 70 passed in 13.6 s. That includes the halves-against-combinations
+  equivalence test and the four 503 log tests. Then 35 more `tests/db` files touching the lexical leg, roles or
+  migrations: 662 passed, 1 skipped (bm25s, the eval extra).
+- **Not run here:** `tests/images/test_migrated_db.py`. It needs the compose stack's built db image; CI's images job
+  runs it.
+- **`make eval-replay-measure`:** identical ranked ids on all 120 queries; GS-T mean nDCG@10 0.666416 and GS-K MRR@10
+  0.995, as the baseline. It failed only on the plan pin. On 2 GS-T queries (gs-t-087c7ef55e, gs-t-0ed5c4b2da),
+  level 2 now plans a Bitmap Index Scan on `search_text_tsv`, where the 280-operand combinations form planned a Seq
+  Scan. **The plan pin was re-baselined in its own commit:** `--write-baseline` with the reason; `baseline.json`'s
+  metrics unchanged; `plans.json` records the two new plan shapes and their buffers. The rerun PASSED.
+- **The S1 variants runs did not complete.** The base GS-T run (`es-eval variants --group base`, with an empty key
+  file so that a cache miss cannot call Voyage) sat at 0% CPU for about 10 minutes. Its two S1 connections were idle,
+  and I killed it at 10:00Z.
+  - **The cause, read afterwards from the code and the data:** the GS-T cache holds 96 query vectors, from M1.9's run
+    of 96 queries, while dev and test now hold 212 items. The 116 misses make the client factory fail, so
+    `QueryEmbedder` degrades the search to lexical, as §5.11.3 wants. `variants._run` then retries every search not
+    served in its mode `RERANK_RETRIES` = 3 times with a 2 s sleep: about 18 s per missing query over the three
+    non-lexical variants. So the run was asleep, not hung.
+  - **Ruled out:** the S1 database's log holds no failed login in the window, so my first guess (es_api's auth on S1)
+    was wrong. A refused login cannot hang the product code either: `pool.wait()` raises `PoolTimeout`, and the search
+    route maps it to a logged 503.
+  - Not a product defect, and no finding. The contract says "a miss refuses that query and stops the run to ask", and
+    `variants` degrades quietly instead. That is the evaluation tool's behaviour, noted here.
+- **Memory free fell to 17% at 10:00Z** (other sessions were active), below the 18% stop. Docker work stopped:
+  `es-s1-db` stopped (container and volume kept), the test database removed. The S1 timings did not run.
+- **Hybrid and semantic sameness is inferred, not run:** the lexical hits plus unchanged dense and fusion code (the
+  diff touches neither `es/search/dense.py` nor the fusion). The second slot compares the lexical leg on S1 directly,
+  through the product's `SqlLexicalRetriever`, for every GS-T and GS-K dev/test query, then times the relaxed ones
+  (`/tmp/m4c7b/s1_ids.py`: connect 10 s, statement 30 s, an 11-minute wall clock, results written as it goes).
