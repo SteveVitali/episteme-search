@@ -1,0 +1,5 @@
+2027-01-01T17:32:36Z
+SET
+0
+5s
+{"status":"ok","release":"sha256:b60fbbb890474aa3aea965d7d50dc0f8a1ed82bbef909dfb135b3dcca1052682","worker_heartbeat_age_s":40,"ingest_lag_s":5958,"client_ip":null}

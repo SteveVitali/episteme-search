@@ -1,0 +1,71 @@
+2027-01-01T16:34:48Z
+/opt/es/releases/0189eb25c05f8fb3f614bfe08705586bdf585dc8
+{
+ "releases": [
+  {
+   "git_sha": "0189eb25c05f8fb3f614bfe08705586bdf585dc8",
+   "app_digest": "sha256:90b14d78970a8405629e8e065ed2fb90b9837dc7e3fd9a594118d480c591d5cb",
+   "db_digest": "sha256:4410511ff7a02e1c17edd7beb73f3dbe255cd99040ed4ca85628640c1a97c912",
+   "applied_at": "2026-12-31T22:39:31.587981+00:00"
+  },
+  {
+   "git_sha": "59d4adc270c1a1208482cfcc1200588a18e7782b",
+   "app_digest": "sha256:ff3032a541fc153c1ff0d49443c4af94af3c6b13203cfcc9ca8b3986505539df",
+   "db_digest": "sha256:417862caa0dadf37e39db6b6bed9df06744ebbf11811688653d3e03f2b7f51d6",
+   "applied_at": "2026-12-31T02:43:0
+api Up 18 hours
+db Up 18 hours (healthy)
+extract Up 18 hours
+proxy Up 37 hours
+worker Up 18 hours
+worker restarts=0 status=running
+{"status":"ok","release":"sha256:90b14d78970a8405629e8e065ed2fb90b9837dc7e3fd9a594118d480c591d5cb","worker_heartbeat_age_s":36,"ingest_lag_s":2491,"client_ip":null}
+{"alerted": {"cert-days-left": "2026-12-26T16:33:36.432013+00:00", "control-file": "2026-12-24T05:03:25.866869+00:00", "gate-closed": "2026-12-26T18:40:00.493762+00:00", "snapshot-age": "2026-12-24T08:05:02.441823+00:00", "userstate-age": "2026-12-25T23:25:36.396192+00:00", "worker-heartbeat": "2026-12-29T09:31:34.772440+00:00"}, "control_tried": "2027-01-01T16:31:58.867706+00:00", "drops": [["2027-01-01T16:29:49.776851+00:00", 0], ["2027-01-01T16:30:54.873436+00:00", 0], ["2027-01-01T16:31:58.867706+00:00", 0], ["2027-01-01T16:32:59.782224+00:00", 0], ["2027-01-01T16:34:04.774639+00:00", 0]], "floods": []}
+host worker-heartbeat lines since 04:33Z: 0
+host files check exit 0
+SET
+SET
+key | value | updated_at
+worker_heartbeat | "2027-01-01T16:34:13.214736+00:00" | 2027-01-01 16:34:13.214736+00
+ccnews_last_new_path_at | "2027-01-01T16:20:01.891811+00:00" | 2027-01-01 16:20:01.891811+00
+ingested_through | "2027-01-01T15:53:18+00:00" | 2027-01-01 16:22:32.797065+00
+(3 rows)
+kind | state | count | max
+budget_pacing | succeeded | 1 | 2027-01-01 00:00:04.376681+00
+ccnews_list | succeeded | 20 | 2027-01-01 16:20:01.453417+00
+ccnews_list | dead | 16 | 2026-12-31 20:20:02.844164+00
+embed | succeeded | 211 | 2027-01-01 16:22:32.363663+00
+embed_stall | succeeded | 79 | 2027-01-01 16:30:01.930069+00
+embed_stall | dead | 65 | 2026-12-31 20:45:30.395283+00
+expire_short | succeeded | 432 | 2027-01-01 16:30:01.930069+00
+ingest_file | succeeded | 12 | 2027-01-01 16:20:01.891811+00
+lexeme_df | succeeded | 1 | 2027-01-01 01:00:01.892356+00
+monitor_embed | succeeded | 36 | 2027-01-01 16:00:00.664631+00
+monitors_eval | succeeded | 2099 | 2027-01-01 16:34:02.092952+00
+outlet_stats | succeeded | 20 | 2027-01-01 16:00:00.664631+00
+outlet_stats | dead | 16 | 2026-12-31 20:00:54.999376+00
+purge_limits | succeeded | 36 | 2027-01-01 16:00:00.664631+00
+purge_removed | succeeded | 144 | 2027-01-01 16:30:01.930069+00
+purge_sessions | succeeded | 144 | 2027-01-01 16:30:01.930069+00
+quota_check | succeeded | 1 | 2027-01-01 03:30:04.340181+00
+retention | succeeded | 1 | 2027-01-01 03:00:03.143574+00
+retention_monthly | succeeded | 1 | 2027-01-01 04:00:00.479314+00
+spend_sweep | succeeded | 2099 | 2027-01-01 16:34:02.092952+00
+summary_sweep | succeeded | 1 | 2027-01-01 04:30:01.64624+00
+suppression_check | succeeded | 1 | 2027-01-01 02:00:04.259323+00
+(22 rows)
+state | count
+skipped | 1
+done | 1057
+(2 rows)
+status | count
+live | 792353
+(1 row)
+budget | period_start | committed_micro_usd | cap_micro_usd
+llm_month | 2027-01-01 | 0 | 20000000
+variable_month | 2027-01-01 | 27566 | 31000000
+voyage_month | 2027-01-01 | 27566 | 11000000
+llm_month | 2026-12-01 | 941283 | 20000000
+variable_month | 2026-12-01 | 6467307 | 22930000
+voyage_month | 2026-12-01 | 5526024 | 11000000
+(6 rows)

@@ -1,0 +1,18 @@
+2027-01-01T17:32:05Z
+lines 26949
+client-ip-lost 10387
+statement timeouts 0
+database unavailable on EP-01 0
+error lines: 0
+worker restarts=0 started=2027-01-01T16:41:46.467523302Z
+ls: cannot access '/tmp/es-ops-alert': No such file or directory
+provider | feature | state | count | micro
+voyage | embed_query | settled | 1006 | 1034
+(1 row)
+bench-queries.jsonl
+bench.log
+bench.sh
+key-create.log
+kit
+out
+triggers-before.txt

@@ -1,0 +1,7 @@
+2027-01-01T16:38:45Z
+/opt/es/host/lib/es/obs/ops_alert.py
+check before: exit 1
+install: exit 0
+daemon-reload: exit 0
+check after: exit 0
+2027-01-01T16:38:47Z

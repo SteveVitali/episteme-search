@@ -123,3 +123,17 @@ Read 2027-01-01T00:27:47Z to 00:48:25Z by M4c.7a on es-vm over R-1 (IAP SSH, `ps
 
 This addendum reports facts only. It ticks no box, is not a signature, and leaves `Status:` as it was. Nobody had confirmed anything in this block when it was written.
 <!-- agent-drafted:end -->
+
+## Addendum 2027-01-01T17:33:11Z — rows 2 and 3, and the Dense and Lexical triggers, re-measured after M4c.7b's deploy (claude-code/claude-opus-5-6/interactive)
+
+<!-- agent-drafted:begin sha256=6811aad7a2add84d2b2e053b285b8290b86651efd2c384fb6725e29bba30875d -->
+Read 2027-01-01T16:41:17Z to 17:32:36Z by the orchestrator on es-vm, release ca86d5c (deployed 16:38:25Z on GATE DECISIONS 2027-01-01T16:34:29Z), plan `bench`, one temporary key (revoked), a cold start, no Asks and no rerank. Report: `eval/reports/bench-2027-01-01.json` (`es-bench/1`; 57 rows, 21 breaches against 29 on 2026-12-31). Captures: `docs/build/reports/live/M4c.7b/`. Layer: live-executed. Milliseconds, p95; the 2026-12-31 value in brackets.
+- **Row 2, concurrency 1, warm pass 2, loopback:** `lexical` GS-T 168 (398), GS-K 196 (831), broad 197 (218): all within 450. `hybrid` GS-T 519 (689), GS-K 597 (1,192), broad 557 (565): all within 800; the highest warm value is GS-T's 794 in pass 1. Public name: `lexical` GS-T 175 (351), `hybrid` GS-T 620 (703). Cold: `hybrid` GS-T **928** (1,168) and GS-K 575 (1,227); `semantic` **803** and **765** against 350 (802, 764).
+- **Row 2, concurrency 4, both warm passes:** every set still breaches. `hybrid` 1,757 to 2,484 (2,003 to 3,178) against 800; `lexical` 495 to 808 (592 to 2,710) against 450. The operator accepted this gap for launch (GATE DECISIONS 2027-01-01T16:34:29Z, second row).
+- **Answers:** 0 `unavailable` of 9,625 searches (51 of 9,623); journald for the run holds 0 statement timeouts and 0 `database unavailable on EP-01` lines.
+- **Row 3:** page 2 at concurrency 1, 23 to 40; at concurrency 4, 73 to 75 (92.5 to 102.5): within 100. Similar documents **453** to **463** warm (432 to 457), **550** cold, **1,527** to **1,636** at concurrency 4, against 400. Document reads 18 to 45, within 100.
+- **§11.11.1:** Lexical VM p95 228 (833), below 400; its BM25 gap, 0.145, still fires. Dense VM p95 541 (569), above 350, fires; the corpus is 792,353 documents.
+- **Not re-measured:** ρ (the dense leg is unchanged), row 4's Asks, rerank. **Not run:** D-M4c.7b-2, the comparison of old and new lexical results on S1.
+
+This addendum reports facts only. It ticks no box, is not a signature, and leaves `Status:` as it was. Nobody had confirmed anything in this block when it was written.
+<!-- agent-drafted:end -->

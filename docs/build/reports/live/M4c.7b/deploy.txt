@@ -1,0 +1,17 @@
+deploy.yml run 53166869409, action=deploy, 2027-01-01T16:35:22Z to 16:38:25Z, success
+2027-01-01T16:36:46.9366943Z Creating snapshot(s) predeploy-ca86d5ce44da9f1594e271a9b2a4c656e9d36cf4...
+2027-01-01T16:38:22.0997149Z deploy: step 1: deploy ca86d5ce44da9f1594e271a9b2a4c656e9d36cf4: app sha256:b60fbbb890474aa3aea965d7d50dc0f8a1ed82bbef909dfb135b3dcca1052682, db sha256:b493d68fb04f15f44f69f009959b40b4a4d6cced1bcefe044740913d98aa9f21
+2027-01-01T16:38:22.0998476Z deploy: step 2: imported a run key (expires in 150 min)
+2027-01-01T16:38:22.0998974Z deploy: step 2: snapshot predeploy-ca86d5ce44da9f1594e271a9b2a4c656e9d36cf4 of es-data
+2027-01-01T16:38:22.0999874Z {"action":"check the references","event":"deploy.step","step":1}
+2027-01-01T16:38:22.1000381Z {"action":"pull, copy the release files, validate","event":"deploy.step","step":2}
+2027-01-01T16:38:22.1000812Z {"action":"db","event":"deploy.step","step":3}
+2027-01-01T16:38:22.1001148Z {"action":"migrate","event":"deploy.step","step":4}
+2027-01-01T16:38:22.1001478Z {"action":"api","event":"deploy.step","step":5}
+2027-01-01T16:38:22.1001801Z {"action":"proxy","event":"deploy.step","step":6}
+2027-01-01T16:38:22.1002157Z {"action":"extract and worker","event":"deploy.step","step":7}
+2027-01-01T16:38:22.1002532Z {"action":"record","event":"deploy.step","step":8}
+2027-01-01T16:38:22.1004790Z {"app_digest":"sha256:b60fbbb890474aa3aea965d7d50dc0f8a1ed82bbef909dfb135b3dcca1052682","db_digest":"sha256:b493d68fb04f15f44f69f009959b40b4a4d6cced1bcefe044740913d98aa9f21","db_recreated":true,"event":"deploy.applied","git_sha":"ca86d5ce44da9f1594e271a9b2a4c656e9d36cf4","host_files":"mismatch","host_files_differ":["/opt/es/host/lib/es/obs/ops_alert.py"],"migrations_pending":true,"proxy":"unchanged","releases":["ca86d5ce44da9f1594e271a9b2a4c656e9d36cf4","0189eb25c05f8fb3f614bfe08705586bdf585dc8","59d4adc270c1a1208482cfcc1200588a18e7782b","edec59ba351148975d5edf2375d131fdd03987c4","e5bc86b56986f73d636457aca10766a2eecce516"]}
+2027-01-01T16:38:22.1007613Z deploy: step 4: tagged applied-ca86d5ce44da9f1594e271a9b2a4c656e9d36cf4; dropped ['app:applied-6702bb81d33dd3230959e62b120db0cbb1010e43', 'db:applied-6702bb81d33dd3230959e62b120db0cbb1010e43']
+2027-01-01T16:38:22.1009402Z {"event": "deploy.done", "action": "deploy", "git_sha": "ca86d5ce44da9f1594e271a9b2a4c656e9d36cf4", "snapshot": ["predeploy-ca86d5ce44da9f1594e271a9b2a4c656e9d36cf4"], "dropped": ["app:applied-6702bb81d33dd3230959e62b120db0cbb1010e43", "db:applied-6702bb81d33dd3230959e62b120db0cbb1010e43"]}
+snapshot: READY, storageLocations us-central1
