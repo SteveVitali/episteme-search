@@ -102,7 +102,7 @@ Budget values are Part 10 §10.5's; this section owns the vendor and GCP control
 |---|---|
 | `costIntervalStart` is not the current UTC month | ignore |
 | any other | replace `control/gcp-budget.json` = `{"month":"YYYY-MM","ratio":n,"written_at":…}`, so that a silent feed shows as an old file (§9.11; O2) |
-| ratio ≥ 1.2 | the above; stop `es-vm` if it runs; log `capper.stopped`; alert (A2) |
+| ratio ≥ 1.2 | the above; stop `es-vm` if it runs; log `capper.stopped`; alert (A7) |
 
 The capper is idempotent, never disables billing (that can delete the disks a restore needs) and never starts anything
 (RB-7).
@@ -559,7 +559,7 @@ releases).
   request that is still running 10 s after the stop fails, and a longer stream is cut. An Ask cut this way settles as
   orphaned (Part 06 §6.9). "About 10 s" is the ruling's figure; M4c.10 measures it.
 - **On a failure** the script stops at that step, logs `deploy.failed` with the step and the reason, and the job fails;
-  A2 alerts. Nothing is undone and nothing is retried by itself. Before step 5 the old release still serves; after it,
+  A7 alerts. Nothing is undone and nothing is retried by itself. Before step 5 the old release still serves; after it,
   the operator reads the log and either starts `rollback` or fixes forward (RB-1, RB-2). Migrations are not reversed,
   which is why they expand first.
 - **No second writer.** Nothing on the VM polls for a release, and no object in a bucket names one (Q-81).
@@ -696,11 +696,18 @@ cannot report. Each breached check writes one `ops.alert` line, at most once an 
 | Policy | Condition | Charge (documented, 12_D1; from 2027-09-01) |
 |---|---|---|
 | A1 | uptime fails from at least 2 regions for 3 min | free |
-| A2 | log match on `ops.alert`, `deploy.failed` or `capper.stopped`; at most one notification per 5 min | $0.35 a month |
+| A2 | log match on `ops.alert` for any check not routed to A8 to A10; at most one notification per 5 min | $0.35 a month |
 | A3 | CPU > 90% for 30 min | $0.35 |
 | A4 | memory > 90% for 10 min | $0.35 |
 | A5 | disk ≥ 85% (backstop if the ops check stalls) | $0.35 |
 | A6 | `uptime_check/time_until_ssl_cert_expires` < 10 days | free |
+| A7 | log match on `deploy.failed` or `capper.stopped` | $0.35 |
+| A8 | log match on `ops.alert` for `ccnews_stalled` | $0.35 |
+| A9 | log match on `ops.alert` for the data and backup checks: data and boot disk, hot set, snapshots, detached disks, `userstate-age`, safety records | $0.35 |
+| A10 | log match on `ops.alert` for `cert-days-left`, the domain registration and the DMCA designation | $0.35 |
+
+Cloud Monitoring allows each log-match policy 20 alerts and 20 notifications a day; the split keeps one check from
+spending another group's allowance (Q-117). A7 to A10 are A2's kind: at most one notification per 5 min each.
 
 Notifications go to an e-mail role address (Q-47; held in configuration outside the repository) and the Cloud Monitoring
 mobile app.
@@ -735,7 +742,7 @@ intake checklists of Part 02 §2.9 and its one reply template.
 |---|---|---|
 | **RB-1 Deploy**: a merged change | start `deploy.yml` with the commit, at a quiet hour; wait for `deploy.applied`; on `deploy.failed` read the job's log, then start `rollback` (RB-2) or fix forward | `deploy.applied`; `/healthz` shows the digest; A1 stays quiet; the probe, when the release changes the Caddyfile or the proxy digest |
 | **RB-2 Roll back**: a bad release | start `deploy.yml` with `rollback` and one of the last five applied commits. If a migration damaged data: maintenance, stop the stack, swap `es-data` for a disk from `predeploy-<sha>` (RB-4, with the previous release's images, so that `migrate --migrate-only` leaves the old schema and `es-restore` takes the copy made before the migration), then `rollback`. The gate refuses a record that the old schema cannot hold (Part 03 §3.11): then fix forward | `deploy.applied`; the gate's log |
-| **RB-3 Incident**: A1–A6 or a report | acknowledge; `/healthz` by public name and on the VM over IAP SSH; errors of the last 30 min; classify: edge (DNS, certificate, host firewall, Caddy, flood), VM, database, vendor. Abuse: `es-edge status` (top sources by connections and bytes), `block`, `es-deny-incident`, ban the account; if distributed, `signup pause`, then `shut`; record bytes and cost; write an incident note (time, cause, fix, follow-up) | `/healthz` 200; counters back to normal |
+| **RB-3 Incident**: A1–A10 or a report | acknowledge; `/healthz` by public name and on the VM over IAP SSH; errors of the last 30 min; classify: edge (DNS, certificate, host firewall, Caddy, flood), VM, database, vendor. Abuse: `es-edge status` (top sources by connections and bytes), `block`, `es-deny-incident`, ban the account; if distributed, `signup pause`, then `shut`; record bytes and cost; write an incident note (time, cause, fix, follow-up) | `/healthz` 200; counters back to normal |
 | **RB-4 Restore on the same VM**: data disk lost or corrupt | stop `es-userstate-dump.timer` and the stack; make a disk from the newest good snapshot, never one older than 11 days (safety records are read for 12; older means the cold path); attach it as `es-data`; delete the old disk within 13 days; start `db`; `migrate --migrate-only`; `es-restore` (Part 03 §3.11.3); start the rest (the gate applies the safety records), and the timer last. If the gate stops on a bad object, delete that object with the operator's own credentials and start again. Repeat what the last hour lost and the operator knows of: lifts and other loosening (Q-90), policy values, legal requests | a known suppression gives 404; a revoked test key gives 401; the watermark has not dropped; the month's Claude and Voyage spend compared with the vendors' reports and `committed` raised to them (Part 06 §6.13) |
 | **RB-5 Restore drill**: monthly | newest snapshot to `es-drill-data`; `es-drill` as §9.10, `ES_MODE=drill`; time the gate; delete VM and disk; record duration and result; delete intake mail past Part 02 §2.12's period. Quarterly also the cold path: newest `userstate/` loaded into an empty, migrated database and counted; no re-ingest, because drill mode starts no worker and calls no vendor (§9.10; Q-109). A real cold path first moves the budget (Part 10 §10.4) | RB-4's checks; the recorded times against §9.10; the monitor count and a non-default `window_days` after the cold path |
 | **RB-6 Key leak**: a secret exposed | *Anthropic, Voyage:* revoke at the vendor first; new version; `systemctl reload es-secrets`; restart api and worker; disable the old version; read vendor usage. *GitHub:* regenerate, same path. *`es-app-keys`:* by member (§9.8); a session leak is `DELETE FROM console_sessions`. *`es-db`:* `ALTER ROLE … PASSWORD`, new version, restart. *TLS key:* stop `proxy`, remove the host's files under `/var/lib/es/caddy`, start (one issuance), revoke the old certificate. *User key:* console or `es-admin key revoke`; while the bucket is unreachable, `account suspend` at once (it commits without its upload), then `key revoke --mirror-later`. *GCP identity:* disable the account, read the audit logs, rotate what it could read | the old credential fails; the probe passes |
@@ -807,7 +814,7 @@ Part 08's (H11, H13, H17).
 | REQ-D1-24 | MUST | M4c | Logs go from journald through the Ops Agent to `_Default`, kept 30 days. No sinks; Caddy access logs off; proxy logs follow REQ-F1-14; one request log per call with §9.11's fields; query text only there. | IaC test; the canary scan over journald; one search writes exactly one request line. | 12_D1 D12; 16_F1 |
 | REQ-D1-25 | MUST | M4c | Ops Agent metrics are limited to memory, disk usage and swap. | Agent configuration test. | 12_D1 D13 |
 | REQ-D1-26 | MUST | M4c | An uptime check on `/healthz` by the public name, with SSL validation (60 s, 3 regions). `/healthz` returns 200 only with the gate open and Postgres reachable, and exposes no secret. | Unit tests for each health state; IaC test. | 12_D1 D13; 16_F1 D10 |
-| REQ-D1-27 | MUST | M4c | The ops check implements §9.11's table, edge alerts included, and policies A1 to A6 exist. | A fixture test per check; IaC test of the policies. | 12_D1 D13; 16_F1 D10 |
+| REQ-D1-27 | MUST | M4c | The ops check implements §9.11's table, edge alerts included, and policies A1 to A10 exist. | A fixture test per check; IaC test of the policies. | 12_D1 D13; 16_F1 D10 |
 | REQ-D1-28 | MUST | M4c | Unattended security upgrades run with the Sunday reboot window. Docker is held. The stack recovers unattended after a reboot, with the host firewall table, sysctls and shaper loaded at boot. | An apt configuration check; a drill reboot returns `/healthz` to 200 and they are loaded. | 12_D1 D14; 16_F1 |
 | REQ-D1-29 | SHOULD | M4c | `app` and `db` are rebuilt weekly through Dependabot, with the PostgreSQL and pgvector packages held in `db`; Dependabot also bumps the `proxy` digest (minimum 2.11.9). | A test build shows `postgresql-18` unchanged and the OS packages upgraded. | 12_D1 D14; 16_F1 |
 | REQ-D1-30 | MUST | M4c | Postgres majors follow RB-9: `pg_upgrade --link`, a rehearsal, a pre-upgrade snapshot and a query comparison. | RB-9 exists, with 12_D1 F15's record as its rehearsal until §9.12's trigger fires; from then a rehearsal record in which §9.12's two queries match. | 12_D1 D14; 15_E1 D2 |

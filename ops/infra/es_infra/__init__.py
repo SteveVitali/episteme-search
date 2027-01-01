@@ -9,7 +9,7 @@ Modules: ``settings`` (the stack configuration keys), ``base`` (the provider, th
 ``storage`` (buckets, the ``es`` repository, the secrets), ``iam`` (identities, grants, federation) and
 ``budget`` (budget and topic), ``capper`` (``es-capper`` on that topic, its identity and grants; M4c.2) and
 ``observability`` (the ``_Default`` retention and the uptime check; M4c.3a) and ``alerts`` (the alert channel and
-policies A1 to A6; M4c.3b).
+policies A1 to A10; M4c.3b, and the log match split into A2 and A7 to A10 by M4c.7y).
 """
 
 from __future__ import annotations

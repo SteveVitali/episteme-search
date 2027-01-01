@@ -176,7 +176,7 @@ def test_the_functions_framework_serves_the_entry_with_a_pubsub_cloud_event(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The deployed entry, end to end in process: Eventarc's binary-mode CloudEvent, the environment the program sets,
-    the metadata server and the clock replaced by fakes (no network), and the production log line policy A2 matches
+    the metadata server and the clock replaced by fakes (no network), and the production log line policy A7 matches
     (§9.11: ``capper.stopped``)."""
     import functions_framework
 

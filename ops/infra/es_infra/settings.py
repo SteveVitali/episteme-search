@@ -11,7 +11,7 @@ No value below is committed. The operator sets each key once in the stack file t
 ``es-infra:githubRepository`` ``<owner>/<name>`` of the repository, for the ``workflow_ref`` claims (§9.9)
 ``es-infra:githubRepositoryId``, ``es-infra:githubOwnerId``, ``es-infra:operatorGithubId``
                               the numeric ids the federation conditions compare (§9.9 "Credentials")
-``es-infra:alertEmail``       the alert role address of HUMAN-H12 (Part 09 §9.11, Q-47): the channel of A1 to A6
+``es-infra:alertEmail``       the alert role address of HUMAN-H12 (Part 09 §9.11, Q-47): the channel of A1 to A10
 ``es-infra:alertMobileChannel`` optional: the Cloud Monitoring app's channel that the operator registered from the
                               app (H12), ``projects/<id>/notificationChannels/<n>``; every policy notifies it too
 ``es-infra:capperInstance``   optional: the VM ``es-capper`` may stop, ``es-vm`` (the default) or ``es-drill``,

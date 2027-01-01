@@ -344,7 +344,7 @@ REQ-D1-23,MUST,M4c,amended,12_D1_gcp-deployment-ops.md,16_F1; O2,09,9.10,the pro
 REQ-D1-24,MUST,M4c,amended,12_D1_gcp-deployment-ops.md,16_F1,09,9.11,adds REQ-F1-14
 REQ-D1-25,MUST,M4c,live,12_D1_gcp-deployment-ops.md,,09,9.11,
 REQ-D1-26,MUST,M4c,amended,12_D1_gcp-deployment-ops.md,16_F1 D10,09,9.11,"public name, with certificate validation"
-REQ-D1-27,MUST,M4c,amended,12_D1_gcp-deployment-ops.md,16_F1 D10,09,9.11,edge alerts; policies A1 to A6
+REQ-D1-27,MUST,M4c,amended,12_D1_gcp-deployment-ops.md,16_F1 D10,09,9.11,edge alerts; policies A1 to A10
 REQ-D1-28,MUST,M4c,amended,12_D1_gcp-deployment-ops.md,16_F1,09,9.12,"host firewall, sysctls and shaper load at boot"
 REQ-D1-29,SHOULD,M4c,amended,12_D1_gcp-deployment-ops.md,16_F1,09,9.12,Dependabot also bumps the proxy digest
 REQ-D1-30,MUST,M4c,amended,12_D1_gcp-deployment-ops.md,15_E1 D2; O2,09,9.12,re-staged spec to M4c; 12_D1 F15 is the record until the trigger

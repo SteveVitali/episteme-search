@@ -8,6 +8,7 @@ own command line and environment. The units' order: the secrets before the stack
 
 from __future__ import annotations
 
+import ast
 import os
 import re
 import shlex
@@ -124,6 +125,19 @@ def test_each_python_unit_imports_its_tool_with_the_units_own_environment(instal
         out = subprocess.run([sys.executable, "-P", "-S", "-c", probe], env={"PYTHONPATH": str(lib)}, cwd=installed,
                              capture_output=True, text=True, check=True)  # fmt: skip
         assert out.stdout.startswith(str(lib))
+
+
+def test_every_python_file_the_host_carries_parses_with_the_vms_python(installed: Path) -> None:
+    """The VM runs Debian 13's Python 3.13 (Part 09 §9.1); the tests run on 3.14, whose grammar is wider (PEP 758's
+    unparenthesized ``except``, which the formatter writes under a 3.14 target). M4c.7y found it in
+    ``es/obs/ops_alert.py`` before it shipped."""
+    carried = sorted((installed / "opt" / "es" / "host").rglob("*.py"))
+    assert any(p.name == "ops_alert.py" for p in carried), carried  # the release's modules are among them
+    for path in carried:
+        ast.parse(path.read_text(encoding="utf-8"), filename=str(path), feature_version=(3, 13))
+    for tool in (installed / "opt" / "es" / "host" / "bin").iterdir():
+        if tool.read_text(encoding="utf-8").startswith("#!/usr/bin/python3"):
+            ast.parse(tool.read_text(encoding="utf-8"), filename=str(tool), feature_version=(3, 13))
 
 
 def test_the_stack_starts_after_docker_and_the_secrets_and_a_token_failure_does_not_hold_it() -> None:

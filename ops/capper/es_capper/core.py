@@ -10,7 +10,7 @@ The ratio is the notification's ``costAmount`` over its ``budgetAmount`` (actual
 nothing here. Amounts are compared as decimals, so $76.80 of $64 is exactly 1.2. Every current-month notification
 rewrites the file (a silent feed shows as an old file, §9.11), so a duplicate changes only ``written_at``. The rule
 never touches billing, never starts, deletes or creates anything but the one object, and alerting on
-``capper.stopped`` is policy A2's (M4c.3b).
+``capper.stopped`` is policy A7's (M4c.3b; A2's until M4c.7y split it, Q-117).
 
 A message that is not a budget notification is logged and dropped: it would fail every retry. A failed write or stop
 is logged and raised after the other step has run, so the trigger retries the event; a retry is idempotent, and one
