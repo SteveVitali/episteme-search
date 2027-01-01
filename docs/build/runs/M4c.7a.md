@@ -220,3 +220,16 @@ Result: ρ **0.9864** at C = 200 over 531 queries (GS-T 0.9924, n 211; GS-K 0.98
 | D5 records | done (report, ADR-092, DEFERRALS, OPEN FINDINGS, M4c-EXIT addendum) |
 | Size ≤ 1,000 changed lines | **deviation**: about 1,420 lines of code and tests (the tool 900, its tests 460); the tool is one module with its steps; splitting it would leave a ticket with no runnable measure |
 
+### Evidence report
+
+All seven acceptance criteria met (AC 1, 2 and 6 live-executed; AC 3 to 5 fixture-verified; AC 7 agentic). ρ 0.9864
+at C = 200 over 531 queries on the production corpus; GATE-G3 row 5's value, not its disposition. PR #93 against
+`main`; ci: pass #93@63711fd (test 53065380720; eval-replay 53065380708). Deviation: size (about 1,420 changed lines of code and tests against ≤ 1,000; gap table).
+
+- **Closed:** 2027-01-01T01:08:22Z (done)
+- **ci:** `ci: pass #93@63711fd (test 53065380720; eval-replay 53065380708)`
+- **Correction at closeout:** 63711fd closed D-M4c.7-2 and D-M4c.7-5 by appending a second row for each, so each id
+  appeared twice (`check-build-memory.sh .`: duplicate id). The closeout commit instead grows the original rows, which
+  keep their text and gain the dated DONE note, and it drops the two duplicates. They existed only on this unmerged
+  branch. `--staged` against 63711fd reports the drop (2 row-annotate); `--range 625bb55..HEAD`, the ticket's net
+  change, is read after the commit.

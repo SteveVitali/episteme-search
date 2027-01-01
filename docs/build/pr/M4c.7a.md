@@ -5,8 +5,8 @@ GATE DECISIONS 2026-12-31T08:19:09Z; dispatch answers GATE DECISIONS 2026-12-31T
 es-vm). Spec unchanged: Part 05 §5.3.5 and §5.12.3, Part 10 §10.9 and §10.13, Part 11 §11.9 and §11.11.1. Decision
 record: ADR-092.
 
-Base: `build/m4c.7z-the-worker-survives-its-metrics-line` (PR #92, merged to `main` as 0189eb2; the branch carries
-the chain tip's docs-only commits after it).
+Base: `main`. PR #92 was merged as 0189eb2. The branch also carries the chain tip's docs-only commits after that
+merge (the M4c.7y insert and the D-M4c.7z-1 records).
 
 - **Requirement ids:** REQ-C2-09 and REQ-D3-14 (late clauses: ρ on the production corpus). Cited: REQ-C3-18,
   REQ-F1-08, REQ-C6-16, REQ-D3-25.
