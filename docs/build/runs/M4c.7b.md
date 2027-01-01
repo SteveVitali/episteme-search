@@ -257,3 +257,39 @@ database ran on 127.0.0.1:55453, because 55433 is `episteme-jobs-db-1`'s and was
   diff touches neither `es/search/dense.py` nor the fusion). The second slot compares the lexical leg on S1 directly,
   through the product's `SqlLexicalRetriever`, for every GS-T and GS-K dev/test query, then times the relaxed ones
   (a script outside git: connect 10 s, statement 30 s, an 11-minute wall clock, results written as it goes).
+
+## Handoff if this session ends (2027-01-01T11:55:47Z)
+
+The driving session warned that the Mac may be restarted. Everything in the repository is committed on
+`build/m4c.7b-the-search-speed`, not pushed. The scripts and their outputs (query texts, tsquery texts, ids and
+timings; no key or password) were copied out of the temporary directory into the operator's evaluation cache, under
+`m4c.7b-s1/` (mode 700, outside git). The second heavy slot's run and the closeout are left, in this order:
+
+1. **The S1 lexical comparison (needs a heavy slot).** The driving session sends GO; start at 22% memory free or more,
+   stop at 18%. Then:
+   - `docker start es-s1-db` (loopback 55434; the container and its volume stay).
+   - From the repository root: `.venv/bin/python <cache>/m4c.7b-s1/s1_ids.py`, where `<cache>` is the
+     evaluation cache directory. Limits: connect 10 s, statement 30 s, an 11-minute wall clock (`WALL_S`).
+   - Phase 1 writes `s1-out/ids.jsonl` (one line a query: identical or not) and prints
+     `{"phase": "ids", "queries", "identical", "relaxed"}`. Phase 2 writes `s1-out/times.jsonl` and prints the
+     relaxed queries' leg p50, p95 and max for both forms.
+   - `docker stop es-s1-db`, then message the driving session with the results (before writing anything up).
+   - Pass: `identical` equals `queries`. Any difference is a stop: the halves form's equivalence claim (Q-118 (i),
+     ADR-093) would be false on S1.
+2. **Record the results.** Record them here and in `docs/build/pr/M4c.7b.md`: § Verification's S1 bullet and the
+   quality AC row, now marked pending. If no slot comes, the driving session decides at about 15:00Z whether to close
+   with the step recorded as not run.
+3. **Push and PR.** `git push -u origin build/m4c.7b-the-search-speed`; a PR against
+   `build/m4c.7y-one-noisy-check-does-not-silence-another` with the body `docs/build/pr/M4c.7b.md`. Send the PR
+   number and full head SHA to the driving session, and push nothing after that. Read CI with
+   `ci-boundary.sh --ticket M4c.7b`.
+4. **Closeout** (implement-spec §6 and §6.5):
+   - a BUILD_INDEX row;
+   - CURRENT STATE: `lastCompleted: M4c.7b`, `nextTicket: M4c.7c`, `chainTip: build/m4c.7b-the-search-speed`, and
+     M4c.7b added to `returnPass` for D-M4c.7b-1;
+   - a PHASE LOG done entry with the `ci:` line;
+   - the trace line (`build-trace.py record`);
+   - `check-build-memory.sh .` and `--staged`;
+   - the operator digest (`digest.sh`).
+
+   The OPEN FINDINGS lines, the GATE DECISIONS row, D-M4c.7b-1, ADR-093 and the spec amendment are already committed.
