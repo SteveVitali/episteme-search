@@ -1,5 +1,5 @@
 {
- "commit": "26a9b16b90dd58d5bf87601969992ad7ef0704c1",
+ "commit": "f399e0e7d8bc4baabda87d0bdb0c5a4309c21a2e",
  "queries": {
   "gs-k-00eec441c5": [
    {
@@ -48,7 +48,7 @@
      "CTE Scan",
      "Index Scan on search_text_pkey"
     ],
-    "shared_buffers": 23
+    "shared_buffers": 21
    }
   ],
   "gs-k-074c295132": [
@@ -97,7 +97,7 @@
      "CTE Scan",
      "Index Scan on search_text_pkey"
     ],
-    "shared_buffers": 3758
+    "shared_buffers": 3755
    }
   ],
   "gs-k-090a563fde": [
@@ -146,7 +146,7 @@
      "CTE Scan",
      "Index Scan on search_text_pkey"
     ],
-    "shared_buffers": 3770
+    "shared_buffers": 3767
    }
   ],
   "gs-k-0e86933a96": [
@@ -195,7 +195,7 @@
      "CTE Scan",
      "Index Scan on search_text_pkey"
     ],
-    "shared_buffers": 3806
+    "shared_buffers": 3803
    }
   ],
   "gs-k-11e9b462ca": [
@@ -245,7 +245,7 @@
      "CTE Scan",
      "Index Scan on search_text_pkey"
     ],
-    "shared_buffers": 38
+    "shared_buffers": 36
    }
   ],
   "gs-k-131ef998cb": [
@@ -295,7 +295,7 @@
      "CTE Scan",
      "Index Scan on search_text_pkey"
     ],
-    "shared_buffers": 22
+    "shared_buffers": 20
    }
   ],
   "gs-t-077ff5b0db": [
@@ -328,7 +328,7 @@
      "CTE Scan",
      "Index Scan on search_text_pkey"
     ],
-    "shared_buffers": 23
+    "shared_buffers": 22
    },
    {
     "nodes": [
@@ -345,7 +345,7 @@
      "CTE Scan",
      "Index Scan on search_text_pkey"
     ],
-    "shared_buffers": 104
+    "shared_buffers": 95
    }
   ],
   "gs-t-087c7ef55e": [
@@ -385,7 +385,8 @@
      "Limit",
      "Limit",
      "Sort",
-     "Seq Scan",
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan on search_text_tsv",
      "Aggregate",
      "CTE Scan",
      "Sort",
@@ -394,7 +395,7 @@
      "CTE Scan",
      "Index Scan on search_text_pkey"
     ],
-    "shared_buffers": 3872
+    "shared_buffers": 189
    }
   ],
   "gs-t-093e9d7b15": [
@@ -427,7 +428,7 @@
      "CTE Scan",
      "Index Scan on search_text_pkey"
     ],
-    "shared_buffers": 34
+    "shared_buffers": 36
    },
    {
     "nodes": [
@@ -443,7 +444,7 @@
      "CTE Scan",
      "Index Scan on search_text_pkey"
     ],
-    "shared_buffers": 3803
+    "shared_buffers": 3800
    }
   ],
   "gs-t-0ed5c4b2da": [
@@ -483,7 +484,8 @@
      "Limit",
      "Limit",
      "Sort",
-     "Seq Scan",
+     "Bitmap Heap Scan",
+     "Bitmap Index Scan on search_text_tsv",
      "Aggregate",
      "CTE Scan",
      "Sort",
@@ -492,16 +494,16 @@
      "CTE Scan",
      "Index Scan on search_text_pkey"
     ],
-    "shared_buffers": 3839
+    "shared_buffers": 139
    }
   ]
  },
- "reason": "the first baseline: M1.9 recordings replayed at the current settings (config/search.toml), see eval/reports/m1.9-ci-recordings.json",
+ "reason": "M4c.7b (Q-118 (i), ADR-093): level 2 written by halves plans as a Bitmap Index Scan on search_text_tsv where the 280-operand combinations form planned a Seq Scan (gs-t-087c7ef55e, gs-t-0ed5c4b2da); ranked ids identical on all 120 queries; eval/reports/speed-2027-01-01.md",
  "recordings": {
   "rerank_sha256": "6686bcc42963deac6860363f8cf783fdbf30e7a691401079cd76442de5042017",
   "vectors_sha256": "8f0a1844f3d31ba527cbc9eb8c14aee9447fec4176749f9784c0cc7c5b2e538d"
  },
  "slice_sha256": "f08f6272839514c9d3748297b10f3e403ede896bf1b5689a5d5901559e96c6dc",
  "what": "eval-replay's latency proxy (\u00a710.12): node types and shared buffers a leg statement",
- "written_at": "2026-12-12T21:35:26Z"
+ "written_at": "2027-01-01T09:49:19Z"
 }
