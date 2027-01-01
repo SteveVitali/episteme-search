@@ -256,4 +256,4 @@ database ran on 127.0.0.1:55453, because 55433 is `episteme-jobs-db-1`'s and was
 - **Hybrid and semantic sameness is inferred, not run:** the lexical hits plus unchanged dense and fusion code (the
   diff touches neither `es/search/dense.py` nor the fusion). The second slot compares the lexical leg on S1 directly,
   through the product's `SqlLexicalRetriever`, for every GS-T and GS-K dev/test query, then times the relaxed ones
-  (`/tmp/m4c7b/s1_ids.py`: connect 10 s, statement 30 s, an 11-minute wall clock, results written as it goes).
+  (a script outside git: connect 10 s, statement 30 s, an 11-minute wall clock, results written as it goes).
