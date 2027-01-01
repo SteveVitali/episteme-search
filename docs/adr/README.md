@@ -99,5 +99,6 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-091](ADR-091-the-episteme-switch-on-is-withdrawn-the-service-stays-on-cc-news.md) | The Episteme switch-on is withdrawn; the service stays on CC-NEWS | REC.3 | Accepted |
 | [ADR-092](ADR-092-m4c-7a-rho-on-the-production-corpus-s1-s-grades-carried-by-url-key-and-the-read-path-r-1.md) | M4c.7a: rho on the production corpus, S1's grades carried by `url_key`, and the read path R-1 | M4c.7a | Accepted |
 | [ADR-093](ADR-093-m4c-7b-the-search-speed-relaxed-query-by-halves-no-parallel-worker-and-the-503-class-logged.md) | M4c.7b: the search speed (the relaxed query by halves, no parallel worker for `es_api`, the 503's class logged) | M4c.7b | Accepted |
+| [ADR-094](ADR-094-m4c-7c-r6-steps-its-go-cap-and-the-reserve-admitted-only-by-r6.md) | M4c.7c: R6's steps, its go cap, and the reserve admitted only by R6 | M4c.7c | Accepted |
 | [ADR-095](ADR-095-m4c-7z-the-worker-survives-its-metrics-line-and-a-crash-loop-is-seen.md) | M4c.7z: the worker survives its metrics line, and a crash loop is seen | M4c.7z | Accepted |
 | [ADR-096](ADR-096-m4c-7y-one-noisy-check-does-not-silence-another.md) | M4c.7y: one noisy check does not silence another (the log match split in five, the worker's throttle in a file, the doubling repeat) | M4c.7y | Accepted |

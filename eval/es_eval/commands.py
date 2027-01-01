@@ -480,7 +480,10 @@ def _runs(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover --
 
     shipped = _shipped_settings()
     started = clock.now().strftime("%Y-%m-%dT%H:%M:%SZ")
-    runs = searchruns.run_queries(args.dsn_api, queries, factory, shipped)
+    try:
+        runs = searchruns.run_queries(args.dsn_api, queries, factory, shipped)
+    except searchruns.DegradedSearchError as exc:  # nothing is written: the operator is asked
+        raise SystemExit(f"runs: {exc}") from exc
     reference._outside_git(args.out.parent)
     args.out.write_text(json.dumps(runs.ranked, sort_keys=True) + "\n", encoding="utf-8")
     plan = {name: {**spec.__dict__, "served": runs.served[name], "reranked": runs.reranked.get(name, 0),

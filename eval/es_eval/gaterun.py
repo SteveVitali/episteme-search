@@ -115,6 +115,7 @@ def add_commands(commands: Any) -> None:  # noqa: PLR0915 -- one parser per step
     un = commands.add_parser("unions", help="Opus packets for GS-T's gate-deciding unions when Luna fails (§10.8)")
     un.add_argument("--golden", type=Path, default=GS_T)
     un.add_argument("--splits", nargs="+", default=["dev", "test"], help="the gate queries (the reserve at R6)")
+    un.add_argument("--r6", action="store_true", help="R6's row 9: admits --splits reserve (ADR-094)")
     un.add_argument("--runs", type=Path, default=None, help="the first judged runs ({run: {query: url_keys}})")
     un.add_argument("--pools", required=True, type=Path, help="the pools (copies, denied and unreadable documents)")
     un.add_argument("--reference", required=True, nargs="+", type=Path, help="Opus's labels so far (not asked twice)")
@@ -146,6 +147,7 @@ def add_commands(commands: Any) -> None:  # noqa: PLR0915 -- one parser per step
     var.add_argument("--group", required=True, choices=sorted(GROUPS))
     var.add_argument("--only", nargs="*", default=None, help="the group's variants to run (default: all)")
     var.add_argument("--splits", nargs="+", default=["dev", "test"], help="never the reserve before R6 (§10.7)")
+    var.add_argument("--r6", action="store_true", help="R6's row 9: admits --splits reserve (ADR-094)")
     var.add_argument("--limit", type=int, default=None, help="the first n queries (a trial)")
     var.add_argument("--dsn", required=True)
     var.add_argument("--dsn-api", required=True)
@@ -592,9 +594,12 @@ def known_item_queries(
     return queries
 
 
-def variant_queries(items: Sequence[Mapping[str, Any]], splits: Sequence[str]) -> list[Mapping[str, Any]]:
-    """The items a variant run reads: the named splits only, never the reserve, which stays unread until R6 (§10.7)."""
-    if "reserve" in splits:
+def variant_queries(
+    items: Sequence[Mapping[str, Any]], splits: Sequence[str], *, r6: bool = False
+) -> list[Mapping[str, Any]]:
+    """The items a variant run reads: the named splits only, never the reserve, which stays unread until R6 (§10.7).
+    ``r6`` is R6's own admission (``--r6``; ADR-094): the rerank gate's row 9 with the reserve reads it, once."""
+    if "reserve" in splits and not r6:
         raise ValueError("the reserve is read at R6 only (§10.7)")
     return [item for item in items if item["split"] in splits]
 
@@ -623,7 +628,7 @@ def _variants(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cove
     watermark, digest = _manifest_pins(args.manifest)
     environment = read_environment_file(args.env_file)
     golden_file = golden.read_golden_file(args.golden)
-    items = variant_queries(golden_file.items, args.splits)[: args.limit]
+    items = variant_queries(golden_file.items, args.splits, r6=args.r6)[: args.limit]
     ndoc = _read_ndoc(args.ndoc)
     with psycopg.connect(args.dsn, autocommit=True) as conn:  # read-only; Python work between reads
         opt_out = conn.execute("SELECT value #>> '{}' FROM policy_config WHERE key = 'voyage_training_opt_out_at'")
@@ -641,7 +646,10 @@ def _variants(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cove
     reference._outside_git(args.cache.parent)
     client = CachingVoyage(lambda: s1.voyage_eval_client(environment, gate), args.cache)
     started = clock.now().strftime("%Y-%m-%dT%H:%M:%SZ")
-    runs = run_variants(args.dsn_api, queries, variants, load_search_settings(), client, gate=gate, ndoc=ndoc)
+    try:
+        runs = run_variants(args.dsn_api, queries, variants, load_search_settings(), client, gate=gate, ndoc=ndoc)
+    except searchruns.DegradedSearchError as exc:  # nothing is written: the operator is asked
+        raise SystemExit(f"variants: {exc}") from exc
     reference._outside_git(args.out.parent)
     previous = json.loads(args.out.read_text(encoding="utf-8")) if args.out.exists() else {}
     args.out.write_text(json.dumps({**previous, **runs.ranked}, sort_keys=True) + "\n", encoding="utf-8")
@@ -840,7 +848,8 @@ def _unions(args: argparse.Namespace, _clock: Clock) -> int:  # noqa: PLR0915  #
     if args.union_out is not None:
         reference._outside_git(args.union_out.parent)
     watermark, digest = _manifest_pins(args.manifest)
-    items = {str(i["item_id"]): i for i in variant_queries(golden.read_golden_file(args.golden).items, args.splits)}
+    chosen = variant_queries(golden.read_golden_file(args.golden).items, args.splits, r6=args.r6)
+    items = {str(i["item_id"]): i for i in chosen}
     ranked = {} if args.runs is None else json.loads(args.runs.read_text(encoding="utf-8"))
     found = json.loads(args.pools.read_text(encoding="utf-8"))
     copies = {q: dict(p["copies"]) for q, p in found.items()}

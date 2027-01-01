@@ -5,6 +5,7 @@ caching Voyage client, GS-K's rare-keyword queries, the top-up and the measureme
 
 from __future__ import annotations
 
+import argparse
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -154,6 +155,17 @@ def test_no_variant_run_reads_the_reserve() -> None:
     assert gaterun.variant_queries(items, ["dev", "test"]) == items[:2]
     with pytest.raises(ValueError, match="R6"):
         gaterun.variant_queries(items, ["dev", "reserve"])
+
+
+def test_only_r6s_admission_reads_the_reserve() -> None:
+    items = [{"split": "dev"}, {"split": "test"}, {"split": "reserve"}]
+    assert gaterun.variant_queries(items, ["reserve"], r6=True) == items[2:]
+    parser = argparse.ArgumentParser()
+    gaterun.add_commands(parser.add_subparsers(dest="command"))
+    needed = ["--golden", "g", "--dsn", "d", "--dsn-api", "a", "--env-file", "e", "--cache", "c", "--out", "o",
+              "--report", "r", "--group", "base"]  # fmt: skip
+    assert parser.parse_args(["variants", *needed]).r6 is False  # R6's admission is never the default
+    assert parser.parse_args(["variants", *needed, "--r6", "--splits", "reserve"]).r6 is True
 
 
 def _kept(names: list[str], ids: dict[str, UUID]) -> tuple[Kept, ...]:

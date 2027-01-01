@@ -14,7 +14,8 @@ variants", "Recency grid", "Relaxation and head length", "Known-item"; Part 05 Â
   ``tsv_head`` rebuilt from the stored text at another length, and the fusion is swapped for the call.
 - :func:`run_variants` runs every query through every variant in turn at S1's watermark and returns each variant's
   ranked ``url_key`` lists, what it served and whether it reranked. A rerank that did not happen (its deadline passed)
-  is tried again: the late answer has by then filled the cache.
+  is tried again: the late answer has by then filled the cache. A search still not whole after the retries is never
+  kept as the variant's list: ``searchruns.DegradedSearchError`` names it and stops the run, for the operator.
 
 No article text is written here: vectors, scores and ``url_key`` lists only.
 """
@@ -26,8 +27,9 @@ import contextlib
 import hashlib
 import json
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -55,6 +57,7 @@ from es.search.lexical import (
 from es.search.query_embedding import Mode
 from es.vendors.voyage import EmbedResult, RerankResult
 from es_eval import writerside
+from es_eval.searchruns import DegradedSearchError, whole
 
 __all__ = [
     "CachingVoyage",
@@ -66,6 +69,7 @@ __all__ = [
     "rerank_key",
     "rrf_fuse",
     "run_variants",
+    "search_whole",
 ]
 
 
@@ -351,6 +355,7 @@ class VariantRuns:
 
 _URL_KEYS = "SELECT document_id, url_key FROM listable_documents WHERE document_id = ANY (%s::uuid[])"
 RERANK_RETRIES = 3
+RETRY_SLEEP_S = 2.0
 
 
 async def _run(  # noqa: PLR0917 -- one call site
@@ -395,15 +400,15 @@ async def _run(  # noqa: PLR0917 -- one call site
             for name, v in variants.items():
                 pipe, fuse, rerank_on = built[name]
                 started = time.perf_counter()
-                for attempt in range(RERANK_RETRIES + 1):
+
+                async def search(pipe: Any = pipe, fuse: Any = fuse, text: str = text, v: Variant = v) -> Any:
                     with _fusion(fuse):
-                        result = await pipe.search(SearchRequest(text, mode=v.mode, collapse=v.collapse))
-                    await ledger.record(pool.connection, list(result.calls))
-                    whole = result.served == v.mode and (not rerank_on or v.mode == "lexical" or result.reranked)
-                    if whole or attempt == RERANK_RETRIES:  # a missed deadline (embedding or rerank) is retried
-                        break
-                    out.retried[name] += 1
-                    await asyncio.sleep(2.0)  # the late rerank answer lands in the cache meanwhile
+                        found = await pipe.search(SearchRequest(text, mode=v.mode, collapse=v.collapse))
+                    await ledger.record(pool.connection, list(found.calls))  # paid, so metered, kept or not
+                    return found
+
+                result = await search_whole(search, query_id=query_id, variant=name, mode=v.mode, rerank=rerank_on,
+                                            retried=partial(_count, out.retried, name))  # fmt: skip
                 out.seconds[name] += time.perf_counter() - started
                 out.watermarks.add(result.watermark)
                 out.served[name][result.served] = out.served[name].get(result.served, 0) + 1
@@ -417,6 +422,28 @@ async def _run(  # noqa: PLR0917 -- one call site
     keys = {str(r[0]): str(r[1]) for r in rows}
     out.ranked = {n: {q: [keys[i] for i in ranked] for q, ranked in lists.items()} for n, lists in out.ranked.items()}
     return out
+
+
+def _count(counter: dict[str, int], name: str) -> None:
+    counter[name] += 1
+
+
+async def search_whole(
+    search: Callable[[], Awaitable[Any]], *, query_id: str, variant: str, mode: str, rerank: bool,
+    retried: Callable[[], None],
+) -> Any:  # fmt: skip
+    """One query's search for a variant, tried again up to :data:`RERANK_RETRIES` times while it is not whole (a missed
+    embedding or rerank deadline: the late answer fills the cache meanwhile); still degraded after that,
+    ``DegradedSearchError``: its list would be scored as the variant's (OPEN FINDINGS 2027-01-01T10:03:49Z)."""
+    for attempt in range(RERANK_RETRIES + 1):
+        result = await search()
+        if whole(result.served, result.reranked, mode=mode, rerank=rerank):
+            return result
+        if attempt == RERANK_RETRIES:
+            raise DegradedSearchError(query_id, variant, result.served, result.reranked, mode=mode, rerank=rerank)
+        retried()
+        await asyncio.sleep(RETRY_SLEEP_S)
+    raise AssertionError("unreachable")  # pragma: no cover
 
 
 def run_variants(

@@ -59,7 +59,10 @@ STREAMED: Final = answerpass.R1_STREAMED - answerpass.PILOT
 
 
 class Work(passone.Work):
-    """Pass 2: its sessions are the steps of ``answerpass.pass_two``, held to the operator's go for pass 2."""
+    """Pass 2: its sessions are the steps of ``answerpass.pass_two``, held to the operator's go for pass 2. A later run
+    that reuses these steps (R6, ``es_eval.rsix``) names its own sessions' prefix, plan and go."""
+
+    prefix = PREFIX  # the run ids of this pass's sessions start so
 
     def step(self, what: str, role: str) -> answerpass.Step:
         model = ROLES[role].model
@@ -77,7 +80,7 @@ class Work(passone.Work):
         plan = replace(self.step(what, role).worst, count=count)
         self.within([plan])
         return open_session(
-            run_id=f"{PREFIX}-{what.split(maxsplit=1)[0].strip(':')}-{role}-{self.clock.now():%H%M%S}", role=role,
+            run_id=f"{self.prefix}-{what.split(maxsplit=1)[0].strip(':')}-{role}-{self.clock.now():%H%M%S}", role=role,
             prompt=prompt, schema_name=schema_name, schema=schema, plan=plan,
             connect=lambda: openai_transport(self.environment), watermark=watermark, calibrating=calibrating,
             prices=self.prices, ledger=self.ledger, clock=self.clock,
@@ -494,19 +497,28 @@ def _judge_run(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cov
     run = work.read("run")
     calibrated = set(_judged(work, "judge-cal")[1]) if run["run_id"].endswith("-r1") else set()
     answers = [a for a in answers_of(work.read("turns"), run_items_of()) if a.item_id not in calibrated]
+    return judge_answers(work, run["run_id"], judge_steps(run["run_id"], answers))
+
+
+def judge_answers(
+    work: Work, run_id: str, steps: Sequence[tuple[str, Sequence[Answer]]]
+) -> int:  # pragma: no cover -- Terra: M3.9's and R6's runs
+    """Terra on each step's answers, a session a step and a watermark (S1's, or its copy's for GA-X); 1 until the judge
+    has read every answer of the steps."""
+    answers = [a for _, chosen in steps for a in chosen]
     views, ga_x = _views(work, answers)
-    for what, chosen in judge_steps(run["run_id"], answers):
+    for what, chosen in steps:
         for mine, watermark in (
             ([a for a in chosen if not is_ga_x(a)], None),
             ([a for a in chosen if is_ga_x(a)], ga_x),
         ):
             if mine:  # a session reads one watermark: S1's, or its copy's for GA-X
                 _judge(work, what, mine, views, name=JUDGE_FILE, calibrating=False,
-                       hidden=(run["run_id"], load_llm().model), watermark=watermark)  # fmt: skip
+                       hidden=(run_id, load_llm().model), watermark=watermark)  # fmt: skip
     found, complete = _judged(work)
-    print(f"{run['run_id']}: the judge read {len(complete)} of {len(answers)} answers; "
+    print(f"{run_id}: the judge read {len([a for a in answers if a.item_id in complete])} of {len(answers)} answers; "
           f"{sum(x.label in labels.BAD for x in found.values())} of {len(found)} sentences flagged")  # fmt: skip
-    return 0 if len(complete) == len(answers) else 1
+    return 0 if all(a.item_id in complete for a in answers) else 1
 
 
 FLAGS_MOST: Final = 30  # ADR-057 decision 7: past 30 flagged answers a labeler, the operator is asked
@@ -521,11 +533,16 @@ def flagged(answers: Sequence[Answer], judge: Mapping[Unit, Label], complete: Co
 
 def _flags(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- Sol, Astra: M3.9's run
     """One labeler (``--role``) on the answers Terra flagged in a run (``--work``), GA-X's in a session of their own."""
-    work = Work(args, clock)
+    return label_flags(Work(args, clock), run_items_of())
+
+
+def label_flags(work: Work, items: Sequence[Mapping[str, Any]]) -> int:  # pragma: no cover -- Sol, Astra
+    """One labeler (``--role``) on the answers of ``items`` that Terra flagged, GA-X's in a session of their own."""
+    args = work.args
     run = work.read("run")
     judge, judged = _judged(work)
     found, complete = passone._labelled(work, args.role)
-    answers = answers_of(work.read("turns"), run_items_of())
+    answers = answers_of(work.read("turns"), items)
     unjudged = [a.item_id for a in answers if a.item_id not in judged and a.item_id not in complete]
     if unjudged:
         raise SystemExit(

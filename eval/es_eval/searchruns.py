@@ -9,7 +9,8 @@ M1.9 pass 2, ADR-034).
 - :func:`run_queries` runs each query through every configuration at S1's watermark, embedding the query once and
   sharing the vector across the runs (Voyage's vectors vary call to call, ADR-029), and returns each run's ranked
   ``url_key`` list (at most 100). Every Voyage call is a ``spend_calls`` row of the evaluation database (§5.1.3,
-  step 11).
+  step 11). A search that is not whole (:func:`whole`: served in another mode, or a rerank run that did not rerank)
+  is never kept as its run's list: :class:`DegradedSearchError` names it and stops the runs, for the operator.
 - :func:`judge_pools` sends each pooled document of each query to Luna once (``es_eval.pools.build_pool``: syndication
   copies inherit, denied documents never sent), 10 a call in a seeded random order, in one Batch through the vendor
   gate and the stop rule; a document the payload audit will not read for relevance (a denied or rights-restricted
@@ -47,6 +48,7 @@ __all__ = [
     "JUDGE_SCHEMA",
     "RELEVANCE_PROMPT",
     "RUN_PLAN",
+    "DegradedSearchError",
     "ExactDenseRetriever",
     "Judged",
     "RunSpec",
@@ -55,6 +57,7 @@ __all__ = [
     "run_queries",
     "settings_for",
     "slice_documents",
+    "whole",
 ]
 
 RELEVANCE_PROMPT = "rel-1"
@@ -159,6 +162,25 @@ def fallbacks(
     return wrong
 
 
+class DegradedSearchError(RuntimeError):
+    """A search served in another mode than its run's, or a rerank run's search that did not rerank, after any
+    retries: its list would score a configuration that did not run (OPEN FINDINGS 2027-01-01T10:03:49Z). The runs stop
+    and the operator is asked."""
+
+    def __init__(self, query_id: str, run: str, served: str, reranked: bool, *, mode: str, rerank: bool) -> None:
+        self.query_id, self.run = query_id, run
+        wanted = f"{mode}{', reranked' if rerank and mode != 'lexical' else ''}"
+        got = f"{served}{', reranked' if reranked else ', not reranked'}"
+        super().__init__(f"{run}: query {query_id} served {got}, not {wanted}; no list is kept for a degraded search, "
+                         "so the runs stop: ask the operator")  # fmt: skip
+
+
+def whole(served: str, reranked: bool, *, mode: str, rerank: bool) -> bool:
+    """Whether a search ran as its run: served in the run's mode and, for a rerank run in a fused or dense mode,
+    reranked. A lexical search reranks nothing, whatever the flag."""
+    return served == mode and (not rerank or mode == "lexical" or reranked)
+
+
 _URL_KEY_CHUNK = 1_000  # about 0.13 s a chunk on S1; 18,000 ids in one statement passed es_api's 5 s timeout
 _URL_KEYS = "SELECT document_id, url_key FROM listable_documents WHERE document_id = ANY (%s::uuid[])"
 
@@ -182,13 +204,17 @@ async def _run_all(
         pipelines = {name: pipeline_factory(connections, settings_for(spec, shipped), cache, spec)
                      for name, spec in plan.items()}  # fmt: skip
         ledger = SpendLedger()
+        rerank = {name: settings_for(spec, shipped).rerank.rerank_enabled for name, spec in plan.items()}
         for query_id, text in queries:
             for name, spec in plan.items():
                 result = await pipelines[name].search(SearchRequest(text, mode=spec.mode, collapse=spec.collapse))
+                await ledger.record(pool.connection, list(result.calls))  # paid, so metered, whether kept or not
+                if not whole(result.served, result.reranked, mode=spec.mode, rerank=rerank[name]):
+                    raise DegradedSearchError(query_id, name, result.served, result.reranked, mode=spec.mode,
+                                              rerank=rerank[name])  # fmt: skip
                 runs.watermarks.add(result.watermark)
                 runs.served[name][result.served] = runs.served[name].get(result.served, 0) + 1
                 runs.reranked[name] = runs.reranked.get(name, 0) + bool(result.reranked)
-                await ledger.record(pool.connection, list(result.calls))
                 for call in result.calls:
                     runs.voyage_calls[str(call.feature)] = runs.voyage_calls.get(str(call.feature), 0) + 1
                     runs.voyage_tokens += call.tokens

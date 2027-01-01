@@ -94,13 +94,15 @@ class RunConfig:
     judges: Mapping[str, Mapping[str, str]]
     judge: str = JUDGE
     labelers: tuple[str, ...] = LABELERS
+    rerank_enabled: bool | None = None  # R6 pins the shipped flag; the earlier runs' pins did not name it
 
     def __post_init__(self) -> None:
         require_separate(self.judge, self.labelers)
 
     def write(self, path: Path) -> None:
         """Written once: a run whose pins changed is another run."""
-        body = json.dumps(asdict(self), indent=1, sort_keys=True) + "\n"
+        pins = {k: v for k, v in asdict(self).items() if not (k == "rerank_enabled" and v is None)}
+        body = json.dumps(pins, indent=1, sort_keys=True) + "\n"
         if path.exists() and path.read_text(encoding="utf-8") != body:
             raise ValueError(f"{path.name} pins another configuration: start a new run")
         path.write_text(body, encoding="utf-8")

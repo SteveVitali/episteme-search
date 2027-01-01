@@ -123,3 +123,90 @@ def test_the_configured_rerank_default_is_the_committed_gates_outcome() -> None:
     outcome = json.loads(report.read_text(encoding="utf-8"))["ships"]
     with (REPO / "config" / "search.toml").open("rb") as f:
         assert tomllib.load(f)["rerank"]["rerank_enabled"] is outcome
+
+
+# ---- row 9 again at R6, and what the gate takes (M4c.7c; ADR-094) ---------------------------------------------------
+
+RECORDED = {"read_at": "2026-12-21T17:43:21Z", "queries": 40, "limit": 0.06, "m": 96, "sd": 0.0943, "grows": True}
+
+
+def _r6(n: int = 265, **world: Any) -> tuple[dict[str, Any], list[str]]:
+    runs, opus, luna, queries = _world(n, **world)
+    stamps = iter(["2027-01-02T00:00:01Z"])
+    report = rerankgate.gate_r6(runs, opus=opus, luna=luna, denied={}, queries=queries, ref=queries[:96], tags={},
+                                recorded=RECORDED, now=lambda: next(stamps))  # fmt: skip
+    return report, queries
+
+
+def test_row_9_at_r6_reads_every_query_with_m_as_m3_9_read_it_and_never_reads_the_spread_again() -> None:
+    # Luna wrong on a quarter of the first 40: a spread read now would differ from the recorded one; it is not read.
+    report, _ = _r6(luna_off=[f"q{i:03d}" for i in range(0, 40, 4)])
+    assert (report["n"], report["m"]) == (265, 96)
+    assert report["spread"]["read_at"] == RECORDED["read_at"] and report["spread"]["sd"] == RECORDED["sd"]
+    assert report["spread"]["read_again"] is False and report["spread"]["m"] == 96
+    assert report["estimated_at"] == "2027-01-02T00:00:01Z"  # the only stamp taken: Δ̂'s
+    assert report["uncorrected"]["delta"] > 0 and report["decides"]["delta"] > 0  # rerank is better on every query
+    assert report["corrected"]["corrected"] > report["uncorrected"]["delta"]  # Luna's misses corrected on the 96
+    assert report["worst_slice"] is None  # no tag slice of n ≥ 15
+
+
+def test_row_9_at_r6_refuses_another_m_or_a_query_without_both_runs() -> None:
+    runs, opus, luna, queries = _world(265)
+    with pytest.raises(ValueError, match=r"M3\.9 read m = 96"):
+        rerankgate.gate_r6(runs, opus=opus, luna=luna, denied={}, queries=queries, ref=queries[:40], tags={},
+                           recorded=RECORDED, now=lambda: "t")  # fmt: skip
+    del runs["hybrid_rerank"]["q200"]
+    with pytest.raises(ValueError, match="without both runs"):
+        rerankgate.gate_r6(runs, opus=opus, luna=luna, denied={}, queries=queries, ref=queries[:96], tags={},
+                           recorded=RECORDED, now=lambda: "t")  # fmt: skip
+
+
+def test_row_9_at_r6_renders_its_own_title_and_says_the_spread_is_not_read_again() -> None:
+    report, _ = _r6()
+    report["splits"] = "dev + test + reserve"
+    text = rerankgate.render(report, "R6: row 9 again, the reserve included (§10.9)")
+    assert text.startswith("# R6: row 9 again") and "It is not read again" in text
+    assert "N = 265 (GS-T dev + test + reserve)" in text
+
+
+def _counts(queries: int, *, served: int | None = None, reranked: int | None = None, key: str = "variants") -> Any:
+    whole = {
+        "hybrid": {"mode": "hybrid", "rerank": False, "served": {"hybrid": queries}, "reranked": 0},
+        "hybrid_rerank": {"mode": "hybrid", "rerank": True, "served": {"hybrid": queries}, "reranked": queries},
+    }
+    if served is not None:
+        whole["hybrid"]["served"] = {"hybrid": served, "lexical": queries - served}
+    if reranked is not None:
+        whole["hybrid_rerank"]["reranked"] = reranked
+    return {"queries": queries, key: whole}
+
+
+def test_the_gate_takes_runs_only_with_counts_of_every_query_whole() -> None:
+    rerankgate.require_counts({"a.json": _counts(164, key="runs"), "b.json": _counts(145, key="runs")}, 212)
+    rerankgate.require_counts({"reserve.json": _counts(53)}, 53)
+    refused = {
+        "no counts": ({"a.json": {"queries": 212}}, "no served and reranked counts"),
+        "no report": ({}, "without the report"),
+        "a lexical fallback": ({"a.json": _counts(212, served=211)}, "hybrid served"),
+        "a rerank skipped": ({"a.json": _counts(212, reranked=200)}, "reranked 200 of 212"),
+        "too few queries": ({"a.json": _counts(100)}, "fewer than the gate's 212"),
+    }
+    for reports, said in refused.values():
+        with pytest.raises(rerankgate.CountsRefusedError, match=said):
+            rerankgate.require_counts(reports, 212)
+
+
+def test_the_committed_first_runs_reports_pass_the_reader() -> None:
+    import json
+
+    reports = {p: json.loads((REPO / "eval" / "reports" / p).read_text(encoding="utf-8"))
+               for p in ("m1.9-runs-gs-t.json", "m1.9-runs-gs-t-grow.json")}  # fmt: skip
+    rerankgate.require_counts(reports, 212)
+    rerankgate.require_counts(
+        {
+            "m1.9-variants-gs-t-grown-base.json": json.loads(
+                (REPO / "eval" / "reports" / "m1.9-variants-gs-t-grown-base.json").read_text(encoding="utf-8")
+            )
+        },
+        212,
+    )

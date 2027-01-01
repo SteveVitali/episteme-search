@@ -487,27 +487,39 @@ def _pin(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- 
     return pin_run(Work(args, clock), f"{PREFIX}-r1", PROMPT_VERSION)
 
 
-def pin_run(work: Work, run_id: str, prompt_version: int) -> int:  # pragma: no cover -- reads S1: M3.9's run
-    """A run's ``run.json`` in its directory, at a clean commit."""
+def pin_run(
+    work: Work, run_id: str, prompt_version: int, *, rerank_flag: bool = False
+) -> int:  # pragma: no cover -- reads S1: M3.9's and R6's runs
+    """A run's ``run.json`` in its directory, at a clean commit (:func:`run_config`)."""
     args = work.args
     _, watermark, digest = work.pins
-    search, llm = load_search_settings(), load_llm()
     with work.database(args.dsn) as conn:
         k = guard_k_sync(conn)
+    config = run_config(run_id, digest=digest, watermark=watermark, commit=s1.current_commit(REPO),
+                        prompt_version=prompt_version, k=k, rerank_flag=rerank_flag)  # fmt: skip
+    config.write(work.dir / "run.json")
+    print(f"{config.run_id}: pinned at {config.commit[:12]}, watermark {watermark}, k {k}")
+    return 0
+
+
+def run_config(
+    run_id: str, *, digest: str, watermark: int, commit: str, prompt_version: int, k: int, rerank_flag: bool = False
+) -> answerrun.RunConfig:
+    """The pins of a run: the shipped effort, pack budget, rerank window and recency, the judges' fingerprints; with
+    ``rerank_flag`` (R6) the shipped ``rerank_enabled`` too, which the earlier runs' pins did not name."""
+    search, llm = load_search_settings(), load_llm()
     prompts = {role: labels.prompt_of(role) for role in labels.PROMPTS}
     judges = {
         role: {"model": ROLES[role].model, "prompt_version": p.version, "prompt_sha256": p.sha256,
                "effort": ROLES[role].efforts[0]}
         for role, p in prompts.items()
     }  # fmt: skip
-    config = answerrun.RunConfig(
-        run_id, digest, watermark, s1.current_commit(REPO), prompt_version, llm.routes["ask"].effort, k,
-        PACK_TOKENS, search.rerank.rerank_window,
+    return answerrun.RunConfig(
+        run_id, digest, watermark, commit, prompt_version, llm.routes["ask"].effort, k, PACK_TOKENS,
+        search.rerank.rerank_window,
         {"floor": search.recency.recency_floor, "half_life_h": search.recency.recency_half_life_h}, judges,
+        rerank_enabled=search.rerank.rerank_enabled if rerank_flag else None,
     )  # fmt: skip
-    config.write(work.dir / "run.json")
-    print(f"{config.run_id}: pinned at {config.commit[:12]}, watermark {watermark}, k {k}")
-    return 0
 
 
 class _Touched(dict[str, Reply]):
