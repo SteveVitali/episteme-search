@@ -1,0 +1,109 @@
+{
+ "banner": "model-labelled, not human-validated",
+ "coverage": {
+  "GS-K": {
+   "document_share": 1.0,
+   "found": 10520,
+   "queries": 320,
+   "queries_keeping_one": 320,
+   "query_share": 1.0,
+   "relevant_documents": 10520
+  },
+  "GS-T": {
+   "document_share": 1.0,
+   "found": 1884,
+   "queries": 211,
+   "queries_keeping_one": 211,
+   "query_share": 1.0,
+   "relevant_documents": 1884
+  }
+ },
+ "coverage_bar": 0.9,
+ "fallback": null,
+ "full_sets": null,
+ "grades": "GS-T: the gate's labels (reference) with copies; GS-K: construction (S1's group and anchors)",
+ "inputs_sha256": {
+  "bm25-labels.jsonl": "ec2e6a2ed593197f2123280220fe55343a004dc98efb5dc7c019a0133866d9f8",
+  "grow-union-labels.jsonl": "31486f4297e39e060922f815347b065841776307bd7d01559ee62284688a2b80",
+  "gs-t-reference-labels.jsonl": "2eef299cdd9b1c3ef0faea9184ac5fbd1eb620195fde0e912d5a0a8afbb91746",
+  "lists": "ceb64fccd075c79274bdb88e3434b55c7ea8a3e708836d9db376f430c5a9e931",
+  "pools": "f50d4f981e8734fd56a87ecb9cfed966b1c72f84e55ee20c00c8ca19bdcbab8e",
+  "union-labels.jsonl": "3761c9408245e2b54cc2c2734ef2cdcd9f0c1cc7b230a60221e446cb08045438"
+ },
+ "lists": "the two legs' own rows (200 each), not the pipeline's collapsed list (ADR-092)",
+ "low_coverage_sets": [],
+ "measure": "primary",
+ "overlap_at_100": {
+  "mean": 0.8161842105263157,
+  "queries": 532,
+  "what": "the shipped leg's recall of the exact scan's top 100; label-free; not \u00a710.9's rho"
+ },
+ "pin": {
+  "c": 200,
+  "exact_sha256": "64fdbfdc1267cd30e2b46b145a5c60c30e529a8acaff6c74f5b69b36237ffcca",
+  "hi": "2027-01-01T00:27:51.216353+00:00",
+  "lo": "2026-10-03T00:27:51.216353+00:00",
+  "read_at": "2027-01-01 00:27:51.216353+00",
+  "s1_first_day": "2026-11-10",
+  "shipped_sha256": "b79c9e7c198255f66c4ce62655ea5ca2207fcc0cb9f5d840a7c4d6d931ad9b79",
+  "space_digest": "dc457d0421a22895a7bd2052b38d11b185adcc7f41ac872c3488f5bb0e57e958",
+  "span_days": 90,
+  "watermark": 800118,
+  "watermark_after": 800118
+ },
+ "primary": {
+  "by_set": {
+   "GS-K": {
+    "binary_recall": 0.86875,
+    "exact_recall": 0.884375,
+    "queries": 320,
+    "rho": 0.9823321554770318
+   },
+   "GS-T": {
+    "binary_recall": 0.9175506081113541,
+    "exact_recall": 0.9245574375267731,
+    "queries": 211,
+    "rho": 0.9924214233415692
+   }
+  },
+  "passes": true,
+  "queries": 531,
+  "rho": 0.9864490899777884
+ },
+ "queries_read": {
+  "GS-K": 320,
+  "GS-T": 212
+ },
+ "r1": {
+  "bounds": {
+   "calibration_cap_s": 60.0,
+   "cap_s": 10800.0,
+   "connections": 1,
+   "limit_factor": 4,
+   "parallel_workers": 0,
+   "pause": "at least the pass's own time",
+   "read_every_s": 600.0,
+   "read_only": true,
+   "stop": "/healthz not 200 or > 1.0 s; two cancels in a row; the role's new statements (>= 20 calls) at > 2.0 x the pre-state's mean"
+  },
+  "calibration_ms": [
+   18181.183,
+   14754.234,
+   15057.312
+  ],
+  "cancelled": 0,
+  "ended": "2027-01-01T00:48:25Z",
+  "left_out": {},
+  "limit_s": 72.7,
+  "longest_pass_s": 24.24,
+  "passes": 35,
+  "reads": 1,
+  "started": "2027-01-01T00:27:47Z",
+  "stop": "done",
+  "total_s": 1238.4
+ },
+ "s1_reference": "eval/reports/m1.9-search-gates.json rho.steps[0] (S1, the pipeline's lists)",
+ "threshold": 0.97,
+ "what": "rho on the production corpus (Part 10 \u00a710.9; GATE-G3 row 5; \u00a711.11.1)",
+ "window_end": "2027-02-08"
+}

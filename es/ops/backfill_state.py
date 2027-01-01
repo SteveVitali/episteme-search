@@ -23,6 +23,12 @@ documents admitted, embedded and awaiting a first vector.
 ``python -m es.ops.backfill_state [--json]`` prints it and writes nothing; it runs where ``es-admin`` runs, in the
 ``api`` container as ``es_api`` (ADR-075 decision 6's pattern: §8.12's command table is closed). Exit 0 when the
 backfill is done, 1 otherwise.
+
+**Its own statement limit.** ``es_api`` runs with a 5 s ``statement_timeout`` (Part 03 §3.1.1), which the count of
+documents awaiting a vector outgrew in production (9.2 s over 789,213 documents on 2026-12-31, M4c.7). The read-only
+transaction therefore sets :data:`STATEMENT_TIMEOUT` with ``SET LOCAL``: it holds for this transaction's three reads
+only, and the session (and every other statement of the role) keeps the role's 5 s. 60 s is about five times that
+read scaled to the planned 1.06 M documents (12.4 s); the command writes nothing and runs by hand (M4c.7a).
 """
 
 from __future__ import annotations
@@ -31,7 +37,8 @@ import argparse
 import asyncio
 import json
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
+from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import Any, Literal
@@ -41,13 +48,14 @@ import psycopg
 from es.config.secrets import SecretFiles, database_conninfo
 from es.config.settings import Settings
 
-__all__ = ["BackfillState", "Phase", "main", "read_state", "render"]
+__all__ = ["STATEMENT_TIMEOUT", "BackfillState", "Phase", "main", "read_state", "read_transaction", "render"]
 
 type Phase = Literal["not-seeded", "open", "done", "ended-with-failures"]
 
 FILE_STATES = ("listed", "processing", "done", "skipped", "failed")
 PENDING = ("listed", "processing")
 LIVE_JOB = ("queued", "running")
+STATEMENT_TIMEOUT = "60s"  # this transaction's own limit (the module docstring); the role's 5 s holds elsewhere
 
 _FILES = """
 SELECT f.file_id, f.path, f.state::text, f.state_reason, f.size_bytes, f.resume_offset,
@@ -116,10 +124,18 @@ class BackfillState:
         return out
 
 
-async def read_state(conn: psycopg.AsyncConnection[Any]) -> BackfillState:
-    """§4.14's open and done over the database, read in one snapshot."""
+@asynccontextmanager
+async def read_transaction(conn: psycopg.AsyncConnection[Any]) -> AsyncIterator[None]:
+    """One read-only snapshot with :data:`STATEMENT_TIMEOUT` local to it (the session's limit is untouched)."""
     async with conn.transaction():
         await conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        await conn.execute("SELECT set_config('statement_timeout', %s, true)", [STATEMENT_TIMEOUT])  # SET LOCAL
+        yield
+
+
+async def read_state(conn: psycopg.AsyncConnection[Any]) -> BackfillState:
+    """§4.14's open and done over the database, read in one snapshot."""
+    async with read_transaction(conn):
         rows = await (await conn.execute(_FILES)).fetchall()
         seeded = await (await conn.execute(_SEEDED)).fetchone()
         ids = [int(r[0]) for r in rows]

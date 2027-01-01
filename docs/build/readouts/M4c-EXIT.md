@@ -110,3 +110,16 @@ GATE-G3's readout is complete and the operator disposes of it.
 
 ## Signature
 <!-- Appended only when the operator has answered; an agent never writes these lines on its own authority. -->
+
+## Addendum 2027-01-01T00:52:30Z — row 5, the Rescoring trigger and Appendix G's ρ row (M4c.7a, claude-code/claude-opus-5-5/headless)
+
+<!-- agent-drafted:begin sha256=c00f7fa41eb872430abe25334db806e650ce2eb52a2ade5d908b78e2e0be5cf8 -->
+Read 2027-01-01T00:27:47Z to 00:48:25Z by M4c.7a on es-vm over R-1 (IAP SSH, `psql` as `es_api` in the `db` container, each statement in a READ ONLY transaction; no write, no restart, no vendor call), from the tree at `build/m4c.7a-rho-on-the-production-corpus-and-two-small-fixes`. Report: `eval/reports/rho-prod-2027-01-01.json` (+ `.md`); ADR-092. Layer: live-executed.
+- **Row 5 (ρ on the production corpus, ≥ 0.97 at the shipped C):** ρ **0.9864** at C = 200 over 531 queries: GS-T 0.9924 (n 211; recall@100 0.9176 binary with rescoring, 0.9246 exact), GS-K 0.9823 (n 320; 0.8688 and 0.8844). Grades are S1's (model-labelled, not human-validated), carried to production by `url_key`: 211 of 211 and 320 of 320 queries keep a relevant document, 10,018 of 10,018 distinct relevant documents found, so the primary measure holds and no fallback is used. Pin: watermark 800118 before and after, window [2026-10-03T00:27:51Z, 2027-01-01T00:27:51Z), active space digest dc457d0421a2 (S1's). The lists are the two legs' own rows; on S1 the same reading gives 0.9918 against M1.9's 0.9915.
+- **§11.11.1, Rescoring:** current value ρ 0.9864 on the production corpus (0.9915 on S1); the trigger (ρ < 0.97) does not fire.
+- **Appendix G, ρ on the production corpus:** 0.9864 at C = 200, the row above; label-free overlap@100 of the two lists 0.816 (not §10.9's ρ).
+- The read's cost on es-vm: 35 passes, 1,238 s in all, the longest 24.2 s, under a per-statement limit of 72.7 s that never cancelled; `/healthz` 200 before, at the 10-minute read and after; `search_docs` read no block from disk.
+- The tool refuses from 2027-02-08, when S1's first day leaves production's window; `es-eval rho-prod rescore` reproduces the report byte for byte from the lists kept outside git.
+
+This addendum reports facts only. It ticks no box, is not a signature, and leaves `Status:` as it was. Nobody had confirmed anything in this block when it was written.
+<!-- agent-drafted:end -->

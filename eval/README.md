@@ -111,9 +111,19 @@ quarterly (REQ-D3-25). The commands M4c.9 adds for them (ADR-081):
 | `es-eval bench run --rerank off` | es-vm, an API client with `ES_EVAL_BENCH_KEY` only | `eval/reports/bench-<date>.json` (`es-bench/1`): rows per mode, cache state and concurrency, the legs, Voyage, the 30 Asks, the graduation flags |
 | `es-eval cpu-bench` | a checkout on the build machine, then one on es-vm with the first output as `--reference` | worksheet rows (`fixture_cpu_per_file_s`, `fixture_cpu_per_allowlisted_ms`, and `vm_cpu_factor` on the VM) for `docs/design/capacity/assumptions.csv` |
 | `es-eval replay compare-major` | the drill VM (RB-9 step 2) | `eval/reports/pg-major-replay-<date>.json`: ≥ 99% identical ranked ids, nDCG@10 within 0.005 |
+| `es-eval rho-prod prepare` | the build machine (reads S1 and M1.9's query-vector cache; no Voyage call) | the query vectors and the relevant documents' `url_key_hash` values, **outside git** (0600) |
+| `es-eval rho-prod run` | the build machine, reading es-vm by R-1 (ADR-092: `es_api`, read only, one core, bounded) | the two legs' ranked `url_key` lists and R-1's record, **outside git** |
+| `es-eval rho-prod rescore` | the build machine | `eval/reports/rho-prod-<date>.json` (+ `.md`): rho at the shipped C on production's corpus (§10.9; GATE-G3 row 5) |
 
 `bench run` refuses an environment file that holds a vendor key under any name, and a deployment that reranks:
 EP-01 has no per-request rerank switch, so §10.13's reranked pass is not run while `rerank_enabled` is off (the shipped
 setting, REQ-C2-28) and its rows read `not_run`. The plan change for the benchmark account (`free` to `bench` and
-back) has no `es-admin` command (Part 08 §8.12); M4c.7 raises it with the operator. None of these runs in CI; their
+back) is `es-admin account plan` (Part 08 §8.12; M4c.10c).
+
+**`client-ip-lost` pages during the loopback leg, and that is expected.** `bench run`'s loopback leg calls the api
+directly on `es_edge` (server time without the proxy), so no request of that leg carries a global client address and
+the api logs `ALERT client-ip-lost` for each one (Part 09 §9.6 item 3; about 10,400 lines an hour in 2026-12-31's run).
+The bridge turns them into `ops.alert` lines and A2 sends its email. The operator accepts that page for the length of a
+§10.13 run and reads it against the run's window; the alert is not quieted for it (D-M4c.7-5, the operator's choice
+recorded in M4c.7a). Any `client-ip-lost` outside the run's window is a real page (a broken trust setting). None of these runs in CI; their
 tests run on fixtures (`tests/unit/test_vmbench.py`, `tests/db/test_vmbench_stack.py`, `tests/pipeline/test_cpubench.py`).

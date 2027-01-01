@@ -97,4 +97,5 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-089](ADR-089-m4c-10c-the-nightly-jobs-root-causes-the-plan-command-and-the-drill-vm-s-timers.md) | M4c.10c: the nightly jobs' root causes, the plan command and the drill VM's timers | M4c.10c | Accepted |
 | [ADR-090](ADR-090-m4c-10d-launch-before-the-legal-entity-and-answer-labels-settled-by-the-model.md) | M4c.10d: launch before the legal entity, and answer labels settled by the model | M4c.10d | Accepted |
 | [ADR-091](ADR-091-the-episteme-switch-on-is-withdrawn-the-service-stays-on-cc-news.md) | The Episteme switch-on is withdrawn; the service stays on CC-NEWS | REC.3 | Accepted |
+| [ADR-092](ADR-092-m4c-7a-rho-on-the-production-corpus-s1-s-grades-carried-by-url-key-and-the-read-path-r-1.md) | M4c.7a: rho on the production corpus, S1's grades carried by `url_key`, and the read path R-1 | M4c.7a | Accepted |
 | [ADR-095](ADR-095-m4c-7z-the-worker-survives-its-metrics-line-and-a-crash-loop-is-seen.md) | M4c.7z: the worker survives its metrics line, and a crash loop is seen | M4c.7z | Accepted |

@@ -187,3 +187,38 @@ def test_the_report_does_not_depend_on_the_jobs_which_are_purged_a_week_after_th
     state, _ = _state(db)
     assert state.phase == "done" and state.files == {"listed": 0, "processing": 0, "done": 2, "skipped": 3,
                                                      "failed": 0}  # fmt: skip
+
+
+def test_the_report_reads_under_its_own_limit_and_the_session_keeps_the_roles(db: Database) -> None:
+    """M4c.7a: the transaction's limit is :data:`STATEMENT_TIMEOUT`, set local to it; the session's stays es_api's
+    5 s (Part 03 §3.1.1) before and after, and the report still reads."""
+
+    async def body() -> tuple[str, str, str, str]:
+        async with await connect(db.dsn_as("es_api")) as conn:
+            before = str((await (await conn.execute("SHOW statement_timeout")).fetchone() or [""])[0])
+            async with backfill_state.read_transaction(conn):
+                inside = str((await (await conn.execute("SHOW statement_timeout")).fetchone() or [""])[0])
+                read_only = str((await (await conn.execute("SHOW transaction_read_only")).fetchone() or [""])[0])
+            await read_state(conn)
+            after = str((await (await conn.execute("SHOW statement_timeout")).fetchone() or [""])[0])
+            return before, inside, read_only, after
+
+    before, inside, read_only, after = run(body())
+    assert backfill_state.STATEMENT_TIMEOUT == "60s"
+    assert (before, inside, read_only, after) == ("5s", "1min", "on", "5s")
+
+
+def test_the_reports_transaction_refuses_a_write(db: Database) -> None:
+    """The limit rides a read-only transaction: a write inside it fails, so the command still writes nothing."""
+    import psycopg
+
+    async def body() -> str:
+        async with await connect(db.dsn_as("es_api")) as conn:
+            try:
+                async with backfill_state.read_transaction(conn):
+                    await conn.execute("UPDATE ingest_files SET state_reason = state_reason")
+            except psycopg.errors.ReadOnlySqlTransaction as exc:
+                return type(exc).__name__
+        return "wrote"
+
+    assert run(body()) == "ReadOnlySqlTransaction"
