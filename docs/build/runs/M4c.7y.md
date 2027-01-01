@@ -11,7 +11,8 @@
 - **Harness:** claude-code/claude-opus-5-5/headless
 - **Skills:** ca89962
 - **Started:** 2027-01-01T03:57:22Z
-- **Closed:** (open)
+- **Closed:** 2027-01-01T04:28:05Z
+- **ci:** `ci: pass #94@f05ffec (test 53086921425; images 53086921452; eval-replay 53086921477)` — the full suites (test 53086921425) ran in CI only
 
 ## Boundary read before the start
 
