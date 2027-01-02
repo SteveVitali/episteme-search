@@ -17,8 +17,8 @@
 
 ```
 projectStatus:   IN_PROGRESS                      # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M4c.7d
-lastCompleted:   M4c.7c         # PR #96, ci: pass #96@52b2e54 (eval-replay 53247347631; test 53247347661); 2027-01-02T04:33:13Z
+nextTicket:      GATE-G3
+lastCompleted:   M4c.7d         # PR #97, ci: pass #97@daf1539 (eval-replay 53264604827; test 53264604810); 2027-01-02T07:25:13Z
 blockedOn:       
 pauseRequested:  false
 returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13, HUMAN-H14, HUMAN-H8, HUMAN-H11, HUMAN-H12, HUMAN-H15, HUMAN-H18, M4c.10, M4c.10b, M4c.10c, M4c.10d, M4c.7  # comma-separated ticket ids only
@@ -29,13 +29,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m4c.7c-r6-on-every-item-with-the-reserve
+chainTip:        build/m4c.7d-bench-with-rerank-key-alert-long-query
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2027-01-02T06:25:19Z
+updatedAt:       2027-01-02T07:25:13Z
 ```
 
 ## OPEN FINDINGS
@@ -879,3 +879,4 @@ updatedAt:       2027-01-02T06:25:19Z
 - 2027-01-02T04:53:46Z — M4c.7c repair — PR #96 merged to main as ee94691 at 2027-01-02T04:51:17Z (head 3b9ff93); main's ci and images were running at this entry · `es-eval` deleted · the deploy of ee94691 (rerank on) follows on GATE DECISIONS 2027-01-02T03:17:01Z once both are green · D-M4c.7c-1, the missing key alert and the long query go to one inserted ticket, M4c.7d · chainTip → unchanged · next → unchanged until the insert · harness: claude-code/claude-opus-5-6/interactive
 - 2027-01-02T05:18:44Z — M4c.7d inserted — no branch opened (the ticket's branch build/m4c.7d-bench-with-rerank-key-alert-long-query is checked out at 963ea18) · no PR · base: chain tip build/m4c.7c-r6-on-every-item-with-the-reserve @ 3b9ff93 (PR #96 merged to main as ee94691) · on D-M4c.7c-1 and OPEN FINDINGS 2027-01-02T03:24:41Z, from the orchestrator's brief (not the operator's words). decompose-spec mode=extend: `74d_M4c.7d__bench-with-rerank-key-alert-long-query.md` (Sequence 74d; after M4c.7c, before GATE-G3), chain row under Round 1 and a Plan extensions line; no other contract amended · scope: the bench against the reranking deployment (mismatch refused both ways; `rerank-rows`: `hybrid` first pages of GS-T and GS-K with page 2, c1 and c4 on consecutive UTC dates under plan bench's rerank_daily 1,000, empty-window warm-ups with no rerank call; reranked rows marked, `rerank-skipped` by reason, the 1.2 s target, a per-invocation Voyage cap against an upper bound before each pass; about $0.22, capped $0.30 an invocation); under Q-120 (asked at dispatch) an hourly free `count_tokens` key check in the api through the one door, one owner process, `anthropic-key-refused` on A2 with no ops/infra change (not the worker: REQ-D1-15); Voyage not covered (no documented free call); under Q-119 (asked at dispatch) a lexical-leg statement timeout in `hybrid` served `semantic` (the declared cut); ADR-098; D-M4c.7d-1 (V: deploy and the two bench invocations, on the operator's yes), which closes D-M4c.7c-1 · ≤ 1,300 changed lines · Phase-4 review: 3 blockers, 9 should-fix, 7 nits, all applied · nextTicket → M4c.7d · chainTip → unchanged · harness: claude-code/claude-opus-5-5/headless
 - 2027-01-02T06:25:19Z — M4c.7d gate — Q-119 (a), Q-120 (a) and D-M4c.7d-1's yes recorded; D-M4c.2a-1 accepted for launch (GATE DECISIONS 2027-01-02T06:01:21Z and 2027-01-02T06:25:19Z) · ee94691 deployed and healthy, rerank on · chainTip → unchanged · next → M4c.7d · harness: claude-code/claude-opus-5-6/interactive
+- 2027-01-02T07:25:13Z — M4c.7d done — branch build/m4c.7d-bench-with-rerank-key-alert-long-query · PR #97 · base: build/m4c.7c-r6-on-every-item-with-the-reserve @ 3b9ff93 (PR #96 merged as ee94691) · all three deliverables, none cut: `es-eval bench run` refuses a --rerank unlike the deployed value; `--plan rerank-rows` (hybrid first pages of GS-T, GS-K and page 2, c1 or c4, empty-window warm-ups, a per-pass Voyage bound under --voyage-cap-usd, rerank_daily; printed bound $0.233436 an invocation, cap $0.30); Q-120 (a) the api's hourly free count_tokens key check, one owner, `anthropic-key-refused` on A2, no ops/infra change; Q-119 (a) a hybrid lexical-leg statement timeout served semantic (savepoint) · spec v1.15 · ADR-098 (ADR-081 superseded in part) · **Verify:** targeted unit tests, ruff, mypy, lint harness, BUILD.sh --check locally; CI fail at 87d2967 (two DB tests asserting the replaced 503 rule, changed in daf1539), pass at daf1539 · **Deferrals:** opened D-M4c.7d-1 (the deploy and both invocations, the orchestrator's on the yes); D-M4c.7c-1 narrowed · **Deviations:** 1,442 changed lines against 1,300 (no cut rule fires); two existing DB tests changed to Q-119's rule · external: the known `n-a` false reading · chainTip → build/m4c.7d-bench-with-rerank-key-alert-long-query · next → GATE-G3 · ci: pass #97@daf1539 (eval-replay 53264604827; test 53264604810) · layer: fixture-verified · harness: claude-code/claude-opus-5-5/headless
