@@ -19,9 +19,9 @@
 projectStatus:   IN_PROGRESS                      # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
 nextTicket:      M4c.7c   # then GATE-G3
 lastCompleted:   M4c.7b         # PR #95, ci: pass #95@b8eabe6 (images 53155661693; eval-replay 53155661687; test 53155661711); 2027-01-01T15:12:20Z
-blockedOn:       memory — M4c.7c live half: S1 (es-s1-db) does not fit on the build machine (14% free; 23.4 GiB wired by the kernel), and D-M4c.7b-2 must pass before any S1 run or paid call; offline half on draft PR #96, ci: pass #96@1b4720f; the operator frees memory, then the orchestrator runs D-M4c.7b-2 and clears this
+blockedOn:       
 pauseRequested:  false
-returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13, HUMAN-H14, HUMAN-H8, HUMAN-H11, HUMAN-H12, HUMAN-H15, HUMAN-H18, M4c.10, M4c.10b, M4c.10c, M4c.10d, M4c.7, M4c.7b, M4c.7c  # comma-separated ticket ids only
+returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13, HUMAN-H14, HUMAN-H8, HUMAN-H11, HUMAN-H12, HUMAN-H15, HUMAN-H18, M4c.10, M4c.10b, M4c.10c, M4c.10d, M4c.7, M4c.7c  # comma-separated ticket ids only
 manifest:        docs/tickets/00_MANIFEST.md
 canonicalSpec:   docs/episteme-search-spec.md
 memoryRoot:      docs/build
@@ -35,7 +35,7 @@ autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2027-01-02T00:19:48Z
+updatedAt:       2027-01-02T01:00:27Z
 ```
 
 ## OPEN FINDINGS
@@ -125,6 +125,8 @@ updatedAt:       2027-01-02T00:19:48Z
 - 2027-01-01T23:41:17Z — M4c.7c deliverable 6 (in the evaluation tools; not fixed here; owner: the operator): the deployed benchmark counts an abstention as `no-sentence`. `es_eval.vmbench.Bench.ask` counts a 200 stream that ends `done` with no `sentence` event as `no-sentence`, and it never reads `refusal` events. So three different endings share that one count (§6.6's table): §6.3's abstain before the call (`refusal`, then `done`), a `NO_ANSWER` reply, and a turn whose every unit the gate dropped. As a result, the first-sentence p95 of `bench-2026-12-31.json` rests on 22 samples (`n` 22), not the 30 §10.13 names, and the report does not say which items ended that way (it keeps counts only). Run ledger `docs/build/runs/M4c.7c.md` § Deliverable 6.
 - 2027-01-01T23:41:17Z — M4c.7c deliverable 6 (on S1, evaluation cache outside git; not fixed here; owner: the operator): 8 of GA's first 30 dev questions abstain in every S1 run. `vmbench._queries` takes GA's first 30 dev items. In M3.9's R1 (prompt version 1), R2 and R3 (version 2), the same 8 items end `ungrounded_no_context` each time, each with a 6-document pack, and R2's log shows its first Batch carrying 30 calls for its 30 turns. So they reached Claude and are `NO_ANSWER` abstentions, not §6.3's floor: false abstains on answerable GA items (checked again from the cache on 2027-01-01). The deployed benchmark's `no-sentence` count is also 8 of 30. Because the benchmark keeps no item ids, a per-item match is not shown. R6 measures false abstains on S1 (GA plus GS-T's proxies), not on the deployed corpus (§10.13: "a latency sample only").
 - 2027-01-02T00:19:48Z — flake (CI, not fixed; no owner needed unless it repeats): `tests/db/test_mcp_ask.py::test_the_deadline_fires_and_a_slow_model_ends_within_it` failed once on PR #96 (run 53218546320, first attempt). It took 7.55 s against its limit of 7.0 + 0.5 s, and the 503 it expected was served. The same test passed in the run before, the branch changes nothing under `es/`, and `gh run rerun --failed` passed. It is the same class of wall-clock flake as the `test_ask_stream` deadlines under load.
+- 2027-01-02T01:00:27Z — D-M4c.7b-2 passed: 532 of 532 queries identical by id, level and rank (273 of them relaxed; 29 have no lexical hit in either form); the relaxed leg p50/p95/max 193.9/533.5/956.5 ms in the combinations form and 179.2/343.3/1359.8 ms in the halves form, tunnel time included. S1's database ran on the temporary VM `es-eval` (GATE DECISIONS 2027-01-02T00:19:43Z), from a copy whose 908,164 pages all pass their checksums; the code ran on the build machine at ca86d5c.
+- 2027-01-02T01:00:27Z — the copy to `es-eval` cost two incidents on the build machine, both ended. (1) 2027-01-02T00:22Z to 00:25Z: helper containers streamed through stdout with Docker's `json-file` log driver, which wrote about 12 GB to the disk; stopped, and the space came back. (2) 00:29:39Z: with two streams running the Docker engine's network queue stalled and the engine stopped answering; most likely caused by the copy. The operator approved a Docker restart (chat, AskUserQuestion: "Yes, restart Docker (Recommended)"), done 00:45:48Z in 11 s; the local databases shut down cleanly or read healthy. The rest went in small files, one at a time. Production was not involved.
 
 ## GATE DECISIONS
 
@@ -578,7 +580,7 @@ updatedAt:       2027-01-02T00:19:48Z
 | ticket | gates | what the operator must do | re-run line |
 |---|---|---|---|
 | M4c.7c | memory on the build machine (S1's database does not fit: 14–15% free, 23.4 GiB wired by the kernel); then D-M4c.7b-2 (the orchestrator's; a differing query stops and comes to you); R6's spend at most $6.00 (GATE DECISIONS 2027-01-01T23:28:17Z) | (1) free the build machine's memory (the kernel's 23.4 GiB wired; usually a restart), then clear `blockedOn` or tell the driving session. (2) Nothing to decide for the run: the go cap is answered. A session that would not fit under $6.00, or would reach the $3.25 reserve, stops and asks you. (3) Later, not now: without Astra's labels, rows 1 to 4 stay withheld, and settling every flag by the model would be your call | after D-M4c.7b-2 passes: `drive-build.sh --ledger docs/build/LEDGER.md --yolo` (M4c.7c's live half, by the run ledger's plan) |
-
+- 2027-01-02T01:00:27Z — D-M4c.7b-2 is DONE, so M4c.7b leaves `returnPass`. M4c.7c's live half is unblocked: S1 is served from `es-eval` through a tunnel on the same local address and port.
 
 ## PHASE LOG — Round 1
 
@@ -846,3 +848,4 @@ updatedAt:       2027-01-02T00:19:48Z
 - 2027-01-01T17:33:11Z — M4c.7b repair — live part closed by the orchestrator: D-M4c.7b-1, D-M4c.7a-1 and D-M4c.10a-1 DONE, D-M4c.7y-2 PARTIAL · ca86d5c deployed, healthy · benchmark 21 breaches (29), 0 `unavailable` (51) · rollback target 0189eb2 (0004 stays) · waiting: D-M4c.7b-2, before M4c.7c's first S1 run · chainTip → unchanged · next → M4c.7c · harness: claude-code/claude-opus-5-6/interactive
 - 2027-01-01T23:29:56Z — M4c.7c gate — build half committed (7bc5e38; no test run yet, CI first); the worker stopped at the estimate and its session ended, nothing spent · the operator set R6's go cap at $6.00 (GATE DECISIONS 2027-01-01T23:28:17Z) · D-M4c.7b-2 tried and stopped on memory; S1 work waits · a draft PR opens for CI · chainTip → unchanged · next → M4c.7c (the same ticket: CI, then the live run) · harness: claude-code/claude-opus-5-6/interactive
 - 2027-01-02T00:19:48Z — M4c.7c blocked — branch build/m4c.7c-r6-on-every-item-with-the-reserve · draft PR #96 (not finished: R6 has not run) · base: chain tip build/m4c.7b-the-search-speed @ 4df0b4f (PR #95 merged as ca86d5c) · offline half tested on CI: the go cap moved to the operator's $6.00 for the whole run (cumulative, tested at and past it); a lost session's Batch is collected, not sent again (Claude and OpenAI, tested); the answers command tree test fixed; a CI wall-clock flake re-run · deliverable 6's two readings in OPEN FINDINGS · the low-memory plan and the order of spend in runs/M4c.7c.md · nothing spent, no S1, no Docker · blockedOn: memory, then D-M4c.7b-2 · chainTip → unchanged · next → M4c.7c (the live half) · ci: pass #96@1b4720f (test 53218546320; eval-replay 53218546373) · layer: fixture-verified · harness: claude-code/claude-opus-5-5/headless
+- 2027-01-02T01:00:27Z — M4c.7c unblocked — D-M4c.7b-2 passed (532 of 532 identical) · S1 runs on the temporary VM `es-eval` · blockedOn cleared · chainTip → unchanged · next → M4c.7c (the live run) · harness: claude-code/claude-opus-5-6/interactive
