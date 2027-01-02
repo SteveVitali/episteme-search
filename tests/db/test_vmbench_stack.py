@@ -8,7 +8,7 @@ writes is schema-valid and holds every §10.13 row of the plan; the latencies ar
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Any
+from typing import Any, cast
 
 import httpx
 from es_eval import vmbench
@@ -73,3 +73,62 @@ def test_one_benchmark_run_through_the_application_writes_a_valid_report(db: Dat
     assert world.embed.calls and not world.rerank.calls  # a deployment with rerank_enabled = false: no rerank call
     assert {g["leg"] for g in report["graduation"]} == {"dense", "lexical"}
     assert report["graduation_tickets"] == []  # 13 documents, no BM25 reading
+
+
+def test_rerank_rows_against_a_reranking_deployment_reranks_each_measured_page_and_no_warm_up(db: Database) -> None:
+    """M4c.7d (ADR-098): the shipped deployment reranks. The warm-ups make no rerank call and take no ``rerank_daily``
+    unit, and embed each query at most once in this one process; the measured pass makes one of each per first page.
+    The cap's bound is never below the fake's counted rerank tokens for the same pages."""
+    world = ask_world(db, {f"d{n}": {"body": _BODY.format(n=n)} for n in range(1, 14)})
+    assert world.app.state.es.services.pipeline.reranker.settings.rerank_enabled is True  # as shipped (ADR-097)
+    with db.connect() as conn:
+        conn.execute("UPDATE accounts SET plan = 'bench' WHERE account_id = %s", [world.account])
+    queries = [Query("GS-T", "gst-1", "Lakemont harbor ferry timetable"), Query("GS-T", "gst-2", "evening boat"),
+               Query("GS-K", "gsk-1", "Lakemont harbor ferry timetable changed"), Query("GS-K", "gsk-2", "sailings"),
+               Query("broad", "broad-1", "harbor ferry")]  # fmt: skip
+    plan = Plan(queries, rerank="on", name=vmbench.RERANK_ROWS, passes=(1,), voyage_cap_usd=0.30, baseline={"rows": []})
+    measured = plan.of("GS-T", "GS-K")
+
+    def units() -> int:
+        with db.connect() as conn:
+            row = conn.execute(
+                "SELECT coalesce(sum(used), 0) FROM quota_counters WHERE account_id = %s AND quota = 'rerank_daily'",
+                [world.account],
+            ).fetchone()
+        return int(cast(int, row[0])) if row else 0
+
+    at_first_hybrid: dict[str, int] = {}
+
+    class Watch(httpx.ASGITransport):
+        async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+            if request.url.params.get("retrieval") == "hybrid" and not at_first_hybrid:
+                at_first_hybrid.update(rerank=len(world.rerank.calls_to("rerank")), units=units(),
+                                       embed=len(world.embed.calls_to("embed")))  # fmt: skip
+            return await super().handle_async_request(request)
+
+    async def body() -> Any:
+        transport = Watch(app=world.app, client=("testclient", 50000))
+        headers = {"Authorization": f"Bearer {world.key}"}
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver", headers=headers) as client:
+            return await vmbench.run_plan(client, plan, deployed="on")
+
+    result = run(body())
+    assert at_first_hybrid == {"rerank": 0, "units": 0, "embed": at_first_hybrid["embed"]}  # the warm-ups
+    assert 0 < at_first_hybrid["embed"] <= len(measured)  # one process: each query embeds once, in the warm-ups
+    assert all(p["outcomes"] == {"ok": len(measured)} for p in result.passes if p["kind"] == "warm-up")
+    calls = world.rerank.calls_to("rerank")
+    assert len(calls) == len(measured) and units() == len(measured)  # one call and one unit per measured first page
+    report = vmbench.build_report(result, plan, generated_at="2026-01-31T00:00:00Z")
+    assert vmbench.validate(report) == []
+    rows = [r for r in report["rows"] if r["bench"] == "search"]
+    assert sum(r["reranked"] for r in rows) == len(measured) and all(r["rerank"] == "on" for r in rows)
+    assert all(r["target_ms"] == 1200 for r in rows)
+    tokenizer = world.rerank.tokenizer
+    counted = sum(
+        tokenizer.counts([c.inputs["query"]])[0] * len(c.inputs["documents"])
+        + sum(tokenizer.counts(list(c.inputs["documents"])))
+        for c in calls
+    )
+    window = world.app.state.es.services.pipeline.reranker.settings.rerank_window
+    assert vmbench.pass_bound(measured, reranked=True, window=window).rerank_tokens >= counted
+    assert report["config"]["refused_by_cap"] is None and report["voyage"]["rerank"]["passes"][0]["reranked"] == 4

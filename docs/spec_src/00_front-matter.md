@@ -1,7 +1,7 @@
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.14 · 2027-01-01 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-114,
-  Q-117 and Q-118; every Q row is answered except Q-116, which was reserved and not asked
+- **Status:** canonical · v1.15 · 2027-01-02 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-114,
+  Q-117 to Q-120; every Q row is answered except Q-116, which was reserved and not asked
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
   manifest's `## Spec amendments applied`. Q-97 adds the decomposition's late-closing clauses to §11.1. Q-98 states a
@@ -98,8 +98,15 @@
   halves instead of as the OR of every k-lexeme combination. It matches the same documents with the same `ts_rank`
   (the same distinct lexemes and top operator) in 48 operands at n′ = 8 instead of 280; the combinations form's GIN
   scan caused every `unavailable` answer of M4c.7's VM benchmark (ADR-093). No requirement changes.
+- **v1.14 → v1.15 delta (2027-01-02), one paragraph:** the operator's rulings Q-119 and Q-120, recorded under the
+  manifest's `## Spec amendments applied`. Q-119: a statement timeout in the lexical leg of a `hybrid` request is
+  served `semantic` from the dense leg of the same snapshot, with `retrieval-degraded` and `served: "semantic"`,
+  instead of 503 (§5.11.3, §1.6.3's template; §5.9 inherits it); every other timeout or database error in a leg is
+  still 503. Q-120: §9.11's ops check gains `anthropic-key-refused`, an hourly `count_tokens` call from one api
+  process, free at the vendor, alerting on 401 or 403 (A2); §9.8 and REQ-D1-15 are unchanged, so the worker still
+  holds no Anthropic key (ADR-098). No requirement changes.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-118 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-120 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -251,7 +258,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-118, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-120, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |

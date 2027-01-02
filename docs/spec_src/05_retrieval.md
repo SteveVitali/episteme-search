@@ -558,11 +558,14 @@ rerank, query embedding and the queue stop as §5.11.1 orders them.
 | query embedding: deadline, error, 429, budget, opt-out not recorded, space changed | `lexical`, for `hybrid` and `semantic` alike, with no rerank call | `retrieval-degraded`, `served: "lexical"` |
 | rerank: deadline, error, incomplete response, opt-out not recorded | requested mode, fused order | `rerank-skipped`, `reason: "unavailable"` |
 | rerank: budget; account allowance | requested mode, fused order | `rerank-skipped`, `reason: "budget"`; `"quota"` |
-| database error or statement timeout in a leg, in freezing or in hydration | 503 `service-unavailable` | — |
+| statement timeout in the lexical leg of a `hybrid` request (Q-119) | `semantic`, from the dense leg of the same snapshot | `retrieval-degraded`, `served: "semantic"` |
+| any other database error or statement timeout in a leg, in freezing or in hydration | 503 `service-unavailable` | — |
 | lexical list empty (§5.2.2) | the other leg, or no results | none |
 
 A degraded search is still admitted and counted once. A call is never retried on the request path. No filter, removal or
-window rule is relaxed in any of these cases.
+window rule is relaxed in any of these cases. The lexical leg of a `hybrid` request runs inside a savepoint, so its
+statement timeout leaves the snapshot for the dense leg; `search_lexical_timeout` counts those requests, and Ask's
+search (§5.9) inherits the row.
 
 ## 5.12 Latency budget, VM benchmark, graduation
 

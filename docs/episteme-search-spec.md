@@ -2,8 +2,8 @@
 
 # Episteme Search — product and systems design specification
 
-- **Status:** canonical · v1.14 · 2027-01-01 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-114,
-  Q-117 and Q-118; every Q row is answered except Q-116, which was reserved and not asked
+- **Status:** canonical · v1.15 · 2027-01-02 · ratified by the operator (Q-94 to Q-96), then amended by Q-97 to Q-114,
+  Q-117 to Q-120; every Q row is answered except Q-116, which was reserved and not asked
 - **v0 → v1 delta, one paragraph:** initial. This is the first assembled specification of the program.
 - **v1 → v1.1 delta (2026-12-03), one paragraph:** four rulings taken after decomposition, recorded under the
   manifest's `## Spec amendments applied`. Q-97 adds the decomposition's late-closing clauses to §11.1. Q-98 states a
@@ -100,8 +100,15 @@
   halves instead of as the OR of every k-lexeme combination. It matches the same documents with the same `ts_rank`
   (the same distinct lexemes and top operator) in 48 operands at n′ = 8 instead of 280; the combinations form's GIN
   scan caused every `unavailable` answer of M4c.7's VM benchmark (ADR-093). No requirement changes.
+- **v1.14 → v1.15 delta (2027-01-02), one paragraph:** the operator's rulings Q-119 and Q-120, recorded under the
+  manifest's `## Spec amendments applied`. Q-119: a statement timeout in the lexical leg of a `hybrid` request is
+  served `semantic` from the dense leg of the same snapshot, with `retrieval-degraded` and `served: "semantic"`,
+  instead of 503 (§5.11.3, §1.6.3's template; §5.9 inherits it); every other timeout or database error in a leg is
+  still 503. Q-120: §9.11's ops check gains `anthropic-key-refused`, an hourly `count_tokens` call from one api
+  process, free at the vendor, alerting on 401 or 403 (A2); §9.8 and REQ-D1-15 are unchanged, so the worker still
+  holds no Anthropic key (ADR-098). No requirement changes.
 - **Synthesized from:** the founding brief [brief.md](brief.md) (D1 to D21, K1 to K13), the operator rulings Q-1 to Q-96
-  of [research-ledger.md](research-ledger.md) and Q-97 to Q-118 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
+  of [research-ledger.md](research-ledger.md) and Q-97 to Q-120 taken after ratification (Appendix B), and the eighteen research and design notes under `docs/research/` and
   `docs/design/` (Appendix C). The brief and the rulings are binding; a later ruling beats an earlier one.
 - **Supersedes:** every research and design note on any point where they disagree.
 
@@ -253,7 +260,7 @@ Episteme Search is a public, Episteme-branded search API over recent US news for
 | Appendix | Content |
 |---|---|
 | Appendix A | requirement index: every id with its level, stage, section and notes |
-| Appendix B | decision register: Q-1 to Q-118, the synthesis rulings, the review decisions and those of the fold |
+| Appendix B | decision register: Q-1 to Q-120, the synthesis rulings, the review decisions and those of the fold |
 | Appendix C | research index: every note |
 | Appendix D | glossary and reserved strings |
 | Appendix E | review dispositions: 116 findings (80 of O2, 28 of O3, 8 of its second delta round) |
@@ -583,7 +590,7 @@ open.
 
 | Code | When | `details` | Owner |
 |---|---|---|---|
-| `retrieval-degraded` | The semantic leg was unavailable, so lexical results were served | `served` | Part 05 §5.11; Part 07 §7.1 |
+| `retrieval-degraded` | The {semantic or lexical} leg was unavailable, so {lexical or semantic} results were served | `served` (`"lexical"`, or `"semantic"` when the lexical leg of a `hybrid` request timed out, Q-119) | Part 05 §5.11; Part 07 §7.1 |
 | `rerank-skipped` | Results are in fused order | `reason` (open set; `quota` included) | Part 05 §5.11 |
 | `unknown-source` | A `sources` or `exclude_sources` value matched no source | `values[]` | §1.10.1 |
 | `window-clamped` | A date bound fell before `window_start` and was clamped to it | — | §1.10.1 |
@@ -4420,11 +4427,14 @@ rerank, query embedding and the queue stop as §5.11.1 orders them.
 | query embedding: deadline, error, 429, budget, opt-out not recorded, space changed | `lexical`, for `hybrid` and `semantic` alike, with no rerank call | `retrieval-degraded`, `served: "lexical"` |
 | rerank: deadline, error, incomplete response, opt-out not recorded | requested mode, fused order | `rerank-skipped`, `reason: "unavailable"` |
 | rerank: budget; account allowance | requested mode, fused order | `rerank-skipped`, `reason: "budget"`; `"quota"` |
-| database error or statement timeout in a leg, in freezing or in hydration | 503 `service-unavailable` | — |
+| statement timeout in the lexical leg of a `hybrid` request (Q-119) | `semantic`, from the dense leg of the same snapshot | `retrieval-degraded`, `served: "semantic"` |
+| any other database error or statement timeout in a leg, in freezing or in hydration | 503 `service-unavailable` | — |
 | lexical list empty (§5.2.2) | the other leg, or no results | none |
 
 A degraded search is still admitted and counted once. A call is never retried on the request path. No filter, removal or
-window rule is relaxed in any of these cases.
+window rule is relaxed in any of these cases. The lexical leg of a `hybrid` request runs inside a savepoint, so its
+statement timeout leaves the snapshot for the dense leg; `search_lexical_timeout` counts those requests, and Ask's
+search (§5.9) inherits the row.
 
 ## 5.12 Latency budget, VM benchmark, graduation
 
@@ -7522,6 +7532,7 @@ cannot report. Each breached check writes one `ops.alert` line, at most once an 
 | `ccnews_stalled` | 6 h (Part 04 §4.3) | worker |
 | Safety record not uploaded | any committed row without `mirrored_at` for 5 min, and any committed with `--mirror-later` at once, until it is uploaded (O2) | worker |
 | `llm_month`, `voyage_month` | ≥ 80% and 100%; `llm_month` also 50% (Part 06 §6.13) | worker |
+| `anthropic-key-refused` | the Anthropic key answered 401 or 403 to an hourly `count_tokens` call, which the vendor documents as free; one api process makes it (Q-120) | api |
 | GCP budget ratio | ≥ 1.0 for the current month; also applies the cut (§9.2) | worker |
 | DMCA designation; domain registration | < 60 days; < 14 days (Q-45), from dates in configuration that the operator updates at each renewal (O1). No DMCA date means that no designation is registered (Q-112): that row is quiet until a date is set | worker |
 | Other parts' alerts | Parts 03 §3.6 and §3.11, 04, 05 §5.11.2, 06 §6.13, 07 §7.8, 08 §8.12 | worker |
@@ -10004,7 +10015,7 @@ Rule text and acceptance: §11.14.
 ## Appendix B — decision register
 
 The operator's rulings are binding; a later one beats an earlier one. Full wording, dates and channels are in
-`docs/research-ledger.md`, except for Q-97 to Q-118: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21, Q-107 on 2026-12-22, Q-108 on 2026-12-24, Q-109 on 2026-12-28, Q-110 on 2026-12-29, Q-111 to Q-114 on 2026-12-30, Q-115 on 2026-12-31, Q-117 and Q-118 on 2027-01-01; Q-116 was reserved and not asked), after
+`docs/research-ledger.md`, except for Q-97 to Q-120: the operator gave them on 2026-12-03 (Q-103 on 2026-12-07, Q-104 on 2026-12-08, Q-105 on 2026-12-09, Q-106 on 2026-12-21, Q-107 on 2026-12-22, Q-108 on 2026-12-24, Q-109 on 2026-12-28, Q-110 on 2026-12-29, Q-111 to Q-114 on 2026-12-30, Q-115 on 2026-12-31, Q-117 and Q-118 on 2027-01-01, Q-119 and Q-120 on 2027-01-02; Q-116 was reserved and not asked), after
 ratification and the decomposition, by answers to multiple-choice questions, and the research ledger was frozen by then, so this register
 holds them, with the chosen option in quotes, and the manifest's `## Spec amendments applied` names their edits. The synthesis rulings resolve conflicts between notes, by the authority order: operator
 rulings; 16_F1, 17_F2 and 18_F3; 15_E1; the other design notes; the research notes. "O1" marks a point no note
@@ -10134,6 +10145,8 @@ Q-1 to Q-21 are the brief's D1 to D21.
 | Q-116 | M4c.7z (2026-12-31): reserved for a host row `worker-restarts` (the worker container's restart count up by 3 or more within an hour), drafted for the operator in M4c.7z's contract and ADR-095. Not asked | no ruling; nothing applied |
 | Q-117 | M4c.7y (2027-01-01): may the one alert policy, capped at 20 a day, be split into five so one noisy alert cannot silence the rest? "Separate policies for deploy failures, the stalled news feed, data and backups, renewals, and everything else. Costs $1.40 a month more, but only from September 2027. Changes the spec's list of alert policies." | **"Yes, split into five (Recommended)"** (chat, 2027-01-01T03:52:59Z). Applied to §9.11's policy table (A2 the rest; A7 deploy and capper; A8 the feed; A9 data and backups; A10 renewals; and the sentence under it), §9.2's capper row and §9.9's failure paragraph (A7), §9.13's RB-3 row (A1–A10), REQ-D1-27 (policies A1 to A10) and Appendix D's alerts row. Requirements change: REQ-D1-27 is amended in place; no id is added |
 | Q-118 | M4c.7b (2027-01-01): may §5.2.4 step 3's relaxed query be written in a shorter form? "All 51 "unavailable" answers in the Dec 31 speed test came from one slow fallback search, which finds articles matching at least 5 of a query's 8 rarest words. The same rule can be written in a shorter form. May I change the spec to allow it?" The option: "On a copy of the live data, all 184 affected queries gave the same results, order and scores. The slowest dropped from about 1.3 s to 0.2 s. With four at once, none timed out, against 10 of 79 before. It gets tested again before merging, and I'd ask you before deploying." | **"Yes, use the shorter form (Recommended)"** (chat, 2027-01-01T07:17:50Z). Applied to §5.2.4 step 3 only: "at least k of the n′ lexemes", written by halves (ADR-093). A second part, §5.1.1's sentence on `es_api`'s parallel worker (set to 0 under §3.1.1's tuning at M4c), was not asked and is not applied. No deploy is covered. Requirements change: none |
+| Q-119 | M4c.7d (2027-01-02): a statement timeout in the lexical leg of a `hybrid` search. "May the rule change, so that the visitor gets the results matched by meaning, with a note that the search was reduced? Searches that work today would not change" | **"Yes, show the meaning results (Recommended)"** (chat, 2027-01-02T06:25:19Z). Applied to §5.11.3 (a row before the database row, which now reads "any other"), §1.6.3's `retrieval-degraded` template and `served` values; §5.9 inherits it; the count is `search_lexical_timeout` (ADR-098). Requirements change: none |
+| Q-120 | M4c.7d (2027-01-02): the check of the Anthropic key. "Is an hourly, free check in the web service OK? Voyage has no free check; a refused Voyage key shows as failed embedding jobs, which already alert" | **"Yes, hourly in the web service (Recommended)"** (chat, 2027-01-02T06:25:19Z). Applied to §9.11's ops-check table: `anthropic-key-refused`, half `api`, routed to A2 with no new policy; §9.8 and REQ-D1-15 are unchanged (ADR-098). Requirements change: none |
 
 ### B.2 Contract
 

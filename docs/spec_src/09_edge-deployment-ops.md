@@ -689,6 +689,7 @@ cannot report. Each breached check writes one `ops.alert` line, at most once an 
 | `ccnews_stalled` | 6 h (Part 04 §4.3) | worker |
 | Safety record not uploaded | any committed row without `mirrored_at` for 5 min, and any committed with `--mirror-later` at once, until it is uploaded (O2) | worker |
 | `llm_month`, `voyage_month` | ≥ 80% and 100%; `llm_month` also 50% (Part 06 §6.13) | worker |
+| `anthropic-key-refused` | the Anthropic key answered 401 or 403 to an hourly `count_tokens` call, which the vendor documents as free; one api process makes it (Q-120) | api |
 | GCP budget ratio | ≥ 1.0 for the current month; also applies the cut (§9.2) | worker |
 | DMCA designation; domain registration | < 60 days; < 14 days (Q-45), from dates in configuration that the operator updates at each renewal (O1). No DMCA date means that no designation is registered (Q-112): that row is quiet until a date is set | worker |
 | Other parts' alerts | Parts 03 §3.6 and §3.11, 04, 05 §5.11.2, 06 §6.13, 07 §7.8, 08 §8.12 | worker |

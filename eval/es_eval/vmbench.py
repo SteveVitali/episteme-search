@@ -19,23 +19,36 @@ the public name (``--public-url``).
 2. *Two warm passes*, each at concurrency 1 and 4, of the same requests. The query vectors are cached (Part 05
    §5.3.4), so no warm request calls Voyage.
 3. *Reranked*: §10.13's one warm pass of GS-T and GS-K in ``hybrid`` with rerank at concurrency 1 (O1) is **not
-   run** (ADR-081). EP-01 has no per-request rerank switch (Part 01 §1.10; rerank is the deployment's
+   run** by this plan (ADR-081). EP-01 has no per-request rerank switch (Part 01 §1.10; rerank is the deployment's
    ``rerank_enabled``, Part 05 §5.6.3), so one deployment serves every ``hybrid`` and ``semantic`` page with rerank
-   or every one without. The shipped setting is off (REQ-C2-28: M3.9's rerank gate failed), so the passes above are
-   the "without rerank" rows and the reranked rows and Voyage's rerank latency read ``not_run`` with that reason. The
-   operator states the setting (``--rerank``); with ``on`` the job refuses, since every pass would rerank (beyond
-   §10.13's 520 calls and plan ``bench``'s ``rerank_daily``): an open problem raised with the operator before M4c.7.
-   ``not-served``, and a row with none served reads ``not_run``.
+   or every one without. This plan is the "without rerank" rows, and the reranked rows and Voyage's rerank latency
+   read ``not_run``; with ``--rerank on`` it is refused (``RerankOnError``), since every pass would rerank. The
+   reranked rows are the ``rerank-rows`` plan below (ADR-098).
 4. *Public*: one pass of GS-T in ``lexical`` and ``hybrid`` at concurrency 1 through the public name.
 5. *Asks*: the 30 GA dev questions, streamed, one at a time: the time to the first ``sentence`` event and to the end.
 
 Requests a pass did not serve in the mode its row measures (``retrieval-degraded``, a non-200) are counted by
 outcome (``ok``, ``not-served``, ``refused``, ``unavailable``); percentiles are over the ``ok`` requests.
 
+**The** ``rerank-rows`` **plan** (``--plan rerank-rows``, ``--rerank on`` only; ADR-098): GATE-G3 rows 2 and 3 against
+a reranking deployment. No GATE-G3 row names ``semantic``, so it measures the ``hybrid`` first pages of GS-T and GS-K,
+with GS-T's page 2, in one warm pass at concurrency 1 or 4 (``--passes c1|c4``). Before it, four unmeasured warm-ups
+(concurrency 1, 4, 1, 4, new connections) ask each ``q`` in ``semantic`` with ``published_before`` before any window
+start: the window is empty, so rerank is not run, while step 3 embeds the query in the process that serves it.
+Reranked rows carry ``rerank`` and ``reranked`` and the 1,200 ms target; a ``rerank-skipped`` page is ``not-reranked``
+with its reason, out of the percentiles. The rows it does not measure stand from the ``--baseline`` report. Before
+each pass the job checks ``pass_bound``, an upper bound of its Voyage cost, against ``--voyage-cap-usd`` (per
+invocation) and refuses that pass and every later one past it (``refused_by_cap``); a run past plan ``bench``'s
+``rerank_daily`` is refused before it starts. Before any request, a ``--rerank`` other than the deployed
+``rerank_enabled`` is refused either way (``RERANK_MISMATCH``, exit 2).
+
 **Voyage latency** is derived (ADR-081): a query's first embedding request minus the same request at concurrency 1 in
 the second warm pass (a cache hit), over the 620 queries (GS-T and GS-K in ``semantic``, the broad ones in
 ``hybrid``); the rerank half is not run (step 3). It
-includes what a cold cache adds, so it is an upper bound, and the report says so.
+includes what a cold cache adds, so it is an upper bound, and the report says so. Under ``rerank-rows`` the rerank leg
+is counted per pass (pages reranked, pages skipped by reason: ``unavailable`` holds the 1.0 s deadline and Voyage's
+errors, §5.11.3) and estimated, labelled derived, as the reranked row's p95 minus the same set's warm-2 ``hybrid`` p95
+at the same concurrency in the baseline: a difference of p95s across runs, not a per-call time.
 
 **The report** (``build_report``; ``eval/reports/bench-<date>.json``, schema ``es-bench/1``, ``validate``): per row p50,
 p95, p99, n, mode, cache state and outcomes, each set against its §5.12.1 or §10.13 target; the two leg budgets over
@@ -58,13 +71,14 @@ import re
 from collections import Counter
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from fractions import Fraction
 from pathlib import Path
 from time import perf_counter
 from typing import Any
 
 import httpx
 
-from es.clock import Clock
+from es.clock import SYSTEM_CLOCK, Clock
 
 __all__ = [
     "ASK_FIRST_SENTENCE_MS",
@@ -73,15 +87,20 @@ __all__ = [
     "LEG_BUDGETS_MS",
     "OPERATOR_STEPS",
     "PAGE_TARGETS_MS",
+    "RERANK_MISMATCH",
+    "RERANK_ROWS",
     "SCHEMA",
+    "DailyAllowanceError",
     "Plan",
     "ProductKeyError",
     "Query",
+    "RerankMismatchError",
     "RerankOnError",
     "bench_key",
     "broad_pairs",
     "build_report",
     "graduation",
+    "pass_bound",
     "percentile",
     "run_plan",
     "validate",
@@ -104,7 +123,18 @@ DENSE_CORPUS_TRIGGER = 1_500_000  # §5.12.3
 BM25_GAP_TRIGGER = 0.03  # §5.12.3, REQ-D3-15
 SIMILAR_SEEDS = 100
 BROAD = 100
-OUTCOMES = ("ok", "not-served", "refused", "unavailable")
+OUTCOMES = ("ok", "not-served", "not-reranked", "refused", "unavailable")
+PLANS = ("full", "rerank-rows")
+RERANK_ROWS = "rerank-rows"
+RERANKED_PHASE = "warm-rerank"  # rerank-rows' measured pass
+WARMUPS = (1, 4, 1, 4)  # rerank-rows: the unmeasured warm-ups' concurrency, alternating (ADR-098)
+WARMUP_BEFORE = "1970-01-01"  # before any window start: EP-01 clamps it, the window is empty, rerank is not run
+RERANK_DOC_TOKENS = 384  # 1.5 x the 256-token cut (es.ingest.texts.rerank_text), not counted by Voyage's tokenizer
+EMBED_ALLOWANCE_TOKENS = 16  # per query, for its input_type
+SKIP_REASONS = ("budget", "quota", "unavailable")  # rerank-skipped's reasons (§5.11.3)
+# The in-process per-call reading of 2027-01-02 (M4c.7c), cited beside the derived estimate (ADR-098).
+IN_PROCESS_RERANK = {"p95_ms": 156.1, "n": 103, "on": "2027-01-02",
+                     "from": "docs/build/reports/live/M4c.7c/rerank-timing-2027-01-02.json"}  # fmt: skip
 OPERATOR_STEPS = (
     "plan: es-admin has no plan-change command (Part 08 §8.12); the operator's account is on plan `bench` for the run "
     "and returns to `free` after it (§10.13): M4c.7 raises this with the operator before the run",
@@ -130,8 +160,23 @@ RERANK_ON = (
 _VENDOR_VALUE = re.compile(r"^(sk-|pa-)")  # Anthropic, OpenAI and Voyage key shapes
 
 
+RERANK_MISMATCH = "the --rerank given is not the deployed rerank_enabled (Part 05 §5.6.3); nothing was sent (ADR-098)"
+STANDS = (
+    "search lexical rows, similar and document rows, the cold pass, the public pass and the Asks do not rerank; "
+    "their values stand from the baseline report"
+)
+
+
 class RerankOnError(RuntimeError):
     """The deployment reranks; §10.13's plan cannot be run against it from a client (``RERANK_ON``)."""
+
+
+class RerankMismatchError(RuntimeError):
+    """``--rerank`` is not the deployed ``rerank_enabled`` (``RERANK_MISMATCH``); exit 2, before any request."""
+
+
+class DailyAllowanceError(RuntimeError):
+    """A ``rerank-rows`` run would rerank more pages than plan ``bench``'s ``rerank_daily``."""
 
 
 class ProductKeyError(RuntimeError):
@@ -167,11 +212,16 @@ class Plan:
     queries: Sequence[Query]  # GS-T, GS-K and broad
     asks: Sequence[Query] = ()
     cold: bool = False  # the operator prepared the cold state just before
-    rerank: str = "off"  # the deployment's rerank_enabled as the operator read it on es-vm; off only
+    rerank: str = "off"  # the --rerank given: off for the full plan, on for rerank-rows
     public_url: str | None = None
     concurrency: Sequence[int] = (1, 4)
     warm_passes: int = 2
     corpus_documents: int | None = None  # the operator's count of live documents, for the dense trigger
+    name: str = "full"  # or RERANK_ROWS (ADR-098)
+    passes: Sequence[int] = ()  # rerank-rows: the measured pass's concurrency, c1 or c4
+    voyage_cap_usd: float | None = None  # rerank-rows: required, per invocation
+    rerank_window: int = 50  # W, config/search.toml's rerank_window
+    baseline: Mapping[str, Any] | None = None  # a rerank-off report (bench-2027-01-01.json), for the derived estimate
 
     def of(self, *sets: str) -> list[Query]:
         return [q for q in self.queries if q.set in sets]
@@ -183,6 +233,8 @@ class Sample:
     id: str
     ms: float
     outcome: str
+    reason: str | None = None  # not-reranked: rerank-skipped's reason
+    reranked: bool = False  # served, with rerank on, and no rerank-skipped on a non-empty page
 
 
 @dataclass
@@ -191,6 +243,41 @@ class Run:
     seeds: list[str] = field(default_factory=list)
     asks: list[dict[str, Any]] = field(default_factory=list)
     calls: Counter[str] = field(default_factory=Counter)  # what the run made through the service
+    deployed: str | None = None  # the deployed rerank_enabled the job compared --rerank with
+    release: str | None = None  # /healthz's release
+    passes: list[dict[str, Any]] = field(default_factory=list)  # rerank-rows: each pass, its bound, its times
+    refused_by_cap: str | None = None  # rerank-rows: the first pass the cap refused
+
+
+# ---- rerank-rows: the Voyage bound (ADR-098) -----------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Bound:
+    """An upper bound on one pass's Voyage cost: tokens by model, and the cost at the price table's prices."""
+
+    rerank_tokens: int
+    embed_tokens: int
+    micro_usd: Fraction
+
+    @property
+    def usd(self) -> float:
+        return float(self.micro_usd / 1_000_000)
+
+
+def pass_bound(queries: Sequence[Query], *, reranked: bool, window: int, prices: Any = None) -> Bound:
+    """A pass's Voyage bound: every query may embed (its UTF-8 bytes plus ``EMBED_ALLOWANCE_TOKENS``, at the
+    embedding price); with ``reranked``, every page reranks its whole window, ``window`` x (``RERANK_DOC_TOKENS`` + the
+    query's bytes), at ``rerank-3-lite``'s price. A byte is at least one token of either tokenizer's count."""
+    from es.config.prices import load_prices  # noqa: PLC0415
+    from es.vendors.voyage import MODEL, RERANK_MODEL  # noqa: PLC0415
+
+    table = prices or load_prices()
+    sizes = [len(q.q.encode("utf-8")) for q in queries]
+    embed = sum(n + EMBED_ALLOWANCE_TOKENS for n in sizes)
+    rerank = sum(window * (RERANK_DOC_TOKENS + n) for n in sizes) if reranked else 0
+    cost = table.model(MODEL).input * embed + table.model(RERANK_MODEL).input * rerank
+    return Bound(rerank, embed, Fraction(cost))
 
 
 def broad_pairs(texts: Iterable[str], n: int = BROAD) -> list[str]:
@@ -232,6 +319,19 @@ def _outcome(response: httpx.Response | None, mode: str | None) -> str:
     return "ok" if response.status_code == 200 and _served(response, mode) else "not-served"
 
 
+def _rerank_of(response: httpx.Response | None, outcome: str) -> tuple[str, str | None, bool]:
+    """A served page of a reranking deployment: ``not-reranked`` with its reason when it carries ``rerank-skipped``,
+    else reranked when it holds a member (an empty window makes no call, §5.6.3)."""
+    if outcome != "ok" or response is None:
+        return outcome, None, False
+    body = response.json()
+    skipped = next((n for n in body.get("notices") or [] if n.get("code") == "rerank-skipped"), None)
+    if skipped is not None:
+        reason = str((skipped.get("details") or {}).get("reason", "unavailable"))
+        return "not-reranked", reason, False
+    return outcome, None, bool(body.get("edges"))
+
+
 async def _timed(send: Send) -> tuple[float, httpx.Response | None]:
     started = perf_counter()
     try:
@@ -256,11 +356,16 @@ class Bench:
     def __init__(self, client: httpx.AsyncClient, plan: Plan, run: Run) -> None:
         self.client, self.plan, self.run = client, plan, run
 
-    async def search(self, q: Query, mode: str, row: tuple[str, ...], *, page2: bool = False) -> httpx.Response | None:
+    async def search(
+        self, q: Query, mode: str, row: tuple[str, ...], *, page2: bool = False, rerank: bool = False
+    ) -> httpx.Response | None:
         params = {"q": q.q, "retrieval": mode}
         self.run.calls["search"] += 1
         ms, response = await _timed(lambda: self.client.get("/v1/search", params=params))
-        self.run.samples.append(Sample(row, q.id, ms, _outcome(response, mode)))
+        outcome, reason, reranked = _outcome(response, mode), None, False
+        if rerank:
+            outcome, reason, reranked = _rerank_of(response, outcome)
+        self.run.samples.append(Sample(row, q.id, ms, outcome, reason, reranked))
         info = response.json().get("page_info", {}) if response is not None and response.status_code == 200 else {}
         if page2 and info.get("has_next_page") and info.get("end_cursor"):
             after = {**params, "after": info["end_cursor"]}
@@ -311,6 +416,38 @@ class Bench:
 
         return go
 
+    async def warm_up(self, queries: Sequence[Query], concurrency: int) -> Counter[str]:
+        """One unmeasured warm-up of ``rerank-rows``: each ``q`` in ``semantic`` with ``published_before`` before any
+        window start, on a new connection. The window is empty, so rerank is not run; step 3 still embeds the query into
+        the api process that serves it (ADR-098)."""
+        outcomes: Counter[str] = Counter()
+
+        def job(q: Query) -> Callable[[], Awaitable[None]]:
+            async def go() -> None:
+                params = {"q": q.q, "retrieval": "semantic", "published_before": WARMUP_BEFORE}
+                self.run.calls["warmup"] += 1
+                _ms, response = await _timed(
+                    lambda: self.client.get("/v1/search", params=params, headers={"Connection": "close"})
+                )
+                outcomes[_outcome(response, "semantic")] += 1
+
+            return go
+
+        await _bounded([job(q) for q in queries], concurrency)
+        return outcomes
+
+    async def measured(self, queries: Sequence[Query], concurrency: int) -> None:
+        """``rerank-rows``' measured pass: the ``hybrid`` first pages with rerank, and GS-T's page 2."""
+        row = (RERANKED_PHASE, str(concurrency), "loopback")
+
+        def job(q: Query) -> Callable[[], Awaitable[None]]:
+            async def go() -> None:
+                await self.search(q, "hybrid", ("search", q.set, "hybrid", *row), page2=q.set == "GS-T", rerank=True)
+
+            return go
+
+        await _bounded([job(q) for q in queries], concurrency)
+
     async def ask(self, q: Query) -> None:
         """One streamed Ask: ms to the first ``sentence`` event, ms to the end, and how it ended."""
         self.run.calls["ask"] += 1
@@ -334,12 +471,96 @@ class Bench:
                               "outcome": ending if first is not None or ending != "ok" else "no-sentence"})  # fmt: skip
 
 
-async def run_plan(client: httpx.AsyncClient, plan: Plan, public: httpx.AsyncClient | None = None) -> Run:
-    """The plan of the module docstring, in order. ``client`` is on the loopback base URL with the bench key."""
-    if plan.rerank != "off":
+def refuse(plan: Plan, deployed: str, rerank_daily: int) -> None:
+    """Every refusal before the first request: rerank on outside ``rerank-rows`` (ADR-081), ``rerank-rows`` without
+    rerank on, its cap or its baseline, a ``--rerank`` that is not the deployed value, and a run past
+    ``rerank_daily``."""
+    if plan.name not in PLANS:
+        raise ValueError(f"the plan is one of {', '.join(PLANS)}")
+    if plan.name == RERANK_ROWS:
+        if plan.rerank != "on":
+            raise ValueError("rerank-rows runs with --rerank on only (ADR-098)")
+        if plan.voyage_cap_usd is None or plan.voyage_cap_usd <= 0 or not plan.passes or plan.baseline is None:
+            raise ValueError("rerank-rows needs --voyage-cap-usd, --passes and --baseline (ADR-098)")
+    elif plan.rerank != "off":
         raise RerankOnError(RERANK_ON)
-    run = Run()
+    if plan.rerank != deployed:
+        raise RerankMismatchError(f"{RERANK_MISMATCH}: --rerank {plan.rerank}, deployed {deployed}")
+    pages = len(plan.of("GS-T", "GS-K")) * len(plan.passes)
+    if plan.name == RERANK_ROWS and pages > rerank_daily:
+        raise DailyAllowanceError(
+            f"{pages} reranked pages pass plan bench's rerank_daily ({rerank_daily}): one pass per invocation and date"
+        )
+
+
+def bench_rerank_daily() -> int:
+    from es.config.quotas import load_quotas  # noqa: PLC0415
+
+    return load_quotas().plan("bench").integer("rerank_daily")
+
+
+async def _release(client: httpx.AsyncClient) -> str | None:
+    try:
+        response = await client.get("/healthz")
+        value = response.json().get("release") if response.status_code == 200 else None
+    except httpx.HTTPError, ValueError:
+        return None
+    return value if isinstance(value, str) else None
+
+
+def schedule(plan: Plan) -> list[tuple[str, int, bool]]:
+    """``rerank-rows``' passes in order: (name, concurrency, measured)."""
+    warm = [(f"warmup-{n}", c, False) for n, c in enumerate(WARMUPS, start=1)]
+    return warm + [(RERANKED_PHASE, c, True) for c in plan.passes]
+
+
+async def run_rerank_rows(bench: Bench, clock: Clock, prices: Any = None) -> None:
+    """``rerank-rows`` (ADR-098): the warm-ups, then the measured pass(es), each after its bound is checked against
+    the cap; a refused pass refuses every later one."""
+    plan, run = bench.plan, bench.run
+    queries = plan.of("GS-T", "GS-K")
+    cap = Fraction(str(plan.voyage_cap_usd)) * 1_000_000
+    spent = Fraction(0)
+    for name, concurrency, measured in schedule(plan):
+        bound = pass_bound(queries, reranked=measured, window=plan.rerank_window, prices=prices)
+        entry: dict[str, Any] = {
+            "pass": name, "kind": "measured" if measured else "warm-up", "concurrency": concurrency,
+            "bound_usd": round(bound.usd, 6), "bound_micro_usd": math.ceil(bound.micro_usd),
+            "bound_rerank_tokens": bound.rerank_tokens, "bound_embed_tokens": bound.embed_tokens,
+        }  # fmt: skip
+        run.passes.append(entry)
+        if run.refused_by_cap is not None or spent + bound.micro_usd > cap:
+            run.refused_by_cap = run.refused_by_cap or f"{name} c{concurrency}"
+            entry["refused_by_cap"] = True
+            continue
+        spent += bound.micro_usd
+        entry["start"] = f"{clock.now():%Y-%m-%dT%H:%M:%SZ}"
+        if measured:
+            await bench.measured(queries, concurrency)
+        else:
+            entry["outcomes"] = dict(await bench.warm_up(queries, concurrency))
+        entry["end"] = f"{clock.now():%Y-%m-%dT%H:%M:%SZ}"
+
+
+async def run_plan(
+    client: httpx.AsyncClient,
+    plan: Plan,
+    public: httpx.AsyncClient | None = None,
+    *,
+    deployed: str = "off",
+    rerank_daily: int | None = None,
+    clock: Clock = SYSTEM_CLOCK,
+    prices: Any = None,
+) -> Run:
+    """The plan of the module docstring, in order. ``client`` is on the loopback base URL with the bench key.
+    ``deployed`` is the deployment's ``rerank_enabled`` as ``command``'s reader found it (``on`` or ``off``)."""
+    refuse(plan, deployed, bench_rerank_daily() if rerank_daily is None else rerank_daily)
+    run = Run(deployed=deployed)
+    run.release = await _release(client)
     bench = Bench(client, plan, run)
+    if plan.name == RERANK_ROWS:
+        await run_rerank_rows(bench, clock, prices)
+        return run
     await bench.one_pass("cold" if plan.cold else "first", 1)
     for n in range(1, plan.warm_passes + 1):
         for concurrency in plan.concurrency:
@@ -370,22 +591,27 @@ def _stats(values: Sequence[float]) -> dict[str, Any]:
             "p99_ms": percentile(values, 99)}  # fmt: skip
 
 
-def _target(bench: str, mode: str, phase: str) -> tuple[int | None, str]:
+def _target(bench: str, mode: str, phase: str, rerank: str = "off") -> tuple[int | None, str]:
     if bench == "search" and mode == "semantic" and phase == "cold":
         return DENSE_COLD_BUDGET_MS, f"dense leg, cold doc_embeddings (§10.13): {UPPER_BOUND} and the query embedding"
+    if bench == "search" and mode == "hybrid" and rerank == "on":
+        return PAGE_TARGETS_MS["hybrid+rerank"], "hybrid first page with rerank (§10.13, §5.12.1)"
     if bench == "search":
         return PAGE_TARGETS_MS.get(mode), f"{mode} first page (§10.13, §5.12.1)" if mode in PAGE_TARGETS_MS else ""
     return PAGE_TARGETS_MS.get(bench), f"{bench} (§10.13)"
 
 
-def _rows(samples: Sequence[Sample]) -> list[dict[str, Any]]:
+def _rows(samples: Sequence[Sample], reranking: bool = False) -> list[dict[str, Any]]:
+    """Per row, the percentiles of the ``ok`` requests against the row's target. With ``reranking`` (``rerank-rows``,
+    a deployment that reranks), a ``search`` row in ``hybrid`` or ``semantic`` is ``rerank: on``."""
     grouped: dict[tuple[str, ...], list[Sample]] = {}
     for s in samples:
         grouped.setdefault(s.row, []).append(s)
     rows = []
     for (bench, set_, mode, phase, concurrency, via), got in grouped.items():
         ok = [s.ms for s in got if s.outcome == "ok"]
-        target, kind = _target(bench, mode, phase)
+        rerank = "on" if reranking and bench == "search" and mode in ("hybrid", "semantic") else "off"
+        target, kind = _target(bench, mode, phase, rerank)
         stats = _stats(ok)
         rows.append({"bench": bench, "set": set_, "mode": mode, "pass": phase,
                      "cache": "cold" if phase == "cold" else "first" if phase == "first" else "warm",
@@ -393,7 +619,9 @@ def _rows(samples: Sequence[Sample]) -> list[dict[str, Any]]:
                      "outcomes": {o: sum(1 for s in got if s.outcome == o) for o in OUTCOMES},
                      "target_ms": target, "target": kind,
                      "breach": bool(target is not None and stats["p95_ms"] is not None and stats["p95_ms"] > target),
-                     "not_run": None if ok else "no request was served in this mode"})  # fmt: skip
+                     "not_run": None if ok else "no request was served in this mode",
+                     "rerank": rerank, "reranked": sum(1 for s in got if s.reranked),
+                     "not_reranked": {r: sum(1 for s in got if s.reason == r) for r in SKIP_REASONS}})  # fmt: skip
     return rows
 
 
@@ -437,6 +665,46 @@ def _voyage(samples: Sequence[Sample], first_pass: str) -> dict[str, Any]:
     out["rerank"]["not_run"] = RERANK_NOT_RUN
     out["rerank"]["on_breach"] = "rerank window to 30 (§10.13)"
     return out
+
+
+def _baseline_p95(baseline: Mapping[str, Any] | None, set_: str, concurrency: int) -> float | None:
+    """The rerank-off report's warm-2 ``hybrid`` p95 of ``set_`` at ``concurrency``, from loopback."""
+    for row in (baseline or {}).get("rows", []):
+        if (row.get("bench"), row.get("set"), row.get("mode"), row.get("pass"), row.get("concurrency"),
+                row.get("via")) == ("search", set_, "hybrid", "warm-2", concurrency, "loopback"):  # fmt: skip
+            p95 = row.get("p95_ms")
+            return float(p95) if isinstance(p95, int | float) else None
+    return None
+
+
+def _rerank_leg(rows: Sequence[Mapping[str, Any]], samples: Sequence[Sample], plan: Plan) -> dict[str, Any]:
+    """``rerank-rows``' rerank leg: per measured pass, the pages reranked and skipped by reason, and the estimate,
+    labelled derived, of each reranked row's p95 minus the baseline's at the same concurrency (ADR-098)."""
+    passes = []
+    for c in plan.passes:
+        got = [s for s in samples if s.row[0] == "search" and s.row[3] == RERANKED_PHASE and s.row[4] == str(c)]
+        skipped = {r: sum(1 for s in got if s.reason == r) for r in SKIP_REASONS}
+        passes.append({"concurrency": c, "pages": len(got), "reranked": sum(1 for s in got if s.reranked),
+                       "skipped": skipped, "deadline_or_error": skipped["unavailable"]})  # fmt: skip
+    derived = []
+    for row in rows:
+        if row["bench"] != "search" or row["rerank"] != "on" or row["pass"] != RERANKED_PHASE:
+            continue
+        base = _baseline_p95(plan.baseline, row["set"], row["concurrency"])
+        delta = None if base is None or row["p95_ms"] is None else round(row["p95_ms"] - base, 1)
+        derived.append({"set": row["set"], "concurrency": row["concurrency"], "p95_ms": row["p95_ms"],
+                        "baseline_p95_ms": base, "delta_p95_ms": delta})  # fmt: skip
+    deltas = [d["delta_p95_ms"] for d in derived if d["delta_p95_ms"] is not None]
+    worst = max(deltas) if deltas else None
+    return {
+        "n": sum(p["reranked"] for p in passes), "p50_ms": None, "p95_ms": worst, "p99_ms": None,
+        "deadline_ms": RERANK_DEADLINE_MS, "passes": passes, "derived": derived, "in_process": IN_PROCESS_RERANK,
+        "method": "derived: the reranked row's p95 minus the baseline's warm-2 hybrid p95 at the same concurrency, "
+                  "a difference of p95s across runs and not a per-call time (ADR-098)",
+        "breach": bool(worst is not None and worst > RERANK_DEADLINE_MS),
+        "not_run": None if passes and any(p["pages"] for p in passes) else "no measured pass ran",
+        "on_breach": "rerank window to 30 (§10.13)",
+    }  # fmt: skip
 
 
 def _asks(asks: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -493,10 +761,17 @@ def graduation(legs: Sequence[Mapping[str, Any]], corpus_documents: int | None,
 
 
 def build_report(run: Run, plan: Plan, *, generated_at: str, bm25: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    rows = _rows(run.samples)
+    reranking = plan.name == RERANK_ROWS
+    rows = _rows(run.samples, reranking)
     legs = _legs(rows)
     first = "cold" if plan.cold else "first"
     voyage = _voyage(run.samples, first)
+    if reranking:
+        voyage["rerank"] = _rerank_leg(rows, run.samples, plan)
+        voyage["query_embedding"]["not_run"] = (
+            "rerank-rows has no first pass: the warm-ups embed, and the ledger's embed_query count in the measured "
+            "pass is the control (ADR-098)"
+        )
     asks = _asks(run.asks)
     flags = graduation(legs, plan.corpus_documents, bm25)
     breaches = [f"{r['bench']} {r['set']} {r['mode']} {r['pass']} c{r['concurrency']} {r['via']}: p95 {r['p95_ms']} "
@@ -506,7 +781,10 @@ def build_report(run: Run, plan: Plan, *, generated_at: str, bm25: Mapping[str, 
     breaches += [f"ask {k}: {v['target']}" for k, v in asks.items() if isinstance(v, dict) and v.get("breach")]
     return {
         "schema": SCHEMA, "generated_at": generated_at, "spec": "Part 10 §10.13; Part 05 §5.12; REQ-C2-23, REQ-D3-25",
-        "config": {"cold_prepared": plan.cold, "rerank": plan.rerank, "reranked_pass": RERANK_NOT_RUN,
+        "config": {"cold_prepared": plan.cold, "rerank": plan.rerank,
+                   "reranked_pass": "rerank-rows (ADR-098)" if reranking else RERANK_NOT_RUN,
+                   "plan": plan.name, "deployed_rerank": run.deployed, "release": run.release,
+                   **(_rerank_config(run, plan) if reranking else {}),
                    "public_pass": plan.public_url is not None,
                    "concurrency": list(plan.concurrency), "warm_passes": plan.warm_passes,
                    "corpus_documents": plan.corpus_documents,
@@ -516,6 +794,16 @@ def build_report(run: Run, plan: Plan, *, generated_at: str, bm25: Mapping[str, 
         "breaches": breaches, "operator_steps": list(OPERATOR_STEPS),
         "calls": dict(run.calls), "seeds": len(run.seeds),
         "note": "latency on the VM only (Part 11 §11.4.1); a breach opens a graduation ticket (Part 11 §11.11)",
+    }  # fmt: skip
+
+
+def _rerank_config(run: Run, plan: Plan) -> dict[str, Any]:
+    bounds = [p["bound_micro_usd"] for p in run.passes if not p.get("refused_by_cap")]
+    return {
+        "passes": [f"c{c}" for c in plan.passes], "rerank_window": plan.rerank_window,
+        "voyage_cap_usd": plan.voyage_cap_usd, "pass_bounds": run.passes, "bound_sum_usd": sum(bounds) / 1_000_000,
+        "refused_by_cap": run.refused_by_cap, "stands": STANDS,
+        "baseline": (plan.baseline or {}).get("generated_at"),
     }  # fmt: skip
 
 
@@ -548,8 +836,36 @@ def validate(report: Mapping[str, Any]) -> list[str]:
             problems.append(f"ask: missing {part}")
     if {f.get("leg") for f in report.get("graduation", [])} != {"dense", "lexical"}:
         problems.append("graduation: the dense and lexical triggers")
+    problems += _validate_rerank(report)
     if re.search(r'"q"\s*:', json.dumps(report)):
         problems.append("the report holds query text")
+    return problems
+
+
+def _validate_rerank(report: Mapping[str, Any]) -> list[str]:
+    """ADR-098's fields: each row's ``rerank`` and ``reranked`` (required under ``rerank-rows``), a reranked
+    ``hybrid`` row's 1,200 ms target, and ``rerank-rows``' cap, bounds, pass times and rerank leg."""
+    problems, config = [], report.get("config", {})
+    required = config.get("plan") == RERANK_ROWS
+    for i, row in enumerate(report.get("rows", [])):
+        if (required or "rerank" in row) and (row.get("rerank") not in ("on", "off") or
+                                              not isinstance(row.get("reranked"), int)):  # fmt: skip
+            problems.append(f"row {i}: rerank {row.get('rerank')!r}, reranked {row.get('reranked')!r}")
+        if row.get("rerank") == "on" and row.get("mode") == "hybrid" and row.get("target_ms") != 1200:
+            problems.append(f"row {i}: a reranked hybrid row's target is 1200 ms")
+    if required:
+        cap, ran = (
+            config.get("voyage_cap_usd"),
+            [b for b in config.get("pass_bounds") or [] if not b.get("refused_by_cap")],
+        )
+        if not isinstance(cap, int | float) or not config.get("pass_bounds"):
+            problems.append("config: rerank-rows without its voyage cap or pass bounds")
+        elif sum(b["bound_micro_usd"] for b in ran) > cap * 1_000_000 + len(ran):  # each rounded up by under 1
+            problems.append("config: the bounds of the passes run exceed the cap")
+        if any(not b.get("start") or not b.get("end") for b in ran):
+            problems.append("config: a pass run without its start and end")
+        if "passes" not in report.get("voyage", {}).get("rerank", {}):
+            problems.append("voyage: rerank-rows without the rerank leg's passes")
     return problems
 
 
@@ -583,8 +899,13 @@ def add_commands(commands: Any) -> None:
         "--rerank",
         choices=("off", "on"),
         required=True,
-        help="the deployment's rerank_enabled (Part 05 §5.6.3, on es-vm); on is refused (ADR-081)",
+        help="the deployment's rerank_enabled (Part 05 §5.6.3); refused unless it is the deployed value (ADR-098), "
+        "and on only with --plan rerank-rows (ADR-081)",
     )
+    run.add_argument("--plan", choices=PLANS, default="full", help="rerank-rows: the reranked rows only (ADR-098)")
+    run.add_argument("--passes", type=_passes, default=(), help="rerank-rows: c1 or c4 (one per invocation and date)")
+    run.add_argument("--voyage-cap-usd", type=float, default=None, help="rerank-rows: required, per invocation")
+    run.add_argument("--baseline", type=Path, default=None, help="a rerank-off report, e.g. bench-2027-01-01.json")
     run.add_argument("--corpus-documents", type=int, default=None, help="live documents, for the dense trigger")
     run.add_argument("--bm25", type=Path, default=Path(__file__).resolve().parents[1] / "reports" /
                      "m1.9-search-gates.json", help="the search-gates report with the BM25 gap")  # fmt: skip
@@ -596,26 +917,71 @@ def add_commands(commands: Any) -> None:
     qs.add_argument("--out", type=Path, required=True)
 
 
-async def _run_async(args: argparse.Namespace, plan: Plan, key: str) -> Run:
+def _passes(value: str) -> tuple[int, ...]:
+    parts = [part.strip() for part in value.split(",")]
+    if not parts or any(part not in {"c1", "c4"} for part in parts):
+        raise argparse.ArgumentTypeError("c1, c4 or both, comma-separated")
+    return tuple(int(part[1:]) for part in parts)
+
+
+def deployed_rerank() -> str:
+    """The deployed ``rerank_enabled``: the ``config/search.toml`` of the image the job runs in, which is the applied
+    release's app image (D-M4c.7b-1 step 5's way)."""
+    from es.config.search import load_search_settings  # noqa: PLC0415
+
+    return "on" if load_search_settings().rerank.rerank_enabled else "off"
+
+
+def plan_of(args: argparse.Namespace, queries: Sequence[Query], asks: Sequence[Query]) -> Plan:
+    from es.config.search import load_search_settings  # noqa: PLC0415
+
+    baseline = json.loads(args.baseline.read_text(encoding="utf-8")) if args.baseline is not None else None
+    return Plan(queries, asks, cold=args.cold, rerank=args.rerank, public_url=args.public_url,
+                corpus_documents=args.corpus_documents, name=args.plan, passes=args.passes,
+                voyage_cap_usd=args.voyage_cap_usd, rerank_window=load_search_settings().rerank.rerank_window,
+                baseline=baseline)  # fmt: skip
+
+
+def print_bounds(plan: Plan) -> list[str]:
+    """``rerank-rows``' bound per pass and in all, before anything is sent (the PR prints it from the query file)."""
+    bounds = [(name, c, pass_bound(plan.of("GS-T", "GS-K"), reranked=m, window=plan.rerank_window))
+              for name, c, m in schedule(plan)] if plan.name == RERANK_ROWS else []  # fmt: skip
+    lines = [f"bound: {name} c{c}: ${b.usd:.6f} (rerank {b.rerank_tokens}, embed {b.embed_tokens} tokens)"
+             for name, c, b in bounds]  # fmt: skip
+    if bounds:
+        lines.append(f"bound: invocation ${sum(b.usd for _, _, b in bounds):.6f}, cap ${plan.voyage_cap_usd}")
+    return lines
+
+
+async def _run_async(args: argparse.Namespace, plan: Plan, key: str, deployed: str, clock: Clock) -> Run:
     headers = {"Authorization": f"Bearer {key}"}
     timeout = httpx.Timeout(120.0)
     async with httpx.AsyncClient(base_url=args.base_url, headers=headers, timeout=timeout) as client:
         if args.public_url is None:
-            return await run_plan(client, plan)
+            return await run_plan(client, plan, deployed=deployed, clock=clock)
         async with httpx.AsyncClient(base_url=args.public_url, headers=headers, timeout=timeout) as public:
-            return await run_plan(client, plan, public)
+            return await run_plan(client, plan, public, deployed=deployed, clock=clock)
 
 
-def command(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- the operator's run on the VM
+def command(args: argparse.Namespace, clock: Clock, *, reader: Callable[[], str] = deployed_rerank) -> int:
+    """``bench queries`` or ``bench run``. ``reader`` gives the deployed ``rerank_enabled``; a ``--rerank`` that
+    differs, either way, exits 2 before any request (ADR-098)."""
     from es_eval.keys import read_environment_file  # noqa: PLC0415
 
-    if args.step == "queries":
+    if args.step == "queries":  # pragma: no cover -- reads S1 on the build machine
         return _queries(args)
     key = bench_key(read_environment_file(args.env_file))
     queries, asks = read_queries(args.queries)
-    plan = Plan(queries, asks, cold=args.cold, rerank=args.rerank, public_url=args.public_url,
-                corpus_documents=args.corpus_documents)  # fmt: skip
-    run = asyncio.run(_run_async(args, plan, key))
+    plan = plan_of(args, queries, asks)
+    deployed = reader()
+    try:
+        refuse(plan, deployed, bench_rerank_daily())
+    except (RerankMismatchError, RerankOnError, DailyAllowanceError, ValueError) as exc:
+        print(f"bench: refused: {exc}")  # nothing was sent
+        return 2
+    for line in print_bounds(plan):
+        print(line)
+    run = asyncio.run(_run_async(args, plan, key, deployed, clock))  # pragma: no cover -- the operator's run
     report = build_report(run, plan, generated_at=f"{clock.now():%Y-%m-%dT%H:%M:%SZ}", bm25=bm25_gap(args.bm25))
     problems = validate(report)
     out = args.out or Path(__file__).resolve().parents[1] / "reports" / f"bench-{clock.now():%Y-%m-%d}.json"
@@ -623,7 +989,9 @@ def command(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover 
     print(f"bench: {len(report['rows'])} rows, {len(report['breaches'])} breaches -> {out}")
     for line in report["breaches"]:
         print(f"breach: {line}")
-    return 1 if problems else 0
+    if run.refused_by_cap is not None:
+        print(f"bench: refused_by_cap: {run.refused_by_cap}")
+    return 1 if problems or run.refused_by_cap is not None else 0
 
 
 def _queries(args: argparse.Namespace) -> int:  # pragma: no cover -- reads S1 on the build machine

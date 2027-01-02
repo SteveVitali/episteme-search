@@ -1344,6 +1344,20 @@ ledger is frozen and was not edited.
   (i); part (ii), §5.1.1's sentence on `es_api`'s parallel worker, was not asked and is not applied (migration 0004
   stands on §3.1.1's tuning rule; §5.1.1 and `07_C2` go to reconciliation as a dated finding) · Q-118 · ADR: ADR-093,
   written with this amendment.
+- 2027-01-02 · Part 05 §5.11.3 (a new row before the database row, and the database row's wording); Part 01 §1.6.3
+  (`retrieval-degraded`'s template and its `served` values); Part 09 §9.11 (a new row, `anthropic-key-refused`);
+  Appendix B (the header's dates and new rows Q-119 and Q-120); Part 0's status line (v1.15), delta, the synthesis line
+  and the Appendix B row; `docs/spec_src/check_spec.py` (the Q pin 118 → 120) · before: "database error or statement
+  timeout in a leg" gave 503 in every mode, and §9.11 had no check of the Anthropic key → after: a statement timeout in
+  the lexical leg of a `hybrid` request serves `semantic` from the dense leg of the same snapshot with
+  `retrieval-degraded` and `served: "semantic"` (metric `search_lexical_timeout`), every other database error or
+  statement timeout still 503; `anthropic-key-refused`: the Anthropic key answered 401 or 403 to an hourly
+  `count_tokens` call, which the vendor documents as free, made by one api process. Requirements change: none (§9.8 and
+  REQ-D1-15 unchanged). Code: `es.search.pipeline._lexical_leg`, `es.llm.key_check`, `Claude.check_key` (M4c.7d).
+  Tickets updated: none (no unrun ticket names §5.11.3's rows or §9.11's table) · approver: the operator, **"Yes, show
+  the meaning results (Recommended)"** (Q-119) and **"Yes, hourly in the web service (Recommended)"** (Q-120) (GATE
+  DECISIONS 2027-01-02T06:25:19Z), on Q-119 (a) and Q-120 (a) as drafted in M4c.7d's Notes · Q-119, Q-120 · ADR:
+  ADR-098, written with this amendment.
 
 ## Decomposition decisions
 

@@ -319,7 +319,7 @@ open.
 
 | Code | When | `details` | Owner |
 |---|---|---|---|
-| `retrieval-degraded` | The semantic leg was unavailable, so lexical results were served | `served` | Part 05 §5.11; Part 07 §7.1 |
+| `retrieval-degraded` | The {semantic or lexical} leg was unavailable, so {lexical or semantic} results were served | `served` (`"lexical"`, or `"semantic"` when the lexical leg of a `hybrid` request timed out, Q-119) | Part 05 §5.11; Part 07 §7.1 |
 | `rerank-skipped` | Results are in fused order | `reason` (open set; `quota` included) | Part 05 §5.11 |
 | `unknown-source` | A `sources` or `exclude_sources` value matched no source | `values[]` | §1.10.1 |
 | `window-clamped` | A date bound fell before `window_start` and was clamped to it | — | §1.10.1 |
