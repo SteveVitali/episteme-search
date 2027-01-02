@@ -274,3 +274,77 @@ and R2's first Batch carried 30 calls for 30 turns (`r2.log`).
    Sol, Astra last, then the report and the records (deliverable 5).
 
 Closed (session 2): 2027-01-02T00:19:31Z (blocked: memory; not the ticket's close)
+
+## Session 3 (started 2027-01-02T01:01Z; headless; Harness: claude-code/claude-opus-5-5/headless)
+
+Dispatched by `drive-build.sh` on `nextTicket: M4c.7c` after D-M4c.7b-2 passed (532 of 532). The driving session's
+brief arrived as a cross-session message (not the operator's words): S1 runs on the temporary VM `es-eval` behind a
+tunnel on 127.0.0.1:55434; no Docker on the build machine; the $6.00 go cap; the session 2 plan with Astra last;
+steps side by side; stop if free memory stays under 11% for 30 s; stop and ask on a degraded search or a needed
+change of threshold, prompt or flag; frontier-model labels only. The ledger's `harness:` names this session, so this
+is not a harness switch. `pauseRequested: false`, `blockedOn` empty. The evaluation state is outside git
+(`m4c.7c-r6` for R6's run files, `m4c.7c-ops` for logs, caches and packets, both in the operator's evaluation cache).
+Memory was logged every 5 s all session; the lowest reading was 12% free, for 5 s, and never under 11%.
+
+### The live run, in order
+
+| UTC | step | result | spend |
+|---|---|---|---|
+| 01:01:57Z | `r6-estimate` | the plan's worst case $12.09, R6 at most $6.00 under the go cap; ledger $8.19; reserve held; $17.44 of $22.52 at most | none |
+| 01:02:34Z | `r6-pin` | `r6` pinned at cd92b18: prompt version 2, effort low, k 10, pack 6,000, rerank window 50, `rerank_enabled` false, recency 0.75 / 336 h, watermark 186458, snapshot 4c42117c…; the judge and labeler fingerprints equal M3.9's R2 pin. 667 MB max RSS (`/usr/bin/time -l`) | none |
+| 01:03Z–01:09Z | `r6-proxies` (the floors' Voyage cache, copied) | GS-T's proxies 265 of 265; Voyage 53 embeds (1,132 tokens) and 53 reranks (590,211 tokens), the reserve's only; 206 MB max RSS | Voyage, outside Q-27 |
+| 01:03Z–01:08Z | `r6-run --limit 50` | **stopped at the Batch's submit: `http_401`.** Every count_tokens had answered 401 first (the client goes on with the byte bound, §6.2 step 4). The evaluation Anthropic key is revoked (the driving session confirmed it at Anthropic). No turn, reply or Batch record was written; 0 ledger rows; S1's own `spend_calls` hold the 90 reservations (50 Asks, 40 summaries) as `released`, $0 settled, kept as the product's true record | none |
+| 01:05Z–01:08Z | `variants --r6 --group base --only hybrid hybrid_rerank --splits reserve` | 53 of 53 served in their mode, 53 of 53 reranked, no retry; Voyage 53 embeds, 53 reranks (590,641 tokens); 592 MB max RSS | Voyage, outside Q-27 |
+| 01:10:28Z | the guard, live (9ec1e25) | `r6-run --limit 1` with the revoked key stopped at the first count: "count_tokens answered 401 … stops before any Batch is sent"; 1 Voyage embed, no Claude row | none |
+| 01:11:53Z | `unions --r6 --splits reserve` (the reserve's lists, less every Opus label so far; seed 20270102) | 53 of 53 gate queries, 782 pairs in 79 packets outside git; `eval/reports/r6-gate-unions-2027-01-02.json` (counts and sha256 only) | none |
+| 01:12:21Z | `label` (the Opus sitting: `claude-opus-5-5`, `xhigh`, one fresh session a packet, HUMAN-H5's marker and no-key checks) | 79 of 79 packets labelled, 0 kept aside, 01:12:21Z to 01:28:05Z; `import`: 782 labels (grades 0: 180, 1: 199, 2: 164, 3: 239), every packet `claude-opus-5-5` at `xhigh` with its hash; the record `eval/reports/r6-reference-record-2027-01-02.jsonl` | $0 (line 10) |
+| 01:12Z | `topup` (Luna on the reserve's new pool members, `--run-id r6-topup`) | **refused before any call:** Luna's latest calibration is `fail` (§10.8 "Luna fails", M1.9), so `judges.open_session` opens no session. Nothing written, 0 ledger rows. Row 9 is decided by Opus's labels, as at M3.9; the Luna readings beside it read Luna's existing pool grades only | none |
+
+**The guard (9ec1e25).** Asked for by the driving session. `rsix.stop_on_refused_key` wraps `r6-run`: the first
+count_tokens answering 401 or 403 stops the step before any Batch. Other count faults, and the product outside R6,
+keep the byte bound. Tests: `test_a_refused_key_at_count_tokens_stops_r6_before_any_batch[401|403]` (through the
+product's client on FakeClaude; both fail with the guard disabled) and
+`test_other_count_faults_and_the_product_outside_r6_keep_the_byte_bound`. R6's pin names cd92b18. 9ec1e25 changes
+only this stop, so the pin is kept.
+| 01:29:22Z | `answers rerank-r6` (M3.9's first runs for dev and test, the reserve's runs of `variants --r6`; every Opus label, the reserve's 782 included; Luna's pool grades; M3.9's spread reading) | **row 9 passes on the deciding reading.** N 265, m 96, the spread rule not read again. Opus (§10.8 "Luna fails"): Δ +0.0716, lower bound +0.0529, worst slice `deep-detail` −0.0195 (n 31) inside −0.03, judged@10 0.996 / 0.993: ships True. Luna uncorrected +0.0583 (lower +0.0401); corrected +0.0618 (lower +0.0384) with its slice rule failing (`deep-detail` −0.0420): `agree` false. At M3.9 (dev and test, 212) the same gate failed on `deep-detail` (−0.0398, n 25). `eval/reports/r6-rerank-gate-2027-01-02.{json,md}`. Rerank stays off as shipped and as pinned | none |
+
+### Stop and ask: row 9 passes, so rerank is an open decision before the reserve is read by the answers
+
+The contract's Gate status holds R6 to a settled configuration, because the reserve is read once. Row 9 is part of R6,
+and with the reserve it now passes. Rerank on or off is therefore a pending operator decision (GATE-G3) that would
+change search results, and R6's answers have not run yet. If they run as pinned (rerank off) and the operator later
+turns rerank on, GATE-G2 rows 1 to 7 will have read the reserve on a configuration that does not ship. The pin
+(01:02:34Z) has served no turn. The question went to the driving session at 01:30Z, for the operator:
+- (a) run R6's answers as pinned, rerank off as shipped; rerank-on stays a GATE-G3 decision with no reserve-read answer
+  evidence; or
+- (b) the operator decides rerank first; if on, the unused pin is replaced before any answer runs (`run.json` is
+  write-once, so that needs their words).
+
+No setting, prompt, floor or flag was changed. Nothing here tunes a result.
+
+### State at the end of session 3
+
+- Commits: 9ec1e25 (the key guard and its tests), 3262fdf (row 9's reports: `r6-rerank-gate-2027-01-02.{json,md}`,
+  `r6-gate-unions-2027-01-02.json`, `r6-variants-gs-t-reserve-2027-01-02.json`, `r6-reference-record-2027-01-02.jsonl`;
+  ids, counts and hashes only, with `eval-text` and the public lint clean).
+- **`ci: pass #96@3262fdf (test 53229786350; eval-replay 53229786298)`** (`ci-boundary.sh --pr 96`). Locally:
+  `test_eval_rsix.py` 30 passed, ruff, mypy on the two files, `python -m tests.lint` and `tests/lint/public.py` clean.
+- `external-state.sh`: `chain-merged-partial` plus `rebased-onto-default(build/m4c.7b-the-search-speed)`. This is the
+  known false reading from HUMAN-H19's `n-a` rows (OPEN FINDINGS 2026-12-30), as in session 2. origin/main is at
+  ca86d5c.
+- Spend this session: $0.00 on Q-27 (eval/ledger.jsonl has no R6 row; R6's go cap has all of its $6.00 left), the Opus
+  sitting on the subscription ($0, line 10), and Voyage outside Q-27: 106 embeds and 106 reranks (about 1.18 M rerank
+  tokens, about $0.02), plus 1 embed in the guard's live check.
+- S1 stays on `es-eval` (the driving session keeps its tunnel). R6's files are in `m4c.7c-r6`: `run.json` and GS-T's
+  265 proxies.
+
+**Not done:** AC 2 (the launch gate report), the rest of AC 4 (spend, once R6 spends), AC 6 (D-rows, the exit addendum,
+ADR-094's completion) and the universal AC's BUILD_INDEX row. AC 3 (row 9) is met as `live-executed`. The ticket is
+not closed; `nextTicket` stays M4c.7c.
+**blockedOn:** (1) the evaluation Anthropic key (the operator's new key, same name and file); (2) the operator's words
+on rerank before the answers read the reserve (above).
+**Next, in order, once both are answered:** `r6-run --limit 50`, then `r6-run`, then `r6-run --ga-x` (`R6_DB=es_eval_s1x`);
+Terra (`r6-judge`); Sol, then Astra (`r6-flags`); `settle-model` on the disagreements; `r6-report`; the records
+(deliverable 5); the closeout.
+
+Closed (session 3): 2027-01-02T01:45:45Z (blocked: the key and the rerank question; not the ticket's close)
