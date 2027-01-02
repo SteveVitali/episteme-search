@@ -102,3 +102,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-094](ADR-094-m4c-7c-r6-steps-its-go-cap-and-the-reserve-admitted-only-by-r6.md) | M4c.7c: R6's steps, its go cap, and the reserve admitted only by R6 | M4c.7c | Accepted |
 | [ADR-095](ADR-095-m4c-7z-the-worker-survives-its-metrics-line-and-a-crash-loop-is-seen.md) | M4c.7z: the worker survives its metrics line, and a crash loop is seen | M4c.7z | Accepted |
 | [ADR-096](ADR-096-m4c-7y-one-noisy-check-does-not-silence-another.md) | M4c.7y: one noisy check does not silence another (the log match split in five, the worker's throttle in a file, the doubling repeat) | M4c.7y | Accepted |
+| [ADR-097](ADR-097-m4c-7c-rerank-ships-on-and-r6-is-pinned-with-it.md) | M4c.7c: rerank ships on, and R6 is pinned with it | M4c.7c | Accepted |

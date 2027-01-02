@@ -116,8 +116,9 @@ quarterly (REQ-D3-25). The commands M4c.9 adds for them (ADR-081):
 | `es-eval rho-prod rescore` | the build machine | `eval/reports/rho-prod-<date>.json` (+ `.md`): rho at the shipped C on production's corpus (§10.9; GATE-G3 row 5) |
 
 `bench run` refuses an environment file that holds a vendor key under any name, and a deployment that reranks:
-EP-01 has no per-request rerank switch, so §10.13's reranked pass is not run while `rerank_enabled` is off (the shipped
-setting, REQ-C2-28) and its rows read `not_run`. The plan change for the benchmark account (`free` to `bench` and
+EP-01 has no per-request rerank switch, so §10.13's reranked pass is not run while `rerank_enabled` is off and its rows
+read `not_run`. Since M4c.7c the shipped setting is on (REQ-C2-28; ADR-097), so `bench run` refuses the deployment that
+ships it until §10.13's plan for a reranking deployment is settled (ADR-081). The plan change for the benchmark account (`free` to `bench` and
 back) is `es-admin account plan` (Part 08 §8.12; M4c.10c).
 
 **`client-ip-lost` pages during the loopback leg, and that is expected.** `bench run`'s loopback leg calls the api

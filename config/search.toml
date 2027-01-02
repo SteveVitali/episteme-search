@@ -17,8 +17,10 @@ rrf_weights = [1, 1]         # §5.6.1: w of the lexical and the dense list, int
                              # reserved per list are code constants (es/search/fuse.py)
 
 [rerank]
-rerank_enabled = false       # §5.6.3, REQ-C2-28: off, as M3.9's rerank gate failed the worst-slice rule (deep-detail
-                             # -0.040, n 25); eval/reports/m3.9-rerank-gate.md, ADR-058
+rerank_enabled = true        # §5.6.3, REQ-C2-28: on. Row 9 with the reserve passes (N 265: +0.0716, lower
+                             # bound +0.0529, deep-detail -0.0195; eval/reports/r6-rerank-gate-2027-01-02.md), and
+                             # the operator's timing rule held (p95 1,127 ms against 1,200; GATE DECISIONS
+                             # 2027-01-02T03:17:01Z); ADR-097. M3.9's gate (212 queries) had failed: ADR-058
 rerank_window = 50           # §5.6.2: W, from 20 to 100 (07_C2 D9); the 256-token cut and the 1.0 s deadline are code
                              # constants (es/search/rerank.py)
 

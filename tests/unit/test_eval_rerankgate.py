@@ -115,12 +115,14 @@ def test_the_report_prints_the_spread_first_then_both_deltas_the_bound_and_the_w
 
 
 def test_the_configured_rerank_default_is_the_committed_gates_outcome() -> None:
-    report = REPO / "eval" / "reports" / "m3.9-rerank-gate.json"
-    if not report.exists():
-        pytest.skip("the gate's report is committed by M3.9's pass 2")
+    """The last reading of row 9 decides: R6's, with the reserve (M4c.7c), over M3.9's; the operator's timing rule
+    then held (GATE DECISIONS 2027-01-02T03:17:01Z; ADR-097)."""
+    report = REPO / "eval" / "reports" / "r6-rerank-gate-2027-01-02.json"
     import json
 
     outcome = json.loads(report.read_text(encoding="utf-8"))["ships"]
+    earlier = json.loads((REPO / "eval" / "reports" / "m3.9-rerank-gate.json").read_text(encoding="utf-8"))
+    assert outcome is True and earlier["ships"] is False
     with (REPO / "config" / "search.toml").open("rb") as f:
         assert tomllib.load(f)["rerank"]["rerank_enabled"] is outcome
 
