@@ -35,7 +35,7 @@ autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2027-01-02T08:21:11Z
+updatedAt:       2027-01-02T08:23:33Z
 ```
 
 ## OPEN FINDINGS
@@ -149,6 +149,7 @@ updatedAt:       2027-01-02T08:21:11Z
 - 2027-01-02T08:21:11Z — security recheck, 2027-01-02T08:21Z: Pillow 13.0.0 and orjson 3.13.0 are still the newest releases, so the 5 Dependabot alerts (1 critical, 2 high, 2 medium) have no patched version; neither is imported by product code. The operator's "Wait for upstream fixes" (2026-12-23T03:36:14Z) stands; GATE-G3's readout lists it for the launch decision.
 - 2027-01-02T08:21:11Z — fresh reads for rows 13 and 14, 2027-01-02T08:19Z (`reports/live/M4c.7d/triggers-and-journal.txt`): `signup_open` false; the graduation triggers have readings and none of the live ones fires; 451,511 journald lines since 2026-12-31T04:30Z hold no key, token or sign-in code.
 - 2027-01-02T08:21:11Z — the sentence R6's checker missed (`ga-be90b84c0d` unit 2) was read against its source: it says a player's role grew "only because of injuries" and then lists two injuries and a trade, all three true. A wording error, not a false statement about the person.
+- 2027-01-02T08:23:33Z — `orjson` is mapped in three of `es-api-1`'s processes (read 2027-01-02T08:22Z): `fastapi/responses.py` imports it when installed. Its only callers in the lock are FastAPI's `ORJSONResponse` and LangSmith's tracer; `es/` names neither. The December reading "neither package is imported by product code" is right, and "not loaded" is not.
 
 ## GATE DECISIONS
 
@@ -312,6 +313,10 @@ updatedAt:       2027-01-02T08:21:11Z
 | 2027-01-02T06:01:21Z | GATE-G3 | D-M4c.2a-1: the `test` job's median against 8 minutes | the tests take about 11.5 minutes against the plan's 8 (median 11.56 min over the 10 newest runs, read 2027-01-02T04:53Z). Accept for launch, or speed it up first? | "Accept it for launch (Recommended)" (chat, AskUserQuestion) | the miss is accepted for launch and recorded as a miss; the 8-minute figure is not changed; a later ticket may shorten the job | waiver |
 | 2027-01-02T06:25:19Z | M4c.7d | Q-119: a lexical statement timeout in a `hybrid` search | may the rule change, so that the visitor gets the results matched by meaning, with a note that the search was reduced? Searches that work today would not change | "Yes, show the meaning results (Recommended)" (chat, AskUserQuestion) | Q-119 (a): §5.11.3 is amended as the contract drafts it and deliverable 3 is built, inside its size limit; if it outgrows that, it becomes M4c.7e | decision |
 | 2027-01-02T06:25:19Z | M4c.7d | Q-120: the check of the Anthropic key | is an hourly, free check in the web service OK? Voyage has no free check; a refused Voyage key shows as failed embedding jobs, which already alert | "Yes, hourly in the web service (Recommended)" (chat, AskUserQuestion) | Q-120 (a): the check runs in the api, once an hour; REQ-D1-15 stands (the worker holds no Anthropic key); Voyage stays with `jobs-failed` | decision |
+| 2027-01-02T08:22:46Z | GATE-G3 | the sixteen M4 rows that wait on rare events, later work or REC.2 | may the 16 small leftovers (6 spec-wording rows, 10 live checks or follow-ups) wait until after launch, each open and tracked? | "Yes, move all 16 (Recommended)" (chat, AskUserQuestion) | ADR-099: waived for GATE-G3 only, re-scoped row by row; the rows stay open | waiver |
+| 2027-01-02T08:22:46Z | GATE-G3 | row 3: similar documents | similar documents take about 0.46 s for one person against 0.4, and about 1.5 s with four at once; is this acceptable for launch? | "Yes, launch with it (Recommended)" (chat, AskUserQuestion) | the breach of row 3's 400 ms target is accepted for launch at one and four users; the target is unchanged and the speed stays on the after-launch list | waiver |
+| 2027-01-02T08:22:46Z | GATE-G3 | row 10 and L-4: the Anthropic workspace limit | the separate $22 a month limit at Anthropic is not set because the key is shared; the product's own $20 a month cap is on; is that enough for launch? | "Yes, the built-in cap is enough (Recommended)" (chat, AskUserQuestion) | the $22 workspace limit (HP-7's workspace clause, L-4's Anthropic half, the budget row) is waived for launch; `llm_month` stays $20; L-4's Voyage half is not covered | waiver |
+| 2027-01-02T08:22:46Z | GATE-G3 | the 5 Dependabot alerts (orjson, Pillow) | no fixed version exists; our code uses neither directly; the question also said orjson is not loaded when the Voyage package starts; does waiting for fixes still hold for a public launch? | "Yes, launch and keep watching (Recommended)" (chat, AskUserQuestion) | launch with the alerts open; bump on release. Correction to the question, found minutes later: `orjson` is loaded in the production api processes, by FastAPI's optional import, not by Voyage; only `ORJSONResponse` calls it and the product uses it nowhere, so the "no known path" the answer rested on holds. The operator is told in chat and the readout repeats it | decision |
 
 ## RETURN PASS
 

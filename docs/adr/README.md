@@ -104,3 +104,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-096](ADR-096-m4c-7y-one-noisy-check-does-not-silence-another.md) | M4c.7y: one noisy check does not silence another (the log match split in five, the worker's throttle in a file, the doubling repeat) | M4c.7y | Accepted |
 | [ADR-097](ADR-097-m4c-7c-rerank-ships-on-and-r6-is-pinned-with-it.md) | M4c.7c: rerank ships on, and R6 is pinned with it | M4c.7c | Accepted |
 | [ADR-098](ADR-098-m4c-7d-rerank-rows-the-key-check-and-the-lexical-timeout.md) | M4c.7d: the `rerank-rows` benchmark, the Anthropic key check and the lexical leg's timeout | M4c.7d | Accepted |
+| [ADR-099](ADR-099-gate-g3-waiver-sixteen-m4-deferrals-re-scoped.md) | GATE-G3: sixteen M4 deferrals owed by rare events, later work or REC.2 are waived for GATE-G3 and re-scoped | GATE-G3 (recorder's act, on the operator's decision in GATE DECISIONS 2027-01-02T08:22:46Z, first row) | Accepted |
