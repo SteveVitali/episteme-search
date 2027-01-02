@@ -145,3 +145,132 @@ Why the worst case is three times the expected cost:
 - **Findings.** Two readings for OPEN FINDINGS: the bench counts an abstention as `no-sentence` and never reads the
   `refusal` event; and 8 of 30 answerable GA dev items abstain by `NO_ANSWER` on S1 in every run. Neither is fixed
   here.
+
+## Session 2 (started 2027-01-01T23:30Z; headless; Harness: claude-code/claude-opus-5-5/headless)
+
+Dispatched by `drive-build.sh` on `nextTicket: M4c.7c`. The driving session's brief arrived as a cross-session
+message (not the operator's words). It listed seven items: the $6.00 cap, CI on a draft PR, no S1 or Docker or paid
+call, a low-memory plan, Batches that survive a lost session, the order of spend, and OPEN FINDINGS. The cap itself is
+the operator's: GATE DECISIONS 2027-01-01T23:28:17Z, read verbatim at orient. The ledger's `harness:` names this
+session, so this is not a harness switch. `pauseRequested: false`, `blockedOn` empty.
+
+Memory at orient: 15% free (`memory_pressure`), and 1,533,308 wired pages × 16 KiB = 23.4 GiB wired of 36 GiB. No
+test ran locally. Checks run locally: ruff (check and format), `python -m tests.lint`, `tests/lint/public.py`, and
+mypy on the ten changed modules. Everything else is for CI.
+
+### What changed (b7e5152)
+
+- **The go cap is $6.00 for the whole of R6** (`rsix.GO_USD`). `rsix.within` was already cumulative: R6's rows plus
+  the next session's worst case. `r6-estimate` now prints the plan's worst case ($12.09 at the real prices), then R6
+  at most at the go cap. It exits 1 only if R6 at that figure would reach the held reserve: $8.19 + $6.00 + $3.25 =
+  $17.44 of $22.52. Tests:
+  - `test_the_go_cap_is_for_all_of_r6_what_it_spent_plus_the_next_sessions_worst_case`: admitted at exactly
+    $6.00; refused at $0.000001 over, with a session whose own worst case is $0.03; other runs' rows not counted;
+  - `test_the_plans_worst_case_past_the_go_cap_is_held_to_it_session_by_session`;
+  - `test_the_estimate_asks_the_operator_when_r6_at_its_go_cap_would_reach_the_reserve`.
+- **A Batch survives a lost session** (the brief's item 5; nothing showed it before):
+  - Claude: `answerrun.run_turns` gains `collected`, and `passone._run` renames `batch-<id>.json` to
+    `collected-batch-<id>.json` once the Batch is stored and deleted at the vendor. `r6-run` first collects every
+    Batch still under its first name (`rsix.collect_left`: collect, ledger rows, replies, delete, rename), before the
+    go cap is read. Its turns then replay the replies at no cost. Tests: `test_a_claude_batch_a_lost_session_left_is_
+    collected_first_and_never_sent_again` (unit; the stand-in vendor has no `submit`), and the db tests of
+    `run_turns` with `collected` in their order. `test_another_process_collects_within_its_own_allowance` already
+    showed a second process collecting a recorded Batch.
+  - Terra, Sol and Astra: `JudgeSession` takes a `journal` (`openai-batch-<file>-<role>.json` in `--work`:
+    the Batch and input-file ids, the custom ids and their item ids, no text). The journal is written before the wait
+    and dropped once every call is ledgered. `passtwo.resume` collects a left journal under a new session of the step
+    that covers its items, held to the go cap. A session refuses to send while a journal is left. Tests:
+    `test_a_batch_is_journalled_while_it_waits_and_the_journal_dropped_once_ledgered`,
+    `test_a_batch_lost_while_waiting_keeps_its_journal_and_the_next_session_ledgers_it` and
+    `test_a_lost_sessions_batch_is_labelled_by_the_next_session_without_sending_it_again` (a killed session: the
+    labels equal a clean run's, no request is sent again, and every vendor file is deleted).
+  - A stop between a Batch's ledger rows and the removal of its record counts those calls twice at the next
+    collection, never zero times. The go cap then errs toward stopping early.
+- ADR-094 amended (appended, dated).
+- Size: 1,777 changed lines outside `docs/` and the reports since the base, against the contract's 1,800.
+
+### The live run, planned for little memory (the brief's item 4)
+
+Figures read, not assumed:
+- The evaluation process imports in 172 MB max RSS (`/usr/bin/time -l`, import only, 2027-01-01T23:38Z).
+- Docker's VM has 5.785 GiB (`docker info`). `es-s1-db` (volume `es-s1-pgdata`, 9.5 GB on disk, shm 1 GiB) runs
+  inside it, so Postgres cannot take more than the VM.
+- Claude Batch rounds: M3.9's R2 sent its three Batches at 17:33:36Z, 17:40:02Z and 17:47:39Z, and its replies file
+  was last written at 17:53:41Z (`m3.9-pass2/r2` file times). That is about 6 to 8 minutes a round, turns included.
+- OpenAI Batches: M3.9 saw stalls of 84 and 90 minutes, each cancelled (run ledger M3.9, lines 514 and 636).
+
+Not measured: the peak of a whole step. D-M4c.7b-2's 12-point drop in 8 s (26% to 14%) is not explained by either
+figure above. The first S1 step should run under `/usr/bin/time -l` with `memory_pressure` logged.
+
+| # | step | es-s1-db | vendor (line) | minutes | notes |
+|---|---|---|---|---|---|
+| 0 | D-M4c.7b-2 (the S1 comparison; the prerequisite) | up | none | ≤ 11 (its own wall clock) | the driving session's; any differing query stops R6 |
+| 1 | `r6-estimate` | no | none | < 1 | no key |
+| 2 | `r6-pin` | up, seconds | none | < 1 | S1's snapshot and watermark |
+| 3 | `r6-proxies` | up | Voyage (outside Q-27) | a few (not measured) | 265 GS-T queries; dev and test from the floors' cache, 53 reserve new |
+| 4 | `r6-run --limit 50`, then `r6-run` | up for the turns and collection; **down while a Batch waits** | Claude (9) | 6–8 a round, 3 rounds | end the process after `sent <id>`, `docker stop es-s1-db`, wait ≥ 15 min, start it and re-run: it collects first, then replays |
+| 5 | `r6-run --ga-x` | up (`es_eval_s1x`, same container) | Claude (9) | 6–8 a round | as 4 |
+| 6 | row 9: `gaterun unions --r6`, the reserve's Opus labels, Luna top-up, `variants --r6` (hybrid, hybrid + rerank) | up for unions and variants; down for labels and Luna's wait | Opus in sessions (10, $0), Luna (2), Voyage | labels: sessions; Luna: 2 to 90 | the runners stop on a degraded search |
+| 7 | `r6-judge` | up only while it reads the cited documents at start; **down once `openai-batch-judge-faithfulness.json` appears** | Terra (5) | 2–40+ per Batch, 2 Batches | the process keeps no connection while it waits |
+| 8 | `r6-flags --role label-sol` | as 7 (`openai-batch-labels-label-sol.json`) | Sol (13) | 2–40+ | |
+| 9 | `r6-flags --role label-astra` | as 7 | Astra (13) | 2–40+ | last: see the order below |
+| 10 | `settle-model run` / `import` | no | Opus in sessions (10, $0) | per packet | only for disagreements |
+| 11 | `r6-report`, `answers rerank-r6` | up (the report reads packs and measures) | none | < 5 | the leak check reads article text from S1 |
+
+A session lost at any point in 4 to 9 costs nothing twice: the next run of the same step collects what was sent.
+
+### The order of spend (the brief's item 6)
+
+Expected and most, from the estimate: Claude $2.22 / $7.41; Terra $0.49 / $1.15; Sol $0.16 / $0.69; Astra
+$0.64 / $2.76; Luna $0.02 / $0.08. Each session must fit as R6's rows plus its own worst case ≤ $6.00.
+
+1. **Claude in chunks.** The plan's Claude worst case alone, $7.41, is past the cap. At the real prices
+   (`claude_plan`, computed 2027-01-01T23:43Z): `r6-run --limit 50` is at most $4.31 (50 of the 94 Asks on S1, all 40
+   summaries); the other 44 Asks $2.13; `--ga-x`'s 6 Asks $0.29. After the first chunk's expected ≈ $1.13, each
+   later chunk fits.
+   - Rows 5, 6 and 7 (abstention, deterministic counts, normative and adversarial) need only the turns and the
+     proxies, so they are complete here.
+2. **Luna's top-up and row 9** (≤ $0.08): row 9 is then complete, whatever follows.
+3. **Terra** (≤ $0.90 answers, ≤ $0.25 summaries): every flag is known.
+4. **Sol** (≤ $0.69 at 30 flagged answers).
+5. **Astra last** (≤ $2.76 at 30). It is the largest single worst case. At the expected spend it fits: ≈ $2.89 +
+   $2.76 = $5.65. If the earlier sessions cost more, it is the session the cap refuses, and the operator is asked.
+
+**Without Astra's labels:** rows 1 to 3 (faithfulness, named persons, citation precision) and row 4 (summaries) are
+withheld. The confirmed-flag estimator needs both labelers on every flag, so every flag stays unsettled
+(`estimator_or_reason`: "N flag(s) not labelled by both labelers yet"; `labels.consensus` leaves a unit with one
+label open). Settling them all by `settle-model` would replace a labeler with Opus on every flag, which §10.10 does
+not name. That choice is the operator's. Rows 5, 6, 7 and 9 stand without Astra.
+
+### OPEN FINDINGS
+
+Both of deliverable 6's readings were appended at 2027-01-01T23:42:14Z. The second was checked again from the cache. R1, R2 and R3
+each give 8 `ungrounded_no_context` out of GA's first 30 dev items, with the same 8 ids. Each has a 6-document pack,
+and R2's first Batch carried 30 calls for 30 turns (`r2.log`).
+
+### CI and the state at the end of session 2 (2027-01-02T00:19:31Z)
+
+- Draft PR #96 against `main` (main holds M4c.7b as ca86d5c). It is titled as not finished and stays a draft until
+  the closeout.
+- First CI run (b7e5152): `test` failed on one test, `tests/unit/test_eval_passone.py::test_every_step_is_a_
+  command_beside_the_estimate`. Session 1's `r6-*` steps were missing from its list of `answers` steps. Fixed in
+  1b4720f (test only).
+- Second run (1b4720f): `test` failed on one wall-clock test, `tests/db/test_mcp_ask.py::test_the_deadline_fires_and
+  _a_slow_model_ends_within_it` (7.55 s against 7.5). Nothing under `es/` changed on this branch, and the same test
+  passed in the first run. `gh run rerun --failed` passed (13m20s).
+- **`ci: pass #96@1b4720f (test 53218546320; eval-replay 53218546373)`** (`ci-boundary.sh --pr 96`).
+- `external-state.sh`: `chain-merged-partial`. This is the known false reading caused by HUMAN-H19's `n-a` rows
+  (OPEN FINDINGS 2026-12-30), plus `rebased-onto-default(build/m4c.7b-the-search-speed)` under `ext:merge-in-order`.
+  origin/main is at ca86d5c.
+- Validator: the only violation is `LEDGER.md.drive-lock`, the drive loop's own lock directory.
+- Memory at the end: 14% free.
+
+**Not done:** AC 2 to 4 and 6 (the live run), and the universal AC's BUILD_INDEX row. The ticket is not closed.
+`nextTicket` stays M4c.7c. `blockedOn` names the memory and D-M4c.7b-2. The operator's act is in RETURN PASS.
+**Next, in order:**
+1. Memory is freed on the build machine: the kernel holds 23.4 GiB wired.
+2. The driving session runs D-M4c.7b-2. Any differing query stops here.
+3. A session runs the live half by the plan above: estimate, pin, proxies, Claude in chunks, Luna and row 9, Terra,
+   Sol, Astra last, then the report and the records (deliverable 5).
+
+Closed (session 2): 2027-01-02T00:19:31Z (blocked: memory; not the ticket's close)
