@@ -125,7 +125,7 @@
    "GS-T": 120,
    "broad": 100
   },
-  "stands": "search lexical rows, similar and document rows, the cold pass, the public pass and the Asks do not rerank; their values stand from the baseline report",
+  "stands": "lexical, similar, document, cold, public and Ask rows do not rerank: their values stand from the baseline report",
   "voyage_cap_usd": 0.3,
   "warm_passes": 2
  },

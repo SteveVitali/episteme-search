@@ -15,6 +15,8 @@ import pytest
 from es_eval import majorreplay, vmbench
 from es_eval.vmbench import Plan, Query, Run, Sample
 
+from tests.lint.evaluation import is_prose
+
 GS_T = [Query("GS-T", f"gs-t-{n}", f"query {n}") for n in range(3)]
 BROAD = [Query("broad", "broad-001", "harbor ferry")]
 PLAN = Plan([*GS_T, *BROAD])
@@ -481,6 +483,19 @@ def test_the_bound_covers_2027_01_02s_measured_rerank_tokens() -> None:
     queries = [Query("GS-T", str(i["item_id"]), str(i["text"])) for i in gs_t]
     bound = vmbench.pass_bound(queries, reranked=True, window=50)
     assert 100 * bound.rerank_tokens / len(queries) >= 1_072_209
+
+
+def test_the_report_holds_no_run_of_prose_the_eval_text_lint_refuses() -> None:
+    def strings(value: Any) -> list[str]:
+        if isinstance(value, dict):
+            return [s for child in value.values() for s in strings(child)]
+        if isinstance(value, list):
+            return [s for child in value for s in strings(child)]
+        return [value] if isinstance(value, str) else []
+
+    report = vmbench.build_report(Run(samples=_reranked(900.0)), RR, generated_at="2027-01-02T00:00:00Z")
+    assert report["config"]["stands"]
+    assert [s for s in strings(report) if is_prose(s)] == []
 
 
 def test_validate_holds_the_rerank_rows_fields() -> None:
