@@ -708,9 +708,12 @@ def test_a_space_changed_before_the_snapshot_serves_lexical(conn: Conn, db: Data
 
 
 class FailingLexical:
+    def __init__(self, error: psycopg.Error) -> None:
+        self.error = error
+
     async def retrieve(self, conn: AsyncConn, q: str, filters: LexicalFilters) -> LexicalResult:
         await conn.execute("SELECT 1")
-        raise psycopg.errors.QueryCanceled("statement timeout")
+        raise self.error
 
 
 class Released:
@@ -752,7 +755,9 @@ def test_a_database_error_in_a_leg_is_503_and_leaves_no_transaction_open(
             return seen[mode]
 
         async with pipeline(db, wrap=wrap) as p:
-            p.lexical = FailingLexical()
+            # a `hybrid` lexical leg's statement timeout is served `semantic` since Q-119 (test_lexical_timeout.py)
+            timeout = mode == "lexical"
+            p.lexical = FailingLexical(psycopg.errors.QueryCanceled() if timeout else psycopg.errors.InternalError_())
             with pytest.raises(RetrievalUnavailableError):
                 await p.search(SearchRequest("harbor ferry", mode=mode))
 

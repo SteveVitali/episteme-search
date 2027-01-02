@@ -78,6 +78,11 @@ answered Q-119 (a) and Q-120 (a) (GATE DECISIONS 2027-01-02T06:25:19Z).
   and `worker-heartbeat`, so a noisy day there can spend A2's 20 a day first (ADR-096's "What stays capped").
 - A `hybrid` search whose lexical leg times out is answered from meaning instead of 503. A search that finishes today is
   untouched: the savepoint changes no statement's result, and costs two short statements a `hybrid` search.
+- **Two existing tests changed (a deviation from "every existing pipeline test passes unchanged").** Both asserted the
+  rule Q-119 replaced: `test_a_database_error_in_a_leg_is_503_and_leaves_no_transaction_open` raised `QueryCanceled`
+  in a `hybrid` lexical leg and expected 503 (it now raises another database error there, and keeps `QueryCanceled`
+  for `lexical`); the synthetic-load bench's `hybrid` rows counted that query a `timeout` (it is now `refused`,
+  `NotServed`, because the pipeline serves it `semantic`). No test of a search that completes changed.
 - **Size (a deviation).** The change is 1,442 changed lines of code and tests against the contract's 1,300: 704 for
   the bench, 549 for the key check, 189 for the savepoint. No cut rule fires (deliverable 3 is under 300, and 1 and 2
   together are 1,253), so all three land; the key check's tests (the sentinel, ten statuses, two owners) are most of
