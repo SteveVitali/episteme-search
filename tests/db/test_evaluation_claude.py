@@ -332,7 +332,8 @@ def turns(
         seen.append("stored")
 
     found = run(answerrun.run_turns(
-        claude, made, sent=lambda _b: seen.append("sent"), stored=stored, poll_s=0.0, **how
+        claude, made, sent=lambda _b: seen.append("sent"), stored=stored, poll_s=0.0,
+        collected=lambda _b: seen.append("collected"), **how
     ))  # fmt: skip
     return found, seen
 
@@ -351,7 +352,7 @@ def test_the_products_ask_turn_runs_on_either_path(db: Database, batch: bool) ->
     turn = found.done["ga-001"]
     assert [u.text for u in turn.units] == ["The board adds 14 sailings a week."]
     assert (turn.flagged, turn.refusal.reason, turn.model) == (1, "low_confidence_partial", "claude-opus-5-5")
-    assert seen == (["sent", "stored"] if batch else ["stored"])
+    assert seen == (["sent", "stored", "collected"] if batch else ["stored"])  # collected: stored and deleted
     assert len(claude.replies) == 1
     assert fake.batches == {}  # deleted at the vendor after it was stored
 
@@ -370,7 +371,7 @@ def test_a_summary_that_fails_the_gate_is_generated_again_in_a_second_batch(db: 
     made = {"gsum-01": lambda: answerrun.summary_turn(svc, "r1", world.docs["d1"])}
     found, seen = turns(world, claude, made, rounds=2)
     assert found.done["gsum-01"].row.text == "More boats will run each week."
-    assert seen == ["sent", "stored"] * 2
+    assert seen == ["sent", "stored", "collected"] * 2
     assert len([c for c in fake.calls_to(BATCHES) if c.inputs["body"]]) == 2
     assert run(budget_rows(db.dsn))["llm_month"][0] == 0
 

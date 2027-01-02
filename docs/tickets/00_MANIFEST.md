@@ -2915,3 +2915,10 @@ Each is also recorded in the named contract, which stops and asks rather than gu
       - the budget rose from 300 to 400 lines, with a declared cut.
     - **Nits:** where Q-117's answer is recorded; the stack stop and start reuse the container; three anchors; the
       test emails are named as tests in the yes question.
+- 2027-01-01 · Round 1 · amendment of the unrun `74c_M4c.7c__r6-on-every-item-with-the-reserve.md` (an appended note, by
+  the orchestrator; not the operator's words). No row, order or id changes. Source: D-M4c.7b-2 (M4c.7b closed without
+  its S1 comparison) and OPEN FINDINGS 2027-01-01T10:03:49Z (a degraded search is scored as its variant).
+  - D-M4c.7b-2 runs before M4c.7c's first S1 run or paid call; a differing query stops and goes to the operator.
+  - Two guards, each with a test, before any paid call: the runners write no list for a query not served in its
+    variant's mode or not reranked, and the rerank gate refuses a run whose counts fall short or are missing.
+  - Size: a few dozen lines, inside M4c.7c's 1,800.

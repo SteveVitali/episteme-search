@@ -1,0 +1,74 @@
+# 2027-01-01T16:41:17Z before
+plan
+free
+(1 row)
+active_keys | all_keys
+1 | 2
+(1 row)
+budget | period_start | committed_micro_usd | reserved_micro_usd | cap_micro_usd
+llm_day | 2027-01-01 | 0 | 0 | 967741
+llm_month | 2027-01-01 | 0 | 0 | 20000000
+variable_month | 2027-01-01 | 27566 | 0 | 31000000
+voyage_day | 2027-01-01 | 27566 | 0 | 532258
+voyage_month | 2027-01-01 | 27566 | 0 | 11000000
+(5 rows)
+healthz 200
+ES_GIT_SHA=ca86d5ce44da9f1594e271a9b2a4c656e9d36cf4
+triggers exit 0
+# 2027-01-01T16:41:20Z plan bench
+es-admin: acc_<id>: plan free → bench
+# 2027-01-01T16:41:23Z temporary key
+es-admin: key esk_<prefix> (key_01a2d220-ad00-7fec-879a-e23c33d72eaf) created
+# 2027-01-01T16:41:26Z systemctl restart es-stack
+restart exit 0
+# 2027-01-01T16:42:07Z healthz 200 after the restart
+drop exit 0
+               total        used        free      shared  buff/cache   available
+Mem:            7945        1481        6278         107         530        6463
+# 2027-01-01T16:42:13Z bench run --cold --rerank off, 792353 documents, no Ask rows
+bench: 57 rows, 21 breaches -> /m4c7/out/bench-2027-01-01.json
+breach: search GS-T semantic cold c1 loopback: p95 802.6 ms > 350 ms
+breach: search GS-K semantic cold c1 loopback: p95 764.9 ms > 350 ms
+breach: search GS-T hybrid cold c1 loopback: p95 928.0 ms > 800 ms
+breach: similar seeds similar cold c1 loopback: p95 550.4 ms > 400 ms
+breach: similar seeds similar warm-1 c1 loopback: p95 463.0 ms > 400 ms
+breach: search GS-T hybrid warm-1 c4 loopback: p95 1790.6 ms > 800 ms
+breach: search GS-K hybrid warm-1 c4 loopback: p95 1872.6 ms > 800 ms
+breach: search broad hybrid warm-1 c4 loopback: p95 2484.3 ms > 800 ms
+breach: search GS-T lexical warm-1 c4 loopback: p95 495.2 ms > 450 ms
+breach: search GS-K lexical warm-1 c4 loopback: p95 581.5 ms > 450 ms
+breach: search broad lexical warm-1 c4 loopback: p95 666.8 ms > 450 ms
+breach: similar seeds similar warm-1 c4 loopback: p95 1527.2 ms > 400 ms
+breach: similar seeds similar warm-2 c1 loopback: p95 452.6 ms > 400 ms
+breach: search GS-T hybrid warm-2 c4 loopback: p95 1757.4 ms > 800 ms
+breach: search GS-K hybrid warm-2 c4 loopback: p95 1773.3 ms > 800 ms
+breach: search broad hybrid warm-2 c4 loopback: p95 1895.4 ms > 800 ms
+breach: search GS-T lexical warm-2 c4 loopback: p95 584.2 ms > 450 ms
+breach: search GS-K lexical warm-2 c4 loopback: p95 808.3 ms > 450 ms
+breach: search broad lexical warm-2 c4 loopback: p95 622.1 ms > 450 ms
+breach: similar seeds similar warm-2 c4 loopback: p95 1636.1 ms > 400 ms
+breach: dense leg: p95 540.9 ms > 350 ms
+bench exit 0
+# 2027-01-01T17:30:09Z bench ended
+# 2027-01-01T17:30:09Z clean-up
+es-admin: key esk_<prefix> (key_01a2d220-ad00-7fec-879a-e23c33d72eaf) revoked: operator
+revoke exit 0
+bench.env: deleted
+es-admin: acc_<id>: plan bench → free
+plan exit 0
+# 2027-01-01T17:30:17Z after
+plan
+free
+(1 row)
+active_keys | all_keys
+1 | 3
+(1 row)
+budget | period_start | committed_micro_usd | reserved_micro_usd | cap_micro_usd
+llm_day | 2027-01-01 | 0 | 0 | 967741
+llm_month | 2027-01-01 | 0 | 0 | 20000000
+variable_month | 2027-01-01 | 28600 | 0 | 31000000
+voyage_day | 2027-01-01 | 28600 | 0 | 532258
+voyage_month | 2027-01-01 | 28600 | 0 | 11000000
+(5 rows)
+healthz 200
+# 2027-01-01T17:30:17Z done

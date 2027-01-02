@@ -1,0 +1,236 @@
+[
+ {
+  "alertStrategy": null,
+  "conditions": [
+   {
+    "conditionThreshold": {
+     "aggregations": [
+      {
+       "alignmentPeriod": "60s",
+       "crossSeriesReducer": "REDUCE_COUNT_FALSE",
+       "groupByFields": [
+        "resource.label.host"
+       ],
+       "perSeriesAligner": "ALIGN_NEXT_OLDER"
+      }
+     ],
+     "comparison": "COMPARISON_GT",
+     "duration": "180s",
+     "filter": "resource.type=\"uptime_url\" AND metric.type=\"monitoring.googleapis.com/uptime_check/check_passed\" AND metric.label.check_id=\"es-healthz-SoNCpmGNG4g\"",
+     "thresholdValue": 1.0
+    },
+    "displayName": "uptime fails from 2 regions"
+   }
+  ],
+  "displayName": "A1 uptime",
+  "enabled": true,
+  "notificationChannels": 1
+ },
+ {
+  "alertStrategy": {
+   "notificationRateLimit": {
+    "period": "300s"
+   }
+  },
+  "conditions": [
+   {
+    "conditionMatchedLog": {
+     "filter": "jsonPayload.event=\"ops.alert\" AND jsonPayload.check=(\"cert-days-left\" OR \"cert-unreadable\" OR \"domain-registration\" OR \"dmca-designation\")",
+     "labelExtractors": {
+      "check": "EXTRACT(jsonPayload.check)",
+      "event": "EXTRACT(jsonPayload.event)",
+      "half": "EXTRACT(jsonPayload.half)"
+     }
+    },
+    "displayName": "ops.alert, renewals"
+   }
+  ],
+  "displayName": "A10 renewals",
+  "enabled": true,
+  "notificationChannels": 1
+ },
+ {
+  "alertStrategy": {
+   "notificationRateLimit": {
+    "period": "300s"
+   }
+  },
+  "conditions": [
+   {
+    "conditionMatchedLog": {
+     "filter": "jsonPayload.event=\"ops.alert\" AND NOT jsonPayload.check=(\"ccnews_stalled\" OR \"data-disk\" OR \"boot-disk\" OR \"hot-set\" OR \"hot-set-ticket\" OR \"snapshot-age\" OR \"snapshot-old\" OR \"disk-detached\" OR \"userstate-age\" OR \"safety-record-unsaved\" OR \"disks-unreadable\" OR \"snapshots-unreadable\" OR \"userstate-unreadable\" OR \"cert-days-left\" OR \"cert-unreadable\" OR \"domain-registration\" OR \"dmca-designation\")",
+     "labelExtractors": {
+      "check": "EXTRACT(jsonPayload.check)",
+      "event": "EXTRACT(jsonPayload.event)",
+      "half": "EXTRACT(jsonPayload.half)"
+     }
+    },
+    "displayName": "ops.alert, any other check"
+   }
+  ],
+  "displayName": "A2 log match",
+  "enabled": true,
+  "notificationChannels": 1
+ },
+ {
+  "alertStrategy": null,
+  "conditions": [
+   {
+    "conditionThreshold": {
+     "aggregations": [
+      {
+       "alignmentPeriod": "60s",
+       "perSeriesAligner": "ALIGN_MEAN"
+      }
+     ],
+     "comparison": "COMPARISON_GT",
+     "duration": "1800s",
+     "filter": "resource.type=\"gce_instance\" AND metadata.system_labels.name=\"es-vm\" AND metric.type=\"compute.googleapis.com/instance/cpu/utilization\"",
+     "thresholdValue": 0.9
+    },
+    "displayName": "CPU > 90% for 30 min"
+   }
+  ],
+  "displayName": "A3 CPU",
+  "enabled": true,
+  "notificationChannels": 1
+ },
+ {
+  "alertStrategy": null,
+  "conditions": [
+   {
+    "conditionThreshold": {
+     "aggregations": [
+      {
+       "alignmentPeriod": "60s",
+       "perSeriesAligner": "ALIGN_MEAN"
+      }
+     ],
+     "comparison": "COMPARISON_GT",
+     "duration": "600s",
+     "filter": "resource.type=\"gce_instance\" AND metadata.system_labels.name=\"es-vm\" AND metric.type=\"agent.googleapis.com/memory/percent_used\" AND metric.label.state=\"used\"",
+     "thresholdValue": 90.0
+    },
+    "displayName": "memory > 90% for 10 min"
+   }
+  ],
+  "displayName": "A4 memory",
+  "enabled": true,
+  "notificationChannels": 1
+ },
+ {
+  "alertStrategy": null,
+  "conditions": [
+   {
+    "conditionThreshold": {
+     "aggregations": [
+      {
+       "alignmentPeriod": "60s",
+       "perSeriesAligner": "ALIGN_MEAN"
+      }
+     ],
+     "comparison": "COMPARISON_GT",
+     "duration": "0s",
+     "filter": "resource.type=\"gce_instance\" AND metadata.system_labels.name=\"es-vm\" AND metric.type=\"agent.googleapis.com/disk/percent_used\" AND metric.label.state=\"used\"",
+     "thresholdValue": 85.0
+    },
+    "displayName": "disk >= 85%"
+   }
+  ],
+  "displayName": "A5 disk",
+  "enabled": true,
+  "notificationChannels": 1
+ },
+ {
+  "alertStrategy": null,
+  "conditions": [
+   {
+    "conditionThreshold": {
+     "aggregations": [
+      {
+       "alignmentPeriod": "60s",
+       "perSeriesAligner": "ALIGN_NEXT_OLDER"
+      }
+     ],
+     "comparison": "COMPARISON_LT",
+     "duration": "0s",
+     "filter": "resource.type=\"uptime_url\" AND metric.type=\"monitoring.googleapis.com/uptime_check/time_until_ssl_cert_expires\" AND metric.label.check_id=\"es-healthz-SoNCpmGNG4g\"",
+     "thresholdValue": 10.0
+    },
+    "displayName": "certificate < 10 days"
+   }
+  ],
+  "displayName": "A6 certificate",
+  "enabled": true,
+  "notificationChannels": 1
+ },
+ {
+  "alertStrategy": {
+   "notificationRateLimit": {
+    "period": "300s"
+   }
+  },
+  "conditions": [
+   {
+    "conditionMatchedLog": {
+     "filter": "jsonPayload.event=(\"deploy.failed\" OR \"capper.stopped\")",
+     "labelExtractors": {
+      "check": "EXTRACT(jsonPayload.check)",
+      "event": "EXTRACT(jsonPayload.event)",
+      "half": "EXTRACT(jsonPayload.half)"
+     }
+    },
+    "displayName": "deploy.failed or capper.stopped"
+   }
+  ],
+  "displayName": "A7 deploy and capper",
+  "enabled": true,
+  "notificationChannels": 1
+ },
+ {
+  "alertStrategy": {
+   "notificationRateLimit": {
+    "period": "300s"
+   }
+  },
+  "conditions": [
+   {
+    "conditionMatchedLog": {
+     "filter": "jsonPayload.event=\"ops.alert\" AND jsonPayload.check=(\"ccnews_stalled\")",
+     "labelExtractors": {
+      "check": "EXTRACT(jsonPayload.check)",
+      "event": "EXTRACT(jsonPayload.event)",
+      "half": "EXTRACT(jsonPayload.half)"
+     }
+    },
+    "displayName": "ops.alert, the feed"
+   }
+  ],
+  "displayName": "A8 the feed",
+  "enabled": true,
+  "notificationChannels": 1
+ },
+ {
+  "alertStrategy": {
+   "notificationRateLimit": {
+    "period": "300s"
+   }
+  },
+  "conditions": [
+   {
+    "conditionMatchedLog": {
+     "filter": "jsonPayload.event=\"ops.alert\" AND jsonPayload.check=(\"data-disk\" OR \"boot-disk\" OR \"hot-set\" OR \"hot-set-ticket\" OR \"snapshot-age\" OR \"snapshot-old\" OR \"disk-detached\" OR \"userstate-age\" OR \"safety-record-unsaved\" OR \"disks-unreadable\" OR \"snapshots-unreadable\" OR \"userstate-unreadable\")",
+     "labelExtractors": {
+      "check": "EXTRACT(jsonPayload.check)",
+      "event": "EXTRACT(jsonPayload.event)",
+      "half": "EXTRACT(jsonPayload.half)"
+     }
+    },
+    "displayName": "ops.alert, data and backups"
+   }
+  ],
+  "displayName": "A9 data and backups",
+  "enabled": true,
+  "notificationChannels": 1
+ }
+]

@@ -20,6 +20,11 @@ tokens and the latency, appends its ledger row, and is checked against the calib
 most the calls it planned, each capped at the planned output tokens, so the estimate stays a worst case. Sessions take
 only audited payloads (:mod:`es_eval.audit`).
 
+A session given a ``journal`` writes each Batch it sends there (the Batch and file ids and the custom ids, no text)
+before it waits, and removes it once the Batch's calls are ledgered. A session that was lost while a Batch waited
+(killed, or the machine stopped) leaves the journal, and the next session collects that Batch from it
+(:meth:`JudgeSession.resume_batch`) instead of sending and paying for it again.
+
 The real transport wraps OpenAI's SDK, imported when it is built, never in ``ES_MODE=test`` or ``drill`` (the
 product's real-client rule); it is handed its key from :func:`es_eval.keys.eval_key`. Tests use :mod:`es_eval.fakes`.
 """
@@ -33,6 +38,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, Protocol
 
 from es.clock import SYSTEM_CLOCK, Clock
@@ -168,6 +174,7 @@ class JudgeSession:
     clock: Clock = SYSTEM_CLOCK
     wait: Callable[[float], None] = time.sleep
     poll_s: float = 60.0
+    journal: Path | None = None  # where a Batch under way is recorded, so that another session can collect it
     calls: list[JudgeCall] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
     rows: list[spend.LedgerRow] = field(default_factory=list)
@@ -214,35 +221,66 @@ class JudgeSession:
         checked = self._checked(settled)
         return checked[0] if checked else None
 
-    def judge_batch(self, payloads: Sequence[AuditedPayload]) -> list[JudgeCall]:
+    def judge_batch(self, payloads: Sequence[AuditedPayload], tags: Sequence[str] | None = None) -> list[JudgeCall]:
+        """One Batch of ``payloads``. ``tags`` (e.g. item ids, one a payload) go to the journal beside the custom ids,
+        so that the session that collects a lost Batch knows what each answer was about."""
+        if self.journal is not None and self.journal.exists():
+            raise BatchFailedError(f"{self.role.name}: a lost session's Batch is recorded in {self.journal.name}: "
+                                   "collect it first")  # fmt: skip
         bodies = [self.request(payload) for payload in payloads]
         self._reserve(len(bodies), batch=True)
         ids = [f"{self.run_id}-{self._sent - len(bodies) + n + 1}" for n in range(len(bodies))]
-        return self._openai_batch(ids, bodies, time.monotonic())
-
-    def _openai_batch(self, ids: list[str], bodies: list[dict[str, Any]], started: float) -> list[JudgeCall]:
         lines = [json.dumps({"custom_id": i, "method": "POST", "url": "/v1/responses", "body": b}) for i, b in
                  zip(ids, bodies, strict=True)]  # fmt: skip
+        started = time.monotonic()
         files = [self.transport.upload_batch_input(("\n".join(lines) + "\n").encode("utf-8"))]
         try:
             batch_id = self.transport.create_batch(files[0])
-            status = self._poll(batch_id)
-            files += [status[k] for k in ("output_file_id", "error_file_id") if status.get(k)]
-            elapsed = time.monotonic() - started
-            settled: list[JudgeCall | None] = []
-            if status.get("output_file_id"):  # an expired or cancelled Batch bills what it finished: ledger it
-                for raw in self.transport.download(status["output_file_id"]).decode("utf-8").splitlines():
-                    line = json.loads(raw)
-                    response = line.get("response") or {}
-                    answer = response.get("body") if response.get("status_code") == 200 else None
-                    settled.append(self._settle(line["custom_id"], answer, elapsed, batch=True))
-            answered = {c.custom_id for c in settled if c is not None} | set(self.failed)
-            self.failed += [i for i in ids if i not in answered]
-            if status.get("status") != "completed":
-                raise BatchFailedError(f"{self.role.name}: batch {batch_id} ended {status.get('status')}")
-            return self._checked(settled)
+            self._record({"batch_id": batch_id, "input_file_id": files[0], "ids": ids,
+                          "tags": list(ids if tags is None else tags)})  # fmt: skip
+            return self._ended(batch_id, ids, files, started)
         finally:
             self._delete(files)
+
+    def resume_batch(self, record: Mapping[str, Any]) -> list[JudgeCall]:
+        """The Batch a lost session recorded in the journal (``record`` is what it wrote), collected and ledgered under
+        this session: nothing is sent again. Its input file is deleted too: the lost session may not have."""
+        ids = list(record["ids"])
+        self._reserve(len(ids), batch=True)
+        files: list[str] = []
+        try:
+            return self._ended(record["batch_id"], ids, files, time.monotonic())
+        finally:
+            with contextlib.suppress(Exception):  # already deleted, unless the lost session was killed
+                self.transport.delete_file(record["input_file_id"])
+            self._delete(files)
+
+    def _ended(self, batch_id: str, ids: list[str], files: list[str], started: float) -> list[JudgeCall]:
+        """Wait for the Batch, ledger what it finished, then drop its journal; ``files`` gains its output files."""
+        status = self._poll(batch_id)
+        files += [status[k] for k in ("output_file_id", "error_file_id") if status.get(k)]
+        elapsed = time.monotonic() - started
+        settled: list[JudgeCall | None] = []
+        if status.get("output_file_id"):  # an expired or cancelled Batch bills what it finished: ledger it
+            for raw in self.transport.download(status["output_file_id"]).decode("utf-8").splitlines():
+                line = json.loads(raw)
+                response = line.get("response") or {}
+                answer = response.get("body") if response.get("status_code") == 200 else None
+                settled.append(self._settle(line["custom_id"], answer, elapsed, batch=True))
+        if self.journal is not None:  # every call it billed has its ledger row: nothing is left to collect
+            self.journal.unlink(missing_ok=True)
+        answered = {c.custom_id for c in settled if c is not None} | set(self.failed)
+        self.failed += [i for i in ids if i not in answered]
+        if status.get("status") != "completed":
+            raise BatchFailedError(f"{self.role.name}: batch {batch_id} ended {status.get('status')}")
+        return self._checked(settled)
+
+    def _record(self, record: Mapping[str, Any]) -> None:
+        if self.journal is None:
+            return
+        part = self.journal.with_suffix(".new")
+        part.write_text(json.dumps(record) + "\n", encoding="utf-8")
+        part.replace(self.journal)
 
     def _poll(self, batch_id: str) -> dict[str, Any]:
         """The Batch's terminal status. A failure while waiting cancels the Batch and names it, since its output
@@ -346,13 +384,15 @@ def open_session(
     calibrating: bool = False,
     hold_reserve: bool = True,
     record: Mapping[str, Any] | None = None,
+    journal: Path | None = None,
     book: CalibrationBook | None = None,
     ledger: spend.SpendLedger | None = None,
     prices: Mapping[tuple[str, str], spend.Price] | None = None,
     clock: Clock = SYSTEM_CLOCK,
 ) -> JudgeSession:
     """Run the guards in order (vendor pass, calibration, the stop rule), then build the transport. ``plan`` is the
-    session's one class of calls: this role's model, at most ``count`` calls, Batch or not, at its token caps."""
+    session's one class of calls: this role's model, at most ``count`` calls, Batch or not, at its token caps.
+    ``journal`` records each Batch under way (:meth:`JudgeSession.resume_batch`)."""
     the_role = ROLES[role]
     _require_openai(the_role)
     effort = effort or the_role.efforts[0]
@@ -371,7 +411,7 @@ def open_session(
     spend.authorize([plan], prices, ledger, hold_reserve=hold_reserve)
     return JudgeSession(
         run_id, the_role, effort, prompt, schema_name, schema, plan, prices, ledger, book, calibration, connect(),
-        watermark, clock,
+        watermark, clock, journal=journal,
     )  # fmt: skip
 
 

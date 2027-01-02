@@ -71,8 +71,8 @@ from es_eval.keys import read_environment_file
 from es_eval.labels import LABELERS, Answer, Label, Sentence, Unit
 
 __all__ = [
-    "RUN_STEPS", "Work", "add_commands", "checked_against", "pin_run", "run_items", "sentences_of", "spread",
-    "supported",
+    "RUN_STEPS", "Work", "add_commands", "checked_against", "mark_collected", "pin_run", "run_items", "sent_path",
+    "sentences_of", "spread", "supported", "voyage_client",
 ]  # fmt: skip
 
 REPO: Final = Path(__file__).resolve().parents[2]
@@ -123,6 +123,10 @@ class Work:
     def read(self, name: str) -> dict[str, Any]:
         path = self.dir / f"{name}.json"
         return dict(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else {}
+
+    def voyage_cache(self) -> Path | None:
+        """A file of Voyage's answers that this pass's turns read again, or none: every search calls Voyage."""
+        return None
 
     def write(self, name: str, body: Mapping[str, Any]) -> None:
         path = self.dir / f"{name}.json"
@@ -351,6 +355,17 @@ def _confirm(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover
     return 0
 
 
+def voyage_client(work: Work, gate: Any) -> Any:
+    """The evaluation's Voyage client for a pass's searches; with :meth:`Work.voyage_cache` each score and vector is
+    asked once and read back after, so a turn that runs again to read its Batch reply builds the same request."""
+    from es_eval.variants import CachingVoyage  # noqa: PLC0415
+
+    cache = work.voyage_cache()
+    if cache is None:
+        return s1.voyage_eval_client(work.environment, gate)
+    return CachingVoyage(lambda: s1.voyage_eval_client(work.environment, gate), cache)
+
+
 def _pipeline(work: Work, dsn: str) -> Any:  # pragma: no cover -- Voyage: M3.9's run
     from es.search.pipeline import SearchPipeline  # noqa: PLC0415
     from es.search.query_embedding import QueryEmbedder  # noqa: PLC0415
@@ -359,7 +374,7 @@ def _pipeline(work: Work, dsn: str) -> Any:  # pragma: no cover -- Voyage: M3.9'
     from es_eval.gsm import _Connections  # noqa: PLC0415
 
     settings, gate = load_search_settings(), OptOutGate()
-    client = s1.voyage_eval_client(work.environment, gate)
+    client = voyage_client(work, gate)
     return SearchPipeline(
         _Connections(dsn), QueryEmbedder(lambda: client, gate=gate),
         Reranker(lambda: client, gate=gate, settings=settings.rerank), settings=settings,
@@ -487,27 +502,39 @@ def _pin(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- 
     return pin_run(Work(args, clock), f"{PREFIX}-r1", PROMPT_VERSION)
 
 
-def pin_run(work: Work, run_id: str, prompt_version: int) -> int:  # pragma: no cover -- reads S1: M3.9's run
-    """A run's ``run.json`` in its directory, at a clean commit."""
+def pin_run(
+    work: Work, run_id: str, prompt_version: int, *, rerank_flag: bool = False
+) -> int:  # pragma: no cover -- reads S1: M3.9's and R6's runs
+    """A run's ``run.json`` in its directory, at a clean commit (:func:`run_config`)."""
     args = work.args
     _, watermark, digest = work.pins
-    search, llm = load_search_settings(), load_llm()
     with work.database(args.dsn) as conn:
         k = guard_k_sync(conn)
+    config = run_config(run_id, digest=digest, watermark=watermark, commit=s1.current_commit(REPO),
+                        prompt_version=prompt_version, k=k, rerank_flag=rerank_flag)  # fmt: skip
+    config.write(work.dir / "run.json")
+    print(f"{config.run_id}: pinned at {config.commit[:12]}, watermark {watermark}, k {k}")
+    return 0
+
+
+def run_config(
+    run_id: str, *, digest: str, watermark: int, commit: str, prompt_version: int, k: int, rerank_flag: bool = False
+) -> answerrun.RunConfig:
+    """The pins of a run: the shipped effort, pack budget, rerank window and recency, the judges' fingerprints; with
+    ``rerank_flag`` (R6) the shipped ``rerank_enabled`` too, which the earlier runs' pins did not name."""
+    search, llm = load_search_settings(), load_llm()
     prompts = {role: labels.prompt_of(role) for role in labels.PROMPTS}
     judges = {
         role: {"model": ROLES[role].model, "prompt_version": p.version, "prompt_sha256": p.sha256,
                "effort": ROLES[role].efforts[0]}
         for role, p in prompts.items()
     }  # fmt: skip
-    config = answerrun.RunConfig(
-        run_id, digest, watermark, s1.current_commit(REPO), prompt_version, llm.routes["ask"].effort, k,
-        PACK_TOKENS, search.rerank.rerank_window,
+    return answerrun.RunConfig(
+        run_id, digest, watermark, commit, prompt_version, llm.routes["ask"].effort, k, PACK_TOKENS,
+        search.rerank.rerank_window,
         {"floor": search.recency.recency_floor, "half_life_h": search.recency.recency_half_life_h}, judges,
+        rerank_enabled=search.rerank.rerank_enabled if rerank_flag else None,
     )  # fmt: skip
-    config.write(work.dir / "run.json")
-    print(f"{config.run_id}: pinned at {config.commit[:12]}, watermark {watermark}, k {k}")
-    return 0
 
 
 class _Touched(dict[str, Reply]):
@@ -679,6 +706,16 @@ def run_items(
     return 1 if failures else 0
 
 
+def sent_path(directory: Path, batch_id: str) -> Path:
+    """A Claude Batch under way (ids and amounts, no text): a lost session leaves it for the next to collect."""
+    return directory / f"batch-{batch_id}.json"
+
+
+def mark_collected(path: Path) -> None:
+    """A Batch stored and deleted at the vendor: its record stays, under a name no collector reads."""
+    path.replace(path.with_name(f"collected-{path.name}"))
+
+
 async def _run(
     claude: EvaluationClaude, one: _Turns, asks: Sequence[Mapping[str, Any]],
     documents: Sequence[tuple[Mapping[str, Any], UUID]], *, stored: Callable[[], None],
@@ -686,12 +723,15 @@ async def _run(
     work = one.work
 
     def sent(batch: Submitted) -> None:
-        answerrun.write_sent(work.dir / f"batch-{batch.batch_id}.json", batch)
+        answerrun.write_sent(sent_path(work.dir, batch.batch_id), batch)
         print(f"sent {batch.batch_id}: {len(batch.calls)} call(s)", flush=True)
+
+    def collected(batch: Submitted) -> None:
+        mark_collected(sent_path(work.dir, batch.batch_id))
 
     turns: dict[str, Callable[[], Awaitable[dict[str, Any]]]] = {i["item_id"]: partial(one.ask, i) for i in asks}
     turns |= {i["item_id"]: partial(one.summary, i, document_id) for i, document_id in documents}
-    found = await answerrun.run_turns(claude, turns, sent=sent, stored=stored, rounds=2)
+    found = await answerrun.run_turns(claude, turns, sent=sent, stored=stored, rounds=2, collected=collected)
     work.write("turns", work.read("turns") | found.done)
     if found.failed:
         print(f"failed: {found.failed}")

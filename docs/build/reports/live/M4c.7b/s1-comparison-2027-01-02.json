@@ -1,0 +1,28 @@
+{
+ "row": "D-M4c.7b-2",
+ "ran_at": "2027-01-02T00:56:38Z",
+ "code": "ca86d5c",
+ "queries": 532,
+ "by_set": {
+  "gs-t": 212,
+  "gs-k": 320
+ },
+ "identical": 532,
+ "differing": 0,
+ "relaxed": 273,
+ "no_hits_in_either_form": 29,
+ "leg_ms": {
+  "combinations": {
+   "p50": 193.9,
+   "p95": 533.5,
+   "max": 956.5
+  },
+  "halves": {
+   "p50": 179.2,
+   "p95": 343.3,
+   "max": 1359.8
+  }
+ },
+ "database": "a page-checked copy of S1's database on a temporary VM (2 vCPU, 8 GB); the timings include one tunnel round trip per statement",
+ "phase_1": "two shards side by side; phase 2 (timings) alone"
+}

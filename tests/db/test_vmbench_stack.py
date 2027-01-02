@@ -7,6 +7,7 @@ writes is schema-valid and holds every §10.13 row of the plan; the latencies ar
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import httpx
@@ -25,8 +26,8 @@ _BODY = ("The Lakemont board approved {n} extra sailings a week, a spokesperson 
 def test_one_benchmark_run_through_the_application_writes_a_valid_report(db: Database) -> None:
     world = ask_world(db, {f"d{n}": {"body": _BODY.format(n=n)} for n in range(1, 14)})
     shipped = load_search_settings().rerank
-    assert shipped.rerank_enabled is False  # the shipped setting (REQ-C2-28); ask_world turns it on for its tests
-    world.app.state.es.services.pipeline.reranker.settings = shipped
+    assert shipped.rerank_enabled is True  # the shipped setting since M4c.7c (ADR-097); the job refuses it (ADR-081)
+    world.app.state.es.services.pipeline.reranker.settings = replace(shipped, rerank_enabled=False)
     with db.connect() as conn:
         conn.execute("UPDATE accounts SET plan = 'bench' WHERE account_id = %s", [world.account])
     for _ in range(2):
@@ -69,6 +70,6 @@ def test_one_benchmark_run_through_the_application_writes_a_valid_report(db: Dat
     # What it made: through the service only, and the service's vendors are the fakes.
     assert report["calls"]["ask"] == 2 and report["calls"]["search"] > 0
     assert len(world.claude.bodies()) == 2
-    assert world.embed.calls and not world.rerank.calls  # rerank_enabled = false, as shipped: no rerank call
+    assert world.embed.calls and not world.rerank.calls  # a deployment with rerank_enabled = false: no rerank call
     assert {g["leg"] for g in report["graduation"]} == {"dense", "lexical"}
     assert report["graduation_tickets"] == []  # 13 documents, no BM25 reading

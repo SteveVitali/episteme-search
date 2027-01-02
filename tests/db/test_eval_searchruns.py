@@ -113,6 +113,25 @@ def test_the_runs_read_one_watermark_and_return_url_keys_per_run(
     assert runs.served["lexical"] == {"lexical": 1}
 
 
+def test_a_degraded_search_stops_the_runs_and_is_never_kept_as_the_runs_list(db: Any, conn: Conn) -> None:
+    """OPEN FINDINGS 2027-01-01T10:03:49Z: a hybrid search answered by the lexical leg alone (no vector) stops the
+    runs, named; nothing is returned for the gates to read."""
+    when = conn.execute("SELECT now() - interval '2 days'").fetchone()
+    assert when is not None
+    source = outlet(conn, "river.example")
+    store(conn, source, [Doc("Bridge repairs", when[0], f"bridge {FILLER}", url_key="river.example/b/0")])
+    services = search_services(db.dsn)
+
+    class NoVector:  # the pipeline, as a search whose embedding failed serves it: lexical only
+        async def search(self, request: Any) -> Any:
+            return await services.pipeline.search(replace(request, mode="lexical"))
+
+    plan = {"hybrid": searchruns.RUN_PLAN["hybrid"]}
+    with pytest.raises(searchruns.DegradedSearchError, match=r"hybrid: query gs-t-1 served lexical"):
+        searchruns.run_queries(as_api(db.dsn), [("gs-t-1", "bridge repairs")], lambda *_: NoVector(), SearchSettings(),
+                               plan)  # fmt: skip
+
+
 # ---- Luna's judgments --------------------------------------------------------------------------------------------
 
 

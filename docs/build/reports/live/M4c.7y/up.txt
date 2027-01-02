@@ -1,0 +1,29 @@
+2027-01-01T04:58:21Z to 04:58:34Z, `pulumi up` with --target on the five alert policies
+Updating (prod):
+
+@ updating....
+ ~  gcp:monitoring:AlertPolicy es-alert-a2 updating (0s) [diff: ~conditions]
+ +  gcp:monitoring:AlertPolicy es-alert-a7 creating (0s) 
+ +  gcp:monitoring:AlertPolicy es-alert-a8 creating (0s) 
+ +  gcp:monitoring:AlertPolicy es-alert-a10 creating (0s) 
+ +  gcp:monitoring:AlertPolicy es-alert-a9 creating (0s) 
+@ updating.....
+ ~  gcp:monitoring:AlertPolicy es-alert-a2 updated (1s) [diff: ~conditions]
+@ updating....
+ +  gcp:monitoring:AlertPolicy es-alert-a7 created (2s) 
+@ updating.....
+ +  gcp:monitoring:AlertPolicy es-alert-a8 created (4s) 
+@ updating....
+ +  gcp:monitoring:AlertPolicy es-alert-a10 created (5s) 
+@ updating....
+ +  gcp:monitoring:AlertPolicy es-alert-a9 created (6s) 
+@ updating....
+    pulumi:pulumi:Stack es-infra-prod  
+Outputs: (left out)
+
+Resources:
+    + 4 created
+    ~ 1 updated
+    5 changes. 100 unchanged
+
+Duration: 10s

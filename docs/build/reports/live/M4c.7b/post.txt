@@ -1,0 +1,40 @@
+2027-01-01T16:40:05Z
+ES_GIT_SHA=ca86d5ce44da9f1594e271a9b2a4c656e9d36cf4
+api Up 2 minutes
+db Up 2 minutes (healthy)
+extract Up About a minute
+proxy Up 37 hours
+worker Up About a minute
+worker restarts=0 status=running started=2027-01-01T16:38:09.570584137Z
+{"status":"ok","release":"sha256:b60fbbb890474aa3aea965d7d50dc0f8a1ed82bbef909dfb135b3dcca1052682","worker_heartbeat_age_s":52,"ingest_lag_s":2808,"client_ip":null}
+SET
+SET
+setconfig
+{work_mem=64MB,max_parallel_workers_per_gather=0,jit=off,statement_timeout=5s}
+(1 row)
+applied_at | version | checksum
+2026-12-25 23:21:47.261999+00 | 1 | \xdbb717a55244a7f22b3ff5aadc90e224986e5a8353ae52f424b91ed7745bf609
+2026-12-25 23:21:47.464284+00 | 2 | \x8d9d4b43d3f302cc5c4f6117f9b7946469f71c175d2263ddde52886afcc081b5
+2026-12-25 23:21:47.473374+00 | 3 | \xd8b3a27197f25fb0c7719a074a6ab0d6dd66dfbbce7e54a932e42ad40faa1bfe
+2027-01-01 16:37:40.132736+00 | 4 | \x6ac7f5ede2a1d7b43211d9d0faae0f1a4ebd1b9178de08744a83e3dd61b3df09
+(4 rows)
+state | count
+skipped | 1
+done | 1057
+(2 rows)
+docs
+792353
+(1 row)
+--- es_api session
+(imports exit 0)
+--- backfill_state, no PGOPTIONS
+backfill: done (seeded 2026-12-29T10:31:15Z)
+files: 1027 of 1027 finished (100%): 1026 done, 1 skipped
+bytes: 1,097,760,652,072 read of 1,097,760,652,072 known
+documents: 775,545 admitted, 763,071 embedded, 0 await a first vector, 0 excepted (embed_failed_at)
+exit 0
+--- worker alert state
+
+--- host alert state
+{"alerted": {"cert-days-left": {"last": "2026-12-26T16:33:36.432013+00:00", "seen": "2026-12-26T16:33:36.432013+00:00", "since": "2026-12-26T16:33:36.432013+00:00"}, "control-file": {"last": "2026-12-24T05:03:25.866869+00:00", "seen": "2026-12-24T05:03:25.866869+00:00", "since": "2026-12-24T05:03:25.866869+00:00"}, "gate-closed": {"last": "2026-12-26T18:40:00.493762+00:00", "seen": "2026-12-26T18:40:00.493762+00:00", "since": "2026-12-26T18:40:00.493762+00:00"}, "snapshot-age": {"last": "2026-12-24T08:05:02.441823+00:00", "seen": "2026-12-24T08:05:02.441823+00:00", "since": "2026-12-24T08:05:02.441823+00:00"}, "userstate-age": {"last": "2026-12-25T23:25:36.396192+00:00", "seen": "2026-12-25T23:25:36.396192+00:00", "since": "2026-12-25T23:25:36.396192+00:00"}, "worker-heartbeat": {"last": "2026-12-29T09:31:34.772440+00:00", "seen": "2026-12-29T09:31:34.772440+00:00", "since": "2026-12-29T09:31:34.772440+00:00"}}, "control_tried": "2027-01-01T16:37:14.390966+00:00", "drops": [["2027-01-01T16:36:13.860421+00:00", 0], ["2027-01-01T16:37:14.390966+00:00", 0], ["2027-01-01T16:38:18.872172+00:00", 0], ["2027-01-01T16:39:19.784113+00:00", 0], ["2027-01-01T16:40:22.165851+00:00", 0]], "floods": []}
+--- snapshot-related units

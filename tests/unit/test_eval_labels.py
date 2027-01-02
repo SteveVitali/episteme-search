@@ -322,3 +322,42 @@ def test_the_settle_command_reads_the_packets_and_writes_beside_them(
     assert cli.main(["settle", "--dir", str(tmp_path)], CLOCK) == 0
     assert "1 of 2 settled" in capsys.readouterr().out
     assert read_settlements(tmp_path / "settlements.jsonl")[0].settled == label("partial", True, True)
+
+
+# ---- a lost session's Batch (M4c.7c, ADR-094 amendment) -------------------------------------------------------------
+
+
+class Killed(BaseException):
+    """The session's process ends while its Batch waits (no handler runs but ``finally``)."""
+
+
+def test_a_lost_sessions_batch_is_labelled_by_the_next_session_without_sending_it_again(tmp_path: Path) -> None:
+    verdict = labeled(lambda *_: ("partial", True))
+    _, _, control, whole = run_labels(tmp_path / "control", SOL, lambda *_: ("partial", True))
+    fake = FakeOpenAI(returned="gpt-6.2-sol-dated", answer=verdict)
+    status = fake.batch_status
+
+    def killed(_batch_id: str) -> Any:
+        raise Killed
+
+    (tmp_path / "run").mkdir()
+    lost = session(tmp_path / "run", SOL, fake)
+    lost.journal = tmp_path / "run" / "journal.json"
+    fake.batch_status = killed  # type: ignore[method-assign,assignment]
+    with pytest.raises(Killed):
+        label_all(lost, ANSWERS, VIEWS, seed=11, hidden=HIDDEN)
+    record = json.loads(lost.journal.read_text(encoding="utf-8"))
+    assert sorted(record["tags"]) == sorted(a.item_id for a in ANSWERS) and lost.ledger.rows() == []
+    assert not any(a.sentences[0].text in json.dumps(record) for a in ANSWERS)  # ids only, no text
+
+    fake.batch_status = status  # type: ignore[method-assign]
+    sent = len(fake.requests)
+    again = session(tmp_path / "run", SOL, fake, run_id="run-2")
+    again.journal = lost.journal
+    with pytest.raises(judges.BatchFailedError, match="collect it first"):
+        label_all(again, ANSWERS, VIEWS, seed=11, hidden=HIDDEN)
+    found, complete = labels.resume_all(again, record, {a.item_id: a for a in ANSWERS})
+    assert (found, complete) == (control, whole)
+    assert len(fake.requests) == sent  # nothing sent again
+    assert len(again.ledger.rows()) == len(ANSWERS) and not lost.journal.exists()
+    assert fake.files == {}  # the input file and the output file are deleted at the vendor

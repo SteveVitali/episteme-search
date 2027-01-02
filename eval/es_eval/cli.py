@@ -10,7 +10,8 @@ operator's screen for answer labels that disagree (``es_eval.labels``, M3.8), an
 model's three blind reads that settle them until the operator does (``es_eval.settlemodel``, M4c.10d; Claude Code
 sessions under the operator's login, no API spend); ``answers estimate`` prints what M3.9's
 pass 1 or 2 may cost (``es_eval.answerpass``), and its other steps run the passes (``es_eval.passone``,
-``es_eval.passtwo``). ``theta`` is §7.1's monitor θ procedure (``es_eval.theta``, M4a.2; Voyage and Luna, run at
+``es_eval.passtwo``); its ``r6-*`` steps run R6 and write the launch gate report (``es_eval.rsix``, M4c.7c).
+``theta`` is §7.1's monitor θ procedure (``es_eval.theta``, M4a.2; Voyage and Luna, run at
 M4c.7). Only those steps, ``theta``,
 ``draft`` (Luna), ``determinism`` and ``s1 build`` (Voyage) call a vendor, through the gates of ``es_eval.judges``,
 ``es_eval.answerrun`` and ``es_eval.s1``, with the key from the operator's environment file.
@@ -45,6 +46,7 @@ from es_eval import (
     replay,
     rerankgate,
     rhoprod,
+    rsix,
     runmeasures,
     runreport,
     settlemodel,
@@ -62,7 +64,7 @@ GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden"
 STEPPED: Mapping[str, Mapping[str, Callable[[argparse.Namespace, Clock], int]]] = {
     "answers": {**answerpass.RUN_STEPS, **passone.RUN_STEPS, **passtwo.RUN_STEPS, **rerankgate.RUN_STEPS,
                 **floors.RUN_STEPS, **runmeasures.RUN_STEPS,
-                **gsmlabel.RUN_STEPS, **runreport.RUN_STEPS},
+                **gsmlabel.RUN_STEPS, **runreport.RUN_STEPS, **rsix.RUN_STEPS},
     "ci-slice": recordings.RUN_STEPS,
     "grow": growth.RUN_STEPS, "gs-u": postsnapshot.RUN_STEPS, "replay": replay.RUN_STEPS,
 }  # fmt: skip
@@ -99,6 +101,7 @@ def _parser() -> argparse.ArgumentParser:
     runmeasures.add_commands(steps)
     gsmlabel.add_commands(steps)
     runreport.add_commands(steps)
+    rsix.add_commands(steps)
     return parser
 
 

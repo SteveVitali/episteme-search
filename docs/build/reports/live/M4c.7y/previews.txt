@@ -1,0 +1,30 @@
+What each `pulumi preview` of the prod stack showed (operations other than `same`; counts from its changeSummary).
+
+preview-before.json — 1272525, before the merge
+  counts: {"same": 101}
+
+preview-merge.json — 67c785c, the full program: stopped here and asked
+  counts: {"create": 4, "replace": 1, "same": 98, "update": 2}
+  replace  es-capper-source
+  update   es-alert-a2
+  create   es-alert-a7
+  create   es-alert-a8
+  create   es-alert-a9
+  create   es-alert-a10
+  update   es-capper
+
+preview-target.json — 67c785c, --target on the five alert policies
+  counts: {"create": 4, "same": 100, "update": 1}
+  create   es-alert-a9
+  create   es-alert-a7
+  create   es-alert-a8
+  update   es-alert-a2
+  create   es-alert-a10
+
+preview-apply.json — 67c785c, the same targets, just before the apply
+  counts: {"create": 4, "same": 100, "update": 1}
+  create   es-alert-a7
+  create   es-alert-a9
+  create   es-alert-a8
+  update   es-alert-a2
+  create   es-alert-a10
