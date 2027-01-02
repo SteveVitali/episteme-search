@@ -887,6 +887,18 @@ def start_inputs(settings: Settings | None = None, files: SecretFiles | None = N
     return settings, files
 
 
+def _key_check(settings: Settings, pool: AsyncConnectionPool[Any], claude: Any) -> Any:
+    """The api's Anthropic key check (``es.llm.key_check``; Q-120, ADR-098), or None where the real-client rule
+    refuses the Claude client (``test``, ``drill``, no ``es-anthropic`` file) or the application has none."""
+    from es.config.llm import load_llm  # noqa: PLC0415
+    from es.llm.builder import key_check_request  # noqa: PLC0415
+    from es.llm.key_check import KeyCheck, may_check  # noqa: PLC0415
+
+    if claude is None or not may_check(settings):
+        return None
+    return KeyCheck(pool.connection, claude, key_check_request(load_llm()))
+
+
 def production_app(settings: Settings | None = None, files: SecretFiles | None = None) -> FastAPI:
     """The ``api`` service's application: settings from the environment, ``ip_key`` through the secret-file reader
     (refused at start-up when absent outside ``ES_MODE=test``), and the key store, the leak revoker and step 9's
@@ -910,6 +922,7 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
     ping = SignedPing(master, cursor_key, guarded)
     services = production_services(pool, settings, MonitorPorts(master, guarded, ping, cursor_key))
     health = HealthCheck(pool.connection, settings.release)
+    key_check = _key_check(settings, pool, services.claude)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -917,13 +930,15 @@ def production_app(settings: Settings | None = None, files: SecretFiles | None =
         try:
             await check_window_at_open(pool)  # REQ-F2-17: no start while window_days is missing
             health.ready = True
-            metrics = asyncio.create_task(
-                log_metrics_every("api"), name="metrics-line"
-            )  # §9.11: counters as a log line
+            tasks = [asyncio.create_task(log_metrics_every("api"), name="metrics-line")]  # §9.11: counters as a line
+            if key_check is not None:  # §9.11's anthropic-key-refused, one process an hour (ADR-098)
+                tasks.append(asyncio.create_task(key_check.run(), name="anthropic-key-check"))
             try:
                 yield
             finally:
-                metrics.cancel()
+                for task in tasks:
+                    task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
         finally:
             await services.aclose()
             await console.aclose()

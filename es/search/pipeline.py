@@ -15,7 +15,10 @@ One search, in process, from an admitted request to its ranked, scored members:
    moves (O2). The second transaction ends the moment its leg does, and a first connection whose leg ended first
    waits inside a statement, so neither is ever idle in its transaction while the other leg runs
    (``parallel_legs``; the server ends such a session after ``idle_in_transaction_session_timeout``, Part 03 §3.1.1).
-   ``lexical`` and ``semantic`` use one connection.
+   ``lexical`` and ``semantic`` use one connection. In ``hybrid``, the lexical leg runs inside a savepoint: when the
+   role's ``statement_timeout`` cancels it (``QueryCanceled`` alone), the savepoint is rolled back and the request is
+   served ``semantic`` from the dense leg of the same snapshot, with ``retrieval-degraded`` (``served: "semantic"``)
+   and ``search_lexical_timeout`` counted (§5.11.3, Q-119, ADR-098).
 6. **Combine**, still in the snapshot: collapse each list, the canonicals, fusion, the window and the members, and
    ``copy_count`` (``es.search.collapse``, ``es.search.fuse``).
 7. **Read rerank text** when the rerank checks pass, then **commit**.
@@ -23,7 +26,8 @@ One search, in process, from an admitted request to its ranked, scored members:
 9. **Order**: recency, at most 100 items, scores (``order``; §5.6.5, §5.7.3).
 
 Every value is read from the request's one snapshot, so the same request at the same watermark gives the same ids
-(§5.7.2). A database error in step 2, 4, 5, 6 or 7 leaves no mode to serve: ``RetrievalUnavailableError`` (503). The
+(§5.7.2). Any other database error in step 2, 4, 5, 6 or 7 (a dense-leg timeout, any error of a ``lexical`` request)
+leaves no mode to serve: ``RetrievalUnavailableError`` (503). The
 result (``SearchResult``) is in memory: M1.6b freezes it (step 10), hydrates and meters its calls (step 11); M2.1,
 M3.5 and M4a.2 reuse it. No projection and no paging here.
 """
@@ -54,6 +58,7 @@ from es.search.fuse import Fused, Selection, fuse, select
 from es.search.lexical import LexicalFilters, LexicalResult, LexicalRetriever, SqlLexicalRetriever
 from es.search.query_embedding import (
     Caller,
+    Degraded,
     Mode,
     Preparation,
     QueryEmbedder,
@@ -67,6 +72,7 @@ from es.search.recency import Recency
 from es.search.rerank import NOT_RUN, RerankAllowance, Reranker, RerankOutcome, RerankSkipped, read_inputs
 
 __all__ = [
+    "LEXICAL_TIMEOUT_METRIC",
     "SCORE_FLOOR",
     "SERIAL_METRIC",
     "Connections",
@@ -90,6 +96,11 @@ type Sort = Literal["relevance", "newest"]
 SCORE_FLOOR = 0.0001  # §5.7.3: search scores are rounded to 4 places, never below this
 TAIL_FACTOR = 0.99  # §5.7.3: the tail after the reranked window (O1)
 SERIAL_METRIC = "search_dense_serial"
+LEXICAL_TIMEOUT_METRIC = "search_lexical_timeout"
+METRICS.declare(
+    LEXICAL_TIMEOUT_METRIC,
+    "hybrid searches served semantic because the lexical leg hit the statement timeout (Part 05 §5.11.3; Q-119)",
+)
 METRICS.declare(
     SERIAL_METRIC,
     "hybrid searches whose dense leg ran on the first connection after the lexical one (no second connection free at "
@@ -415,6 +426,7 @@ class _Retrieved:
     copy_count: Mapping[UUID, int] = field(default_factory=dict)
     planned: RerankOutcome | None = NOT_RUN  # None only once step 6's checks pass: step 8 then calls
     texts: Mapping[UUID, DocumentText] = field(default_factory=dict)
+    degraded: Degraded | None = None  # the lexical leg's statement timeout in hybrid: served semantic (Q-119)
 
 
 class SearchPipeline:
@@ -473,6 +485,8 @@ class SearchPipeline:
         notices: list[SearchNotice] = []
         if got.embedding is not None and got.embedding.degraded is not None:
             notices.append(got.embedding.degraded)
+        if got.degraded is not None:
+            notices.append(got.degraded)
         if outcome.skipped is not None:
             notices.append(outcome.skipped)
         return SearchResult(
@@ -545,17 +559,34 @@ class SearchPipeline:
             return await self.lexical.retrieve(first, q, filters), None
         if got.served == "semantic":
             return None, await self.dense.retrieve(first, vector, filters, active_space_id=view.space_id)
+        legs: tuple[LexicalResult | None, DenseResult] | None = None
         async with self.connections.spare() as second:
             if second is not None and view.snapshot_id is not None:
                 legs = await parallel_legs(
                     first,
                     second,
                     view.snapshot_id,
-                    lambda conn: self.lexical.retrieve(conn, q, filters),
+                    lambda conn: self._lexical_leg(conn, q, filters),
                     lambda conn: self.dense.retrieve(conn, vector, filters, active_space_id=view.space_id),
                 )
-                if legs is not None:
-                    return legs
-        METRICS.add(SERIAL_METRIC)  # no second connection free at once, or the import failed (O2)
-        lexical = await self.lexical.retrieve(first, q, filters)
-        return lexical, await self.dense.retrieve(first, vector, filters, active_space_id=view.space_id)
+        if legs is None:
+            METRICS.add(SERIAL_METRIC)  # no second connection free at once, or the import failed (O2)
+            lexical = await self._lexical_leg(first, q, filters)
+            legs = lexical, await self.dense.retrieve(first, vector, filters, active_space_id=view.space_id)
+        if legs[0] is None:  # the lexical leg's statement timeout: served semantic, as a semantic search is (Q-119)
+            got.served, got.degraded = "semantic", Degraded("lexical_timeout", served="semantic")
+        return legs
+
+    async def _lexical_leg(self, conn: AsyncConn, q: str, filters: LexicalFilters) -> LexicalResult | None:
+        """A ``hybrid`` request's lexical leg inside a savepoint of the snapshot's transaction. None when the role's
+        ``statement_timeout`` cancelled it (SQLSTATE 57014): the savepoint is rolled back, so the transaction and the
+        snapshot go on for the dense leg. Every other error propagates (503). A leg that ends changes nothing."""
+        await conn.execute("SAVEPOINT lexical_leg")
+        try:
+            lexical = await self.lexical.retrieve(conn, q, filters)
+        except psycopg.errors.QueryCanceled:
+            await conn.execute("ROLLBACK TO SAVEPOINT lexical_leg")
+            METRICS.add(LEXICAL_TIMEOUT_METRIC)
+            return None
+        await conn.execute("RELEASE SAVEPOINT lexical_leg")
+        return lexical

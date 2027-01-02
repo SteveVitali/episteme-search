@@ -14,7 +14,11 @@ call's deadline and the one retry, is ``es.llm.calls``', over this stream; nothi
 - **Errors.** A ``ClaudeCallError`` carries a code, a status and the provider's ``retry-after``, never provider text.
   The vendor's two spend refusals become ``llm-budget-exhausted`` and set ``llm_vendor_block``, after one call.
 - **No call while suspended.** The reservation refuses a Messages call; ``count_tokens`` reserves nothing, so it asks
-  the feature state (``es.llm.suspension``) first. Nothing reaches the vendor while the budget is spent or blocked."""
+  the feature state (``es.llm.suspension``) first. Nothing reaches the vendor while the budget is spent or blocked.
+- **The key check** (``check_key``; Part 09 §9.11 ``anthropic-key-refused``, Q-120, ADR-098): the builder's fixed
+  ``count_tokens`` request, which the vendor documents as free, through the same call site as §6.2's count, with a
+  10 s deadline. 401 and 403 are ``refused``; every other outcome is ``unknown``; only the status code is read. The
+  api's ``es.llm.key_check`` runs it once an hour in one process."""
 
 from __future__ import annotations
 
@@ -25,7 +29,7 @@ import time
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
-from typing import Any, Final, Protocol, Self, overload
+from typing import Any, Final, Literal, Protocol, Self, overload
 from uuid import UUID
 
 import httpx2
@@ -38,7 +42,7 @@ from es.config.prices import ClaudePrice, Prices, load_prices
 from es.config.settings import Settings
 from es.llm import spend
 from es.llm.builder import ClaudeRequest, CountRequest, FittedRequest, TokenCounter, input_cap
-from es.llm.rights import DocumentRight, PromptRights, attributed
+from es.llm.rights import NO_DOCUMENT_CONTENT, DocumentRight, PromptRights, attributed
 from es.llm.suspension import BudgetSuspension, LlmSuspension, refuse_if_suspended
 from es.search.budget import BudgetConfig, new_call_id
 from es.shell.closing import Closing, result_of
@@ -49,11 +53,13 @@ __all__ = [
     "CLAUDE",
     "COUNT_TIMEOUT_S",
     "HOST",
+    "KEY_CHECK_TIMEOUT_S",
     "AccountUnit",
     "BudgetContext",
     "Claude",
     "ClaudeCallError",
     "ClaudeStream",
+    "KeyCheckResult",
     "claude_sdk",
     "sdk_over",
 ]
@@ -65,6 +71,8 @@ type Connect = Callable[[], AbstractAsyncContextManager[spend.AsyncConn]]
 HOST: Final = "api.anthropic.com"
 CLAUDE: Final = VendorSpec("claude", HostPin.https("claude", [HOST]), "es-anthropic")
 COUNT_TIMEOUT_S = 2.0  # §6.2 step 4
+KEY_CHECK_TIMEOUT_S = 10.0  # the key check's deadline (ADR-098)
+KEY_REFUSED = frozenset({401, 403})  # authentication_error, permission_error: the key is refused
 _CONNECT_TIMEOUT_S = 10.0
 _SDK_LOGGERS = ("anthropic", "httpx2", "httpcore2")
 _USAGE_LIMIT = re.compile(r"\busage limits?\b", re.I)  # §9.2: the 400 has no error code, only its message names it
@@ -107,6 +115,25 @@ class BudgetContext:
     turn_id: UUID | None = None
     unit: AccountUnit | None = None
     start_s: float = 10.0
+
+
+@dataclass(frozen=True, slots=True)
+class KeyCheckResult:
+    """``check_key``'s answer: ``refused`` (401 or 403, ``status`` the code), ``ok``, ``unknown`` (a timeout, a
+    transport failure or any other status, quiet) or ``suspended`` (no call was made)."""
+
+    state: Literal["ok", "refused", "unknown", "suspended"]
+    status: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class _Counted:
+    """What the one ``count_tokens`` call site saw: the count, the status the vendor answered, or the failure's
+    class name. Never provider text."""
+
+    tokens: int | None = None
+    status: int | None = None
+    failure: str | None = None
 
 
 class ClaudeCallError(Exception):
@@ -219,23 +246,53 @@ class Claude:
 
         return count
 
-    async def _count(self, sdk: AsyncAnthropic, request: ClaudeRequest) -> int | None:
+    async def check_key(self, request: CountRequest) -> KeyCheckResult:
+        """The key check (ADR-098): ``request`` is ``es.llm.builder.key_check_request``'s. No call while the Ask feature
+        is suspended or the vendor block holds. A spend refusal keeps §6.10's path (the block is set) and reads
+        ``unknown``, as every status but 401 and 403 does."""
+        inner = request.request
+        attributed(NO_DOCUMENT_CONTENT, [d.document_id for d in inner.documents])  # no document, no article text
         try:
-            async with asyncio.timeout(COUNT_TIMEOUT_S):
-                counted = await sdk.messages.count_tokens(**request.count_params())
-            tokens = int(counted.input_tokens)
-            if tokens >= request.prompt.tokens:
-                return tokens
+            await refuse_if_suspended(self.suspension, inner.route, self._clock)
+        except ProblemError:
+            return KeyCheckResult("suspended")
+        if self._sdk is None:
+            self._sdk = self._build_sdk()
+        try:
+            counted = await self._count_call(self._sdk, inner, KEY_CHECK_TIMEOUT_S)
+        except ProblemError:  # llm-budget-exhausted: the vendor's spend refusal, its block now set
+            return KeyCheckResult("unknown")
+        if counted.status in KEY_REFUSED:
+            return KeyCheckResult("refused", counted.status)
+        return KeyCheckResult("ok" if counted.tokens is not None else "unknown", counted.status)
+
+    async def _count(self, sdk: AsyncAnthropic, request: ClaudeRequest) -> int | None:
+        counted = await self._count_call(sdk, request, COUNT_TIMEOUT_S)
+        if counted.tokens is not None:
+            if counted.tokens >= request.prompt.tokens:
+                return counted.tokens
             log.warning("count_tokens answered less than the system prompt; the byte bound stands in")
+        elif counted.status is not None:
+            log.warning("count_tokens answered %d; the byte bound stands in", counted.status)
+        else:
+            log.warning("count_tokens failed (%s); the byte bound stands in", counted.failure)
+        return None
+
+    async def _count_call(self, sdk: AsyncAnthropic, request: ClaudeRequest, timeout_s: float) -> _Counted:
+        """The product's one ``count_tokens`` call site (§6.2 step 4 and the key check). The vendor's spend refusals
+        raise here, after the block is set (§6.10)."""
+        try:
+            async with asyncio.timeout(timeout_s):
+                counted = await sdk.messages.count_tokens(**request.count_params())
+            return _Counted(tokens=int(counted.input_tokens), status=200)
         except APIStatusError as exc:
             code = _spend_refusal(exc)
             if code is not None:  # no Messages call follows, so the vendor is asked once (§9.2)
                 raise await self._closing.run(self._vendor_refused(code)) from None
-            log.warning("count_tokens answered %d; the byte bound stands in", exc.status_code)
+            return _Counted(status=exc.status_code)
         except Exception as exc:  # a timeout, a transport failure, or an answer that is not a count
             _raise_if_unpinned(exc)
-            log.warning("count_tokens failed (%s); the byte bound stands in", type(exc).__name__)
-        return None
+            return _Counted(failure=type(exc).__name__)
 
     def _worst_case(
         self, fitted: FittedRequest, rights: tuple[DocumentRight, ...], ctx: BudgetContext

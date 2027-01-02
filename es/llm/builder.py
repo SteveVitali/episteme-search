@@ -44,6 +44,7 @@ __all__ = [
     "escaped_size",
     "fit",
     "input_cap",
+    "key_check_request",
     "read_documents",
     "route_input_cap",
 ]
@@ -179,6 +180,19 @@ def build(
         route, settings.model, chosen.effort, chosen.max_tokens, system_prompt(prompt_version),
         "\n".join([TASK_LINES[route], *body]), rights,
     )  # fmt: skip
+
+
+KEY_CHECK_WORD = "ping"  # the key check's one fixed user word: no document, no question (Q-120; ADR-098)
+
+
+def key_check_request(settings: LlmSettings) -> CountRequest:
+    """The smallest fixed ``count_tokens`` request of the key check (Part 09 §9.11 ``anthropic-key-refused``): the Ask
+    route and model as configured, the system prompt, one user message of one fixed word, and no document."""
+    chosen = settings.routes["ask"]
+    request = ClaudeRequest(
+        "ask", settings.model, chosen.effort, chosen.max_tokens, system_prompt(), KEY_CHECK_WORD, ()
+    )
+    return CountRequest(request)
 
 
 def route_input_cap(route: Route, prompt: SystemPrompt) -> int:

@@ -11,7 +11,8 @@ REQ-A3-24, REQ-B1-22, REQ-C2-19, REQ-C2-24; I-4, I-9, I-13).
   calls Voyage with no transaction open, under a 0.8 s deadline and no retry.
 - **Degradation** (§5.11.3): a deadline, an error, a 429, a budget refusal, an unrecorded opt-out or a space change
   serves ``lexical`` (``hybrid`` and ``semantic`` alike, with no rerank call) and adds ``retrieval-degraded``
-  (``served: "lexical"``). No filter, removal or window rule is relaxed: degradation only drops the dense leg.
+  (``served: "lexical"``). No filter, removal or window rule is relaxed: degradation only drops the dense leg. (The
+  lexical leg's statement timeout in a ``hybrid`` request is the pipeline's, with ``served: "semantic"``; Q-119.)
 - **Space identity** (§5.3.1, REQ-A3-07): the encoder embeds only in its own space and refuses a request whose active
   space is another; the space read again in the snapshot must equal the one embedded (``check_space``).
 
@@ -188,20 +189,28 @@ class QueryVector:
         return "[" + ",".join(repr(float(x)) for x in self.vector) + "]"
 
 
-Reason = Literal["deadline", "error", "rate_limited", "budget", "opt_out", "space_changed"]
+Reason = Literal["deadline", "error", "rate_limited", "budget", "opt_out", "space_changed", "lexical_timeout"]
 
 
 @dataclass(frozen=True, slots=True)
 class Degraded:
-    """Why the dense leg is not served (§5.11.3's first row)."""
+    """Why a leg is not served (§5.11.3): the dense leg, so ``lexical`` is served (the first row); or, for a
+    ``hybrid`` request whose lexical leg hit the statement timeout, the lexical leg, so ``semantic`` is served from the
+    dense leg of the same snapshot (``es.search.pipeline``; Q-119, ADR-098)."""
 
     reason: Reason
+    served: Literal["lexical", "semantic"] = "lexical"
     code: str = "retrieval-degraded"
-    message: str = "The semantic leg was unavailable, so lexical results were served."  # §1.6.3's template
+
+    @property
+    def message(self) -> str:
+        """§1.6.3's template: the leg that was unavailable and the mode served."""
+        leg = "semantic" if self.served == "lexical" else "lexical"
+        return f"The {leg} leg was unavailable, so {self.served} results were served."
 
     @property
     def details(self) -> dict[str, str]:
-        return {"served": "lexical"}
+        return {"served": self.served}
 
 
 @dataclass(frozen=True, slots=True)

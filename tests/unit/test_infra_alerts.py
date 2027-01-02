@@ -144,6 +144,7 @@ def test_every_check_the_code_can_write_is_matched_by_exactly_one_log_match_poli
     assert matching_policies(alert_line("a-check-added-later", "api"), filters) == ["A2"]  # nothing goes unmatched
     assert routed["A8"] == [STALL_EVENT]
     assert "cert-days-left" in routed["A10"] and "snapshot-age" in routed["A9"] and "jobs-failed" in routed["A2"]
+    assert inventory["anthropic-key-refused"] == "key_check.py" and "anthropic-key-refused" in routed["A2"]  # Q-120
     # Every id A8 to A10 name is one the code writes, so a typo cannot route nothing.
     for key in ("A8", "A9", "A10"):
         named = re.findall(r'"([^"]+)"', filters[key].split(" AND ", 1)[1])

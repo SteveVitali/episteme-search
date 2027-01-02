@@ -124,3 +124,5 @@ test.
 - `ingest_file` job retention or audit retention changes, or the seed stops inserting its rows in one transaction.
 - The API gains per-leg server timing.
 - §10.13's plan or §10.14's Postgres-major thresholds change.
+
+Superseded by ADR-098 (2027-01-02) in part, M4c.7d: item 4's "not run" stands for the full §10.13 plan, which still refuses `--rerank on`; against the reranking deployment (ADR-097) the reranked rows are the `rerank-rows` plan, with its empty-window warm-ups, its Voyage cap and the mismatch check.

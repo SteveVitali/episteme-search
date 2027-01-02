@@ -164,7 +164,7 @@ def test_the_parallel_row_runs_the_products_leg_runner(db: Database, loaded: Any
 
 class Faults:
     """Chosen requests fail as a real run's could (M1.11a AC-1): a statement timeout raised by the server in the lexical
-    leg (a ``QueryCanceled`` directly in the leg rows, wrapped in ``RetrievalUnavailableError`` by the pipeline rows),
+    leg (a ``QueryCanceled`` directly in the leg rows; the pipeline rows serve it ``semantic`` since Q-119, ADR-098),
     a connection the server ends (``pg_terminate_backend`` of the leg's own session), and, in the pipeline rows, a
     query the recorded fake cannot embed, which the pipeline serves ``lexical`` instead of ``hybrid``."""
 
@@ -216,8 +216,13 @@ def test_measure_records_every_failure_as_an_outcome_and_replaces_an_ended_conne
         assert parallel["outcomes"] == {"ok": 10, "timeout": 1, "unavailable": 1, "refused": 0}
         for spare in ("second connection free", "no free connection"):
             hybrid = rows[(f"hybrid steps 2-9, {spare}", pass_no)]
-            assert hybrid["outcomes"] == {"ok": 9, "timeout": 1, "unavailable": 1, "refused": 1}
-            assert hybrid["causes"] == {"AdminShutdown": 1, "NotServed": 1, "QueryCanceled": 1}
+            assert hybrid["outcomes"] == {
+                "ok": 9,
+                "timeout": 0,
+                "unavailable": 1,
+                "refused": 2,
+            }  # Q-119: served semantic
+            assert hybrid["causes"] == {"AdminShutdown": 1, "NotServed": 2}
     assert measured["replaced_connections"] >= 2  # the leg rows' first connection, at least once a pass
     assert {k: len(v) for k, v in measured["matched"].items()} == {"1": 2, "2": 4, "3": 4}
     assert len(measured["plans"]) >= 2 and all(p["outcome"] in bench.OUTCOMES for p in measured["plans"])
