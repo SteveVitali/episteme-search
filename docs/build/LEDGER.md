@@ -35,7 +35,7 @@ autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2027-01-02T08:13:47Z
+updatedAt:       2027-01-02T08:21:11Z
 ```
 
 ## OPEN FINDINGS
@@ -144,6 +144,11 @@ updatedAt:       2027-01-02T08:13:47Z
 - 2027-01-02T08:13:47Z — how invocation A was run, where it differs from the row: (1) the deploy recreated `db` minutes earlier, so its memory was empty; the same 520 searches ran once in process with rerank off first (p50 548, p95 788 ms; 1 over 1.5 s), to match the baseline's warm pass. (2) A first start of A missed that warming (a file permission) and was stopped after 75 reranked pages (about $0.016 of Voyage; its key revoked, the plan restored); its pages are not in the report. (3) Each invocation has its own temporary key and its own return to plan `free`, instead of one key kept across two dates. `client-ip-lost` paged during the loopback leg, as accepted on 2026-12-31.
 - 2027-01-02T08:13:47Z — D-M4c.10d-1: the operator entered three-key `es-legal` versions at 06:03:11Z and 06:38:15Z (provided: yes); with each, `launch-check` named no `es-legal` problem and the pages showed no stand-in. The operator then chose to take the address down and give another later (chat, AskUserQuestion, about 06:57Z: "Hide it now, I'll pick another later (Recommended)"): a version with the stand-in values is live since 06:58Z and the earlier ones are disabled. The row stays OPEN for a separate contact address. The api restarted three times for it, healthy each time.
 - 2027-01-02T08:13:47Z — GitHub sign-in works in production: the operator's account signed in at 2027-01-02T07:15:53Z, the first console session there. A new sign-up is untested live while `signup_open` is false.
+- 2027-01-02T08:21:11Z — a read of every open row against GATE-G3 (a fresh read-only context, then each record checked here): 8 rows close on evidence that already existed (D-M4c.9b-1, 9c-1, 9d-1, 10-9, 3b-2, 3a-2, D-M1.10b-1, D-M1.4-1) and D-M4c.10-2 (a) is done. What is left for GATE-G3 is the operator's rulings and acts, the four-user benchmark, and D-M4c.10-4 from 2027-01-08.
+- 2027-01-02T08:21:11Z — `eval/reports/bench-2027-01-02.json` was committed in 1f00425 with a `.config.stands` of 25 words or more, which `make lint` refuses (eval-text). 304b44b shortens the sentence in `vmbench.py` and in the report; no figure changed; a unit test now holds every string of the report to the rule.
+- 2027-01-02T08:21:11Z — security recheck, 2027-01-02T08:21Z: Pillow 13.0.0 and orjson 3.13.0 are still the newest releases, so the 5 Dependabot alerts (1 critical, 2 high, 2 medium) have no patched version; neither is imported by product code. The operator's "Wait for upstream fixes" (2026-12-23T03:36:14Z) stands; GATE-G3's readout lists it for the launch decision.
+- 2027-01-02T08:21:11Z — fresh reads for rows 13 and 14, 2027-01-02T08:19Z (`reports/live/M4c.7d/triggers-and-journal.txt`): `signup_open` false; the graduation triggers have readings and none of the live ones fires; 451,511 journald lines since 2026-12-31T04:30Z hold no key, token or sign-in code.
+- 2027-01-02T08:21:11Z — the sentence R6's checker missed (`ga-be90b84c0d` unit 2) was read against its source: it says a player's role grew "only because of injuries" and then lists two injuries and a trade, all three true. A wording error, not a false statement about the person.
 
 ## GATE DECISIONS
 
