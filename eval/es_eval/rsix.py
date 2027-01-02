@@ -64,9 +64,9 @@ from es_eval.judges import ROLES
 from es_eval.labels import LABELERS, Answer, Reference, Unit
 
 __all__ = [
-    "GO_USD", "RUN_ID", "RUN_STEPS", "Work", "abstention", "add_commands", "adversarial", "collect_left",
-    "deterministic", "items", "plan", "print_estimate", "require_pinned", "stop_on_refused_key", "summary_gates",
-    "uncollected", "verdict", "within",
+    "GO_USD", "RUN_ID", "RUN_STEPS", "VOYAGE_CACHE", "Work", "abstention", "add_commands", "adversarial",
+    "collect_left", "deterministic", "items", "plan", "print_estimate", "require_pinned", "stop_on_refused_key",
+    "summary_gates", "uncollected", "verdict", "within",
 ]  # fmt: skip
 
 RUN_ID: Final = "r6"  # R6's one run id; its sessions' ids start "r6-"
@@ -83,6 +83,7 @@ JUDGE_STEPS: Final = {"ask": "judge R6's answers", "summary": "judge R6's summar
 TOP_UP: Final = "rerank gate: the reserve's pool top-ups"  # row 9's Luna, if the corrected reading needs it
 RESERVE_QUERIES: Final = 53  # GS-T's reserve (ADR-038: 265 = 212 + 53)
 PROXIES: Final = "proxies"  # GS-T's retrieval, as the floors read it, in ``--work``
+VOYAGE_CACHE: Final = "voyage-cache.jsonl"  # Voyage's answers to R6's turns, read again on a replay
 
 
 def items(set_names: Sequence[str] = SETS) -> list[dict[str, Any]]:
@@ -192,6 +193,12 @@ class Work(passtwo.Work):
 
     def within(self, calls: Sequence[spend.PlannedCall]) -> Decimal:
         return within(calls, self.prices, self.ledger)
+
+    def voyage_cache(self) -> Path:
+        """Voyage's answers to R6's searches, in ``--work``. Its rerank scores move by about 0.0005 from one call to
+        the next and reorder near ties, so a turn that ran again to read its Batch reply built another request and
+        paid again (session 4: 4 of 49 Asks; ADR-097). Read back, the turn builds the request it sent."""
+        return self.dir / VOYAGE_CACHE
 
 
 class GaXWork(Work, passtwo.GaXWork):

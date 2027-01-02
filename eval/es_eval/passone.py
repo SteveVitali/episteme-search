@@ -72,7 +72,7 @@ from es_eval.labels import LABELERS, Answer, Label, Sentence, Unit
 
 __all__ = [
     "RUN_STEPS", "Work", "add_commands", "checked_against", "mark_collected", "pin_run", "run_items", "sent_path",
-    "sentences_of", "spread", "supported",
+    "sentences_of", "spread", "supported", "voyage_client",
 ]  # fmt: skip
 
 REPO: Final = Path(__file__).resolve().parents[2]
@@ -123,6 +123,10 @@ class Work:
     def read(self, name: str) -> dict[str, Any]:
         path = self.dir / f"{name}.json"
         return dict(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else {}
+
+    def voyage_cache(self) -> Path | None:
+        """A file of Voyage's answers that this pass's turns read again, or none: every search calls Voyage."""
+        return None
 
     def write(self, name: str, body: Mapping[str, Any]) -> None:
         path = self.dir / f"{name}.json"
@@ -351,6 +355,17 @@ def _confirm(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover
     return 0
 
 
+def voyage_client(work: Work, gate: Any) -> Any:
+    """The evaluation's Voyage client for a pass's searches; with :meth:`Work.voyage_cache` each score and vector is
+    asked once and read back after, so a turn that runs again to read its Batch reply builds the same request."""
+    from es_eval.variants import CachingVoyage  # noqa: PLC0415
+
+    cache = work.voyage_cache()
+    if cache is None:
+        return s1.voyage_eval_client(work.environment, gate)
+    return CachingVoyage(lambda: s1.voyage_eval_client(work.environment, gate), cache)
+
+
 def _pipeline(work: Work, dsn: str) -> Any:  # pragma: no cover -- Voyage: M3.9's run
     from es.search.pipeline import SearchPipeline  # noqa: PLC0415
     from es.search.query_embedding import QueryEmbedder  # noqa: PLC0415
@@ -359,7 +374,7 @@ def _pipeline(work: Work, dsn: str) -> Any:  # pragma: no cover -- Voyage: M3.9'
     from es_eval.gsm import _Connections  # noqa: PLC0415
 
     settings, gate = load_search_settings(), OptOutGate()
-    client = s1.voyage_eval_client(work.environment, gate)
+    client = voyage_client(work, gate)
     return SearchPipeline(
         _Connections(dsn), QueryEmbedder(lambda: client, gate=gate),
         Reranker(lambda: client, gate=gate, settings=settings.rerank), settings=settings,

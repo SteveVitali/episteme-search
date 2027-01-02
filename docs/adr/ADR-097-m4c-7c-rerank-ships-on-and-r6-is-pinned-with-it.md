@@ -63,3 +63,13 @@ ADR-058 is left as written. Its item 1 is superseded by this ADR; its items 2 to
 A rerank failure or deadline rate in production or in R6's turns that leaves searches unreranked; a p95 past the
 1,200 ms rule at one user or a breach under load; a row 9 reading on a new reserve that fails; or a change of the
 rerank model or window.
+
+> Amended 2027-01-02 (session 4, after R6's first chunk): **R6's turns read Voyage back.** With rerank on, Voyage's
+> score for the same pair moves by about 0.0005 from one call to the next (three calls for `ga-cd55d71036`, read
+> live), which reorders near ties. A turn that ran again to read its Batch reply then built another request: 4 of the
+> first 49 Asks paid a second call, and `ga-cd55d71036` a third, after which it was left `held_for_batch`. R6's `Work`
+> now names `voyage-cache.jsonl` in `--work`, and `passone.voyage_client` wraps the evaluation client in
+> `variants.CachingVoyage` (as the floors and the variants already do), so each score is asked once and read back.
+> The first call is the live one, so no turn is served differently. Pass 1's and pass 2's searches are unchanged.
+> `CachingVoyage` calls rerank with no deadline, as the rerank gate's runs did, so an R6 turn is never unreranked by a
+> slow call. The pin (bd4648c) is kept: this changes only how a replay reads Voyage, as 9ec1e25 changed only a stop.

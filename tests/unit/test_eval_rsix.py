@@ -15,7 +15,7 @@ from typing import Any, cast
 from uuid import UUID
 
 import pytest
-from es_eval import answerpass, answerrun, cli, flags, floors, golden, passone, passtwo, rsix, spend
+from es_eval import answerpass, answerrun, cli, flags, floors, golden, passone, passtwo, rsix, s1, spend
 from es_eval.judges import ROLES
 from es_eval.labels import Answer, Label, Reference, prompt_of
 
@@ -26,6 +26,7 @@ from es.llm.builder import build, fit
 from es.llm.evaluation import SentCall, Submitted
 from es.llm.suspension import AlwaysAvailable
 from es.llm.system_prompt import PROMPT_VERSION
+from es.vendors.voyage import RerankResult
 from tests.fakes.claude import COUNT, FakeClaude, failure
 from tests.support.claude import SETTINGS, block, context, open_claude
 from tests.support.eval_record import write_passing_record
@@ -73,6 +74,35 @@ def test_gs_u_is_asked_and_ga_x_runs_in_its_own_database() -> None:
     assert "GS-U" in rsix.ASKED and "GA-X" not in rsix.ASKED and set(rsix.SETS) == {*rsix.ASKED, "GA-X", "GSum"}
     n = rsix.counts()
     assert n["summary"] == len(rsix.items(("GSum",))) and n["ask"] == len(rsix.items()) - n["summary"]
+
+
+# ---- the searches a replayed turn reads (session 4; ADR-097) -------------------------------------------------------
+
+
+class _DriftingVoyage:
+    """Voyage's rerank as session 4 read it: the same pair scores a little differently on every call."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def rerank(self, query: str, documents: Any, *, model: str, timeout: float | None = None) -> RerankResult:
+        self.calls += 1
+        return RerankResult(tuple(0.8 + 0.0005 * self.calls * n for n in range(len(documents))), 10)
+
+
+def test_r6s_turns_read_voyage_back_so_a_replayed_turn_builds_the_request_it_sent(
+    tmp_path: Path, prices: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:  # fmt: skip
+    vendor = _DriftingVoyage()
+    monkeypatch.setattr(s1, "voyage_eval_client", lambda environment, gate: vendor)
+    monkeypatch.setattr(passone.Work, "environment", {})
+    work = _work(tmp_path, prices, _book(tmp_path, prices))
+    assert work.voyage_cache() == work.dir / rsix.VOYAGE_CACHE
+    first = passone.voyage_client(work, None).rerank("q", ["a", "b", "c"], model="m").scores
+    again = passone.voyage_client(work, None).rerank("q", ["a", "b", "c"], model="m").scores  # a new process, too
+    assert again == first and vendor.calls == 1
+    plain = passone.Work(argparse.Namespace(work=tmp_path / "p1", env_file=tmp_path / "none"), SYSTEM_CLOCK)
+    assert plain.voyage_cache() is None and passone.voyage_client(plain, None) is vendor  # pass 1 and 2 as they were
 
 
 # ---- the pin ---------------------------------------------------------------------------------------------------------
