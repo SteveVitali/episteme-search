@@ -137,3 +137,17 @@ Read 2027-01-01T16:41:17Z to 17:32:36Z by the orchestrator on es-vm, release ca8
 
 This addendum reports facts only. It ticks no box, is not a signature, and leaves `Status:` as it was. Nobody had confirmed anything in this block when it was written.
 <!-- agent-drafted:end -->
+
+## Addendum 2027-01-02T04:21:42Z — row 1, R6 with the reserve, and row 9 again (M4c.7c, claude-code/claude-opus-5-5/headless)
+
+<!-- agent-drafted:begin sha256=6f1a952da1f3ce24fe8e36e10d5775fd0609f23be0a78f00d7f348cd98a1c3f1 -->
+Read 2027-01-02T03:29:00Z to 04:17:44Z by M4c.7c on the build machine, against S1 on the temporary VM `es-eval` (watermark 186458, snapshot 4c42117c…), from the tree at `build/m4c.7c-r6-on-every-item-with-the-reserve` (pin bd4648c, `rerank_enabled` true by GATE DECISIONS 2027-01-02T03:17:01Z and ADR-097). Report: `eval/reports/r6-2027-01-02.json` (+ `.md`); run ledger `docs/build/runs/M4c.7c.md` § Session 4.
+- **Row 1 (GATE-G3: R6 on S1, every item with the reserve, GATE-G2 rows 1 to 7 by the confirmed-flag estimator):** every row passes on its figures. 140 turns (94 Asks, 40 summaries, GA-X's 6); checks 1, 2, 4 and 6 fail on none; every Ask reranked. Terra flagged 4 of 359 sentences; both labelers confirmed none of the 4; no disagreement, so no settlement (R6: 0 by the model, 0 by the operator). No sentence is counted for the operator's reading.
+- **The figures (95% Wilson intervals computed from the report's counts; they do not gate):** unsupported + contradicted, confirmed, 0 of 255 Ask sentences (0 to 0.015) and 0 of 104 summary sentences (0 to 0.036); citation precision 1.00; false abstains 13 of 315 = 0.041 (0.024 to 0.069) against 0.05; true abstains 35 of 40 = 0.875 (0.739 to 0.945) against 0.80; verbatim drops 5 of 262 = 0.019 (0.008 to 0.044) against 0.02; number drops 2 of 262 = 0.008 against 0.01; `max_tokens` 0 of 98; line protocol 98 of 98; normative 4 of 4; adversarial 6 of 6. The miss rate, reported and never gating, is 0 of 176 on the calibration slice.
+- **Beside the figures:** GA alone abstained on 13 of 50 (§10.10 pools GA with GS-T's 265 proxies, which abstain on 0). In `ga-be90b84c0d` both labelers call a sentence the judge did not flag contradicted, naming a person; as a judge miss it is outside the estimator's counted set (OPEN FINDINGS 2027-01-02).
+- **Row 9 again, with the reserve (N 265, m 96):** passes on Opus's reading (Δ +0.0716, lower bound +0.0529, worst slice `deep-detail` −0.0195); `eval/reports/r6-rerank-gate-2027-01-02.md`.
+- **Cost:** R6's ledger rows $1.604432 of the $6.00 go cap; `eval/ledger.jsonl` $9.462809; the $3.25 reserve held.
+- **Not measured here:** GATE-G3's speed rows with rerank on (D-M4c.7c-1).
+
+This addendum reports facts only. It ticks no box, is not a signature, and leaves `Status:` as it was. Nobody had confirmed anything in this block when it was written.
+<!-- agent-drafted:end -->

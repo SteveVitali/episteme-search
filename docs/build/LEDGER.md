@@ -17,11 +17,11 @@
 
 ```
 projectStatus:   IN_PROGRESS                      # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      M4c.7c   # then GATE-G3
-lastCompleted:   M4c.7b         # PR #95, ci: pass #95@b8eabe6 (images 53155661693; eval-replay 53155661687; test 53155661711); 2027-01-01T15:12:20Z
+nextTicket:      GATE-G3
+lastCompleted:   M4c.7c         # PR #96, ci: pass #96@52b2e54 (eval-replay 53247347631; test 53247347661); 2027-01-02T04:33:13Z
 blockedOn:       
 pauseRequested:  false
-returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13, HUMAN-H14, HUMAN-H8, HUMAN-H11, HUMAN-H12, HUMAN-H15, HUMAN-H18, M4c.10, M4c.10b, M4c.10c, M4c.10d, M4c.7, M4c.7c  # comma-separated ticket ids only
+returnPass:      HUMAN-H5, M1.10, GATE-G1, HUMAN-H7, M3.9, GATE-G2, HUMAN-H13, HUMAN-H14, HUMAN-H8, HUMAN-H11, HUMAN-H12, HUMAN-H15, HUMAN-H18, M4c.10, M4c.10b, M4c.10c, M4c.10d, M4c.7  # comma-separated ticket ids only
 manifest:        docs/tickets/00_MANIFEST.md
 canonicalSpec:   docs/episteme-search-spec.md
 memoryRoot:      docs/build
@@ -29,13 +29,13 @@ dispatchTarget:  headless
 buildWorktree:   ../episteme-search-build
 buildBranchBase: build/episteme-search
 pinnedBaseSha:   d67bcafdd0be0571958dd3cc543de4bbc446fa59
-chainTip:        build/m4c.7b-the-search-speed
+chainTip:        build/m4c.7c-r6-on-every-item-with-the-reserve
 benchmarkSet:    PENDING_CREATE     # S1 and the golden sets are built in-chain (M0.9, M1.9, M3.9; Part 10)
 autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2027-01-02T03:24:41Z
+updatedAt:       2027-01-02T04:33:13Z
 ```
 
 ## OPEN FINDINGS
@@ -133,6 +133,10 @@ updatedAt:       2027-01-02T03:24:41Z
 - 2027-01-02T03:24:41Z — rerank is fast enough, so it goes on (GATE DECISIONS 2027-01-02T03:17:01Z): `hybrid` with rerank p95 1025.8 ms at one user, 1127.3 ms by the rule against 1,200; 100 of 100 reranked; the call itself p95 156 ms (`docs/build/reports/live/M4c.7c/rerank-timing-2027-01-02.json`). About $0.02 of Voyage, metered by the product's ledger. Four users at once were not timed with rerank.
 - 2027-01-02T03:24:41Z — one long query (a paragraph-style request, GS-T) ended at the 5 s statement timeout when its rows were not in memory (03:20:16Z, the lexical leg), then took 3.0 s and 1.5 s. A visitor would read `service-unavailable` on such a search. The 0 of 9,625 of 2027-01-01 did not hold it. Not fixed here.
 - 2027-01-02T03:24:41Z — the Claude key of both the evaluation and production was refused (401) from some time after 2026-12-31T04:31Z, the last settled Ask, and no alert told us: nothing checks the key, and nobody asked in between. Cause unknown; it is not in the repository's files or history. The operator stored a new key (provided: yes); RB-06 step 1: `es-anthropic` version 2, `es-secrets` reloaded, `api` and `worker` restarted 03:20:26Z, `/healthz` ok, the vendor answers 200; one Ask served with citations in 5.8 s ($0.033); its temporary key revoked; version 1 disabled. An earlier restart at 01:53:55Z loaded the old key (the new one was not stored yet) and changed nothing.
+- 2027-01-02T04:22:11Z — M4c.7c R6 (owner: the operator; reported, not counted): in `ga-be90b84c0d` (GA, dev) Terra flagged unit 1 (unsupported), and both labelers, labelling the whole flagged answer, call unit 1 supported and **unit 2 contradicted, naming a person**, which Terra called supported. By §10.10 only confirmed flags gate and a judge miss is what the reported miss rate stands for (0 of 176 on the calibration slice), so GATE-G2 row 2 passes on the estimator and the sentence is not a counted line. It is a served contradiction about a named person that the judge missed. The sentence and its passages are outside git (R6's run directory, `labels-label-sol.json`, `labels-label-astra.json`, `turns.json`). Run ledger `docs/build/runs/M4c.7c.md` § Session 4.
+- 2027-01-02T04:22:11Z — M4c.7c R6 (owner: the operator; reported): GATE-G2 rows 1 to 7 pass on their figures (`eval/reports/r6-2027-01-02.md`), several narrowly, with 95% Wilson intervals that reach past the limit: verbatim drops 5 of 262 = 0.0191 against 0.02; false abstains 13 of 315 = 0.0413 (0.0243 to 0.0693) against 0.05; true abstains 35 of 40 = 0.875 (0.739 to 0.945) against 0.80; summaries 0 of 104 (upper 0.0356) against 0.03. GA alone abstained on 13 of 50 answerable items (12 by `NO_ANSWER`); §10.10 pools GA with GS-T's 265 proxies, which abstain on 0 and can show only the test before the call.
+- 2027-01-02T04:22:11Z — M4c.7c (evaluation harness; fixed in 75f52ef): with rerank on, Voyage scores the same query and document about 0.0005 differently from call to call, so near ties reorder. R6 turns that ran again to read their Batch reply then built a new request and paid again (4 of 49 Asks), and one was left `held_for_batch`. R6's turns now read Voyage back from a cache in the run directory. The product has the same property: the same search can order near ties differently from one request to the next. Nothing is fixed in the product.
+- 2027-01-02T04:22:11Z — M4c.7c (the deploy; owner: the operator): rerank ships on in `config/search.toml` (bd4648c, ADR-097). The release that carries it is a configuration change: no migration, no new secret, no new vendor. `es-eval bench run` refuses a reranking deployment (ADR-081), so GATE-G3's speed rows with rerank on wait for D-M4c.7c-1. With D-M4c.7-1 DONE, D-M4c.7-4's trigger (the Voyage limits lowered to §9.2's steady values) nears. Its reranker value, 200,000 TPM, is about 18 reranks a minute at the 10,700 tokens a call measured on 2027-01-02, against its own 60 RPM. A reranked search past it fails its rerank, and the search is served unreranked. The steady values were set when rerank shipped off.
 
 ## GATE DECISIONS
 
@@ -594,6 +598,7 @@ updatedAt:       2027-01-02T03:24:41Z
 |---|---|---|---|
 | M4c.7c | the evaluation Anthropic key (revoked: 401); the rerank question (row 9 passes with the reserve; the reserve is read once, on a settled configuration); R6's spend at most $6.00 (GATE DECISIONS 2027-01-01T23:28:17Z; $0.00 of it spent) | (1) store a new evaluation key as `ES_EVAL_ANTHROPIC_API_KEY` in your local environment file (report provided: yes/no, never the key). (2) Read `eval/reports/r6-rerank-gate-2027-01-02.md` and say which: (a) R6's answers run as pinned, rerank off as shipped, and rerank-on stays your GATE-G3 decision without reserve-read answer evidence; or (b) you rule on rerank first, and if on, R6's unused pin is replaced before any answer runs | `drive-build.sh --ledger docs/build/LEDGER.md --yolo` (M4c.7c's answers, by the run ledger's order) |
 - 2027-01-02T03:24:41Z — M4c.7c's two blocks are answered: the key is stored, and rerank goes on. Its live half may run.
+- 2027-01-02T04:22:11Z — M4c.7c leaves `returnPass`: R6 ran with rerank on (`eval/reports/r6-2027-01-02.md`). D-M4c.7-1 and D-M3.9-5 are DONE. D-M4c.7c-1 (the bench with rerank on) is owed before GATE-G3.
 
 ## PHASE LOG — Round 1
 
@@ -864,3 +869,4 @@ updatedAt:       2027-01-02T03:24:41Z
 - 2027-01-02T01:00:27Z — M4c.7c unblocked — D-M4c.7b-2 passed (532 of 532 identical) · S1 runs on the temporary VM `es-eval` · blockedOn cleared · chainTip → unchanged · next → M4c.7c (the live run) · harness: claude-code/claude-opus-5-6/interactive
 - 2027-01-02T01:45:53Z — M4c.7c blocked — branch build/m4c.7c-r6-on-every-item-with-the-reserve · draft PR #96 (not finished: R6's answers have not run) · base: chain tip build/m4c.7b-the-search-speed @ 4df0b4f · live so far: r6-pin at cd92b18 (prompt v2, rerank off, fingerprints = M3.9's) · GS-T's 265 proxies · row 9 at N 265, m 96 passes on Opus's reading (Δ +0.0716, lower +0.0529, deep-detail −0.0195; Luna's corrected reading fails its slice rule), the reserve's 782 union pairs Opus-labelled (79 packets, xhigh) · Luna's top-up refused (its calibration is fail), nothing spent · the Claude steps stopped at submit on a revoked evaluation key (401, no charge, no turn); R6's Claude steps now stop at the first refused count (9ec1e25, tested) · $0.00 of R6's $6.00 spent; Voyage only, outside Q-27 · no Docker, S1 on es-eval · blockedOn: the new key, and the operator's words on rerank before the answers read the reserve · chainTip → unchanged · next → M4c.7c (the answers) · ci: pass #96@3262fdf (test 53229786350; eval-replay 53229786298) · layer: live-executed (row 9), fixture-verified (the guard) · harness: claude-code/claude-opus-5-5/headless
 - 2027-01-02T03:24:41Z — M4c.7c unblocked — a new Claude key (RB-06), rerank on by the operator's rule · blockedOn cleared · chainTip → unchanged · next → M4c.7c (rerank on, a new pin, R6's answers) · harness: claude-code/claude-opus-5-6/interactive
+- 2027-01-02T04:33:13Z — M4c.7c done — branch build/m4c.7c-r6-on-every-item-with-the-reserve · PR #96 · base: build/m4c.7b-the-search-speed @ 4df0b4f (PR #95 merged as ca86d5c) · R6 on S1, every item with the reserve, rerank on (bd4648c by GATE DECISIONS 2027-01-02T03:17:01Z; ADR-097; a new pin, the unused rerank-off pin kept as superseded): 140 turns, checks fail on 0, every Ask reranked; GATE-G2 rows 1 to 7 pass on the figures, no counted sentence (`eval/reports/r6-2027-01-02.md`); row 9 at N 265 passes (session 3); R6 $1.604432 of the $6.00 go cap, reserve held · **Verify:** targeted unit tests locally (rsix, passone, passtwo, rerankgate, lexical_parse, search_ranking), ruff, mypy, both lints; CI pass at 52b2e54 · **Deferrals:** opened D-M4c.7c-1 (the bench with rerank on, before GATE-G3); closed D-M4c.7-1, D-M3.9-5 · **Deviations:** 1,932 changed lines against 1,800; rerank's default changed here on the operator's words; R6's turns read Voyage back (75f52ef), after the pin · OPEN FINDINGS: a judge-missed contradicted sentence naming a person (not counted by §10.10), GA alone 13 of 50 abstained, narrow passes · external: the known `n-a` false reading (chain-merged-partial) · chainTip → build/m4c.7c-r6-on-every-item-with-the-reserve · next → GATE-G3 · ci: pass #96@52b2e54 (eval-replay 53247347631; test 53247347661) · layer: live-executed · harness: claude-code/claude-opus-5-5/headless

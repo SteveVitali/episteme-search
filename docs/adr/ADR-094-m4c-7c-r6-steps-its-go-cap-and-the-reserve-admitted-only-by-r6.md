@@ -119,3 +119,8 @@ isn't touched. I'd ask again before going past $6."
     `passtwo.resume`); a session refuses to send while a journal is left.
   - A stop between a Batch's ledger rows and its record's removal counts its calls twice on the next collection,
     never not at all: the go cap errs toward stopping early.
+
+> Amended 2027-01-02 (the run, session 4): R6 ran under its steps and go cap, with rerank on (ADR-097) and a new pin
+> (bd4648c; the unused rerank-off pin kept as superseded). R6's ledger rows came to $1.604432 of the $6.00 go cap, and
+> no step drew the $3.25 reserve. `eval/reports/r6-2027-01-02.{json,md}`: GATE-G2 rows 1 to 7 pass on their figures,
+> and no sentence is counted. Row 9 with the reserve passed in session 3. The reserve was read by R6's steps only.

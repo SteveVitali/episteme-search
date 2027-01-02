@@ -73,3 +73,9 @@ rerank model or window.
 > The first call is the live one, so no turn is served differently. Pass 1's and pass 2's searches are unchanged.
 > `CachingVoyage` calls rerank with no deadline, as the rerank gate's runs did, so an R6 turn is never unreranked by a
 > slow call. The pin (bd4648c) is kept: this changes only how a replay reads Voyage, as 9ec1e25 changed only a stop.
+
+> Corrected 2027-01-02 (session 4, before the closeout): the note above says "`CachingVoyage` calls rerank with no
+> deadline … so an R6 turn is never unreranked by a slow call" (75f52ef). That is wrong. `CachingVoyage` passes no
+> timeout to the vendor's client, but the product's `Reranker.call` wraps the call in `asyncio.timeout(DEADLINE_S)`
+> (`es/search/rerank.py`), so a first call keeps the 1.0 s deadline, as in production. R6's turns recorded every Ask
+> reranked (100 of 100, GA-X's included).

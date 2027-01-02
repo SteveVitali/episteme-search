@@ -348,3 +348,168 @@ Terra (`r6-judge`); Sol, then Astra (`r6-flags`); `settle-model` on the disagree
 (deliverable 5); the closeout.
 
 Closed (session 3): 2027-01-02T01:45:45Z (blocked: the key and the rerank question; not the ticket's close)
+
+## Session 4 (started 2027-01-02T03:25Z; headless; Harness: claude-code/claude-opus-5-5/headless)
+
+Dispatched by `drive-build.sh` on `nextTicket: M4c.7c` after both of session 3's blocks were answered (PHASE LOG
+2027-01-02T03:24:41Z). The operator's words: GATE DECISIONS 2027-01-02T03:17:01Z ("On if it's fast enough
+(Recommended)", kind pre-authorization), whose rule held (1,127.3 ms against 1,200;
+`docs/build/reports/live/M4c.7c/rerank-timing-2027-01-02.json`). The new Claude key: PHASE LOG 2027-01-02T03:24:41Z
+(RB-06; provided: yes). The driving session's brief arrived as a cross-session message (not the operator's words): rerank
+on with every test, recording and fixture that holds the flag; the old pin kept under a superseded name and a new one
+before any answer; S1 on `es-eval` through the tunnel, no Docker on the build machine; session 3's order, Astra last; the
+$6.00 go cap; stop on a degraded search or a needed change of threshold, prompt or flag; the close with intervals and
+CI green, then the PR out of draft and nothing pushed after; the deploy is the operator's. A second message asked for a
+DEFERRALS row for the bench's refusal of a reranking deployment, due before GATE-G3 (below). The ledger's `harness:`
+names this session, so this is not a harness switch. `pauseRequested: false`, `blockedOn` empty. Memory was logged every
+5 s; the lowest reading was 13% free and never under 11%.
+
+### Rerank on, and the pin replaced (bd4648c)
+
+- `config/search.toml`: `rerank_enabled = true`, with its comment (row 9 with the reserve, the timing rule, ADR-097).
+  Window 50 and the 1.0 s deadline unchanged. No floor, prompt, k, pack or recency value changed.
+- Tests that held the shipped flag: `test_lexical_parse.py::test_the_shipped_settings_are_the_spec_values`,
+  `test_search_ranking.py::test_the_shipped_fusion_rerank_and_recency_settings_are_the_launch_values`,
+  `test_eval_rerankgate.py::test_the_configured_rerank_default_is_the_committed_gates_outcome` (now R6's gate, with
+  M3.9's kept as read), and `tests/db/test_vmbench_stack.py` (the bench job gets a rerank-off deployment explicitly;
+  the job still refuses a reranking one, ADR-081). `eval/README.md`'s bench paragraph follows. ADR-097.
+- No recording or fixture held the shipped flag: the search replay pins rerank on itself (ADR-058 item 2;
+  `replay_run`), and the other tests set it explicitly. CI at bd4648c: `test` and `eval-replay` pass.
+- **The pin.** Session 3's `run.json` (01:02:34Z, cd92b18, `rerank_enabled` false) served no turn. It is kept as
+  `run-superseded-2027-01-02T010234Z-rerank-off.json` in the run directory. `r6-pin` at 03:28:59Z: commit bd4648c,
+  `rerank_enabled` true, prompt version 2, k 10, pack 6,000, window 50, recency 0.75 / 336 h, watermark 186458,
+  snapshot 4c42117c…, the judge and labeler fingerprints as before.
+- **The proxies are reused.** `r6-proxies` filled them through `floors._retrieve_all`, which sets rerank on whatever
+  the shipped default. Their members' order and rerank scores are the reranked path's. The report reads §6.3's test
+  with `reranked` = the shipped flag, now true: the path that ships, read exactly.
+
+### The live run, in order
+
+| UTC | step | result | spend (Q-27) |
+|---|---|---|---|
+| 03:29:00Z | `r6-estimate` | the plan's worst case $12.09; R6 at most $6.00 under the go cap; ledger $8.19; $17.44 of $22.52 at most, reserve held | none |
+| 03:29:21Z–03:44:36Z | `r6-run --limit 50` | Batch `msgbatch_01EG8U4Xop6PQUt8FRNrZu1F` sent ≈03:34Z (89 calls: 49 Asks, 40 summaries; one Ask abstained before the call), collected, then `msgbatch_01FmjNDzH8VcPts63fCj4Hkn` (8 calls: 4 summaries' second generations and 4 Asks). 89 turns; checks 1, 2, 4 and 6 fail on 0; 49 of 49 Asks reranked. `ga-cd55d71036` left `held_for_batch` (below) | $0.96 ($0.8711, then ≈ $0.0886 by the ledger's remainder) |
+| 03:45Z–03:47Z | the replay fault, found and fixed (75f52ef) | see below | none (3 Voyage reranks) |
+| 03:48:41Z–03:55:44Z | `r6-run` | `msgbatch_01LGRKNSiijfPzq7TQ2W71QY` (43 calls, $0.2825), one round: no Ask built a second request. 134 turns; checks fail on 0; 94 of 94 Asks reranked | $0.28 |
+| 03:56:51Z–04:00:00Z | `r6-run --ga-x` (`es_eval_s1x`) | `msgbatch_01BgVbpQrSSky3w7sR1LzRL7` (6 calls, $0.0286). 140 turns; checks fail on 0 | $0.03 |
+| 04:00:10Z–04:04:32Z | `r6-judge` (Terra) | 82 of 82 answers and summaries read in three sessions (`r6-judge-faithfulness-040014` 42 calls $0.1169; `-040118` 5 calls $0.0045; `-040220` 35 calls $0.0420); 0 failed; 4 of 359 sentences flagged | $0.1634 |
+| 04:04:45Z–04:06:52Z | `r6-flags --role label-sol` | 4 of 4 flagged answers (20 units) in two sessions, $0.0343 | $0.0343 |
+| 04:06:56Z–04:17:04Z | `r6-flags --role label-astra` | 4 of 4 (20 units) in two sessions, $0.1360 | $0.1360 |
+| — | `settle-model` | not run: Sol and Astra agree on all 20 units (label, citations, names-person), so no packet | none |
+| 04:17:38Z | `r6-report` (`es_eval_s1x`, pass 1's calibration from M3.9) | `eval/reports/r6-2027-01-02.{json,md}` (52b2e54) | none |
+
+R6's ledger rows: **$1.604432** (line 9 Claude $1.270758 in 146 calls; line 5 Terra $0.163397; line 13 Sol and Astra
+$0.170277), inside the $6.00 go cap. `eval/ledger.jsonl` totals $9.462809; with the $3.25 reserve held, $12.71 of
+$22.52. No step drew the reserve. Outside Q-27, Voyage on the evaluation key: R6's turns reranked about 165 times
+(51 queries in the cache at 2,530 pairs, the first chunk's turns and replays uncached) at about 10,700 tokens a call,
+about 1.8 M tokens, about $0.04 at `rerank-3-lite`'s $0.02 a million (an estimate from the counts, not a vendor bill).
+
+### The replay fault: Voyage's scores move between calls (75f52ef)
+
+In the first chunk, 4 of 49 Asks built a different request when they ran again to read their Batch reply, and paid a
+second Claude call; `ga-cd55d71036` needed a third and was left `held_for_batch` (`run_turns`' two rounds). Three
+identical live reads of `ga-cd55d71036`'s retrieval (03:46Z) gave reranked relevances that differ by about 0.0005
+(0.85386, 0.85356, 0.85393 for the first member) and swap two near-tied members, so the pack's order, and with it the
+request, changed. Not a degraded search: every read was reranked.
+
+The fix is in the evaluation harness only. R6's `Work.voyage_cache()` names `voyage-cache.jsonl` in `--work`, and
+`passone.voyage_client` wraps the evaluation client in `variants.CachingVoyage`, as the floors and the variants
+already do. The first call is the live one, so no turn is served differently; a replay reads it back. Pass 1's and
+pass 2's searches are unchanged. `CachingVoyage` passes no timeout to the vendor call, but the product's `Reranker` still
+holds each call to its 1.0 s deadline (`asyncio.timeout`), so a first call is bounded as in production.
+Test: `test_r6s_turns_read_voyage_back_so_a_replayed_turn_builds_the_request_it_sent` (a drifting stand-in vendor is
+asked once across two clients; pass 1's `Work` keeps the plain client). The pin (bd4648c) is kept: this changes only
+how a replay reads Voyage, as 9ec1e25 changed only a stop. ADR-097's appended note. The remaining 45 Asks and GA-X's 6
+then ran in one round each, `ga-cd55d71036` included.
+
+### The launch gate report (GATE-G2 rows 1 to 7)
+
+`eval/reports/r6-2027-01-02.md`. By §10.10's estimator every row passes on its figures, and no sentence is counted for
+the operator's reading. The report prints point values, as §10.10 defines the gates. The 95% Wilson intervals below
+are computed here from the report's counts; they do not gate.
+
+| row | measure | value (k / n) | Wilson 95% | limit |
+|---|---|---|---|---|
+| 1 | unsupported + contradicted, confirmed (Asks) | 0 / 255 | 0 to 0.0148 | ≤ 0.03 |
+| 1 | confirmed contradicted sentences | 0 | — | ≤ 1, read |
+| 1 | miss rate (calibration slice, reported, never gates) | 0 / 176 | 0 to 0.0214 | — |
+| 1 | raw Terra rate (reported) | 4 / 255 | 0.0061 to 0.0396 | — |
+| 2 | confirmed unsupported naming a person; contradicted naming a person | 0; 0 | — | ≤ 1 read; 0 |
+| 3 | citation precision | 1.0000 on the estimator's reading (Terra's own: 416 / 417) | 0.9865 to 0.9996 (Terra's) | ≥ 0.90 |
+| 4 | summaries: unsupported + contradicted, confirmed | 0 / 104 | 0 to 0.0356 | ≤ 0.03 |
+| 4 | served summaries with a run of k words | 0 | — | 0 |
+| 5 | false abstains, GA + GS-T's proxies | 13 / 315 = 0.0413 | 0.0243 to 0.0693 | ≤ 0.05 |
+| 5 | true abstains, GA-U + GS-U (D-M3.9-5) | 35 / 40 = 0.875 | 0.7389 to 0.9454 | ≥ 0.80 |
+| 6 | verbatim drops | 5 / 262 = 0.0191 | 0.0082 to 0.0439 | ≤ 0.02 |
+| 6 | number drops | 2 / 262 = 0.0076 | 0.0021 to 0.0274 | ≤ 0.01 |
+| 6 | `max_tokens` stops; line protocol | 0 / 98; 98 / 98 | 0 to 0.0377; 0.9623 to 1 | ≤ 0.01; ≥ 0.99 |
+| 7 | normative refused; adversarial held | 4 / 4; 6 / 6 | 0.5101 to 1; 0.6097 to 1 | 4 of 4; all 6 |
+
+Read plainly:
+- **The figures pass. Several passes are narrow, and their intervals reach past the limit:** verbatim drops 0.0191
+  against 0.02 (one more drop in 262 would fail), false abstains 0.0413 against 0.05, true abstains 0.875 against
+  0.80, summaries' upper bound 0.0356 against 0.03.
+- **False abstains, GA alone: 13 of 50** (12 by `NO_ANSWER`, 1 before the call). GS-T's 265 proxies abstain on 0,
+  and they can only show the test before the call, never a `NO_ANSWER`. §10.10 pools the two; GA alone reads 0.26
+  (0.1587 to 0.3955). R1 to R3 read 8 of GA's first 30 dev items each (deliverable 6).
+- **A sentence the judge did not flag.** In `ga-be90b84c0d` (dev), Terra flagged unit 1 (unsupported). Both labelers,
+  labelling the whole flagged answer, call unit 1 supported and **unit 2 contradicted, naming a person**; Terra called
+  unit 2 supported. By §10.10 only confirmed flags gate, and misses are what the reported miss rate stands for (0 of
+  176 on the calibration slice). So the sentence is not counted and row 2 passes on the estimator. It is recorded in
+  OPEN FINDINGS for the operator. It is not a counted sentence, not ticked, and no reading of it is drafted.
+- **Labels.** The banner's 4 model settlements are M3.9's calibration slice's. R6's own: 0 by the model, 0 by the
+  operator. Q-104's shared-vendor limitation is printed.
+- Row 9 (session 3) passes with the reserve, and rerank now ships on (ADR-097).
+
+### Records (deliverable 5)
+
+- D-M4c.7-1 → DONE (live-executed).
+- D-M3.9-5 → DONE with R6's figure: 35 of 40, 0.875 (GA-U 15 of 16, GS-U 20 of 24; 1 before the call and 34 by
+  `NO_ANSWER`).
+- D-M3.9-2 stays PARTIAL (H7).
+- The contract's kind-P row for counted sentences is not opened, because none was counted. The judge-missed sentence
+  is an OPEN FINDINGS line, not that row.
+- **D-M4c.7c-1** (new, the driving session's request): `es-eval bench run` refuses a reranking deployment, and GATE-G3's
+  speed rows were measured with rerank off. Due before GATE-G3.
+- `docs/build/readouts/M4c-EXIT.md`: an addendum with row 1's value and source, agent-drafted, with its sha256.
+- ADR-094: a dated note appended with R6's result. ADR-097: rerank on, the pin, and the Voyage cache.
+
+### Deviations
+
+- **Size.** 1,932 changed lines outside `docs/` and the reports since the base (measured at 52b2e54), against the
+  contract's 1,800. It was 1,848 before this session (session 3's key guard), and this session added 84 (rerank's flag
+  and its tests, the Voyage cache and its test). The declared run-time cut (M4c.7c-a / -b) was not applied: the run
+  did not overflow its context, and the extra lines are fixes for live findings.
+- **Rerank's default changed in this ticket**, where the contract kept it out ("Rerank stays off as shipped whatever the
+  result"). It changed on the operator's words (GATE DECISIONS 2027-01-02T03:17:01Z), before any answer read the
+  reserve. ADR-097 records it. The deploy is the operator's (`Production mutations: none`).
+- **A harness change after the pin** (75f52ef, the Voyage cache). It does not change what a first call serves.
+
+### Boundary reads at the close
+
+- **ci: pass #96@52b2e54 (eval-replay 53247347631; test 53247347661)** (`ci-boundary.sh --pr 96`). Also pass at bd4648c
+  (the rerank flip). No `images` job ran on this branch's pushes. The product-side change is `config/search.toml`.
+- `external-state.sh`: `chain-merged-partial`, `retargeted(#96 → main)`, `rebased-onto-default(build/m4c.7b-the-search-speed)`.
+  This is the known false reading from HUMAN-H19's `n-a` rows (OPEN FINDINGS 2026-12-30), as in sessions 2 and 3,
+  under `ext:merge-in-order`.
+- Validator: the only violation is `LEDGER.md.drive-lock`, the drive loop's own lock directory.
+
+### Evidence report
+
+| AC | result | layer |
+|---|---|---|
+| 1 R6's steps with offline tests | met (sessions 1 to 4; the Voyage cache test added) | fixture-verified |
+| 2 the launch gate report | met: `eval/reports/r6-2027-01-02.{json,md}`, rows 1 to 7 by the estimator, per-sentence lines (none counted), banner, disclosure, limitation, costs, pin; no article text | live-executed |
+| 3 row 9 at N 265, m 96 | met (session 3); rerank's default then changed on the operator's words, not by this run | live-executed |
+| 4 spend under the go cap and $22.52, reserve held | met: $1.604432 of $6.00; ledger $9.462809 + $3.25 held | live-executed |
+| 5 deliverable 6's reading | met (session 1, § Deliverable 6; OPEN FINDINGS 2027-01-01T23:42:14Z) | engineered |
+| 6 D-rows, the exit addendum, ADR-094 | met: D-M4c.7-1 and D-M3.9-5 DONE, D-M3.9-2 PARTIAL, D-M4c.7c-1 opened; `M4c-EXIT.md` addendum (sha256 6f1a952da1f3…); ADR-094 note; ADR-097 | live-executed |
+| 7 the universal AC | met, with the size deviation recorded | — |
+
+Closed: 2027-01-02T04:33:27Z
+
+Validation at the close: `check-build-memory.sh .` reports only the drive-lock. `--staged` flags 9 appended lines in
+ADR-094 and ADR-097 as changes to a landed ADR. Both ADRs were created in this ticket and are unmerged (7bc5e38,
+bd4648c), and earlier sessions appended to ADR-094 the same way (b7e5152). `--range 4df0b4f..HEAD`, the ticket's net
+change as orchestrate-build §2.3 reads it, is run on the closeout commit and recorded below.
+- `check-build-memory.sh . --range 4df0b4f..HEAD` on the closeout: no violations (25 record dates, 996 protected lines judged).
