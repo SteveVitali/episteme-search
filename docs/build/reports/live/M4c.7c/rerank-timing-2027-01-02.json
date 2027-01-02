@@ -1,0 +1,46 @@
+{
+ "ran": "2027-01-02T03:21:27Z to 03:23:54Z",
+ "where": "es-vm, a one-off process of the applied release's api image, the product's SearchPipeline; no HTTP, freezing or hydration",
+ "queries": "100 GS-T dev and test queries, evenly spaced, one at a time, after 3 warm-up queries a pass; the pass without rerank ran first",
+ "off": {
+  "n": 100,
+  "p50": 477.9,
+  "p95": 692.9,
+  "max": 3001.2,
+  "served": {
+   "hybrid": 100
+  },
+  "reranked": 0,
+  "tokens": {
+   "embed_query": 1814
+  },
+  "notices": {}
+ },
+ "on": {
+  "n": 100,
+  "p50": 810.3,
+  "p95": 1025.8,
+  "max": 1546.5,
+  "served": {
+   "hybrid": 100
+  },
+  "reranked": 100,
+  "tokens": {
+   "embed_query": 1814,
+   "rerank": 1072209
+  },
+  "notices": {}
+ },
+ "rerank_call_ms": {
+  "n": 103,
+  "p50": 115.7,
+  "p95": 156.1,
+  "max": 657.6
+ },
+ "window": 50,
+ "rule": "p95(on) + max(0, 794.4 - p95(off)) <= 1200, written in GATE DECISIONS' reading before the run",
+ "reading_ms": 1127.3,
+ "limit_ms": 1200,
+ "passes": true,
+ "first_attempt": "2027-01-02T03:19Z: ended at one query's 5 s statement timeout in the pass without rerank; no result read from it"
+}
