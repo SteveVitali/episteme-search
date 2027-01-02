@@ -1,0 +1,24 @@
+2027-01-02T08:19:46Z
+Dense leg     corpus 790428 documents; VM p95 and rho: no data  [report: Part 10 §10.13's benchmark (M4c.7)]
+Lexical leg   no data  [report: VM p95 and the BM25 gap, Part 10 §10.9 and §10.13 (M4c.7)]
+Rescoring     no data  [report: rho of Part 10 §10.13 (M4c.7)]
+Hot set       2469920768 bytes (2.47 GB)  [hot-set-ticket (3.5 GB), hot-set (4.0 GB)]
+Disk          data disk 20.2% used  [data-disk (70%); A5 (85%)]
+CPU           15-minute load 43.3% of the vCPUs  [A3 (90% for 30 min); report: sustained > 70%]
+Rerank money  no data  [report: the api's ops.metrics lines, rerank_budget_refused_pages_total over rerank_eligible_pages_total]
+LLM budget    llm_day exhausted on 0 day(s) this month  [llm_day-exhausted; report]
+Ask latency   p99 10.4 s (Claude call, 30 days)  [report]
+Declines      0.00% of Ask turns in 7 days (alert above 0.5%)  [model_declined]
+Monitors      evaluation lag 0  [monitors-lag; monitors_eval_window_slow]
+Floods        0 flood episode(s) in 30 days  [edge-flood; RB-3 notes]
+Egress        0.04 GiB this month  [egress-half (30 GiB), egress-shut (60 GiB); report: > 20 GiB]
+signup_open|false
+journald scan 2027-01-02T08:19:49Z
+lines 451511
+esk_[0-9A-Za-z]{20,}: 0
+sk-ant-[A-Za-z0-9_-]{20,}: 0
+\bpa-[A-Za-z0-9_-]{20,}: 0
+gh[pousr]_[A-Za-z0-9]{20,}: 0
+[Aa]uthorization: *Bearer: 0
+BEGIN [A-Z ]*PRIVATE KEY: 0
+[?&]code=[0-9a-f]{16,}: 0

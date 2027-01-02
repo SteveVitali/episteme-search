@@ -1,0 +1,67 @@
+# 2027-01-02T07:55:21Z before c1
+plan
+free
+(1 row)
+active_keys | all_keys
+1 | 5
+(1 row)
+budget | period_start | committed_micro_usd | reserved_micro_usd | cap_micro_usd
+llm_day | 2027-01-02 | 67452 | 0 | 1000000
+llm_day | 2027-01-01 | 0 | 0 | 967741
+llm_month | 2027-01-01 | 67452 | 0 | 20000000
+variable_month | 2027-01-01 | 142516 | 0 | 31000000
+voyage_day | 2027-01-02 | 32044 | 0 | 547849
+voyage_day | 2027-01-01 | 43020 | 0 | 532258
+voyage_month | 2027-01-01 | 75064 | 0 | 11000000
+(7 rows)
+healthz 200
+ES_GIT_SHA=2d3756abec48096cabccc4545a6edac3818ca507
+# 2027-01-02T07:55:21Z plan bench
+es-admin: acc_<id>: plan free → bench
+# 2027-01-02T07:55:25Z temporary key
+es-admin: key esk_<prefix> (key_<id>) created
+# 2027-01-02T07:55:28Z warm the caches: the same 520 searches in process, rerank off
+Traceback (most recent call last):
+  File "<stdin>", line 11, in <module>
+PermissionError: [Errno 13] Permission denied: '/m4c7/bench-queries.jsonl'
+# 2027-01-02T07:55:38Z bench run --rerank on --plan rerank-rows --passes c1, 790990 documents
+bound: warmup-1 c1: $0.000765 (rerank 0, embed 38251 tokens)
+bound: warmup-2 c4: $0.000765 (rerank 0, embed 38251 tokens)
+bound: warmup-3 c1: $0.000765 (rerank 0, embed 38251 tokens)
+bound: warmup-4 c4: $0.000765 (rerank 0, embed 38251 tokens)
+bound: warm-rerank c1: $0.230376 (rerank 11480550, embed 38251 tokens)
+bound: invocation $0.233436, cap $0.3
+bench exit 137
+# 2027-01-02T07:58:55Z clean-up
+es-admin: key esk_<prefix> (key_<id>) revoked: operator
+revoke exit 0
+bench.env: deleted
+es-admin: acc_<id>: plan bench → free
+plan exit 0
+# 2027-01-02T07:59:04Z after
+plan
+free
+(1 row)
+active_keys | all_keys
+1 | 6
+(1 row)
+budget | period_start | committed_micro_usd | reserved_micro_usd | cap_micro_usd
+llm_day | 2027-01-02 | 67452 | 0 | 1000000
+llm_day | 2027-01-01 | 0 | 0 | 967741
+llm_month | 2027-01-01 | 67452 | 0 | 20000000
+variable_month | 2027-01-01 | 158839 | 0 | 31000000
+voyage_day | 2027-01-02 | 48367 | 0 | 547849
+voyage_day | 2027-01-01 | 43020 | 0 | 532258
+voyage_month | 2027-01-01 | 91387 | 0 | 11000000
+(7 rows)
+healthz 200
+provider | feature | state | count | micro
+voyage | embed_query | settled | 924 | 955
+voyage | rerank | settled | 75 | 15368
+(2 rows)
+statement timeouts 0, search_lexical_timeout lines 0, ops.alert 2, key refused 0
+key_check | updated_at
+ok | 2027-01-02 07:54:12.924747+00
+(1 row)
+worker restarts=0
+# 2027-01-02T07:59:05Z done

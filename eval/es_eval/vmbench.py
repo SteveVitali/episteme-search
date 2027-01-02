@@ -161,9 +161,8 @@ _VENDOR_VALUE = re.compile(r"^(sk-|pa-)")  # Anthropic, OpenAI and Voyage key sh
 
 
 RERANK_MISMATCH = "the --rerank given is not the deployed rerank_enabled (Part 05 §5.6.3); nothing was sent (ADR-098)"
-STANDS = (
-    "search lexical rows, similar and document rows, the cold pass, the public pass and the Asks do not rerank; "
-    "their values stand from the baseline report"
+STANDS = (  # under 25 words: the report is committed, and the eval-text lint refuses a longer run of prose
+    "lexical, similar, document, cold, public and Ask rows do not rerank: their values stand from the baseline report"
 )
 
 
