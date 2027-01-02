@@ -1,0 +1,9 @@
+api Up 45 seconds
+db Up About a minute (healthy)
+extract Up 20 seconds
+proxy Up 15 hours
+worker Up 21 seconds
+worker restarts=0 started=2027-01-02T07:54:18.236629452Z
+host files check exit 0
+/app/config/search.toml:rerank_enabled = true        # §5.6.3, REQ-C2-28: on. Row 9 with the reserve passes (N 265: +0.
+errors: 0

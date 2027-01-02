@@ -1,0 +1,13 @@
+dispatch 2027-01-02T07:52:28Z
+https://github.com/SteveVitali/episteme-search/actions/runs/53268653882
+run 53268653882
+completed success 2027-01-02T07:54:34Z
+deploy	Deploy (the four steps)	2027-01-02T07:54:21.9918852Z Added tag [us-central1-docker.pkg.dev/episteme-search-prod/es/app:applied-2d3756abec48096cabccc4545a6edac3818ca507] to image [us-central1-docker.pkg.dev/episteme-search-prod/es/app@sha256:104128aa934b
+deploy	Deploy (the four steps)	2027-01-02T07:54:23.6709306Z Deleted tag [us-central1-docker.pkg.dev/episteme-search-prod/es/app:applied-edec59ba351148975d5edf2375d131fdd03987c4].
+deploy	Deploy (the four steps)	2027-01-02T07:54:24.6531296Z Added tag [us-central1-docker.pkg.dev/episteme-search-prod/es/db:applied-2d3756abec48096cabccc4545a6edac3818ca507] to image [us-central1-docker.pkg.dev/episteme-search-prod/es/db@sha256:337dfd5375b5b6
+deploy	Deploy (the four steps)	2027-01-02T07:54:26.2772778Z Deleted tag [us-central1-docker.pkg.dev/episteme-search-prod/es/db:applied-edec59ba351148975d5edf2375d131fdd03987c4].
+deploy	Deploy (the four steps)	2027-01-02T07:54:27.7705347Z deploy: step 2: the release adds no migration; no snapshot
+deploy	Deploy (the four steps)	2027-01-02T07:54:27.7712556Z {"app_digest":"sha256:104128aa934b1cd65aa8c8fad3a0b81e8645434bdcce5d2209452524c1585d52","db_digest":"sha256:337dfd5375b5b6b318fb9400312f4599e1101df0227e222c5e2abad9cc127a86","db_recreated":true,"event
+deploy	Deploy (the four steps)	2027-01-02T07:54:27.7715164Z deploy: step 4: tagged applied-2d3756abec48096cabccc4545a6edac3818ca507; dropped ['app:applied-edec59ba351148975d5edf2375d131fdd03987c4', 'db:applied-edec59ba351148975d5edf2375d131fdd03987c4']
+deploy	Deploy (the four steps)	2027-01-02T07:54:27.7716718Z {"event": "deploy.done", "action": "deploy", "git_sha": "2d3756abec48096cabccc4545a6edac3818ca507", "snapshot": [], "dropped": ["app:applied-edec59ba351148975d5edf2375d131fdd03987c4", "db:applied-edec
+{"status":"ok","release":"sha256:104128aa934b1cd65aa8c8fad3a0b81e8645434bdcce5d2209452524c1585d52","worker_heartbeat_age_s":27,"ingest_lag_s":17251,"client_ip":"<ip>"}

@@ -1,0 +1,26 @@
+2027-01-02T07:43:17Z
+es-worker-1 Up 3 hours
+es-extract-1 Up 3 hours
+es-api-1 Up 45 minutes
+es-db-1 Up 3 hours (healthy)
+es-proxy-1 Up 15 hours
+worker restarts=0
+{"status":"ok","release":"sha256:a49a49f4a98a5781b61c715dcad339da84e180d18053e7e9ada5d16e58359b68","worker_heartbeat_age_s":29,"ingest_lag_s":16573,"client_ip":"<ip>"}
+budget | period_start | committed_micro_usd | reserved_micro_usd | cap_micro_usd
+voyage_day | 2027-01-02 | 32044 | 0 | 547849
+variable_month | 2027-01-01 | 142516 | 0 | 31000000
+voyage_day | 2027-01-01 | 43020 | 0 | 532258
+voyage_month | 2027-01-01 | 75064 | 0 | 11000000
+voyage_day | 2026-12-31 | 51836 | 0 | 8596158
+(5 rows)
+feature | state | count | sum
+rerank | settled | 104 | 21748
+embed_documents | settled | 101 | 33479
+embed_query | settled | 1292 | 1359
+(3 rows)
+plan
+free
+(1 row)
+active
+1
+(1 row)

@@ -1,0 +1,365 @@
+{
+ "ask": {
+  "first_sentence": {
+   "breach": false,
+   "n": 0,
+   "p50_ms": null,
+   "p95_ms": null,
+   "p99_ms": null,
+   "target": "p95 \u2264 10 s (\u00a710.13)",
+   "target_ms": 10000
+  },
+  "grounding": "not judged: a latency sample only (\u00a710.13, O1)",
+  "n": 0,
+  "on_breach": "Part 06 \u00a76.7's deadline",
+  "outcomes": {},
+  "turn": {
+   "breach": false,
+   "n": 0,
+   "p50_ms": null,
+   "p95_ms": null,
+   "p99_ms": null,
+   "target": "p99 \u2264 80 s (\u00a710.13)",
+   "target_ms": 80000
+  }
+ },
+ "breaches": [],
+ "calls": {
+  "search": 637,
+  "warmup": 2080
+ },
+ "config": {
+  "asks": 0,
+  "baseline": "2027-01-01T17:30:08Z",
+  "bound_sum_usd": 0.233441,
+  "cold_prepared": false,
+  "concurrency": [
+   1,
+   4
+  ],
+  "corpus_documents": 790990,
+  "deployed_rerank": "on",
+  "pass_bounds": [
+   {
+    "bound_embed_tokens": 38251,
+    "bound_micro_usd": 766,
+    "bound_rerank_tokens": 0,
+    "bound_usd": 0.000765,
+    "concurrency": 1,
+    "end": "2027-01-02T08:05:04Z",
+    "kind": "warm-up",
+    "outcomes": {
+     "ok": 520
+    },
+    "pass": "warmup-1",
+    "start": "2027-01-02T08:04:48Z"
+   },
+   {
+    "bound_embed_tokens": 38251,
+    "bound_micro_usd": 766,
+    "bound_rerank_tokens": 0,
+    "bound_usd": 0.000765,
+    "concurrency": 4,
+    "end": "2027-01-02T08:05:12Z",
+    "kind": "warm-up",
+    "outcomes": {
+     "not-served": 2,
+     "ok": 518
+    },
+    "pass": "warmup-2",
+    "start": "2027-01-02T08:05:04Z"
+   },
+   {
+    "bound_embed_tokens": 38251,
+    "bound_micro_usd": 766,
+    "bound_rerank_tokens": 0,
+    "bound_usd": 0.000765,
+    "concurrency": 1,
+    "end": "2027-01-02T08:05:25Z",
+    "kind": "warm-up",
+    "outcomes": {
+     "ok": 520
+    },
+    "pass": "warmup-3",
+    "start": "2027-01-02T08:05:12Z"
+   },
+   {
+    "bound_embed_tokens": 38251,
+    "bound_micro_usd": 766,
+    "bound_rerank_tokens": 0,
+    "bound_usd": 0.000765,
+    "concurrency": 4,
+    "end": "2027-01-02T08:05:33Z",
+    "kind": "warm-up",
+    "outcomes": {
+     "not-served": 1,
+     "ok": 519
+    },
+    "pass": "warmup-4",
+    "start": "2027-01-02T08:05:25Z"
+   },
+   {
+    "bound_embed_tokens": 38251,
+    "bound_micro_usd": 230377,
+    "bound_rerank_tokens": 11480550,
+    "bound_usd": 0.230376,
+    "concurrency": 1,
+    "end": "2027-01-02T08:12:22Z",
+    "kind": "measured",
+    "pass": "warm-rerank",
+    "start": "2027-01-02T08:05:33Z"
+   }
+  ],
+  "passes": [
+   "c1"
+  ],
+  "plan": "rerank-rows",
+  "public_pass": false,
+  "refused_by_cap": null,
+  "release": "sha256:104128aa934b1cd65aa8c8fad3a0b81e8645434bdcce5d2209452524c1585d52",
+  "rerank": "on",
+  "rerank_window": 50,
+  "reranked_pass": "rerank-rows (ADR-098)",
+  "sets": {
+   "GS-K": 400,
+   "GS-T": 120,
+   "broad": 100
+  },
+  "stands": "search lexical rows, similar and document rows, the cold pass, the public pass and the Asks do not rerank; their values stand from the baseline report",
+  "voyage_cap_usd": 0.3,
+  "warm_passes": 2
+ },
+ "generated_at": "2027-01-02T08:12:22Z",
+ "graduation": [
+  {
+   "bound": "an upper bound: a page time, which holds the leg and \u00a75.12.1's fixed steps",
+   "breached": false,
+   "decides": "operator, at a ticket",
+   "leg": "dense",
+   "move": null,
+   "threshold": 350,
+   "trigger": "VM p95 above 350 ms",
+   "unknown": true,
+   "value": null
+  },
+  {
+   "bound": null,
+   "breached": false,
+   "decides": "operator, at a ticket",
+   "leg": "dense",
+   "move": null,
+   "threshold": 1500000,
+   "trigger": "corpus above 1.5 M documents",
+   "unknown": false,
+   "value": 790990
+  },
+  {
+   "bound": "an upper bound: a page time, which holds the leg and \u00a75.12.1's fixed steps",
+   "breached": false,
+   "decides": "a ticket",
+   "leg": "lexical",
+   "move": null,
+   "threshold": 400,
+   "trigger": "VM p95 above 400 ms",
+   "unknown": true,
+   "value": null
+  },
+  {
+   "bound": null,
+   "breached": true,
+   "decides": "a ticket",
+   "leg": "lexical",
+   "move": "a one-ticket pg_textsearch spike behind LexicalRetriever",
+   "threshold": 0.03,
+   "trigger": "BM25 gap at least 0.03 with a lower bound above 0 (REQ-D3-15)",
+   "unknown": false,
+   "value": 0.14531655108253536
+  }
+ ],
+ "graduation_tickets": [
+  "a one-ticket pg_textsearch spike behind LexicalRetriever"
+ ],
+ "legs": [
+  {
+   "bound": "an upper bound: a page time, which holds the leg and \u00a75.12.1's fixed steps",
+   "breach": false,
+   "budget_ms": 400,
+   "from": "warm lexical pages at concurrency 1 (the worst set)",
+   "leg": "lexical",
+   "p95_ms": null
+  },
+  {
+   "bound": "an upper bound: a page time, which holds the leg and \u00a75.12.1's fixed steps",
+   "breach": false,
+   "budget_ms": 350,
+   "from": "warm semantic pages at concurrency 1 (the worst set)",
+   "leg": "dense",
+   "p95_ms": null
+  }
+ ],
+ "note": "latency on the VM only (Part 11 \u00a711.4.1); a breach opens a graduation ticket (Part 11 \u00a711.11)",
+ "operator_steps": [
+  "plan: es-admin has no plan-change command (Part 08 \u00a78.12); the operator's account is on plan `bench` for the run and returns to `free` after it (\u00a710.13): M4c.7 raises this with the operator before the run",
+  "rerank: read the deployed rerank_enabled (Part 05 \u00a75.6.3) on es-vm and pass it as --rerank; the job runs with it off only (ADR-081)",
+  "key: a key of that account in the environment file given to `bench run` as ES_EVAL_BENCH_KEY, and nothing else",
+  "cold: on es-vm, just before `bench run --cold`: `compose restart db api` (empties shared buffers and the query-vector cache), then `sync; echo 3 | sudo tee /proc/sys/vm/drop_caches` (drops the OS cache)",
+  "after: the report into eval/reports/ by an ordinary pull request; a breach opens a graduation ticket"
+ ],
+ "rows": [
+  {
+   "bench": "search",
+   "breach": false,
+   "cache": "warm",
+   "concurrency": 1,
+   "mode": "hybrid",
+   "n": 120,
+   "not_reranked": {
+    "budget": 0,
+    "quota": 0,
+    "unavailable": 0
+   },
+   "not_run": null,
+   "outcomes": {
+    "not-reranked": 0,
+    "not-served": 0,
+    "ok": 120,
+    "refused": 0,
+    "unavailable": 0
+   },
+   "p50_ms": 734.0,
+   "p95_ms": 1030.3,
+   "p99_ms": 1104.2,
+   "pass": "warm-rerank",
+   "rerank": "on",
+   "reranked": 120,
+   "set": "GS-T",
+   "target": "hybrid first page with rerank (\u00a710.13, \u00a75.12.1)",
+   "target_ms": 1200,
+   "via": "loopback"
+  },
+  {
+   "bench": "page2",
+   "breach": false,
+   "cache": "warm",
+   "concurrency": 1,
+   "mode": "hybrid",
+   "n": 117,
+   "not_reranked": {
+    "budget": 0,
+    "quota": 0,
+    "unavailable": 0
+   },
+   "not_run": null,
+   "outcomes": {
+    "not-reranked": 0,
+    "not-served": 0,
+    "ok": 117,
+    "refused": 0,
+    "unavailable": 0
+   },
+   "p50_ms": 20.5,
+   "p95_ms": 48.1,
+   "p99_ms": 90.5,
+   "pass": "warm-rerank",
+   "rerank": "off",
+   "reranked": 0,
+   "set": "GS-T",
+   "target": "page2 (\u00a710.13)",
+   "target_ms": 100,
+   "via": "loopback"
+  },
+  {
+   "bench": "search",
+   "breach": false,
+   "cache": "warm",
+   "concurrency": 1,
+   "mode": "hybrid",
+   "n": 400,
+   "not_reranked": {
+    "budget": 0,
+    "quota": 0,
+    "unavailable": 0
+   },
+   "not_run": null,
+   "outcomes": {
+    "not-reranked": 0,
+    "not-served": 0,
+    "ok": 400,
+    "refused": 0,
+    "unavailable": 0
+   },
+   "p50_ms": 765.3,
+   "p95_ms": 994.6,
+   "p99_ms": 1481.8,
+   "pass": "warm-rerank",
+   "rerank": "on",
+   "reranked": 400,
+   "set": "GS-K",
+   "target": "hybrid first page with rerank (\u00a710.13, \u00a75.12.1)",
+   "target_ms": 1200,
+   "via": "loopback"
+  }
+ ],
+ "schema": "es-bench/1",
+ "seeds": 0,
+ "spec": "Part 10 \u00a710.13; Part 05 \u00a75.12; REQ-C2-23, REQ-D3-25",
+ "voyage": {
+  "query_embedding": {
+   "breach": false,
+   "deadline_ms": 800,
+   "method": "derived: first-pass embedding request minus its concurrency-1 warm-2 cache hit; includes cold-cache cost, an upper bound",
+   "n": 0,
+   "not_run": "rerank-rows has no first pass: the warm-ups embed, and the ledger's embed_query count in the measured pass is the control (ADR-098)",
+   "not_served": 0,
+   "p50_ms": null,
+   "p95_ms": null,
+   "p99_ms": null
+  },
+  "rerank": {
+   "breach": false,
+   "deadline_ms": 1000,
+   "derived": [
+    {
+     "baseline_p95_ms": 519.1,
+     "concurrency": 1,
+     "delta_p95_ms": 511.2,
+     "p95_ms": 1030.3,
+     "set": "GS-T"
+    },
+    {
+     "baseline_p95_ms": 597.0,
+     "concurrency": 1,
+     "delta_p95_ms": 397.6,
+     "p95_ms": 994.6,
+     "set": "GS-K"
+    }
+   ],
+   "in_process": {
+    "from": "docs/build/reports/live/M4c.7c/rerank-timing-2027-01-02.json",
+    "n": 103,
+    "on": "2027-01-02",
+    "p95_ms": 156.1
+   },
+   "method": "derived: the reranked row's p95 minus the baseline's warm-2 hybrid p95 at the same concurrency, a difference of p95s across runs and not a per-call time (ADR-098)",
+   "n": 520,
+   "not_run": null,
+   "on_breach": "rerank window to 30 (\u00a710.13)",
+   "p50_ms": null,
+   "p95_ms": 511.2,
+   "p99_ms": null,
+   "passes": [
+    {
+     "concurrency": 1,
+     "deadline_or_error": 0,
+     "pages": 520,
+     "reranked": 520,
+     "skipped": {
+      "budget": 0,
+      "quota": 0,
+      "unavailable": 0
+     }
+    }
+   ]
+  }
+ }
+}
