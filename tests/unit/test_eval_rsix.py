@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import logging
 import re
 from collections import Counter
 from decimal import Decimal
@@ -21,9 +22,14 @@ from es_eval.labels import Answer, Label, Reference, prompt_of
 from es.clock import SYSTEM_CLOCK
 from es.config.llm import AskFloors
 from es.config.search import load_search_settings
+from es.llm.builder import build, fit
 from es.llm.evaluation import SentCall, Submitted
+from es.llm.suspension import AlwaysAvailable
 from es.llm.system_prompt import PROMPT_VERSION
+from tests.fakes.claude import COUNT, FakeClaude, failure
+from tests.support.claude import SETTINGS, block, context, open_claude
 from tests.support.eval_record import write_passing_record
+from tests.support.pipeline import run
 
 
 @pytest.fixture
@@ -255,6 +261,36 @@ def test_a_claude_batch_a_lost_session_left_is_collected_first_and_never_sent_ag
     asyncio.run(rsix.collect_left(cast(Any, Vendor()), left, stored=lambda: done.append(("stored",))))
     assert done == [("collect", "msgbatch_1"), ("stored",), ("discard", "msgbatch_1")]
     assert rsix.uncollected(tmp_path) == [] and (tmp_path / "collected-batch-msgbatch_1.json").exists()
+
+
+def _count_through_the_client(fake: FakeClaude) -> int:
+    """One Ask fitted through the product's client on ``fake``: its token count, or the byte bound where none came."""
+    claude = open_claude("", fake)
+    claude.suspension = AlwaysAvailable()
+
+    async def body() -> int:
+        request, _ = await fit([block(1)], lambda docs: build("ask", SETTINGS, docs, question="When?"),
+                               claude.counter(context()))  # fmt: skip
+        return request.input_tokens
+
+    return cast(int, run(body()))
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_a_refused_key_at_count_tokens_stops_r6_before_any_batch(status: int) -> None:
+    """2027-01-02: a revoked key answered 401 at every count, the client went on with the byte bound, and the refusal
+    came only at the Batch's submit, after every turn. Under R6's guard the first refused count stops the step."""
+    fake = FakeClaude(count_replies=[failure(status, "authentication_error")])
+    with rsix.stop_on_refused_key(), pytest.raises(SystemExit, match=f"count_tokens answered {status}"):
+        _count_through_the_client(fake)
+    assert len(fake.calls_to(COUNT)) == 1
+
+
+def test_other_count_faults_and_the_product_outside_r6_keep_the_byte_bound() -> None:
+    with rsix.stop_on_refused_key():
+        assert _count_through_the_client(FakeClaude(count_replies=[failure(529, "overloaded_error")])) > 0
+    assert _count_through_the_client(FakeClaude(count_replies=[failure(401, "authentication_error")])) > 0
+    assert not any(isinstance(h, rsix._KeyRefused) for h in logging.getLogger(rsix.COUNTED_BY).handlers)
 
 
 def test_ga_x_runs_under_r6s_plan_and_reads_its_copys_watermark() -> None:

@@ -28,8 +28,10 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import logging
 from collections import Counter
-from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final
@@ -63,8 +65,8 @@ from es_eval.labels import LABELERS, Answer, Reference, Unit
 
 __all__ = [
     "GO_USD", "RUN_ID", "RUN_STEPS", "Work", "abstention", "add_commands", "adversarial", "collect_left",
-    "deterministic", "items", "plan", "print_estimate", "require_pinned", "summary_gates", "uncollected", "verdict",
-    "within",
+    "deterministic", "items", "plan", "print_estimate", "require_pinned", "stop_on_refused_key", "summary_gates",
+    "uncollected", "verdict", "within",
 ]  # fmt: skip
 
 RUN_ID: Final = "r6"  # R6's one run id; its sessions' ids start "r6-"
@@ -269,10 +271,41 @@ def _collect(work: Work) -> None:  # pragma: no cover -- Claude: R6's run
     asyncio.run(collect_left(claude, left, stored=stored))
 
 
+COUNTED_BY: Final = "es.llm.client"  # the logger of the product's client, which writes the line below
+COUNT_REFUSED: Final = "count_tokens answered %d; the byte bound stands in"
+KEY_REFUSED: Final = frozenset({401, 403})
+
+
+class _KeyRefused(logging.Handler):
+    def emit(self, record: logging.LogRecord) -> None:
+        status = record.args[0] if isinstance(record.args, tuple) and record.args else None
+        if record.msg == COUNT_REFUSED and status in KEY_REFUSED:
+            raise SystemExit(f"count_tokens answered {status}: evaluation's Anthropic key is refused, so R6 "
+                             "stops before any Batch is sent; store a valid key and run the step again")  # fmt: skip
+
+
+@contextmanager
+def stop_on_refused_key() -> Iterator[None]:
+    """R6's Claude steps stop at the first count_tokens that refuses evaluation's key (401 or 403). The product's
+    client logs that and goes on with the byte bound (§6.2 step 4), so a refused key would otherwise surface only at
+    the Batch's submit, after every turn. ``SystemExit`` passes the client's and the turns' handlers."""
+    handler, logger = _KeyRefused(logging.WARNING), logging.getLogger(COUNTED_BY)
+    logger.addHandler(handler)
+    try:
+        yield
+    finally:
+        logger.removeHandler(handler)
+
+
 def _run(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- Claude: R6's run
     """Every Ask and summary of R6 by Batch, in process at S1's watermark; ``--ga-x`` runs GA-X's in S1's copy
     (``--dsn`` and ``--dsn-api`` name ``es_eval_s1x``). Checks 1, 2, 4 and 6 on every unit: a failure fails the step.
     A Batch a lost session left is collected first (:func:`collect_left`)."""
+    with stop_on_refused_key():
+        return _run_guarded(args, clock)
+
+
+def _run_guarded(args: argparse.Namespace, clock: Clock) -> int:  # pragma: no cover -- Claude: R6's run
     work: Work = GaXWork(args, clock) if args.ga_x else Work(args, clock)
     require_pinned(work.read("run"))
     _collect(work)
