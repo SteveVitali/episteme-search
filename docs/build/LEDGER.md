@@ -17,7 +17,7 @@
 
 ```
 projectStatus:   IN_PROGRESS                      # NOT_STARTED | IN_PROGRESS | BLOCKED | PAUSED | DONE
-nextTicket:      GATE-G3
+nextTicket:      M4c.7d
 lastCompleted:   M4c.7c         # PR #96, ci: pass #96@52b2e54 (eval-replay 53247347631; test 53247347661); 2027-01-02T04:33:13Z
 blockedOn:       
 pauseRequested:  false
@@ -35,7 +35,7 @@ autonomy:        auto
 mergePolicy:     OPERATOR           # NONE | OPERATOR | AUTO-BOTTOM-UP
 round:           1
 harness:         claude-code/claude-opus-5-5/headless   # optional: <harness>/<model-id>/<tier>
-updatedAt:       2027-01-02T04:53:46Z
+updatedAt:       2027-01-02T05:18:44Z
 ```
 
 ## OPEN FINDINGS
@@ -872,3 +872,4 @@ updatedAt:       2027-01-02T04:53:46Z
 - 2027-01-02T03:24:41Z — M4c.7c unblocked — a new Claude key (RB-06), rerank on by the operator's rule · blockedOn cleared · chainTip → unchanged · next → M4c.7c (rerank on, a new pin, R6's answers) · harness: claude-code/claude-opus-5-6/interactive
 - 2027-01-02T04:33:13Z — M4c.7c done — branch build/m4c.7c-r6-on-every-item-with-the-reserve · PR #96 · base: build/m4c.7b-the-search-speed @ 4df0b4f (PR #95 merged as ca86d5c) · R6 on S1, every item with the reserve, rerank on (bd4648c by GATE DECISIONS 2027-01-02T03:17:01Z; ADR-097; a new pin, the unused rerank-off pin kept as superseded): 140 turns, checks fail on 0, every Ask reranked; GATE-G2 rows 1 to 7 pass on the figures, no counted sentence (`eval/reports/r6-2027-01-02.md`); row 9 at N 265 passes (session 3); R6 $1.604432 of the $6.00 go cap, reserve held · **Verify:** targeted unit tests locally (rsix, passone, passtwo, rerankgate, lexical_parse, search_ranking), ruff, mypy, both lints; CI pass at 52b2e54 · **Deferrals:** opened D-M4c.7c-1 (the bench with rerank on, before GATE-G3); closed D-M4c.7-1, D-M3.9-5 · **Deviations:** 1,932 changed lines against 1,800; rerank's default changed here on the operator's words; R6's turns read Voyage back (75f52ef), after the pin · OPEN FINDINGS: a judge-missed contradicted sentence naming a person (not counted by §10.10), GA alone 13 of 50 abstained, narrow passes · external: the known `n-a` false reading (chain-merged-partial) · chainTip → build/m4c.7c-r6-on-every-item-with-the-reserve · next → GATE-G3 · ci: pass #96@52b2e54 (eval-replay 53247347631; test 53247347661) · layer: live-executed · harness: claude-code/claude-opus-5-5/headless
 - 2027-01-02T04:53:46Z — M4c.7c repair — PR #96 merged to main as ee94691 at 2027-01-02T04:51:17Z (head 3b9ff93); main's ci and images were running at this entry · `es-eval` deleted · the deploy of ee94691 (rerank on) follows on GATE DECISIONS 2027-01-02T03:17:01Z once both are green · D-M4c.7c-1, the missing key alert and the long query go to one inserted ticket, M4c.7d · chainTip → unchanged · next → unchanged until the insert · harness: claude-code/claude-opus-5-6/interactive
+- 2027-01-02T05:18:44Z — M4c.7d inserted — no branch opened (the ticket's branch build/m4c.7d-bench-with-rerank-key-alert-long-query is checked out at 963ea18) · no PR · base: chain tip build/m4c.7c-r6-on-every-item-with-the-reserve @ 3b9ff93 (PR #96 merged to main as ee94691) · on D-M4c.7c-1 and OPEN FINDINGS 2027-01-02T03:24:41Z, from the orchestrator's brief (not the operator's words). decompose-spec mode=extend: `74d_M4c.7d__bench-with-rerank-key-alert-long-query.md` (Sequence 74d; after M4c.7c, before GATE-G3), chain row under Round 1 and a Plan extensions line; no other contract amended · scope: the bench against the reranking deployment (mismatch refused both ways; `rerank-rows`: `hybrid` first pages of GS-T and GS-K with page 2, c1 and c4 on consecutive UTC dates under plan bench's rerank_daily 1,000, empty-window warm-ups with no rerank call; reranked rows marked, `rerank-skipped` by reason, the 1.2 s target, a per-invocation Voyage cap against an upper bound before each pass; about $0.22, capped $0.30 an invocation); under Q-120 (asked at dispatch) an hourly free `count_tokens` key check in the api through the one door, one owner process, `anthropic-key-refused` on A2 with no ops/infra change (not the worker: REQ-D1-15); Voyage not covered (no documented free call); under Q-119 (asked at dispatch) a lexical-leg statement timeout in `hybrid` served `semantic` (the declared cut); ADR-098; D-M4c.7d-1 (V: deploy and the two bench invocations, on the operator's yes), which closes D-M4c.7c-1 · ≤ 1,300 changed lines · Phase-4 review: 3 blockers, 9 should-fix, 7 nits, all applied · nextTicket → M4c.7d · chainTip → unchanged · harness: claude-code/claude-opus-5-5/headless

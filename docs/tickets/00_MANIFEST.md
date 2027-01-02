@@ -194,6 +194,7 @@ leaves the `nextTicket` order only by a gate-cell token (`superseded-by(<ids>)`,
 | 74a | `74a_M4c.7y__one-noisy-check-does-not-silence-another.md` | M4c | ticket | run-time insert (alerting fault: A2, the one log-match policy for every `ops.alert`, `deploy.failed` and `capper.stopped` line, reached Cloud Monitoring's 20 a day on 7 of 8 days, and on 2026-12-31 `jobs-failed` spent it before `ccnews_stalled` could open an alert; OPEN FINDINGS 2026-12-31T23:46:20Z): under Q-117 (a), asked at dispatch, A2 splits into five disjoint log-match policies (A2 the rest, A7 deploy and capper, A8 the feed, A9 data and backups, A10 renewals), with an inventory test that every check id is matched by exactly one; the worker's throttle in a state file in its container, so a crash loop writes at most one line per check an hour (not a database row; ADR-096); a repeat that doubles while a check stays breached (0, 1, 3, 7, 15, 31 h, then daily; every wait at least an hour, inside §9.11); live parts D-M4c.7y-1 (`pulumi preview`, `pulumi up`, one test line per policy, the operator's word that the test emails arrived; rollback `pulumi up` from the previous commit) and D-M4c.7y-2 (the application half, read after D-M4c.7b-1's deploy, RB-10 step 2 included) (d; live parts) | Gate status: Q-117 asked at dispatch (a spec amendment; unanswered = refused, and deliverable 1 is not built) · no production act in the run · live parts D-M4c.7y-1 and D-M4c.7y-2 on the operator's yes · forks from M4c.7a's branch, `build/m4c.7a-rho-on-the-production-corpus-and-two-small-fixes` |
 | 74b | `74b_M4c.7b__the-search-speed.md` | M4c | ticket | run-time insert (operator decision GATE DECISIONS 2026-12-31T08:19:09Z, second row; OPEN FINDINGS 2026-12-31T04:44:46Z, the 29 breaches): read-only diagnosis on es-vm through M4c.7a's path (statistics, serial timings of the 400 GS-K statements and plans of the slowest, `SET LOCAL` experiments that never raise parallelism, journald counts for the 503s' class; no concurrent replay on es-vm) of the GS-K `lexical` and `hybrid` tails, similar documents, the cold pass, every concurrency-4 first page, page 2 and the `unavailable` answers; the fix in §5.12's order (defects and §3.1.1's design values within §5.1.3's and §3.1.1's rules, then §5.12.2's dense options with ρ held, then RB-8 steps 1 and 2's lever 2; HNSW, the `pg_textsearch` spike, lever 3, a changed spec rule, a resize or a moved target stop and ask); quality held on S1's dev and test (identical ranked ids, or §10.9's rules; any loss stops and asks); evidence before the deploy (S1, session timings, an RB-5 drill copy with step 3's marker if the operator says yes); the deploy, the acts a fix needs and the search-only re-measurement as the gated live part D-M4c.7b-1 (kind V), which discharges D-M4c.7a-1 and whose report replaces GATE-G3 rows 2 and 3 by an addendum; no Voyage call in the run; ADR-093 (d; live part) | Gate status: GATE DECISIONS 2026-12-31T08:19:09Z (second row); an optional drill VM asked at dispatch · `autonomous=false` · no production mutation in the run; live part D-M4c.7b-1 on the operator's yes · forks from M4c.7a's branch, `build/m4c.7a-rho-on-the-production-corpus-and-two-small-fixes` |
 | 74c | `74c_M4c.7c__r6-on-every-item-with-the-reserve.md` | M4c | ticket | run-time insert (operator decision GATE DECISIONS 2026-12-31T08:19:09Z, first row; D-M4c.7-1), the second half of that insert, last so the once-read reserve judges the configuration that ships: R6's steps in `es-eval answers` (a write-once pin at prompt version 2, every item of GA, GA-U, GA-N, GA-X, GSum and GS-U with the reserve admitted by R6 alone, the estimate printed first, an R6 go cap with stop-and-ask above $4.00 (the planner's reading of "about $3"), the reserve held, Claude by Batch, deterministic checks, Terra, Sol and Astra, `settle-model` while HUMAN-H7 is open); the launch gate report (GATE-G2 rows 1 to 7, per-sentence lines with the operator's reading left empty, the banner and disclosure); row 9 with the reserve at N = 265 (ADR-038), m 96; the run itself (about $3); the 8 deployed Asks that served no sentence explained (per item against R2 and R3 on S1); the exit report's addendum for row 1; ADR-094 (ag) | Gate status: GATE DECISIONS 2026-12-31T08:19:09Z (first row); M4c.7b closed with no pending result-changing decision · `autonomous=false` · evaluation spend about $3 inside $22.52, the $3.25 reserve held · forks from M4c.7b's branch, `build/m4c.7b-the-search-speed` |
+| 74d | `74d_M4c.7d__bench-with-rerank-key-alert-long-query.md` | M4c | ticket | run-time insert (the orchestrator's brief on D-M4c.7c-1 and OPEN FINDINGS 2027-01-02T03:24:41Z): `es-eval bench run --rerank on` against the reranking deployment (a mismatch refused both ways; the `rerank-rows` plan: `hybrid` first pages of GS-T and GS-K with page 2, one warm pass at concurrency 1 and one at 4 on consecutive UTC dates, empty-window warm-ups that make no rerank call; rows marked reranked, `rerank-skipped` counted by reason, the 1.2 s target, a per-invocation Voyage cap checked before each pass, about $0.22); under Q-120, an hourly free `count_tokens` key check in the api through the one door, 401 or 403 raising `anthropic-key-refused` on A2 with no `ops/infra` change; under Q-119, a lexical-leg statement timeout in `hybrid` served `semantic` (declared cut); ADR-098; D-M4c.7d-1 (V: the deploy and the reranked bench on es-vm) | Gate status: Q-120 and Q-119 asked at dispatch; D-M4c.7d-1 on the operator's yes · production mutations: none in the run · forks from M4c.7c's branch, `build/m4c.7c-r6-on-every-item-with-the-reserve` |
 | 75 | `75_GATE-G3__launch-after-m4c.md` | M4c | gate | §11.9 GATE-G3, after M4c: rows 1 to 15 quoted verbatim (R6, VM latency, deployed Asks, ρ on production, θ, backfill, restore drill, probe and capper, budgets, HUMAN rows ticked, rendered pages, graduation triggers, canary, launch checklist) | STOP: operator disposition · `readouts/GATE-G3.md` |
 | 76 | `76_HUMAN-H17__github-secret-scanning-enrolment.md` | M4c | human | §11.8 H17: GitHub secret-scanning enrolment; the feature stays behind its flag until then; after launch, optional | operator act · blocks nothing |
 | 77 | `77_M4c.8__first-month-fold.md` | M4c | skeleton | §11.2 M4c.8: First-month fold (§11.11.3) (sk, GATE-G3); skeleton until GATE-G3 is recorded; runs within 30 days of opening | skeleton: body written after GATE-G3; the tail does not wait for it (§11.10) |
@@ -2922,3 +2923,49 @@ Each is also recorded in the named contract, which stops and asks rather than gu
   - Two guards, each with a test, before any paid call: the runners write no list for a query not served in its
     variant's mode or not reranked, and the rerank gate refuses a run whose counts fall short or are missing.
   - Size: a few dozen lines, inside M4c.7c's 1,800.
+- 2027-01-02 · Round 1 · insert `74d_M4c.7d__bench-with-rerank-key-alert-long-query.md` (M4c.7d, Sequence 74d), after
+  M4c.7c and before GATE-G3. Source: the orchestrator's brief on D-M4c.7c-1 and OPEN FINDINGS 2027-01-02T03:24:41Z (the
+  bench refuses a reranking deployment; the Claude key refused for up to two days with no alert; one long query ended
+  at the 5 s statement timeout). The brief is the orchestrator's, not the operator's words. Authored by
+  `decompose-spec mode=extend` scoped to this insert (Phase 3 contract, Phase 4 fresh-context review). `nextTicket`
+  moves to M4c.7d; no other row, order or id changes; no other contract is amended.
+  - **Scope, in the brief's order:**
+    - the benchmark against the reranking deployment: a mismatch with the deployed `rerank_enabled` refused both
+      ways; the `rerank-rows` plan (the `hybrid` first pages of GS-T and GS-K with GS-T's page 2, one warm pass at
+      concurrency 1 and one at 4, on consecutive UTC dates because plan `bench`'s `rerank_daily` is 1,000; warm-ups in
+      `semantic` with a clamped `published_before`, so the window is empty and no rerank call is made); rows marked
+      reranked, `rerank-skipped` counted by reason, the 1.2 s target, a per-invocation Voyage cap checked against an
+      upper bound before each pass. About $0.22 expected, capped at $0.30 per invocation;
+    - under Q-120, an hourly `count_tokens` call (documented free) in the api through the one door, one process
+      owning it by an `instance_state` row; 401 or 403 raises `anthropic-key-refused`, which A2 alone matches, with
+      no `ops/infra` change. Not the worker, because REQ-D1-15 says "the worker no Anthropic key". Voyage is not
+      covered: it documents no call that costs nothing;
+    - under Q-119, a lexical-leg statement timeout in `hybrid` served `semantic` by a savepoint (§5.11.3 requires the
+      503 today, so it is an amendment); the declared cut;
+    - ADR-098; D-M4c.7d-1 (V: the deploy and the two bench invocations on es-vm, each act with its path, pre-state
+      and rollback), which closes D-M4c.7c-1.
+
+    ≤ 1,300 changed lines; the cut order is deliverable 3, then deliverable 2.
+  - **Drafted, not applied:** Q-119 (§5.11.3, §1.6.3, §5.9) and Q-120 (§9.11's row; options (a) api, (w) worker, (c)
+    passive, (b) refuse), in the contract's Notes, both asked at dispatch.
+  - **Phase-4 review** (fresh context, this contract only): 3 blockers, 9 should-fix and 7 nits, all applied.
+    - **Blockers:**
+      - the worker form's live order was impossible (RB-10 installs host files only from the applied release, so
+        compose would mount a missing file), and it reversed REQ-D1-15's MUST. The check moved to the api, and the
+        worker form became option (w), cut to its own ticket if chosen;
+      - the key check through the one door is now specified so the prompt-rights lint passes unchanged (a builder
+        request, one call site, the status surfaced);
+      - REQ-D1-15 is cited and left unchanged.
+    - **Should-fix:**
+      - D-M4c.7c-1's check is narrowed to `hybrid` by a dated note;
+      - the cap is per invocation, with a $0.60 total;
+      - the token bound carries a stated 1.5 allowance for the tokenizer gap, a test against 2027-01-02's total, and a
+        stop before invocation B;
+      - the mismatch check is injected in `command`, so the rerank-off stack test stays as it is;
+      - the secret anchors went with the worker form;
+      - invocation B gets its own pre-state;
+      - Q-119 covers §1.6.3's message and §5.9;
+      - the budget rose from 1,100 to 1,300 lines, with a second cut.
+    - **Nits:** anchors; the derived estimate at the same concurrency; warm-ups on new connections, with the ledger's
+      embed count as the control; a per-query allowance in the embedding bound; (c)'s per-process lines; the owner
+      row settles the in-between passes and `BREACH_GAP`; drill starts no worker.
